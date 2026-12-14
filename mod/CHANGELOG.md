@@ -22,6 +22,16 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.16.0 (2026-12-13)
+
+### Added
+
+- **Turn off chat recording.** Set `record_chat=false` in `config/mcstats-chat.properties` and players' chat, `/say`
+  and `/me` are no longer sent to mcstats.live: not to the chat log, and not to Liveview. Web chat turns off with it,
+  since messages from the website and Discord are logged as chat. Joins, leaves, deaths and advancements are still
+  logged unless `system_messages=false`, and private messages and commands are never sent either way. Existing config
+  files don't get the new line; add it yourself. A file without it keeps recording chat.
+
 ## 2.15.1 (2026-12-09)
 
 ### Fixed

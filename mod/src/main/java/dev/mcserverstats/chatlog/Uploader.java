@@ -92,6 +92,11 @@ final class Uploader {
 		reloadConfig();
 	}
 
+	// record_chat (2.16.0): false keeps players' chat, /say and /me out of the chat log.
+	boolean recordChat() {
+		return config.recordChat();
+	}
+
 	boolean systemMessages() {
 		return config.systemMessages();
 	}
@@ -546,6 +551,7 @@ final class Uploader {
 			configModified = Files.getLastModifiedTime(configFile).toMillis();
 			if (next.ready() && !next.equals(config)) {
 				ChatLogMod.LOG.info("Sending chat to {}", URI.create(next.url()).getHost());
+				if (!next.recordChat()) ChatLogMod.LOG.info("Players' chat isn't recorded (record_chat=false); web chat is off too");
 				nextAttempt = 0;
 				backoff = 0;
 			}

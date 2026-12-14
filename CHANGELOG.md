@@ -24,6 +24,14 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
+## 2026-12-13 · mod 2.16.0
+
+### Mod 2.16.0
+
+- Server owners can turn off chat recording: `record_chat=false` in the mod's config keeps players' chat, `/say` and
+  `/me` off mcstats.live (the chat log and Liveview), and turns web chat off with it.
+  [Details](mod/CHANGELOG.md#2160-2026-12-13)
+
 ## 2026-12-11
 
 ### Website

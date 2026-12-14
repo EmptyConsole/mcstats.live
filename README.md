@@ -47,6 +47,8 @@ Every player gets a page of their own:
 - **Chat from the website**: members can talk into the game from their browser, and whisper to players in game or on
   the site.
 - A graph beside the log of who was online at that moment, with a click jumping the log to any point in time.
+- Rather not record chat? One line in the mod's config keeps what players say on your server; the log then shows
+  only joins, leaves, deaths and advancements.
 
 ### Combat
 

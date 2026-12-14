@@ -83,6 +83,10 @@ seconds, and the dashboard tells people web chat was turned off on the server.
 **Liveview** (2.0.0 or newer): see [Liveview](#liveview) below.
 **/mcstats menus** (2.2.0 or newer): see [In-game menus](#in-game-menus-mcstats) below.
 **Never recorded:** private messages (`/msg`, `/tell`, `/w`, `/teammsg`) and commands. Let players know chat is logged.
+**Not recording chat** (2.16.0): `record_chat=false` in the config file keeps what players say (chat, `/say`, `/me`) on
+the server: it isn't sent to the chat log or shown in Liveview. Web chat is off with it, since messages from the
+website and Discord are logged as chat. Joins, leaves, deaths and advancements are still logged unless
+`system_messages=false`, and so is the "tracked by mcstats.live" notice.
 
 ## How it gets to the dashboard
 
@@ -481,6 +485,7 @@ or pass another file's path.
 | Key | |
 | --- | --- |
 | `token` | Your server's key from the dashboard's setup page (`mcs_…`) |
+| `record_chat` | `false` to keep players' chat, `/say` and `/me` out of the chat log and Liveview; web chat is then off too (2.16.0; default `true`) |
 | `system_messages` | `false` to send only chat, without joins, leaves, deaths and advancements (default `true`) |
 | `web_chat` | `false` to stop showing chat sent from the dashboard (default `true`) |
 | `liveview` | `false` to turn Liveview off (default `true`; nobody can watch until a viewer key is made) |
@@ -504,9 +509,9 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.15.1+mc<mc>.jar (Fabric)
-                                 #   paper/<mc>/build/libs/mcstats-paper-2.15.1+mc<mc>.jar (Paper)
-                                 #   forge/<mc>/build/libs/mcstats-forge-2.15.1+mc<mc>.jar (Forge)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.16.0+mc<mc>.jar (Fabric)
+                                 #   paper/<mc>/build/libs/mcstats-paper-2.16.0+mc<mc>.jar (Paper)
+                                 #   forge/<mc>/build/libs/mcstats-forge-2.16.0+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version
 ./gradlew :paper-26.2:build      # one Paper version
 ./gradlew -p forge :26.2:build   # one Forge version

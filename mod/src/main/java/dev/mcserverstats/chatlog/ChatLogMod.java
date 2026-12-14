@@ -334,8 +334,10 @@ public final class ChatLogMod {
 	}
 
 	// A player's chat message. name: their name as chat shows it (team prefix, colors, click-to-insert).
+	// recentChat runs whatever record_chat says, so the message isn't logged a second way as a server message.
 	public void chat(ServerPlayer sender, Component name, String text) {
 		recentChat(sender.getScoreboardName(), text);
+		if (!uploader.recordChat()) return;
 		uploader.add("chat", sender.getUUID(), sender.getScoreboardName(), styled(name, 8), null, text);
 	}
 
@@ -343,6 +345,7 @@ public final class ChatLogMod {
 	// not passed here. player: who ran it, if a player did; who: the source's name (Server, a command block's).
 	public void sayCommand(String kind, ServerPlayer player, String who, Component name, String text) {
 		recentChat(who, text);
+		if (!uploader.recordChat()) return;
 		uploader.add(kind, player == null ? null : player.getUUID(), who, styled(name, 8), null, text);
 	}
 

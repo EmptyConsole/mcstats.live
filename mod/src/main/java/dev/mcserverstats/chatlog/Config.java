@@ -15,9 +15,11 @@ import dev.mcserverstats.liveview.LiveSettings;
 // wins when there is one: files made before 2.6.1 have it, and a test copy of the site needs it. Files made before
 // 2.6.2 also have access_client_id / access_client_secret (for the old dashboard behind Cloudflare Access); they're
 // ignored now.
-record Config(String url, String token, boolean systemMessages, boolean webChat,
+// recordChat (2.16.0): false keeps what players say (chat, /say, /me) out of the chat log. Web chat needs it, since
+// messages from the website and Discord are logged as chat, so with it off webChat is off too, whatever web_chat says.
+record Config(String url, String token, boolean recordChat, boolean systemMessages, boolean webChat,
 		LiveSettings liveview, String resourcePack, boolean autoUpdate, boolean updateWithoutRestart, boolean autoRestart) {
-	static final Config EMPTY = new Config("", "", true, true, LiveSettings.DEFAULT, "", true, true, false);
+	static final Config EMPTY = new Config("", "", true, true, true, LiveSettings.DEFAULT, "", true, true, false);
 	// Where uploads go when the file has no url= line (or a blank one).
 	static final String DEFAULT_URL = "https://mcstats.live/api/ingest/chat";
 
@@ -29,6 +31,11 @@ record Config(String url, String token, boolean systemMessages, boolean webChat,
 			# This server's key, from the dashboard's setup page (/new, "Connect the mod"). It starts with mcs_
 			# and is shown once; making a new one there stops the old one at once.
 			token=
+
+			# Log what players say in chat (and /say and /me), for the page's Chat log. false = players' messages
+			# are never sent to mcstats.live; web chat is then off too. Private messages and commands are never
+			# sent either way. A file without this line has it on.
+			record_chat=true
 
 			# Also log joins, leaves, deaths and advancements.
 			system_messages=true
@@ -100,8 +107,9 @@ record Config(String url, String token, boolean systemMessages, boolean webChat,
 		p.load(new StringReader(text));
 		return new Config(
 				get(p, "url").isEmpty() ? DEFAULT_URL : get(p, "url"), get(p, "token"),
+				!get(p, "record_chat").equalsIgnoreCase("false"),
 				!get(p, "system_messages").equalsIgnoreCase("false"),
-				!get(p, "web_chat").equalsIgnoreCase("false"),
+				!get(p, "web_chat").equalsIgnoreCase("false") && !get(p, "record_chat").equalsIgnoreCase("false"),
 				new LiveSettings(
 						!get(p, "liveview").equalsIgnoreCase("false"),
 						!get(p, "liveview_control").equalsIgnoreCase("false"),
@@ -109,7 +117,8 @@ record Config(String url, String token, boolean systemMessages, boolean webChat,
 						LiveSettings.number(get(p, "liveview_player_chunks")),
 						LiveSettings.number(get(p, "liveview_entity_blocks")),
 						-1,
-						get(p, "liveview_client_jar")),
+						get(p, "liveview_client_jar"),
+						!get(p, "record_chat").equalsIgnoreCase("false")),
 				get(p, "resource_pack"),
 				!get(p, "auto_update").equalsIgnoreCase("false"),
 				!get(p, "update_without_restart").equalsIgnoreCase("false"),

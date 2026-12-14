@@ -257,7 +257,8 @@ public final class LiveviewMod {
 
 	private void onAction(ActionEvent event) {
 		LiveviewRuntime current = runtime;
-		if (current != null) {
+		// record_chat=false (2.16.0): players' chat, /say and /me aren't shown to viewers either
+		if (current != null && (!"chat".equals(event.kind()) || settings.get().chat())) {
 			current.onAction(event);
 		}
 	}

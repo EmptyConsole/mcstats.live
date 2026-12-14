@@ -10,6 +10,8 @@ package dev.mcserverstats.liveview;
  * @param entityRadiusBlocks how far from a player or camera mobs are sent
  * @param entityHz           mob updates a second, at most 10
  * @param clientJar          a Minecraft client jar to read textures from, or blank to download the official one
+ * @param chat               whether viewers see what players say ({@code record_chat}, 2.16.0); false keeps chat, /say and
+ *                           /me out of the action feed, so with chat recording off no player's message leaves the server
  */
 public record LiveSettings(
 		boolean enabled,
@@ -18,9 +20,10 @@ public record LiveSettings(
 		int playerChunkRadius,
 		int entityRadiusBlocks,
 		int entityHz,
-		String clientJar) {
+		String clientJar,
+		boolean chat) {
 
-	public static final LiveSettings DEFAULT = new LiveSettings(true, true, 8, 2, 64, 10, "");
+	public static final LiveSettings DEFAULT = new LiveSettings(true, true, 8, 2, 64, 10, "", true);
 
 	public LiveSettings {
 		cameraChunkRadius = clamp(cameraChunkRadius, 8, 2, 12);
@@ -32,7 +35,7 @@ public record LiveSettings(
 
 	/** The same settings with Liveview switched off. */
 	public LiveSettings off() {
-		return new LiveSettings(false, false, cameraChunkRadius, playerChunkRadius, entityRadiusBlocks, entityHz, clientJar);
+		return new LiveSettings(false, false, cameraChunkRadius, playerChunkRadius, entityRadiusBlocks, entityHz, clientJar, chat);
 	}
 
 	/** Reads a whole number setting; blank or not a number gives -1, which the constructor turns into the default. */
