@@ -24,6 +24,14 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
+## 2026-12-14
+
+### Website
+
+- Linking a server is five steps instead of seven. Connecting the mod now shows, on the same page as the key, when
+  the server's first upload arrives (usually within a minute, with nobody needing to join or chat), and the last step
+  says how players get in, with the optional settings below it.
+
 ## 2026-12-13 · mod 2.16.0
 
 ### Mod 2.16.0

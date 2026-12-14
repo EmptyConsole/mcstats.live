@@ -37,7 +37,7 @@ import { handleMine, noteServer, saveServer } from './myservers.js';
 import { cleanTz, json } from './util.js';
 
 export const JOIN_FAILED = 'That server name and password don’t match.';
-const STEPS = 7;
+const STEPS = 5; // the /new wizard's steps (public/site.js STEPS); reaching the last one means setup is done
 
 const withCookies = (body, cookies, status = 200) => {
   const headers = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -122,7 +122,7 @@ export async function handleSite(request, env, url) {
     if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
     if (!email) return json({ email: null, servers: [], max });
     const servers = await serversOwnedBy(env, email);
-    return json({ email, max, super: isSuper(env, { email }), servers: servers.map((s) => ({ slug: s.slug, name: s.name, step: s.step ?? STEPS, created_at: s.created_at })) });
+    return json({ email, max, super: isSuper(env, { email }), servers: servers.map((s) => ({ slug: s.slug, name: s.name, step: Math.min(STEPS, s.step ?? STEPS), created_at: s.created_at })) });
   }
 
   if (!email) return json({ error: 'Sign in first.', reason: 'signed_out' }, 401);
@@ -200,7 +200,7 @@ export async function handleSite(request, env, url) {
   if (!row || (row.owner_email !== email && !isSuper(env, { email }))) return json({ error: 'not found' }, 404);
   const stub = tenantStub(env, row.id);
   const action = m[2] || '';
-  const step = async () => (await env.DIRECTORY.prepare('SELECT step FROM wizard WHERE server_id = ?').bind(row.id).first())?.step ?? STEPS;
+  const step = async () => Math.min(STEPS, (await env.DIRECTORY.prepare('SELECT step FROM wizard WHERE server_id = ?').bind(row.id).first())?.step ?? STEPS);
   const setStep = (n) => env.DIRECTORY.prepare(
     'INSERT INTO wizard (server_id, step, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT(server_id) DO UPDATE SET step = MAX(step, excluded.step), updated_at = excluded.updated_at'
   ).bind(row.id, Math.max(3, Math.min(STEPS, n)), Math.floor(Date.now() / 1000)).run();

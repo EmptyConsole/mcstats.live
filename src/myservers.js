@@ -100,7 +100,7 @@ async function listed(env, account) {
     .catch((err) => { console.error(`my servers: ${r.slug}:`, err.message); return null; })));
   return results.map((r, i) => {
     const c = cards[i];
-    const base = { slug: r.slug, name: r.name, opened_at: r.opened_at, owner: r.owner_email === account.email, step: r.owner_email === account.email ? (r.step ?? 7) : null };
+    const base = { slug: r.slug, name: r.name, opened_at: r.opened_at, owner: r.owner_email === account.email, step: r.owner_email === account.email ? Math.min(5, r.step ?? 5) : null };
     if (!c) return { ...base, access: null };
     const players = c.access ? c.players || [] : [];
     return {

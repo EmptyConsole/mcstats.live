@@ -68,7 +68,9 @@ as the `GOOGLE_CLIENT_SECRET` secret.
 Then open the site, choose **Link a server**, and follow the steps: create your mcstats account (or sign in), name the server, pick
 its address (`/<address>`, checked as you type; names the site uses or may come to use, like `/settings`, can't be taken) and whether its stats are **private** (players need its join
 password) or **public** (anyone with the address can look; no password needed), install the mod, paste the key it
-shows into the mod's config, and wait for the first upload. Players of a private server get in with its **join
+shows into the mod's config; the same step turns green when the mod's first upload arrives (it uploads within
+about 20 seconds of reading the key, with nobody on the server). The last of the five steps says how players get in,
+with the optional settings below it. Players of a private server get in with its **join
 link** (the last step offers to make one: a single address that lets in whoever opens it), or at `/join` with the
 server's name and password; a public server's stats are simply at its address. A public server can be made private
 later once it has a password.

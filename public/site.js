@@ -414,7 +414,7 @@
       api('/api/account/picture').catch(() => null),
     ]);
     const made = (site.servers || []).map((s) => h('li', {},
-      h('a', { href: `/${s.slug}`, text: s.name }), ' · ', h('a', { class: 'site-hint', href: `/new?server=${s.slug}`, text: s.step < 7 ? `finish setting up (step ${s.step} of 7)` : 'setup' })));
+      h('a', { href: `/${s.slug}`, text: s.name }), ' · ', h('a', { class: 'site-hint', href: `/new?server=${s.slug}`, text: s.step < 5 ? `finish setting up (step ${s.step} of 5)` : 'setup' })));
 
     const out = (path, text) => h('button', { type: 'button', class: 'btn', text, onclick: async () => { await api(path, {}).catch(() => {}); location.assign('/'); } });
     const face = h('div', { class: 'acct-face' }, pictureEl(me.picture, me.email, 'acct-face-pic'));
@@ -696,8 +696,8 @@
         h('span', { class: `my-role my-role-${role}`, text: ROLE[role][0], title: ROLE[role][1] }),
         h('span', { class: 'my-slug', text: `/${s.slug}` }),
         s.opened_at ? h('span', { text: `Opened ${ago(s.opened_at)}` }) : null,
-        s.owner && s.step != null && s.step < 7 ? h('a', { class: 'my-setup', href: `/new?server=${encodeURIComponent(s.slug)}`, text: `Finish setting up (step ${s.step} of 7)` }) : null,
-        s.owner && s.step === 7 ? h('a', { class: 'my-setup', href: `/new?server=${encodeURIComponent(s.slug)}&step=6`, text: 'Setup' }) : null,
+        s.owner && s.step != null && s.step < 5 ? h('a', { class: 'my-setup', href: `/new?server=${encodeURIComponent(s.slug)}`, text: `Finish setting up (step ${s.step} of 5)` }) : null,
+        s.owner && s.step >= 5 ? h('a', { class: 'my-setup', href: `/new?server=${encodeURIComponent(s.slug)}&step=5`, text: 'Setup' }) : null,
       ].filter(Boolean));
       const cell = onlineCell(s);
       r.online.replaceWith(cell);
@@ -821,15 +821,17 @@
   }
 
   // ---------------- /new ----------------
-  const STEPS = ['Your account', 'Name the server', 'Install the mod', 'Connect the mod', 'First upload', 'Optional setup', 'Done'];
+  // Setup is five steps. Connecting the mod and seeing its first upload are one step (the mod uploads within about 20 s
+  // of the key being saved, with nobody on the server), and the last step is sharing the page plus the optional settings.
+  const STEPS = ['Your account', 'Name the server', 'Install the mod', 'Connect the mod', 'Share and finish'];
   const W = { me: null, server: null, view: 1, key: null, mod: null, poll: null, waitingSince: null };
 
   function stepper() {
     const current = W.server ? W.server.step : (W.me?.email ? 2 : 1);
     return h('ol', { class: 'wiz-steps', 'aria-label': 'Steps' }, STEPS.map((label, i) => {
       const n = i + 1;
-      const done = n < current || (n === 7 && current === 7 && W.view === 7);
-      const can = W.server ? n >= 3 && n <= current : n === W.view;
+      const done = n < current || (n === 5 && current >= 5);
+      const can = W.server ? n >= 3 && n <= Math.min(current, 5) : n === W.view;
       const state = n === W.view ? 'now' : done ? 'done' : 'todo';
       const mark = h('span', { class: 'wiz-n', text: state === 'done' ? '' : String(n) }); // done: a pixel check, drawn in CSS
       const inner = can && n !== W.view
@@ -897,7 +899,7 @@
   function accountLine() {
     const out = h('button', { type: 'button', class: 'btn btn-quiet', text: 'Sign out' });
     out.addEventListener('click', async () => { await api('/api/account/logout', {}); location.assign('/new'); });
-    const mine = (W.me.servers || []).map((s) => h('li', {}, h('a', { href: `/new?server=${s.slug}`, text: s.name }), s.step < 7 ? h('span', { class: 'site-hint', text: ` · step ${s.step} of 7` }) : null));
+    const mine = (W.me.servers || []).map((s) => h('li', {}, h('a', { href: `/new?server=${s.slug}`, text: s.name }), s.step < 5 ? h('span', { class: 'site-hint', text: ` · step ${s.step} of 5` }) : null));
     return h('div', { class: 'wiz-account' },
       h('p', { class: 'site-hint', text: `Signed in as ${W.me.email}` }),
       mine.length ? h('div', {}, h('p', { class: 'site-label', text: 'Your servers' }), h('ul', { class: 'wiz-mine' }, mine),
@@ -915,12 +917,14 @@
     W.poll = null;
     W.view = n;
     if (W.server && n >= 3 && W.server.step < n) await api(`/api/site/servers/${W.server.slug}/step`, { step: n }).then((s) => { W.server = s; });
+    const mine = W.server && W.me?.servers?.find((x) => x.slug === W.server.slug);
+    if (mine && W.server.step) mine.step = W.server.step; // the sidebar's "step n of 5" keeps up
     const url = new URL(location.href);
     if (W.server) url.searchParams.set('server', W.server.slug);
     url.searchParams.set('step', String(n));
     url.searchParams.delete('fresh');
     history.replaceState(null, '', url);
-    ({ 1: stepEmail, 2: stepName, 3: stepInstall, 4: stepKey, 5: stepWait, 6: stepOptional, 7: stepDone })[n]();
+    ({ 1: stepEmail, 2: stepName, 3: stepInstall, 4: stepConnect, 5: stepFinish })[n]();
   }
   const next = (n) => h('button', { type: 'button', class: 'btn btn-primary site-go', text: 'Next', onclick: () => show(n) });
 
@@ -1175,11 +1179,62 @@
     return [h('code', { text: r.config_file })];
   }
 
-  function stepKey() {
+  // Connect the mod: make the key, put it in the mod's file, and watch for its first upload, all on one page. The
+  // mod uploads who's online about a second after it reads the key and every 20 s after that, with nobody on the
+  // server, so the status below the key usually turns green within a minute; nobody has to join or chat.
+  async function stepConnect() {
     const s = W.server;
     const err = errorLine();
     const out = h('div', { class: 'wiz-key' });
     const make = h('button', { type: 'button', class: 'btn btn-primary', text: s.info.key_created_at ? 'Make a new key' : 'Make the key' });
+    // where the mod is told to upload (the site's main address, whichever one this page is open at)
+    W.mod ||= await api('/api/site/mod').catch(() => null);
+    const upload = W.mod?.ingest_url || `${location.origin}/api/ingest/chat`;
+    const status = h('div', { class: 'wiz-wait', 'aria-live': 'polite', hidden: true });
+    const tips = h('div', { class: 'wiz-tips', hidden: true },
+      h('p', { class: 'site-label', text: 'Nothing yet? Check:' }),
+      h('ul', {},
+        h('li', {}, h('strong', { text: 'The server is running. ' }), 'The mod sends its first upload by itself while the server is up; nobody needs to be on it.'),
+        h('li', {}, h('strong', { text: 'The key. ' }), 'The ', h('code', { text: 'token=' }), ' line must be the whole key, starting ', h('code', { text: 'mcs_' }), ', from the last time you made one. The server’s log says “the token isn’t this server’s key” if not.'),
+        h('li', {}, h('strong', { text: 'The url. ' }), ...(upload === W.mod?.default_url
+          ? ['The file doesn’t need one. If it has a ', h('code', { text: 'url=' }), ' line, delete it (or make it ', h('code', { text: upload }), ').']
+          : ['It must be ', h('code', { text: upload }), '.'])),
+        h('li', {}, h('strong', { text: 'The mod loaded. ' }), 'Look in the server log, just after it starts, for “mcstats”. ', ...(W.edition === 'paper'
+          ? ['If it isn’t there, the jar isn’t in ', h('code', { text: 'plugins/' }), ', or the server isn’t on Paper. If the log says the jar is for another version, download the one for the version the server runs.']
+          : W.edition === 'fabric' || W.edition === 'forge'
+            ? ['If it isn’t there, the jar isn’t in ', h('code', { text: 'mods/' }), `, the server isn’t on ${W.edition === 'forge' ? 'Forge' : 'Fabric'} (the Fabric and Forge jars are different), or its Minecraft or Java version is wrong.`]
+            : ['If it isn’t there, the jar isn’t in ', h('code', { text: 'mods/' }), ' (Fabric or Forge) or ', h('code', { text: 'plugins/' }), ' (Paper), or it’s the wrong edition, or its Minecraft or Java version is wrong.'])),
+        h('li', {}, h('strong', { text: 'Outgoing HTTPS. ' }), 'Some hosts block connections from the server to the internet. It needs to reach ', h('code', { text: new URL(upload).host }), ' on port 443.')));
+    const go = next(5);
+    const skip = h('button', { type: 'button', class: 'btn btn-quiet', text: 'Skip for now', onclick: () => show(5) });
+    const draw = () => {
+      const i = W.server.info;
+      const keyed = W.key || i.key_created_at;
+      status.hidden = !keyed && !i.first_upload_at;
+      if (i.first_upload_at) {
+        status.className = 'wiz-wait ok';
+        status.replaceChildren(h('span', { class: 'wiz-dot' }), h('span', { text: `Connected. The first upload arrived ${fmtTime(i.first_upload_at)}.` }));
+        go.hidden = false;
+        skip.hidden = true;
+        tips.hidden = true;
+        clearInterval(W.poll);
+        W.poll = null;
+      } else {
+        status.className = 'wiz-wait';
+        status.replaceChildren(h('span', { class: 'wiz-dot' }), h('span', { text: 'Waiting for your server’s first upload… It usually comes within a minute of the key being saved in the file.' }));
+        go.hidden = true;
+        skip.hidden = false;
+        tips.hidden = !keyed || Date.now() - (W.waitingSince || Date.now()) < 90_000;
+      }
+    };
+    // checks every 5 s for the first upload, from when there's a key to wait on
+    const watch = () => {
+      if (W.poll || W.server.info.first_upload_at) return;
+      W.waitingSince ||= Date.now();
+      W.poll = setInterval(async () => {
+        try { await refreshServer(); draw(); } catch { /* try again */ }
+      }, 5000);
+    };
     const shown = (r) => {
       W.key = r;
       const area = h('textarea', { class: 'adm-input wiz-config', readonly: true, rows: '12', spellcheck: 'false' });
@@ -1197,63 +1252,26 @@
         try {
           const r = await api(`/api/site/servers/${s.slug}/key`, {});
           W.server = r.state;
+          W.waitingSince = Date.now();
           shown(r);
           make.textContent = 'Make a new key';
+          draw();
+          watch();
         } catch (x) { say(err, x.message); }
       });
     });
     if (W.key) shown(W.key);
     else if (s.info.key_created_at) out.append(h('p', { class: 'site-sub', text: `A key was made ${fmtTime(s.info.key_created_at)}. It isn’t shown again; make a new one if you need it (the old one stops working at once).` }));
-    frame('Connect the mod', 'The key tells the site that uploads come from your server. Only uploads with it reach your server’s stats.',
-      h('div', { class: 'site-row' }, make), out, err,
-      h('div', { class: 'site-row' }, next(5)));
-  }
-
-  async function stepWait() {
-    // where the mod is told to upload (the site's main address, whichever one this page is open at)
-    W.mod ||= await api('/api/site/mod').catch(() => null);
-    const upload = W.mod?.ingest_url || `${location.origin}/api/ingest/chat`;
-    const status = h('div', { class: 'wiz-wait', 'aria-live': 'polite' });
-    const tips = h('div', { class: 'wiz-tips', hidden: true },
-      h('p', { class: 'site-label', text: 'Nothing yet? Check:' }),
-      h('ul', {},
-        h('li', {}, h('strong', { text: 'The key. ' }), 'The ', h('code', { text: 'token=' }), ' line must be the whole key, starting ', h('code', { text: 'mcs_' }), ', from the last time you made one. The server’s log says “the token isn’t this server’s key” if not.'),
-        h('li', {}, h('strong', { text: 'The url. ' }), ...(upload === W.mod?.default_url
-          ? ['The file doesn’t need one. If it has a ', h('code', { text: 'url=' }), ' line, delete it (or make it ', h('code', { text: upload }), ').']
-          : ['It must be ', h('code', { text: upload }), '.'])),
-        h('li', {}, h('strong', { text: 'The mod loaded. ' }), 'Look in the server log, just after it starts, for “mcstats”. ', ...(W.edition === 'paper'
-          ? ['If it isn’t there, the jar isn’t in ', h('code', { text: 'plugins/' }), ', or the server isn’t on Paper. If the log says the jar is for another version, download the one for the version the server runs.']
-          : W.edition === 'fabric' || W.edition === 'forge'
-            ? ['If it isn’t there, the jar isn’t in ', h('code', { text: 'mods/' }), `, the server isn’t on ${W.edition === 'forge' ? 'Forge' : 'Fabric'} (the Fabric and Forge jars are different), or its Minecraft or Java version is wrong.`]
-            : ['If it isn’t there, the jar isn’t in ', h('code', { text: 'mods/' }), ' (Fabric or Forge) or ', h('code', { text: 'plugins/' }), ' (Paper), or it’s the wrong edition, or its Minecraft or Java version is wrong.'])),
-        h('li', {}, h('strong', { text: 'Something happens. ' }), 'The mod sends chat, joins and leaves as they happen. Join the server or say something in chat.'),
-        h('li', {}, h('strong', { text: 'Outgoing HTTPS. ' }), 'Some hosts block connections from the server to the internet. It needs to reach ', h('code', { text: new URL(upload).host }), ' on port 443.')));
-    const go = next(6);
-    go.hidden = true;
-    W.waitingSince ||= Date.now();
-    const draw = () => {
-      const i = W.server.info;
-      if (i.first_upload_at) {
-        status.className = 'wiz-wait ok';
-        status.replaceChildren(h('span', { class: 'wiz-dot' }), h('span', { text: `Connected. The first upload arrived ${fmtTime(i.first_upload_at)}.` }));
-        go.hidden = false;
-        tips.hidden = true;
-        clearInterval(W.poll);
-      } else {
-        status.className = 'wiz-wait';
-        status.replaceChildren(h('span', { class: 'wiz-dot' }), h('span', { text: 'Waiting for your server… Join it or say something in chat.' }));
-        tips.hidden = Date.now() - W.waitingSince < 3 * 60_000;
-      }
-    };
-    frame('Waiting for the first upload', 'This turns green when an upload with your server’s key arrives.', status, tips,
-      h('div', { class: 'site-row' }, go, h('button', { type: 'button', class: 'btn btn-quiet', text: 'Skip for now', onclick: () => show(6) })));
+    frame('Connect the mod', 'The key tells the site that uploads come from your server. Put it in the mod’s file and this page turns green when the first upload arrives.',
+      h('div', { class: 'site-row' }, make), out, err, status, tips,
+      h('div', { class: 'site-row' }, go, skip));
     draw();
-    W.poll = setInterval(async () => {
-      try { await refreshServer(); draw(); } catch { /* try again */ }
-    }, 5000);
+    if (W.key || s.info.key_created_at) watch();
   }
 
-  function stepOptional() {
+  // The last step: the server is set up. It says how players get in (the address, or a join link for a private
+  // server) with the button to open it, then the settings that can wait (also changeable later, from “Your servers”).
+  function stepFinish() {
     const s = W.server;
     const set = s.info.settings || {};
     const err = errorLine();
@@ -1294,7 +1312,7 @@
           if (pass.value) Object.assign(body, { password: pass.value, confirm: confirm2.value });
           W.server = await api(`/api/site/servers/${s.slug}/settings`, body);
           W.saved = true;
-          stepOptional(); // drawn again: whether it has a password may have changed
+          stepFinish(); // drawn again: whether it has a password may have changed
         } catch (x) { say(err, x.message); }
       });
     });
@@ -1341,32 +1359,44 @@
         h('li', {}, h('strong', { text: 'Liveview controls ' }), code('liveview_control'), ': admins who also enter the control key (',
           code('/liveview key control'), ') can run console commands and move items in chests from the website. Give that key only to people you’d make an operator.')));
 
-    frame('Optional setup', 'All of this can be changed later here, from “Your servers”.',
+    const head = shareParts();
+    frame(`${s.name} is set up`, s.info.first_upload_at ? 'Its stats fill in as things happen on the server.' : 'Its stats fill in once the mod’s first upload arrives (the Connect the mod step).',
+      ...head,
+      h('h2', { class: 'site-h2', text: 'Optional settings' }),
+      h('p', { class: 'site-sub', text: 'All of this can be changed later, here from “Your servers” or on the server’s Admin page.' }),
       form,
       h('h2', { class: 'site-h2', text: 'Web chat and Liveview' }), live,
       h('h2', { class: 'site-h2', text: 'Invite admins' }), invite,
       h('h2', { class: 'site-h2', text: 'Roster, teams and chat rules' }),
-      h('p', { class: 'site-sub', text: 'Who’s on which team, players’ real names, hidden players and which chat lines to leave out are on the server’s own Admin page, once you’ve opened it (the last step).' }),
-      h('div', { class: 'site-row' }, next(7)));
+      h('p', { class: 'site-sub', text: 'Who’s on which team, players’ real names, hidden players and which chat lines to leave out are on the server’s own Admin page, once you’ve opened it.' }),
+      h('div', { class: 'site-row' }, openButton('btn site-go')));
   }
 
-  function stepDone() {
-    const s = W.server;
-    const open = h('button', { type: 'button', class: 'btn btn-primary site-go', text: 'Open my server' });
+  // Opens the server's page (and marks setup finished, src/site.js /open).
+  function openButton(cls = 'btn btn-primary site-go') {
+    const open = h('button', { type: 'button', class: cls, text: 'Open my server' });
     open.addEventListener('click', () => busy(open, async () => {
-      const r = await api(`/api/site/servers/${s.slug}/open`, {});
+      const r = await api(`/api/site/servers/${W.server.slug}/open`, {});
       location.assign(r.url);
     }));
+    return open;
+  }
+
+  // How players get in, for the last step: the address for a public server; for a private one, a join link (or
+  // the server's name and password).
+  function shareParts() {
+    const s = W.server;
+    const open = openButton();
     const head = [h('p', {}, 'Its address: ', h('a', { href: s.url, text: s.url }))];
     const area = h('textarea', { class: 'adm-input wiz-config', readonly: true, rows: '3' });
 
     // public: the address is all anyone needs
     if (s.info.public) {
       area.value = `See our server’s stats on mcstats.live: ${s.url}`;
-      return frame('Done', `${s.name} is set up.`, ...head,
+      return [...head,
         h('p', { class: 'site-sub', text: 'It’s public: anyone with the address can see the stats.' }),
         h('p', { class: 'site-label', text: 'Send this to your players:' }),
-        area, h('div', { class: 'site-row' }, copyButton(() => area.value, 'Copy'), open));
+        area, h('div', { class: 'site-row' }, copyButton(() => area.value, 'Copy'), open)];
     }
 
     // private: a join link lets players straight in; without one they type the server's name and its password
@@ -1375,7 +1405,7 @@
       say(err, '');
       try {
         W.server = await api(`/api/site/servers/${s.slug}/joinlink`, { on });
-        stepDone();
+        stepFinish();
       } catch (x) { say(err, x.message); }
     });
     const linkButton = (text, on, cls = 'btn') => {
@@ -1386,30 +1416,30 @@
     if (s.join_link) {
       area.value = `See our server’s stats on mcstats.live: ${s.join_link}`;
       area.rows = 2;
-      return frame('Done', `${s.name} is set up.`, ...head,
+      return [...head,
         h('p', { class: 'site-sub', text: 'It’s private: players get in with the join link, or with the server’s name and join password.' }),
         h('p', { class: 'site-label', text: 'Send this to your players:' }),
         area,
         h('p', { class: 'site-hint', text: 'The link lets in anyone who opens it, with nothing to type, so send it only to your players. If it gets out, make a new link: the old one stops working. You can do both later too, on the server’s Admin page, under Server.' }),
         err,
-        h('div', { class: 'site-row' }, copyButton(() => area.value, 'Copy'), linkButton('New link', true), linkButton('Turn off the link', false, 'btn btn-quiet'), open));
+        h('div', { class: 'site-row' }, copyButton(() => area.value, 'Copy'), linkButton('New link', true), linkButton('Turn off the link', false, 'btn btn-quiet'), open)];
     }
     area.value = `See our server’s stats on mcstats.live: ${location.origin}/join?server=${s.slug}\nServer name: ${s.slug}\nPassword: (ask me)`;
-    frame('Done', `${s.name} is set up.`, ...head,
+    return [...head,
       h('p', { class: 'site-sub', text: 'It’s private: players need the join password to see the stats.' }),
       h('p', { class: 'site-label', text: 'The easy way: a join link' }),
       h('p', { class: 'site-hint', text: 'One link to send your players. Opening it lets them straight in: no server name or password to type.' }),
       h('div', { class: 'site-row' }, linkButton('Create a join link', true, 'btn btn-primary')),
       err,
       h('p', { class: 'site-label wiz-or', text: 'Or send this, with the password:' }),
-      area, h('div', { class: 'site-row' }, copyButton(() => area.value, 'Copy'), open));
+      area, h('div', { class: 'site-row' }, copyButton(() => area.value, 'Copy'), open)];
   }
 
   async function newPage() {
     W.me = await api('/api/site/me').catch(() => ({ email: null, servers: [] }));
     if (!W.me.email) return show(1);
     const want = params.get('server');
-    const pick = want ? W.me.servers.find((x) => x.slug === want) : (!params.has('fresh') && W.me.servers.find((x) => x.step < 7));
+    const pick = want ? W.me.servers.find((x) => x.slug === want) : (!params.has('fresh') && W.me.servers.find((x) => x.step < 5));
     if (pick || (want && W.me.super)) {
       W.server = { slug: pick?.slug || want };
       try {
@@ -1419,7 +1449,7 @@
         return show(2);
       }
       const asked = Number(params.get('step'));
-      return show(asked >= 3 && asked <= W.server.step ? asked : Math.max(3, W.server.step));
+      return show(asked >= 3 && asked <= Math.min(5, W.server.step) ? asked : Math.max(3, Math.min(5, W.server.step)));
     }
     show(2);
   }
