@@ -28,6 +28,8 @@ Nothing yet.
 
 ### Website
 
+- The mod page is shorter: the download comes first and each edition has four steps; picking a version that isn't
+  the newest says so in red under the button; "Not sure what server software?" opens to tell the editions apart.
 - AFK time (needs mod 2.17.0): the site now tells the time players were really playing from the time they were away
   from their keyboard, and shows who's AFK right now. Online now says "AFK" on an AFK player's chip in place of
   "since …", with the name (or, as heads, the head) greyed. The leaderboard, the

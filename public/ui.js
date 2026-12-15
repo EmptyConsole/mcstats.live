@@ -289,7 +289,8 @@
 
   // downloads: every jar the site has (scripts/mod-info.mjs), newest mod first. suggested: the file to start on.
   // edition: only that edition's jars ('fabric', 'paper' or 'forge'); the jars from before Paper are Fabric's.
-  function modDownload(downloads, { suggested = null, latest = null, fallback = null, edition = 'fabric' } = {}) {
+  // oldWarning: say, in red under the button, when the version picked isn't the newest (the site's pages).
+  function modDownload(downloads, { suggested = null, latest = null, fallback = null, edition = 'fabric', oldWarning = false } = {}) {
     const list = (downloads || []).filter((d) => editionOf(d) === edition);
     const ed = EDITIONS[edition] || EDITIONS.fabric;
     if (!list.length) {
@@ -301,6 +302,7 @@
     const ver = make('select', { 'aria-label': 'Mod version' });
     const link = make('a', { class: 'btn btn-primary site-go' });
     const hint = make('span', { class: 'site-hint' });
+    const old = make('p', { class: 'site-err mod-dl-old', hidden: true });
     game.value = start.label;
     const fill = (keep) => {
       const here = list.filter((d) => d.label === game.value);
@@ -314,6 +316,10 @@
       Object.assign(link.dataset, { loader: edition, mc: d.label, version: d.version }); // for the mod_download event (track.js)
       link.textContent = `Download mcstats ${d.version} for ${ed.name}`;
       hint.textContent = [d.file, `Minecraft ${d.label}`, ed.kind, 'server side', d.java && `Java ${d.java.replace('>=', '')}+`].filter(Boolean).join(' · ');
+      old.hidden = !oldWarning || !latest || d.version === latest;
+      if (!old.hidden) old.textContent = list.some((x) => x.label === d.label && x.version === latest)
+        ? `This isn’t the newest version: ${latest} is. Older versions miss fixes and features, so use one only if you need it.`
+        : `This isn’t the newest version: ${latest} isn’t made for Minecraft ${d.label}, so this is the newest for it. It misses fixes and features ${latest} has.`;
     };
     game.addEventListener('change', () => { fill(null); show(); });
     ver.addEventListener('change', show);
@@ -323,7 +329,7 @@
       make('div', { class: 'mod-dl-picks' },
         make('label', { class: 'mod-dl-field' }, make('span', { class: 'site-label', text: 'Minecraft' }), game),
         make('label', { class: 'mod-dl-field' }, make('span', { class: 'site-label', text: 'Mod version' }), ver)),
-      make('div', { class: 'mod-get' }, link, hint));
+      make('div', { class: 'mod-get' }, link, hint), old);
   }
 
   // The visitor's own language, for every page of the site, a year at a time; null forgets it, so each page is in its

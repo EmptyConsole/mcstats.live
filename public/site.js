@@ -1057,7 +1057,7 @@
   function modPicker(m, edition) {
     const own = edition !== 'fabric' ? m[edition] : null;
     const fallback = own ? { url: own.jar_url, file: own.jar } : { url: m.jar_url, file: m.jar };
-    return window.mcstatsUI.modDownload(m.downloads, { suggested: own ? own.jar : m.jar, latest: m.version, fallback, edition });
+    return window.mcstatsUI.modDownload(m.downloads, { suggested: own ? own.jar : m.jar, latest: m.version, fallback, edition, oldWarning: true });
   }
 
   // Which edition the page starts on: the last one picked in this browser, or none (the owner picks).
@@ -1069,9 +1069,9 @@
     return h('div', { class: 'mod-edition-pick' },
       h('p', { class: 'site-label', text: 'What does your Minecraft server run?' }),
       window.mcstatsUI.editionChoice(W.edition, (e) => { W.edition = e; onPick(e); }),
-      h('p', { class: 'site-hint' }, 'Not sure? Look in the server’s folder (or its hosting panel’s file manager): a ', h('code', { text: 'plugins' }),
+      h('details', { class: 'mod-unsure' }, h('summary', { text: 'Not sure what server software?' }), h('p', { class: 'site-hint' }, 'Look in the server’s folder (or its hosting panel’s file manager): a ', h('code', { text: 'plugins' }),
         ' folder means Paper; a ', h('code', { text: 'mods' }), ' folder means Fabric or Forge, and the server’s log says which as it starts (and Forge’s folder has a ',
-        h('code', { text: 'libraries/net/minecraftforge' }), ' folder). Vanilla, Spigot, Bukkit, NeoForge and Folia servers aren’t supported.'));
+        h('code', { text: 'libraries/net/minecraftforge' }), ' folder). Vanilla, Spigot, Bukkit, NeoForge and Folia servers aren’t supported.')));
   }
 
   // Which Java each Minecraft version needs (the jars ask for the same: Java 17 up to 1.20.4).
@@ -1091,16 +1091,20 @@
       const newest = mine.filter((d) => d.version === m.version);
       return [...new Set((newest.length ? newest : mine).map((d) => d.label))];
     };
+    // /new ticks off every step in the order they're done; /mod starts with the download, whose picker already says
+    // which Minecraft and Java versions each jar is for, so it leaves out the Minecraft step.
+    const steps = (mc, others, download, place) => h('ol', { class: checks ? 'wiz-checks' : 'wiz-checks mod-steps' },
+      ...(checks ? [mc, ...others, download, place] : [download, ...others, place]));
     if (edition === 'paper') {
       const p = m.paper || {};
       const versions = built('paper');
-      return h('ol', { class: checks ? 'wiz-checks' : 'wiz-checks mod-steps' },
+      return steps(
         item('Minecraft (Java Edition)',
-          h('p', {}, 'The plugin is built for ', versions.length ? list(versions) : list(p.minecraft || []), '. Each jar runs only on the versions it’s built for, so pick the one the server runs when you download it below (the server’s log says which if it’s wrong). ', JAVA)),
+          h('p', {}, 'The plugin is built for ', versions.length ? list(versions) : list(p.minecraft || []), '. Each jar runs only on the versions it’s built for, so pick the one the server runs when you download it below (the server’s log says which if it’s wrong). ', JAVA)), [
         item('A Paper server',
           h('p', {}, 'It’s a Paper plugin: get Paper from ', h('a', { href: p.server_url || 'https://papermc.io/downloads/paper', target: '_blank', rel: 'noopener', text: 'papermc.io' }), ', or switch the server to Paper in its hosting panel. Forks of Paper such as Purpur usually work too, but only Paper itself is tested. It doesn’t run on Spigot, Bukkit or Folia.')),
         item('No other plugins needed',
-          h('p', {}, 'Everything it uses comes with Paper.')),
+          h('p', {}, 'Everything it uses comes with Paper.'))],
         item(`The mcstats plugin ${m.version}`, modPicker(m, 'paper')),
         item('Put it in the server’s plugins folder, and restart',
           h('p', {}, 'Copy the jar into the ', code('plugins/'), ' folder of the ', h('strong', { text: 'server' }), ' (next to its ', code('server.properties'), '), then restart the server. Players don’t install anything.'),
@@ -1110,14 +1114,14 @@
     if (edition === 'forge') {
       const f = m.forge || {};
       const versions = built('forge');
-      return h('ol', { class: checks ? 'wiz-checks' : 'wiz-checks mod-steps' },
+      return steps(
         item('Minecraft (Java Edition)',
-          h('p', {}, 'The mod is built for ', versions.length ? list(versions) : list(f.minecraft || []), '. Each jar runs only on the versions it’s built for, so pick the one the server runs when you download it below. ', JAVA)),
+          h('p', {}, 'The mod is built for ', versions.length ? list(versions) : list(f.minecraft || []), '. Each jar runs only on the versions it’s built for, so pick the one the server runs when you download it below. ', JAVA)), [
         item('A Forge server',
           h('p', {}, 'It’s a Forge mod: install the server with Forge’s installer from ', h('a', { href: f.server_url || 'https://files.minecraftforge.net/', target: '_blank', rel: 'noopener', text: 'files.minecraftforge.net' }),
             ' (', f.forge_built ? ['the mod is built with Forge ', code(f.forge_built), '; '] : '', 'any Forge for that Minecraft version works), or switch the server to Forge in its hosting panel. It doesn’t run on NeoForge.')),
         item('No other mods needed',
-          h('p', {}, 'Everything it uses comes with Forge.')),
+          h('p', {}, 'Everything it uses comes with Forge.'))],
         item(`The mcstats mod ${m.version} for Forge`, modPicker(m, 'forge')),
         item('Put it in the server’s mods folder, and restart',
           h('p', {}, 'Copy the jar into the ', code('mods/'), ' folder of the ', h('strong', { text: 'server' }), ' (next to its ', code('server.properties'), '), then restart the server. Players don’t install anything, and players without it can join.'),
@@ -1125,14 +1129,14 @@
           h('p', { class: 'site-hint' }, 'It does everything the Fabric mod does. It only runs on a server: in single player it stays off.')));
     }
     const extra = Object.entries(m.other_depends || {});
-    return h('ol', { class: checks ? 'wiz-checks' : 'wiz-checks mod-steps' },
+    return steps(
       item('Minecraft (Java Edition)',
-        h('p', {}, 'The mod is built for ', (m.downloads?.length ? built('fabric') : [m.minecraft_built]).map((l, i, all) => [code(l), i < all.length - 1 ? ', ' : '']).flat(), '. Pick the one the server runs when you download it below. ', JAVA)),
+        h('p', {}, 'The mod is built for ', (m.downloads?.length ? built('fabric') : [m.minecraft_built]).map((l, i, all) => [code(l), i < all.length - 1 ? ', ' : '']).flat(), '. Pick the one the server runs when you download it below. ', JAVA)), [
       item('Fabric Loader',
         h('p', {}, 'The server needs the Fabric mod loader (the mod is built with ', code(m.loader_built), '; any recent one works). Install it with the ', h('a', { href: m.loader_installer, target: '_blank', rel: 'noopener', text: 'official Fabric server installer' }), '. Many hosting panels can switch a server to Fabric for you.')),
       item('Fabric API: not needed',
         h('p', {}, 'The pieces of Fabric API the mod uses (', code(m.fabric_api.version), ') are built into its jar. If the server has Fabric API already, that’s fine too.')),
-      extra.length ? item('Other mods it needs', h('ul', {}, extra.map(([k, v]) => h('li', {}, code(k), ' ', code(String(v)))))) : null,
+      extra.length ? item('Other mods it needs', h('ul', {}, extra.map(([k, v]) => h('li', {}, code(k), ' ', code(String(v)))))) : null].filter(Boolean),
       item(`The mcstats mod ${m.version}`, modPicker(m, 'fabric')),
       item('Put it in the server’s mods folder, and restart',
         h('p', {}, 'Copy the jar into the ', code('mods/'), ' folder of the ', h('strong', { text: 'server' }), ' (next to its ', code('server.properties'), '), then restart the server. Players don’t install anything.'),
@@ -1162,7 +1166,7 @@
     const mine = (me.servers || []).map((s) => h('li', {}, h('a', { href: `/new?server=${s.slug}&step=4`, text: s.name }), h('span', { class: 'site-hint', text: ' · make or replace its key' })));
     main.replaceChildren(h('section', { class: 'card site-card mod-page' },
       h('h1', { class: 'site-title', text: 'The mcstats mod' }),
-      h('p', { class: 'site-sub', text: 'It runs on the Minecraft server and sends what happens there to the server’s mcstats page. It comes as a Fabric mod, a Paper plugin and a Forge mod, for every Minecraft version from 1.20.1; they do the same things. It’s for whoever runs the server: players don’t install anything.' }),
+      h('p', { class: 'site-sub', text: 'It runs on the Minecraft server and sends what happens to the server’s mcstats.live page. It comes as a Fabric mod, a Paper plugin and a Forge mod, Minecraft 1.20.1+. Players don’t install anything.' }),
       h('h2', { class: 'site-h2', text: 'Installing it' }),
       ...installFor(m, false),
       h('h2', { class: 'site-h2', text: 'Connecting it' }),

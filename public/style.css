@@ -4117,6 +4117,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .mod-dl-field .mc-select { min-width: 190px; padding: 6px 28px 6px 9px; font-size: 14px; }
 .mod-dl .mod-get { margin: 0; }
 .mod-dl .site-go { text-decoration: none; }
+.mod-dl-old { margin: -4px 0 0; }  /* an older version picked, in red under the button (site pages only) */
 .adm-mod-dl .site-title { font-size: 26px; }
 /* Fabric or Paper (public/ui.js editionChoice): the two-card choice from /new's visibility, asked before the
    install steps on /mod and /new and above the download on Admin; the steps for the picked one go under it */
@@ -4125,6 +4126,14 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .wiz-vis.mod-edition { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 520px) { .wiz-vis.mod-edition { grid-template-columns: minmax(0, 1fr); } }
 .mod-edition-pick .site-hint { margin: 0; }
+/* "Not sure what server software? ▶": how to tell the editions apart, folded away until asked for */
+.mod-unsure > summary { list-style: none; cursor: pointer; width: fit-content; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.mod-unsure > summary::-webkit-details-marker { display: none; }
+.mod-unsure > summary::after { content: "▶\FE0E"; display: inline-block; margin-left: 6px; font-size: 10px; transition: transform 0.15s; }
+.mod-unsure[open] > summary::after { transform: rotate(90deg); }
+.mod-unsure > summary:hover { color: var(--ink); }
+.mod-unsure[open] > summary { margin-bottom: 6px; }
+@media (prefers-reduced-motion: reduce) { .mod-unsure > summary::after { transition: none; } }
 .adm-mod-dl .mod-edition { margin: 4px 0 12px; }
 .mod-edition-steps { display: grid; gap: 14px; }
 .mod-edition-wait { margin: 0; }
