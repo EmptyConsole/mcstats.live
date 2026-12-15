@@ -22,12 +22,18 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
+Nothing yet.
+
+## 2026-12-15
+
 ### Website
 
 - A server's pages say whether it's **cracked** (anyone can join, paid Minecraft account or not) or **premium** (only
   paid Java accounts), as a tag with a padlock beside its status at the top. Hover, focus or tap it for what that
   means. It's told from the accounts players joined with, so it works with any mod version and behind a proxy.
 - The WysternCraft banner on the front page wears its Cracked tag.
+- The cracked/premium tag's padlock is narrower, lights up when you point at it, and no longer turns the pointer into
+  a question mark.
 
 ## 2026-12-14 · mod 2.17.0, 2.17.1
 
