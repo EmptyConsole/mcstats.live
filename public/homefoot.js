@@ -700,6 +700,33 @@ export function mountFoot(root) {
         if (n > 0.62) { bg.fillStyle = `rgba(20, 2, 2, ${(0.22 + (n - 0.62) * 0.8) * c.hz})`; bg.fillRect(x + sx, y + sy, 4, 4); }
       }
     }
+    // How deep each leaf is inside its canopy: 1 on the edge, more the further in. Leaves stand in open sky, so the
+    // light gives them all full daylight; this shades the inner ones instead, as the leaves round them would. The
+    // trunk counts as canopy, so the leaves either side of it aren't taken for an edge.
+    const canopy = (c) => !!c && (LEAFY.has(c.fg) || (c.out && /_log$/.test(c.fg || '')));
+    const depth = new Uint8Array(cells.length);
+    let edge = [];
+    for (let i = 0; i < cells.length; i++) {
+      if (!LEAFY.has(cells[i].fg)) continue;
+      const col = i % W, r = (i / W) | 0;
+      const inside = [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dr]) => col + dx >= 0 && col + dx < W && canopy(cells[(r + dr) * W + col + dx]));
+      if (!inside) { depth[i] = 1; edge.push(i); }
+    }
+    for (let d = 1; edge.length && d < 4; d++) {
+      const next = [];
+      for (const i of edge) {
+        const col = i % W, r = (i / W) | 0;
+        for (const [dx, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          if (col + dx < 0 || col + dx >= W) continue;
+          const j = (r + dr) * W + col + dx;
+          if (j >= 0 && j < cells.length && !depth[j] && LEAFY.has(cells[j].fg)) { depth[j] = d + 1; next.push(j); }
+        }
+      }
+      edge = next;
+    }
+    for (let i = 0; i < cells.length; i++) if (LEAFY.has(cells[i].fg) && !depth[i]) depth[i] = 4;
+    const LEAF_SHADE = [0, 0, 0.2, 0.34, 0.44];
+
     for (let i = 0; i < cells.length; i++) {
       const c = cells[i], col = i % W, r = (i / W) | 0, x = col * T, y = r * T, wx = col + world.x0;
       if (c.bg) {
@@ -720,6 +747,7 @@ export function mountFoot(root) {
       else if (c.rot) {
         bg.save(); bg.translate(x + T / 2, y + T / 2); bg.rotate((c.rot * Math.PI) / 2); draw(bg, c.fg, -T / 2, -T / 2); bg.restore();
       } else draw(bg, c.fg, x, y);
+      if (LEAF_SHADE[depth[i]]) { bg.fillStyle = `rgba(0, 0, 0, ${LEAF_SHADE[depth[i]]})`; bg.fillRect(x, y, T, T); }
     }
 
     // the light: one pixel a block, darkest where nothing reaches, smoothed when it's drawn up to size
