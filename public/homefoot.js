@@ -725,7 +725,25 @@ export function mountFoot(root) {
       edge = next;
     }
     for (let i = 0; i < cells.length; i++) if (LEAFY.has(cells[i].fg) && !depth[i]) depth[i] = 4;
-    const LEAF_SHADE = [0, 0, 0.2, 0.34, 0.44];
+    // The shade itself: a little for each step in, and a little for each leaf overhead (the light comes from the
+    // sky), one pixel a block. It's drawn up to size smoothed, so it fades across the canopy rather than stepping
+    // block by block, and only where there are leaves.
+    const shadeMap = document.createElement('canvas');
+    shadeMap.width = W; shadeMap.height = ROWS;
+    const sm = shadeMap.getContext('2d'), sImg = sm.createImageData(W, ROWS);
+    let anyLeaf = false;
+    for (let col = 0; col < W; col++) {
+      let above = 0;
+      for (let r = 0; r < ROWS; r++) {
+        const i = r * W + col;
+        if (!LEAFY.has(cells[i].fg)) { if (!canopy(cells[i])) above = 0; continue; }
+        anyLeaf = true;
+        const a = Math.min(0.26, 0.07 * (depth[i] - 1) + 0.025 * above);
+        sImg.data[i * 4 + 3] = Math.round(a * 255);
+        above++;
+      }
+    }
+    sm.putImageData(sImg, 0, 0);
 
     for (let i = 0; i < cells.length; i++) {
       const c = cells[i], col = i % W, r = (i / W) | 0, x = col * T, y = r * T, wx = col + world.x0;
@@ -747,7 +765,18 @@ export function mountFoot(root) {
       else if (c.rot) {
         bg.save(); bg.translate(x + T / 2, y + T / 2); bg.rotate((c.rot * Math.PI) / 2); draw(bg, c.fg, -T / 2, -T / 2); bg.restore();
       } else draw(bg, c.fg, x, y);
-      if (LEAF_SHADE[depth[i]]) { bg.fillStyle = `rgba(0, 0, 0, ${LEAF_SHADE[depth[i]]})`; bg.fillRect(x, y, T, T); }
+    }
+    if (anyLeaf) {
+      // smoothed up to size, then cut to the leaves' own blocks so none of it falls on the sky or the trunk
+      const shade = document.createElement('canvas');
+      shade.width = base.width; shade.height = base.height;
+      const sg = shade.getContext('2d');
+      sg.imageSmoothingEnabled = true; sg.imageSmoothingQuality = 'high';
+      sg.drawImage(shadeMap, 0, 0, shade.width, shade.height);
+      sg.globalCompositeOperation = 'destination-in';
+      sg.fillStyle = '#000';
+      for (let i = 0; i < cells.length; i++) if (LEAFY.has(cells[i].fg)) sg.fillRect((i % W) * T, ((i / W) | 0) * T, T, T);
+      bg.drawImage(shade, 0, 0);
     }
 
     // the light: one pixel a block, darkest where nothing reaches, smoothed when it's drawn up to size

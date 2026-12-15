@@ -32,7 +32,7 @@ Nothing yet.
   paid Java accounts), as a tag with a padlock beside its status at the top. Hover, focus or tap it for what that
   means. It's told from the accounts players joined with, so it works with any mod version and behind a proxy.
 - The WysternCraft banner on the front page wears its Cracked tag.
-- The trees in the front page's footer are shaded inside: leaves deeper in a canopy are darker than the ones on its
+- The trees in the front page's footer are softly shaded inside: leaves deeper in a canopy, and under others, are darker than those on its
   edge, so oaks, birches and spruces read as round rather than flat.
 - The cracked/premium tag's padlock is narrower, lights up when you point at it, and no longer turns the pointer into
   a question mark.
