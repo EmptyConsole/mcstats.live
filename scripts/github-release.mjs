@@ -37,12 +37,14 @@ else versions = [/^version=(.+)$/m.exec(readFileSync(join(root, 'mod/gradle.prop
 const remoteTags = new Set(gh(['api', 'repos/{owner}/{repo}/tags', '--paginate', '--jq', '.[].name']).split('\n').filter(Boolean));
 const existing = new Set(gh(['release', 'list', '--limit', '1000', '--json', 'tagName', '--jq', '.[].tagName']).split('\n').filter(Boolean));
 
-// Edition names, in the order the notes list them, from the jar's prefix.
-const EDITIONS = [['mcstats-chat', 'Fabric'], ['mcstats-paper', 'Paper'], ['mcstats-forge', 'Forge']];
+// Edition names, in the order the notes list them, from the jar's prefix. Fabric's jars were mcstats-chat-… up to
+// 2.17.0 and are mcstats-fabric-… from 2.17.1.
+const EDITIONS = [['mcstats-fabric', 'Fabric'], ['mcstats-chat', 'Fabric'], ['mcstats-paper', 'Paper'], ['mcstats-forge', 'Forge']];
 
 function jarsFor(version) {
-  // mcstats-chat-2.15.1+mc1.21.11.jar, and the first jars' plain mcstats-chat-2.1.0.jar
-  const re = new RegExp(`^mcstats-(chat|paper|forge)-${version.replace(/\./g, '\\.')}(\\+mc[\\d.]+)?\\.jar$`);
+  // mcstats-fabric-2.17.1+mc1.21.11.jar, before that mcstats-chat-2.15.1+mc1.21.11.jar, and the first jars' plain
+  // mcstats-chat-2.1.0.jar
+  const re = new RegExp(`^mcstats-(fabric|chat|paper|forge)-${version.replace(/\./g, '\\.')}(\\+mc[\\d.]+)?\\.jar$`);
   return existsSync(downloads) ? readdirSync(downloads).filter((f) => re.test(f)).sort() : [];
 }
 
@@ -52,10 +54,11 @@ function notesFor(version, jars) {
   if (!jars.length) {
     lines.push('No jars are kept for this version. Download the latest one from [mcstats.live](https://mcstats.live) or the [latest release](https://github.com/EmptyConsole/mcstats.live/releases/latest).');
   } else {
-    const kinds = EDITIONS.filter(([p]) => jars.some((j) => j.startsWith(p + '-'))).map(([, n]) => n);
+    const kinds = [...new Set(EDITIONS.filter(([p]) => jars.some((j) => j.startsWith(p + '-'))).map(([, n]) => n))];
+    const fabric = jars.some((j) => j.startsWith('mcstats-fabric-')) ? 'mcstats-fabric' : 'mcstats-chat';
     lines.push(`**Which jar:** ${kinds.length > 1 ? 'pick your server\'s software' : kinds[0] + ' only'}` +
       (jars.some((j) => j.includes('+mc')) ? ', then the jar ending in your Minecraft version (`+mc1.21.11` is for 1.21.11).' : '.'));
-    if (kinds.length > 1) lines.push('', '- `mcstats-chat-…` Fabric, in `mods/`', ...(kinds.includes('Paper') ? ['- `mcstats-paper-…` Paper (and its forks), in `plugins/`'] : []), ...(kinds.includes('Forge') ? ['- `mcstats-forge-…` Forge, in `mods/`'] : []));
+    if (kinds.length > 1) lines.push('', `- \`${fabric}-…\` Fabric, in \`mods/\``, ...(kinds.includes('Paper') ? ['- `mcstats-paper-…` Paper (and its forks), in `plugins/`'] : []), ...(kinds.includes('Forge') ? ['- `mcstats-forge-…` Forge, in `mods/`'] : []));
     lines.push('', 'Setup is in [mod/README.md](https://github.com/EmptyConsole/mcstats.live/blob/main/mod/README.md). Your server\'s page on [mcstats.live](https://mcstats.live) has the same jars and its key.');
   }
   return lines.join('\n') + '\n';

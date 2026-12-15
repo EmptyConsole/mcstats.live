@@ -57,8 +57,8 @@ final class AutoUpdater {
 	private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
 	private static final Pattern VERSION = Pattern.compile("(\\d+)\\.(\\d+)\\.(\\d+)");
 	// this mod's own jars, as a release names them, and what an update leaves behind
-	private static final Pattern OWN_JAR = Pattern.compile("mcstats-(?:chat|paper|forge)-[\\w.+-]+\\.jar");
-	private static final Pattern LEFTOVER = Pattern.compile("mcstats-(?:chat|paper|forge)-[\\w.+-]+\\.jar\\.old|\\.mcstats-update-[\\w.+-]+\\.part");
+	private static final Pattern OWN_JAR = Pattern.compile("mcstats-(?:fabric|chat|paper|forge)-[\\w.+-]+\\.jar");
+	private static final Pattern LEFTOVER = Pattern.compile("mcstats-(?:fabric|chat|paper|forge)-[\\w.+-]+\\.jar\\.old|\\.mcstats-update-[\\w.+-]+\\.part");
 	private static final long MAX_SIZE = 64L << 20;
 	// after a failed try, the next offer (each reconnect brings one) waits this long
 	private static final long RETRY_MS = 60L * 60 * 1000;

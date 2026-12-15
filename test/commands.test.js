@@ -192,7 +192,7 @@ describe('which edition the server runs', () => {
     expect(Object.keys(me.mod_update.jars).sort()).toEqual(['fabric', 'forge', 'paper']);
     expect(me.mod_update.jars.paper.file).toMatch(/^mcstats-paper-/);
     expect(me.mod_update.jars.forge.file).toMatch(/^mcstats-forge-/);
-    expect(me.mod_update.jars.fabric.file).toMatch(/^mcstats-chat-/);
+    expect(me.mod_update.jars.fabric.file).toMatch(/^mcstats-fabric-/);
     const state = await (await call(`/${a.slug}/api/admin?season=1`, { cookie: owner })).json();
     expect(state.mod.server_edition).toBeNull();
     expect(state.mod.suggested).toBeNull();
@@ -215,10 +215,10 @@ describe('which edition the server runs', () => {
     const a = await makeServer('ed-fabric');
     const owner = await accountCookie(a.owner);
     const mod = await modSocket(a, 'mcstats-chat/2.3.0 (Minecraft 1.21.11)');
-    expect((await mod.next('update')).jar).toMatch(/^\/downloads\/mcstats-chat-[\d.]+\+mc1\.21\.11\.jar$/);
+    expect((await mod.next('update')).jar).toMatch(/^\/downloads\/mcstats-fabric-[\d.]+\+mc1\.21\.11\.jar$/);
     const state = await (await call(`/${a.slug}/api/admin?season=1`, { cookie: owner })).json();
     expect(state.link.edition).toBe('fabric');
-    expect(state.mod.suggested).toMatch(/^mcstats-chat-/);
+    expect(state.mod.suggested).toMatch(/^mcstats-fabric-/);
     mod.sock.close();
   });
 });

@@ -24,7 +24,12 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-14 · mod 2.17.0
+## 2026-12-14 · mod 2.17.0, 2.17.1
+
+### Mod 2.17.1
+
+- The Fabric mod's jar is renamed `mcstats-fabric-…` (it was `mcstats-chat-…`), so every edition's jar names its
+  server software. Updating by hand, delete the old `mcstats-chat-…` jar. [Details](mod/CHANGELOG.md#2171-2026-12-14)
 
 ### Website
 

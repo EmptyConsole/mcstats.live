@@ -188,7 +188,7 @@ restart: going to 2.15.0 takes one more restart.
 
 The dashboard walks you through this: open it, choose **Create a server**, and follow the steps. In short:
 
-1. **Install the mod** on the server: `mcstats-chat-<version>.jar` (from the dashboard's setup page) into the
+1. **Install the mod** on the server: `mcstats-fabric-<version>+mc<minecraft>.jar` (Fabric; `mcstats-chat-…` up to 2.17.0) (from the dashboard's setup page) into the
    server's `mods/` folder. The server needs Fabric Loader and the Minecraft version in `fabric.mod.json`;
    the Fabric API pieces the mod uses are built into its jar (on Forge, `mcstats-forge-<version>.jar`, and the
    server needs Forge). Restart the server once; that creates
@@ -518,7 +518,7 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.17.0+mc<mc>.jar (Fabric)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-fabric-2.17.1+mc<mc>.jar (Fabric)
                                  #   paper/<mc>/build/libs/mcstats-paper-2.17.0+mc<mc>.jar (Paper)
                                  #   forge/<mc>/build/libs/mcstats-forge-2.17.0+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version

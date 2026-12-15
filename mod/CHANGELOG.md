@@ -1,7 +1,8 @@
 # Changelog: the mcstats server mod
 
 Every release of the mod in `mod/`, newest first. The version is `version` in
-[gradle.properties](gradle.properties); the jar is `mcstats-chat-<version>.jar`.
+[gradle.properties](gradle.properties); the jar is `mcstats-fabric-<version>+mc<minecraft>.jar`
+(Fabric; `mcstats-chat-…` up to 2.17.0), `mcstats-paper-…` (Paper) or `mcstats-forge-…` (Forge).
 
 The numbers follow [semantic versioning](https://semver.org): a patch release fixes something, a minor
 release adds something that older dashboards simply ignore, and a major release changes what the mod is
@@ -21,6 +22,16 @@ lead-in like `**Whispers.**` becomes its title). If servers should update soon (
 lost), put this line straight under the version's heading, and the notice says so louder:
 
     **Urgent:** why, in one sentence.
+
+## 2.17.1 (2026-12-14)
+
+### Changed
+
+- **The Fabric mod's jar is now called `mcstats-fabric-…`**, like `mcstats-paper-…` and `mcstats-forge-…`, so the
+  name says which server software it's for. It was `mcstats-chat-…`. Nothing else changes: the config file is still
+  `config/mcstats-chat.properties`, and the mod works as before.
+- If you update by hand, delete the old `mcstats-chat-…` jar from `mods/` when you put the new one in: with both
+  there, Fabric won't start. A server that updates itself does this on its own.
 
 ## 2.17.0 (2026-12-14)
 

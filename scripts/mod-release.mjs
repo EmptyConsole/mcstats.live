@@ -1,4 +1,4 @@
-// Puts the mod's jars where the site serves them: every mod/versions/<mc>/build/libs/mcstats-chat-<version>+mc<mc>.jar
+// Puts the mod's jars where the site serves them: every mod/versions/<mc>/build/libs/mcstats-fabric-<version>+mc<mc>.jar
 // (Fabric), mod/paper/<mc>/build/libs/mcstats-paper-<version>+mc<mc>.jar (Paper) and
 // mod/forge/<mc>/build/libs/mcstats-forge-<version>+mc<mc>.jar (Forge) that `./gradlew build` made goes
 // to public/downloads/ (served at /downloads/), then src/modinfo.gen.js is
@@ -19,7 +19,7 @@ mkdirSync(out, { recursive: true });
 const copied = [], missing = [];
 for (const mc of readdirSync(join(root, 'mod/versions')).sort()) {
   if (!existsSync(join(root, 'mod/versions', mc, 'gradle.properties'))) continue;
-  const file = `mcstats-chat-${version}+mc${mc}.jar`;
+  const file = `mcstats-fabric-${version}+mc${mc}.jar`;
   const from = join(root, 'mod/versions', mc, 'build/libs', file);
   if (existsSync(from)) { copyFileSync(from, join(out, file)); copied.push(file); } else missing.push(`${mc} (Fabric)`);
 }

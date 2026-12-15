@@ -16,7 +16,7 @@ def javaVersion = (project.property('java_version') as String).toInteger()
 apply plugin: remap ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
 
 base {
-	archivesName = 'mcstats-chat'
+	archivesName = 'mcstats-fabric'
 }
 version = "${rootProject.property('version')}+mc${project.name}"
 group = rootProject.property('group')

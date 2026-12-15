@@ -784,8 +784,8 @@ commands** box on the Activity page starts closed (it does unless switched off; 
 
 ## Getting the mod
 
-The jars are in `public/downloads/` (kept in git, so a deploy from a push serves them): `mcstats-chat-*.jar` is the
-Fabric mod, `mcstats-paper-*.jar` the Paper plugin and `mcstats-forge-*.jar` the Forge mod. People find them at
+The jars are in `public/downloads/` (kept in git, so a deploy from a push serves them): `mcstats-fabric-*.jar` is the
+Fabric mod (`mcstats-chat-*.jar` up to 2.17.0, when it was renamed so the names say the edition), `mcstats-paper-*.jar` the Paper plugin and `mcstats-forge-*.jar` the Forge mod. People find them at
 **`/mod`**: first "What does your Minecraft server run?" (Fabric, Paper or Forge, three cards; the pick is remembered in
 the browser), then that edition's download, what
 the server needs (read from the mod itself) and where the key comes from. /new asks the same on its install step and

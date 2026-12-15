@@ -7485,7 +7485,7 @@ function modPicker(downloads, { suggested = null, latest = null, edition = 'fabr
 // The three editions of the mod, as the banner and Admin → Mod and commands name them: a jar for the wrong one
 // doesn't load at all (a Fabric jar on a Paper server is just ignored), so the server goes untracked.
 const MOD_EDS = {
-  fabric: { name: 'Fabric', kind: LA('Fabric mod'), folder: 'mods', old: 'mcstats-chat', hint: LA('a Fabric server') },
+  fabric: { name: 'Fabric', kind: LA('Fabric mod'), folder: 'mods', old: 'mcstats-fabric / mcstats-chat', hint: LA('a Fabric server') },
   paper: { name: 'Paper', kind: LA('Paper plugin'), folder: 'plugins', old: 'mcstats-paper', hint: LA('Paper, or a fork of it like Purpur or Spigot') },
   forge: { name: 'Forge', kind: LA('Forge mod'), folder: 'mods', old: 'mcstats-forge', hint: LA('a Forge server') },
 };
@@ -10516,7 +10516,7 @@ function renderAdmin() {
         return;
       }
       const folder = e === 'paper' ? 'plugins/' : 'mods/';
-      const old = e === 'paper' ? 'mcstats-paper' : e === 'forge' ? 'mcstats-forge' : 'mcstats-chat';
+      const old = e === 'paper' ? 'mcstats-paper' : e === 'forge' ? 'mcstats-forge' : 'mcstats-fabric / mcstats-chat';
       // the server's own edition starts on the jar for its Minecraft version; the other starts on the newest
       where.replaceChildren(
         modPicker(m.downloads, { suggested: e === known ? m.suggested : null, latest: m.version, edition: e }),

@@ -102,7 +102,7 @@ export function modInfo() {
   const target = properties(read(`mod/versions/${props.minecraft_version}/gradle.properties`));
   const gradle = read('mod/target.gradle');
   const mod = JSON.parse(read('mod/src/fabric/resources/fabric.mod.json'));
-  const archive = /archivesName\s*=\s*'([^']+)'/.exec(gradle)?.[1] ?? 'mcstats-chat';
+  const archive = /archivesName\s*=\s*'([^']+)'/.exec(gradle)?.[1] ?? 'mcstats-fabric';
   const bundled = /fabricApiModules\s*=\s*\[([^\]]+)\]/.exec(gradle);
   const modules = bundled ? [...bundled[1].matchAll(/'([^']+)'/g)].map((m) => m[1]) : [];
   const depends = mod.depends || {};

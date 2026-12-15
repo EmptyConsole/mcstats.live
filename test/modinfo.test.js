@@ -5,7 +5,7 @@ import { inRange } from '../src/modupdate.js';
 
 describe('mod info', () => {
   it('names the versions the mod is built with', () => {
-    expect(MOD.jar).toBe(`mcstats-chat-${MOD.version}+mc${MOD.minecraft_built}.jar`);
+    expect(MOD.jar).toBe(`mcstats-fabric-${MOD.version}+mc${MOD.minecraft_built}.jar`);
     expect(MOD.minecraft).not.toMatch(/\$\{/); // the real range, not fabric.mod.json's template
     expect(MOD.environment).toBe('server');
     expect(MOD.fabric_api.bundled).toBe(true);
@@ -18,7 +18,7 @@ describe('mod info', () => {
   it('lists a jar it serves for the default Minecraft version, and every jar names its range', () => {
     expect(MOD.downloads.map((d) => d.file)).toContain(MOD.jar);
     for (const d of MOD.downloads) {
-      expect(d.file).toMatch({ paper: /^mcstats-paper-[\w.+-]+\.jar$/, forge: /^mcstats-forge-[\w.+-]+\.jar$/ }[d.edition] ?? /^mcstats-chat-[\w.+-]+\.jar$/);
+      expect(d.file).toMatch({ paper: /^mcstats-paper-[\w.+-]+\.jar$/, forge: /^mcstats-forge-[\w.+-]+\.jar$/ }[d.edition] ?? /^mcstats-(fabric|chat)-[\w.+-]+\.jar$/); // Fabric's were mcstats-chat-… up to 2.17.0
       expect(['fabric', 'paper', 'forge']).toContain(d.edition);
       expect(d.minecraft).toBeTruthy();
       expect(d.label).toBeTruthy();
