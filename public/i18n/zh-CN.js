@@ -2,6 +2,14 @@
 // "language"; src/lang.js says when it's used). {name} is filled in; Chinese has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'zh-CN', strings: {
+  // cracked or premium: whether joining needs a paid Minecraft account (app.js "cracked or premium")
+  "Cracked": "离线",
+  "Premium": "正版",
+  "Cracked server": "离线服务器",
+  "Premium server": "正版服务器",
+  "Anyone can join, with or without a paid Minecraft account. Names aren’t checked with Mojang, so a name alone doesn’t prove who a player is.": "无论有没有购买 Minecraft 账号，任何人都能加入。名字不经过 Mojang 验证，所以仅凭名字无法证明玩家是谁。",
+  "Only paid Minecraft: Java Edition accounts can join. Mojang checks every player, so each name belongs to its owner.": "只有购买了 Minecraft: Java Edition 的账号才能加入。Mojang 会验证每位玩家，所以每个名字都属于它真正的主人。",
+  "Told from the accounts its players joined with.": "根据玩家加入时使用的账号判断。",
   // AFK: time on the server but away from the keyboard (app.js "AFK")
   "AFK": "AFK",
   "AFK: on the server with no mouse or keyboard input for {time}": "AFK（挂机）：在服务器里，但没有操作鼠标或键盘（{time}）",

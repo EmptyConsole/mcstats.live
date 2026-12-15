@@ -2,6 +2,14 @@
 // "language"; src/lang.js says when it's used). {name} is filled in; counts have a one and an other form.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'it', strings: {
+  // cracked or premium: whether joining needs a paid Minecraft account (app.js "cracked or premium")
+  "Cracked": "SP",
+  "Premium": "Premium",
+  "Cracked server": "Server SP",
+  "Premium server": "Server premium",
+  "Anyone can join, with or without a paid Minecraft account. Names aren’t checked with Mojang, so a name alone doesn’t prove who a player is.": "Chiunque può entrare, con o senza un account Minecraft acquistato. I nomi non vengono verificati da Mojang, quindi un nome da solo non prova chi sia un giocatore.",
+  "Only paid Minecraft: Java Edition accounts can join. Mojang checks every player, so each name belongs to its owner.": "Possono entrare solo account acquistati di Minecraft: Java Edition. Mojang verifica ogni giocatore, quindi ogni nome appartiene al suo proprietario.",
+  "Told from the accounts its players joined with.": "Ricavato dagli account con cui sono entrati i giocatori.",
   // AFK: time on the server but away from the keyboard (app.js "AFK")
   "AFK": "AFK",
   "AFK: on the server with no mouse or keyboard input for {time}": "AFK: sul server, ma senza usare mouse o tastiera ({time})",

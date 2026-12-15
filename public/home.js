@@ -1797,6 +1797,16 @@
     }
   }
 
+  /* ---------------- a partner's cracked/premium tag ----------------
+     Its card opens on hover or keyboard focus (public/style.css); a tap opens and closes it, since a phone has no
+     hover, and leaving it or Escape closes it. */
+  for (const tag of document.querySelectorAll('.home-partner-auth')) {
+    const btn = tag.querySelector('.auth-tag-btn');
+    btn.addEventListener('click', () => tag.classList.toggle('open'));
+    btn.addEventListener('blur', () => tag.classList.remove('open'));
+    btn.addEventListener('keydown', (e) => { if (e.key === 'Escape') { tag.classList.remove('open'); btn.blur(); } });
+  }
+
   /* ---------------- copy on click ----------------
      The partner banner's addresses and the ways to reach us (the open spot under it) copy themselves when clicked,
      and a small "Copied" rises over the chip. The email chip is a mailto: link too, which does nothing in a browser

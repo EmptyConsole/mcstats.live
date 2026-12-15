@@ -379,7 +379,15 @@
         <span class="home-partner-art" aria-hidden="true"></span>
         <img class="home-partner-icon" src="/partners/wysterncraft.png" alt="" width="64" height="64">
         <div class="home-partner-text">
-          <h3 class="home-partner-name" data-l10n-skip>WysternCraft</h3>
+          <div class="home-partner-title">
+            <h3 class="home-partner-name" data-l10n-skip>WysternCraft</h3>
+            <!-- whether a paid Minecraft account is needed to join, as a server's own page says it (app.js "cracked or
+                 premium"); what it means is a hover, a focus or a tap away (public/home.js) -->
+            <span class="auth-tag home-partner-auth" data-kind="cracked">
+              <button type="button" class="auth-tag-btn" aria-describedby="wystern-auth-tip"><span class="auth-lock" aria-hidden="true"></span><span class="auth-tag-text">Cracked</span></button>
+              <span class="auth-tip" id="wystern-auth-tip" role="tooltip"><strong>Cracked server</strong><span>Anyone can join, with or without a paid Minecraft account. Names aren’t checked with Mojang, so a name alone doesn’t prove who a player is.</span></span>
+            </span>
+          </div>
           <p class="home-partner-about" data-l10n-skip>A Skyblock MMORPG survival server, now in its second season. Pick a class, level up, and learn abilities and spells. Collect from over 500 custom items, unique enchantments and pets, then take on more than 100 custom mobs and bosses across its islands and quests. New things arrive almost every day, and you can play on Java or right in your browser with Eaglercraft.</p>
           <div class="home-partner-ips">
             <button type="button" class="home-partner-ip" data-copy="play.wysterncraft.xyz" title="Copy the Java address"><span data-l10n-skip>Java</span><code>play.wysterncraft.xyz</code></button>

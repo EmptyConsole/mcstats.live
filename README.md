@@ -25,6 +25,8 @@ It's free, with nothing to host yourself.
 ### Activity
 
 - **Who's online right now**, updated within a second or two of someone joining or leaving.
+- **Cracked or premium**: a tag at the top of the page says whether players need a paid Minecraft account to join,
+  told from the accounts they joined with.
 - **Players online over time**, a daily activity heatmap and a calendar of the server's busiest hours.
 - **A leaderboard** of playtime for today, this week, this season or any range you pick.
 - **Active or AFK**: the mod notices when a player has stepped away from their keyboard, so you can see who's AFK

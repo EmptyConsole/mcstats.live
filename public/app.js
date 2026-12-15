@@ -2667,6 +2667,7 @@ function renderLive() {
   }
   // on a phone the status is cut short beside the server's name, so the whole of it is a hover away
   if (!live.title) live.title = text.textContent;
+  renderAuthTag();
 
   // The footer is drawn again every minute; the season picker beside it is made once and left alone, so it
   // doesn't close under someone who has it open.
@@ -2694,6 +2695,32 @@ function renderLive() {
     ' · ', el('a', { href: '/mod', text: L('Server owners: get the mod') }));
   renderSeasonNote();
 }
+
+/* ---------- cracked or premium ---------- */
+
+// Beside the status: whether players need a paid Minecraft account to join, as /api/status says (src/cracked.js
+// works it out from the accounts players joined with). Its tag says it in a word; what that means is in a card under
+// it, open while the pointer's on it or it has focus, and a tap opens or closes it (a phone has no hover).
+const AUTH_TAGS = {
+  cracked: () => [L('Cracked'), L('Anyone can join, with or without a paid Minecraft account. Names aren’t checked with Mojang, so a name alone doesn’t prove who a player is.')],
+  premium: () => [L('Premium'), L('Only paid Minecraft: Java Edition accounts can join. Mojang checks every player, so each name belongs to its owner.')],
+};
+function renderAuthTag() {
+  const box = $('#auth-tag');
+  const kind = state.status?.accounts;
+  const words = AUTH_TAGS[kind]?.();
+  box.hidden = !words;
+  if (!words || box.dataset.kind === kind) return;
+  box.dataset.kind = kind;
+  $('#auth-tag-text').textContent = words[0];
+  $('#auth-tip').replaceChildren(
+    el('strong', { text: kind === 'cracked' ? L('Cracked server') : L('Premium server') }),
+    el('span', { text: words[1] }),
+    el('span', { class: 'auth-tip-how', text: L('Told from the accounts its players joined with.') }));
+}
+$('#auth-tag-btn').addEventListener('click', () => $('#auth-tag').classList.toggle('open'));
+$('#auth-tag-btn').addEventListener('blur', () => $('#auth-tag').classList.remove('open'));
+$('#auth-tag-btn').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('#auth-tag').classList.remove('open'); e.currentTarget.blur(); } });
 
 // The footer's time zone menu, for a server that lets viewers pick: the server's own zone, this browser's, and
 // every other place by region. The pick is kept in this browser (tzPick) and the page loads again in it.

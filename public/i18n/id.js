@@ -2,6 +2,14 @@
 // (public/app.js "language"; src/lang.js says when it's used). {name} is filled in; Indonesian has one form for every
 // count. node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'id', strings: {
+  // cracked or premium: whether joining needs a paid Minecraft account (app.js "cracked or premium")
+  "Cracked": "Cracked",
+  "Premium": "Premium",
+  "Cracked server": "Server cracked",
+  "Premium server": "Server premium",
+  "Anyone can join, with or without a paid Minecraft account. Names aren’t checked with Mojang, so a name alone doesn’t prove who a player is.": "Siapa pun bisa masuk, dengan atau tanpa akun Minecraft berbayar. Nama tidak diperiksa oleh Mojang, jadi nama saja tidak membuktikan siapa seorang pemain.",
+  "Only paid Minecraft: Java Edition accounts can join. Mojang checks every player, so each name belongs to its owner.": "Hanya akun Minecraft: Java Edition berbayar yang bisa masuk. Mojang memeriksa setiap pemain, jadi setiap nama milik pemiliknya.",
+  "Told from the accounts its players joined with.": "Diketahui dari akun yang dipakai para pemainnya untuk masuk.",
   // AFK: time on the server but away from the keyboard (app.js "AFK")
   "AFK": "AFK",
   "AFK: on the server with no mouse or keyboard input for {time}": "AFK: ada di server, tapi tanpa input mouse atau keyboard ({time})",

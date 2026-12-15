@@ -2,6 +2,14 @@
 // "language"; src/lang.js says when it's used). {name} is filled in; Vietnamese has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'vi', strings: {
+  // cracked or premium: whether joining needs a paid Minecraft account (app.js "cracked or premium")
+  "Cracked": "Crack",
+  "Premium": "Premium",
+  "Cracked server": "Server crack",
+  "Premium server": "Server premium",
+  "Anyone can join, with or without a paid Minecraft account. Names aren’t checked with Mojang, so a name alone doesn’t prove who a player is.": "Ai cũng vào được, dù có tài khoản Minecraft trả phí hay không. Tên không được Mojang kiểm tra, nên chỉ một cái tên không chứng minh được người chơi là ai.",
+  "Only paid Minecraft: Java Edition accounts can join. Mojang checks every player, so each name belongs to its owner.": "Chỉ tài khoản Minecraft: Java Edition trả phí mới vào được. Mojang kiểm tra từng người chơi, nên mỗi tên đều thuộc về chủ của nó.",
+  "Told from the accounts its players joined with.": "Xác định từ các tài khoản mà người chơi dùng để vào.",
   // AFK: time on the server but away from the keyboard (app.js "AFK")
   "AFK": "AFK",
   "AFK: on the server with no mouse or keyboard input for {time}": "AFK: ở trong máy chủ nhưng không dùng chuột hay bàn phím ({time})",

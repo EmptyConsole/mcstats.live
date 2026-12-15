@@ -239,6 +239,43 @@ a { color: inherit; }
   min-width: 0;
 }
 #live-text { overflow: hidden; text-overflow: ellipsis; }
+
+/* cracked or premium (app.js "cracked or premium"): a plain square tag beside the status, a pixel padlock and a word.
+   The lock is shut on a premium server and sprung open on a cracked one; its colour is the state's (warning for
+   cracked: names can't be trusted there; good for premium). What it means is a floating card under it. */
+.auth-tag { position: relative; display: inline-flex; flex: none; }
+.auth-tag[hidden] { display: none; }
+.auth-tag-btn {
+  --tint: var(--muted);
+  display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px 0 6px; border: 0;
+  background: color-mix(in srgb, var(--tint) 14%, var(--surface-2)); color: var(--ink-2);
+  font: 600 12.5px/1 var(--font); white-space: nowrap; cursor: help;
+}
+.auth-tag[data-kind="cracked"] .auth-tag-btn { --tint: var(--warning); }
+.auth-tag[data-kind="premium"] .auth-tag-btn { --tint: var(--good); }
+.auth-tag-btn:hover, .auth-tag.open .auth-tag-btn { color: var(--ink); background: color-mix(in srgb, var(--tint) 24%, var(--surface-2)); }
+.auth-tag-btn:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+/* 8×8 pixel art at 12px, like the language menu's globe; drawn in a darker shade of the state so it reads on the tint */
+.auth-lock {
+  flex: none; width: 12px; height: 12px; background: color-mix(in srgb, var(--tint) 72%, var(--ink));
+  -webkit-mask: var(--lock) no-repeat center / contain; mask: var(--lock) no-repeat center / contain;
+  --lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M2 0h4v1H2zM1 1h1v3H1zM6 1h1v3H6zM0 4h8v1H0zM0 5h3v2H0zM5 5h3v2H5zM0 7h8v1H0z'/%3E%3C/svg%3E");
+}
+/* sprung open: the shackle's left post lifts clear of the body */
+.auth-tag[data-kind="cracked"] .auth-lock {
+  --lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M2 0h4v1H2zM1 1h1v1H1zM6 1h1v3H6zM0 4h8v1H0zM0 5h3v2H0zM5 5h3v2H5zM0 7h8v1H0z'/%3E%3C/svg%3E");
+}
+.auth-tip {
+  position: absolute; top: calc(100% + 10px); left: 0; z-index: 60; display: none; flex-direction: column; gap: 4px;
+  width: max-content; max-width: min(280px, calc(100vw - 24px)); padding: 9px 11px 10px;
+  background: var(--surface); box-shadow: var(--frame), var(--lift);
+  font-size: 13px; line-height: 1.4; color: var(--ink-2); white-space: normal; text-align: left;
+}
+.auth-tip strong { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+.auth-tip-how { margin-top: 2px; font-size: 12px; color: var(--muted); }
+.auth-tag:hover .auth-tip, .auth-tag.open .auth-tip, .auth-tag:has(.auth-tag-btn:focus-visible) .auth-tip { display: flex; }
+/* where the bar is tight it's the lock alone, like the status beside it; the word is still in its card */
+@media (max-width: 1100px) and (min-width: 861px) { .top .auth-tag-text { display: none; } .top .auth-tag-btn { padding: 0 5px; } }
 @media (max-width: 420px) { .top-right { gap: 6px; } }
 
 /* light/dark switch: a knob slides between a sun and a moon */
@@ -948,6 +985,10 @@ tr.link:hover td { background: var(--hover); }
   .top-left > .tabs { padding-left: 0; border-left: 0; }
   /* the status takes what's left of the first row and is cut short, so the row never wraps */
   .top .live { flex: 1 1 0; }
+  /* with the cracked/premium tag beside it, the status keeps to its words and the tag takes the rest of the row */
+  .top:has(.auth-tag:not([hidden])) .live { flex: 0 1 auto; }
+  .top:has(.auth-tag:not([hidden])) .brand { margin-right: 0; }
+  .top .auth-tag { margin-right: auto; }
   .tabs { order: 2; width: 100%; }
   .tabs a { flex: none; text-align: center; }
   /* first row: name, then live status and theme; second row: pages and the IGN / Name switch */
@@ -966,6 +1007,11 @@ tr.link:hover td { background: var(--hover); }
   .brand { flex: 1 1 0; margin-right: 0; }
   .top .live { flex: none; }
   .top .live #live-text { display: none; }
+  .top .auth-tag { margin-right: 0; }
+  .top .auth-tag-text { display: none; }
+  .top .auth-tag-btn { padding: 0 5px; }
+  /* where it lands in the row depends on the name, so its card spans the screen just under the bar instead */
+  .top .auth-tip { position: fixed; top: 52px; left: 10px; right: 10px; width: auto; max-width: none; }
   .top-left > .tabs { overflow-x: auto; scrollbar-width: none; margin: 0 -10px; padding: 0 10px 2px; }
   .tabs a { flex: 1 0 auto; }
   .top { padding: 8px 10px; }
@@ -3440,6 +3486,16 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 }
 .home-partner-icon { flex: none; width: 104px; height: 104px; image-rendering: pixelated; box-shadow: -3px 0 0 #fff, 3px 0 0 #fff, 0 -3px 0 #fff, 0 3px 0 #fff, 6px 6px 0 rgba(0, 0, 0, 0.45); }
 .home-partner-text { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 90ch; }
+/* the name with its cracked/premium tag beside it: the dashboard's tag (.auth-tag), dressed for the banner's dark art */
+.home-partner-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.home-partner-auth .auth-tag-btn { height: 26px; padding: 0 10px 0 8px; gap: 7px; font-size: 13.5px; color: #fff; background: rgba(0, 0, 0, 0.4);
+  box-shadow: -2px 0 0 rgba(255, 255, 255, 0.28), 2px 0 0 rgba(255, 255, 255, 0.28), 0 -2px 0 rgba(255, 255, 255, 0.28), 0 2px 0 rgba(255, 255, 255, 0.28); }
+.home-partner-auth .auth-tag-btn:hover, .home-partner-auth.open .auth-tag-btn { color: #fff; background: rgba(0, 0, 0, 0.6); }
+.home-partner-auth .auth-tag-btn:focus-visible { outline: 3px solid var(--series-1); outline-offset: 3px; }
+.home-partner-auth .auth-lock { width: 16px; height: 16px; background: #f0b429; }
+.home-partner-auth .auth-tip { top: calc(100% + 12px); background: #120822; color: #ddd3f2; font-size: 14px;
+  box-shadow: -2px 0 0 #fff, 2px 0 0 #fff, 0 -2px 0 #fff, 0 2px 0 #fff, 6px 6px 0 rgba(0, 0, 0, 0.45); }
+.home-partner-auth .auth-tip strong { color: #fff; font-size: 14.5px; }
 .home-partner-name { margin: 0; font: 400 44px/0.95 var(--px-40); letter-spacing: 0.01em; text-shadow: 3px 3px 0 #000; }
 .home-partner-about { margin: 0; font-size: 15px; line-height: 1.45; color: #ddd3f2; }
 /* the addresses to join from, Java and Eagler (the browser client), each with its label; a click copies one */

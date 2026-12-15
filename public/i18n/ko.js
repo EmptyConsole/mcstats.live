@@ -2,6 +2,14 @@
 // src/lang.js says when it's used). {name} is filled in; Korean has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'ko', strings: {
+  // cracked or premium: whether joining needs a paid Minecraft account (app.js "cracked or premium")
+  "Cracked": "복돌",
+  "Premium": "정품",
+  "Cracked server": "복돌 서버",
+  "Premium server": "정품 서버",
+  "Anyone can join, with or without a paid Minecraft account. Names aren’t checked with Mojang, so a name alone doesn’t prove who a player is.": "구매한 Minecraft 계정이 있든 없든 누구나 접속할 수 있습니다. 이름을 Mojang에서 확인하지 않으므로 이름만으로는 그 플레이어가 누구인지 증명되지 않습니다.",
+  "Only paid Minecraft: Java Edition accounts can join. Mojang checks every player, so each name belongs to its owner.": "구매한 Minecraft: Java Edition 계정만 접속할 수 있습니다. Mojang이 모든 플레이어를 확인하므로 각 이름은 그 주인의 것입니다.",
+  "Told from the accounts its players joined with.": "플레이어들이 접속한 계정을 보고 판단했습니다.",
   // AFK: time on the server but away from the keyboard (app.js "AFK")
   "AFK": "AFK",
   "AFK: on the server with no mouse or keyboard input for {time}": "AFK(잠수): 서버에 있지만 마우스나 키보드 입력이 없는 상태 ({time})",

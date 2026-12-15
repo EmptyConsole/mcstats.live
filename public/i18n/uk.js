@@ -2,6 +2,14 @@
 // "language"; src/lang.js says when it's used). {name} is filled in; a count's entry has its forms by the
 // language's plural rules (one: 1, 21…; few: 2–4, 22–24…; many: 5–20, 25…). node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'uk', strings: {
+  // cracked or premium: whether joining needs a paid Minecraft account (app.js "cracked or premium")
+  "Cracked": "Піратський",
+  "Premium": "Ліцензія",
+  "Cracked server": "Піратський сервер",
+  "Premium server": "Ліцензійний сервер",
+  "Anyone can join, with or without a paid Minecraft account. Names aren’t checked with Mojang, so a name alone doesn’t prove who a player is.": "Зайти може будь-хто, з купленим акаунтом Minecraft чи без. Ніки не перевіряються через Mojang, тож сам нік не доводить, хто перед вами.",
+  "Only paid Minecraft: Java Edition accounts can join. Mojang checks every player, so each name belongs to its owner.": "Зайти можуть лише куплені акаунти Minecraft: Java Edition. Mojang перевіряє кожного гравця, тож кожен нік належить своєму власникові.",
+  "Told from the accounts its players joined with.": "Визначено за акаунтами, з яких заходили гравці.",
   // AFK: time on the server but away from the keyboard (app.js "AFK")
   "AFK": "AFK",
   "AFK: on the server with no mouse or keyboard input for {time}": "AFK: на сервері, але без дій мишею та клавіатурою ({time})",

@@ -19,6 +19,7 @@ import { afkAt, afkFor, afkOn, afkRows, afkState, afkTotals } from './afk.js';
 import { json, UUID_RE } from './util.js';
 import { adminAction, adminState, isAdmin, me } from './admin.js';
 import { cached } from './cache.js';
+import { accountMode } from './cracked.js';
 import { presence } from './presence.js';
 import { teamRows } from './teams.js';
 import { analytics, recordHit } from './analytics.js';
@@ -237,6 +238,8 @@ export async function handleApi(request, env, url, ctx) {
       server_event: serverEvent ?? null,
       season: season.info,
       afk,
+      // 'cracked' or 'premium' (src/cracked.js), null until players have joined
+      accounts: await accountMode(db),
     });
   }
 

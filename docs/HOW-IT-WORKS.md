@@ -714,6 +714,20 @@ keyboard, and shows who's AFK now (`src/afk.js`; mod 2.17.0).
   "AFK" in the tooltip. A player's page: AFK stretches on the Online strip, the total split under the tile, and each
   recent session's AFK time. The landing page's made-up server has none.
 
+## Cracked or premium
+
+Beside the status at the top of a server's pages is a tag saying whether players need a paid Minecraft account to join:
+**Cracked** (anyone can, with an open padlock) or **Premium** (only paid Java Edition accounts, a shut one). Hovering,
+focusing or tapping it opens a card that says what that means. `/api/status` gives it as `accounts` (`'cracked'`,
+`'premium'` or `null`), from `src/cracked.js`, kept 10 minutes in the cache table.
+
+It's read from the players' UUIDs, not from the server's `online-mode` setting, so no mod change is needed and it's
+right behind a proxy (where every backend says offline while Velocity or BungeeCord checks accounts). A server in
+online mode gives each player their Mojang account's UUID, a random one (version 4); one in offline mode makes it up
+from the name (version 3). One version-3 player among those seen in the last 30 days makes the server cracked; only
+version-4 ones make it premium; Bedrock players through Floodgate (version 0) count as neither. With nobody seen in 30
+days it goes by everyone it has seen, and with nobody at all there's no tag. Hidden players are left out.
+
 ## Whispers
 
 Players typing in the Chat log can whisper with `/w <player> <message>` (or `/msg`, `/tell`, as in game); the box turns to

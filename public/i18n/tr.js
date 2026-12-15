@@ -2,6 +2,14 @@
 // src/lang.js says when it's used). {name} is filled in; Turkish nouns stay singular after a number.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'tr', strings: {
+  // cracked or premium: whether joining needs a paid Minecraft account (app.js "cracked or premium")
+  "Cracked": "Korsan",
+  "Premium": "Premium",
+  "Cracked server": "Korsan sunucu",
+  "Premium server": "Premium sunucu",
+  "Anyone can join, with or without a paid Minecraft account. Names aren’t checked with Mojang, so a name alone doesn’t prove who a player is.": "Satın alınmış bir Minecraft hesabı olsun ya da olmasın herkes girebilir. İsimler Mojang ile doğrulanmaz, yani tek başına bir isim oyuncunun kim olduğunu kanıtlamaz.",
+  "Only paid Minecraft: Java Edition accounts can join. Mojang checks every player, so each name belongs to its owner.": "Yalnızca satın alınmış Minecraft: Java Edition hesapları girebilir. Mojang her oyuncuyu doğrular, yani her isim gerçek sahibine aittir.",
+  "Told from the accounts its players joined with.": "Oyuncuların girdiği hesaplardan anlaşıldı.",
   // AFK: time on the server but away from the keyboard (app.js "AFK")
   "AFK": "AFK",
   "AFK: on the server with no mouse or keyboard input for {time}": "AFK: sunucuda ama fare ya da klavye girdisi yok ({time})",

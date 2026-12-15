@@ -56,6 +56,12 @@
           <span>mcstats</span>
         </a>
         <div id="live" class="live" aria-live="polite"><span class="dot"></span><span id="live-text">Loading…</span></div>
+        <!-- cracked or premium: whether players need a paid Minecraft account to join (src/cracked.js), with what that
+             means a hover, a focus or a tap away (app.js "cracked or premium") -->
+        <span class="auth-tag" id="auth-tag" hidden>
+          <button type="button" class="auth-tag-btn" id="auth-tag-btn" aria-describedby="auth-tip"><span class="auth-lock" aria-hidden="true"></span><span class="auth-tag-text" id="auth-tag-text"></span></button>
+          <span class="auth-tip" id="auth-tip" role="tooltip"></span>
+        </span>
       </div>
       <nav class="tabs" aria-label="Pages">
         <a href="#/" id="tab-activity">Activity</a>

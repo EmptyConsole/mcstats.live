@@ -3,6 +3,14 @@
 // entry has its forms by the language's plural rules (zero, one, two, few: 3–10, many: 11–99, other: 100…).
 // Numbers keep the digits 0–9 (locale): the number tiles roll them. node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
+  // cracked or premium: whether joining needs a paid Minecraft account (app.js "cracked or premium")
+  "Cracked": "غير أصلي",
+  "Premium": "أصلي",
+  "Cracked server": "خادم غير أصلي",
+  "Premium server": "خادم أصلي",
+  "Anyone can join, with or without a paid Minecraft account. Names aren’t checked with Mojang, so a name alone doesn’t prove who a player is.": "يمكن لأي شخص الانضمام، بحساب Minecraft مدفوع أو من دونه. لا تتحقق Mojang من الأسماء، لذا لا يثبت الاسم وحده هوية اللاعب.",
+  "Only paid Minecraft: Java Edition accounts can join. Mojang checks every player, so each name belongs to its owner.": "لا يمكن الانضمام إلا بحسابات Minecraft: Java Edition المدفوعة. تتحقق Mojang من كل لاعب، لذا كل اسم يخص صاحبه.",
+  "Told from the accounts its players joined with.": "مستنتج من الحسابات التي انضم بها لاعبوه.",
   // AFK: time on the server but away from the keyboard (app.js "AFK")
   "AFK": "AFK",
   "AFK: on the server with no mouse or keyboard input for {time}": "AFK: في الخادم لكن بلا أي إدخال من الفأرة أو لوحة المفاتيح ({time})",
