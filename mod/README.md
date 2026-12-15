@@ -33,6 +33,13 @@ extra setup). The dashboard draws them as the tree at the bottom of each player'
 to the chat url (same token, no extra setup) whenever it changes and every 20 seconds regardless, plus an empty list when
 the server shuts down. The dashboard adds these players to the ones the server-list ping names, which can leave some
 out (it lists at most a sample, and players who turned off "Allow Server Listings" appear as "Anonymous Player").
+**Who's AFK** (2.17.0 or newer): with that list, which players are away from their keyboard and for how long, so the
+dashboard can show who's AFK now and tell AFK time from time played. A player is AFK after `afk_after_minutes` (5 by
+default) with no input of their own: turning the camera, pressing or letting go of a movement key, jump, sneak or
+sprint, switching hotbar slot, moving items in an inventory, chatting or running a command. Being moved (water,
+pistons, minecarts), a held-down key and clicking in place don't count. On Minecraft 1.21.1 and older the server
+isn't told which keys are down, so it goes by the camera, hotbar, inventory, sneaking, chat and commands. Nobody is
+kicked or told anything in game. `afk_detection=false` turns it off.
 **Weapon tooltips** (1.5.0 or newer): the item named in a death message (the weapon) is sent with the tooltip the game
 shows for it (name, enchantments, attributes, lore), so the dashboard can show it on hover.
 
@@ -486,6 +493,8 @@ or pass another file's path.
 | --- | --- |
 | `token` | Your server's key from the dashboard's setup page (`mcs_…`) |
 | `record_chat` | `false` to keep players' chat, `/say` and `/me` out of the chat log and Liveview; web chat is then off too (2.16.0; default `true`) |
+| `afk_detection` | `false` to stop reporting who's AFK; the dashboard then shows no AFK time (2.17.0; default `true`) |
+| `afk_after_minutes` | Minutes without input before a player is AFK, 1 to 60 (2.17.0; default `5`) |
 | `system_messages` | `false` to send only chat, without joins, leaves, deaths and advancements (default `true`) |
 | `web_chat` | `false` to stop showing chat sent from the dashboard (default `true`) |
 | `liveview` | `false` to turn Liveview off (default `true`; nobody can watch until a viewer key is made) |
@@ -509,9 +518,9 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.16.0+mc<mc>.jar (Fabric)
-                                 #   paper/<mc>/build/libs/mcstats-paper-2.16.0+mc<mc>.jar (Paper)
-                                 #   forge/<mc>/build/libs/mcstats-forge-2.16.0+mc<mc>.jar (Forge)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.17.0+mc<mc>.jar (Fabric)
+                                 #   paper/<mc>/build/libs/mcstats-paper-2.17.0+mc<mc>.jar (Paper)
+                                 #   forge/<mc>/build/libs/mcstats-forge-2.17.0+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version
 ./gradlew :paper-26.2:build      # one Paper version
 ./gradlew -p forge :26.2:build   # one Forge version

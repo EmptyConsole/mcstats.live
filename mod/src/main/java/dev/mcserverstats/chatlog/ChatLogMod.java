@@ -336,6 +336,7 @@ public final class ChatLogMod {
 	// A player's chat message. name: their name as chat shows it (team prefix, colors, click-to-insert).
 	// recentChat runs whatever record_chat says, so the message isn't logged a second way as a server message.
 	public void chat(ServerPlayer sender, Component name, String text) {
+		online.active(sender.getUUID()); // (for who's AFK, whatever record_chat says)
 		recentChat(sender.getScoreboardName(), text);
 		if (!uploader.recordChat()) return;
 		uploader.add("chat", sender.getUUID(), sender.getScoreboardName(), styled(name, 8), null, text);
@@ -689,6 +690,10 @@ public final class ChatLogMod {
 		ChatLogMod mod = instance;
 		MinecraftServer s = current;
 		if (mod == null || s == null || command == null) return false;
+		// every command comes through here, so this is also where a player running one counts as at their keyboard
+		// (AfkTracker); nothing about the command is kept
+		ServerPlayer typed = source.getPlayer();
+		if (typed != null) mod.online.active(typed.getUUID());
 		var m = WHISPER_COMMAND.matcher(command.strip());
 		if (!m.matches()) return false;
 		String to = m.group(1);

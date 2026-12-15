@@ -2,6 +2,15 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/it.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'it', strings: {
+  // Admin → Server and Layout & UI: AFK time
+  "AFK time": "Tempo AFK",
+  "AFK count": "Numero di AFK",
+  "AFK time: recorded, and shown apart from time played": "Tempo AFK: registrato e mostrato a parte dal tempo giocato",
+  "AFK time: not recorded or shown": "Tempo AFK: né registrato né mostrato",
+  "Tell AFK time apart from time played": "Distingui il tempo AFK dal tempo giocato",
+  "Players who stop using their mouse and keyboard are marked AFK, and that time is shown apart from the time they were playing: on the leaderboard, the charts and their own pages. Off, nothing is recorded as AFK and the pages look as they did before; what was recorded comes back when it’s turned on again.": "I giocatori che smettono di usare mouse e tastiera vengono segnati come AFK, e quel tempo è mostrato a parte dal tempo in cui giocavano: nella classifica, nei grafici e nelle loro pagine. Se è disattivato, niente viene registrato come AFK e le pagine sono come prima; ciò che era stato registrato torna quando lo si riattiva.",
+  "This server’s mod calls a player AFK after {time} without input (afk_after_minutes in its config).": "La mod di questo server considera AFK un giocatore dopo questo tempo senza input: {time} (afk_after_minutes nella sua configurazione).",
+  "It needs the server mod 2.17.0 or newer, with afk_detection left on in its config.": "Serve la mod del server 2.17.0 o più recente, con afk_detection attivo nella sua configurazione.",
   "About the server": "Informazioni sul server",
   "Icon, name and description from Server. Shown when Server → Header is on (on by default once there’s an icon).": "L’icona, il nome e la descrizione da «Server». Mostrato quando Server → Intestazione è attiva (di default appena c’è un’icona).",
   "Right now": "Adesso",

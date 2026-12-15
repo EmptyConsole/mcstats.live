@@ -3,8 +3,8 @@
 // Made-up activity for /?dummydata, to see the page full before the season has real data.
 // It answers the same /api/* requests the server does, all worked out from one set of generated
 // sessions, so the charts, leaderboard, player pages and cards agree with each other. Kills and
-// deaths happen during those sessions (more of them on faction-war nights). The chat log is left
-// empty on purpose.
+// deaths happen during those sessions (more of them on faction-war nights), and so do the stretches
+// someone spends away from their keyboard. The chat log is left empty on purpose.
 //
 // The season "began" SEASON_DAYS ago with a launch event, and follows a school-week rhythm:
 // short after-school sessions, busier evenings, Friday and Saturday faction-war nights,
@@ -225,6 +225,50 @@ window.createDummyApi = function createDummyApi({ roster = [], tz = 'America/Los
   for (const { s, e } of all) for (let t = s; t <= e; t += 60) counts[(t - seasonStart) / 60]++;
   const countAt = (t) => (down.has(t) ? 0 : counts[(t - seasonStart) / 60] || 0);
 
+  /* ---------- away from the keyboard ---------- */
+
+  // Now and then someone leaves the game running: a few minutes for a snack, or an hour beside a farm
+  // (grinders most of all). Each stretch is inside one session, on the minute, as the server keeps them.
+  const AFK_AFTER = 300;
+  const AWAY = { grinder: 0.5, regular: 0.3, casual: 0.18, rare: 0.08 };
+  const afk = [];
+  {
+    const r = rng(hash(`afk:${startDate}`));
+    for (const x of all) {
+      const mins = (x.e - x.s) / 60;
+      if (mins < 25) continue;
+      x.p.afk ??= [];
+      let from = x.s + 600;
+      for (let n = 0; n < 3 && from < x.e - 600; n++) {
+        if (r() > AWAY[x.p.habit] * Math.min(1, mins / 90)) break;
+        const farm = x.p.habit === 'grinder' && r() < 0.35;
+        const s = minute(from + r() * (x.e - 480 - from));
+        const e = Math.min(x.e, s + minute((farm ? 40 + r() * 110 : 6 + r() * r() * 40) * 60));
+        if (e - s < 300) break;
+        const span = { p: x.p, s, e };
+        afk.push(span);
+        x.p.afk.push(span);
+        from = e + 900;
+      }
+    }
+    // so the page has it to show, someone who's on right now has wandered off
+    const here = all.filter((x) => x.s <= nowAtStart - 480 && x.e >= nowAtStart).sort((a, b) => a.s - b.s);
+    let want = Math.max(1, Math.floor(here.length / 4));
+    for (const x of here) {
+      if (want <= 0) break;
+      if ((x.p.afk ??= []).some((a) => a.e >= nowAtStart - 600)) { want -= x.p.afk.some((a) => a.s <= nowAtStart && a.e >= nowAtStart); continue; }
+      const span = { p: x.p, s: Math.max(x.s + 60, nowAtStart - minute((7 + r() * 9) * 60)), e: Math.min(x.e, nowAtStart + minute((10 + r() * 20) * 60)) };
+      afk.push(span);
+      x.p.afk.push(span);
+      want--;
+    }
+    afk.sort((a, b) => a.s - b.s);
+  }
+  const afkCounts = new Uint8Array(counts.length);
+  for (const { s, e } of afk) for (let t = s; t <= e; t += 60) afkCounts[(t - seasonStart) / 60]++;
+  const afkCountAt = (t) => (down.has(t) ? 0 : Math.min(countAt(t), afkCounts[(t - seasonStart) / 60] || 0));
+  const isAfk = (p, t) => (p.afk || []).some((a) => a.s <= t && a.e + POLL > t);
+
   /* ---------- kills and deaths ---------- */
 
   // While someone's on, now and then they kill an enemy who's on too (grinders more often), and
@@ -273,6 +317,7 @@ window.createDummyApi = function createDummyApi({ roster = [], tz = 'America/Los
       for (let n = hours * 0.42 * SKILL[x.p.habit] * war; n > 0; n--) {
         if (r() > n) break;
         const t = Math.floor(x.s + r() * (x.e - x.s));
+        if (isAfk(x.p, t)) continue; // nobody gets a kill from the kitchen
         const others = onAt(t).filter((o) => o !== x.p);
         const enemies = others.filter((o) => teamByName.get(o.name.toLowerCase()) !== team);
         const pool = r() < 0.04 ? others : enemies; // rarely, a teammate
@@ -309,7 +354,7 @@ window.createDummyApi = function createDummyApi({ roster = [], tz = 'America/Los
   const deathMessage = (d) => ({
     id: d.id, ts: d.ts * 1000, kind: 'death', uuid: d.victim.uuid, name: d.victim.name, text: d.text,
     display: [{ t: d.victim.name, c: TEAM_COLOR[teamByName.get(d.victim.name.toLowerCase())] }], rich: d.rich,
-    killer: d.killer, cause: d.cause, mob: d.mob,
+    killer: d.killer, cause: d.cause, mob: d.mob, afk: isAfk(d.victim, d.ts) ? 1 : 0,
   });
 
   /* ---------- answering requests ---------- */
@@ -328,15 +373,17 @@ window.createDummyApi = function createDummyApi({ roster = [], tz = 'America/Los
   const hourCache = new Map();
   function hourRow(h, now) {
     if (hourCache.has(h)) return hourCache.get(h);
-    let samples = 0, up = 0, sum = 0, peak = 0;
+    let samples = 0, up = 0, sum = 0, peak = 0, away = 0, activePeak = 0;
     for (let t = Math.max(h, seasonStart); t < h + 3600 && t <= now; t += 60) {
       const n = countAt(t);
       samples++;
       up += down.has(t) ? 0 : 1;
       sum += n;
       peak = Math.max(peak, n);
+      away += afkCountAt(t);
+      activePeak = Math.max(activePeak, n - afkCountAt(t));
     }
-    const row = [h, samples, up, sum, peak];
+    const row = [h, samples, up, sum, peak, away, activePeak];
     if (h + 3600 <= now) hourCache.set(h, row); // a finished hour doesn't change
     return row;
   }
@@ -371,20 +418,24 @@ window.createDummyApi = function createDummyApi({ roster = [], tz = 'America/Los
 
   const routes = {
     '/api/status': (q, now) => {
-      const online = all.filter((x) => x.s <= now && x.e >= now).map((x) => ({ uuid: x.p.uuid, name: x.p.name, start_ts: x.s }));
+      const online = all.filter((x) => x.s <= now && x.e >= now).map((x) => {
+        const away = (x.p.afk || []).find((a) => a.s <= now && a.e >= now);
+        return { uuid: x.p.uuid, name: x.p.name, start_ts: x.s, ...(away && { afk: away.s }) };
+      });
       let peak = 0;
       for (let i = 0, end = (now - seasonStart) / 60; i <= end; i++) peak = Math.max(peak, counts[i]);
       return {
         tz,
         poll_seconds: POLL,
         now,
-        last: { ts: now, up: down.has(now) ? 0 : 1, online: countAt(now), max: SLOTS, listed: countAt(now) },
+        last: { ts: now, up: down.has(now) ? 0 : 1, online: countAt(now), max: SLOTS, listed: countAt(now), afk: afkCountAt(now) },
         online: down.has(now) ? [] : online,
         players_total: people.filter((p) => p.sessions.some((x) => x.s <= now)).length,
         data_start: seasonStart,
         peak_ever: peak,
         server_event: null,
         season: { n: 2, started: true, ended: false, start: seasonStart, end: null },
+        afk: { on: true, after: AFK_AFTER },
       };
     },
 
@@ -402,7 +453,12 @@ window.createDummyApi = function createDummyApi({ roster = [], tz = 'America/Los
           sessions++;
           lastSeen = Math.max(lastSeen, v[1]);
         }
-        if (sessions) rows.push({ uuid: p.uuid, name: p.name, first_seen: first, secs, sessions, last_seen: lastSeen });
+        let away = 0;
+        for (const a of p.afk || []) {
+          const v = asOfNow(a, now);
+          if (v && v[1] + POLL > from && v[0] < to) away += Math.min(v[1] + POLL, to) - Math.max(v[0], from);
+        }
+        if (sessions) rows.push({ uuid: p.uuid, name: p.name, first_seen: first, secs, sessions, last_seen: lastSeen, afk: Math.min(secs, away) });
       }
       return { from, to, players: rows.sort((a, b) => b.secs - a.secs) };
     },
@@ -411,9 +467,9 @@ window.createDummyApi = function createDummyApi({ roster = [], tz = 'America/Los
       const [from, to] = range(q, 1, 8);
       const rows = [];
       for (let t = Math.max(Math.ceil(from / 60) * 60, seasonStart); t <= Math.min(to, now); t += 60) {
-        rows.push([t, down.has(t) ? 0 : 1, countAt(t)]);
+        rows.push([t, down.has(t) ? 0 : 1, countAt(t), afkCountAt(t)]);
       }
-      return { from, to, cols: ['ts', 'up', 'online'], rows };
+      return { from, to, cols: ['ts', 'up', 'online', 'afk'], rows };
     },
 
     '/api/hourly': (q, now) => {
@@ -421,7 +477,7 @@ window.createDummyApi = function createDummyApi({ roster = [], tz = 'America/Los
       const rows = [];
       const first = Math.floor(seasonStart / 3600) * 3600;
       for (let h = Math.max(Math.ceil(from / 3600) * 3600, first); h <= Math.min(to, now); h += 3600) rows.push(hourRow(h, now));
-      return { from, to, cols: ['hour_ts', 'samples', 'up_samples', 'online_sum', 'peak'], rows };
+      return { from, to, cols: ['hour_ts', 'samples', 'up_samples', 'online_sum', 'peak', 'afk_sum', 'active_peak'], rows };
     },
 
     '/api/sessions': (q, now) => {
@@ -430,6 +486,16 @@ window.createDummyApi = function createDummyApi({ roster = [], tz = 'America/Los
       for (const x of all) {
         const v = asOfNow(x, now);
         if (v && v[1] + POLL > from && v[0] < to) rows.push([x.p.uuid, x.p.name, v[0], v[1]]);
+      }
+      return { from, to, poll_seconds: POLL, cols: ['uuid', 'name', 'start_ts', 'end_ts'], rows };
+    },
+
+    '/api/afk': (q, now) => {
+      const [from, to] = range(q, 1, 120);
+      const rows = [];
+      for (const a of afk) {
+        const v = asOfNow(a, now);
+        if (v && v[1] + POLL > from && v[0] < to) rows.push([a.p.uuid, a.p.name, v[0], v[1]]);
       }
       return { from, to, poll_seconds: POLL, cols: ['uuid', 'name', 'start_ts', 'end_ts'], rows };
     },
@@ -545,7 +611,8 @@ window.createDummyApi = function createDummyApi({ roster = [], tz = 'America/Los
       const p = byUuid.get(decodeURIComponent(m[1]).toLowerCase());
       if (!p) notFound(path);
       const sessions = p.sessions.map((x) => asOfNow(x, now)).filter(Boolean);
-      return { player: { uuid: p.uuid, name: p.name, first_seen: sessions[0]?.[0] ?? null }, poll_seconds: POLL, sessions, gear: gearFor(p) };
+      const away = (p.afk || []).map((a) => asOfNow(a, now)).filter(Boolean);
+      return { player: { uuid: p.uuid, name: p.name, first_seen: sessions[0]?.[0] ?? null }, poll_seconds: POLL, sessions, afk: away, gear: gearFor(p) };
     }
     const handler = routes[url.pathname];
     if (!handler) notFound(path);

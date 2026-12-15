@@ -2,6 +2,15 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/ko.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'ko', strings: {
+  // Admin → Server and Layout & UI: AFK time
+  "AFK time": "AFK 시간",
+  "AFK count": "AFK 인원",
+  "AFK time: recorded, and shown apart from time played": "AFK 시간: 기록하고 플레이 시간과 따로 표시",
+  "AFK time: not recorded or shown": "AFK 시간: 기록하지도 표시하지도 않음",
+  "Tell AFK time apart from time played": "AFK 시간을 플레이 시간과 구분하기",
+  "Players who stop using their mouse and keyboard are marked AFK, and that time is shown apart from the time they were playing: on the leaderboard, the charts and their own pages. Off, nothing is recorded as AFK and the pages look as they did before; what was recorded comes back when it’s turned on again.": "마우스와 키보드를 쓰지 않게 된 플레이어는 AFK로 표시되고, 그 시간은 실제로 플레이한 시간과 따로 표시됩니다: 순위표, 차트, 각자의 페이지에서요. 끄면 아무것도 AFK로 기록되지 않고 페이지는 예전처럼 보입니다. 기록된 내용은 다시 켜면 돌아옵니다.",
+  "This server’s mod calls a player AFK after {time} without input (afk_after_minutes in its config).": "이 서버의 모드는 다음 시간 동안 입력이 없으면 플레이어를 AFK로 봅니다: {time} (설정의 afk_after_minutes).",
+  "It needs the server mod 2.17.0 or newer, with afk_detection left on in its config.": "서버 모드 2.17.0 이상이 필요하며, 설정에서 afk_detection이 켜져 있어야 합니다.",
   "About the server": "서버 소개",
   "Icon, name and description from Server. Shown when Server → Header is on (on by default once there’s an icon).": "“서버”의 아이콘, 이름, 설명입니다. 서버 → 머리글이 켜져 있으면 표시됩니다(아이콘이 있으면 기본으로 켜짐).",
   "Right now": "지금",

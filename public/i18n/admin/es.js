@@ -2,6 +2,15 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/es.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'es', strings: {
+  // Admin → Server and Layout & UI: AFK time
+  "AFK time": "Tiempo AFK",
+  "AFK count": "Número de AFK",
+  "AFK time: recorded, and shown apart from time played": "Tiempo AFK: se registra y se muestra aparte del tiempo jugado",
+  "AFK time: not recorded or shown": "Tiempo AFK: ni se registra ni se muestra",
+  "Tell AFK time apart from time played": "Distinguir el tiempo AFK del tiempo jugado",
+  "Players who stop using their mouse and keyboard are marked AFK, and that time is shown apart from the time they were playing: on the leaderboard, the charts and their own pages. Off, nothing is recorded as AFK and the pages look as they did before; what was recorded comes back when it’s turned on again.": "Los jugadores que dejan de usar el ratón y el teclado se marcan como AFK, y ese tiempo se muestra aparte del tiempo que estuvieron jugando: en la clasificación, en los gráficos y en sus propias páginas. Desactivado, no se registra nada como AFK y las páginas se ven como antes; lo que se registró vuelve al activarlo de nuevo.",
+  "This server’s mod calls a player AFK after {time} without input (afk_after_minutes in its config).": "El mod de este servidor considera AFK a un jugador cuando pasa este tiempo sin entrada: {time} (afk_after_minutes en su configuración).",
+  "It needs the server mod 2.17.0 or newer, with afk_detection left on in its config.": "Necesita el mod del servidor 2.17.0 o posterior, con afk_detection activado en su configuración.",
   "About the server": "Sobre el servidor",
   "Icon, name and description from Server. Shown when Server → Header is on (on by default once there’s an icon).": "El icono, el nombre y la descripción de «Servidor». Se muestra cuando Servidor → Cabecera está activado (por defecto en cuanto hay un icono).",
   "Right now": "Ahora mismo",

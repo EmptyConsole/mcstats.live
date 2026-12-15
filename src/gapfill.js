@@ -9,7 +9,7 @@
 // server was up, and everyone on then, starting from who was on at the check before the gap. Players'
 // sessions are extended, joined across the gap or added, and the hourly figures recomputed.
 // Once filled, a gap is gone, so running this again changes nothing.
-import { POLL_SECONDS } from './poll.js';
+import { POLL_SECONDS, rebuildHour } from './poll.js';
 import { clearCache } from './cache.js';
 
 const LOOKBACK = 2 * 86400; // how far back to look for gaps (each run reads this many minutes of checks)
@@ -137,17 +137,15 @@ async function fillGap(db, a, b, upA, maxA) {
     }
   }
 
+  // a player who was AFK right across the gap (src/afk.js: their stretch was carried on by the check after it)
+  // is AFK in the minutes filled in, too
+  stmts.push(db.prepare(
+    `UPDATE snapshots SET afk = MIN(online, (SELECT COUNT(*) FROM afk x WHERE x.start_ts < snapshots.ts AND x.end_ts > snapshots.ts))
+     WHERE ts > ?1 AND ts < ?2 AND EXISTS (SELECT 1 FROM afk x WHERE x.start_ts < snapshots.ts AND x.end_ts > snapshots.ts)`
+  ).bind(a, b));
   // the hours it touched, worked out again from their checks
   const hours = new Set(minutes.map(([t]) => t - (t % 3600)));
-  for (const h of hours) {
-    stmts.push(db.prepare(
-      `INSERT INTO hourly (hour_ts, samples, up_samples, online_sum, peak)
-       SELECT ?1, COUNT(*), SUM(up), SUM(online), MAX(online) FROM snapshots WHERE ts >= ?1 AND ts < ?1 + 3600
-       ON CONFLICT(hour_ts) DO UPDATE SET
-         samples = excluded.samples, up_samples = excluded.up_samples,
-         online_sum = excluded.online_sum, peak = excluded.peak`
-    ).bind(h));
-  }
+  for (const h of hours) stmts.push(rebuildHour(db, h));
   await db.batch(stmts);
   return { minutes: minutes.length, events: ev.length, peak: Math.max(0, ...minutes.map((m) => m[2])), extended, joined, added, newPlayers };
 }

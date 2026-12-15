@@ -2,6 +2,15 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/ar.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'ar', strings: {
+  // Admin → Server and Layout & UI: AFK time
+  "AFK time": "وقت AFK",
+  "AFK count": "عدد AFK",
+  "AFK time: recorded, and shown apart from time played": "وقت AFK: يُسجَّل ويُعرض منفصلًا عن وقت اللعب",
+  "AFK time: not recorded or shown": "وقت AFK: لا يُسجَّل ولا يُعرض",
+  "Tell AFK time apart from time played": "تمييز وقت AFK عن وقت اللعب",
+  "Players who stop using their mouse and keyboard are marked AFK, and that time is shown apart from the time they were playing: on the leaderboard, the charts and their own pages. Off, nothing is recorded as AFK and the pages look as they did before; what was recorded comes back when it’s turned on again.": "اللاعبون الذين يتوقفون عن استخدام الفأرة ولوحة المفاتيح يُعلَّمون بأنهم AFK، ويُعرض ذلك الوقت منفصلًا عن الوقت الذي كانوا يلعبون فيه: في الترتيب والرسوم البيانية وصفحاتهم الخاصة. عند الإيقاف لا يُسجَّل شيء على أنه AFK وتظهر الصفحات كما كانت؛ وما سُجِّل يعود عند تشغيله من جديد.",
+  "This server’s mod calls a player AFK after {time} without input (afk_after_minutes in its config).": "مود هذا الخادم يعدّ اللاعب AFK بعد مرور هذه المدة بلا إدخال: {time} ‏(afk_after_minutes في إعداداته).",
+  "It needs the server mod 2.17.0 or newer, with afk_detection left on in its config.": "يحتاج إلى مود الخادم 2.17.0 أو أحدث، مع إبقاء afk_detection مفعّلًا في إعداداته.",
   "About the server": "عن الخادم",
   "Icon, name and description from Server. Shown when Server → Header is on (on by default once there’s an icon).": "الأيقونة والاسم والوصف من «الخادم». تظهر عند تشغيل الخادم ← الترويسة (تعمل تلقائيًا عند وجود أيقونة).",
   "Right now": "الآن",

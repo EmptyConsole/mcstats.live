@@ -2,6 +2,15 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/pl.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'pl', strings: {
+  // Admin → Server and Layout & UI: AFK time
+  "AFK time": "Czas AFK",
+  "AFK count": "Liczba AFK",
+  "AFK time: recorded, and shown apart from time played": "Czas AFK: zapisywany i pokazywany osobno od czasu gry",
+  "AFK time: not recorded or shown": "Czas AFK: ani zapisywany, ani pokazywany",
+  "Tell AFK time apart from time played": "Odróżniaj czas AFK od czasu gry",
+  "Players who stop using their mouse and keyboard are marked AFK, and that time is shown apart from the time they were playing: on the leaderboard, the charts and their own pages. Off, nothing is recorded as AFK and the pages look as they did before; what was recorded comes back when it’s turned on again.": "Gracze, którzy przestają używać myszy i klawiatury, są oznaczani jako AFK, a ten czas jest pokazywany osobno od czasu, w którym grali: w rankingu, na wykresach i na ich własnych stronach. Po wyłączeniu nic nie jest zapisywane jako AFK, a strony wyglądają jak wcześniej; to, co zapisano, wraca po ponownym włączeniu.",
+  "This server’s mod calls a player AFK after {time} without input (afk_after_minutes in its config).": "Mod tego serwera uznaje gracza za AFK, gdy przez ten czas nie ma żadnej akcji: {time} (afk_after_minutes w jego konfiguracji).",
+  "It needs the server mod 2.17.0 or newer, with afk_detection left on in its config.": "Wymaga moda serwera 2.17.0 lub nowszego, z włączonym afk_detection w jego konfiguracji.",
   "About the server": "O serwerze",
   "Icon, name and description from Server. Shown when Server → Header is on (on by default once there’s an icon).": "Ikona, nazwa i opis z sekcji „Serwer”. Widoczne, gdy włączony jest Serwer → Nagłówek (domyślnie, gdy tylko jest ikona).",
   "Right now": "W tej chwili",

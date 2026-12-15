@@ -27,6 +27,9 @@ It's free, with nothing to host yourself.
 - **Who's online right now**, updated within a second or two of someone joining or leaving.
 - **Players online over time**, a daily activity heatmap and a calendar of the server's busiest hours.
 - **A leaderboard** of playtime for today, this week, this season or any range you pick.
+- **Active or AFK**: the mod notices when a player has stepped away from their keyboard, so you can see who's AFK
+  right now and count only the time people were really playing. AFK farms don't top the leaderboard unless you want
+  them to.
 - **Charts you can explore**: step back day by day, pick dates, pinch or scroll to zoom, and hover for who was on.
 
 ### Player pages

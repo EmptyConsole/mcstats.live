@@ -405,6 +405,9 @@ export class Tenant extends DurableObject {
       } else if (k === 'DATA_NOTE') {
         // '0': the leaderboard names the season; '' (as it comes): it says where the data starts
         clean[k] = v === '0' ? '0' : '';
+      } else if (k === 'AFK') {
+        // '0': AFK time isn't recorded or shown (src/afk.js); '' (as it comes): it is, when the mod reports it
+        clean[k] = v === '0' ? '0' : '';
       } else if (k === 'TEAM_SOURCE') {
         // where the teams come from (src/teamsync.js): '' the roster, 'groups', 'guilds', 'classes'
         if (!TEAM_SOURCES.includes(v)) return { error: 'Teams come from the roster, LuckPerms groups, MMOCore guilds or MMOCore classes.' };

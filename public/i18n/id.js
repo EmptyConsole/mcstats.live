@@ -2,6 +2,23 @@
 // (public/app.js "language"; src/lang.js says when it's used). {name} is filled in; Indonesian has one form for every
 // count. node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'id', strings: {
+  // AFK: time on the server but away from the keyboard (app.js "AFK")
+  "AFK": "AFK",
+  "AFK: on the server with no mouse or keyboard input for {time}": "AFK: ada di server, tapi tanpa input mouse atau keyboard ({time})",
+  "AFK: on the server but away from the keyboard": "AFK: ada di server, tapi jauh dari keyboard",
+  "{n} AFK": "{n} AFK",
+  "{n} active": "{n} aktif",
+  "average active (1 hour)": "rata-rata aktif (1 jam)",
+  "Active players": "Pemain aktif",
+  "Average active (1 hour)": "Rata-rata aktif (1 jam)",
+  "Average active": "Rata-rata aktif",
+  "Peak active": "Puncak aktif",
+  "active": "aktif",
+  "Played (active)": "Dimainkan (aktif)",
+  "{name} was AFK at the time": "{name} sedang AFK saat itu",
+  "{n} minutes": { other: "{n} menit" },
+  "Hide AFK": "Sembunyikan AFK",
+  "Active": "Aktif",
   "Online now": "Sedang online",
   "Season {n}": "Musim {n}",
   "just now": "baru saja",

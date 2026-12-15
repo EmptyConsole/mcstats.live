@@ -9,6 +9,8 @@
 //   - the mod's full list of who's in the tab list (src/online.js forwards it here), sent on every
 //     change and every 20 seconds regardless. That list is the final word: anything the chat lines got
 //     wrong (a line lost or sent late) is put right by the next one.
+// The list also says who's AFK (mod 2.17.0, src/afk.js), so a badge turns to "AFK" the moment the mod notices and
+// back the moment the player moves again.
 // With no list for ONLINE_FRESH_SECONDS (the mod isn't running, or the server is asleep) what this
 // knows is marked stale, and pages go back to the once-a-minute check's numbers.
 //
@@ -59,8 +61,8 @@ export class Presence extends DurableObject {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     this.info = null; // { at, hidden: Set, alias: Map lowercased alias -> { name, uuid } }
     this.ready = ctx.blockConcurrencyWhile(async () => {
-      // st: { reportAt (ms the last list arrived), up, stopping, players: [{ uuid, name }] (as the server
-      // names them), since: { uuid: ms }, joins: { lowercased name: ms } }
+      // st: { reportAt (ms the last list arrived), up, stopping, players: [{ uuid, name, afk? }] (as the server
+      // names them; afk: when an AFK player stopped, unix seconds), since: { uuid: ms }, joins: { lowercased name: ms } }
       this.st = (await ctx.storage.get('st')) || { reportAt: 0, up: false, stopping: false, players: [], since: {}, joins: {} };
     });
   }
@@ -96,7 +98,7 @@ export class Presence extends DurableObject {
     if (request.method !== 'POST') return json({ error: 'not found' }, 404);
     const body = await request.json().catch(() => null);
 
-    // the mod's list: { players: [{ uuid, name }], stopping }, already checked by src/online.js
+    // the mod's list: { players: [{ uuid, name, afk? }], stopping }, already checked by src/online.js
     if (path === '/report' && body && Array.isArray(body.players)) {
       const now = Date.now();
       const before = this.key();
@@ -104,7 +106,7 @@ export class Presence extends DurableObject {
       this.st.reportAt = now;
       this.st.stopping = !!body.stopping;
       this.st.up = !body.stopping;
-      this.st.players = body.stopping ? [] : body.players.map((p) => ({ uuid: p.uuid, name: p.name }));
+      this.st.players = body.stopping ? [] : body.players.map((p) => ({ uuid: p.uuid, name: p.name, ...(Number.isFinite(p.afk) && { afk: p.afk }) }));
       const missing = [];
       for (const p of this.st.players) if (!prev.has(p.uuid) && !this.st.since[p.uuid]) missing.push(p);
       await this.fillSince(missing, now);
@@ -155,7 +157,7 @@ export class Presence extends DurableObject {
 
   // What a list looks like, to tell whether it changed.
   key() {
-    return `${this.st.up ? 1 : 0}|${this.st.players.map((p) => `${p.uuid}:${p.name}`).sort().join(',')}`;
+    return `${this.st.up ? 1 : 0}|${this.st.players.map((p) => `${p.uuid}:${p.name}${p.afk ? ':afk' : ''}`).sort().join(',')}`;
   }
 
   // Chat lines move the list on until the next full list arrives. A line older than the last list is
@@ -252,8 +254,9 @@ export class Presence extends DurableObject {
     return this.info;
   }
 
-  // What pages get: { type, fresh, up, stopping, report_at, players: [{ uuid, name, start_ts }] }, with
-  // hidden players left out and each person once, under their main account.
+  // What pages get: { type, fresh, up, stopping, report_at, players: [{ uuid, name, start_ts, afk? }] }, with
+  // hidden players left out and each person once, under their main account (afk: since when, unix seconds; someone
+  // on with two accounts is AFK only if both are).
   async view() {
     const { hidden, alias } = await this.loadInfo();
     const people = new Map();
@@ -264,8 +267,11 @@ export class Presence extends DurableObject {
       const uuid = main?.uuid || p.uuid;
       const since = Math.floor((this.st.since[p.uuid] || Date.now()) / 1000);
       const seen = people.get(name.toLowerCase());
-      if (seen) seen.start_ts = Math.min(seen.start_ts, since);
-      else people.set(name.toLowerCase(), { uuid, name, start_ts: since });
+      if (seen) {
+        seen.start_ts = Math.min(seen.start_ts, since);
+        if (seen.afk && p.afk) seen.afk = Math.max(seen.afk, p.afk);
+        else delete seen.afk;
+      } else people.set(name.toLowerCase(), { uuid, name, start_ts: since, ...(p.afk && { afk: p.afk }) });
     }
     const players = [...people.values()].sort((a, b) => a.start_ts - b.start_ts || a.name.localeCompare(b.name));
     const fresh = this.st.reportAt > 0 && Date.now() - this.st.reportAt <= ONLINE_FRESH_SECONDS * 1000;

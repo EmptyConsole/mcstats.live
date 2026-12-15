@@ -2,6 +2,23 @@
 // src/lang.js says when it's used). {name} is filled in; counts have Polish's one/few/many/other forms.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'pl', strings: {
+  // AFK: time on the server but away from the keyboard (app.js "AFK")
+  "AFK": "AFK",
+  "AFK: on the server with no mouse or keyboard input for {time}": "AFK: na serwerze, ale bez ruchu myszą i klawiaturą ({time})",
+  "AFK: on the server but away from the keyboard": "AFK: na serwerze, ale z dala od klawiatury",
+  "{n} AFK": "{n} AFK",
+  "{n} active": "{n} aktywnie",
+  "average active (1 hour)": "średnio aktywnych (1 godzina)",
+  "Active players": "Aktywni gracze",
+  "Average active (1 hour)": "Średnio aktywnych (1 godzina)",
+  "Average active": "Średnio aktywnych",
+  "Peak active": "Szczyt aktywnych",
+  "active": "aktywnie",
+  "Played (active)": "Czas gry (aktywnie)",
+  "{name} was AFK at the time": "{name} był wtedy AFK",
+  "{n} minutes": { one: "{n} minuta", few: "{n} minuty", many: "{n} minut", other: "{n} minuty" },
+  "Hide AFK": "Ukryj AFK",
+  "Active": "Aktywnie",
   "Online now": "Teraz online",
   "Season {n}": "Sezon {n}",
   "just now": "przed chwilą",

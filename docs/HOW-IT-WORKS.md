@@ -211,6 +211,7 @@ Admin it is a draft on the Save bar; nothing changes until Save.
 | **Name** | admins | Shown at the top of its pages and in emails. |
 | **Icon** | admins | A square picture, dropped on the box or picked with the button, cropped to a 128px PNG. The game's own 64×64 `server-icon.png` stays sharp. It sits beside the name in the About header on Activity, and it becomes the browser tab's icon. |
 | **Description** | admins | Up to 280 characters under the name in that header. A line break starts a new line. The header stays hidden until there is an icon or a description, and Admin → Layout & UI can switch it off altogether. |
+| **AFK time** | admins | On unless switched off. Off, nothing is recorded as AFK and the pages show none of it; what was recorded before comes back when it's switched on again. The note says after how long the server's mod calls a player AFK (its `afk_after_minutes`). See [AFK time](#afk-time). |
 | **Search engines** | owners and admins | On for a server made public on /new, off otherwise. Only a public server can turn it on, after a warning: its pages then say `index, follow` with a canonical address, and it's listed in `/sitemap.xml` (src/seo.js). Making the server private turns it off, and it stays off if it's made public again. Every other server page says `noindex`. |
 | **Address** (`/<address>`) | owners and admins | Moves the server: the old address stops existing (its join link too) and everyone joins again at the new one (cookies are per address). It can't be a name the site uses or may come to use (`RESERVED` in `src/directory.js`). Whoever moves it is let in at the new address straight away. The first server can't be moved while the old shared `CHAT_INGEST_TOKEN` is still set, because that token finds it by its address. At most 5 moves a day. |
 | **Private or public** | owners and admins | New servers start public (the owner can pick private on /new). A public server can only be made private once it has a join password. |
@@ -462,6 +463,10 @@ saved goes between the nearest two it sits between by default.
 The layout itself: Each section is a block: drag it, or use its
 arrows, to reorder; set it to a third, a half, two thirds or full width; hide it; and, where the page allows,
 rename its heading. The number tiles (Online now, and the ones on a player page) reorder and hide the same way.
+Some sections have **Show** boxes for a part of what they show (the layout's `t`): Right now has Names (off, who's
+online is just heads), and on a server with AFK time Right now, Players online, Daily activity and Leaderboard each
+have AFK time (off, that section looks as it did before AFK time existed). Right now also has AFK count, off unless
+an admin ticks it: how many of the players on are AFK, in amber under the Online now number.
 Widths are a row of six columns, and the last block in a row stretches so a hidden section leaves no gap. On a
 phone every section is full width whatever width it was given. The real pages show the draft as you edit, with a
 note that it is not saved yet; everyone else still sees the saved layout. It is one server setting (`LAYOUT`,
@@ -665,6 +670,49 @@ and the Chat log's online bar) change within a second or two of someone joining 
   them. A tab in the background lets go of its connection after 15 minutes (whispers reach it until then).
 - The same connection also tells pages at once when new chat is logged (they fetch it then, with the 10-second check
   as a fallback), and when the server mod's web chat connection comes up or goes down (the message box says so).
+
+## AFK time
+
+The site tells the time players were really playing from the time they were on the server but away from their
+keyboard, and shows who's AFK now (`src/afk.js`; mod 2.17.0).
+
+- **Who decides.** The server mod (`AfkTracker`), once a second for everyone online. A player is AFK after
+  `afk_after_minutes` (5 unless the config says otherwise, 1 to 60) with no input of their own: the camera turning, a
+  movement key, jump, sneak or sprint pressed or let go (Minecraft 1.21.2 and newer tell the server which keys are
+  down; older versions only sneak), the hotbar slot or the stack on the cursor changing, a chat message or a command.
+  Joining counts. Position doesn't, nor a key held down, nor swinging and clicking, so water streams, pistons,
+  minecarts, a weighted key and an auto-clicker all leave a player AFK. (The game's own idle timer resets on movement
+  and on every swing, which is why it isn't used.) Nobody is kicked or told anything in game.
+- **How it reaches the site.** With the mod's list of who's online (`/api/ingest/online`): `afk_after` (seconds), and
+  on each AFK player `afk: true` and `idle`, the seconds since their last input. `src/online.js` turns that into the
+  moment they stopped and keeps the same moment for as long as the mod goes on saying they're AFK. The Presence object
+  passes it to open pages, so a badge turns to AFK, and back, within a second or two.
+- **How it's recorded.** The minute check (`src/poll.js`) writes each AFK player's stretch to the Tenant's `afk` table,
+  shaped like `sessions` (`uuid, start_ts, end_ts`, both checks), and counts the AFK players in `snapshots.afk`,
+  `hourly.afk_sum` (AFK player-minutes) and `hourly.active_peak` (the most on and not AFK at once). A stretch starts at
+  the first check after the player's last input, not when the mod noticed five minutes later, so the checks already
+  recorded since then are counted again with them AFK and those hours' figures rebuilt. Nothing else is changed:
+  sessions, playtime and player counts are what they always were, and active time is worked out when read (a
+  player's sessions less their AFK stretches; a check's players less its AFK ones). Hidden players' AFK time is left
+  out as their playtime is, and the hourly gap fill rebuilds the AFK counts for the minutes it fills.
+- **What reads it.** `/api/status` (`afk: { on, after }`, each online player's `afk` since-when, `last.afk`),
+  `/api/leaderboard` (each player's `afk` seconds), `/api/snapshots` and `/api/hourly` (the columns above),
+  `/api/afk` (everyone's stretches in a window, like `/api/sessions`), `/api/player/<uuid>` (`afk`), and the combat
+  log (`afk` on a death whose victim was AFK then).
+- **Turning it off.** Three places, from the whole server down to one chart. In the mod's config,
+  `afk_detection=false`: the mod reports nothing. On the site, Admin → Server → **AFK time** (the `AFK` setting, `'0'`
+  for off): nothing is recorded while it's off and every answer above is as if nobody was ever AFK; what was recorded
+  before comes back when it's turned on again. And Admin → Layout & UI has an **AFK time** box on Right now, Players
+  online, Daily activity and Leaderboard, which leaves it out of that section only. A server whose mod doesn't
+  report AFK and never did has `afk.on` false, and its pages show none of this.
+- **On the page.** Online now: "AFK" in place of "since …" on the chip, the name greyed (as heads, the head), and, where
+  an admin switched it on, the Online now tile's count. Leaderboard, Find a player, the player card and the player page: "AFK" in amber where
+  "online" was. Leaderboard: **Hide AFK** (each viewer's own pick, kept in their browser, on at first) ranks by active
+  time under "Played (active)"; off, each bar's paler end is the AFK part and each part says its length on hover.
+  Players online: **Hide AFK** beside the key (off at first) draws active players only, and the tooltip always lists
+  the AFK players apart. Daily activity and a player's Activity chart: the paler top of each bar, with "active" and
+  "AFK" in the tooltip. A player's page: AFK stretches on the Online strip, the total split under the tile, and each
+  recent session's AFK time. The landing page's made-up server has none.
 
 ## Whispers
 
@@ -1065,7 +1113,8 @@ connections; the page reconnects by itself.
   that can show everyone, one team in its color, or both teams blended by their share, with everyone's average by hour of day as bars under it. The players online chart adds a 1-hour moving-average trend line
   for ranges over 6 hours, switches to hourly average/peak for longer ranges, and its
   tooltip lists who was online. Its y-axis always reaches at least the most players ever online at once,
-  so every range is drawn on the same scale.
+  so every range is drawn on the same scale. On a server whose mod reports it, all of these tell AFK time apart
+  ([AFK time](#afk-time)).
 - **Player pages**: the name as chat shows it, totals, chat messages sent (total or today), an activity chart (hourly bars
   on a fixed 0–60 min scale for 24h, daily bars for longer ranges) with an Online strip and a Chat strip underneath, when they
   usually play, and recent sessions. The Chat strip has an orange line per message, a red diamond per death and a yellow star

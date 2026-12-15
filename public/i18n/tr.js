@@ -2,6 +2,23 @@
 // src/lang.js says when it's used). {name} is filled in; Turkish nouns stay singular after a number.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'tr', strings: {
+  // AFK: time on the server but away from the keyboard (app.js "AFK")
+  "AFK": "AFK",
+  "AFK: on the server with no mouse or keyboard input for {time}": "AFK: sunucuda ama fare ya da klavye girdisi yok ({time})",
+  "AFK: on the server but away from the keyboard": "AFK: sunucuda ama klavyenin başında değil",
+  "{n} AFK": "{n} AFK",
+  "{n} active": "{n} aktif",
+  "average active (1 hour)": "ortalama aktif (1 saat)",
+  "Active players": "Aktif oyuncular",
+  "Average active (1 hour)": "Ortalama aktif (1 saat)",
+  "Average active": "Ortalama aktif",
+  "Peak active": "Zirve aktif",
+  "active": "aktif",
+  "Played (active)": "Oynanan (aktif)",
+  "{name} was AFK at the time": "{name} o sırada AFK’ydı",
+  "{n} minutes": { one: "{n} dakika", other: "{n} dakika" },
+  "Hide AFK": "AFK’yı gizle",
+  "Active": "Aktif",
   "Online now": "Şu an çevrimiçi",
   "Season {n}": "{n}. Sezon",
   "just now": "az önce",

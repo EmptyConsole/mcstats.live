@@ -22,6 +22,25 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.17.0 (2026-12-14)
+
+### Added
+
+- **AFK detection.** The mod now tells mcstats.live which players are away from their keyboard, so the website can
+  show who's AFK right now and tell AFK time apart from time played: on the leaderboard, the charts and each player's
+  page. A player is AFK after 5 minutes with no input of their own: turning the camera, pressing or letting go of a
+  movement key, jump, sneak or sprint, switching hotbar slot, moving items in an inventory, chatting or running a
+  command. Joining counts too. Being moved doesn't: water streams, pistons, minecarts and being pushed around leave a
+  player AFK, and so does a held-down key, a weighted mouse button or an auto-clicker, since none of them is someone
+  at the keyboard. The time counts as AFK from the moment they stopped, not from five minutes later. Servers on
+  Minecraft 1.21.1 or older don't report key presses, so there it goes by the camera, hotbar, inventory, sneaking,
+  chat and commands.
+- **`afk_detection` and `afk_after_minutes`.** Two new lines for `config/mcstats-chat.properties`:
+  `afk_detection=false` turns it off (nothing about AFK is sent, and the website shows none of it), and
+  `afk_after_minutes=5` sets how long without input makes a player AFK, from 1 to 60. Existing config files don't
+  get the new lines; add them yourself. A file without them has AFK detection on, at 5 minutes. It can also be
+  turned off from the website: Admin → Server → AFK time.
+
 ## 2.16.0 (2026-12-13)
 
 ### Added

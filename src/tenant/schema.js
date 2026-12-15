@@ -459,6 +459,30 @@ export const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // AFK time (src/afk.js; mod 2.17.0). `afk` has a row for each stretch a player was on but away from their
+    // keyboard, shaped like a session: start_ts and end_ts are checks (whole minutes), the first and the last one the
+    // stretch covers, and it always lies inside one of that player's sessions. Each check also keeps how many of the
+    // players it counted were AFK (snapshots.afk), and each hour the AFK player-minutes in it and the most players
+    // who were on and not AFK at once (hourly.afk_sum, active_peak; active_peak stays NULL for hours from before
+    // this, where it's simply the peak). server_online.afk_after is the mod's own setting as its last list had it:
+    // the seconds without input that make a player AFK, NULL from a mod that doesn't say.
+    v: 14,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS afk (
+        id        INTEGER PRIMARY KEY,
+        uuid      TEXT NOT NULL,
+        start_ts  INTEGER NOT NULL,
+        end_ts    INTEGER NOT NULL
+      )`);
+      sql.exec('CREATE UNIQUE INDEX IF NOT EXISTS afk_span ON afk (uuid, start_ts)');
+      sql.exec('CREATE INDEX IF NOT EXISTS afk_end ON afk (end_ts)');
+      if (!hasColumn(sql, 'snapshots', 'afk')) sql.exec('ALTER TABLE snapshots ADD COLUMN afk INTEGER NOT NULL DEFAULT 0');
+      if (!hasColumn(sql, 'hourly', 'afk_sum')) sql.exec('ALTER TABLE hourly ADD COLUMN afk_sum INTEGER NOT NULL DEFAULT 0');
+      if (!hasColumn(sql, 'hourly', 'active_peak')) sql.exec('ALTER TABLE hourly ADD COLUMN active_peak INTEGER');
+      if (!hasColumn(sql, 'server_online', 'afk_after')) sql.exec('ALTER TABLE server_online ADD COLUMN afk_after INTEGER');
+    },
+  },
 ];
 
 // The table behind /mcstats connect (src/connect.js). Only adds what is missing.

@@ -28,6 +28,9 @@
 //                            and { data_note: bool }                            admins: whether a leaderboard range
 //                                                                               reaching back before the data says where
 //                                                                               the data starts (on unless switched off)
+//                            and { afk: bool }                                  admins: whether AFK time is recorded
+//                                                                               and shown (src/afk.js; on unless
+//                                                                               switched off)
 //                            and { extensions: [ids] }                              owners (src/extensions.js: an extension
 //                                                                               marked superOnly only the site's
 //                                                                               operators switch)
@@ -39,6 +42,7 @@
 // A new address moves the server: /<old> stops existing and cookies made for it no longer apply (they're
 // Path=/<old>), so everyone joins again at the new one. Whoever changed it gets cookies for the new address
 // with the answer. A new password ends every viewer session made with the old one; the same goes for them.
+import { afkState } from './afk.js';
 import { cleanTz, json } from './util.js';
 import { canManage, loadPerms } from './roles.js';
 import { forgetSlug, serverById, slugProblem } from './directory.js';
@@ -61,7 +65,7 @@ const slugLock = (t) => (t.settings.LEGACY === '1' && (t.env.CHAT_INGEST_TOKEN |
   ? 'This server still takes the old shared mod token, which finds it by this address. Give it its own key on /new and delete the CHAT_INGEST_TOKEN secret first.'
   : null);
 
-function state(t, row, perms, seen = { groups: false, guilds: false, classes: false }) {
+function state(t, row, perms, seen = { groups: false, guilds: false, classes: false }, afkAfter = null) {
   const look = lookOf(t.settings);
   return {
     // where its teams come from, and what there is to take them from (players' groups and guilds the mod has sent)
@@ -97,6 +101,10 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     layout: layoutOf(t.settings),
     // whether a leaderboard range reaching back before the data says "Data starts …" rather than the season
     data_note: t.settings.DATA_NOTE !== '0',
+    // whether AFK time is recorded and shown (src/afk.js), and what the mod last said makes a player AFK (seconds
+    // without input; null from a mod that doesn't report it)
+    afk: t.settings.AFK !== '0',
+    afk_after: afkAfter,
     // which /mcstats commands are switched off, and whether the Activity page's commands box starts closed
     commands: commandsOf(t.settings),
     // whether the mod may update itself (off unless its owners switched it on)
@@ -129,7 +137,7 @@ export async function handleServerAdmin(t, request, url, who) {
   if (!who.email || !perms.admin) return json({ error: 'forbidden' }, 403);
   let row = await serverById(t.env, t.id);
   if (!row) return json({ error: 'not found' }, 404);
-  if (request.method === 'GET') return json(state(t, row, perms, await teamSourcesSeen(env.DB)));
+  if (request.method === 'GET') return json(state(t, row, perms, await teamSourcesSeen(env.DB), (await afkState(env)).after));
   if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
   const origin = request.headers.get('Origin');
   if (origin && origin !== url.origin) return json({ error: 'wrong origin' }, 403);
@@ -181,6 +189,7 @@ export async function handleServerAdmin(t, request, url, who) {
   if (has('tz_viewer')) patch.TZ_VIEWER = b.tz_viewer === false || b.tz_viewer === '0' ? '0' : '';
   if (has('tz_pick')) patch.TZ_PICK = b.tz_pick === false || b.tz_pick === '0' ? '0' : '';
   if (has('data_note')) patch.DATA_NOTE = b.data_note === false || b.data_note === '0' ? '0' : '';
+  if (has('afk')) patch.AFK = b.afk === false || b.afk === '0' ? '0' : '';
   if (has('banner')) patch.BANNER = b.banner === true || b.banner === '1' ? '1' : '0';
   if (has('banner_bg')) {
     if (b.banner_bg !== '' && !BANNER_BGS.includes(b.banner_bg)) return bad('The header backdrop is plain, the icon’s art, the accent color or night.', 'banner_bg');
@@ -335,5 +344,5 @@ export async function handleServerAdmin(t, request, url, who) {
   for (const c of cookies) headers.append('Set-Cookie', c);
   // teams from groups or guilds: in step with them at once
   if ('TEAM_SOURCE' in patch && patch.TEAM_SOURCE) await syncTeams(t.serverEnv()).catch((err) => console.error('teams:', err.message));
-  return new Response(JSON.stringify({ ...state(t, row, perms, await teamSourcesSeen(env.DB)), ...(slug && { moved: serverPath(row.slug) }), ...(told !== undefined && { commands_told: told }), ...(selfTold !== undefined && { mod_told: selfTold }) }), { headers });
+  return new Response(JSON.stringify({ ...state(t, row, perms, await teamSourcesSeen(env.DB), (await afkState(env)).after), ...(slug && { moved: serverPath(row.slug) }), ...(told !== undefined && { commands_told: told }), ...(selfTold !== undefined && { mod_told: selfTold }) }), { headers });
 }

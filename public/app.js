@@ -632,11 +632,19 @@ const LAYOUT_PAGES = {
       ['daily', LA('Daily activity'), 'bars', true],
       ['leaderboard', LA('Leaderboard'), 'rows', true],
       ['busiest', LA('Busiest times'), 'grid', true],
-      ['commands', LA('In-game commands'), 'rows', true],
+      ['commands', LA('In-game commands'), 'commands', true],
     ],
     tiles: [['online', LA('Online now')], ['peak', LA('Peak today')], ['played', LA('Total played')], ['seen', LA('Players seen')]],
-    // who's online as name chips, or (names off) just their heads, with the name and time on hover
-    toggles: { now: [['names', LA('Names'), true]] },
+    // who's online as name chips, or (names off) just their heads, with the name and time on hover; and, section by
+    // section, whether AFK time is told apart from time played (src/afk.js; only offered on a server that has it).
+    // [key, name, shown at first, the name mid-sentence (else it's lower-cased)]
+    toggles: {
+      // (afkcount: the amber "1 AFK" under the Online now number, which servers switch on if they want it)
+      now: [['names', LA('Names'), true], ['afk', LA('AFK time'), true, LA('AFK time')], ['afkcount', LA('AFK count'), false, LA('AFK count')]],
+      timeline: [['afk', LA('AFK time'), true, LA('AFK time')]],
+      daily: [['afk', LA('AFK time'), true, LA('AFK time')]],
+      leaderboard: [['afk', LA('AFK time'), true, LA('AFK time')]],
+    },
   },
   player: {
     name: LA('Player'), href: null,
@@ -1112,18 +1120,27 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tipPinne
 // scrolling anything else moves what it was for out from under it
 document.addEventListener('wheel', (e) => { if (tipPinned && !tip.contains(e.target)) closeTip(); }, { passive: true, capture: true });
 
-const TIP_PLAYERS = 10;
+const TIP_PLAYERS = 10, TIP_AFK = 6;
 const tipHeads = new Map(); // reused across tooltip redraws so heads don't blink while moving
-function playerList(names) {
+// who: the names, or { on: [names], afk: [names] } where the chart tells the AFK ones apart: they come last, under
+// a line of their own, greyer.
+function playerList(who) {
   const list = el('div', { class: 'tip-players' });
   // red team first, then blue, then anyone on neither; each in the order given
   const rank = (name) => { const i = teams.findIndex((t) => t.id === rosterOf(name)?.team); return i < 0 ? teams.length : i; };
-  names = names.map((name, i) => [rank(name), i, name]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
-  for (const name of names.slice(0, TIP_PLAYERS)) {
-    if (!tipHeads.has(name)) tipHeads.set(name, headImg(name, 14, { width: 14, height: 14, loading: 'eager' }));
-    list.append(el('div', { class: 'tip-player' }, tipHeads.get(name), teamName(el('span', { text: shownName(name) }), name)));
+  const rows = (names, most, cls) => {
+    names = names.map((name, i) => [rank(name), i, name]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
+    for (const name of names.slice(0, most)) {
+      if (!tipHeads.has(name)) tipHeads.set(name, headImg(name, 14, { width: 14, height: 14, loading: 'eager' }));
+      list.append(el('div', { class: `tip-player${cls}` }, tipHeads.get(name), teamName(el('span', { text: shownName(name) }), name)));
+    }
+    if (names.length > most) list.append(el('div', { class: 'tip-more', text: `+${names.length - most} more` }));
+  };
+  rows(Array.isArray(who) ? who : who.on, TIP_PLAYERS, '');
+  if (who.afk?.length) {
+    list.append(el('div', { class: 'tip-afk-head', text: L('AFK') }));
+    rows(who.afk, TIP_AFK, ' tip-player-afk');
   }
-  if (names.length > TIP_PLAYERS) list.append(el('div', { class: 'tip-more', text: `+${names.length - TIP_PLAYERS} more` }));
   return list;
 }
 
@@ -1662,7 +1679,7 @@ function lineTarget(opts) {
 }
 
 // opts: { key, from, to, step, series: [{ name, cls, color, area, pts: [{t, v, down}] }], fmtValue, fmtTime,
-//         ticks?, yMin? (the y-axis reaches at least this), whoAt?(t), onPick?(t) when the plot is clicked,
+//         ticks?, yMin? (the y-axis reaches at least this), whoAt?(t) (names, or { on, afk }), onPick?(t) when the plot is clicked,
 //         onDraw?(geometry) after every frame }
 // With animate, morphs from the previous drawing of the same range (domain, scale and values).
 function renderLineChart(root, opts, { animate = false, slide = 0 } = {}) {
@@ -1870,7 +1887,7 @@ function drawLineChart(root, opts, f) {
     }));
     rows.push({ label: opts.fmtTime(p.t) });
     const who = opts.whoAt?.(p.t);
-    if (who?.length) rows.push({ players: who });
+    if (who?.length || who?.on?.length || who?.afk?.length) rows.push({ players: who });
     showTip(e.clientX, e.clientY, rows);
   };
   const leave = () => {
@@ -1916,9 +1933,10 @@ function barScale(vals) {
 //   vals, fmtTick, describe(i) -> tooltip rows, labels: 'hour' | 'day',
 //   windowKey   tween only between drawings of the same window
 //   dataStart   hatch everything before it
-//   strip?      { intervals: [[start, end]], describe(t, interval) } — a when-online bar under the plot
+//   strip?      { intervals: [[start, end]], away?: [[start, end]] (the AFK parts, paler), describe(t, interval) } — a when-online bar under the plot
 //   scale?      { ymax, ystep } — fixed y-axis instead of fitting the values
-//   split?      [[[class, share], …]] — each bar's stack from the bottom: a team's class and its share (0 to 1)
+//   split?      [[[class, share], …]] — each bar's stack from the bottom: a team's class and its share (0 to 1);
+//               'afk' in the class makes that part paler (time away from the keyboard); a bar may have none (null)
 // }
 // grow: bars rise from zero (first drawing for a newly opened page).
 function renderBars(root, spec, { animate = false, slide = 0, grow = false } = {}) {
@@ -2069,6 +2087,11 @@ function drawBars(root, spec, f) {
     for (const [a, e] of strip.intervals) {
       const x0 = xAt(Math.max(a, from));
       svg.append(sv('rect', { x: x0, y: sy, width: Math.max(1.5, xAt(Math.min(e, to)) - x0), height: sh, class: 'strip-on' }));
+    }
+    // the stretches of it spent AFK, paler (strip.away)
+    for (const [a, e] of strip.away || []) {
+      const x0 = xAt(Math.max(a, from));
+      svg.append(sv('rect', { x: x0, y: sy, width: Math.max(1, xAt(Math.min(e, to)) - x0), height: sh, class: 'strip-afk' }));
     }
     let bottom = sy + sh;
     stripCross = sv('line', { y1: sy - 3, y2: sy + sh + 3, class: 'crosshair strip-cross', visibility: 'hidden' });
@@ -2505,9 +2528,9 @@ function rangeControl(host, { presets, picker, fromPicker, onChange }) {
 
 const state = {
   status: null,
-  hourly: [], // [hour_ts, samples, up_samples, online_sum, peak]
+  hourly: [], // [hour_ts, samples, up_samples, online_sum, peak, afk_sum, active_peak]
   hourlyFrom: 0, // state.hourly covers hourlyFrom..now
-  snaps: { since: 0, rows: [] }, // cached minute rows [ts, up, online] from `since` to now
+  snaps: { since: 0, rows: [] }, // cached minute rows [ts, up, online, afk] from `since` to now
   dataStart: null, // first recorded check (unix seconds)
   rangesChosen: false,
 };
@@ -2557,6 +2580,48 @@ function showError(msg) {
   e.textContent = msg;
   e.hidden = !msg;
 }
+
+/* ---------- AFK: time on the server but away from the keyboard (src/afk.js) ---------- */
+
+// Whether this server has AFK time to show at all: its mod reports it (2.17.0) and its admins haven't turned it
+// off (Admin → Server). Everything AFK on the page asks this first, so a server without it looks as it always did.
+const afkShown = () => !!state.status?.afk?.on;
+// And whether one section of the Activity page tells it apart: its admins can leave it out section by section
+// (Admin → Layout & UI → the section's "AFK time").
+const afkIn = (sec) => afkShown() && !$(`#view-home [data-sec="${sec}"]`)?.dataset.hide?.split(' ').includes('afk');
+// Each viewer's own two picks, kept in this browser: the leaderboard leaves AFK time out until they untick it
+// ('lb'), and the Players online chart counts everyone until they tick it ('tl').
+const AFK_PICKS = { lb: ['lbHideAfk', true], tl: ['tlHideAfk', false] };
+const hideAfk = (k) => { const v = recall(AFK_PICKS[k][0]); return v === '1' || (v !== '0' && AFK_PICKS[k][1]); };
+// What the two checkboxes say on hover: what counts as AFK here.
+function afkHint() {
+  const after = state.status?.afk?.after;
+  return after
+    ? L('AFK: on the server with no mouse or keyboard input for {time}', { time: Ln(Math.round(after / 60), '{n} minute', '{n} minutes') })
+    : L('AFK: on the server but away from the keyboard');
+}
+// Sessions ([name, start, end]) with the stretches their player was AFK for ([name, start, end], in order of start)
+// cut out: what's left is when each was really playing.
+function withoutAfk(sessions, away) {
+  if (!away.length) return sessions;
+  const by = new Map();
+  for (const [name, a, b] of away) (by.get(name) || by.set(name, []).get(name)).push([a, b]);
+  const out = [];
+  for (const s of sessions) {
+    const cuts = by.get(s[0]);
+    if (!cuts) { out.push(s); continue; }
+    let from = s[1];
+    for (const [a, b] of cuts) {
+      if (b <= from || a >= s[2]) continue;
+      if (a > from) out.push([s[0], from, a]);
+      from = Math.max(from, b);
+    }
+    if (from < s[2]) out.push([s[0], from, s[2]]);
+  }
+  return out;
+}
+// Hours to one decimal, for the two parts of a bar (fmtHours rounds past ten, and the parts should add up).
+const fmtPart = (h) => (h >= 100 ? num(Math.round(h)) : num(Number(h.toFixed(1))));
 
 /* ---------- live status ---------- */
 
@@ -2733,16 +2798,20 @@ function makeChip(p) {
   const chip = playerLink(el('a', { class: 'chip', title: otherName(p.name) },
     headImg(p.name, 24),
     colorName(el('span', { class: 'chip-name', text: shownName(p.name) }), p.uuid, p.name),
-    el('span', { class: 'since', text: L('since {time}', { time: fmt(p.start_ts, { hour: 'numeric', minute: '2-digit' }) }) })
+    el('span', { class: 'since' })
   ), p.uuid, p.name);
+  markChip(chip, p);
   chip.addEventListener('focus', () => prefetchPlayer(p.uuid));
   // shown as just the head (Heads above the list) it has its name and since-when on hover, read off the chip so
   // they're whatever it says now
   const headsOnly = () => !!chip.closest('.chips.heads');
   const tipRows = () => {
     const name = chip.querySelector('.chip-name');
+    // (someone AFK: for how long, in the AFK color)
+    const away = Number(chip.dataset.afk);
     return [{ node: el('div', { class: 'row' }, el('span', { class: 'tv', style: name.style.color ? `color:${name.style.color}` : null, text: name.textContent }),
-      el('span', { class: 'tl', text: chip.querySelector('.since').textContent })) }];
+      away ? el('span', { class: 'tl tip-afk', text: `${L('AFK')} · ${dur(Math.max(60, nowSec() - away))}` })
+        : el('span', { class: 'tl', text: chip.querySelector('.since').textContent })) }];
   };
   const show = (e) => { if (headsOnly()) showTip(e.clientX, e.clientY, tipRows()); };
   chip.addEventListener('pointerenter', show);
@@ -2752,6 +2821,15 @@ function makeChip(p) {
   chip.addEventListener('blur', hideTip);
   chip.addEventListener('click', hideTip);
   return chip;
+}
+
+// What a chip says after the name: since when they've been on, or "AFK" for someone away from their keyboard
+// (p.afk: since when), whose chip is also greyer: the name in chips, the head in Heads.
+function markChip(chip, p) {
+  const away = p.afk && afkShown() ? p.afk : 0;
+  chip.classList.toggle('afk', !!away);
+  if (away) chip.dataset.afk = away; else delete chip.dataset.afk;
+  chip.querySelector('.since').textContent = away ? L('AFK') : L('since {time}', { time: fmt(p.start_ts, { hour: 'numeric', minute: '2-digit' }) });
 }
 
 // The player disintegrates into the page in pixels, then the gap closes.
@@ -2788,6 +2866,7 @@ function syncChips(list, players, bg = '--surface') {
     const existing = current.get(p.uuid);
     if (existing) {
       colorName(existing.querySelector('.chip-name'), p.uuid, p.name).textContent = shownName(p.name);
+      markChip(existing, p);
       if (otherName(p.name)) existing.title = otherName(p.name);
       else existing.removeAttribute('title');
       continue;
@@ -2822,7 +2901,8 @@ function renderOnlineChips() {
   const now = onlineNow();
   const list = archived() ? [] : now.online;
   $('#now-online').hidden = !list.length;
-  syncChips($('#online-list'), list);
+  // (with AFK left out of this section in Admin → Layout & UI, everyone's chip is the same)
+  syncChips($('#online-list'), afkIn('now') ? list : list.map(({ afk, ...p }) => p));
   applyHeads();
   const warn = $('#sample-warning');
   const last = state.status.last;
@@ -2847,7 +2927,13 @@ function renderTiles() {
   const fresh = last && nowSec() - last.ts <= 300;
   const animate = live();
   setCounter($('#t-online'), fresh ? (last.up ? String(last.online) : L('Offline')) : '–', fresh && last.up ? last.online : null, animate);
-  $('#t-online-sub').textContent = fresh && last.up && last.max ? L('of {n} slots', { n: num(last.max) }) : fresh ? '' : L('no recent data');
+  // "of 30 slots", and how many of them are AFK when someone is
+  const counted = afkIn('now') && !$('#view-home [data-sec="now"]')?.dataset.hide?.split(' ').includes('afkcount');
+  const away = fresh && last.up && counted ? Math.min(last.online, last.afk || 0) : 0;
+  $('#t-online-sub').replaceChildren(...(!fresh ? [L('no recent data')] : !last.up ? [] : [
+    last.max ? L('of {n} slots', { n: num(last.max) }) : '',
+    ...(away ? [last.max ? ' · ' : '', el('span', { class: 'afk-word', text: L('{n} AFK', { n: num(away) }) })] : []),
+  ]));
 
   const today = todayStr();
   const weekAgo = nowSec() - 7 * 86400;
@@ -2910,46 +2996,68 @@ async function renderServerDaily(animate = false, slide = 0) {
   const index = new Map(r.buckets.map((b, i) => [b.date, i]));
   const vals = r.buckets.map(() => 0);
   const peaks = r.buckets.map(() => 0);
-  for (const [ts, , , sum, pk] of rows) {
+  // AFK (src/afk.js): how much of each day's time was spent away from the keyboard, the paler top of its bar
+  const afkOk = afkIn('daily');
+  $('#daily-legend').hidden = !afkOk;
+  const away = r.buckets.map(() => 0);
+  for (const [ts, , , sum, pk, afk] of rows) {
     const i = index.get(hourInfo(ts).date);
     if (i === undefined) continue;
     vals[i] += sum / 60;
     peaks[i] = Math.max(peaks[i], pk);
+    if (afkOk) away[i] += (afk || 0) / 60;
   }
   const hours = await teamHoursPerBucket(r.buckets).catch(() => null);
+  // each team's own AFK time, so its part of the bar has its paler end too
+  const teamAway = hours && afkOk ? await teamHoursPerBucket(r.buckets, dailyAfk).catch(() => null) : null;
   if (dailyCtl.get() !== w) return;
+  $('#daily-legend').classList.toggle('teams', !!hours); // the bars are in the teams' colors: the key is in neither
   const shown = hours ? activityTeams() : [];
   // each team's share of the bar. The bar's height is the server's player count, which can run a little past
   // the time of the players it names (it doesn't always list everyone), so the teams fill it in proportion.
   // A team with no time to speak of that day (what would read as 0.0 hours) isn't in the bar or its tooltip at all.
   const on = (i) => shown.filter((t) => hours[t.id][i] >= 0.05);
-  const split = hours && r.buckets.map((b, i) => {
+  const split = hours ? r.buckets.map((b, i) => {
     const whole = on(i).reduce((n, t) => n + hours[t.id][i], 0);
-    return on(i).map((t) => [`team-${t.id}`, hours[t.id][i] / whole]);
-  });
+    return on(i).flatMap((t) => {
+      const afk = Math.min(hours[t.id][i], teamAway?.[t.id][i] || 0);
+      return [[`team-${t.id}`, (hours[t.id][i] - afk) / whole], ...(afk > 0 ? [[`team-${t.id} afk`, afk / whole]] : [])];
+    });
+  }) : afkOk ? r.buckets.map((b, i) => {
+    const part = vals[i] > 0 ? Math.min(1, away[i] / vals[i]) : 0;
+    return part > 0 ? [['', 1 - part], ['afk', part]] : null;
+  }) : null;
   const teamRow = (t, i) => ({ value: fmtHours(hours[t.id][i]), label: t.name, color: teamVar(t.id) });
+  // under a day's total, in the tooltip's greyer text: how much of it was active and how much AFK (a day with none says neither)
+  const parts = (i) => (afkOk && away[i] >= 0.05 ? [
+    { label: L('{n} active', { n: fmtPart(Math.max(0, vals[i] - away[i])) }) },
+    { label: L('{n} AFK', { n: fmtPart(Math.min(vals[i], away[i])) }) },
+  ] : []);
   renderBars($('#heatmap'), {
     buckets: r.buckets, vals, windowKey: windowKey(w), labels: 'day', split,
     fmtTick: (v) => `${v}h`, dataStart: chartStart(),
     describe: (i) => [
-      { value: vals[i] ? L('{n} player-hours', { n: fmtHours(vals[i]) }) : L('No activity') },
+      // (to one decimal over its two parts, so they add up to it)
+      { value: vals[i] ? L('{n} player-hours', { n: parts(i).length ? fmtPart(vals[i]) : fmtHours(vals[i]) }) : L('No activity') },
       ...(vals[i] && hours ? on(i).map((t) => teamRow(t, i)) : []),
+      ...(vals[i] ? parts(i) : []),
       { label: `${fmtDay(r.buckets[i].date)}${peaks[i] ? ` · ${L('peak {n} online', { n: num(peaks[i]) })}` : ''}` },
     ],
   }, { animate, slide });
 }
 
-// Hours each team played in every bucket ({ start, end }, in order), from everyone's sessions.
+// Hours each team played in every bucket ({ start, end }, in order), from everyone's sessions (or, given
+// dailyAfk, the hours each was AFK, from everyone's AFK stretches).
 // { team id: [hours] } for the teams the Activity page shows (a team grouped with another counts in
 // that one's); null when there are none.
-async function teamHoursPerBucket(buckets) {
+async function teamHoursPerBucket(buckets, cache = dailySessions) {
   if (!teamViews() || !buckets.length) return null;
   const from = buckets[0].start, to = buckets[buckets.length - 1].end;
   // (kept between redraws, and as the chart is scrolled along; see timeCache)
-  await dailySessions.ensure(from, to);
+  await cache.ensure(from, to);
   const out = Object.fromEntries(activityTeams().map((t) => [t.id, buckets.map(() => 0)]));
   const stop = Math.min(to, nowSec());
-  for (const [, name, a0, b0] of dailySessions.rows(from, to)) {
+  for (const [, name, a0, b0] of cache.rows(from, to)) {
     // (cut where the player changed teams, if that change only counted from then on)
     for (const [id, a, b] of teamSpans(name, Math.max(from, a0), Math.min(stop, b0 + POLL))) {
       const team = out[activityTeam(id)];
@@ -3131,6 +3239,11 @@ $('#tl-team').addEventListener('click', (e) => {
   syncTlTeamToggle();
   loadTimeline().catch((err) => showError(err.message));
 });
+// Hide AFK, under the chart's key: this viewer's pick, kept for next time.
+$('#tl-afk').addEventListener('change', (e) => {
+  remember(AFK_PICKS.tl[0], e.target.checked ? '1' : '0');
+  loadTimeline().catch((err) => showError(err.message));
+});
 rosterLoad.then(() => {
   syncTlTeamToggle();
   if (teamViews() && tlTeams !== 'all' && !$('#view-home').hidden) loadTimeline().catch(() => {});
@@ -3215,22 +3328,37 @@ async function loadTimeline(slide = 0) {
   let opts;
 
   const minuteData = to - from <= 8 * 86400;
-  await Promise.all([minuteData && tlSnaps.ensure(from, to), tlSessions.ensure(from, to)]);
+  // AFK (src/afk.js): the chart can count only the players who aren't (Hide AFK under its key, each viewer's own
+  // pick), and its tooltip lists the AFK ones apart either way
+  const afkOk = afkIn('timeline');
+  const hide = afkOk && hideAfk('tl');
+  $('#tl-afk-pick').hidden = !afkOk;
+  $('#tl-afk-pick').title = afkOk ? afkHint() : '';
+  $('#tl-afk').checked = hide;
+  await Promise.all([minuteData && tlSnaps.ensure(from, to), tlSessions.ensure(from, to), afkOk && tlAfk.ensure(from, to)]);
   if (tlCtl.get() !== w) return; // another range was picked meanwhile
   // Whatever is already here past each edge is drawn too, out of sight, so scrolling the chart along
   // shows it at once (pinchZoom); lo..hi is that wider stretch.
   const pad = timelinePad(from, to);
   const local = !minuteData && state.hourly.length > 0 && from >= state.hourlyFrom; // the hours come from the page's own copy
-  const got = [tlSessions.span(), minuteData ? tlSnaps.span() : local ? { from: state.hourlyFrom, to: Infinity } : { from, to }];
+  const got = [tlSessions.span(), ...(afkOk ? [tlAfk.span()] : []), minuteData ? tlSnaps.span() : local ? { from: state.hourlyFrom, to: Infinity } : { from, to }];
   const lo = Math.min(from, Math.max(from - pad, ...got.map((c) => c?.from ?? from)));
   const hi = Math.max(to, Math.min(to + pad, ...got.map((c) => c?.to ?? to)));
   const rows = minuteData ? tlSnaps.rows(lo, hi) : await getHourlyRange(local ? lo : from, local ? hi : to);
   if (tlCtl.get() !== w) return;
   const sessions = tlSessions.rows(lo, hi).map(([, name, a, b]) => [name, a, b + POLL]);
-  // names online at t (minute data), or at any point in the hour starting at t (hourly data)
+  // the same sessions with the AFK stretches cut out: when each player was really playing
+  const away = afkOk ? tlAfk.rows(lo, hi).map(([, name, a, b]) => [name, a, b + POLL]) : [];
+  const active = withoutAfk(sessions, away);
+  // names online at t (minute data), or at any point in the hour starting at t (hourly data); on a server with AFK
+  // time, the ones who were AFK then (for all of their part of the hour) are told apart
   const whoAt = (t) => {
     const end = minuteData ? t + 1 : t + 3600;
-    return [...new Set(sessions.filter(([, a, b]) => a < end && b > t).map(([name]) => name))];
+    const at = (list) => new Set(list.filter(([, a, b]) => a < end && b > t).map(([name]) => name));
+    const all = [...at(sessions)];
+    if (!away.length) return all;
+    const playing = at(active);
+    return { on: all.filter((n) => playing.has(n)), afk: all.filter((n) => !playing.has(n)) };
   };
 
   const shownTeams = activityTeams();
@@ -3239,39 +3367,45 @@ async function loadTimeline(slide = 0) {
   const cm = 'var(--muted)';
   const band = (color, text) => el('span', {}, el('span', { class: 'key key-band', style: `background:${color}` }), text);
   if (minuteData) {
-    const pts = rows.map(([t, up, v]) => ({ t, v, down: !up }));
+    const pts = rows.map(([t, up, v, afk]) => ({ t, v: hide ? Math.max(0, v - (afk || 0)) : v, down: !up }));
     // Trend line (1-hour average) for ranges longer than 6h.
     const trend = to - from > 6 * 3600 + 60;
+    const word = hide ? 'active' : 'online';
     const series = [teams
-      ? { name: 'online', cls: 'muted', color: cm, pts }
-      : { name: 'online', cls: '1', color: c1, area: true, pts }];
+      ? { name: word, cls: 'muted', color: cm, pts }
+      : { name: word, cls: '1', color: c1, area: true, pts }];
     if (teams || share) {
-      const counts = teamCounts(pts, sessions, true);
+      const counts = teamCounts(pts, hide ? active : sessions, true);
       if (trend) {
         const avg = (vs) => rollingAverage(pts.map((p, i) => ({ t: p.t, v: vs[i] })), 3600).map((p) => p.v);
         for (const id of Object.keys(counts)) counts[id] = avg(counts[id]);
       }
       if (share) series.splice(0, 1, ...shareSeries(pts, counts));
-      else series.push(...teamSeries(pts, counts, trend ? L('avg (1 hour)') : L('online'), 1));
+      else series.push(...teamSeries(pts, counts, trend ? L('avg (1 hour)') : L(word), 1));
     } else if (trend) series.push({ name: 'avg (1 hour)', cls: '2', color: c2, pts: rollingAverage(pts, 3600) });
     opts = {
       from, to, step: POLL, series, whoAt,
       fmtValue: (v) => (Number.isInteger(v) ? Ln(v, '{n} player', '{n} players') : num(Number(v.toFixed(1)))),
       fmtTime: (t) => fmt(t, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
     };
-    const what = trend ? L('average online (1 hour)') : L('online');
+    const what = trend ? (hide ? L('average active (1 hour)') : L('average online (1 hour)')) : L(word);
+    const players = hide ? L('Active players') : L('Players online');
+    // (with Hide AFK under it, the key is there even for a single line, to say which of the two it is)
     legend.replaceChildren(...(!pts.length ? []
       : share ? shownTeams.map((t, k) => band(teamVar(t.id), `${t.short} ${L('share')}${trend && !k ? ` ${L('(1-hour average)')}` : ''}`))
-      : teams ? [key(cm, L('Players online')), ...shownTeams.map((t) => band(teamVar(t.id), `${t.short} ${what}`))]
-        : trend ? [key(c1, L('Players online')), key(c2, L('Average online (1 hour)'))] : []));
+      : teams ? [key(cm, players), ...shownTeams.map((t) => band(teamVar(t.id), `${t.short} ${what}`))]
+        : trend ? [key(c1, players), key(c2, hide ? L('Average active (1 hour)') : L('Average online (1 hour)'))]
+          : afkOk ? [key(c1, players)] : []));
   } else {
-    const avgPts = rows.map(([t, n, , s]) => ({ t, v: n ? s / n : 0 }));
-    const peak = { name: 'peak', cls: '3', color: c3, pts: rows.map(([t, , , , pk]) => ({ t, v: pk })) };
+    // (hidden AFK: the hour's player-minutes less its AFK ones, and the most who were on and not AFK at once)
+    const avgPts = rows.map(([t, n, , s, , afk]) => ({ t, v: n ? Math.max(0, s - (hide ? afk || 0 : 0)) / n : 0 }));
+    const peak = { name: 'peak', cls: '3', color: c3, pts: rows.map(([t, , , , pk, , activePk]) => ({ t, v: hide ? activePk ?? pk : pk })) };
+    const teamAt = () => teamCounts(avgPts, hide ? active : sessions, false);
     opts = {
       from, to, step: 3600,
-      series: share ? shareSeries(avgPts, teamCounts(avgPts, sessions, false))
+      series: share ? shareSeries(avgPts, teamAt())
         : teams
-        ? [{ name: 'average', cls: 'muted', color: cm, pts: avgPts }, ...teamSeries(avgPts, teamCounts(avgPts, sessions, false), L('average'), 1), peak]
+        ? [{ name: 'average', cls: 'muted', color: cm, pts: avgPts }, ...teamSeries(avgPts, teamAt(), L('average'), 1), peak]
         : [{ name: 'average', cls: '1', color: c1, area: true, pts: avgPts }, peak],
       whoAt,
       fmtValue: (v) => (Number.isInteger(v) ? num(v) : num(Number(v.toFixed(1)))),
@@ -3280,8 +3414,8 @@ async function loadTimeline(slide = 0) {
     legend.replaceChildren(...(share
       ? shownTeams.map((t) => band(teamVar(t.id), `${t.short} ${L('share')}`))
       : teams
-      ? [key(cm, L('Average online')), ...shownTeams.map((t) => band(teamVar(t.id), `${t.short} ${L('average')}`)), key(c3, L('Peak online'))]
-      : [key(c1, L('Average online')), key(c3, L('Peak online'))]));
+      ? [key(cm, hide ? L('Average active') : L('Average online')), ...shownTeams.map((t) => band(teamVar(t.id), `${t.short} ${L('average')}`)), key(c3, hide ? L('Peak active') : L('Peak online'))]
+      : [key(c1, hide ? L('Average active') : L('Average online')), key(c3, hide ? L('Peak active') : L('Peak online'))]));
   }
   opts.key = `${windowKey(w)}|${share ? 'share' : teams ? 'teams' : 'all'}`;
   opts.dataStart = chartStart();
@@ -3440,6 +3574,9 @@ async function loadLeaderboard() {
   const path = `/api/leaderboard?from=${from}&to=${win.to}`;
   const r = win.live ? await api(path) : await memoApi(path);
   const root = $('#leaderboard');
+  $('#lb-afk-pick').hidden = !afkIn('leaderboard');
+  $('#lb-afk-pick').title = afkIn('leaderboard') ? afkHint() : '';
+  $('#lb-afk').checked = hideAfk('lb');
   // Keep the card as tall as the most rows seen for this range size, so paging doesn't make the page jump.
   const sizeKey = `${w.unit}:${w.count}`;
   const rows = r.players.length;
@@ -3451,22 +3588,44 @@ async function loadLeaderboard() {
     reserveRows(root, reserve);
     return;
   }
-  const top = r.players[0].secs || 1;
-  const onNow = new Set(archived() ? [] : onlineNow().online.map((p) => p.uuid));
+  // AFK (src/afk.js): Hide AFK (each viewer's own pick, on at first) ranks everyone by the time they were really
+  // playing; without it each bar's paler end is the part of their time they were AFK for
+  const afkOk = afkIn('leaderboard');
+  const hide = afkOk && hideAfk('lb');
+  const afkOf = (p) => (afkOk ? Math.min(p.secs, p.afk || 0) : 0);
+  const counted = (p) => (hide ? p.secs - afkOf(p) : p.secs);
+  const players = hide ? [...r.players].sort((a, b) => counted(b) - counted(a)) : r.players;
+  const top = counted(players[0]) || 1;
+  const nowOn = archived() ? [] : onlineNow().online;
+  const onNow = new Set(nowOn.map((p) => p.uuid));
+  const afkNow = new Set(afkOk ? nowOn.filter((p) => p.afk).map((p) => p.uuid) : []);
   const prev = state.lbPrev?.range === windowKey(w) ? state.lbPrev.secs : null;
   state.lbPrev = { range: windowKey(w), secs: new Map(r.players.map((p) => [p.uuid, p.secs])) };
   const changed = [];
   const tbody = el('tbody');
-  r.players.forEach((p, i) => {
+  players.forEach((p, i) => {
     const link = teamName(el('a', { href: `#/player/${p.uuid}`, text: shownName(p.name) }), p.name);
+    const away = afkOf(p);
+    const bar = el('div', { class: `bar${rosterOf(p.name) ? ` team-${rosterOf(p.name).team}` : ''}`, style: `width:${Math.max(1, (counted(p) / top) * 100)}%` });
+    if (!hide && away >= 30) {
+      // the bar in two: the time they were playing, then (paler) the time they were AFK, each saying which on hover
+      bar.classList.add('bar-split');
+      const part = (cls, secs, label) => {
+        const seg = el('span', { class: cls, style: `flex:${secs} 0 0` });
+        const show = (e) => showTip(e.clientX, e.clientY, [{ value: dur(secs), label }]);
+        seg.addEventListener('pointerenter', show);
+        seg.addEventListener('pointermove', show);
+        seg.addEventListener('pointerleave', hideTip);
+        return seg;
+      };
+      bar.append(part('bar-on', p.secs - away, L('active')), part('bar-afk', away, L('AFK')));
+    }
     const tr = el('tr', { class: 'link', 'data-uuid': p.uuid, 'data-find': `${p.name} ${realName(p.name) || ''}`.toLowerCase() },
       el('td', { class: 'rank', text: String(i + 1) }),
-      el('td', {},
-        el('div', { class: 'pname' }, headImg(p.name, 22), link),
-        el('div', { class: `bar${rosterOf(p.name) ? ` team-${rosterOf(p.name).team}` : ''}`, style: `width:${Math.max(1, (p.secs / top) * 100)}%` })
-      ),
-      el('td', { class: 'num', text: dur(p.secs) }),
-      onNow.has(p.uuid) ? el('td', { class: 'num hide-sm lb-on', text: L('online') }) : el('td', { class: 'num muted hide-sm', text: ago(p.last_seen) })
+      el('td', {}, el('div', { class: 'pname' }, headImg(p.name, 22), link), bar),
+      el('td', { class: 'num', text: dur(counted(p)) }),
+      afkNow.has(p.uuid) ? el('td', { class: 'num hide-sm lb-afk', text: L('AFK') })
+        : onNow.has(p.uuid) ? el('td', { class: 'num hide-sm lb-on', text: L('online') }) : el('td', { class: 'num muted hide-sm', text: ago(p.last_seen) })
     );
     tr.addEventListener('click', (e) => { if (e.target !== link) location.hash = `#/player/${p.uuid}`; });
     tr.addEventListener('pointerenter', () => prefetchPlayer(p.uuid));
@@ -3477,7 +3636,7 @@ async function loadLeaderboard() {
   });
   root.replaceChildren(el('table', {},
     el('thead', {}, el('tr', {},
-      el('th', {}), el('th', { text: L('Player') }), el('th', { class: 'num', text: L('Played') }), el('th', { class: 'num hide-sm', text: L('Last seen') })
+      el('th', {}), el('th', { text: L('Player') }), el('th', { class: 'num', text: hide ? L('Played (active)') : L('Played') }), el('th', { class: 'num hide-sm', text: L('Last seen') })
     )),
     tbody
   ), el('div', { class: 'lb-none', hidden: '' }), el('div', { class: 'lb-fade', 'aria-hidden': 'true' }));
@@ -3494,6 +3653,12 @@ async function loadLeaderboard() {
       spark: { chance: 0.04, colors: FX.blue, vx: [-15, 15], vy: [-45, -10], life: [400, 800], size: [1, 2] },
     }), moved ? ROW_MOVE_MS : 0);
 }
+
+// Hide AFK, beside the leaderboard's search: this viewer's pick, kept for next time. The rows glide to their new ranks.
+$('#lb-afk').addEventListener('change', (e) => {
+  remember(AFK_PICKS.lb[0], e.target.checked ? '1' : '0');
+  loadLeaderboard().catch((err) => showError(err.message));
+});
 
 async function loadStatus() {
   [state.status] = await Promise.all([api('/api/status'), rosterLoad]);
@@ -3523,7 +3688,9 @@ async function loadHourly() {
     state.hourly = (await api(`/api/hourly?from=${since}`)).rows;
     return;
   }
-  const from = state.hourly.at(-1)[0];
+  // (the hours just before it too, on a server with AFK time: a player found to be AFK is counted AFK from when
+  // they stopped, which can be in an hour that's already over)
+  const from = state.hourly.at(-1)[0] - (afkShown() ? 2 * 3600 : 0);
   const fresh = (await api(`/api/hourly?from=${from}`)).rows;
   state.hourly = state.hourly.filter((r) => r[0] >= since && r[0] < from).concat(fresh);
 }
@@ -3542,7 +3709,8 @@ async function memoApi(path) {
 // mostly finds its data already here: a request reaching past either end asks only for the missing
 // part, and one nowhere near what's kept starts over.
 //   load(a, b) -> the rows for a..b    key(row): one fetched twice is kept once, as the newer copy
-//   start(row), end(row): its time     tail: seconds before the kept end that are asked for again (rows there can still change)
+//   start(row), end(row): its time     tail: seconds before the kept end that are asked for again (rows there can still
+//                                      change), or a function giving them
 //   slack: how far behind now the kept end may be    chunk: the longest stretch one request may ask for
 //   keep: past this length, only what was asked for and as much again either side stays
 function timeCache({ load, key, start, end = start, tail = 180, slack = 30, chunk = 100 * 86400, keep = 400 * 86400 }) {
@@ -3560,7 +3728,7 @@ function timeCache({ load, key, start, end = start, tail = 180, slack = 30, chun
     const fresh = !have || a > have.to || b < have.from;
     const parts = fresh ? [[a, b]] : [
       ...(a < have.from ? [[a, have.from]] : []),
-      ...(b > have.to + slack ? [[Math.max(a, have.to - tail), b]] : []),
+      ...(b > have.to + slack ? [[Math.max(a, have.to - (typeof tail === 'function' ? tail() : tail)), b]] : []),
     ];
     const rows = (await Promise.all(parts.map(([x, y]) => fetchAll(x, y)))).flat();
     const map = fresh ? new Map() : have.rows;
@@ -3581,9 +3749,17 @@ function timeCache({ load, key, start, end = start, tail = 180, slack = 30, chun
     rows: (a, b) => sorted.filter((r) => end(r) >= a && start(r) <= b),
   };
 }
+// (a player found to be AFK is counted AFK from when they stopped, so the checks since then change: as far back as
+// the server's mod waits before calling someone AFK, and a little more)
+const afkTail = () => (afkShown() ? (state.status.afk.after || 300) + 420 : 180);
 const snapshotCache = () => timeCache({
   load: (a, b) => api(`/api/snapshots?from=${a}&to=${b}`).then((x) => x.rows),
-  key: (r) => r[0], start: (r) => r[0], chunk: 7 * 86400, keep: 24 * 86400, slack: 5,
+  key: (r) => r[0], start: (r) => r[0], chunk: 7 * 86400, keep: 24 * 86400, slack: 5, tail: afkTail,
+});
+// everyone's AFK stretches, as sessions are kept: [uuid, name, start, end]
+const afkCache = (opts) => timeCache({
+  load: (a, b) => api(`/api/afk?from=${a}&to=${b}`).then((x) => x.rows),
+  key: (r) => `${r[0]}|${r[2]}`, start: (r) => r[2], end: (r) => r[3] + POLL, tail: 300, ...opts,
 });
 // (a session counts until the check after its last one)
 const sessionCache = (opts) => timeCache({
@@ -3593,6 +3769,8 @@ const sessionCache = (opts) => timeCache({
 const tlSnaps = snapshotCache(); // the Players online chart's minute rows
 const tlSessions = sessionCache({ slack: 5 }); // and who was on
 const dailySessions = sessionCache({ slack: 600 }); // Daily activity's (today's bar keeps up in ten-minute steps)
+const tlAfk = afkCache({ slack: 5 }); // who was AFK, for the Players online chart
+const dailyAfk = afkCache({ slack: 600 }); // and for each team's AFK time in Daily activity
 
 // How far past each edge the Players online chart is drawn, when the data is already here.
 const timelinePad = (from, to) => Math.round((to - from) * (to - from > 2 * 86400 && to - from <= 8 * 86400 ? 0.25 : 0.5));
@@ -3604,10 +3782,10 @@ function preloadAround(r, caches) {
 }
 const preloadTimeline = () => {
   const r = resolveWindow(tlCtl.get());
-  preloadAround(r, r.to - r.from <= 8 * 86400 ? [tlSnaps, tlSessions] : [tlSessions]);
+  preloadAround(r, [...(r.to - r.from <= 8 * 86400 ? [tlSnaps] : []), tlSessions, ...(afkIn('timeline') ? [tlAfk] : [])]);
 };
 const preloadDaily = () => {
-  if (teamViews()) preloadAround(resolveWindow(dailyCtl.get()), [dailySessions]);
+  if (teamViews()) preloadAround(resolveWindow(dailyCtl.get()), [dailySessions, ...(afkIn('daily') ? [dailyAfk] : [])]);
 };
 
 // Hourly rows in [from, to): from the cache when it covers them, otherwise fetched.
@@ -3769,6 +3947,12 @@ async function showPlayer(uuid, { refresh = false } = {}) {
   const sessions = r.sessions.map(([s, e]) => [s, e + r.poll_seconds]);
   const lastTs = state.status.last?.ts;
   const isOnline = !archived() && lastTs != null && r.sessions.length && r.sessions.at(-1)[1] === lastTs;
+  // the stretches of those sessions they were AFK for (src/afk.js), and whether they are right now: the live list
+  // knows at once, the last check within the minute
+  const away = afkShown() ? (r.afk || []).map(([s, e]) => [s, e + r.poll_seconds]) : [];
+  const awayTotal = away.reduce((n, [s, e]) => n + e - s, 0);
+  const onNow = isOnline ? onlineNow().online.find((o) => o.uuid === player.uuid) : null;
+  const afkSince = !isOnline || !afkShown() ? 0 : onNow ? onNow.afk || 0 : r.afk?.length && r.afk.at(-1)[1] === lastTs ? r.afk.at(-1)[0] : 0;
 
   let total = 0, longest = [0, null];
   const grid = Array.from({ length: 7 }, () => Array(24).fill(0));
@@ -3784,7 +3968,8 @@ async function showPlayer(uuid, { refresh = false } = {}) {
 
   const status = $('#p-status');
   status.replaceChildren();
-  if (isOnline) status.append(el('span', { class: 'badge', text: L('Online') }), L('since {time}', { time: fmt(r.sessions.at(-1)[0], { hour: 'numeric', minute: '2-digit' }) }));
+  if (afkSince) status.append(el('span', { class: 'badge badge-afk', text: L('AFK') }), L('since {time}', { time: fmt(afkSince, { hour: 'numeric', minute: '2-digit' }) }));
+  else if (isOnline) status.append(el('span', { class: 'badge', text: L('Online') }), L('since {time}', { time: fmt(r.sessions.at(-1)[0], { hour: 'numeric', minute: '2-digit' }) }));
   else if (r.sessions.length) status.append(L('Last seen {ago}', { ago: ago(r.sessions.at(-1)[1]) }));
   else status.append(L('Not seen this season'));
   if (player.first_seen) status.append(` · ${L('first seen {date}', { date: fmt(player.first_seen, { month: 'short', day: 'numeric', year: 'numeric' }) })}`);
@@ -3796,7 +3981,7 @@ async function showPlayer(uuid, { refresh = false } = {}) {
   const animate = live() && state.playerShown === player.uuid;
   if (state.playerShown !== player.uuid) pCtl.set(playerDefaultWindow());
   state.playerShown = player.uuid;
-  state.playerData = { name: player.name, sessions, liveSession: isOnline ? sessions.at(-1) : null, chat: chatInfo, gear: r.gear };
+  state.playerData = { name: player.name, sessions, away, liveSession: isOnline ? sessions.at(-1) : null, chat: chatInfo, gear: r.gear };
   renderPlayerName();
   renderPlayerModel(player.name, r.gear);
   renderPlayerExtensions(player.name, r.gear);
@@ -3804,6 +3989,9 @@ async function showPlayer(uuid, { refresh = false } = {}) {
   renderPlayerAdvancements(player.name).catch((e) => console.error('advancements card:', e));
   setCounter($('#p-total'), dur(total), total, animate);
   $('#p-total-sub').textContent = L(archived() ? '{time} in the final 7 days' : '{time} in the last 7 days', { time: dur(week) });
+  // how much of the total was really played, once any of it was AFK
+  $('#p-total-afk').hidden = awayTotal < 60;
+  $('#p-total-afk').textContent = awayTotal < 60 ? '' : `${L('{n} active', { n: dur(Math.max(0, total - awayTotal)) })} · ${L('{n} AFK', { n: dur(awayTotal) })}`;
   setCounter($('#p-sessions'), num(sessions.length), sessions.length, animate);
   $('#p-avg').textContent = sessions.length ? `${L('avg')} ${dur(total / sessions.length)}` : '';
   setCounter($('#p-longest'), dur(longest[0]), longest[0], animate);
@@ -3841,10 +4029,12 @@ async function showPlayer(uuid, { refresh = false } = {}) {
   recent.forEach(([s, e], i) => {
     const live = i === 0 && isOnline;
     const timeOpts = { hour: 'numeric', minute: '2-digit' };
+    // how much of the session they were AFK for, in grey before its length
+    const idle = away.reduce((n, [a, b]) => n + Math.max(0, Math.min(b, e) - Math.max(a, s)), 0);
     tbody.append(el('tr', {},
       el('td', { text: fmt(s, { weekday: 'short', month: 'short', day: 'numeric' }) }),
       el('td', { class: 'muted' }, `${fmt(s, timeOpts)} – `, live ? el('span', { class: 'badge', text: L('now') }) : fmt(e, timeOpts)),
-      el('td', { class: 'num', text: dur(e - s) })
+      el('td', { class: 'num' }, idle >= 60 ? el('span', { class: 'sess-afk', text: L('{n} AFK', { n: dur(idle) }) }) : null, dur(e - s))
     ));
   });
   root.replaceChildren(el('table', {},
@@ -4312,14 +4502,19 @@ function renderPlayerActivity(animate = false, slide = 0, grow = false) {
 
   const hourly = w.unit === 'hour';
   const inWindow = d.sessions.filter(([a, e]) => e > r.from && a < r.to);
-  const secs = r.buckets.map((b) => {
+  const within = (spans) => r.buckets.map((b) => {
     let total = 0;
-    for (const [a, e] of inWindow) {
+    for (const [a, e] of spans) {
       const overlap = Math.min(e, b.end) - Math.max(a, b.start);
       if (overlap > 0) total += overlap;
     }
     return total;
   });
+  const secs = within(inWindow);
+  // the part of each bar they were AFK for (its paler top), and the same stretches paler on the strip underneath
+  const awayIn = (d.away || []).filter(([a, e]) => e > r.from && a < r.to);
+  const idle = within(awayIn).map((x, i) => Math.min(x, secs[i]));
+  $('#pa-legend').hidden = !afkShown();
   const hm = { hour: 'numeric', minute: '2-digit' };
 
   renderBars($('#p-heatmap'), {
@@ -4330,23 +4525,29 @@ function renderPlayerActivity(animate = false, slide = 0, grow = false) {
     fmtTick: (v) => (hourly ? `${v}m` : `${v}h`),
     scale: hourly ? { ymax: 60, ystep: 15 } : null, // minutes per hour: always the full hour, for fair comparison
     dataStart: chartStart(),
+    split: awayIn.length ? idle.map((x, i) => (x >= 30 && secs[i] > 0 ? [['', 1 - x / secs[i]], ['afk', x / secs[i]]] : null)) : null,
     describe: (i) => {
       const b = r.buckets[i];
       const when = hourly
         ? `${fmt(b.start, { weekday: 'short', month: 'short', day: 'numeric' })}, ${hourName(hourInfo(b.start).hour)}–${hourName(hourInfo(b.end).hour)}`
         : fmtDay(b.date);
-      return [{ value: secs[i] ? dur(secs[i]) : L('Offline') }, { label: when }];
+      return [{ value: secs[i] ? dur(secs[i]) : L('Offline') },
+        ...(idle[i] >= 30 ? [{ label: L('{n} active', { n: dur(secs[i] - idle[i]) }) }, { label: L('{n} AFK', { n: dur(idle[i]) }) }] : []),
+        { label: when }];
     },
     strip: {
       intervals: inWindow,
+      away: awayIn,
       describe: (t, iv) => {
         const when = fmt(t, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
         if (state.dataStart && t < state.dataStart) return [{ value: L('No data') }, { label: when }];
         if (!iv) return [{ value: L('Offline') }, { label: when }];
         const end = iv === d.liveSession ? L('now') : fmt(iv[1], hm);
+        const idleAt = awayIn.find(([a, b]) => t >= a && t < b);
         return [
-          { value: L('Online'), color: 'var(--series-1)' },
+          idleAt ? { value: L('AFK'), color: 'var(--afk)' } : { value: L('Online'), color: 'var(--series-1)' },
           { label: when },
+          ...(idleAt ? [{ label: `${L('AFK')} ${fmt(idleAt[0], hm)} – ${idleAt[1] >= iv[1] && iv === d.liveSession ? L('now') : fmt(idleAt[1], hm)} · ${dur(idleAt[1] - idleAt[0])}` }] : []),
           { label: `${L('Session')} ${fmt(iv[0], hm)} – ${end} · ${dur(iv[1] - iv[0])}` },
         ];
       },
@@ -5868,7 +6069,9 @@ function renderCard({ name, uuid, chatInfo, player, error }) {
   // chips have it, so it's right even when their sessions were fetched a minute ago), else "Last seen 12m ago".
   const status = headRow.querySelector('.pc-status');
   const on = !archived() && uuid ? onlineNow().online.find((o) => o.uuid === uuid) : null;
-  if (on) status.append(el('span', {}, el('span', { class: 'pc-on', text: L('Online') }), ` ${L('since {time}', { time: clock(on.start_ts) })}`));
+  // (and, beside it in the AFK color, that they're away from their keyboard and for how long)
+  if (on) status.append(el('span', {}, el('span', { class: 'pc-on', text: L('Online') }), ` ${L('since {time}', { time: clock(on.start_ts) })}`,
+    ...(on.afk && afkShown() ? [' · ', el('span', { class: 'pc-afk', text: L('AFK') }), ` ${dur(Math.max(60, nowSec() - on.afk))}`] : [])));
   else if (player) status.textContent = player.sessions.length ? L('Last seen {ago}', { ago: ago(player.sessions.at(-1)[1]) }) : L('Not seen yet');
   if (error) {
     kids.push(el('div', { class: 'pc-note', text: error }));
@@ -6919,6 +7122,8 @@ function deathRow(m, { when = clock(m.ts / 1000) } = {}) {
   if (m.rich) text.append(...richText(m));
   else text.append(noTag(m.text));
   if (m.attr_note && m.killer) text.append(byNote(m.killer));
+  // whoever died was away from their keyboard at the time (src/afk.js): an easy kill, or a farm gone wrong
+  if (m.afk && afkShown()) text.append(' ', el('span', { class: 'dl-afk', text: L('AFK'), title: L('{name} was AFK at the time', { name: shownName(m.name || '') }) }));
   const time = el('button', { type: 'button', class: 'dl-time', text: when,
     title: `${fmt(m.ts / 1000, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${L('open the chat log here')}` });
   time.addEventListener('click', () => {
@@ -7845,7 +8050,7 @@ const browserTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().t
 
 // icon: undefined while it isn't changed, '' to remove it, or the new one as a data: URL (makeIcon)
 const srvDraftFrom = (d) => ({ name: d.name, slug: d.slug, public: d.public, indexable: !!d.indexable, password: '', confirm: '', accent: d.accent, tab_style: d.tab_style, extensions: [...d.extensions],
-  tz: d.tz || 'UTC', tz_viewer: !!d.tz_viewer, tz_pick: d.tz_pick !== false, data_note: d.data_note !== false, lang: d.lang || '',
+  tz: d.tz || 'UTC', tz_viewer: !!d.tz_viewer, tz_pick: d.tz_pick !== false, data_note: d.data_note !== false, lang: d.lang || '', afk: d.afk !== false,
   extension_opts: Object.fromEntries((d.extension_options || []).map((o) => [`${o.extension}.${o.key}`, o.value])),
   about: d.about || '', banner: d.banner || '', banner_bg: d.banner_bg || '', icon: undefined, layout: fullLayout(d.layout) });
 // The extensions' settings (src/extensions.js) that are set differently from what's saved, on extensions the server keeps.
@@ -7896,6 +8101,7 @@ function srvChanges() {
   if (f.tz_viewer !== !!d.tz_viewer) out.push(f.tz_viewer ? LA('Times: in each viewer’s own time zone') : LA('Times: in the server’s time zone'));
   if (f.tz_pick !== (d.tz_pick !== false)) out.push(f.tz_pick ? LA('Viewers can pick their own time zone') : LA('Viewers can’t pick their own time zone'));
   if (f.lang !== (d.lang || '')) out.push(LA('Language: {old} → {new}', { old: langName(d, d.lang), new: langName(d, f.lang) }));
+  if (f.afk !== (d.afk !== false)) out.push(f.afk ? LA('AFK time: recorded, and shown apart from time played') : LA('AFK time: not recorded or shown'));
   if (f.data_note !== (d.data_note !== false)) out.push(f.data_note ? LA('Leaderboard: says where the data starts when a range reaches back before it') : LA('Leaderboard: names the season, as for a new server'));
   if (f.about.trim() !== (d.about || '')) out.push(f.about.trim() ? (d.about ? LA('A new description') : LA('A description')) : LA('No description'));
   if (f.icon !== undefined) out.push(f.icon ? (d.icon ? LA('A new icon') : LA('An icon')) : LA('Remove the icon'));
@@ -7952,6 +8158,7 @@ async function srvSave() {
   if (f.tz_pick !== (d.tz_pick !== false)) body.tz_pick = f.tz_pick;
   if (f.lang !== (d.lang || '')) body.lang = f.lang;
   if (f.data_note !== (d.data_note !== false)) body.data_note = f.data_note;
+  if (f.afk !== (d.afk !== false)) body.afk = f.afk;
   if (f.accent !== d.accent) body.accent = f.accent;
   if (f.tab_style !== d.tab_style) body.tab_style = f.tab_style;
   if (d.known_extensions && f.extensions.join() !== d.extensions.join()) body.extensions = f.extensions;
@@ -7987,7 +8194,7 @@ async function srvSave() {
     // a new address is a new page; a new name is on every page's title; a new time zone moves every day and hour shown: load it afresh
     if (r.moved) { srv.draft = null; location.href = `${r.moved}#/admin/server`; return; }
     // extensions and their settings change what the page itself draws (a tab, its name): the same
-    if (body.name || body.extensions || body.tz || 'tz_viewer' in body || 'tz_pick' in body || 'lang' in body || body.extension_options) { srv.draft = null; location.reload(); return; }
+    if (body.name || body.extensions || body.tz || 'tz_viewer' in body || 'tz_pick' in body || 'lang' in body || 'afk' in body || body.extension_options) { srv.draft = null; location.reload(); return; }
     srv.data = r;
     srv.draft = srvDraftFrom(r);
     toast(LA('Saved'));
@@ -8397,6 +8604,14 @@ function renderServerAdmin(focusKey) {
   const langField = field(LA('Language'), langBox,
     LA('What visitors read the pages in, the admin pages included, with dates and numbers written their way, unless they pick their own with the language menu at the bottom of the page. “Each viewer’s own” follows their browser, and English when it’s none of these. Liveview stays in English; chat and death messages are as the game sends them.'), 'lang');
 
+  /* ---- AFK time (src/afk.js) ---- */
+  // what the server's mod last said makes a player AFK (seconds without input); none from a mod that doesn't report it
+  const afkAfter = d.afk_after ?? state.status?.afk?.after;
+  const afkField = field(LA('AFK time'), check('afk', LA('Tell AFK time apart from time played')),
+    [LA('Players who stop using their mouse and keyboard are marked AFK, and that time is shown apart from the time they were playing: on the leaderboard, the charts and their own pages. Off, nothing is recorded as AFK and the pages look as they did before; what was recorded comes back when it’s turned on again.'),
+      afkAfter ? LA('This server’s mod calls a player AFK after {time} without input (afk_after_minutes in its config).', { time: LAn(Math.round(afkAfter / 60), '{n} minute', '{n} minutes') })
+        : LA('It needs the server mod 2.17.0 or newer, with afk_detection left on in its config.')].join(' '), 'afk');
+
   /* ---- name and address ---- */
   const slugBox = text('slug', { type: 'text', maxlength: '32', spellcheck: 'false', autocapitalize: 'none', autocomplete: 'off', 'aria-label': LA('Address'),
     disabled: owner && !d.slug_locked ? null : '' });
@@ -8433,7 +8648,7 @@ function renderServerAdmin(focusKey) {
     field(LA('Name'), text('name', { type: 'text', maxlength: '60', autocomplete: 'off', 'aria-label': LA('Name') }), LA('Shown at the top of its pages and in emails.'), 'name'),
     iconField,
     field(LA('Description'), el('div', { class: 'srv-about-wrap' }, aboutBox, aboutCount), LA('Shown under the name at the top of the Activity page (whether that header shows is on Layout & UI). Plain text; a line break starts a new line.'), 'about'),
-    tzField, tzViewerField, tzPickField, langField,
+    tzField, tzViewerField, tzPickField, langField, afkField,
     field(LA('Address'), el('div', { class: 'wiz-url srv-url' }, el('span', { class: 'wiz-url-host', text: `${location.host}/` }), slugBox),
       d.slug_locked || ownerOnly || LA('3 to 32 lowercase letters, digits and dashes. Changing it moves the server: old links stop working, and everyone joins again at the new address.'), 'slug'));
 
@@ -8625,7 +8840,7 @@ function layoutChanges(baseRaw, draftRaw) {
       if (!!was.hide !== !!s.hide) what.push(s.hide ? LA('{name} off', { name: nameOf(s.id) }) : LA('{name} on', { name: nameOf(s.id) }));
       if (!s.hide && was.w !== s.w) what.push(`${nameOf(s.id)} ${LAYOUT_W_NAMES[s.w]}`);
       if ((was.title || '') !== (s.title || '')) what.push(s.title ? LA('{name} called “{title}”', { name: nameOf(s.id), title: s.title }) : LA('{name} renamed back', { name: nameOf(s.id) }));
-      for (const tg of info.toggles?.[s.id] || []) if (toggleOn(page, was, tg) !== toggleOn(page, s, tg)) what.push(toggleOn(page, s, tg) ? LA('{name}: {what} shown', { name: nameOf(s.id), what: tg[1].toLowerCase() }) : LA('{name}: {what} left out', { name: nameOf(s.id), what: tg[1].toLowerCase() }));
+      for (const tg of info.toggles?.[s.id] || []) if (toggleOn(page, was, tg) !== toggleOn(page, s, tg)) what.push(toggleOn(page, s, tg) ? LA('{name}: {what} shown', { name: nameOf(s.id), what: tg[3] || tg[1].toLowerCase() }) : LA('{name}: {what} left out', { name: nameOf(s.id), what: tg[3] || tg[1].toLowerCase() }));
       if ((was.c || '') !== (s.c || '')) what.push(s.c ? LA('{name} in {color}', { name: nameOf(s.id), color: accentOf(s.c)[1].toLowerCase() }) : LA('{name} in its own colors', { name: nameOf(s.id) }));
     }
     if (info.tiles) {
@@ -8663,6 +8878,15 @@ function layoutGlyph(kind) {
     [10, 14, 6, 18, 12, 20, 8, 16, 22, 12, 6, 14].forEach((h, i) => px(i * 5 + 2, 26 - h, 3, h, i % 4 === 3 ? 'ga' : 'g1'));
   } else if (kind === 'rows') {
     for (let i = 0; i < 4; i++) { px(0, i * 7 + 1, 4, 4, 'g1'); px(8, i * 7 + 2, 26 - i * 4, 2, 'g1'); px(8, i * 7 + 5, 44 - i * 9, 2, 'ga'); }
+  } else if (kind === 'commands') {
+    // three commands as the box lists them: a "/" and the command on its button, then what it does
+    [18, 10, 14].forEach((w, i) => {
+      const y = i * 10;
+      px(0, y, w + 14, 8, 'g0');
+      px(2, y + 5, 2, 2, 'ga'); px(4, y + 3, 2, 2, 'ga'); px(6, y + 1, 2, 2, 'ga');
+      px(10, y + 3, w, 2, 'ga');
+      px(w + 18, y + 3, 40 - w - i * 4, 2, 'g1');
+    });
   } else if (kind === 'grid') {
     const lv = ['g0', 'g1', 'ga', 'g1', 'g0', 'g0', 'ga'];
     for (let y = 0; y < 4; y++) for (let x = 0; x < 9; x++) px(x * 7, y * 7, 6, 6, lv[(x * 3 + y * 5) % 7]);
@@ -8936,8 +9160,10 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
       }
     }
     // what it shows or leaves out (the profession boards' highest and lowest)
-    const toggles = info.toggles?.[s.id] ? el('div', { class: 'lay-toggles' }, el('span', { class: 'lay-accents-k', text: LA('Show') }),
-      ...info.toggles[s.id].map((tg) => {
+    // (AFK time only where the server has any to show: its mod reports it and Admin → Server hasn't turned it off)
+    const offered = (info.toggles?.[s.id] || []).filter((tg) => !tg[0].startsWith('afk') || srv.data?.afk !== false);
+    const toggles = offered.length ? el('div', { class: 'lay-toggles' }, el('span', { class: 'lay-accents-k', text: LA('Show') }),
+      ...offered.map((tg) => {
         const box = el('input', { type: 'checkbox', 'data-fk': `lay:${s.id}:t:${tg[0]}` });
         box.checked = toggleOn(page, s, tg);
         box.addEventListener('change', () => { s.t = { ...(s.t || {}), [tg[0]]: box.checked }; changed(); });
@@ -10972,6 +11198,7 @@ const AFIND_ITEMS = [
   ['server', LA('Server'), LA('Time zone'), 'timezone tz clock hours utc region'],
   ['server', LA('Server'), LA('Viewers’ time'), 'local time own time zone viewer timezone'],
   ['server', LA('Server'), LA('Choosing a zone'), 'time zone menu footer pick timezone viewers'],
+  ['server', LA('Server'), LA('AFK time'), 'afk away idle inactive active playtime detection'],
   ['server', LA('Server'), LA('Address'), 'url slug link web address domain path'],
   ['server', LA('Server'), LA('Language'), 'translate translation english spanish french german chinese japanese locale'],
   ['server', LA('Who can see it'), null, 'visibility privacy access'],
@@ -11886,7 +12113,9 @@ function renderFind() {
   if (!pfind.players.length) note.textContent = L('Nobody has played this season yet.');
   else if (!pfind.matches.length) note.textContent = L('No player matches “{q}”. Try part of their in-game name.', { q: q.trim() });
   else note.textContent = '';
-  const on = new Set(archived() ? [] : onlineNow().online.map((p) => p.uuid));
+  const nowOn = archived() ? [] : onlineNow().online;
+  const on = new Set(nowOn.map((p) => p.uuid));
+  const away = new Set(afkShown() ? nowOn.filter((p) => p.afk).map((p) => p.uuid) : []); // online, but AFK
   list.replaceChildren(...pfind.matches.map((p, i) => {
     const real = realName(p.name);
     const nameEl = teamName(el('span', { class: 'pfind-name' }, ...highlighted(p.name, q.trim())), p.name);
@@ -11895,7 +12124,8 @@ function renderFind() {
       headImg(p.name, 24),
       el('span', { class: 'pfind-names' }, nameEl,
         real ? el('span', { class: 'pfind-real' }, ...highlighted(real, q.trim())) : null),
-      on.has(p.uuid)
+      away.has(p.uuid) ? el('span', { class: 'pfind-meta pfind-afk', text: L('AFK') })
+        : on.has(p.uuid)
         ? el('span', { class: 'pfind-meta pfind-on', text: L('online') })
         : el('span', { class: 'pfind-meta', text: dur(p.secs), title: L('Time played this season. Last seen {ago}', { ago: ago(p.last_seen) }) })
     );
@@ -11989,14 +12219,14 @@ function livePresence() {
 }
 
 // What to show as online now: the live list when it's current, otherwise the last minute check's.
-// last is shaped like status.last ({ ts, up, online, listed, max }).
+// last is shaped like status.last ({ ts, up, online, listed, max, afk }); each of online may have afk (since when).
 function onlineNow() {
   const st = state.status;
   const p = SEASON === CURRENT_SEASON && !archived() ? livePresence() : null;
   if (!p || !st) return { last: st?.last ?? null, online: st?.online ?? [], live: false };
   const n = p.players.length;
   return {
-    last: { ...(st.last || {}), ts: Math.max(p.sent_at, st.last?.ts ?? 0), up: p.up ? 1 : 0, online: n, listed: n },
+    last: { ...(st.last || {}), ts: Math.max(p.sent_at, st.last?.ts ?? 0), up: p.up ? 1 : 0, online: n, listed: n, afk: p.players.filter((x) => x.afk).length },
     online: p.players,
     live: true,
     stopping: p.stopping,
@@ -12008,7 +12238,7 @@ function onlineNow() {
 function syncPresence() {
   if (!state.status || archived()) return;
   const now = onlineNow();
-  const key = JSON.stringify([now.live, now.last?.up, now.stopping, now.online.map((p) => [p.uuid, p.name, p.start_ts])]);
+  const key = JSON.stringify([now.live, now.last?.up, now.stopping, now.online.map((p) => [p.uuid, p.name, p.start_ts, !!p.afk])]);
   if (key === presence.shown) return;
   presence.shown = key;
   presenceUpdate = true;

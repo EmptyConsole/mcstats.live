@@ -14,7 +14,8 @@ import { answerConnect } from './connect.js';
 import { notePlayer, playerOfEmail } from './picture.js';
 import { ADMIN_SENDER, readWhispers } from './whisper.js';
 import { canonName, canonUuid, marks, playerGroup } from './aliases.js';
-import { hiddenSessions, hourlyWithoutHidden, notHidden, withoutHidden } from './hidden.js';
+import { hiddenAfk, hiddenSessions, hourlyWithoutHidden, notHidden, withoutHidden } from './hidden.js';
+import { afkAt, afkFor, afkOn, afkRows, afkState, afkTotals } from './afk.js';
 import { json, UUID_RE } from './util.js';
 import { adminAction, adminState, isAdmin, me } from './admin.js';
 import { cached } from './cache.js';
@@ -175,8 +176,10 @@ export async function handleApi(request, env, url, ctx) {
 
   if (path === '/api/status') {
     const last = await db.prepare(
-      'SELECT ts, up, online, max, listed FROM snapshots WHERE ts >= ? AND ts < ? ORDER BY ts DESC LIMIT 1'
+      'SELECT ts, up, online, max, listed, afk FROM snapshots WHERE ts >= ? AND ts < ? ORDER BY ts DESC LIMIT 1'
     ).bind(lo, hi).first();
+    // whether this server has AFK time at all, and after how long its mod calls a player AFK (src/afk.js)
+    const afk = await afkState(env);
     let online = [];
     if (last) {
       const { results } = await db.prepare(
@@ -187,6 +190,12 @@ export async function handleApi(request, env, url, ctx) {
       const hidden = await hiddenSessions(db, last.ts, last.ts);
       last.listed = withoutHidden(hidden, last.ts, last.listed);
       last.online = withoutHidden(hidden, last.ts, last.online);
+      // who of them is AFK (afk: since when), and how many that makes
+      if (afk.on) {
+        const away = await afkAt(db, last.ts);
+        for (const p of online) if (away.has(p.uuid)) p.afk = away.get(p.uuid);
+        last.afk = Math.min(last.online, hidden.length ? withoutHidden(await hiddenAfk(db, last.ts, last.ts), last.ts, last.afk) : last.afk);
+      } else last.afk = 0;
     }
     // "Seen this season" and the peak read every session and hour of the season, so they're kept for
     // a few minutes (src/cache.js); the current hour's peak is always read fresh. From the start of
@@ -227,6 +236,7 @@ export async function handleApi(request, env, url, ctx) {
       played_minutes: nowRows.reduce((n, r) => n + r[3], slow.minutes ?? 0), // the whole season so far
       server_event: serverEvent ?? null,
       season: season.info,
+      afk,
     });
   }
 
@@ -249,17 +259,26 @@ export async function handleApi(request, env, url, ctx) {
        WHERE s.end_ts > ?1 - ?3 AND s.start_ts < ?2 AND ${notHidden('p.name')}
        GROUP BY lower(${canonName('p.name')}) ORDER BY secs DESC`
     ).bind(from, to, POLL_SECONDS).all();
+    // how much of each one's time was AFK (src/afk.js), for the leaderboard's active time and its split bars
+    const away = afkOn(env) ? await afkTotals(db, from, to, POLL_SECONDS) : new Map();
+    for (const p of results) p.afk = Math.min(p.secs, away.get(String(p.name).toLowerCase()) || 0);
     return json({ from, to, players: results });
   }
 
   if (path === '/api/snapshots') {
     // Minute-level data is only offered for short ranges to keep database reads low.
     const [from, to] = clampRange(season, ...range(url, 1, 8));
-    const rows = await db.prepare('SELECT ts, up, online FROM snapshots WHERE ts >= ? AND ts < ? AND ts <= ? ORDER BY ts')
+    const rows = await db.prepare('SELECT ts, up, online, afk FROM snapshots WHERE ts >= ? AND ts < ? AND ts <= ? ORDER BY ts')
       .bind(from, hi, to).raw();
     const hidden = rows.length ? await hiddenSessions(db, rows[0][0], rows[rows.length - 1][0]) : [];
-    if (hidden.length) for (const r of rows) r[2] = withoutHidden(hidden, r[0], r[2]);
-    return json({ from, to, cols: ['ts', 'up', 'online'], rows });
+    const away = hidden.length ? await hiddenAfk(db, rows[0][0], rows[rows.length - 1][0]) : [];
+    const keepAfk = afkOn(env);
+    for (const r of rows) {
+      if (hidden.length) r[2] = withoutHidden(hidden, r[0], r[2]);
+      // afk: how many of the players counted were AFK at that check (never more than were on)
+      r[3] = keepAfk ? Math.min(r[2], withoutHidden(away, r[0], r[3])) : 0;
+    }
+    return json({ from, to, cols: ['ts', 'up', 'online', 'afk'], rows });
   }
 
   if (path === '/api/hourly') {
@@ -268,9 +287,16 @@ export async function handleApi(request, env, url, ctx) {
     const from = Math.max(reqFrom, Math.floor(lo / 3600) * 3600);
     const to = Math.min(reqTo, hi - 1);
     const rows = await hourlyWithoutHidden(db, await db.prepare(
-      'SELECT hour_ts, samples, up_samples, online_sum, peak FROM hourly WHERE hour_ts >= ? AND hour_ts <= ? ORDER BY hour_ts'
+      'SELECT hour_ts, samples, up_samples, online_sum, peak, afk_sum, active_peak FROM hourly WHERE hour_ts >= ? AND hour_ts <= ? ORDER BY hour_ts'
     ).bind(from, to).raw());
-    return json({ from, to, cols: ['hour_ts', 'samples', 'up_samples', 'online_sum', 'peak'], rows });
+    // afk_sum: the AFK player-minutes in the hour; active_peak: the most players on and not AFK at once (the peak
+    // itself for an hour with no AFK time recorded)
+    const keepAfk = afkOn(env);
+    for (const r of rows) {
+      r[5] = keepAfk ? Math.min(r[3], r[5] ?? 0) : 0;
+      r[6] = keepAfk && r[6] != null ? Math.min(r[4], r[6]) : r[4];
+    }
+    return json({ from, to, cols: ['hour_ts', 'samples', 'up_samples', 'online_sum', 'peak', 'afk_sum', 'active_peak'], rows });
   }
 
   if (path === '/api/sessions') {
@@ -280,6 +306,14 @@ export async function handleApi(request, env, url, ctx) {
       `SELECT ${canonUuid('p.name', 'p.uuid')}, ${canonName('p.name')}, MAX(s.start_ts, ?4), MIN(s.end_ts, ?5 - ?3) FROM sessions s JOIN players p ON p.uuid = s.uuid
        WHERE s.end_ts > ?1 - ?3 AND s.start_ts < ?2 AND ${notHidden('p.name')} ORDER BY s.start_ts`
     ).bind(from, to, POLL_SECONDS, lo, hi).raw();
+    return json({ from, to, poll_seconds: POLL_SECONDS, cols: ['uuid', 'name', 'start_ts', 'end_ts'], rows });
+  }
+
+  if (path === '/api/afk') {
+    // Everyone's AFK stretches overlapping a window (src/afk.js), shaped as /api/sessions' rows are, for telling who
+    // was AFK at a moment and each team's active time.
+    const [from, to] = clampRange(season, ...range(url, 1, 120));
+    const rows = afkOn(env) ? await afkRows(db, from, to, POLL_SECONDS, lo, hi) : [];
     return json({ from, to, poll_seconds: POLL_SECONDS, cols: ['uuid', 'name', 'start_ts', 'end_ts'], rows });
   }
 
@@ -319,7 +353,9 @@ export async function handleApi(request, env, url, ctx) {
     const gear = await gearFor(db, group.names);
     // their named weapons and tools as the game styles them, from the chat log
     if (gear) gear.styles = await gearStyles(db, gear, group.names).catch(() => ({}));
-    return json({ player, poll_seconds: POLL_SECONDS, sessions, gear });
+    // the stretches of those sessions they were AFK for (src/afk.js)
+    const afk = afkOn(env) ? await afkFor(db, group.uuids, POLL_SECONDS, lo, hi) : [];
+    return json({ player, poll_seconds: POLL_SECONDS, sessions, afk, gear });
   }
 
   return json({ error: 'not found' }, 404);

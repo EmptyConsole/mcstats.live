@@ -2,6 +2,23 @@
 // "language"; src/lang.js says when it's used). {name} is filled in; Chinese has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'zh-CN', strings: {
+  // AFK: time on the server but away from the keyboard (app.js "AFK")
+  "AFK": "AFK",
+  "AFK: on the server with no mouse or keyboard input for {time}": "AFK（挂机）：在服务器里，但没有操作鼠标或键盘（{time}）",
+  "AFK: on the server but away from the keyboard": "AFK（挂机）：在服务器里，但人不在键盘前",
+  "{n} AFK": "{n} AFK",
+  "{n} active": "活跃 {n}",
+  "average active (1 hour)": "平均活跃（1 小时）",
+  "Active players": "活跃玩家",
+  "Average active (1 hour)": "平均活跃（1 小时）",
+  "Average active": "平均活跃",
+  "Peak active": "峰值活跃",
+  "active": "活跃",
+  "Played (active)": "时长（活跃）",
+  "{name} was AFK at the time": "{name} 当时处于 AFK 状态",
+  "{n} minutes": { other: "{n} 分钟" },
+  "Hide AFK": "隐藏 AFK",
+  "Active": "活跃",
   "Online now": "当前在线",
   "Season {n}": "第 {n} 赛季",
   "just now": "刚刚",

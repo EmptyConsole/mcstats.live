@@ -2,6 +2,15 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/de.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'de', strings: {
+  // Admin → Server and Layout & UI: AFK time
+  "AFK time": "AFK-Zeit",
+  "AFK count": "AFK-Anzahl",
+  "AFK time: recorded, and shown apart from time played": "AFK-Zeit: wird aufgezeichnet und getrennt von der Spielzeit angezeigt",
+  "AFK time: not recorded or shown": "AFK-Zeit: wird weder aufgezeichnet noch angezeigt",
+  "Tell AFK time apart from time played": "AFK-Zeit von der Spielzeit unterscheiden",
+  "Players who stop using their mouse and keyboard are marked AFK, and that time is shown apart from the time they were playing: on the leaderboard, the charts and their own pages. Off, nothing is recorded as AFK and the pages look as they did before; what was recorded comes back when it’s turned on again.": "Spieler, die Maus und Tastatur nicht mehr benutzen, werden als AFK markiert, und diese Zeit wird getrennt von ihrer Spielzeit angezeigt: in der Bestenliste, in den Diagrammen und auf ihren eigenen Seiten. Ist es aus, wird nichts als AFK aufgezeichnet und die Seiten sehen aus wie zuvor; was aufgezeichnet wurde, ist wieder da, sobald es erneut eingeschaltet wird.",
+  "This server’s mod calls a player AFK after {time} without input (afk_after_minutes in its config).": "Der Mod dieses Servers wertet einen Spieler als AFK, wenn so lange keine Eingabe kommt: {time} (afk_after_minutes in seiner Konfiguration).",
+  "It needs the server mod 2.17.0 or newer, with afk_detection left on in its config.": "Dafür braucht es den Server-Mod 2.17.0 oder neuer, mit eingeschaltetem afk_detection in seiner Konfiguration.",
   "About the server": "Über den Server",
   "Icon, name and description from Server. Shown when Server → Header is on (on by default once there’s an icon).": "Icon, Name und Beschreibung aus „Server“. Wird angezeigt, wenn Server → Kopfbereich an ist (standardmäßig an, sobald es ein Icon gibt).",
   "Right now": "Gerade jetzt",

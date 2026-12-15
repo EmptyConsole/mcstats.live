@@ -140,7 +140,11 @@
           <div class="range-ctl" id="tl-ctl"></div>
         </div>
         <div class="legend-row">
-          <div id="tl-legend" class="legend"></div>
+          <!-- beside the key: each viewer's own pick to count only the players who aren't AFK (app.js loadTimeline) -->
+          <div class="legend-col">
+            <div id="tl-legend" class="legend"></div>
+            <label class="adm-check afk-pick" id="tl-afk-pick" hidden><input type="checkbox" id="tl-afk"><span>Hide AFK</span></label>
+          </div>
           <div class="seg heat-team" id="tl-team" role="group" aria-label="Average online" hidden>
             <button type="button" data-v="all" title="Everyone together">All</button>
             <button type="button" data-v="teams" title="Red and Blue, stacked">By team</button>
@@ -158,6 +162,8 @@
           </div>
           <div class="range-ctl" id="daily-ctl"></div>
         </div>
+        <!-- what the two shades of a bar are, on a server whose mod tells AFK time apart -->
+        <div id="daily-legend" class="legend legend-afk" hidden><span><span class="key key-sq"></span>Active</span><span><span class="key key-sq key-afk"></span>AFK</span></div>
         <div id="heatmap" class="chart chart-bars"></div>
       </section>
 
@@ -172,6 +178,8 @@
                   <svg class="pfind-icon" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" fill="currentColor"><path d="M2 0h3v1H2zM1 1h1v1H1zM5 1h1v1H5zM0 2h1v3H0zM6 2h1v3H6zM1 5h1v1H1zM5 5h1v1H5zM2 6h3v1H2zM6 6h1v1H6zM7 7h1v1H7z"/></svg>
                   <input id="lb-q" class="lb-search" type="search" placeholder="Find a player" aria-label="Find a player on the leaderboard" autocomplete="off" spellcheck="false">
                 </label>
+                <!-- AFK time left out of the leaderboard (each viewer's own pick, on at first) or shown as the paler end of each bar -->
+                <label class="adm-check afk-pick" id="lb-afk-pick" hidden><input type="checkbox" id="lb-afk" checked><span>Hide AFK</span></label>
               </div>
               <span id="lb-note" class="card-sub"></span>
             </div>
@@ -235,7 +243,7 @@
           </div>
 
           <div class="tiles" data-tiles="player">
-            <div class="tile" data-tile="total"><div class="tile-label">Total played</div><div class="tile-value" id="p-total">–</div><div class="tile-sub" id="p-total-sub"></div></div>
+            <div class="tile" data-tile="total"><div class="tile-label">Total played</div><div class="tile-value" id="p-total">–</div><div class="tile-sub" id="p-total-sub"></div><div class="tile-sub tile-afk" id="p-total-afk" hidden></div></div>
             <div class="tile" data-tile="sessions"><div class="tile-label">Sessions</div><div class="tile-value" id="p-sessions">–</div><div class="tile-sub" id="p-avg"></div></div>
             <div class="tile" data-tile="longest"><div class="tile-label">Longest session</div><div class="tile-value" id="p-longest">–</div><div class="tile-sub" id="p-longest-sub"></div></div>
             <div class="tile" data-tile="chat">
@@ -275,6 +283,7 @@
           </div>
           <div class="range-ctl" id="pa-ctl"></div>
         </div>
+        <div id="pa-legend" class="legend legend-afk" hidden><span><span class="key key-sq"></span>Active</span><span><span class="key key-sq key-afk"></span>AFK</span></div>
         <div id="p-heatmap" class="chart chart-bars chart-strip"></div>
       </section>
 

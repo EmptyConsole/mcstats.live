@@ -2,6 +2,15 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/id.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'id', strings: {
+  // Admin → Server and Layout & UI: AFK time
+  "AFK time": "Waktu AFK",
+  "AFK count": "Jumlah AFK",
+  "AFK time: recorded, and shown apart from time played": "Waktu AFK: dicatat, dan ditampilkan terpisah dari waktu bermain",
+  "AFK time: not recorded or shown": "Waktu AFK: tidak dicatat atau ditampilkan",
+  "Tell AFK time apart from time played": "Bedakan waktu AFK dari waktu bermain",
+  "Players who stop using their mouse and keyboard are marked AFK, and that time is shown apart from the time they were playing: on the leaderboard, the charts and their own pages. Off, nothing is recorded as AFK and the pages look as they did before; what was recorded comes back when it’s turned on again.": "Pemain yang berhenti memakai mouse dan keyboard ditandai AFK, dan waktu itu ditampilkan terpisah dari waktu mereka bermain: di papan peringkat, grafik, dan halaman mereka sendiri. Jika dimatikan, tidak ada yang dicatat sebagai AFK dan halaman terlihat seperti sebelumnya; yang sudah dicatat kembali muncul saat dinyalakan lagi.",
+  "This server’s mod calls a player AFK after {time} without input (afk_after_minutes in its config).": "Mod server ini menganggap pemain AFK setelah selama ini tanpa input: {time} (afk_after_minutes di konfigurasinya).",
+  "It needs the server mod 2.17.0 or newer, with afk_detection left on in its config.": "Perlu mod server 2.17.0 atau yang lebih baru, dengan afk_detection tetap menyala di konfigurasinya.",
   "About the server": "Tentang server",
   "Icon, name and description from Server. Shown when Server → Header is on (on by default once there’s an icon).": "Ikon, nama, dan deskripsi dari “Server”. Ditampilkan saat Server → Kepala halaman aktif (bawaan aktif begitu ada ikon).",
   "Right now": "Saat ini",

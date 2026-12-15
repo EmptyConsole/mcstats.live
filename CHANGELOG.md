@@ -24,13 +24,38 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-14
+## 2026-12-14 · mod 2.17.0
 
 ### Website
 
+- AFK time (needs mod 2.17.0): the site now tells the time players were really playing from the time they were away
+  from their keyboard, and shows who's AFK right now. Online now says "AFK" on an AFK player's chip in place of
+  "since …", with the name (or, as heads, the head) greyed. The leaderboard, the
+  find-a-player box, player cards and player pages say "AFK" in amber where they said "online".
+- Leaderboard: a **Hide AFK** box, ticked at first, ranks everyone by the time they were actually playing (the column
+  reads "Played (active)"). Unticked, each bar has a paler end for the AFK part of the time, and hovering either part
+  says how long it was.
+- Players online: a small **Hide AFK** box beside the chart's key counts only the players who weren't AFK ("Active
+  players", "Average active", "Peak active"). Either way, hovering the chart lists the players who were AFK at that
+  moment after the others, under their own "AFK" line and greyed.
+- Daily activity, and the Activity chart on a player's page: each bar's paler top is the AFK part, and its hover says
+  how much was active and how much AFK. A player's page also shows AFK stretches on the Online strip, their total as
+  active and AFK time, and how much of each recent session was AFK.
+- Combat: a death that happened while the player was AFK has an "AFK" tag in the death log.
+- Admins: Admin → Server → **AFK time** turns all of it off for the server (nothing is recorded as AFK while it's off,
+  and what was recorded comes back when it's turned on again), and Admin → Layout & UI has an **AFK time** box on Right
+  now, Players online, Daily activity and Leaderboard to leave it out of one section. Right now also has **AFK count**,
+  off at first: on, the Online now tile says how many of the players on are AFK.
 - Linking a server is five steps instead of seven. Connecting the mod now shows, on the same page as the key, when
   the server's first upload arrives (usually within a minute, with nobody needing to join or chat), and the last step
   says how players get in, with the optional settings below it.
+
+### Mod 2.17.0
+
+- AFK detection: the mod reports who's away from their keyboard (no mouse, key, hotbar, inventory, chat or command
+  input for 5 minutes; being carried by water or a minecart, a held key and an auto-clicker don't count as being
+  there). `afk_detection=false` in the mod's config turns it off and `afk_after_minutes` changes the 5.
+  [Details](mod/CHANGELOG.md#2170-2026-12-14)
 
 ## 2026-12-13 · mod 2.16.0
 

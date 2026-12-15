@@ -1,4 +1,5 @@
 import { modOnline } from './online.js';
+import { afkOn, afkSteps } from './afk.js';
 
 export const POLL_SECONDS = 60;
 
@@ -58,10 +59,11 @@ export async function poll(env, nowSeconds, onPing = null) {
   const { up, seen, max } = merged;
   let { online } = merged;
 
-  const [dup, open, hidden] = await db.batch([
+  const [dup, open, hidden, afkOpen] = await db.batch([
     db.prepare('SELECT 1 FROM snapshots WHERE ts = ?').bind(ts),
-    db.prepare('SELECT id, uuid FROM sessions WHERE end_ts >= ?').bind(ts - SESSION_GAP),
+    db.prepare('SELECT id, uuid, start_ts FROM sessions WHERE end_ts >= ?').bind(ts - SESSION_GAP),
     db.prepare('SELECT name FROM hidden_players'),
+    db.prepare('SELECT uuid, start_ts FROM afk WHERE end_ts >= ?').bind(ts - SESSION_GAP),
   ]);
   if (dup.results.length) return; // this minute was already recorded
 
@@ -76,17 +78,30 @@ export async function poll(env, nowSeconds, onPing = null) {
   const openByUuid = new Map(open.results.map((r) => [r.uuid, r.id]));
   const hourTs = Math.floor(ts / 3600) * 3600;
 
+  // Who's AFK, by the mod's list (src/afk.js): each one's stretch is begun or carried on to this check, and the
+  // check keeps how many of its players they are.
+  const away = new Map();
+  if (afkOn(env) && mod && !mod.stopping) {
+    for (const p of mod.players) if (Number.isFinite(p.afk) && seen.has(p.uuid)) away.set(p.uuid, p.afk);
+  }
+  const sessionStart = new Map(open.results.map((r) => [r.uuid, r.start_ts]));
+  const afk = afkSteps(db, ts, POLL_SECONDS, away, (uuid) => sessionStart.get(uuid) ?? ts,
+    new Set(afkOpen.results.map((r) => `${r.uuid}:${r.start_ts}`)));
+  const afkNow = Math.min(afk.count, online);
+
   const stmts = [
-    db.prepare('INSERT INTO snapshots (ts, up, online, max, listed) VALUES (?, ?, ?, ?, ?)')
-      .bind(ts, up ? 1 : 0, online, max, seen.size),
+    db.prepare('INSERT INTO snapshots (ts, up, online, max, listed, afk) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(ts, up ? 1 : 0, online, max, seen.size, afkNow),
     db.prepare(
-      `INSERT INTO hourly (hour_ts, samples, up_samples, online_sum, peak) VALUES (?, 1, ?, ?, ?)
+      `INSERT INTO hourly (hour_ts, samples, up_samples, online_sum, peak, afk_sum, active_peak) VALUES (?, 1, ?, ?, ?, ?, ?)
        ON CONFLICT(hour_ts) DO UPDATE SET
          samples = samples + 1,
          up_samples = up_samples + excluded.up_samples,
          online_sum = online_sum + excluded.online_sum,
-         peak = max(peak, excluded.peak)`
-    ).bind(hourTs, up ? 1 : 0, online, online),
+         active_peak = max(COALESCE(active_peak, peak), excluded.active_peak),
+         peak = max(peak, excluded.peak),
+         afk_sum = afk_sum + excluded.afk_sum`
+    ).bind(hourTs, up ? 1 : 0, online, online, afkNow, online - afkNow),
   ];
 
   for (const [uuid, name] of seen) {
@@ -104,9 +119,24 @@ export async function poll(env, nowSeconds, onPing = null) {
     }
   }
 
+  // (after the check's own row: a stretch counted back from before this check adds itself to the checks since)
+  stmts.push(...afk.stmts, ...[...afk.hours].map((h) => rebuildHour(db, h)));
+
   await db.batch(stmts);
   if (seen.size) await repairBlips(db, ts);
 }
+
+// An hour's figures worked out again from its checks (after some of them changed). An hour with no checks kept
+// is left as it is.
+export const rebuildHour = (db, h) => db.prepare(
+  `INSERT INTO hourly (hour_ts, samples, up_samples, online_sum, peak, afk_sum, active_peak)
+   SELECT ?1, COUNT(*), SUM(up), SUM(online), MAX(online), SUM(afk), MAX(online - afk) FROM snapshots WHERE ts >= ?1 AND ts < ?1 + 3600
+   HAVING COUNT(*) > 0
+   ON CONFLICT(hour_ts) DO UPDATE SET
+     samples = excluded.samples, up_samples = excluded.up_samples,
+     online_sum = excluded.online_sum, peak = excluded.peak,
+     afk_sum = excluded.afk_sum, active_peak = excluded.active_peak`
+).bind(h);
 
 // What a check records, from the server-list ping (mcstatus.io's answer, or null if it failed) and the
 // server mod's recent list of who's online (src/online.js, or null without a recent one):
@@ -148,19 +178,14 @@ async function repairBlips(db, ts) {
   const res = await db.prepare(
     `UPDATE snapshots
      SET up = 1,
-         online = (SELECT COUNT(*) FROM sessions x WHERE x.start_ts < snapshots.ts AND x.end_ts > snapshots.ts)
+         online = (SELECT COUNT(*) FROM sessions x WHERE x.start_ts < snapshots.ts AND x.end_ts > snapshots.ts),
+         afk = (SELECT COUNT(*) FROM afk a WHERE a.start_ts < snapshots.ts AND a.end_ts > snapshots.ts)
      WHERE ts > ?1 AND ts < ?2 AND (online = 0 OR up = 0)
        AND EXISTS (SELECT 1 FROM sessions x WHERE x.start_ts < snapshots.ts AND x.end_ts > snapshots.ts)
      RETURNING ts`
   ).bind(ts - SESSION_GAP, ts).all();
   const hours = new Set(res.results.map((r) => Math.floor(r.ts / 3600) * 3600));
   if (!hours.size) return;
-  await db.batch([...hours].map((h) => db.prepare(
-    `INSERT INTO hourly (hour_ts, samples, up_samples, online_sum, peak)
-     SELECT ?1, COUNT(*), SUM(up), SUM(online), MAX(online) FROM snapshots WHERE ts >= ?1 AND ts < ?1 + 3600
-     ON CONFLICT(hour_ts) DO UPDATE SET
-       samples = excluded.samples, up_samples = excluded.up_samples,
-       online_sum = excluded.online_sum, peak = excluded.peak`
-  ).bind(h)));
+  await db.batch([...hours].map((h) => rebuildHour(db, h)));
   console.log(`repaired ${res.results.length} empty reading(s)`);
 }

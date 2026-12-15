@@ -32,6 +32,7 @@
   --good: #1fa64a;
   --critical: #dc4343;
   --warning: #f2ad1c;
+  --afk: #a06b00; /* a player away from their keyboard: the word AFK and its tags (DESIGN.md) */
   /* heatmap steps, near-zero -> high, in each accent */
   --lv0: #e5e7ea;
   --lv-green-1: #c9e6b9; --lv-green-2: #93cf74; --lv-green-3: #5aa83c; --lv-green-4: #2f7a1c;
@@ -92,6 +93,7 @@
     --good: #3fbf5a;
     --critical: #e5534b;
     --warning: #f0b429;
+    --afk: #dcab45;
     --lv0: #14171a;
     --lv-green-1: #1d4519; --lv-green-2: #2f7524; --lv-green-3: #4fa537; --lv-green-4: #8fdb6a;
     --lv-blue-1: #173d6e; --lv-blue-2: #2565b5; --lv-blue-3: #4f96e8; --lv-blue-4: #a4cbf7;
@@ -124,6 +126,7 @@
   --good: #3fbf5a;
   --critical: #e5534b;
   --warning: #f0b429;
+  --afk: #dcab45;
   --lv0: #14171a;
   --lv-green-1: #1d4519; --lv-green-2: #2f7524; --lv-green-3: #4fa537; --lv-green-4: #8fdb6a;
   --lv-blue-1: #173d6e; --lv-blue-2: #2565b5; --lv-blue-3: #4f96e8; --lv-blue-4: #a4cbf7;
@@ -359,6 +362,10 @@ main {
 .chip:hover { --pc: color-mix(in srgb, var(--raise) 82%, var(--ink) 18%); background: var(--pc); }
 .chip img { width: 24px; height: 24px; image-rendering: pixelated; }
 .chip .since { color: var(--muted); font-weight: 400; }
+/* someone away from their keyboard: the name greyer, "AFK" where the time was, the head a little washed out */
+.chip.afk .chip-name { opacity: 0.55; }
+.chip.afk .since { color: var(--afk); font-weight: 600; letter-spacing: 0.02em; }
+.chip.afk img { filter: grayscale(0.6); opacity: 0.8; }
 /* Who's online as just heads (Heads above the list): about a chip's height, spaced a little wider; the name and
    since-when are on hover (and still read out by screen readers) */
 .chips.heads { gap: 12px 14px; }
@@ -367,6 +374,8 @@ main {
 .chips.heads .chip img { width: 28px; height: 28px; box-shadow: var(--drop-sm); }
 .chips.heads .chip :is(.chip-name, .since) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .chips.heads .chip.collapsed { margin-right: -14px; }
+/* as just a head, an AFK player's is washed out towards the card behind it */
+.chips.heads .chip.afk img { filter: grayscale(0.9); opacity: 0.45; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .chips.heads .chip { transition: none; } }
 
 .card {
@@ -432,6 +441,19 @@ main {
 .legend-row .seg { margin-left: auto; }
 .legend .key.key-band { height: 8px; opacity: 0.85; }
 .legend .key { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; }
+/* AFK: the key and, under it, the chart's own small Hide AFK */
+.legend-col { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-width: 0; }
+.afk-pick { font-size: 12px; gap: 6px; color: var(--muted); }
+.afk-pick:hover { color: var(--ink-2); }
+.afk-pick input[type="checkbox"] { width: 13px; height: 13px; margin: 0; }
+.afk-pick[hidden] { display: none; }
+/* the two shades of a bar on a chart that tells AFK time apart: the color itself, and the same paler */
+.legend-afk { gap: 14px; font-size: 12px; color: var(--muted); margin: -6px 0 6px; }
+.legend-afk[hidden] { display: none; }
+.legend .key.key-sq { width: 9px; height: 9px; background: var(--series-1); margin-right: 5px; vertical-align: -1px; }
+.legend .key.key-afk { opacity: 0.46; }
+.legend-afk.teams .key.key-sq { background: var(--ink-2); }
+.afk-word { color: var(--afk); font-weight: 600; }
 
 .axis-text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .gridline { stroke: var(--grid); stroke-width: 1; }
@@ -523,9 +545,20 @@ tr.link:hover td { background: var(--hover); }
 .bar { height: 5px; background: var(--series-1); margin-top: 4px; min-width: 2px; }
 .bar.team-red { background: var(--team-red); }
 .bar.team-blue { background: var(--team-blue); }
+/* a leaderboard bar in two: the time played, then (paler, under a veil of the card's own color) the time AFK;
+   each part says which on hover, with a taller target than the bar itself */
+.bar.bar-split { display: flex; }
+.bar-split > span { position: relative; min-width: 0; }
+.bar-split > span::after { content: ""; position: absolute; inset: -7px 0; }
+.bar-split > .bar-afk { background: color-mix(in srgb, var(--surface) 62%, transparent); }
+.bar-split > span:hover { box-shadow: 0 0 0 1px var(--ink-2); }
 .muted { color: var(--muted); }
 .empty { color: var(--muted); font-size: 14px; padding: 12px 0; }
 .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; color: var(--good); background: color-mix(in srgb, var(--good) 16%, transparent); }
+.badge.badge-afk { color: var(--afk); background: color-mix(in srgb, var(--afk) 16%, transparent); }
+/* how much of a session was AFK, before its length in Recent sessions; the same under a player's total */
+.sess-afk { margin-right: 8px; font-size: 12px; color: var(--muted); }
+.tile-afk[hidden] { display: none; }
 
 /* Player page */
 .back { display: inline-block; margin: 0 0 8px; font-size: 14px; font-weight: 500; color: var(--ink-2); text-decoration: none; }
@@ -628,6 +661,7 @@ tr.link:hover td { background: var(--hover); }
 .dbar.team-red { fill: var(--team-red); }
 .dbar.team-blue { fill: var(--team-blue); }
 .dbar.hover, .dbar-stack.hover { opacity: 0.75; }
+.dbar.afk { opacity: 0.46; } /* the part of a bar spent AFK: its own color, paler */
 .tip-player .team { font-weight: 600; }
 
 /* ---------- update effects ---------- */
@@ -848,6 +882,7 @@ tr.link:hover td { background: var(--hover); }
 .tile-sub .tile-select { margin-left: 0; width: auto; font-size: inherit; field-sizing: content; } /* the period in a tile's small line (player-hours, all time) */
 .strip-bg { fill: var(--surface-2); rx: 0; }
 .strip-on { fill: var(--series-1); }
+.strip-afk { fill: var(--surface-2); opacity: 0.62; } /* AFK stretches of a session: the strip's own background over it */
 .strip-tick { stroke: var(--axis); stroke-width: 1; }
 
 /* who was online, inside chart tooltips */
@@ -855,6 +890,13 @@ tr.link:hover td { background: var(--hover); }
 .tip-player { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
 .tip-player img { width: 14px; height: 14px; image-rendering: pixelated; flex: none; }
 .tip-more { font-size: 11px; color: var(--muted); }
+/* the players who were AFK then: after the others, under a line of their own, greyer */
+.tip-afk-head { margin-top: 3px; padding-top: 5px; border-top: 1px dashed var(--grid); font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; color: var(--afk); }
+.tip-afk-head:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.tip-player-afk { color: var(--muted); }
+.tip-player-afk span { opacity: 0.7; }
+.tip-player-afk img { filter: grayscale(0.9); opacity: 0.55; }
+.tooltip .tl.tip-afk { color: var(--afk); font-weight: 600; }
 
 .card-title-stacked { flex-direction: column; align-items: flex-start; gap: 2px; }
 
@@ -1431,6 +1473,7 @@ a.msg-name:hover { text-decoration: underline; }
 .pc-status { display: flex; align-items: center; gap: 6px; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
 .pc-dot { width: 7px; height: 7px; background: var(--good); }
 .pc-on { color: var(--good); font-weight: 600; }
+.pc-afk { color: var(--afk); font-weight: 600; }
 .pc-note { margin-top: 12px; color: var(--muted); }
 .pc-note.loading { animation: loading-pulse 1.2s ease-in-out infinite; }
 .pc-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 14px 0 12px; }
@@ -1656,6 +1699,7 @@ body.archived .chat-card .chat-scroll { padding-bottom: 0; }
 .pfind-on { color: var(--good); font-weight: 600; }
 /* the leaderboard's Last seen for someone on now: green, like the player search */
 .lb-on { color: var(--good); font-weight: 600; }
+.lb-afk, .pfind-afk { color: var(--afk); font-weight: 600; }
 .pfind-pop mark { background: color-mix(in srgb, var(--warning) 45%, transparent); color: inherit; }
 /* where the bar is tight the box is its magnifier alone; on a phone the list spans the bar's width */
 @media (max-width: 1100px) { .pfind-label, .pfind-kbd { display: none; } .pfind-btn { padding: 0 8px; } }
@@ -1890,6 +1934,8 @@ body.archived .chat-card .chat-scroll { padding-bottom: 0; }
 .dl-row.pvp .dl-icon { color: var(--critical); }
 .dl-text { min-width: 0; overflow-wrap: anywhere; }
 .dl-text .msg-name { font-weight: 600; text-decoration: none; }
+/* whoever died was AFK at the time */
+.dl-afk { display: inline-block; margin-left: 2px; padding: 0 5px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; vertical-align: 1px; color: var(--afk); background: color-mix(in srgb, var(--afk) 15%, transparent); cursor: help; }
 .dl-text a.msg-name:hover { text-decoration: underline; }
 .dl-time { padding: 1px 0 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
 .dl-time:hover { color: var(--series-1); text-decoration: underline; }

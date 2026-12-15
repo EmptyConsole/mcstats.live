@@ -2,6 +2,15 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/vi.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'vi', strings: {
+  // Admin → Server and Layout & UI: AFK time
+  "AFK time": "Thời gian AFK",
+  "AFK count": "Số người AFK",
+  "AFK time: recorded, and shown apart from time played": "Thời gian AFK: được ghi lại và hiển thị riêng với thời gian chơi",
+  "AFK time: not recorded or shown": "Thời gian AFK: không ghi lại, không hiển thị",
+  "Tell AFK time apart from time played": "Tách thời gian AFK khỏi thời gian chơi",
+  "Players who stop using their mouse and keyboard are marked AFK, and that time is shown apart from the time they were playing: on the leaderboard, the charts and their own pages. Off, nothing is recorded as AFK and the pages look as they did before; what was recorded comes back when it’s turned on again.": "Người chơi ngừng dùng chuột và bàn phím sẽ được đánh dấu là AFK, và khoảng thời gian đó được hiển thị riêng với thời gian họ thực sự chơi: trên bảng xếp hạng, biểu đồ và trang của chính họ. Khi tắt, không có gì được ghi là AFK và các trang trông như trước; những gì đã ghi sẽ trở lại khi bật lại.",
+  "This server’s mod calls a player AFK after {time} without input (afk_after_minutes in its config).": "Mod của máy chủ này coi người chơi là AFK sau khoảng thời gian này không có thao tác: {time} (afk_after_minutes trong cấu hình của nó).",
+  "It needs the server mod 2.17.0 or newer, with afk_detection left on in its config.": "Cần mod máy chủ 2.17.0 trở lên, với afk_detection vẫn bật trong cấu hình.",
   "About the server": "Giới thiệu máy chủ",
   "Icon, name and description from Server. Shown when Server → Header is on (on by default once there’s an icon).": "Biểu tượng, tên và mô tả từ “Máy chủ”. Hiển thị khi Máy chủ → Phần đầu trang được bật (mặc định bật khi có biểu tượng).",
   "Right now": "Ngay lúc này",

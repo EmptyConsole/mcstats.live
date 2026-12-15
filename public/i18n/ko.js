@@ -2,6 +2,23 @@
 // src/lang.js says when it's used). {name} is filled in; Korean has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'ko', strings: {
+  // AFK: time on the server but away from the keyboard (app.js "AFK")
+  "AFK": "AFK",
+  "AFK: on the server with no mouse or keyboard input for {time}": "AFK(잠수): 서버에 있지만 마우스나 키보드 입력이 없는 상태 ({time})",
+  "AFK: on the server but away from the keyboard": "AFK(잠수): 서버에 있지만 자리를 비운 상태",
+  "{n} AFK": "{n} AFK",
+  "{n} active": "활동 {n}",
+  "average active (1 hour)": "평균 활동 (1시간)",
+  "Active players": "활동 중인 플레이어",
+  "Average active (1 hour)": "평균 활동 (1시간)",
+  "Average active": "평균 활동",
+  "Peak active": "최고 활동",
+  "active": "활동",
+  "Played (active)": "플레이 시간 (활동)",
+  "{name} was AFK at the time": "{name} 님은 그때 AFK였습니다",
+  "{n} minutes": { other: "{n}분" },
+  "Hide AFK": "AFK 숨기기",
+  "Active": "활동",
   "Online now": "지금 접속 중",
   "Season {n}": "시즌 {n}",
   "just now": "방금",

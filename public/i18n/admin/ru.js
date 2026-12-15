@@ -2,6 +2,15 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/ru.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'ru', strings: {
+  // Admin → Server and Layout & UI: AFK time
+  "AFK time": "Время AFK",
+  "AFK count": "Число AFK",
+  "AFK time: recorded, and shown apart from time played": "Время AFK: записывается и показывается отдельно от времени игры",
+  "AFK time: not recorded or shown": "Время AFK: не записывается и не показывается",
+  "Tell AFK time apart from time played": "Отличать время AFK от времени игры",
+  "Players who stop using their mouse and keyboard are marked AFK, and that time is shown apart from the time they were playing: on the leaderboard, the charts and their own pages. Off, nothing is recorded as AFK and the pages look as they did before; what was recorded comes back when it’s turned on again.": "Игроки, которые перестали пользоваться мышью и клавиатурой, помечаются как AFK, и это время показывается отдельно от времени, когда они играли: в рейтинге, на графиках и на их страницах. Если выключить, ничего не записывается как AFK, а страницы выглядят как раньше; записанное вернётся, когда настройку снова включат.",
+  "This server’s mod calls a player AFK after {time} without input (afk_after_minutes in its config).": "Мод этого сервера считает игрока AFK, если ввода нет в течение такого времени: {time} (afk_after_minutes в его настройках).",
+  "It needs the server mod 2.17.0 or newer, with afk_detection left on in its config.": "Нужен серверный мод 2.17.0 или новее, с включённым afk_detection в его настройках.",
   "About the server": "О сервере",
   "Icon, name and description from Server. Shown when Server → Header is on (on by default once there’s an icon).": "Значок, название и описание из раздела «Сервер». Показывается, когда включено Сервер → Шапка (по умолчанию, как только есть значок).",
   "Right now": "Прямо сейчас",

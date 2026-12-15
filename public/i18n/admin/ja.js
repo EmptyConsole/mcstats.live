@@ -2,6 +2,15 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/ja.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'ja', strings: {
+  // Admin → Server and Layout & UI: AFK time
+  "AFK time": "AFK 時間",
+  "AFK count": "AFK の人数",
+  "AFK time: recorded, and shown apart from time played": "AFK 時間：記録し、プレイ時間と分けて表示します",
+  "AFK time: not recorded or shown": "AFK 時間：記録も表示もしません",
+  "Tell AFK time apart from time played": "AFK 時間をプレイ時間と分けて表示する",
+  "Players who stop using their mouse and keyboard are marked AFK, and that time is shown apart from the time they were playing: on the leaderboard, the charts and their own pages. Off, nothing is recorded as AFK and the pages look as they did before; what was recorded comes back when it’s turned on again.": "マウスやキーボードを操作しなくなったプレイヤーは AFK として扱われ、その時間は実際にプレイしていた時間と分けて表示されます（ランキング、グラフ、各プレイヤーのページ）。オフにすると AFK としては何も記録されず、ページは以前と同じ表示になります。記録済みのものは、もう一度オンにすると戻ります。",
+  "This server’s mod calls a player AFK after {time} without input (afk_after_minutes in its config).": "このサーバーの Mod は、次の時間だけ操作がないとプレイヤーを AFK とみなします：{time}（設定の afk_after_minutes）。",
+  "It needs the server mod 2.17.0 or newer, with afk_detection left on in its config.": "サーバー Mod 2.17.0 以降が必要で、設定の afk_detection がオンである必要があります。",
   "About the server": "サーバーについて",
   "Icon, name and description from Server. Shown when Server → Header is on (on by default once there’s an icon).": "「サーバー」のアイコン、名前、説明。サーバー → ヘッダーがオンのときに表示されます（アイコンがあれば既定でオン）。",
   "Right now": "現在",

@@ -8,6 +8,7 @@
 
 import { canonName, canonUuid } from './aliases.js';
 import { notHidden } from './hidden.js';
+import { afkOn, diedAfk } from './afk.js';
 import { json } from './util.js';
 
 const NAME_RE = /^[A-Za-z0-9_.]{1,20}$/;
@@ -197,7 +198,8 @@ export async function combatLog(env, url, season) {
     args.push(Number(c[1]), Number(c[1]), Number(c[2]));
   }
   const { results } = await env.DB.prepare(
-    `SELECT c.id, c.ts_ms AS ts, c.kind, c.uuid, c.name, c.text, c.display, c.rich, ${KILLER('d.')} AS killer, d.cause, d.mob, d.attr_note
+    `SELECT c.id, c.ts_ms AS ts, c.kind, c.uuid, c.name, c.text, c.display, c.rich, ${KILLER('d.')} AS killer, d.cause, d.mob, d.attr_note,
+            ${afkOn(env) ? diedAfk('d') : '0'} AS afk
      FROM deaths d JOIN chat c ON c.id = d.id
      WHERE ${where.join(' AND ')} ORDER BY d.ts_ms DESC, d.id DESC LIMIT ?`
   ).bind(...args, limit + 1).all();

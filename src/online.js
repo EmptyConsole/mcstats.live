@@ -6,6 +6,7 @@ import { json, UUID_RE, ingestDenied } from './util.js';
 import { tellPresence } from './presence.js';
 import { linkStatus } from './link.js';
 import { noteGroups, syncTeams } from './teamsync.js';
+import { AFK_AFTER_MAX, AFK_AFTER_MIN, AFK_SLACK, afkOn } from './afk.js';
 
 const MAX_PLAYERS = 500;
 const NAME_RE = /^[A-Za-z0-9_.]{1,20}$/; // Java names, and Bedrock ones through Floodgate's "." prefix
@@ -41,6 +42,21 @@ export async function ingestOnline(request, env) {
   if (!body || !Array.isArray(body.players) || body.players.length > MAX_PLAYERS) {
     return json({ error: `expected { players: [{ uuid, name }], stopping? }, at most ${MAX_PLAYERS}` }, 400);
   }
+  const now = Math.floor(Date.now() / 1000);
+  // AFK (mod 2.17.0, src/afk.js): the mod says after how long it calls a player AFK, and who is now with how long
+  // they've been idle. Each one's moment of stopping is kept as first worked out for as long as they stay AFK, so
+  // the minute check gives the stretch the same start every time.
+  // (afk_after is kept whether or not the server's admins have AFK time on, so Admin → Server can say what the mod does)
+  const afkAfter = Number.isInteger(body.afk_after) && body.afk_after >= AFK_AFTER_MIN && body.afk_after <= AFK_AFTER_MAX
+    ? body.afk_after : null;
+  const keepAfk = afkAfter != null && afkOn(env);
+  const stopped = new Map();
+  if (keepAfk) {
+    try {
+      const before = await env.DB.prepare('SELECT players FROM server_online WHERE id = 1').first();
+      for (const p of JSON.parse(before?.players || '[]')) if (Number.isFinite(p.afk)) stopped.set(p.uuid, p.afk);
+    } catch { /* nothing kept, or unreadable: they start from this list */ }
+  }
   const players = [];
   const ids = new Set();
   for (const p of body.players) {
@@ -53,14 +69,21 @@ export async function ingestOnline(request, env) {
     ids.add(uuid);
     // their LuckPerms group (mod 2.9.0), when it has one
     const group = typeof p.group === 'string' && GROUP_RE.test(p.group) ? p.group.toLowerCase() : null;
-    players.push({ uuid, name: p.name, ...(group && { group }) });
+    let afk = null;
+    if (keepAfk && p.afk === true) {
+      const idle = Number.isFinite(p.idle) ? Math.min(Math.max(0, Math.floor(p.idle)), afkAfter + AFK_SLACK) : afkAfter;
+      afk = stopped.get(uuid) ?? now - idle;
+    }
+    players.push({ uuid, name: p.name, ...(group && { group }), ...(afk != null && { afk }) });
   }
   const stopping = body.stopping === true;
+  // (a list sent on the way down says nothing of AFK: what the last one said about afk_after stays)
   await env.DB.prepare(
-    `INSERT INTO server_online (id, ts, players, stopping) VALUES (1, ?1, ?2, ?3)
-     ON CONFLICT(id) DO UPDATE SET ts = excluded.ts, players = excluded.players, stopping = excluded.stopping`
-  ).bind(Math.floor(Date.now() / 1000), JSON.stringify(stopping ? [] : players), stopping ? 1 : 0).run();
-  await tellPresence(env, '/report', { players: players.map(({ uuid, name }) => ({ uuid, name })), stopping }); // the live badges (src/presence.js)
+    `INSERT INTO server_online (id, ts, players, stopping, afk_after) VALUES (1, ?1, ?2, ?3, ?4)
+     ON CONFLICT(id) DO UPDATE SET ts = excluded.ts, players = excluded.players, stopping = excluded.stopping,
+       afk_after = CASE WHEN excluded.stopping = 1 THEN afk_after ELSE excluded.afk_after END`
+  ).bind(now, JSON.stringify(stopping ? [] : players), stopping ? 1 : 0, afkAfter).run();
+  await tellPresence(env, '/report', { players: players.map(({ uuid, name, afk }) => ({ uuid, name, ...(afk != null && { afk }) })), stopping }); // the live badges (src/presence.js)
   // LuckPerms groups (mod 2.9.0, src/teamsync.js): players' groups and the server's, and teams from them when they're the
   // source; the first ones switch the LuckPerms extension on
   if (!stopping && (players.some((p) => p.group) || Array.isArray(body.groups))) {
@@ -79,7 +102,8 @@ export async function ingestOnline(request, env) {
   return json({ ok: true, players: stopping ? 0 : players.length, ...(link == null ? {} : { link }) });
 }
 
-// The mod's latest list, if it's recent enough to trust: { players: [{ uuid, name }], stopping } or null.
+// The mod's latest list, if it's recent enough to trust: { players: [{ uuid, name, afk? }], stopping } or null
+// (afk: when an AFK player stopped, unix seconds).
 export async function modOnline(db, nowSeconds) {
   let row;
   try {

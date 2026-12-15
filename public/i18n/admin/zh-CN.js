@@ -2,6 +2,15 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/zh-CN.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'zh-CN', strings: {
+  // Admin → Server and Layout & UI: AFK time
+  "AFK time": "AFK 时间",
+  "AFK count": "AFK 人数",
+  "AFK time: recorded, and shown apart from time played": "AFK 时间：记录，并与游玩时间分开显示",
+  "AFK time: not recorded or shown": "AFK 时间：不记录也不显示",
+  "Tell AFK time apart from time played": "将 AFK 时间与游玩时间分开",
+  "Players who stop using their mouse and keyboard are marked AFK, and that time is shown apart from the time they were playing: on the leaderboard, the charts and their own pages. Off, nothing is recorded as AFK and the pages look as they did before; what was recorded comes back when it’s turned on again.": "不再操作鼠标和键盘的玩家会被标记为 AFK，这段时间会与他们实际游玩的时间分开显示：在排行榜、图表和他们自己的页面上。关闭后，不会再记录任何 AFK，页面也恢复原样；已记录的内容在重新开启后会回来。",
+  "This server’s mod calls a player AFK after {time} without input (afk_after_minutes in its config).": "此服务器的模组在这么长时间没有操作后，会把玩家视为 AFK：{time}（其配置中的 afk_after_minutes）。",
+  "It needs the server mod 2.17.0 or newer, with afk_detection left on in its config.": "需要服务器模组 2.17.0 或更新版本，并且其配置中的 afk_detection 保持开启。",
   "About the server": "关于服务器",
   "Icon, name and description from Server. Shown when Server → Header is on (on by default once there’s an icon).": "来自“服务器”的图标、名称和简介。在“服务器 → 页头”开启时显示（有图标时默认开启）。",
   "Right now": "此刻",

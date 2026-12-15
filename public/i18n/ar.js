@@ -3,6 +3,23 @@
 // entry has its forms by the language's plural rules (zero, one, two, few: 3–10, many: 11–99, other: 100…).
 // Numbers keep the digits 0–9 (locale): the number tiles roll them. node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
+  // AFK: time on the server but away from the keyboard (app.js "AFK")
+  "AFK": "AFK",
+  "AFK: on the server with no mouse or keyboard input for {time}": "AFK: في الخادم لكن بلا أي إدخال من الفأرة أو لوحة المفاتيح ({time})",
+  "AFK: on the server but away from the keyboard": "AFK: في الخادم لكن بعيدًا عن لوحة المفاتيح",
+  "{n} AFK": "{n} AFK",
+  "{n} active": "{n} نشِط",
+  "average active (1 hour)": "متوسط النشِطين (ساعة)",
+  "Active players": "اللاعبون النشِطون",
+  "Average active (1 hour)": "متوسط النشِطين (ساعة)",
+  "Average active": "متوسط النشِطين",
+  "Peak active": "ذروة النشِطين",
+  "active": "نشِط",
+  "Played (active)": "مدة اللعب (نشِط)",
+  "{name} was AFK at the time": "{name} كان AFK حينها",
+  "{n} minutes": { zero: "{n} دقيقة", one: "دقيقة واحدة", two: "دقيقتان", few: "{n} دقائق", many: "{n} دقيقة", other: "{n} دقيقة" },
+  "Hide AFK": "إخفاء AFK",
+  "Active": "نشِط",
   "Online now": "متصل الآن",
   "Season {n}": "الموسم {n}",
   "just now": "الآن",

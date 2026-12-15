@@ -2,6 +2,15 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/pt-BR.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'pt-BR', strings: {
+  // Admin → Server and Layout & UI: AFK time
+  "AFK time": "Tempo AFK",
+  "AFK count": "Número de AFK",
+  "AFK time: recorded, and shown apart from time played": "Tempo AFK: registrado e mostrado à parte do tempo jogado",
+  "AFK time: not recorded or shown": "Tempo AFK: nem registrado nem mostrado",
+  "Tell AFK time apart from time played": "Diferenciar o tempo AFK do tempo jogado",
+  "Players who stop using their mouse and keyboard are marked AFK, and that time is shown apart from the time they were playing: on the leaderboard, the charts and their own pages. Off, nothing is recorded as AFK and the pages look as they did before; what was recorded comes back when it’s turned on again.": "Jogadores que param de usar o mouse e o teclado são marcados como AFK, e esse tempo é mostrado à parte do tempo em que estavam jogando: no ranking, nos gráficos e nas páginas deles. Desligado, nada é registrado como AFK e as páginas ficam como antes; o que foi registrado volta quando for ligado de novo.",
+  "This server’s mod calls a player AFK after {time} without input (afk_after_minutes in its config).": "O mod deste servidor considera um jogador AFK depois deste tempo sem nenhuma ação: {time} (afk_after_minutes na configuração dele).",
+  "It needs the server mod 2.17.0 or newer, with afk_detection left on in its config.": "Precisa do mod do servidor 2.17.0 ou mais novo, com afk_detection ligado na configuração.",
   "About the server": "Sobre o servidor",
   "Icon, name and description from Server. Shown when Server → Header is on (on by default once there’s an icon).": "O ícone, o nome e a descrição de “Servidor”. Mostrado quando Servidor → Cabeçalho está ligado (por padrão assim que houver um ícone).",
   "Right now": "Agora mesmo",

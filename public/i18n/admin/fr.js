@@ -2,6 +2,15 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/fr.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'fr', strings: {
+  // Admin → Server and Layout & UI: AFK time
+  "AFK time": "Temps AFK",
+  "AFK count": "Nombre d’AFK",
+  "AFK time: recorded, and shown apart from time played": "Temps AFK : enregistré, et affiché à part du temps joué",
+  "AFK time: not recorded or shown": "Temps AFK : ni enregistré ni affiché",
+  "Tell AFK time apart from time played": "Distinguer le temps AFK du temps joué",
+  "Players who stop using their mouse and keyboard are marked AFK, and that time is shown apart from the time they were playing: on the leaderboard, the charts and their own pages. Off, nothing is recorded as AFK and the pages look as they did before; what was recorded comes back when it’s turned on again.": "Les joueurs qui cessent d’utiliser leur souris et leur clavier sont marqués AFK, et ce temps est affiché à part du temps où ils jouaient : dans le classement, les graphiques et leurs propres pages. Désactivé, rien n’est enregistré comme AFK et les pages sont comme avant ; ce qui a été enregistré revient quand on le réactive.",
+  "This server’s mod calls a player AFK after {time} without input (afk_after_minutes in its config).": "Le mod de ce serveur considère un joueur comme AFK après cette durée sans action : {time} (afk_after_minutes dans sa configuration).",
+  "It needs the server mod 2.17.0 or newer, with afk_detection left on in its config.": "Il faut le mod serveur 2.17.0 ou plus récent, avec afk_detection activé dans sa configuration.",
   "About the server": "À propos du serveur",
   "Icon, name and description from Server. Shown when Server → Header is on (on by default once there’s an icon).": "L’icône, le nom et la description de « Serveur ». Affiché quand Serveur → En-tête est activé (par défaut dès qu’il y a une icône).",
   "Right now": "En ce moment",

@@ -62,6 +62,7 @@ Always use the variable, never the hex. Dark follows the system unless the theme
 | `--series-3` | `#dd9a00` | `#d9a02a` | Third chart series |
 | `--good` | `#1fa64a` | `#3fbf5a` | Server up, positive state |
 | `--warning` | `#f2ad1c` | `#f0b429` | Warnings, advancement markers, Liveview's controls being on |
+| `--afk` | `#a06b00` | `#dcab45` | A player away from their keyboard: the word "AFK" wherever "online" would be green (chips, leaderboard, find box, player card), its badge and tags. A calm amber, the usual colour for "idle", darker than `--warning` so it reads as text. Never a chart colour |
 | `--critical` | `#dc4343` | `#e5534b` | Errors, deaths, destructive actions, unread badge |
 | `--lv0` | `#e5e7ea` | `#14171a` | Heatmap: near zero |
 | `--lv-green-1`…`4` | `#c9e6b9` `#93cf74` `#5aa83c` `#2f7a1c` | `#1d4519` `#2f7524` `#4fa537` `#8fdb6a` | Heatmap steps in green |
@@ -227,6 +228,14 @@ gold `#a8782a` when earned, green `#55ff55` description) copy the game's own col
 - Drawn as SVG directly on the panel surface; gridlines `--grid`, axes and tick labels `--axis` / `--muted`.
 - One series is blue (`--series-1`). Several series are team colours first, then `--series-2`, `--series-3`.
 - Heatmaps use `--lv0`…`--lv4` only.
+- AFK time is never a colour of its own in a chart: it is the same colour paler. A bar's AFK part is its top, at 46%
+  (`.dbar.afk`, in the bar's own or its team's colour); a leaderboard bar's is its far end, under a veil of the panel
+  (`.bar-afk`); on a player's Online strip it is the strip's background over the session (`.strip-afk`). A chart that
+  splits bars this way has a two-square key above it (`.legend-afk`: Active, AFK), grey when the bars are in team
+  colours. In a tooltip's list of players the AFK ones come last under a dashed line and a small `--afk` "AFK"
+  caption, their names and heads greyed.
+- Hide AFK (`.afk-pick`) is a smaller checkbox than usual (13px box, 12px `--muted` label): beside the Players online
+  key, and beside the leaderboard's search.
 - When a chart scrolls or zooms, the y axis stays fixed and only the plot moves; neighbouring data is
   preloaded so there is no blank edge.
 - The marker that rides a line on hover is the only round shape on the site.

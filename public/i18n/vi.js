@@ -2,6 +2,23 @@
 // "language"; src/lang.js says when it's used). {name} is filled in; Vietnamese has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'vi', strings: {
+  // AFK: time on the server but away from the keyboard (app.js "AFK")
+  "AFK": "AFK",
+  "AFK: on the server with no mouse or keyboard input for {time}": "AFK: ở trong máy chủ nhưng không dùng chuột hay bàn phím ({time})",
+  "AFK: on the server but away from the keyboard": "AFK: ở trong máy chủ nhưng rời bàn phím",
+  "{n} AFK": "{n} AFK",
+  "{n} active": "{n} hoạt động",
+  "average active (1 hour)": "hoạt động TB (1 giờ)",
+  "Active players": "Người chơi hoạt động",
+  "Average active (1 hour)": "Hoạt động TB (1 giờ)",
+  "Average active": "Hoạt động TB",
+  "Peak active": "Hoạt động cao nhất",
+  "active": "hoạt động",
+  "Played (active)": "Đã chơi (hoạt động)",
+  "{name} was AFK at the time": "{name} đang AFK lúc đó",
+  "{n} minutes": { other: "{n} phút" },
+  "Hide AFK": "Ẩn AFK",
+  "Active": "Hoạt động",
   "Online now": "Đang trực tuyến",
   "Season {n}": "Mùa {n}",
   "just now": "vừa xong",

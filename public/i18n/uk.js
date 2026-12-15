@@ -2,6 +2,23 @@
 // "language"; src/lang.js says when it's used). {name} is filled in; a count's entry has its forms by the
 // language's plural rules (one: 1, 21…; few: 2–4, 22–24…; many: 5–20, 25…). node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'uk', strings: {
+  // AFK: time on the server but away from the keyboard (app.js "AFK")
+  "AFK": "AFK",
+  "AFK: on the server with no mouse or keyboard input for {time}": "AFK: на сервері, але без дій мишею та клавіатурою ({time})",
+  "AFK: on the server but away from the keyboard": "AFK: на сервері, але не біля клавіатури",
+  "{n} AFK": "{n} AFK",
+  "{n} active": "{n} активно",
+  "average active (1 hour)": "у середньому активних (1 година)",
+  "Active players": "Активні гравці",
+  "Average active (1 hour)": "У середньому активних (1 година)",
+  "Average active": "У середньому активних",
+  "Peak active": "Пік активних",
+  "active": "активно",
+  "Played (active)": "Зіграно (активно)",
+  "{name} was AFK at the time": "{name} у цей момент був AFK",
+  "{n} minutes": { one: "{n} хвилина", few: "{n} хвилини", many: "{n} хвилин", other: "{n} хвилини" },
+  "Hide AFK": "Сховати AFK",
+  "Active": "Активно",
   "Online now": "Зараз у мережі",
   "Season {n}": "Сезон {n}",
   "just now": "щойно",

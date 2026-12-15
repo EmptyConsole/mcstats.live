@@ -2,6 +2,23 @@
 // src/lang.js says when it's used). {name} is filled in; Japanese has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'ja', strings: {
+  // AFK: time on the server but away from the keyboard (app.js "AFK")
+  "AFK": "AFK",
+  "AFK: on the server with no mouse or keyboard input for {time}": "AFK（放置）：サーバーにいるが、マウスやキーボードの操作がない状態（{time}）",
+  "AFK: on the server but away from the keyboard": "AFK（放置）：サーバーにいるが、キーボードから離れている状態",
+  "{n} AFK": "{n} AFK",
+  "{n} active": "アクティブ {n}",
+  "average active (1 hour)": "平均アクティブ（1時間）",
+  "Active players": "アクティブなプレイヤー",
+  "Average active (1 hour)": "平均アクティブ（1時間）",
+  "Average active": "平均アクティブ",
+  "Peak active": "ピーク時アクティブ",
+  "active": "アクティブ",
+  "Played (active)": "プレイ時間（アクティブ）",
+  "{name} was AFK at the time": "{name} はそのとき AFK でした",
+  "{n} minutes": { other: "{n} 分" },
+  "Hide AFK": "AFK を除く",
+  "Active": "アクティブ",
   "Online now": "オンライン中",
   "Season {n}": "シーズン {n}",
   "just now": "たった今",

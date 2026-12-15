@@ -17,9 +17,13 @@ import dev.mcserverstats.liveview.LiveSettings;
 // ignored now.
 // recordChat (2.16.0): false keeps what players say (chat, /say, /me) out of the chat log. Web chat needs it, since
 // messages from the website and Discord are logged as chat, so with it off webChat is off too, whatever web_chat says.
+// afk (2.17.0): false stops the mod working out who's away from their keyboard (AfkTracker); afkAfterSeconds is how
+// long without any input makes a player AFK.
 record Config(String url, String token, boolean recordChat, boolean systemMessages, boolean webChat,
-		LiveSettings liveview, String resourcePack, boolean autoUpdate, boolean updateWithoutRestart, boolean autoRestart) {
-	static final Config EMPTY = new Config("", "", true, true, true, LiveSettings.DEFAULT, "", true, true, false);
+		LiveSettings liveview, String resourcePack, boolean autoUpdate, boolean updateWithoutRestart, boolean autoRestart,
+		boolean afk, int afkAfterSeconds) {
+	static final int AFK_AFTER_MINUTES = 5;
+	static final Config EMPTY = new Config("", "", true, true, true, LiveSettings.DEFAULT, "", true, true, false, true, AFK_AFTER_MINUTES * 60);
 	// Where uploads go when the file has no url= line (or a blank one).
 	static final String DEFAULT_URL = "https://mcstats.live/api/ingest/chat";
 
@@ -39,6 +43,15 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 
 			# Also log joins, leaves, deaths and advancements.
 			system_messages=true
+
+			# AFK detection (2.17.0): work out when a player is away from their keyboard, so the page can tell active
+			# time from AFK time and show who's AFK now. A player is AFK after afk_after_minutes (1-60) without moving
+			# the mouse, pressing a key, changing what they hold, chatting or running a command. Being carried by
+			# water, pistons or a minecart, holding a key down and clicking in place don't count as being there.
+			# Nobody is kicked or told anything in game. true = on, false = off. A file without these lines has it
+			# on, after 5 minutes.
+			afk_detection=true
+			afk_after_minutes=5
 
 			# Web chat: people on your server's mcstats page can send messages into the game, where they
 			# show as "[Web] Name: message". Who may send is set on the page's Admin tab, under Roles.
@@ -122,7 +135,19 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 				get(p, "resource_pack"),
 				!get(p, "auto_update").equalsIgnoreCase("false"),
 				!get(p, "update_without_restart").equalsIgnoreCase("false"),
-				get(p, "auto_restart").equalsIgnoreCase("when_empty"));
+				get(p, "auto_restart").equalsIgnoreCase("when_empty"),
+				!get(p, "afk_detection").equalsIgnoreCase("false"),
+				afkAfter(get(p, "afk_after_minutes")) * 60);
+	}
+
+	// afk_after_minutes as written: a whole number from 1 to 60, or 5 when it's missing or isn't one.
+	private static int afkAfter(String v) {
+		try {
+			int n = Integer.parseInt(v);
+			return n >= 1 && n <= 60 ? n : AFK_AFTER_MINUTES;
+		} catch (NumberFormatException e) {
+			return AFK_AFTER_MINUTES;
+		}
 	}
 
 	private static String get(Properties p, String key) {

@@ -2,6 +2,15 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/hi.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'hi', strings: {
+  // Admin → Server and Layout & UI: AFK time
+  "AFK time": "AFK समय",
+  "AFK count": "AFK की संख्या",
+  "AFK time: recorded, and shown apart from time played": "AFK समय: दर्ज होता है और खेले गए समय से अलग दिखता है",
+  "AFK time: not recorded or shown": "AFK समय: न दर्ज होता है, न दिखता है",
+  "Tell AFK time apart from time played": "AFK समय को खेले गए समय से अलग दिखाएँ",
+  "Players who stop using their mouse and keyboard are marked AFK, and that time is shown apart from the time they were playing: on the leaderboard, the charts and their own pages. Off, nothing is recorded as AFK and the pages look as they did before; what was recorded comes back when it’s turned on again.": "जो खिलाड़ी माउस और कीबोर्ड का इस्तेमाल बंद कर देते हैं, उन्हें AFK माना जाता है, और वह समय उनके खेलने के समय से अलग दिखाया जाता है: लीडरबोर्ड में, चार्ट में और उनके अपने पेजों पर। बंद होने पर कुछ भी AFK के रूप में दर्ज नहीं होता और पेज पहले जैसे दिखते हैं; जो दर्ज हुआ था, वह दोबारा चालू करने पर लौट आता है।",
+  "This server’s mod calls a player AFK after {time} without input (afk_after_minutes in its config).": "इस सर्वर का मॉड इतनी देर तक कोई इनपुट न होने पर खिलाड़ी को AFK मानता है: {time} (उसकी कॉन्फ़िग में afk_after_minutes)।",
+  "It needs the server mod 2.17.0 or newer, with afk_detection left on in its config.": "इसके लिए सर्वर मॉड 2.17.0 या नया चाहिए, और उसकी कॉन्फ़िग में afk_detection चालू होना चाहिए।",
   "About the server": "सर्वर के बारे में",
   "Icon, name and description from Server. Shown when Server → Header is on (on by default once there’s an icon).": "“सर्वर” से आइकन, नाम और विवरण। सर्वर → हेडर चालू होने पर दिखता है (आइकन हो तो डिफ़ॉल्ट रूप से चालू)।",
   "Right now": "अभी",
