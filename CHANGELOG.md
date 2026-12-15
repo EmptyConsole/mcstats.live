@@ -22,10 +22,6 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
-Nothing yet.
-
-## 2026-12-15
-
 ### Website
 
 - A server's pages say whether it's **cracked** (anyone can join, paid Minecraft account or not) or **premium** (only
