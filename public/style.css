@@ -3159,6 +3159,8 @@ button.wiz-step-btn:hover { background: var(--surface-2); }
 .wiz-fold { margin: 18px 0 0; }
 .wiz-fold + .wiz-fold { margin-top: 10px; }
 .wiz-fold + .site-row { margin-top: 22px; }
+/* step 5: the optional settings start clear of the share buttons above them */
+.wiz-panel .wiz-optional { margin-top: 34px; }
 .wiz-wait { display: flex; gap: 10px; align-items: center; padding: 12px 14px; background: var(--surface-2); font-size: 14.5px; font-weight: 600; }
 .wiz-dot { flex: none; width: 10px; height: 10px; background: var(--warning); animation: wiz-pulse 1.4s steps(2, jump-none) infinite; }
 .wiz-wait.ok { background: color-mix(in srgb, var(--good) 16%, var(--surface)); }
@@ -4178,6 +4180,11 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 8' shape-rendering='crispEdges'%3E%3Cpath d='M0 4h2v2H0zM2 6h2v2H2zM4 4h2v2H4zM6 2h2v2H6zM8 0h2v2H8z'/%3E%3C/svg%3E") no-repeat center / contain; }
 .mc-select-option[aria-disabled="true"] { color: var(--muted); cursor: default; }
 .mc-select-group { padding: 8px 10px 4px; font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+/* a long list's search box (data-search on the select), kept at the top while the list scrolls under it */
+.mc-select-search { position: sticky; top: -4px; z-index: 1; display: block; width: 100%; box-sizing: border-box; margin: -4px 0 4px; padding: 8px 10px;
+  font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 0; box-shadow: inset 0 -1px 0 var(--edge); outline: none; }
+.mc-select-search:focus-visible { box-shadow: inset 0 -2px 0 var(--series-1); }
+.mc-select-none { padding: 7px 10px; color: var(--muted); }
 
 /* the mod's download (public/ui.js modDownload), the same on /mod, /new and the admin pages */
 .mod-dl { display: grid; gap: 12px; margin: 4px 0 8px; }

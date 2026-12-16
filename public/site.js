@@ -1310,36 +1310,47 @@
 
   // The last step: the server is set up. It says how players get in (the address, or a join link for a private
   // server) with the button to open it, then the settings that can wait (also changeable later, from “Your servers”).
+  // The time zone, as a dropdown with a search box (public/ui.js, data-search): every zone the browser knows, under
+  // its region, each with how far it is from UTC now. The button shows the whole name ("Europe / London").
+  const browserZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } };
+  function zoneSelect(value) {
+    let all = [];
+    try { all = Intl.supportedValuesOf('timeZone'); } catch { /* an old browser: just the one given, and UTC */ }
+    const zones = [...new Set([...all, value, 'UTC'])].filter((z) => z === 'UTC' || z.includes('/')).sort();
+    const offset = (z) => {
+      try {
+        const gmt = new Intl.DateTimeFormat('en-US', { timeZone: z, timeZoneName: 'shortOffset' }).formatToParts(new Date()).find((x) => x.type === 'timeZoneName')?.value || 'GMT';
+        return gmt.replace('GMT', 'UTC').replace('-', '−');
+      } catch { return ''; }
+    };
+    const nice = (z) => z.replace(/_/g, ' ').replace(/\//g, ' / ');
+    const groups = new Map();
+    for (const z of zones) {
+      const region = z.includes('/') ? z.slice(0, z.indexOf('/')) : 'UTC';
+      if (!groups.has(region)) groups.set(region, h('optgroup', { label: region }));
+      const place = z.includes('/') ? nice(z.slice(z.indexOf('/') + 1)) : 'UTC';
+      const off = offset(z);
+      groups.get(region).append(h('option', { value: z, 'data-short': nice(z), text: off && z !== 'UTC' ? `${place} · ${off}` : place }));
+    }
+    const sel = h('select', { class: 'adm-input', 'data-search': 'Search time zones' }, ...groups.values());
+    sel.value = zones.includes(value) ? value : 'UTC';
+    return sel;
+  }
+
   function stepFinish() {
     const s = W.server;
     const set = s.info.settings || {};
     const err = errorLine();
     const ok = h('p', { class: 'site-ok', role: 'status', hidden: !W.saved, text: 'Saved.' });
     W.saved = false;
-    const name = input({ value: s.name, maxlength: '60' });
+    // The name and who can see the stats were chosen on step 2, so they aren't asked again here (both stay on the
+    // Admin page).
     const address = input({ value: s.info.mc_server || '', placeholder: 'play.example.com or 1.2.3.4:25565', autocapitalize: 'none', spellcheck: 'false' });
-    const tz = input({ value: set.TZ_NAME || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', autocapitalize: 'none', spellcheck: 'false' });
-    let vis = s.info.public ? 'public' : 'private';
-    const pass = input({ type: 'password', autocomplete: 'new-password', minlength: '8' });
-    const confirm2 = input({ type: 'password', autocomplete: 'new-password', minlength: '8' });
-    const passWrap = h('details', { class: 'site-more' }, h('summary', { text: s.has_password ? 'Change the join password' : 'Set a join password' }),
-      field(s.has_password ? 'New join password' : 'Join password', pass, s.has_password ? 'Everyone who joined with the old one has to join again.' : 'Needed to make it private.'),
-      field('The password again', confirm2));
-    const needPass = h('p', { class: 'site-hint', hidden: true, text: 'This server has no join password yet: set one to make it private.' });
-    const pick = (v) => {
-      vis = v;
-      const must = v === 'private' && !s.has_password;
-      needPass.hidden = !must;
-      if (must) passWrap.open = true;
-      pass.required = confirm2.required = must;
-    };
+    const tz = zoneSelect(set.TZ_NAME || browserZone());
     const save = h('button', { type: 'submit', class: 'btn btn-primary', text: 'Save' });
     const form = h('form', { class: 'site-form' },
-      field('Display name', name),
       field('Server address', address, 'The site pings it once a minute for its player limit, and to cover moments the mod can’t report.'),
-      field('Time zone', tz, 'Times on the pages are shown in it, e.g. Europe/London.'),
-      h('fieldset', { class: 'site-field wiz-fieldset' }, h('legend', { class: 'site-label', text: 'Who can see the stats' }), visibilityChoice(vis, pick), needPass),
-      passWrap,
+      field('Time zone', tz, 'Times on the server’s pages are shown in it. Search by city or region.'),
       h('div', { class: 'site-row' }, save), err, ok);
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -1347,11 +1358,9 @@
       ok.hidden = true;
       busy(save, async () => {
         try {
-          const body = { NAME: name.value, MC_SERVER: address.value, TZ_NAME: tz.value, PUBLIC: vis === 'public' ? '1' : '' };
-          if (pass.value) Object.assign(body, { password: pass.value, confirm: confirm2.value });
-          W.server = await api(`/api/site/servers/${s.slug}/settings`, body);
+          W.server = await api(`/api/site/servers/${s.slug}/settings`, { MC_SERVER: address.value, TZ_NAME: tz.value });
           W.saved = true;
-          stepFinish(); // drawn again: whether it has a password may have changed
+          stepFinish();
         } catch (x) { say(err, x.message); }
       });
     });
@@ -1401,7 +1410,7 @@
     const head = shareParts();
     frame(`${s.name} is set up`, s.info.first_upload_at ? 'Its stats fill in as things happen on the server.' : 'Its stats fill in once the mod’s first upload arrives (the Connect the mod step).',
       ...head,
-      h('h2', { class: 'site-h2', text: 'Optional settings' }),
+      h('h2', { class: 'site-h2 wiz-optional', text: 'Optional settings' }),
       h('p', { class: 'site-sub', text: 'None of this is needed now. All of it, and teams, players’ real names and chat rules, can be changed later on the server’s Admin page.' }),
       form,
       // what's worth knowing but not deciding now, folded away so the page ends at the button
@@ -1424,7 +1433,7 @@
   // the server's name and password).
   function shareParts() {
     const s = W.server;
-    const open = openButton();
+    const open = openButton('btn btn-primary'); // the same size as the Copy beside it
     const head = [h('p', {}, 'Its address: ', h('a', { href: s.url, text: s.url }))];
     const area = h('textarea', { class: 'adm-input wiz-config', readonly: true, rows: '3' });
 

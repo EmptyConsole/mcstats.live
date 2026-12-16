@@ -5,6 +5,8 @@
 //              reads and writes: .value, its options and its "change" event work as before, so code that makes
 //              or changes a select needs nothing new. A select with data-native, multiple or size > 1 is left be.
 //              An option with data-short shows that on the button instead of its whole label ("EN" for English).
+//              A select with data-search has a search box at the top of its list, for long lists (time zones): what's
+//              typed narrows the list to the options whose label has every word typed, in any order.
 //   Language   mcstatsUI.setLang(code): keeps the visitor's own language (the menus in a server's footer and the
 //              landing page's top bar) in the site-wide cookie the Worker reads (src/lang.js), or forgets it (null).
 //   Mod jars   mcstatsUI.modDownload(downloads, { suggested, latest, edition }): the mod's download, as on /mod,
@@ -110,25 +112,48 @@
     list.className = 'mc-select-list';
     list.setAttribute('role', 'listbox');
     list.id = `mc-select-list-${Math.random().toString(36).slice(2, 8)}`;
-    list.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus on the button
+    // keep focus on the button (or the search box)
+    list.addEventListener('mousedown', (e) => { if (!e.target.closest('.mc-select-search')) e.preventDefault(); });
     holdScroll(list);
     (document.fullscreenElement || document.body).append(list);
-    open = { sel, btn, list, items: [], active: sel.selectedIndex };
+    open = { sel, btn, list, items: [], active: sel.selectedIndex, search: null };
+    if (sel.hasAttribute('data-search')) {
+      const search = document.createElement('input');
+      search.type = 'search';
+      search.className = 'mc-select-search';
+      search.placeholder = sel.dataset.search || 'Search';
+      search.setAttribute('aria-label', sel.dataset.search || 'Search');
+      search.setAttribute('aria-controls', list.id);
+      search.autocomplete = 'off';
+      search.spellcheck = false;
+      search.addEventListener('input', () => { open.active = -1; render(); place(); }); // placed again: a shorter list stays by its button
+      search.addEventListener('keydown', (e) => onKey(e, sel));
+      open.search = search;
+    }
     btn.setAttribute('aria-expanded', 'true');
     btn.setAttribute('aria-controls', list.id);
     render();
     place();
+    open.search?.focus({ preventScroll: true }); // focusing mustn't scroll the page, which closes the list
+  }
+  // Does an option's label have every word typed in the search box? (A zone's underscores count as spaces.)
+  function matches(opt, words) {
+    const text = `${label(opt)} ${opt.value}`.toLowerCase().replace(/_/g, ' ');
+    return words.every((w) => text.includes(w));
   }
   function render() {
-    const { sel, list } = open;
+    const { sel, list, search } = open;
     const items = [];
-    list.replaceChildren();
+    const words = search ? search.value.toLowerCase().replace(/_/g, ' ').split(/\s+/).filter(Boolean) : [];
+    // emptied, but the search box stays put: taken out and put back, it would lose the focus and what's being typed
+    for (const c of [...list.children]) if (c !== search) c.remove();
+    if (search && !search.isConnected) list.append(search);
     let group = null;
     [...sel.options].forEach((opt, i) => {
+      if (opt.hidden || (words.length && !matches(opt, words))) return;
       const g = opt.parentElement.tagName === 'OPTGROUP' ? opt.parentElement : null;
       if (g && g !== group) list.append(Object.assign(document.createElement('div'), { className: 'mc-select-group', textContent: g.label }));
       group = g;
-      if (opt.hidden) return;
       const item = document.createElement('div');
       item.className = 'mc-select-option';
       item.id = `${list.id}-${i}`;
@@ -144,7 +169,11 @@
       items.push(item);
       list.append(item);
     });
+    if (search && !items.length) list.append(Object.assign(document.createElement('div'), { className: 'mc-select-none', textContent: 'Nothing matches.' }));
     open.items = items;
+    // the highlighted option: the one picked if it's still listed, else the first that is
+    const shown = items.filter((x) => x.getAttribute('aria-disabled') !== 'true').map((x) => Number(x.dataset.i));
+    if (search && !shown.includes(open.active)) open.active = shown[0] ?? -1;
     activate(open.active, true);
   }
   function place() {
@@ -170,7 +199,7 @@
       if (on) el = item;
     }
     if (el) {
-      open.btn.setAttribute('aria-activedescendant', el.id);
+      (open.search || open.btn).setAttribute('aria-activedescendant', el.id);
       if (scroll) el.scrollIntoView({ block: 'nearest' });
     }
   }
@@ -200,6 +229,25 @@
   function enabled(sel) { return [...sel.options].map((o, i) => (o.disabled || o.hidden || o.parentElement.disabled ? -1 : i)).filter((i) => i >= 0); }
   function onKey(e, sel) {
     const isOpen = open && open.sel === sel;
+    // typing in a list's search box: the arrows, Enter, Escape and Tab move through what it lists; the rest is typing
+    if (isOpen && open.search && e.target === open.search) {
+      const ok = open.items.filter((x) => x.getAttribute('aria-disabled') !== 'true').map((x) => Number(x.dataset.i));
+      const at = ok.indexOf(open.active);
+      const to = (d) => ok[Math.max(0, Math.min(ok.length - 1, (at < 0 ? -1 : at) + d))];
+      let handled = true;
+      switch (e.key) {
+        case 'ArrowDown': if (ok.length) activate(to(1), true); break;
+        case 'ArrowUp': if (ok.length) activate(to(-1), true); break;
+        case 'PageDown': if (ok.length) activate(to(8), true); break;
+        case 'PageUp': if (ok.length) activate(to(-8), true); break;
+        case 'Enter': if (open.active >= 0) pick(open.active); break;
+        case 'Escape': { const b = open.btn; close(); b.focus(); break; }
+        case 'Tab': close(); handled = false; break;
+        default: handled = false;
+      }
+      if (handled) { e.preventDefault(); e.stopPropagation(); }
+      return;
+    }
     const ok = enabled(sel);
     if (!ok.length) return;
     const cur = isOpen ? open.active : sel.selectedIndex;

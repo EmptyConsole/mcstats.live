@@ -34,6 +34,9 @@ Nothing yet.
   last step ends at "Open my server", with inviting admins and the web chat and Liveview notes folded away.
 - Linking a server: the first step says plainly that it's your mcstats.live account, and that you'll own the
   server's page.
+- Linking a server, the last step: the time zone is a dropdown you can search by city or region, instead of a box to
+  type its name in. The name and who can see the stats, already chosen when naming the server, aren't asked again
+  (both are still on the Admin page), and "Open my server" is the same size as the Copy button beside it.
 
 ## 2026-12-15
 
