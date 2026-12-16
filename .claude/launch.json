@@ -25,6 +25,14 @@
         ".wrangler/redesign/state"
       ],
       "port": 8788
+    },
+    {
+      "name": "wizard-preview",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/wizard-preview.mjs"
+      ],
+      "port": 8789
     }
   ]
 }

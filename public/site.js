@@ -929,7 +929,7 @@
   const next = (n) => h('button', { type: 'button', class: 'btn btn-primary site-go', text: 'Next', onclick: () => show(n) });
 
   function stepEmail() {
-    frame('Link a server', 'First, sign in to your mcstats account, or create one. You’ll be the server’s owner.',
+    frame('Link a server', 'First, sign in to your mcstats.live account, or create an account. You’ll be the server page’s owner.',
       authForms({ next: '/new', done: async () => { W.me = await api('/api/site/me'); markAccount(W.me.email, (await meAgain()).picture); show(2); } }));
   }
 

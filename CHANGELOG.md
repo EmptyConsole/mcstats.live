@@ -32,6 +32,8 @@ Nothing yet.
   it, put it in the folder and restart) instead of a checklist to tick, with what the mod doesn't need left out.
   Connecting it makes the key for you and leads with the whole file to paste; the key alone is folded under it. The
   last step ends at "Open my server", with inviting admins and the web chat and Liveview notes folded away.
+- Linking a server: the first step says plainly that it's your mcstats.live account, and that you'll own the
+  server's page.
 
 ## 2026-12-15
 
