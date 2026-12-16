@@ -67,10 +67,12 @@ as the `GOOGLE_CLIENT_SECRET` secret.
 
 Then open the site, choose **Link a server**, and follow the steps: create your mcstats account (or sign in), name the server, pick
 its address (`/<address>`, checked as you type; names the site uses or may come to use, like `/settings`, can't be taken) and whether its stats are **private** (players need its join
-password) or **public** (anyone with the address can look; no password needed), install the mod, paste the key it
-shows into the mod's config; the same step turns green when the mod's first upload arrives (it uploads within
-about 20 seconds of reading the key, with nobody on the server). The last of the five steps says how players get in,
-with the optional settings below it. Players of a private server get in with its **join
+password) or **public** (anyone with the address can look; no password needed), install the mod (two steps once the
+server's software is picked: download it, put it in the folder and restart; /mod has the longer version), then paste
+the mod's file the next step shows, key and all (a server that has never had a key gets one as that step opens); the
+same step turns green when the mod's first upload arrives (it uploads within about 20 seconds of reading the key, with
+nobody on the server). The last of the five steps says how players get in, with the optional settings below it and
+inviting admins, web chat and Liveview folded away under them. Players of a private server get in with its **join
 link** (the last step offers to make one: a single address that lets in whoever opens it), or at `/join` with the
 server's name and password; a public server's stats are simply at its address. A public server can be made private
 later once it has a password.
@@ -802,8 +804,8 @@ The jars are in `public/downloads/` (kept in git, so a deploy from a push serves
 Fabric mod (`mcstats-chat-*.jar` up to 2.17.0, when it was renamed so the names say the edition), `mcstats-paper-*.jar` the Paper plugin and `mcstats-forge-*.jar` the Forge mod. People find them at
 **`/mod`**: first "What does your Minecraft server run?" (Fabric, Paper or Forge, three cards; the pick is remembered in
 the browser), then that edition's download, what
-the server needs (read from the mod itself) and where the key comes from. /new asks the same on its install step and
-shows the config file's path for the edition picked. On **Admin → Mod and commands** the edition starts on the one the
+the server needs (read from the mod itself) and where the key comes from. /new asks the same question on its install step but
+lists only the download and where it goes, with the config file's path for the edition picked. On **Admin → Mod and commands** the edition starts on the one the
 server needs (`modEdition` in `src/admin.js`): what its mod says while connected (the WebSocket's User-Agent ends in
 `Paper` or `Forge`; the uploads' names no edition and is never read as one), else what the status ping says the server
 runs ("Paper 1.21.4", kept by `src/poll.js softwareFrom`), else what the mod said when it last connected. Update notices

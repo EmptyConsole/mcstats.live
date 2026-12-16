@@ -1014,7 +1014,7 @@
     const fresh = h('input', { type: 'checkbox' });
     const freshBox = h('label', { class: 'site-field site-check wiz-fresh' }, fresh,
       h('span', {}, h('strong', { text: 'This is a new server' }),
-        h('span', { class: 'site-hint', text: ' Nobody has played on it yet, so its stats start with its first season. Leave this off for a server that’s been running: then a leaderboard reaching back before mcstats was added says “Data starts …” instead. You can change this later on its Admin page, under Server → Seasons.' })));
+        h('span', { class: 'site-hint', text: ' Nobody has played on it yet. Leave this off for a server that’s been running, and its leaderboards say when mcstats started counting.' })));
     const go = h('button', { type: 'submit', class: 'btn btn-primary site-go', text: 'Make the server' });
     const fields = { name, slug, password: pass, confirm };
     const form = h('form', { class: 'site-form' },
@@ -1077,12 +1077,11 @@
   // Which Java each Minecraft version needs (the jars ask for the same: Java 17 up to 1.20.4).
   const JAVA = 'Java 17 or newer for 1.20.1 to 1.20.4, Java 21 or newer for 1.20.5 to 1.21.11, Java 25 or newer for 26.x.';
 
-  // What the server needs and where the jar goes, read from the mod itself (/api/site/mod), for one edition.
-  // With checks, each item can be ticked off (/new); without, it's a plain numbered list (/mod).
-  function installList(m, checks, edition = 'fabric') {
+  // What the server needs and where the jar goes, read from the mod itself (/api/site/mod), for one edition, as /mod
+  // lists it: four numbered steps. /new's install step is shorter (wizardInstall, below).
+  function installList(m, edition = 'fabric') {
     const item = (title, ...body) => h('li', { class: 'wiz-check' },
-      checks ? h('label', { class: 'wiz-check-head' }, h('input', { type: 'checkbox' }), h('span', { text: title }))
-        : h('div', { class: 'wiz-check-head mod-head' }, h('span', { text: title })),
+      h('div', { class: 'wiz-check-head mod-head' }, h('span', { text: title })),
       h('div', { class: 'wiz-check-body' }, ...body));
     const code = (t) => h('code', { text: t });
     const list = (labels) => labels.map((l, i, all) => [code(l), i < all.length - 1 ? ', ' : '']).flat();
@@ -1091,10 +1090,9 @@
       const newest = mine.filter((d) => d.version === m.version);
       return [...new Set((newest.length ? newest : mine).map((d) => d.label))];
     };
-    // /new ticks off every step in the order they're done; /mod starts with the download, whose picker already says
-    // which Minecraft and Java versions each jar is for, so it leaves out the Minecraft step.
-    const steps = (mc, others, download, place) => h('ol', { class: checks ? 'wiz-checks' : 'wiz-checks mod-steps' },
-      ...(checks ? [mc, ...others, download, place] : [download, ...others, place]));
+    // It starts with the download, whose picker already says which Minecraft and Java versions each jar is for, so
+    // the Minecraft step (mc) is left out.
+    const steps = (mc, others, download, place) => h('ol', { class: 'wiz-checks mod-steps' }, download, ...others, place);
     if (edition === 'paper') {
       const p = m.paper || {};
       const versions = built('paper');
@@ -1108,7 +1106,7 @@
         item(`The mcstats plugin ${m.version}`, modPicker(m, 'paper')),
         item('Put it in the server’s plugins folder, and restart',
           h('p', {}, 'Copy the jar into the ', code('plugins/'), ' folder of the ', h('strong', { text: 'server' }), ' (next to its ', code('server.properties'), '), then restart the server. Players don’t install anything.'),
-          h('p', {}, 'On its first start the plugin makes ', code(p.config_file || 'plugins/mcstats/mcstats-chat.properties'), checks ? '; the next step fills it in.' : '; setting up your server’s page fills it in.'),
+          h('p', {}, 'On its first start the plugin makes ', code(p.config_file || 'plugins/mcstats/mcstats-chat.properties'), '; setting up your server’s page fills it in.'),
           h('p', { class: 'site-hint' }, 'It does everything the Fabric mod does, with three small differences: mobs near a Liveview camera can still despawn when no player is close; Liveview shows particles like hearts and crits only near players (explosions, block breaks and splashes show anywhere); and a message another plugin sends to every player one by one is logged only while two or more players are on.')));
     }
     if (edition === 'forge') {
@@ -1125,7 +1123,7 @@
         item(`The mcstats mod ${m.version} for Forge`, modPicker(m, 'forge')),
         item('Put it in the server’s mods folder, and restart',
           h('p', {}, 'Copy the jar into the ', code('mods/'), ' folder of the ', h('strong', { text: 'server' }), ' (next to its ', code('server.properties'), '), then restart the server. Players don’t install anything, and players without it can join.'),
-          h('p', {}, 'On its first start the mod makes ', code(f.config_file || 'config/mcstats-chat.properties'), checks ? '; the next step fills it in.' : '; setting up your server’s page fills it in.'),
+          h('p', {}, 'On its first start the mod makes ', code(f.config_file || 'config/mcstats-chat.properties'), '; setting up your server’s page fills it in.'),
           h('p', { class: 'site-hint' }, 'It does everything the Fabric mod does. It only runs on a server: in single player it stays off.')));
     }
     const extra = Object.entries(m.other_depends || {});
@@ -1140,23 +1138,50 @@
       item(`The mcstats mod ${m.version}`, modPicker(m, 'fabric')),
       item('Put it in the server’s mods folder, and restart',
         h('p', {}, 'Copy the jar into the ', code('mods/'), ' folder of the ', h('strong', { text: 'server' }), ' (next to its ', code('server.properties'), '), then restart the server. Players don’t install anything.'),
-        h('p', {}, 'On its first start the mod makes ', code(m.config_file), checks ? '; the next step fills it in.' : '; setting up your server’s page fills it in.')));
+        h('p', {}, 'On its first start the mod makes ', code(m.config_file), '; setting up your server’s page fills it in.')));
   }
 
-  // The edition question, then that edition's steps under it (redrawn on each pick).
-  function installFor(m, checks, after = null) {
+  // The edition question, then that edition's steps under it (redrawn on each pick): list(m, edition) draws them.
+  function installFor(m, list, after = null) {
     const steps = h('div', { class: 'mod-edition-steps', 'aria-live': 'polite' });
     const fill = (e) => {
-      steps.replaceChildren(...(e ? [installList(m, checks, e), ...(after ? [after(e)] : [])] : [h('p', { class: 'site-hint mod-edition-wait', text: 'Pick one to see what to download and where it goes.' })]));
+      steps.replaceChildren(...(e ? [list(m, e), ...(after ? [after(e)] : [])] : [h('p', { class: 'site-hint mod-edition-wait', text: 'Pick one to see what to download and where it goes.' })]));
     };
     fill(W.edition);
     return [editionPick(fill), steps];
   }
 
+  // /new's install step, kept to what someone setting up a server has to do: download the jar, put it in the folder
+  // and restart. The edition was just picked, so the server's software isn't a step of its own, only a line for a
+  // server that isn't on it yet; what the mod doesn't need (Fabric API, other mods) isn't listed at all. /mod has the
+  // longer version for anyone reading up on it.
+  function wizardInstall(m, edition) {
+    const code = (t) => h('code', { text: t });
+    const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener', text });
+    const paper = edition === 'paper';
+    const folder = paper ? 'plugins/' : 'mods/';
+    const extra = edition === 'fabric' ? Object.entries(m.other_depends || {}) : [];
+    const notYet = paper
+      ? ['Not on Paper yet? Get it from ', link(m.paper?.server_url || 'https://papermc.io/downloads/paper', 'papermc.io'), ' or switch to it in your hosting panel. Forks like Purpur work too.']
+      : edition === 'forge'
+        ? ['Not on Forge yet? Use the installer from ', link(m.forge?.server_url || 'https://files.minecraftforge.net/', 'files.minecraftforge.net'), ' or switch to it in your hosting panel. NeoForge isn’t supported.']
+        : ['Not on Fabric yet? Use the ', link(m.loader_installer, 'Fabric server installer'), ' or switch to it in your hosting panel. Fabric API isn’t needed: what the mod uses is built in.'];
+    const item = (title, ...body) => h('li', { class: 'wiz-check' },
+      h('div', { class: 'wiz-check-head mod-head' }, h('span', { text: title })),
+      h('div', { class: 'wiz-check-body' }, ...body));
+    return h('ol', { class: 'wiz-checks mod-steps' },
+      item('Download it', modPicker(m, edition)),
+      item(`Put it in the server’s ${folder} folder, and restart`,
+        h('p', {}, 'Copy the jar into ', code(folder), ' on the ', h('strong', { text: 'server' }), ' (next to ', code('server.properties'), '), then restart it. ',
+          'It makes ', code(configFile(m, edition) || 'config/mcstats-chat.properties'), ' as it starts; the next step fills that in.'),
+        extra.length ? h('p', {}, 'It also needs ', ...extra.map(([k, v], i) => [i ? ', ' : '', code(`${k} ${v}`)]).flat(), '.') : null,
+        h('p', { class: 'site-hint' }, ...notYet)));
+  }
+
   async function stepInstall() {
     W.mod ||= await api('/api/site/mod');
-    frame('Install the mod', 'On the Minecraft server, not on players’ games. These are read from the mod itself, so they’re exact.',
-      ...installFor(W.mod, true, () => next(4)));
+    frame('Install the mod', 'It goes on the Minecraft server. Players don’t install anything.',
+      ...installFor(W.mod, wizardInstall, () => next(4)));
   }
 
   // ---------------- /mod: the mod by itself, for whoever came looking for it ----------------
@@ -1168,7 +1193,7 @@
       h('h1', { class: 'site-title', text: 'The mcstats mod' }),
       h('p', { class: 'site-sub', text: 'It runs on the Minecraft server and sends what happens to the server’s mcstats.live page. It comes as a Fabric mod, a Paper plugin and a Forge mod, Minecraft 1.20.1+. Players don’t install anything.' }),
       h('h2', { class: 'site-h2', text: 'Installing it' }),
-      ...installFor(m, false),
+      ...installFor(m, installList),
       h('h2', { class: 'site-h2', text: 'Connecting it' }),
       h('p', { class: 'site-sub', text: 'The mod needs your server’s key to know where to send things. You get the key, and the file to put it in, when you set up the server’s page.' }),
       mine.length ? h('ul', { class: 'wiz-mine' }, mine) : null,
@@ -1183,14 +1208,15 @@
     return [h('code', { text: r.config_file })];
   }
 
-  // Connect the mod: make the key, put it in the mod's file, and watch for its first upload, all on one page. The
-  // mod uploads who's online about a second after it reads the key and every 20 s after that, with nobody on the
-  // server, so the status below the key usually turns green within a minute; nobody has to join or chat.
+  // Connect the mod: the key, put in the mod's file, and its first upload watched for, all on one page. A server that
+  // has never had a key gets one as the page opens, so the first thing here is the file to paste. The mod uploads
+  // who's online about a second after it reads the key and every 20 s after that, with nobody on the server, so the
+  // status below usually turns green within a minute; nobody has to join or chat.
   async function stepConnect() {
     const s = W.server;
     const err = errorLine();
     const out = h('div', { class: 'wiz-key' });
-    const make = h('button', { type: 'button', class: 'btn btn-primary', text: s.info.key_created_at ? 'Make a new key' : 'Make the key' });
+    const make = h('button', { type: 'button', class: W.key ? 'btn btn-quiet' : 'btn btn-primary', text: s.info.key_created_at ? 'Make a new key' : 'Make the key' });
     // where the mod is told to upload (the site's main address, whichever one this page is open at)
     W.mod ||= await api('/api/site/mod').catch(() => null);
     const upload = W.mod?.ingest_url || `${location.origin}/api/ingest/chat`;
@@ -1243,11 +1269,15 @@
       W.key = r;
       const area = h('textarea', { class: 'adm-input wiz-config', readonly: true, rows: '12', spellcheck: 'false' });
       area.value = r.config;
+      area.rows = 8;
+      const copyFile = copyButton(() => r.config, 'Copy the file');
+      copyFile.classList.add('btn-primary');
       out.replaceChildren(
-        h('p', { class: 'wiz-warn', text: 'This key is shown only now. Copy it somewhere safe; if it’s lost, make a new one.' }),
-        h('div', { class: 'wiz-keyline' }, h('code', { class: 'wiz-keytext', text: r.key }), copyButton(() => r.key, 'Copy key')),
-        h('p', {}, 'Open ', ...whereConfig(r), ' in the Minecraft server’s folder and replace everything in it with this (or set just its ', h('code', { text: 'token=' }), ' line). The mod picks it up within a few seconds; no restart needed.'),
-        area, h('p', {}, copyButton(() => r.config, 'Copy the file')));
+        h('p', {}, 'Open ', ...whereConfig(r), ' on the Minecraft server, replace everything in it with this, and save. The mod picks it up within a few seconds; no restart needed.'),
+        area, h('div', { class: 'site-row' }, copyFile),
+        h('details', { class: 'site-more wiz-justkey' }, h('summary', { text: 'Only the key' }),
+          h('p', { class: 'site-hint' }, 'To set just the ', h('code', { text: 'token=' }), ' line instead. The key is shown only now: once it’s in the file it’s saved there, and if it’s lost you can make a new one.'),
+          h('div', { class: 'wiz-keyline' }, h('code', { class: 'wiz-keytext', text: r.key }), copyButton(() => r.key, 'Copy key'))));
     };
     make.addEventListener('click', () => {
       if (s.info.key_created_at && !confirm('Make a new key? The old key stops working at once, so the server stops uploading until you put the new one in.')) return;
@@ -1259,18 +1289,23 @@
           W.waitingSince = Date.now();
           shown(r);
           make.textContent = 'Make a new key';
+          make.className = 'btn btn-quiet';
           draw();
           watch();
         } catch (x) { say(err, x.message); }
       });
     });
+    // a key made earlier isn't shown again: making a new one (which stops the old one) shows the file again
+    const before = !W.key && s.info.key_created_at
+      ? h('p', { class: 'site-sub', text: `A key was made ${fmtTime(s.info.key_created_at)}, and it isn’t shown again. If it’s already in the mod’s file, wait here for the first upload; if not, make a new one (the old one stops working at once).` })
+      : null;
     if (W.key) shown(W.key);
-    else if (s.info.key_created_at) out.append(h('p', { class: 'site-sub', text: `A key was made ${fmtTime(s.info.key_created_at)}. It isn’t shown again; make a new one if you need it (the old one stops working at once).` }));
-    frame('Connect the mod', 'The key tells the site that uploads come from your server. Put it in the mod’s file and this page turns green when the first upload arrives.',
-      h('div', { class: 'site-row' }, make), out, err, status, tips,
-      h('div', { class: 'site-row' }, go, skip));
+    frame('Connect the mod', 'Your server’s key goes in the mod’s file, so the site knows the uploads are yours. This page turns green when the first one arrives.',
+      before, before ? h('div', { class: 'site-row' }, make) : null, out, err, status, tips,
+      h('div', { class: 'site-row' }, go, skip, before ? null : make));
     draw();
     if (W.key || s.info.key_created_at) watch();
+    else make.click(); // never had a key: make it now, rather than asking for a click that has only one answer
   }
 
   // The last step: the server is set up. It says how players get in (the address, or a join link for a private
@@ -1301,7 +1336,7 @@
     const save = h('button', { type: 'submit', class: 'btn btn-primary', text: 'Save' });
     const form = h('form', { class: 'site-form' },
       field('Display name', name),
-      field('Server address', address, 'The site also pings the server once a minute, which shows its player limit and covers moments the mod can’t report. Optional: with the mod installed, playtime and charts are recorded without it.'),
+      field('Server address', address, 'The site pings it once a minute for its player limit, and to cover moments the mod can’t report.'),
       field('Time zone', tz, 'Times on the pages are shown in it, e.g. Europe/London.'),
       h('fieldset', { class: 'site-field wiz-fieldset' }, h('legend', { class: 'site-label', text: 'Who can see the stats' }), visibilityChoice(vis, pick), needPass),
       passWrap,
@@ -1367,12 +1402,11 @@
     frame(`${s.name} is set up`, s.info.first_upload_at ? 'Its stats fill in as things happen on the server.' : 'Its stats fill in once the mod’s first upload arrives (the Connect the mod step).',
       ...head,
       h('h2', { class: 'site-h2', text: 'Optional settings' }),
-      h('p', { class: 'site-sub', text: 'All of this can be changed later, here from “Your servers” or on the server’s Admin page.' }),
+      h('p', { class: 'site-sub', text: 'None of this is needed now. All of it, and teams, players’ real names and chat rules, can be changed later on the server’s Admin page.' }),
       form,
-      h('h2', { class: 'site-h2', text: 'Web chat and Liveview' }), live,
-      h('h2', { class: 'site-h2', text: 'Invite admins' }), invite,
-      h('h2', { class: 'site-h2', text: 'Roster, teams and chat rules' }),
-      h('p', { class: 'site-sub', text: 'Who’s on which team, players’ real names, hidden players and which chat lines to leave out are on the server’s own Admin page, once you’ve opened it.' }),
+      // what's worth knowing but not deciding now, folded away so the page ends at the button
+      h('details', { class: 'site-more wiz-fold' }, h('summary', { text: 'Invite admins' }), invite),
+      h('details', { class: 'site-more wiz-fold' }, h('summary', { text: 'Web chat and Liveview' }), live),
       h('div', { class: 'site-row' }, openButton('btn site-go')));
   }
 

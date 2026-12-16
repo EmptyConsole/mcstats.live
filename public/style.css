@@ -3152,6 +3152,13 @@ button.wiz-step-btn:hover { background: var(--surface-2); }
 .wiz-keyline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; }
 .wiz-keytext { flex: 1 1 260px; min-width: 0; padding: 8px 10px !important; font-size: 13px !important; word-break: break-all; box-shadow: var(--frame); }
 .wiz-config { width: 100%; box-sizing: border-box; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; padding: 8px 10px; }
+/* /new's Connect step: the key alone, folded under the file; the last step's extras (invites, web chat and
+   Liveview), folded so the page ends at "Open my server" */
+.wiz-justkey { margin: 14px 0 4px; }
+.wiz-justkey .site-hint { margin: 0 0 8px; }
+.wiz-fold { margin: 18px 0 0; }
+.wiz-fold + .wiz-fold { margin-top: 10px; }
+.wiz-fold + .site-row { margin-top: 22px; }
 .wiz-wait { display: flex; gap: 10px; align-items: center; padding: 12px 14px; background: var(--surface-2); font-size: 14.5px; font-weight: 600; }
 .wiz-dot { flex: none; width: 10px; height: 10px; background: var(--warning); animation: wiz-pulse 1.4s steps(2, jump-none) infinite; }
 .wiz-wait.ok { background: color-mix(in srgb, var(--good) 16%, var(--surface)); }

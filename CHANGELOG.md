@@ -24,6 +24,15 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
+## 2026-12-16
+
+### Website
+
+- Linking a server is quicker. Installing the mod is two steps once you've picked the server's software (download
+  it, put it in the folder and restart) instead of a checklist to tick, with what the mod doesn't need left out.
+  Connecting it makes the key for you and leads with the whole file to paste; the key alone is folded under it. The
+  last step ends at "Open my server", with inviting admins and the web chat and Liveview notes folded away.
+
 ## 2026-12-15
 
 ### Website
