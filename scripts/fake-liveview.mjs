@@ -15,8 +15,8 @@
 // the time of day, the action feed, inventories, and console commands for those with controls (time, weather, tp,
 // say, list, summon, kill, setblock: they change the made-up world).
 //
-// No entity models file is sent (the mod pulls those out of the game's code), so players are drawn from their skins the
-// page's own way and animals as textured boxes. The atlas is drawn with sharp, which comes with wrangler (miniflare).
+// The entity models file the mod pulls out of the game's code is written out by hand below (MODELS), for players and
+// the five animals these worlds have. The atlas is drawn with sharp, which comes with wrangler (miniflare).
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -138,6 +138,78 @@ const MOBS = {
   'minecraft:zombie': { tex: 'entity/zombie/zombie', w: 0.6, h: 1.95, health: 20 },
 };
 for (const m of Object.values(MOBS)) TEXTURES.add(m.tex);
+TEXTURES.add('entity/sheep/sheep_wool');
+
+// The entity models file (mod/PROTOCOL.md: the mod reads these out of the game's code, which a script can't), written
+// out by hand for what these worlds have: the game's own part names, pivots, boxes and texture corners (its
+// PlayerModel, CowModel, PigModel, SheepModel and SheepFurModel, ChickenModel, ZombieModel), in its units, pixels
+// with y down. Without it the page draws animals as boxes wrapped in their whole texture.
+const P = (x = 0, y = 0, z = 0, xr = 0, yr = 0, zr = 0) => [x, y, z, xr, yr, zr, 1, 1, 1];
+const C = (ox, oy, oz, dx, dy, dz, u, v, grow = 0, mirror = false) => [ox, oy, oz, dx, dy, dz, u, v, grow, grow, grow, mirror ? 1 : 0, 1, 1, 63];
+const part = (pose, cubes = [], children = {}) => ({ pose, cubes, children });
+const HALF_TURN = Math.PI / 2;
+function humanoid(slim, layered) {
+  const arm = slim ? 3 : 4, armY = slim ? 2.5 : 2;
+  const over = (cube) => (layered ? cube : null);
+  const kids = (name, cube) => (layered ? { [name]: part(P(), [cube]) } : {});
+  return part(P(), [], {
+    head: part(P(), [C(-4, -8, -4, 8, 8, 8, 0, 0)], { hat: part(P(), [C(-4, -8, -4, 8, 8, 8, 32, 0, 0.5)]) }),
+    body: part(P(), [C(-4, 0, -2, 8, 12, 4, 16, 16)], kids('jacket', over(C(-4, 0, -2, 8, 12, 4, 16, 32, 0.25)))),
+    right_arm: part(P(-5, armY, 0), [C(slim ? -2 : -3, -2, -2, arm, 12, 4, 40, 16)], kids('right_sleeve', C(slim ? -2 : -3, -2, -2, arm, 12, 4, 40, 32, 0.25))),
+    left_arm: part(P(5, armY, 0), [C(-1, -2, -2, arm, 12, 4, 32, 48)], kids('left_sleeve', C(-1, -2, -2, arm, 12, 4, 48, 48, 0.25))),
+    right_leg: part(P(-1.9, 12, 0), [C(-2, 0, -2, 4, 12, 4, 0, 16)], kids('right_pants', C(-2, 0, -2, 4, 12, 4, 0, 32, 0.25))),
+    left_leg: part(P(1.9, 12, 0), [C(-2, 0, -2, 4, 12, 4, 16, 48)], kids('left_pants', C(-2, 0, -2, 4, 12, 4, 0, 48, 0.25))),
+  });
+}
+function quadruped(head, body, leg, legY, [hx, hz, fz]) {
+  return part(P(), [], {
+    head, body,
+    right_hind_leg: part(P(-hx, legY, hz), [leg]), left_hind_leg: part(P(hx, legY, hz), [leg]),
+    right_front_leg: part(P(-hx, legY, fz), [leg]), left_front_leg: part(P(hx, legY, fz), [leg]),
+  });
+}
+const MODELS = {
+  layers: {
+    'minecraft:player#main': { tw: 64, th: 64, root: humanoid(false, true) },
+    'minecraft:player_slim#main': { tw: 64, th: 64, root: humanoid(true, true) },
+    'minecraft:zombie#main': { tw: 64, th: 64, root: humanoid(false, false) },
+    'minecraft:cow#main': { tw: 64, th: 64, root: quadruped(
+      part(P(0, 4, -8), [C(-4, -4, -6, 8, 8, 6, 0, 0), C(-5, -5, -4, 1, 3, 1, 22, 0), C(4, -5, -4, 1, 3, 1, 22, 0)]),
+      part(P(0, 5, 2, HALF_TURN), [C(-6, -10, -7, 12, 18, 10, 18, 4), C(-2, 2, -8, 4, 6, 1, 52, 0)]),
+      C(-2, 0, -2, 4, 12, 4, 0, 16), 12, [4, 7, -5]) },
+    'minecraft:pig#main': { tw: 64, th: 64, root: quadruped(
+      part(P(0, 12, -6), [C(-4, -4, -8, 8, 8, 8, 0, 0), C(-2, 0, -9, 4, 3, 1, 16, 16)]),
+      part(P(0, 11, 2, HALF_TURN), [C(-5, -10, -7, 10, 16, 8, 28, 8)]),
+      C(-2, 0, -2, 4, 6, 4, 0, 16), 18, [3, 7, -5]) },
+    'minecraft:sheep#main': { tw: 64, th: 32, root: quadruped(
+      part(P(0, 6, -8), [C(-3, -4, -6, 6, 6, 8, 0, 0)]),
+      part(P(0, 5, 2, HALF_TURN), [C(-4, -10, -7, 8, 16, 6, 28, 8)]),
+      C(-2, 0, -2, 4, 12, 4, 0, 16), 12, [3, 7, -5]) },
+    'minecraft:sheep#wool': { tw: 64, th: 32, root: quadruped(
+      part(P(0, 6, -8), [C(-3, -4, -4, 6, 6, 6, 0, 0, 0.6)]),
+      part(P(0, 5, 2, HALF_TURN), [C(-4, -10, -7, 8, 16, 6, 28, 8, 1.75)]),
+      C(-2, 0, -2, 4, 6, 4, 0, 16, 0.5), 12, [3, 7, -5]) },
+    'minecraft:chicken#main': { tw: 64, th: 32, root: part(P(), [], {
+      head: part(P(0, 15, -4), [C(-2, -6, -2, 4, 6, 3, 0, 0)], {
+        beak: part(P(), [C(-2, -4, -4, 4, 2, 2, 14, 0)]),
+        red_thing: part(P(), [C(-1, -2, -3, 2, 2, 2, 14, 4)]),
+      }),
+      body: part(P(0, 16, 0, HALF_TURN), [C(-3, -4, -3, 6, 8, 6, 0, 9)]),
+      right_leg: part(P(-2, 19, 1), [C(-1, 0, -3, 3, 5, 3, 26, 0)]),
+      left_leg: part(P(1, 19, 1), [C(-1, 0, -3, 3, 5, 3, 26, 0)]),
+      right_wing: part(P(-4, 13, 0), [C(0, 0, -3, 1, 4, 6, 24, 13)]),
+      left_wing: part(P(4, 13, 0), [C(-1, 0, -3, 1, 4, 6, 24, 13)]),
+    }) },
+  },
+  entities: {
+    'minecraft:cow': { main: 'minecraft:cow#main' },
+    'minecraft:pig': { main: 'minecraft:pig#main' },
+    'minecraft:sheep': { main: 'minecraft:sheep#main', overlays: ['minecraft:sheep#wool'] },
+    'minecraft:chicken': { main: 'minecraft:chicken#main' },
+    'minecraft:zombie': { main: 'minecraft:zombie#main' },
+  },
+  player: { wide: 'minecraft:player#main', slim: 'minecraft:player_slim#main' },
+};
 TEXTURES.add('entity/player/wide/steve');
 TEXTURES.add('entity/player/slim/alex');
 
@@ -192,9 +264,10 @@ export async function buildAssets() {
   }
   for (const [type, m] of Object.entries(MOBS)) if (meta.textures[`minecraft:${m.tex}`]) meta.entities[type] = `minecraft:${m.tex}`;
   const png = await sharp(pixels, { raw: { width: size, height: size, channels: 4 } }).png({ compressionLevel: 9 }).toBuffer();
-  const metaBytes = Buffer.from(JSON.stringify(meta));
   const assets = new Map();
   const add = (bytes, ext, type) => { const name = `${createHash('sha256').update(bytes).digest('hex')}.${ext}`; assets.set(name, { bytes, type }); return name; };
+  meta.models = `/api/liveview/assets/${add(Buffer.from(JSON.stringify(MODELS)), 'json', 'application/json')}`;
+  const metaBytes = Buffer.from(JSON.stringify(meta));
   const atlas = { png: add(png, 'png', 'image/png'), meta: add(metaBytes, 'json', 'application/json'), size };
   // the game's nine default skins, wide and slim, to dress the players in
   const skins = [];
@@ -712,7 +785,10 @@ export function makeMesher(world, A) {
             if (low && f.name !== 'up' && f.name !== 'down' && n && BLOCKS[n].kind === 'fluid') continue;
             const [sky, blk] = lightAt(c[0] + dx, c[1] + dy, c[2] + dz);
             const tint = pass === 'overlay' ? GRASS : (f.name === 'up' && b.tintUp) || b.tintAll || WHITE;
-            mask[j * 16 + i] = { k: `${id}|${pass}|${tint}|${sky}|${blk}|${low}`, id, pass, tint, sky, blk, low };
+            // A face drawn in two layers (grass's side and its overlay) is never merged, as the mod does: both layers then
+            // have the same corners, so they can't fight over which is in front and flicker.
+            const alone = b.overlay && f.name !== 'up' && f.name !== 'down' ? `|${i},${j}` : '';
+            mask[j * 16 + i] = { k: `${id}|${pass}|${tint}|${sky}|${blk}|${low}${alone}`, id, pass, tint, sky, blk, low };
             any = true;
           }
           if (!any) continue;
@@ -1031,7 +1107,8 @@ class Server {
         const at = a.length >= 4 ? { x: Number(a[1]), y: Number(a[2]), z: Number(a[3]) } : v.cam ? { x: v.cam.x, y: this.world.ground(Math.floor(v.cam.x), Math.floor(v.cam.z)) + 1, z: v.cam.z } : null;
         if (!at || !Number.isFinite(at.x)) return say(false, 'Usage: summon <type> <x> <y> <z>');
         const id = this.spawnMob(type, 0, at);
-        this.toAll({ type: 'entities', entities: this.entitiesMessage().entities.filter((e) => e.id === id) });
+        // a new one goes out as a delta with every field: an `entities` message is the whole set, and would drop the rest
+        this.toAll({ type: 'entity_deltas', entities: this.entitiesMessage().entities.filter((e) => e.id === id), removed: [] });
         return say(true, `Summoned new ${type.slice(10).replace(/^./, (c) => c.toUpperCase())}`);
       }
       case 'kill': {
@@ -1134,7 +1211,7 @@ export async function startLiveview({ urlBase, key, agent, backends, access = {}
   const lv = { urlBase, key, agent, A, access: { ...access }, keys, servers: new Map(), links: new Map() };
   for (const b of backends) lv.servers.set(b, new Server(lv, b, worlds[b]));
   let n = 0;
-  setInterval(() => { n++; for (const s of lv.servers.values()) s.tick(0.05, n % 4 === 0); }, 50);
+  setInterval(() => { n++; for (const s of lv.servers.values()) s.tick(0.05, n % 2 === 0); }, 50); // movement 10 times a second, as the mod samples it
   const info = () => ({ type: 'liveview', protocol: 1, enabled: true, control: true, viewer_key: KEY_ID(keys.viewer), control_key: KEY_ID(keys.control), access: lv.access });
   console.log(`liveview: ready. Watching needs one of ${Object.keys(lv.access).join(', ') || 'nobody yet'}, or the viewer key "${keys.viewer}" (controls: "${keys.control}")`);
   return {
