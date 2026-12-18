@@ -76,6 +76,21 @@ export async function serverBySlug(env, slug, { fresh = false, closed = false } 
   return open(row ?? null, closed);
 }
 
+// The servers a viewer might mean by what they typed on /join: the one at that address, then any whose name is
+// that (case and spaces at the ends aside). Names needn't be unique, so this can be several; the join password
+// picks the one. A few at most, so a common name can't make one join attempt check many passwords.
+export const JOIN_MATCHES = 4;
+export async function serversForJoin(env, typed) {
+  const text = String(typed || '').trim().slice(0, 60);
+  if (!text) return [];
+  const bySlug = await serverBySlug(env, slugify(text), { fresh: true });
+  const { results } = await env.DIRECTORY.prepare(
+    `SELECT ${COLS} FROM servers WHERE lower(trim(name)) = lower(?) AND closed_at IS NULL ORDER BY created_at LIMIT ?`
+  ).bind(text, JOIN_MATCHES).all();
+  const rows = bySlug ? [bySlug, ...results.filter((r) => r.id !== bySlug.id)] : results;
+  return rows.slice(0, JOIN_MATCHES);
+}
+
 export async function serverById(env, id, { closed = false } = {}) {
   if (!ID_RE.test(id || '')) return null;
   return open((await env.DIRECTORY.prepare(`SELECT ${COLS} FROM servers WHERE id = ?`).bind(id).first()) ?? null, closed);

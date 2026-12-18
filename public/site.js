@@ -150,8 +150,9 @@
   // Two steps, the way most sign-ins go: the server's name first, then its password only if it needs one. After the
   // name, the server's can-view check (src/index.js) says whether this browser may look already (a public server, an
   // account that's a member, joined before); if so it goes straight there. A private server and one that doesn't exist
-  // look the same at that point, so the password step never gives away which it was. The password step has its own
-  // place in the history (/join?server=<slug>), so the browser's Back returns to the name.
+  // look the same at that point, so the password step never gives away which it was, nor a private server's address.
+  // What's typed is the server's name or its address: the join (src/site.js) finds it by either. The password step
+  // has its own place in the history (/join?server=<what was typed>), so the browser's Back returns to the name.
   function joinPage() {
     const slugOf = (v) => v.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9\s_-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 32);
 
@@ -223,7 +224,7 @@
             return;
           }
           go.textContent = 'Continue';
-          history.pushState({ join: 'pass' }, '', `/join?${new URLSearchParams({ server: slug })}`);
+          history.pushState({ join: 'pass' }, '', `/join?${new URLSearchParams({ server: typed })}`);
           passStep();
         });
       });
@@ -238,7 +239,7 @@
       const slug = slugOf(typed);
       const err = errorLine();
       // the server's name goes along unseen, so a password manager files the password under it
-      const user = h('input', { type: 'text', name: 'username', autocomplete: 'username', value: slug, readonly: true, tabindex: '-1', 'aria-hidden': 'true', class: 'join-user' });
+      const user = h('input', { type: 'text', name: 'username', autocomplete: 'username', value: typed || slug, readonly: true, tabindex: '-1', 'aria-hidden': 'true', class: 'join-user' });
       const pass = input({ name: 'password', type: 'password', autocomplete: 'current-password', required: true, enterkeyhint: 'go' });
       const go = h('button', { type: 'submit', class: 'btn btn-primary site-go', text: 'Join' });
       const form = h('form', { class: 'site-form' }, user, field('Server password', pass), go, err);
@@ -257,10 +258,11 @@
           }
         });
       });
-      // the server, as typed, with its address under it (a typo shows here), and a way back to change it
+      // the server, as typed (a typo shows here), and a way back to change it. Not its address: this step is for
+      // private servers, whose address isn't shown to anyone who hasn't got in.
       const server = h('div', { class: 'join-server' },
         h('span', { class: 'logo', 'aria-hidden': 'true' }),
-        h('span', { class: 'join-server-text' }, h('strong', { text: typed || slug }), h('span', { text: `${location.host}/${slug}` })),
+        h('span', { class: 'join-server-text' }, h('strong', { text: typed || slug })),
         h('button', { type: 'button', class: 'btn btn-quiet join-change', text: 'Change', onclick: toName }));
       // members (an invited admin, say) get in with their mcstats account instead of the password
       const members = h('p', { class: 'site-hint site-more', hidden: true }, 'Did the owner add you by email? ',

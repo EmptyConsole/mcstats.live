@@ -1,6 +1,7 @@
 // The site's own API, under /api/site/: joining a server, and making and setting up servers (/new).
 //
-//   POST /api/site/join               { server, password }  the viewer cookie for that server's pages
+//   POST /api/site/join               { server, password }  the viewer cookie for that server's pages (server: its
+//                                     address or its name)
 //   GET  /api/site/me                 { email, servers: [{ slug, name, step }], max }
 //   GET  /api/site/mod                what to install, from mod/ (src/modinfo.gen.js)
 //   GET  /api/site/slug?name=…        { slug, ok, error? }  whether that address is free (signed in only)
@@ -28,7 +29,7 @@ import {
   serverPath, sessionReady, sha256Hex, signToken, VIEW_DAYS,
 } from './session.js';
 import { accountOf } from './account.js';
-import { deleteServerRows, forgetSlug, newServerId, serverBySlug, serversOwnedBy, slugify, slugProblem } from './directory.js';
+import { deleteServerRows, forgetSlug, newServerId, serverBySlug, serversForJoin, serversOwnedBy, slugify, slugProblem } from './directory.js';
 import { tenantStub } from './tenantenv.js';
 import { ipKey, limit, tooMany } from './limiter.js';
 import { sendEmail } from './email.js';
@@ -101,11 +102,16 @@ export async function handleSite(request, env, url) {
     // The same limits whether or not the server exists, so trying names tells nobody which ones do.
     const lim = await limit(env, [[`join:${slug}:${ip}`, 10, 600], [`join:${slug}`, 100, 600], [`join-ip:${ip}`, 30, 600]]);
     if (!lim.ok) return tooMany(lim.retry);
-    const row = slug ? await serverBySlug(env, slug, { fresh: true }) : null;
-    // checkPassword works through a made-up hash when there's no such server, so both take as long
-    // a public server made without a password has none to join with
-    const ok = (await checkPassword(password, row)) && row?.has_password !== 0;
-    if (!ok) return json({ error: JOIN_FAILED }, 401);
+    // What they typed is the server's address or its name (serversForJoin): the password decides which server,
+    // if several have that name. checkPassword works through a made-up hash when nothing matched, so a name
+    // that isn't anyone's takes as long as a wrong password.
+    // A public server made without a password has none to join with.
+    const rows = await serversForJoin(env, typeof r.b.server === 'string' ? r.b.server : '');
+    let row = null;
+    for (const c of rows.length ? rows : [null]) {
+      if ((await checkPassword(password, c)) && c?.has_password !== 0) { row = c; break; }
+    }
+    if (!row) return json({ error: JOIN_FAILED }, 401);
     const until = Math.floor(Date.now() / 1000) + VIEW_DAYS * DAY;
     const token = await signToken(env, { k: 'view', s: row.id, p: passwordStamp(row), x: until });
     // joined while signed in: it goes on the account's list of servers (unless they took it off before)

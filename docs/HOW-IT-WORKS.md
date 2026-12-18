@@ -881,7 +881,10 @@ Two things, separately:
   server public instead. No account needed. `/join` asks for the server's name first and the password only if it's
   needed: after the name it asks `GET /<server>/api/can-view` (src/index.js), which says yes when this browser may
   already look (a public server, an account that's a member, joined before) and goes straight there. Anyone else gets
-  the same 401 as for a server that doesn't exist, so the password step never says whether the server is real. A join link is `/<server>/join/<token>`: opening it sets the cookie and
+  the same 401 as for a server that doesn't exist, so the password step never says whether the server is real, and it
+  shows only what was typed, never the server's address. What's typed can be the server's address or its name (case
+  and spaces at the ends aside; `serversForJoin` in src/directory.js): names needn't be unique, so the password picks
+  among the few servers with that name, and a closed server is never found by it. A join link is `/<server>/join/<token>`: opening it sets the cookie and
   goes on to `/<server>`, so the token doesn't stay in the address bar. A server has one link at a time; the token
   is kept as it is (not hashed) in the server's own object so admins can copy it again, and a link that no longer
   works leads to `/join`, which says so.

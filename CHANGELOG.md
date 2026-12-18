@@ -43,6 +43,8 @@ Nothing yet.
   and turn the shared key off once every server has one. It warns when two servers are sending under the same name.
 - Seasons can apply to every server (the usual) or to one only: Admin → Server → Seasons, "Applies to".
 - On Discord, chat and events from a network say which server they came from.
+- **Joining a private server by its name.** On /join, a private server can be found by its name as well as its
+  address, and the password step no longer shows the server's address to someone who hasn't got in yet.
 
 ### Mod 2.18.0
 
