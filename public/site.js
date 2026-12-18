@@ -150,17 +150,19 @@
   })();
 
   // ---------------- /join ----------------
-  // Two steps, the way most sign-ins go: the server's name first, then its password only if it needs one. After the
-  // name, the server's can-view check (src/index.js) says whether this browser may look already (a public server, an
-  // account that's a member, joined before); if so it goes straight there. A private server and one that doesn't exist
-  // look the same at that point, so the password step never gives away which it was, nor a private server's address.
-  // What's typed is the server's name or its address: the join (src/site.js) finds it by either. The password step
-  // has its own place in the history (/join?server=<what was typed>), so the browser's Back returns to the name.
+  // One form: the server's name (or its address) and, for a private server, its password. With no password it's a
+  // public server, found by its name (no two public servers share one: src/directory.js publicNameTaken), or a private
+  // one the signed-in account is a member of; with a password, the private server it's the password of (src/site.js
+  // /join), a name before an address. If that finds nothing, the server at that address is asked whether this browser
+  // may look already (joined with the password before: GET /<server>/api/can-view in src/index.js, as that cookie is
+  // only sent there); if so it goes straight there. A private server and one that doesn't exist answer the same, so the form never says which private servers there are,
+  // and nothing here shows a server's address. Sent here with ?server= (a private server's own address, a "join
+  // again" link, the link an owner shares), the name is filled in and the password field has the focus.
   function joinPage() {
     const slugOf = (v) => v.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9\s_-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 32);
 
     // sent here by a join link that didn't let them in (src/joinlink.js): say so, once; the password still works
-    let linkNote = {
+    const linkNote = {
       gone: 'That join link doesn’t work any more. Ask whoever sent it for a new one, or join with the server’s name and password.',
       wait: 'That join link was opened too many times from here. Wait a few minutes and open it again, or join with the server’s name and password.',
     }[params.get('link')];
@@ -171,33 +173,18 @@
       history.replaceState(null, '', clean);
     }
 
-    let typed = params.get('server') || '';
-    let step = 'name';
-    // Back: on the password step, to the name; on the name, to the page before if it was one of ours, else home
+    const given = params.get('server') || '';
+    // Back: to the page before if it was one of ours, else home
     const cameFrom = (() => {
       try { return document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1; } catch { return false; }
     })();
-    const backLabel = h('span');
-    const back = h('a', { class: 'btn join-back' }, h('span', { class: 'join-back-arrow', 'aria-hidden': 'true' }), backLabel);
+    const back = h('a', { class: 'btn join-back', href: '/' }, h('span', { class: 'join-back-arrow', 'aria-hidden': 'true' }), h('span', { text: cameFrom ? 'Back' : 'Home' }));
     back.firstChild.innerHTML = '<svg width="10" height="10" viewBox="0 0 5 5" shape-rendering="crispEdges" fill="currentColor"><path d="M2 0h1v1H2zM1 1h1v1H1zM0 2h5v1H0zM1 3h1v1H1zM2 4h1v1H2z"/></svg>';
-    back.addEventListener('click', (e) => {
-      if (step === 'pass') { e.preventDefault(); toName(); } else if (cameFrom) { e.preventDefault(); history.back(); }
-    });
-    const card = h('section', { class: 'card site-card join-card' });
-    main.replaceChildren(h('div', { class: 'join-stage' }, back, card));
+    back.addEventListener('click', (e) => { if (cameFrom) { e.preventDefault(); history.back(); } });
 
-    // the card's contents for a step; they slide in from the side they're going (left, going back)
-    function show(kind, backwards, ...kids) {
-      step = kind;
-      backLabel.textContent = kind === 'pass' || cameFrom ? 'Back' : 'Home';
-      back.href = kind === 'pass' ? '/join' : '/';
-      const note = linkNote ? h('p', { class: 'site-err join-note', role: 'alert', text: linkNote }) : null;
-      linkNote = null;
-      card.replaceChildren(h('div', { class: `join-step${backwards ? ' back' : ''}` }, h('h1', { class: 'site-title', text: 'View a linked server' }), note, ...kids));
-    }
-
-    // whether this browser can see the server already: its address if so
+    // whether this browser can see the server at that address already: its address if so
     async function canView(slug) {
+      if (!slug) return null;
       try {
         const res = await fetch(`/${encodeURIComponent(slug)}/api/can-view`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
         return res.ok ? localPath((await res.json()).url) : null;
@@ -206,91 +193,60 @@
       }
     }
 
-    function nameStep(backwards = false) {
-      const err = errorLine();
-      const name = input({ name: 'server', autocomplete: 'off', required: true, autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'next', value: typed });
-      const go = h('button', { type: 'submit', class: 'btn btn-primary site-go', text: 'Continue' });
-      const form = h('form', { class: 'site-form', novalidate: true }, field('Server name', name), go, err);
-      name.addEventListener('input', () => say(err, ''));
-      form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        typed = name.value.trim();
-        const slug = slugOf(typed);
-        if (!slug) { say(err, 'Type the name of the server you want to see.'); name.focus(); return; }
-        say(err, '');
-        busy(go, async () => {
-          go.textContent = 'Checking…';
-          const open = await canView(slug);
+    const err = errorLine();
+    // the name doubles as the username a password manager files the password under
+    const name = input({ name: 'username', autocomplete: 'username', required: true, autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'next', value: given });
+    const pass = input({ name: 'password', type: 'password', autocomplete: 'current-password', enterkeyhint: 'go' });
+    const go = h('button', { type: 'submit', class: 'btn btn-primary site-go', text: 'View stats' });
+    const passField = h('label', { class: 'site-field' },
+      h('span', { class: 'site-label', text: 'Password' }),
+      h('span', { class: 'site-hint join-pass-note', text: 'Public servers have no password: leave it empty.' }),
+      pass);
+    const form = h('form', { class: 'site-form', novalidate: true }, field('Server name', name), passField, go, err);
+    name.addEventListener('input', () => say(err, ''));
+    pass.addEventListener('input', () => say(err, ''));
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const typed = name.value.trim();
+      if (!typed) { say(err, 'Type the name of the server you want to see.'); name.focus(); return; }
+      say(err, '');
+      busy(go, async () => {
+        go.textContent = 'Checking…';
+        try {
+          const r = await api('/api/site/join', { server: typed, password: pass.value });
+          await window.mcsTrack?.('server_join', { method: pass.value ? 'password' : 'no_password' });
+          location.assign(localPath(r.url) || '/');
+        } catch (x) {
+          // let in already at that address (joined with its password before, from this browser): no password needed
+          const open = x.status === 401 && await canView(slugOf(typed));
           if (open) {
             await window.mcsTrack?.('server_join', { method: 'no_password' });
             location.assign(open);
             return;
           }
-          go.textContent = 'Continue';
-          history.pushState({ join: 'pass' }, '', `/join?${new URLSearchParams({ server: typed })}`);
-          passStep();
-        });
+          go.textContent = 'View stats';
+          say(err, x.message);
+          if (x.field === 'password' && pass.value) pass.select();
+          else (pass.value ? name : pass).focus();
+        }
       });
-      show('name', backwards,
-        h('p', { class: 'site-sub', text: 'Type the server’s name to see its players, chat and fights. Have a join link? Just open it.' }),
-        form);
-      name.focus();
-      name.setSelectionRange(name.value.length, name.value.length);
-    }
-
-    function passStep() {
-      const slug = slugOf(typed);
-      const err = errorLine();
-      // the server's name goes along unseen, so a password manager files the password under it
-      const user = h('input', { type: 'text', name: 'username', autocomplete: 'username', value: typed || slug, readonly: true, tabindex: '-1', 'aria-hidden': 'true', class: 'join-user' });
-      const pass = input({ name: 'password', type: 'password', autocomplete: 'current-password', required: true, enterkeyhint: 'go' });
-      const go = h('button', { type: 'submit', class: 'btn btn-primary site-go', text: 'Join' });
-      const form = h('form', { class: 'site-form' }, user, field('Server password', pass), go, err);
-      pass.addEventListener('input', () => say(err, ''));
-      form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        say(err, '');
-        busy(go, async () => {
-          try {
-            const r = await api('/api/site/join', { server: typed || slug, password: pass.value });
-            await window.mcsTrack?.('server_join', { method: 'password' });
-            location.assign(r.url);
-          } catch (x) {
-            say(err, x.message);
-            pass.select();
-          }
-        });
-      });
-      // the server, as typed (a typo shows here), and a way back to change it. Not its address: this step is for
-      // private servers, whose address isn't shown to anyone who hasn't got in.
-      const server = h('div', { class: 'join-server' },
-        h('span', { class: 'logo', 'aria-hidden': 'true' }),
-        h('span', { class: 'join-server-text' }, h('strong', { text: typed || slug })),
-        h('button', { type: 'button', class: 'btn btn-quiet join-change', text: 'Change', onclick: toName }));
-      // members (an invited admin, say) get in with their mcstats account instead of the password
-      const members = h('p', { class: 'site-hint site-more', hidden: true }, 'Did the owner add you by email? ',
-        h('a', { href: `/account?${new URLSearchParams({ next: `/${slug}` })}`, text: 'Sign in to your mcstats account' }), ' instead: no server password needed.');
-      meNow().then((me) => { members.hidden = !!me.email; });
-      show('pass', false,
-        h('p', { class: 'site-sub', text: 'Enter the server’s password. Its owner can give it to you.' }),
-        server, form, members);
-      pass.focus();
-      return pass;
-    }
-
-    function toName() {
-      if (history.state?.join === 'pass') history.back(); // popstate draws the name step
-      else { history.replaceState(null, '', '/join'); nameStep(true); }
-    }
-    addEventListener('popstate', (e) => {
-      if (e.state?.join === 'pass') { typed = new URLSearchParams(location.search).get('server') || typed; passStep(); } else nameStep(true);
     });
 
-    if (!typed) { nameStep(); return; }
-    // Sent here with the server's name (a private server's own address, a "join again" link, the link an owner
-    // shares): straight to the password. If this browser can see it after all (a member, say), it goes on in.
-    const pass = passStep();
-    canView(slugOf(typed)).then((open) => { if (open && !pass.value && step === 'pass') location.replace(open); });
+    // members (an invited admin, say) get in with their mcstats account instead of the password
+    const members = h('p', { class: 'site-hint site-more', hidden: true }, 'Did the owner add you by email? ',
+      h('a', { href: `/account?${new URLSearchParams({ next: `/join${given ? `?${new URLSearchParams({ server: given })}` : ''}` })}`, text: 'Sign in to your mcstats account' }),
+      ', then type the server’s name here with no password.');
+    meNow().then((me) => { members.hidden = !!me.email; });
+
+    const card = h('section', { class: 'card site-card join-card' },
+      h('h1', { class: 'site-title', text: 'View a linked server' }),
+      linkNote ? h('p', { class: 'site-err join-note', role: 'alert', text: linkNote }) : null,
+      h('p', { class: 'site-sub', text: 'Type the server’s name to see its players, chat and fights. Have a join link? Just open it.' }),
+      form, members);
+    main.replaceChildren(h('div', { class: 'join-stage' }, back, card));
+    (given ? pass : name).focus();
+    // sent here with a server's address: if this browser can see it after all (a member, say), it goes on in
+    if (given) canView(slugOf(given)).then((open) => { if (open && !pass.value) location.replace(open); });
   }
 
   // ---------------- signing in to an mcstats account (/account, and the first step of /new) ----------------

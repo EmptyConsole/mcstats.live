@@ -881,13 +881,16 @@ Two things, separately:
 
 - **Looking**: the server's join password, on `/join`, or its **join link** (`src/joinlink.js`). Either gives a
   cookie for that server's pages, good for 30 days or until the owner changes the password. An owner can make a
-  server public instead. No account needed. `/join` asks for the server's name first and the password only if it's
-  needed: after the name it asks `GET /<server>/api/can-view` (src/index.js), which says yes when this browser may
-  already look (a public server, an account that's a member, joined before) and goes straight there. Anyone else gets
-  the same 401 as for a server that doesn't exist, so the password step never says whether the server is real, and it
-  shows only what was typed, never the server's address. What's typed can be the server's address or its name (case
-  and spaces at the ends aside; `serversForJoin` in src/directory.js): names needn't be unique, so the password picks
-  among the few servers with that name, and a closed server is never found by it. A join link is `/<server>/join/<token>`: opening it sets the cookie and
+  server public instead. No account needed. `/join` is one form: the server's name (or its address) and a password,
+  which is left empty for a public server (src/site.js `/join`, `serversForJoin` in src/directory.js, names before
+  addresses, case and spaces at the ends aside). With no password it goes to the public server of that name (no two
+  public servers may share a name: `publicNameTaken`, checked when a server is made, renamed or made public; the
+  directory keeps a copy of each server's `PUBLIC` in `servers.public`, kept in step by the census), or to a private
+  one the signed-in account is a member of. With a password it goes to the private server it's the password of:
+  private servers' names needn't be unique, so the password picks among the few with that name, and a closed server
+  is never found. If neither finds anything, it asks `GET /<server>/api/can-view` (src/index.js) at that address,
+  which says yes when this browser joined with the password before (that cookie is only sent there). A private server
+  nobody here may see gets the same answer as one that doesn't exist, and the form never shows a server's address. A join link is `/<server>/join/<token>`: opening it sets the cookie and
   goes on to `/<server>`, so the token doesn't stay in the address bar. A server has one link at a time; the token
   is kept as it is (not hashed) in the server's own object so admins can copy it again, and a link that no longer
   works leads to `/join`, which says so.

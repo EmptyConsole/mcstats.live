@@ -45,7 +45,7 @@
 import { afkState } from './afk.js';
 import { cleanTz, json } from './util.js';
 import { canManage, loadPerms } from './roles.js';
-import { forgetSlug, serverById, slugProblem } from './directory.js';
+import { forgetSlug, publicNameTaken, serverById, setPublicFlag, slugProblem } from './directory.js';
 import {
   clearCookie, cookie, DAY, hashPassword, joinLinkPath, MAX_PASSWORD, MIN_PASSWORD, passwordStamp, serverPath, signToken, VIEW_DAYS,
 } from './session.js';
@@ -261,6 +261,11 @@ export async function handleServerAdmin(t, request, url, who) {
     const lim = await limit(t.env, [[`move:${t.id}`, 5, 86400]]);
     if (!lim.ok) return tooMany(lim.retry);
   }
+  // a public server's name is its own: with no password, /join finds it by the name alone (src/directory.js)
+  if (willBePublic && (patch.NAME || 'PUBLIC' in patch)) {
+    const taken = await publicNameTaken(t.env, patch.NAME || row.name, t.id);
+    if (taken) return json({ error: taken, field: patch.NAME ? 'name' : 'public' }, 409);
+  }
   if (has('extensions')) {
     if (!Array.isArray(b.extensions) || b.extensions.some((id) => !EXTENSIONS[id])) return bad('That isn’t an extension this site has.');
     // each extension switched either way must be one this sign-in may switch
@@ -307,6 +312,7 @@ export async function handleServerAdmin(t, request, url, who) {
   if (has('extension_options')) await t.setExtensionOptions(b.extension_options);
   const sets = [];
   if (patch.NAME) sets.push(t.env.DIRECTORY.prepare('UPDATE servers SET name = ? WHERE id = ?').bind(patch.NAME, t.id));
+  if ('PUBLIC' in patch) sets.push(setPublicFlag(t.env, t.id, patch.PUBLIC === '1'));
   if ('INDEXABLE' in patch) {
     sets.push(t.env.DIRECTORY.prepare('UPDATE servers SET indexable = ? WHERE id = ?').bind(patch.INDEXABLE ? 1 : 0, t.id));
     console.log(`server: ${who.email} ${patch.INDEXABLE ? 'let search engines index' : 'stopped search engines indexing'} ${row.slug}`);

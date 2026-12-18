@@ -59,7 +59,7 @@ const CACHE_MS = 5_000;
 const cache = new Map();
 export const forgetSlug = (slug) => cache.delete(slug);
 
-const COLS = 'id, slug, name, join_salt, join_hash, join_iter, has_password, owner_email, created_at, closed_at';
+const COLS = 'id, slug, name, join_salt, join_hash, join_iter, has_password, owner_email, created_at, closed_at, public';
 
 // A closed server (src/closing.js) is gone as far as the site goes: these answer null for it, so its pages,
 // join link, mod key and Discord bot all stop at once. closed: true finds it anyway, for what must still see it
@@ -76,20 +76,38 @@ export async function serverBySlug(env, slug, { fresh = false, closed = false } 
   return open(row ?? null, closed);
 }
 
-// The servers a viewer might mean by what they typed on /join: the one at that address, then any whose name is
-// that (case and spaces at the ends aside). Names needn't be unique, so this can be several; the join password
-// picks the one. A few at most, so a common name can't make one join attempt check many passwords.
+// The servers a viewer might mean by what they typed on /join: any whose name is that (case and spaces at the ends
+// aside), the public one first, then the one at that address. A private server's name needn't be unique, so this
+// can be several; the join password picks the one. A public server's name is (publicNameTaken), so with no password
+// there's at most one it can be. A few at most, so a common name can't make one join attempt check many passwords.
 export const JOIN_MATCHES = 4;
 export async function serversForJoin(env, typed) {
   const text = String(typed || '').trim().slice(0, 60);
   if (!text) return [];
   const bySlug = await serverBySlug(env, slugify(text), { fresh: true });
   const { results } = await env.DIRECTORY.prepare(
-    `SELECT ${COLS} FROM servers WHERE lower(trim(name)) = lower(?) AND closed_at IS NULL ORDER BY created_at LIMIT ?`
+    `SELECT ${COLS} FROM servers WHERE lower(trim(name)) = lower(?) AND closed_at IS NULL ORDER BY public DESC, created_at LIMIT ?`
   ).bind(text, JOIN_MATCHES).all();
-  const rows = bySlug ? [bySlug, ...results.filter((r) => r.id !== bySlug.id)] : results;
+  // a name match comes before an address match: "Oak Hill" is the server called that, even if another's address is oak-hill
+  const named = results.filter((r) => r.id !== bySlug?.id);
+  const rows = bySlug && !results.some((r) => r.id === bySlug.id) ? [...named.slice(0, JOIN_MATCHES - 1), bySlug] : results;
   return rows.slice(0, JOIN_MATCHES);
 }
+
+// Whether another public server already has this name (case and spaces at the ends aside): with no password, /join
+// finds a public server by its name alone, so no two of them may share one. Private servers may: their password
+// tells them apart. -> the message to show, or null when the name is free.
+export async function publicNameTaken(env, name, exceptId = '') {
+  const text = String(name || '').trim().replace(/\s+/g, ' ');
+  if (!text) return null;
+  const hit = await env.DIRECTORY.prepare(
+    'SELECT 1 FROM servers WHERE public = 1 AND closed_at IS NULL AND lower(trim(name)) = lower(?) AND id != ? LIMIT 1'
+  ).bind(text, exceptId).first();
+  return hit ? `Another public server is already called ${text}. Pick another name, or make this one private.` : null;
+}
+
+// The directory's copy of a server's PUBLIC setting (directory-migrations/0014_public_servers.sql).
+export const setPublicFlag = (env, id, on) => env.DIRECTORY.prepare('UPDATE servers SET public = ? WHERE id = ?').bind(on ? 1 : 0, id);
 
 export async function serverById(env, id, { closed = false } = {}) {
   if (!ID_RE.test(id || '')) return null;

@@ -9,7 +9,7 @@
 //   GET  /api/ops/servers/<slug>/counts    rows in each of its tables
 //   POST /api/ops/servers/<slug>/finish    copying is done: take uploads and check the server again
 import { sameString, hashPassword, MIN_PASSWORD, cleanEmail, EMAIL_RE, newApiKey, sha256Hex } from './session.js';
-import { forgetSlug, newServerId, serverBySlug, slugProblem } from './directory.js';
+import { forgetSlug, newServerId, serverBySlug, setPublicFlag, slugProblem } from './directory.js';
 import { tenantStub } from './tenantenv.js';
 import { json } from './util.js';
 
@@ -56,6 +56,7 @@ export async function handleOps(request, env, url) {
     if (b.legacy && !settings.MC_SERVER && env.MC_SERVER) settings.MC_SERVER = env.MC_SERVER.trim();
     const stub = tenantStub(env, row.id);
     const info = await stub.setup({ slug, name, owner, settings, legacy: !!b.legacy, paused: !!b.paused });
+    await setPublicFlag(env, row.id, !!info.public).run();
     // the old ADMIN_EMAIL logins were admins by default: they become admins of this server (once the copy
     // is finished, if it's paused for one)
     if (b.legacy && !info.paused) await stub.finishImport({ owner, admins: list(env.ADMIN_EMAIL) });

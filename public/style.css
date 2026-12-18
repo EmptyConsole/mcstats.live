@@ -3725,25 +3725,13 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .join-card .site-go { justify-self: stretch; padding: 9px 18px; font-size: 14.5px; }
 .join-card .site-more { margin-top: 16px; }
 .join-note { margin-bottom: 10px; }
-.join-step { animation: join-in 0.28s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
-.join-step.back { animation-name: join-in-back; }
-@keyframes join-in { from { opacity: 0; transform: translateX(14px); } }
-@keyframes join-in-back { from { opacity: 0; transform: translateX(-14px); } }
 /* Back (or Home, for someone who landed here): beside the panel on a wide screen, above it on a narrow one */
 .join-back { position: absolute; top: 0; right: calc(100% + 28px); display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px 7px 12px; font-size: 14px; text-decoration: none; white-space: nowrap; }
 .join-back-arrow { display: flex; color: var(--ink-2); transition: transform 0.12s steps(2, end); }
 .join-back:hover .join-back-arrow { color: var(--ink); transform: translateX(-2px); }
 .join-back:focus-visible { outline: 2px solid var(--series-1); outline-offset: 3px; }
-/* the server being joined, on the password step: set into the panel, its name as typed and the address it makes */
-.join-server { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 7px 6px 7px 10px; background: var(--surface-2); --pc: var(--surface-2); box-shadow: var(--pixel); }
-.join-server .logo { flex: none; width: 20px; height: 20px; }
-.join-server-text { display: grid; flex: 1; min-width: 0; }
-.join-server-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.join-server-text strong { font-size: 14.5px; font-weight: 700; color: var(--ink); }
-.join-server-text span { font-size: 12.5px; color: var(--muted); }
-.join-change { flex: none; }
-/* the server's name, for password managers only */
-.join-user { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; overflow: hidden; clip-path: inset(50%); pointer-events: none; }
+/* the note over the password: when to leave it empty */
+.join-pass-note { margin: -2px 0 2px; }
 @media (max-width: 760px) {
   .join-back { position: static; margin: 0 0 16px; }
   .join-main { padding: 28px 16px 56px; }
@@ -3751,7 +3739,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 @media (max-width: 600px) {
   .site-card.join-card { padding: 18px 16px 20px; }
 }
-@media (prefers-reduced-motion: reduce) { .join-step { animation: none; } .join-back-arrow { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .join-back-arrow { transition: none; } }
 
 /* /new: the address with its free-or-taken line, and the private-or-public choice */
 .wiz-url { display: flex; align-items: stretch; background: var(--surface-2); border: 1px solid var(--edge); }

@@ -11,6 +11,7 @@
 // Nothing here names a person or a server: the census holds counts, versions, and its members' emails as tags
 // (session.js emailTag), which aggregate() matches against the accounts' own tags and then forgets.
 import { emailTag } from './session.js';
+import { setPublicFlag } from './directory.js';
 import { tenantStub } from './tenantenv.js';
 import { discord, discordReady } from './discord/api.js';
 import { periodsOf, setCount, siteDay } from './sitecounts.js';
@@ -80,6 +81,8 @@ export async function refreshCensus(env, { before = now() - STALE_SECONDS, max =
         writes.push(db.prepare(
           'INSERT INTO server_census (server_id, data, taken_at) VALUES (?, ?, ?) ON CONFLICT (server_id) DO UPDATE SET data = excluded.data, taken_at = excluded.taken_at'
         ).bind(a.id, JSON.stringify(a.data), now()));
+        // the directory's copy of whether it's public (for /join), kept in step with the server's own setting
+        if (typeof a.data?.public === 'boolean') writes.push(setPublicFlag(env, a.id, a.data.public));
       }
     }
   }

@@ -140,9 +140,14 @@ describe('private or public', () => {
     expect((await res.json()).server.public).toBe(true);
     expect((await anonymousPage('open-fields')).status).toBe(200);
     expect((await call('/open-fields/api/status')).status).toBe(200);
-    // there's no password to join with, so no guess works
-    expect((await join('open-fields', '')).status).toBe(401);
-    expect((await join('open-fields', 'anything at all')).status).toBe(401);
+    // /join with no password just says where it is (no cookie needed); there's no password, so no guess works
+    const open = await join('open-fields', '');
+    expect(open.status).toBe(200);
+    expect((await open.json()).url).toBe('/open-fields');
+    expect(open.headers.getSetCookie().length).toBe(0);
+    const guess = await join('open-fields', 'anything at all');
+    expect(guess.status).toBe(401);
+    expect((await guess.json()).error).toMatch(/is public: leave the password empty/);
     const state = await (await call('/api/site/servers/open-fields', { cookie })).json();
     expect(state.has_password).toBe(false);
     expect(state.info.public).toBe(true);

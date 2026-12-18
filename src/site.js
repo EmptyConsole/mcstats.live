@@ -1,7 +1,8 @@
 // The site's own API, under /api/site/: joining a server, and making and setting up servers (/new).
 //
 //   POST /api/site/join               { server, password }  the viewer cookie for that server's pages (server: its
-//                                     address or its name)
+//                                     address or its name). No password: the public server of that name, or one
+//                                     the signed-in account may see already; { url } to go to.
 //   GET  /api/site/me                 { email, servers: [{ slug, name, step }], max }
 //   GET  /api/site/mod                what to install, from mod/ (src/modinfo.gen.js)
 //   GET  /api/site/slug?name=…        { slug, ok, error? }  whether that address is free (signed in only)
@@ -29,7 +30,7 @@ import {
   serverPath, sessionReady, sha256Hex, signToken, VIEW_DAYS,
 } from './session.js';
 import { accountOf } from './account.js';
-import { deleteServerRows, forgetSlug, newServerId, serverBySlug, serversForJoin, serversOwnedBy, slugify, slugProblem } from './directory.js';
+import { deleteServerRows, forgetSlug, newServerId, publicNameTaken, serverBySlug, serversForJoin, serversOwnedBy, setPublicFlag, slugify, slugProblem } from './directory.js';
 import { tenantStub } from './tenantenv.js';
 import { ipKey, limit, tooMany } from './limiter.js';
 import { sendEmail } from './email.js';
@@ -38,6 +39,7 @@ import { handleMine, noteServer, saveServer } from './myservers.js';
 import { cleanTz, json } from './util.js';
 
 export const JOIN_FAILED = 'That server name and password don’t match.';
+export const NO_PUBLIC = 'No public server is called that. For a private server, type its password too.';
 const STEPS = 6; // the /new wizard's steps (public/site.js STEPS); reaching the last one means setup is done
 
 const withCookies = (body, cookies, status = 200) => {
@@ -102,20 +104,34 @@ export async function handleSite(request, env, url) {
     // The same limits whether or not the server exists, so trying names tells nobody which ones do.
     const lim = await limit(env, [[`join:${slug}:${ip}`, 10, 600], [`join:${slug}`, 100, 600], [`join-ip:${ip}`, 30, 600]]);
     if (!lim.ok) return tooMany(lim.retry);
-    // What they typed is the server's address or its name (serversForJoin): the password decides which server,
-    // if several have that name. checkPassword works through a made-up hash when nothing matched, so a name
-    // that isn't anyone's takes as long as a wrong password.
-    // A public server made without a password has none to join with.
+    // What they typed is the server's address or its name (serversForJoin).
     const rows = await serversForJoin(env, typeof r.b.server === 'string' ? r.b.server : '');
+    const account = await accountOf(request, env);
+    // No password: the public server with that name or address (there's only ever one: publicNameTaken), or a private
+    // one the signed-in account is a member of, which comes first. The server's own object says (Tenant.card), so a
+    // private server this account can't see answers the same as no server at all. (Someone who joined with the
+    // password before goes straight in at the server's address: that cookie is only sent there.)
+    if (!password) {
+      const seen = await Promise.all(rows.map(async (c) => ({ c, card: await tenantStub(env, c.id).card({ email: account?.email ?? null }).catch(() => null) })));
+      const pick = seen.find((x) => x.card?.access && !x.card.public) || seen.find((x) => x.card?.access);
+      if (pick) return json({ ok: true, url: serverPath(pick.c.slug) });
+      return json({ error: NO_PUBLIC, field: 'password' }, 401);
+    }
+    // A password: the private server it's the password of. Private servers' names needn't be unique, so it decides
+    // which, if several have that name. checkPassword works through a made-up hash when nothing matched, so a name
+    // that isn't anyone's takes as long as a wrong password. A public server made without a password has none.
     let row = null;
     for (const c of rows.length ? rows : [null]) {
       if ((await checkPassword(password, c)) && c?.has_password !== 0) { row = c; break; }
     }
-    if (!row) return json({ error: JOIN_FAILED }, 401);
+    if (!row) {
+      // a public server by that name: no password needed (it's public, so saying so gives nothing away)
+      const pub = rows.find((c) => c.public);
+      return json({ error: pub ? `${pub.name} is public: leave the password empty to see it.` : JOIN_FAILED, field: 'password' }, 401);
+    }
     const until = Math.floor(Date.now() / 1000) + VIEW_DAYS * DAY;
     const token = await signToken(env, { k: 'view', s: row.id, p: passwordStamp(row), x: until });
     // joined while signed in: it goes on the account's list of servers (unless they took it off before)
-    const account = await accountOf(request, env);
     if (account) await noteServer(env, account.id, row.id, { auto: true, view: { stamp: passwordStamp(row), until } });
     return withCookies({ ok: true, url: serverPath(row.slug) }, [cookie('mcs_view', token, { path: serverPath(row.slug), maxAge: VIEW_DAYS * DAY })]);
   }
@@ -175,6 +191,8 @@ export async function handleSite(request, env, url) {
     }
     const owned = await serversOwnedBy(env, email);
     if (owned.length >= max && !isSuper(env, { email })) return json({ error: `You can have up to ${max} servers.` }, 403);
+    const nameTaken = visibility === 'public' ? await publicNameTaken(env, name) : null;
+    if (nameTaken) return json({ error: nameTaken, field: 'name' }, 409);
     const id = newServerId();
     const now = Math.floor(Date.now() / 1000);
     // no password: the hash of a random one nobody is told, so joining with a password can't succeed
@@ -182,8 +200,8 @@ export async function handleSite(request, env, url) {
     try {
       await env.DIRECTORY.batch([
         // a new public server is in search engines from the start (Admin → Server can take it out)
-        env.DIRECTORY.prepare('INSERT INTO servers (id, slug, name, join_salt, join_hash, join_iter, has_password, owner_email, created_at, indexable) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-          .bind(id, slug, name, h.join_salt, h.join_hash, h.join_iter, password ? 1 : 0, email, now, visibility === 'public' ? 1 : 0),
+        env.DIRECTORY.prepare('INSERT INTO servers (id, slug, name, join_salt, join_hash, join_iter, has_password, owner_email, created_at, indexable, public) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+          .bind(id, slug, name, h.join_salt, h.join_hash, h.join_iter, password ? 1 : 0, email, now, visibility === 'public' ? 1 : 0, visibility === 'public' ? 1 : 0),
         env.DIRECTORY.prepare('INSERT INTO wizard (server_id, step, updated_at) VALUES (?, 3, ?)').bind(id, now),
       ]);
     } catch (err) {
@@ -272,6 +290,12 @@ export async function handleSite(request, env, url) {
     if ('PUBLIC' in patch && !['1', 'true', true].includes(patch.PUBLIC) && row.has_password === 0 && !password) {
       return json({ error: 'Set a join password to make it private, so players can still get in.', field: 'password' }, 400);
     }
+    // a public server's name is its own: with no password, /join finds it by the name alone
+    const pubAfter = 'PUBLIC' in patch ? ['1', 'true', true].includes(patch.PUBLIC) : !!row.public;
+    if (pubAfter && (patch.NAME != null || !row.public)) {
+      const taken = await publicNameTaken(env, patch.NAME != null ? String(patch.NAME) : row.name, row.id);
+      if (taken) return json({ error: taken, field: patch.NAME != null ? 'name' : 'public' }, 409);
+    }
     // search engines are only set from Admin → Server (src/serveradmin.js), and a server made private stops being indexable
     delete patch.INDEXABLE;
     const toPrivate = 'PUBLIC' in patch && !['1', 'true', true].includes(patch.PUBLIC);
@@ -280,6 +304,7 @@ export async function handleSite(request, env, url) {
     if (out.error) return json({ error: out.error }, 400);
     const sets = [];
     if (toPrivate) sets.push(env.DIRECTORY.prepare('UPDATE servers SET indexable = 0 WHERE id = ?').bind(row.id));
+    if ('PUBLIC' in patch) sets.push(setPublicFlag(env, row.id, pubAfter));
     if (patch.NAME) sets.push(env.DIRECTORY.prepare('UPDATE servers SET name = ? WHERE id = ?').bind(String(patch.NAME).trim(), row.id));
     if (password) {
       // a new password ends every viewer session made with the old one (their cookies carry its stamp)

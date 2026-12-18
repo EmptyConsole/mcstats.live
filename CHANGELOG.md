@@ -43,8 +43,10 @@ Nothing yet.
   and turn the shared key off once every server has one. It warns when two servers are sending under the same name.
 - Seasons can apply to every server (the usual) or to one only: Admin → Server → Seasons, "Applies to".
 - On Discord, chat and events from a network say which server they came from.
-- **Joining a private server by its name.** On /join, a private server can be found by its name as well as its
-  address, and the password step no longer shows the server's address to someone who hasn't got in yet.
+- **Joining a server is one form: its name and, if it's private, its password.** A name with no password opens the
+  public server of that name (or a private one you're a member of); with a password, the private server it belongs
+  to. Addresses still work, and the form never shows a server's address. No two public servers can have the same
+  name any more; private ones can.
 - **Setting up a server has a Network step.** Right after connecting the mod, owners with more than one Minecraft
   server can put them all on the page: it explains how in three lines, then makes each server its own file to paste,
   with its name already in it. Anyone with one server skips it with one button.
