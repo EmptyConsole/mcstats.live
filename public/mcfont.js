@@ -188,3 +188,41 @@ export function tooltipPicture(lines) {
   pictures.set(lines, out);
   return out;
 }
+
+/* ---------- plain text ---------- */
+
+// lines: [[{ t, c?: '#rrggbb', i?, b?, u?, s? }]] -> { url, width, height } in the game's own pixels (show it at
+// `GUI` CSS pixels to each, or smaller), or null before the font is in. Text as the game draws it outside a tooltip:
+// each line 9 pixels below the one before, every letter with its shadow, underline and strikethrough drawn across
+// the piece. The landing page's server status lookup draws a server's list entry with it (public/home.js).
+export function textPicture(lines, { gap = 9 } = {}) {
+  if (!glyphs || !Array.isArray(lines) || !lines.length) return null;
+  const w = Math.max(1, ...lines.map(lineWidth)) + 1;
+  const h = (lines.length - 1) * gap + 9;
+  const s = GUI * Math.max(1, Math.round(window.devicePixelRatio || 1));
+  const c = document.createElement('canvas');
+  c.width = w * s;
+  c.height = h * s;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const rule = (p, x0, x1, y, rgb) => {
+    ctx.fillStyle = `rgb(${(rgb >> 16) & 255},${(rgb >> 8) & 255},${rgb & 255})`;
+    ctx.fillRect((x0 - 1) * s, y * s, (x1 - x0 + 1) * s, s);
+  };
+  lines.forEach((line, k) => {
+    const ly = k * gap;
+    // shadows first, so no letter's shadow falls over the letter before it
+    for (const shadow of [true, false]) {
+      let pen = 0;
+      for (const p of line) {
+        const off = shadow ? 1 : 0;
+        const rgb = shadow ? (hex(p.c) & 0xfcfcfc) >> 2 : hex(p.c);
+        const end = drawPiece(ctx, p, pen + off, ly + off, rgb, s);
+        if (p.u) rule(p, pen + off, end - 1 + off, ly + 8 + off, rgb);
+        if (p.s) rule(p, pen + off, end - 1 + off, ly + 3.5 + off, rgb);
+        pen = end - off;
+      }
+    }
+  });
+  return { url: c.toDataURL(), width: w, height: h };
+}

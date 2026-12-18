@@ -774,6 +774,25 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   it comes back if it sends again) and add (to make its key before it's set up) for admins; keys and "only own keys"
   for owners.
 
+## Server status lookup
+
+The front page has a lookup anyone can use, like mcstatus.io's: type a Java or Bedrock server's address and see whether
+it's up, its message of the day, players, version, software, mods and plugins. `GET /api/site/status?address=…&edition=java|bedrock`
+(`src/status.js`) asks api.mcstatus.io, as each server's minute check does (`src/poll.js`), keeps only what the page shows,
+caches it a minute per address and allows 30 lookups a minute per visitor. The page (`public/home.js` "server status")
+draws the answer as the game's multiplayer list entry: the icon, the address, the message of the day in the game's font
+and § colors (`textPicture` in `public/mcfont.js`; the landing page may load `/api/mc/font.json` and `textures/font/*`
+for it, `serveHomeAsset` in `src/mcassets.js`), the player count and the signal bars, on the darkened dirt of the game's
+menus. `/?server=<address>[&edition=bedrock]#status` opens the page with that server looked up.
+
+It also says whether the server has a public page here. The directory keeps a copy of each server's game address
+(`MC_SERVER`, lowercased, without the default port: `cleanAddress`) and whether it's public, in `servers.address` and
+`servers.public` (directory migration 0013). The server's object writes them whenever either setting changes, when it's
+made, and once the first time it starts after they were added (`syncDirectory` in `src/tenant.js`, which then sets
+`DIR_SYNC`). A public, open server with that address is named outright; with none, public servers whose page address
+or name holds the address's own name ("wysterncraft" in play.wysterncraft.xyz, `nameOf`) are offered as maybes. A
+private or closed server is never named. test/status.test.js covers both, and the refusals.
+
 ## Whispers
 
 Players typing in the Chat log can whisper with `/w <player> <message>` (or `/msg`, `/tell`, as in game); the box turns to

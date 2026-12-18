@@ -3197,7 +3197,7 @@ button.wiz-step-btn:hover { background: var(--surface-2); }
 /* --top-h is the top bar's height (public/home.js measures it): what sticks or is scrolled to stops under the bar, not behind it */
 html:has(body.home) { scroll-behavior: smooth; scroll-padding-top: calc(var(--top-h, 63px) + 20px); }
 /* --gap is the space above each example; a link to one lands with it just under the bar (where its heading sticks). */
-.home-shot, .home-feature, .home-more, .home-live { scroll-margin-top: calc(2px - var(--gap)); padding-top: var(--gap); }
+.home-shot, .home-status, .home-feature, .home-more, .home-live { scroll-margin-top: calc(2px - var(--gap)); padding-top: var(--gap); }
 @media (prefers-reduced-motion: reduce) { html:has(body.home) { scroll-behavior: auto; } }
 
 .home-hero { position: relative; isolation: isolate; padding: 104px 0 56px; text-align: center; touch-action: pan-y; }
@@ -4299,3 +4299,97 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .wiz-net-file .site-row { margin-top: 8px; }
 .wiz-net-file .site-hint { margin: 8px 0 0; }
 .site-inline .site-ok { align-self: center; }
+
+/* ---------- the landing page's server status lookup (public/home.js "server status") ----------
+   The answer is the game's own multiplayer list entry, on the darkened dirt of the game's menus: always dark, light
+   theme or not, since the game's text colors are made to be read on dark. Its parts are sized in the game's pixels,
+   --gp: two CSS pixels each (the game's GUI scale 2), fewer when the screen is too narrow for the entry's 305. Under it
+   the plain dashboard pieces: whether it's on mcstats, the tiles and the cards. */
+.home-status { --gap: 90px; }
+.st-head { max-width: 640px; margin: 0 0 18px; }
+.st-head h2 { font: 400 40px/1 var(--px-40); margin: 0 0 10px; text-wrap: balance; text-shadow: 3px 3px 0 var(--title-shadow); }
+.st-head p { margin: 0; font-size: 15.5px; line-height: 1.5; color: var(--ink-2); }
+.st-form { display: flex; align-items: center; gap: 10px; max-width: 640px; }
+.st-form .seg { flex: none; }
+.st-form .seg button { height: 32px; padding: 0 12px; font-size: 13.5px; }
+.st-form .st-address { flex: 1 1 0; min-width: 0; height: 36px; font: 600 15px/1 var(--font); }
+.st-form .st-go { flex: none; height: 36px; padding: 0 18px; font-size: 14px; }
+.st-try { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.st-try-btn { border: 0; padding: 2px 0; background: none; font: inherit; color: var(--ink-2); cursor: pointer; text-decoration: underline; text-decoration-color: var(--axis); text-underline-offset: 3px; }
+.st-try-btn:hover { color: var(--ink); text-decoration-color: currentColor; }
+.st-try-btn:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+.st-out { margin-top: 18px; }
+.st-out:empty { display: none; }
+.st-error { margin: 0; padding: 10px 14px; background: var(--surface); box-shadow: var(--frame); color: var(--critical); font-weight: 550; font-size: 14px; max-width: 640px; }
+
+.st-screen {
+  position: relative; isolation: isolate; container-type: inline-size; display: flex; justify-content: center; padding: 26px 12px;
+  background: #3b2a1d url("/api/mc/textures/block/dirt.png") 0 0 / 32px 32px; image-rendering: pixelated; box-shadow: var(--frame);
+}
+.st-screen::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(0, 0, 0, 0.74); }
+.st-entry {
+  --gp: min(2px, calc((100cqi - 4px) / 307));
+  display: grid; grid-template-columns: calc(var(--gp) * 32) minmax(0, 1fr); column-gap: calc(var(--gp) * 3); align-items: start;
+  width: calc(var(--gp) * 305); padding: calc(var(--gp) * 2); background: #000;
+  box-shadow: 0 0 0 var(--gp) #808080; font: 400 calc(var(--gp) * 9.5)/1 var(--px-20); color: #fff;
+}
+.st-icon { width: calc(var(--gp) * 32); height: calc(var(--gp) * 32); image-rendering: pixelated; }
+/* a server with no icon: the game's own stand-in is a grey square with a question mark */
+.st-icon-none { display: block; background: #2b2b2b; box-shadow: inset 0 0 0 var(--gp) #555; position: relative; }
+.st-icon-none::after { content: "?"; position: absolute; inset: 0; display: grid; place-items: center; font: 400 calc(var(--gp) * 20)/1 var(--px-20); color: #8b8b8b; }
+.st-text { display: flex; flex-direction: column; gap: calc(var(--gp) * 2); min-width: 0; padding-top: var(--gp); overflow: hidden; }
+.st-line { display: flex; align-items: flex-start; justify-content: space-between; gap: calc(var(--gp) * 5); min-width: 0; }
+.st-right { display: flex; align-items: flex-start; gap: calc(var(--gp) * 5); flex: none; margin-right: calc(var(--gp) * 3); }
+.st-pic { display: block; max-width: none; height: auto; image-rendering: pixelated; }
+.st-name { min-width: 0; }
+img.st-name { object-fit: cover; object-position: left; max-width: 100%; height: calc(var(--gp) * 9); }
+.st-pic-text { white-space: pre; overflow: hidden; }
+.st-pic-line { display: block; height: calc(var(--gp) * 9); text-shadow: var(--gp) var(--gp) 0 rgba(0, 0, 0, 0.75); }
+.st-bars { width: calc(var(--gp) * 10); height: calc(var(--gp) * 8); flex: none; }
+.st-bars-up .st-bar { fill: #3fff3f; }
+.st-bars-wait .st-bar { fill: #3fff3f; animation: st-ping 1s steps(1, end) infinite; animation-delay: calc(var(--k) * -0.2s); }
+@keyframes st-ping { 0% { opacity: 1; } 20%, 100% { opacity: 0.18; } }
+@media (prefers-reduced-motion: reduce) { .st-bars-wait .st-bar { animation: none; opacity: 0.5; } }
+
+.st-mcstats { display: flex; align-items: center; gap: 12px; margin: 14px 0; }
+.st-mcstats p { flex: 1 1 auto; margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--ink-2); min-width: 0; }
+.st-mcstats strong { color: var(--ink); }
+.st-mcstats a:not(.btn) { color: var(--series-1); font-weight: 600; }
+.st-mcstats .btn { flex: none; text-decoration: none; }
+.st-logo { flex: none; }
+.st-mcstats-yes { box-shadow: var(--frame), inset 3px 0 0 var(--series-1); }
+.st-tiles { grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); }
+.st-version { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+.st-state { display: flex; align-items: center; gap: 10px; }
+.st-state .dot { width: 10px; height: 10px; flex: none; }
+.st-state-up .dot { background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 25%, transparent); }
+.st-state-down .dot { background: var(--critical); }
+.st-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; align-items: start; }
+.st-cards > .card { margin: 0; }
+.st-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: 14px; }
+.st-facts dt { color: var(--ink-2); font-weight: 500; padding-top: 6px; }
+.st-facts dd { margin: 0; min-width: 0; padding-top: 6px; overflow-wrap: anywhere; }
+.st-facts dd:has(.st-copy) { padding-top: 2px; }
+.st-copy { padding: 4px 10px; }
+.st-motd-text { white-space: pre-line; }
+.st-blocked { color: var(--critical); font-weight: 550; }
+.st-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.st-list li { padding: 3px 9px; background: var(--raise); --pc: var(--raise); box-shadow: var(--pixel), var(--drop-sm); font-weight: 550; overflow-wrap: anywhere; }
+.st-list li:has(.st-more) { padding: 0; background: none; box-shadow: none; }
+.st-ver { color: var(--muted); font-weight: 400; }
+.st-more { border: 0; padding: 3px 4px; background: none; font: inherit; font-weight: 600; color: var(--series-1); cursor: pointer; }
+.st-more:focus-visible { outline: 2px solid var(--series-1); outline-offset: 1px; }
+.st-none { margin: 0; font-size: 14px; color: var(--muted); }
+@media (max-width: 1000px) { .home-status { --gap: 68px; } }
+@media (max-width: 700px) {
+  .st-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .st-mcstats { flex-wrap: wrap; align-items: flex-start; }
+  .st-mcstats p { flex-basis: calc(100% - 36px); }
+}
+@media (max-width: 600px) {
+  .st-head h2 { font-size: 34px; }
+  .st-form { flex-wrap: wrap; }
+  .st-form .st-address { flex-basis: 100%; order: -1; }
+  .st-form .st-go { flex: 1 1 auto; }
+  .st-screen { padding: 16px 6px; }
+}

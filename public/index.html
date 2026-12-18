@@ -63,6 +63,7 @@
         <span>mcstats</span>
       </a>
       <nav class="home-nav" aria-label="On this page">
+        <a href="#status">Server status</a>
         <a href="#players">Player pages</a>
         <a href="#chat">Chat log</a>
         <a href="#liveview" data-l10n-skip>Liveview</a>
@@ -136,6 +137,30 @@
         </div>
       </div>
     </div>
+
+    <!-- any Minecraft server's status, looked up live (public/home.js "server status", src/status.js): the answer drawn
+         as the game's own server list entry, then whether it has a public page here, then the details -->
+    <section class="home-status" id="status" aria-labelledby="st-title">
+      <div class="st-head">
+        <h2 id="st-title">Check any server</h2>
+        <p>See whether a Minecraft server is up, who’s on and what it runs. If it has a public page on mcstats, you’ll find that too.</p>
+      </div>
+      <form class="st-form" id="st-form" autocomplete="off" novalidate>
+        <div class="seg st-edition" role="group" aria-label="Edition">
+          <button type="button" data-edition="java" aria-pressed="true" data-l10n-skip>Java</button>
+          <button type="button" data-edition="bedrock" aria-pressed="false" data-l10n-skip>Bedrock</button>
+        </div>
+        <input type="text" id="st-address" class="st-address" inputmode="url" spellcheck="false" autocapitalize="off" enterkeyhint="go" maxlength="260" aria-label="Server address">
+        <button type="submit" class="btn btn-primary st-go" id="st-go">Check</button>
+      </form>
+      <div class="st-try" id="st-try">
+        <span>Try</span>
+        <button type="button" class="st-try-btn" data-address="play.wysterncraft.xyz" data-edition="java" data-l10n-skip>play.wysterncraft.xyz</button>
+        <button type="button" class="st-try-btn" data-address="hypixel.net" data-edition="java" data-l10n-skip>hypixel.net</button>
+        <button type="button" class="st-try-btn" data-address="geo.hivebedrock.network" data-edition="bedrock" data-l10n-skip>geo.hivebedrock.network</button>
+      </div>
+      <div class="st-out" id="st-out" aria-live="polite"></div>
+    </section>
 
     <!-- a player's page -->
     <section class="home-feature" id="players">

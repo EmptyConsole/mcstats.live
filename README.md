@@ -93,6 +93,12 @@ summary, and share chat both ways, with players talking into the game through `/
   classes for servers with those plugins.
 - **Updates**: the dashboard tells you when a new mod version is out. If you let it, the mod updates itself.
 
+### Check any server
+
+- **Server status for anyone**: type a Java or Bedrock server's address on the front page to see whether it's up,
+  its message of the day as the game shows it, who's on, its version, and its mods and plugins. If it has a public
+  page on mcstats, you'll find that too.
+
 ## Privacy
 
 Your server's data is kept apart from every other server's. A private server's pages open only with its password or

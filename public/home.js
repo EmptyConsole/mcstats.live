@@ -1828,18 +1828,251 @@
       });
     };
     const CHECK = 'M0 3h2v2H0zM2 5h2v2H2zM4 3h2v2H4zM6 1h2v2H6zM8 0h1v1H8z';
-    for (const chip of document.querySelectorAll('[data-copy]')) {
-      let timer = 0;
-      chip.addEventListener('click', async () => {
-        const ok = await copyText(chip.dataset.copy);
-        chip.querySelector('.copied')?.remove();
-        clearTimeout(timer);
-        const tip = h('span', { class: `copied${ok ? '' : ' copied-not'}`, role: 'status' },
-          ok ? sv('svg', { width: 9, height: 7, viewBox: '0 0 9 7', 'shape-rendering': 'crispEdges', 'aria-hidden': 'true' }, sv('path', { d: CHECK, fill: 'currentColor' })) : null,
-          ok ? L('Copied') : L('Select it to copy'));
-        chip.append(tip);
-        timer = setTimeout(() => { tip.classList.add('out'); setTimeout(() => tip.remove(), 200); }, 1300);
-      });
+    // listened for on the whole page, so what the server status lookup adds later copies too
+    const timers = new WeakMap();
+    document.addEventListener('click', async (e) => {
+      const chip = e.target.closest?.('[data-copy]');
+      if (!chip) return;
+      const ok = await copyText(chip.dataset.copy);
+      chip.querySelector('.copied')?.remove();
+      clearTimeout(timers.get(chip));
+      const tip = h('span', { class: `copied${ok ? '' : ' copied-not'}`, role: 'status' },
+        ok ? sv('svg', { width: 9, height: 7, viewBox: '0 0 9 7', 'shape-rendering': 'crispEdges', 'aria-hidden': 'true' }, sv('path', { d: CHECK, fill: 'currentColor' })) : null,
+        ok ? L('Copied') : L('Select it to copy'));
+      chip.append(tip);
+      timers.set(chip, setTimeout(() => { tip.classList.add('out'); setTimeout(() => tip.remove(), 200); }, 1300));
+    });
+  }
+
+  /* ---------------- server status ----------------
+     Any Minecraft server, looked up live (GET /api/site/status, src/status.js, which asks api.mcstatus.io). The
+     answer is drawn the way the game's multiplayer list draws a server: its 64×64 icon, the address in white, the
+     message of the day in the game's own font and colors (public/mcfont.js), the player count in grey and the signal
+     bars, on the darkened dirt of the game's menus. Under it, whether the server has a public page on mcstats, then
+     the details in the dashboard's own tiles and cards. /?server=<address>[&edition=bedrock]#status opens the page with
+     that server looked up, and each lookup puts its own address there, so it can be shared. */
+  {
+    const form = $('st-form'), input = $('st-address'), out = $('st-out'), go = $('st-go');
+    input.placeholder = 'play.example.net'; // an address, the same in every language
+    let edition = 'java';
+    const setEdition = (e) => {
+      edition = e === 'bedrock' ? 'bedrock' : 'java';
+      for (const b of form.querySelectorAll('[data-edition]')) b.setAttribute('aria-pressed', String(b.dataset.edition === edition));
+    };
+    for (const b of form.querySelectorAll('[data-edition]')) b.addEventListener('click', () => setEdition(b.dataset.edition));
+
+    // The game's font, fetched the first time it's needed. Until it's in (or if it can't be had) the same text is
+    // shown in the site's pixel face, in the same colors.
+    let fontLoad = null;
+    const font = () => (fontLoad ??= import('/mcfont.js').then((m) => m.loadFont().then(() => m)).catch(() => null));
+    input.addEventListener('focus', font, { once: true });
+
+    // The game's sixteen colors (ChatFormatting), by their § code.
+    const COLORS = {
+      0: '#000000', 1: '#0000aa', 2: '#00aa00', 3: '#00aaaa', 4: '#aa0000', 5: '#aa00aa', 6: '#ffaa00', 7: '#aaaaaa',
+      8: '#555555', 9: '#5555ff', a: '#55ff55', b: '#55ffff', c: '#ff5555', d: '#ff55ff', e: '#ffff55', f: '#ffffff',
+    };
+    // Text with § codes, as lines of pieces { t, c, b, i, u, s } (mcfont.js textPicture). As in the game a color
+    // ends the styles before it and §r goes back to the text's own color; §x then six §-digits is a hex color (as
+    // BungeeCord and Paper write them). Scrambled text (§k) is shown as it is.
+    function formatted(raw, base) {
+      const lines = [[]];
+      const text = String(raw ?? '').replace(/\r/g, '');
+      let st = { c: base }, buf = '';
+      const flush = () => { if (buf) lines.at(-1).push({ t: buf, ...st }); buf = ''; };
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (ch === '\n') { flush(); lines.push([]); continue; }
+        if (ch !== '§' || i + 1 >= text.length) { buf += ch; continue; }
+        flush();
+        const code = text[i + 1].toLowerCase();
+        const hex = code === 'x' && /^(?:§[0-9a-f]){6}/i.exec(text.slice(i + 2));
+        if (hex) { st = { c: `#${hex[0].replace(/§/g, '').toLowerCase()}` }; i += 13; continue; }
+        i++;
+        if (COLORS[code]) st = { c: COLORS[code] };
+        else if (code === 'r') st = { c: base };
+        else if (code === 'l') st = { ...st, b: true };
+        else if (code === 'o') st = { ...st, i: true };
+        else if (code === 'n') st = { ...st, u: true };
+        else if (code === 'm') st = { ...st, s: true };
+      }
+      flush();
+      return lines;
+    }
+    // Lines drawn in the game's font, sized in the entry's game pixels (--gp, public/style.css); or as text.
+    const picture = (mc, lines, cls) => {
+      const pic = mc?.textPicture(lines);
+      if (pic) return h('img', { class: `st-pic ${cls}`, src: pic.url, alt: '', style: `width: calc(var(--gp) * ${pic.width})` });
+      return h('span', { class: `st-pic st-pic-text ${cls}` }, ...lines.map((line) => h('span', { class: 'st-pic-line' },
+        ...line.map((p) => h('span', { style: `color: ${p.c}${p.b ? '; font-weight: 700' : ''}${p.i ? '; font-style: italic' : ''}${p.u || p.s ? `; text-decoration: ${p.u ? 'underline' : ''} ${p.s ? 'line-through' : ''}` : ''}`, text: p.t })))));
+    };
+    // The signal bars: five, lit green when it answered, a red cross when it didn't, and stepping through while it's
+    // being asked (as the game's "Pinging…" does).
+    const bars = (state) => sv('svg', { class: `st-bars st-bars-${state}`, viewBox: '0 0 10 8', 'shape-rendering': 'crispEdges', 'aria-hidden': 'true' },
+      ...(state === 'off'
+        ? [sv('path', { d: 'M1 1h2v1h1v1h2V2h1V1h2v2H8v1H7v1h1v1h1v2H7V7H6V6H4v1H3v1H1V6h1V5h1V4H2V3H1z', fill: '#000', transform: 'translate(0.5 0.5)', opacity: '0.5' }),
+          sv('path', { d: 'M1 1h2v1h1v1h2V2h1V1h2v2H8v1H7v1h1v1h1v2H7V7H6V6H4v1H3v1H1V6h1V5h1V4H2V3H1z', fill: '#d83c3c' })]
+        : [2, 3, 4, 6, 8].map((ht, k) => sv('rect', { class: 'st-bar', x: k * 2, y: 8 - ht, width: 1, height: ht, style: `--k: ${k}` }))));
+
+    // A line with a value in it that's a part of the page (a name in bold, a link): the translation split at {name}.
+    const said = (template, node) => {
+      const [a, b = ''] = template.split('{name}');
+      return [a, node, b];
+    };
+
+    // the entry in the game's list: icon, name, message of the day (or why there isn't one), players and bars
+    function entry(mc, name, { icon, motd, players, state }) {
+      const right = h('span', { class: 'st-right' }, players ? picture(mc, players, 'st-players') : null, bars(state));
+      return h('div', { class: `st-entry st-entry-${state}` },
+        icon ? h('img', { class: 'st-icon', src: icon, alt: '' }) : h('span', { class: 'st-icon st-icon-none', 'aria-hidden': 'true' }),
+        h('span', { class: 'st-text' },
+          h('span', { class: 'st-line' }, picture(mc, [[{ t: name, c: '#ffffff' }]], 'st-name'), right),
+          picture(mc, motd.slice(0, 2), 'st-motd')));
+    }
+    const screen = (...kids) => h('div', { class: 'st-screen' }, ...kids);
+
+    // whether it has a public page here: one line between the game's view of it and the details
+    function onMcstats(found) {
+      const logo = h('span', { class: 'logo st-logo', 'aria-hidden': 'true' });
+      if (found.exact.length) {
+        const s = found.exact[0];
+        return h('div', { class: 'card st-mcstats st-mcstats-yes' }, logo,
+          h('p', {}, ...said(L('{name} has a public page on mcstats.'), h('strong', { 'data-l10n-skip': true, text: s.name }))),
+          h('a', { class: 'btn btn-primary', href: `/${s.slug}#/` }, L('View their stats')));
+      }
+      if (found.maybe.length) {
+        const links = found.maybe.map((s) => h('a', { href: `/${s.slug}#/`, 'data-l10n-skip': true, text: s.name }));
+        return h('div', { class: 'card st-mcstats' }, logo,
+          h('p', {}, L('No mcstats page lists this address, but it might be one of these:'), ' ',
+            ...links.flatMap((a, k) => (k ? [', ', a] : [a]))));
+      }
+      return h('div', { class: 'card st-mcstats' }, logo,
+        h('p', {}, L('It isn’t on mcstats yet. If it’s your server, link it to keep track of its players, chat and fights.')),
+        h('a', { class: 'btn', href: '/new' }, L('Link a new server')));
+    }
+
+    const row = (label, ...value) => [h('dt', { text: label }), h('dd', {}, ...value)];
+    const copyChip = (text) => h('button', { type: 'button', class: 'home-partner-chip st-copy', 'data-copy': text, title: L('Copy') }, h('code', { 'data-l10n-skip': true, text }));
+    // a long list (mods, plugins, players): the first few, and the rest a click away
+    function shortList(items, first, make) {
+      const box = h('ul', { class: 'st-list' }, ...items.slice(0, first).map(make));
+      if (items.length <= first) return box;
+      const more = h('li', {}, h('button', { type: 'button', class: 'st-more', text: L('+{n} more', { n: num(items.length - first) }),
+        onclick: () => { more.replaceWith(...items.slice(first).map(make)); } }));
+      box.append(more);
+      return box;
+    }
+
+    function details(d, address) {
+      const java = d.edition === 'java';
+      const tiles = h('div', { class: 'tiles st-tiles' },
+        h('div', { class: 'tile' }, h('div', { class: 'tile-label', text: L('Status') }),
+          h('div', { class: `tile-value st-state st-state-${d.online ? 'up' : 'down'}` }, h('span', { class: 'dot', 'aria-hidden': 'true' }), d.online ? L('Online') : L('Offline')),
+          h('div', { class: 'tile-sub', text: d.checked_at ? L('Checked at {time}', { time: new Intl.DateTimeFormat(LOCALE, { timeStyle: 'short' }).format(d.checked_at) }) : '' })),
+        d.online ? h('div', { class: 'tile' }, h('div', { class: 'tile-label', text: L('Players online') }),
+          h('div', { class: 'tile-value', text: num(d.players.online) }), h('div', { class: 'tile-sub', text: L('of {n} slots', { n: num(d.players.max) }) })) : null,
+        d.online ? h('div', { class: 'tile' }, h('div', { class: 'tile-label', text: L('Version') }),
+          h('div', { class: 'tile-value tile-value-sm st-version', 'data-l10n-skip': true, title: d.version?.name || '', text: d.version?.name || '–' }),
+          h('div', { class: 'tile-sub', text: d.version?.protocol != null ? L('Protocol {n}', { n: d.version.protocol }) : '' })) : null,
+        h('div', { class: 'tile' }, h('div', { class: 'tile-label', text: L('Edition') }),
+          h('div', { class: 'tile-value tile-value-sm', 'data-l10n-skip': true, text: java ? 'Java' : 'Bedrock' }),
+          h('div', { class: 'tile-sub', 'data-l10n-skip': true, text: (java ? d.software : d.gamemode) || '' })));
+      tiles.style.setProperty('--n', tiles.children.length);
+
+      const facts = h('dl', { class: 'st-facts' },
+        ...row(L('Address'), copyChip(address)),
+        ...(d.ip ? row(L('IP address'), copyChip(d.port && d.port !== (java ? 25565 : 19132) ? `${d.ip}:${d.port}` : d.ip)) : []),
+        ...(d.port ? row(L('Port'), h('span', { 'data-l10n-skip': true, text: String(d.port) })) : []),
+        ...(d.srv?.host ? row(L('SRV record'), h('span', { 'data-l10n-skip': true, text: `${d.srv.host}:${d.srv.port}` })) : []),
+        ...(d.online && d.motd?.clean.trim() ? row(L('Message of the day'), h('span', { class: 'st-motd-text', 'data-l10n-skip': true, text: d.motd.clean.trim() })) : []),
+        ...(d.server_id ? row(L('Server ID'), h('span', { 'data-l10n-skip': true, text: d.server_id })) : []),
+        ...(d.eula_blocked ? row(L('Blocked'), h('span', { class: 'st-blocked', text: L('Mojang has blocked this server for breaking the Minecraft EULA. Players can’t join it.') })) : []));
+      const factsCard = h('section', { class: 'card st-card' }, h('div', { class: 'card-head' }, h('div', { class: 'card-title' }, h('h2', { text: L('Details') }))), facts);
+
+      const cards = [factsCard];
+      if (d.online) {
+        const list = d.players.list || [];
+        const who = list.length
+          ? shortList(list, 24, (p) => h('li', { class: 'st-player', 'data-l10n-skip': true, text: p.name }))
+          : h('p', { class: 'st-none', text: d.players.online ? L('The server doesn’t say who’s on.') : L('Nobody’s on right now.') });
+        cards.push(h('section', { class: 'card st-card' }, h('div', { class: 'card-head' }, h('div', { class: 'card-title' }, h('h2', { text: L('Players online') }),
+          h('span', { class: 'card-sub', text: `${num(d.players.online)} / ${num(d.players.max)}` }))), who));
+      }
+      for (const [title, items] of [[L('Mods'), d.mods], [L('Plugins'), d.plugins]]) {
+        if (!items?.length) continue;
+        cards.push(h('section', { class: 'card st-card' }, h('div', { class: 'card-head' }, h('div', { class: 'card-title' }, h('h2', { text: title }), h('span', { class: 'card-sub', text: num(items.length) }))),
+          shortList(items, 24, (x) => h('li', { 'data-l10n-skip': true }, x.name, x.version ? h('span', { class: 'st-ver', text: ` ${x.version}` }) : null))));
+      }
+      return [tiles, h('div', { class: 'st-cards' }, ...cards)];
+    }
+
+    let asking = 0;
+    async function lookUp(raw) {
+      const address = raw.trim().replace(/^[a-z]+:\/\//i, '').replace(/\/.*$/, '');
+      if (!address) {
+        out.replaceChildren(h('p', { class: 'st-error', role: 'alert', text: L('Type a server’s address, like play.example.net.') }));
+        input.focus();
+        return;
+      }
+      const me = ++asking;
+      const q = `?server=${encodeURIComponent(address)}${edition === 'bedrock' ? '&edition=bedrock' : ''}`;
+      history.replaceState(null, '', `/${q}#status`);
+      go.disabled = true;
+      // straight away: the entry as the game shows it while it's being asked
+      const mc0 = await Promise.race([font(), new Promise((r) => setTimeout(r, 400))]);
+      if (me !== asking) return;
+      out.replaceChildren(screen(entry(mc0, address, { motd: [[{ t: L('Pinging…'), c: '#808080' }]], state: 'wait' })));
+      out.setAttribute('aria-busy', 'true');
+      let res, body;
+      try {
+        res = await fetch(`/api/site/status?address=${encodeURIComponent(address)}&edition=${edition}`, { credentials: 'same-origin' });
+        body = await res.json().catch(() => ({}));
+      } catch {
+        res = null;
+      }
+      const mc = await Promise.race([font(), new Promise((r) => setTimeout(r, 1500))]);
+      if (me !== asking) return;
+      go.disabled = false;
+      out.removeAttribute('aria-busy');
+      if (!res?.ok) {
+        const why = !res ? L('Couldn’t reach mcstats. Check your connection and try again.')
+          : res.status === 400 ? L('That isn’t a server address. It’s a host name or IP, like play.example.net, with :port if it needs one.')
+          : res.status === 429 ? L('That’s a lot of checks. Wait a minute and try again.')
+          : L('The status service didn’t answer. Try again in a minute.');
+        out.replaceChildren(h('p', { class: 'st-error', role: 'alert', text: why }));
+        return;
+      }
+      const d = body.status;
+      const look = d.online
+        ? entry(mc, body.address, {
+          icon: d.icon,
+          motd: formatted(d.motd.raw || d.motd.clean, '#808080'),
+          players: [[{ t: num(d.players.online), c: COLORS[7] }, { t: '/', c: COLORS[8] }, { t: num(d.players.max), c: COLORS[7] }]],
+          state: 'up',
+        })
+        : entry(mc, body.address, { motd: [[{ t: L('Can’t connect to server'), c: COLORS[4] }]], state: 'off' });
+      look.setAttribute('role', 'img');
+      look.setAttribute('aria-label', d.online
+        ? `${body.address}: ${d.motd.clean.replace(/\s+/g, ' ').trim()}. ${L('{n} of {max} players online', { n: num(d.players.online), max: num(d.players.max) })}`
+        : `${body.address}: ${L('Can’t connect to server')}`);
+      out.replaceChildren(screen(look), onMcstats(body.mcstats), ...details(d, body.address));
+    }
+
+    form.addEventListener('submit', (e) => { e.preventDefault(); lookUp(input.value); });
+    for (const b of document.querySelectorAll('.st-try-btn')) {
+      b.addEventListener('click', () => { input.value = b.dataset.address; setEdition(b.dataset.edition); lookUp(input.value); });
+    }
+    // opened with a server in its address
+    const asked = new URLSearchParams(location.search);
+    if (asked.get('server')) {
+      input.value = asked.get('server');
+      setEdition(asked.get('edition'));
+      lookUp(input.value);
+      // the page keeps itself at the top as it opens (above): this goes to the lookup once that's done
+      addEventListener('load', () => requestAnimationFrame(() => {
+        const bar = document.querySelector('.top')?.offsetHeight ?? 0;
+        scrollTo({ top: $('st-title').getBoundingClientRect().top + scrollY - bar - 16, behavior: 'instant' });
+      }), { once: true });
     }
   }
 })();
