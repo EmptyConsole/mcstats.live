@@ -190,12 +190,21 @@ async function history() {
 }
 
 // ---------- 3. the four servers, live ----------
+// A failed upload (the network drops, a request times out) is logged and skipped, as the mod does: the next one
+// 20 seconds later sends the whole online list again, so nothing is lost for long, and the run carries on.
 const send = async (path, body, backend) => {
-  const res = await fetch(`${URL_BASE}${path}`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json', 'User-Agent': 'mcstats-chat/2.18.0 (fake network)', 'X-MCS-Backend': backend },
-    body: JSON.stringify(body),
-  });
+  let res;
+  try {
+    res = await fetch(`${URL_BASE}${path}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json', 'User-Agent': 'mcstats-chat/2.18.0 (fake network)', 'X-MCS-Backend': backend },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (e) {
+    console.log(`  ${path} as ${backend}: not sent (${e.cause?.code ?? e.name}), trying again with the next one`);
+    return;
+  }
   if (!res.ok) console.log(`  ${path} as ${backend}: ${res.status} ${await res.text().catch(() => '')}`);
 };
 // One server's web chat link (/api/ingest/link), as the mod keeps it: it answers each message from the page and
@@ -288,4 +297,6 @@ async function live() {
 
 if (!KEY) await makeServer();
 if (!flag('live-only') && !opt('key')) await history();
+// A long run shouldn't end on one stray error: it's logged, and the servers keep going.
+process.on('unhandledRejection', (e) => console.log(`  (carried on after: ${e?.cause?.code ?? e?.message ?? e})`));
 if (LIVE_MIN > 0) await live();
