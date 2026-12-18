@@ -45,6 +45,9 @@ Nothing yet.
 - On Discord, chat and events from a network say which server they came from.
 - **Joining a private server by its name.** On /join, a private server can be found by its name as well as its
   address, and the password step no longer shows the server's address to someone who hasn't got in yet.
+- **Setting up a server has a Network step.** Right after connecting the mod, owners with more than one Minecraft
+  server can put them all on the page: it explains how in three lines, then makes each server its own file to paste,
+  with its name already in it. Anyone with one server skips it with one button.
 
 ### Mod 2.18.0
 

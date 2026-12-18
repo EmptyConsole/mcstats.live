@@ -4290,3 +4290,24 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .srv-check > input[type="checkbox"] { margin-top: 4px; }
 .srv-check-off { color: var(--muted); cursor: not-allowed; }
 .srv-check-off input { cursor: not-allowed; }
+
+/* /new's Network step (public/site.js stepNetwork): the question whose big button skips it, then each server of the
+   network as a row (its colour, name, whether it's sending, and its file under it while it's shown) */
+.wiz-net-choice .site-row { margin-top: 6px; }
+.wiz-net-choice .site-hint { margin: 12px 0 0; }
+.wiz-net-how { margin: 4px 0 6px; }
+.wiz-net-list { margin: 0 0 14px; padding: 0; list-style: none; display: grid; gap: 8px; }
+.wiz-net-row { padding: 10px 12px; background: var(--surface-2); }
+.wiz-net-none { padding: 10px 12px; background: var(--surface-2); margin: 0; }
+.wiz-net-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14.5px; }
+.wiz-net-swatch { flex: none; width: 12px; height: 12px; box-shadow: var(--frame); }
+.wiz-net-state { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.wiz-net-state .wiz-dot { width: 8px; height: 8px; }
+.wiz-net-state.ok { color: var(--ink-2); }
+.wiz-net-state.ok .wiz-dot { background: var(--good); animation: none; }
+.wiz-net-acts { display: flex; gap: 6px; margin-left: auto; }
+.wiz-net-file { margin-top: 10px; font-size: 14px; color: var(--ink-2); }
+.wiz-net-file p { margin: 0 0 8px; }
+.wiz-net-file .site-row { margin-top: 8px; }
+.wiz-net-file .site-hint { margin: 8px 0 0; }
+.site-inline .site-ok { align-self: center; }

@@ -24,6 +24,8 @@ import { tenantStub } from './tenantenv.js';
 import { json } from './util.js';
 
 export const MAX_LISTED = 60;
+// the /new wizard's steps (src/site.js STEPS): reaching the last one means setup is done
+const SETUP_STEPS = 6;
 // players named per server; the rest are a count
 const NAMED = 8;
 const now = () => Math.floor(Date.now() / 1000);
@@ -100,7 +102,7 @@ async function listed(env, account) {
     .catch((err) => { console.error(`my servers: ${r.slug}:`, err.message); return null; })));
   return results.map((r, i) => {
     const c = cards[i];
-    const base = { slug: r.slug, name: r.name, opened_at: r.opened_at, owner: r.owner_email === account.email, step: r.owner_email === account.email ? Math.min(5, r.step ?? 5) : null };
+    const base = { slug: r.slug, name: r.name, opened_at: r.opened_at, owner: r.owner_email === account.email, step: r.owner_email === account.email ? Math.min(SETUP_STEPS, r.step ?? SETUP_STEPS) : null };
     if (!c) return { ...base, access: null };
     const players = c.access ? c.players || [] : [];
     return {

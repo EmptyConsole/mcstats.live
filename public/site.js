@@ -44,6 +44,9 @@
     btn.disabled = true;
     try { return await fn(); } finally { btn.disabled = false; }
   }
+  // /new's steps (STEPS there, src/site.js STEPS): a server's saved step reaching the last one means setup is done
+  const SETUP_STEPS = 6;
+
   function copyButton(getText, label = 'Copy') {
     const b = h('button', { type: 'button', class: 'btn', text: label });
     b.addEventListener('click', async () => {
@@ -416,7 +419,7 @@
       api('/api/account/picture').catch(() => null),
     ]);
     const made = (site.servers || []).map((s) => h('li', {},
-      h('a', { href: `/${s.slug}`, text: s.name }), ' · ', h('a', { class: 'site-hint', href: `/new?server=${s.slug}`, text: s.step < 5 ? `finish setting up (step ${s.step} of 5)` : 'setup' })));
+      h('a', { href: `/${s.slug}`, text: s.name }), ' · ', h('a', { class: 'site-hint', href: `/new?server=${s.slug}`, text: s.step < SETUP_STEPS ? `finish setting up (step ${s.step} of ${SETUP_STEPS})` : 'setup' })));
 
     const out = (path, text) => h('button', { type: 'button', class: 'btn', text, onclick: async () => { await api(path, {}).catch(() => {}); location.assign('/'); } });
     const face = h('div', { class: 'acct-face' }, pictureEl(me.picture, me.email, 'acct-face-pic'));
@@ -698,8 +701,8 @@
         h('span', { class: `my-role my-role-${role}`, text: ROLE[role][0], title: ROLE[role][1] }),
         h('span', { class: 'my-slug', text: `/${s.slug}` }),
         s.opened_at ? h('span', { text: `Opened ${ago(s.opened_at)}` }) : null,
-        s.owner && s.step != null && s.step < 5 ? h('a', { class: 'my-setup', href: `/new?server=${encodeURIComponent(s.slug)}`, text: `Finish setting up (step ${s.step} of 5)` }) : null,
-        s.owner && s.step >= 5 ? h('a', { class: 'my-setup', href: `/new?server=${encodeURIComponent(s.slug)}&step=5`, text: 'Setup' }) : null,
+        s.owner && s.step != null && s.step < SETUP_STEPS ? h('a', { class: 'my-setup', href: `/new?server=${encodeURIComponent(s.slug)}`, text: `Finish setting up (step ${s.step} of ${SETUP_STEPS})` }) : null,
+        s.owner && s.step >= SETUP_STEPS ? h('a', { class: 'my-setup', href: `/new?server=${encodeURIComponent(s.slug)}&step=${SETUP_STEPS}`, text: 'Setup' }) : null,
       ].filter(Boolean));
       const cell = onlineCell(s);
       r.online.replaceWith(cell);
@@ -823,17 +826,19 @@
   }
 
   // ---------------- /new ----------------
-  // Setup is five steps. Connecting the mod and seeing its first upload are one step (the mod uploads within about 20 s
-  // of the key being saved, with nobody on the server), and the last step is sharing the page plus the optional settings.
-  const STEPS = ['Your account', 'Name the server', 'Install the mod', 'Connect the mod', 'Share and finish'];
+  // Setup is six steps. Connecting the mod and seeing its first upload are one step (the mod uploads within about 20 s
+  // of the key being saved, with nobody on the server). Then the network step, which most owners skip (one Minecraft
+  // server), and the last step is sharing the page plus the optional settings.
+  const STEPS = ['Your account', 'Name the server', 'Install the mod', 'Connect the mod', 'Network', 'Share and finish'];
+  const LAST = STEPS.length;
   const W = { me: null, server: null, view: 1, key: null, mod: null, poll: null, waitingSince: null };
 
   function stepper() {
     const current = W.server ? W.server.step : (W.me?.email ? 2 : 1);
     return h('ol', { class: 'wiz-steps', 'aria-label': 'Steps' }, STEPS.map((label, i) => {
       const n = i + 1;
-      const done = n < current || (n === 5 && current >= 5);
-      const can = W.server ? n >= 3 && n <= Math.min(current, 5) : n === W.view;
+      const done = n < current || (n === LAST && current >= LAST);
+      const can = W.server ? n >= 3 && n <= Math.min(current, LAST) : n === W.view;
       const state = n === W.view ? 'now' : done ? 'done' : 'todo';
       const mark = h('span', { class: 'wiz-n', text: state === 'done' ? '' : String(n) }); // done: a pixel check, drawn in CSS
       const inner = can && n !== W.view
@@ -901,7 +906,7 @@
   function accountLine() {
     const out = h('button', { type: 'button', class: 'btn btn-quiet', text: 'Sign out' });
     out.addEventListener('click', async () => { await api('/api/account/logout', {}); location.assign('/new'); });
-    const mine = (W.me.servers || []).map((s) => h('li', {}, h('a', { href: `/new?server=${s.slug}`, text: s.name }), s.step < 5 ? h('span', { class: 'site-hint', text: ` · step ${s.step} of 5` }) : null));
+    const mine = (W.me.servers || []).map((s) => h('li', {}, h('a', { href: `/new?server=${s.slug}`, text: s.name }), s.step < LAST ? h('span', { class: 'site-hint', text: ` · step ${s.step} of ${LAST}` }) : null));
     return h('div', { class: 'wiz-account' },
       h('p', { class: 'site-hint', text: `Signed in as ${W.me.email}` }),
       mine.length ? h('div', {}, h('p', { class: 'site-label', text: 'Your servers' }), h('ul', { class: 'wiz-mine' }, mine),
@@ -920,13 +925,13 @@
     W.view = n;
     if (W.server && n >= 3 && W.server.step < n) await api(`/api/site/servers/${W.server.slug}/step`, { step: n }).then((s) => { W.server = s; });
     const mine = W.server && W.me?.servers?.find((x) => x.slug === W.server.slug);
-    if (mine && W.server.step) mine.step = W.server.step; // the sidebar's "step n of 5" keeps up
+    if (mine && W.server.step) mine.step = W.server.step; // the sidebar's "step n of 6" keeps up
     const url = new URL(location.href);
     if (W.server) url.searchParams.set('server', W.server.slug);
     url.searchParams.set('step', String(n));
     url.searchParams.delete('fresh');
     history.replaceState(null, '', url);
-    ({ 1: stepEmail, 2: stepName, 3: stepInstall, 4: stepConnect, 5: stepFinish })[n]();
+    ({ 1: stepEmail, 2: stepName, 3: stepInstall, 4: stepConnect, 5: stepNetwork, 6: stepFinish })[n]();
   }
   const next = (n) => h('button', { type: 'button', class: 'btn btn-primary site-go', text: 'Next', onclick: () => show(n) });
 
@@ -1310,6 +1315,176 @@
     else make.click(); // never had a key: make it now, rather than asking for a click that has only one answer
   }
 
+  // Network: for an owner whose page will cover several Minecraft servers that players move between (a lobby,
+  // survival, creative…, behind Velocity or BungeeCord; src/backends.js). Most have one server, so it opens on a
+  // plain question whose biggest button skips it. Saying yes explains it in three lines, names the server connected
+  // on the last step (it keeps its key, and shows as "Main" until named), and makes each other server a key of its
+  // own with its name in it: one file to paste on that server, nothing to edit in it. It's the same API as
+  // Admin → Network (/<server>/api/admin/network, as the owner signed in here), where all of it can be changed later.
+  // A server already sending as part of a network goes straight to the list.
+  async function stepNetwork() {
+    const s = W.server;
+    const base = `/${encodeURIComponent(s.slug)}/api/admin/network`;
+    const err = errorLine();
+    let st = null;
+    try { st = await api(base); } catch (x) { say(err, x.message); }
+    W.mod ||= await api('/api/site/mod').catch(() => null);
+    const shown = () => (st?.backends || []).filter((b) => !b.hidden);
+    const skipTo = (text, cls) => h('button', { type: 'button', class: cls, text, onclick: () => { W.network = false; show(LAST); } });
+
+    if (!W.network && shown().length < 2) {
+      const yes = h('button', { type: 'button', class: 'btn', text: 'Yes, set up a network', onclick: () => { W.network = true; stepNetwork(); } });
+      frame('More than one Minecraft server?', 'If your players move between several servers, such as a lobby, survival and creative linked by Velocity or BungeeCord, they can all share this one page.',
+        h('div', { class: 'wiz-net-choice' },
+          h('div', { class: 'site-row' }, skipTo('Skip: I have one server', 'btn btn-primary site-go'), yes),
+          h('p', { class: 'site-hint', text: 'Most servers skip this. Nothing changes if you do, and you can set up a network later on the Admin page, under Network.' })),
+        err);
+      return;
+    }
+    W.network = true;
+
+    const code = (text) => h('code', { text });
+    const files = W.mod ? { fabric: W.mod.config_file, paper: W.mod.paper?.config_file, forge: W.mod.forge?.config_file } : {};
+    const where = () => whereConfig({ config_file: st?.config_file || W.mod?.config_file || 'config/mcstats-chat.properties', config_files: files });
+    // a name as typed ("Survival 2") -> the id the mod and the key use ("survival-2")
+    const idOf = (v) => v.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9_-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
+    W.netFiles ||= {}; // id -> the file made for it on this visit (a key is only ever shown once)
+
+    // the server connected on the last step: no name in its file, so it's named here
+    const first = (st?.backends || []).find((b) => b.id === '');
+    const mainName = input({ value: first && first.name !== 'Main' ? first.name : '', placeholder: 'Lobby', maxlength: '32' });
+    const mainSave = h('button', { type: 'submit', class: 'btn', text: 'Save' });
+    const mainOk = h('span', { class: 'site-ok', role: 'status', hidden: true, text: 'Saved.' });
+    const mainErr = errorLine();
+    const mainForm = h('form', { class: 'site-form' },
+      field('Its name', h('div', { class: 'site-inline' }, mainName, mainSave, mainOk),
+        'Such as Lobby or Hub: what the page calls it. It keeps the key you put in on the last step.'), mainErr);
+    mainForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      say(mainErr, '');
+      mainOk.hidden = true;
+      busy(mainSave, async () => {
+        try {
+          // no name, and it hasn't sent anything yet: it's "Main" already
+          if (mainName.value.trim() || (st?.backends || []).some((b) => b.id === '')) st = await api(base, { action: 'rename', id: '', name: mainName.value.trim() });
+          mainOk.hidden = false;
+          draw();
+        } catch (x) { say(mainErr, x.message); }
+      });
+    });
+
+    // the other servers: each one added makes its key at once, and its file shows under it
+    const list = h('ul', { class: 'wiz-net-list' });
+    const fileFor = (b, config) => {
+      const area = h('textarea', { class: 'adm-input wiz-config', readonly: true, rows: '7', spellcheck: 'false' });
+      area.value = config;
+      const copy = copyButton(() => config, 'Copy the file');
+      copy.classList.add('btn-primary');
+      const save = h('a', { class: 'btn', text: 'Download it', download: 'mcstats-chat.properties',
+        href: URL.createObjectURL(new Blob([config], { type: 'text/plain' })) });
+      return h('div', { class: 'wiz-net-file' },
+        h('p', {}, 'On the ', h('strong', { text: b.name }), ' server: install the mod as on step 3, open ', ...where(),
+          ', replace everything in it with this, and save. No restart needed.'),
+        area, h('div', { class: 'site-row' }, copy, save),
+        h('p', { class: 'site-hint', text: 'This file is shown only now. If it’s lost, make a new one: the old one stops working.' }));
+    };
+    const stateOf = (b) => (b.up ? ['ok', `Connected · ${b.online} on`] : b.heard_at ? ['', 'Not sending right now'] : ['', 'Waiting for its first upload…']);
+    const row = (b) => {
+      const [cls, text] = stateOf(b);
+      const remake = h('button', { type: 'button', class: 'btn btn-quiet', text: W.netFiles[b.id] ? 'Hide the file' : 'Make a new file' });
+      remake.addEventListener('click', () => {
+        if (W.netFiles[b.id]) { delete W.netFiles[b.id]; draw(); return; }
+        if (b.key && !confirm(`Make a new file for ${b.name}? The one made before stops working at once.`)) return;
+        busy(remake, async () => {
+          try {
+            const r = await api(base, { action: 'key', id: b.id });
+            st = r;
+            W.netFiles[b.id] = r.config;
+            draw();
+          } catch (x) { say(err, x.message); }
+        });
+      });
+      const drop = h('button', { type: 'button', class: 'btn btn-quiet', text: 'Remove' });
+      drop.addEventListener('click', () => {
+        if (!confirm(`Remove ${b.name}? Its key stops working. What it sent stays on the page.`)) return;
+        busy(drop, async () => {
+          try {
+            st = await api(base, { action: 'forget', id: b.id });
+            delete W.netFiles[b.id];
+            draw();
+          } catch (x) { say(err, x.message); }
+        });
+      });
+      return h('li', { class: 'wiz-net-row' },
+        h('div', { class: 'wiz-net-head' },
+          h('span', { class: 'wiz-net-swatch', style: `background:${b.color}`, 'aria-hidden': 'true' }),
+          h('strong', { text: b.name }),
+          h('span', { class: `wiz-net-state ${cls}`, 'data-state': b.id }, h('span', { class: 'wiz-dot' }), h('span', { text })),
+          h('span', { class: 'wiz-net-acts' }, remake, drop)),
+        W.netFiles[b.id] ? fileFor(b, W.netFiles[b.id]) : null);
+    };
+    const others = () => shown().filter((b) => b.id !== '');
+    function draw() {
+      const rows = others();
+      list.replaceChildren(...(rows.length ? rows.map(row)
+        : [h('li', { class: 'site-hint wiz-net-none', text: 'None yet. Add each of your other servers below.' })]));
+      go.hidden = !rows.length;
+      skip.textContent = rows.length ? 'Skip the rest' : 'Skip: I have one server after all';
+    }
+    // the dots keep up without redrawing (a file being selected or copied stays as it is)
+    const update = () => {
+      for (const b of others()) {
+        const dot = list.querySelector(`[data-state="${CSS.escape(b.id)}"]`);
+        if (!dot) continue;
+        const [cls, text] = stateOf(b);
+        dot.className = `wiz-net-state ${cls}`;
+        dot.lastChild.textContent = text;
+      }
+    };
+
+    const addName = input({ placeholder: 'Survival', maxlength: '32', autocomplete: 'off' });
+    const addGo = h('button', { type: 'submit', class: 'btn', text: 'Add and make its file' });
+    const addErr = errorLine();
+    const addForm = h('form', { class: 'site-form' },
+      field('Add a server', h('div', { class: 'site-inline' }, addName, addGo), 'Its name, such as Survival, Creative or Skyblock. Add each one this way.'), addErr);
+    addForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      say(addErr, '');
+      const name = addName.value.trim();
+      const id = idOf(name);
+      if (!id) { say(addErr, 'Type a name with at least one letter or digit.'); addName.focus(); return; }
+      if (id === 'main' || (st?.backends || []).some((b) => b.id === id)) { say(addErr, `There’s already a server called ${name}.`); addName.focus(); return; }
+      busy(addGo, async () => {
+        try {
+          const r = await api(base, { action: 'key', id });
+          W.netFiles[id] = r.config;
+          st = await api(base, { action: 'rename', id, name });
+          addName.value = '';
+          draw();
+        } catch (x) { say(addErr, x.message); }
+      });
+    });
+
+    const go = h('button', { type: 'button', class: 'btn btn-primary site-go', text: 'Next', onclick: () => show(LAST) });
+    const skip = skipTo('', 'btn btn-quiet');
+    frame('Set up your network', 'One page for all your Minecraft servers. Here’s how it works:',
+      h('ol', { class: 'wiz-list wiz-net-how' },
+        h('li', {}, h('strong', { text: 'Each server runs the mod. ' }), 'Install it on every server of the network, the same way as on step 3.'),
+        h('li', {}, h('strong', { text: 'Each server gets its own file. ' }), 'Add your servers below and put each one’s file on it. The file already says which server it is, so there’s nothing to edit in it.'),
+        h('li', {}, h('strong', { text: 'Everything is counted together. ' }), 'Playtime, chat and deaths count across every server, and moving between them doesn’t end a session. The page shows where each thing happened, with a menu to look at one server at a time.')),
+      h('h2', { class: 'site-h2', text: 'The server you just connected' }),
+      mainForm,
+      h('h2', { class: 'site-h2', text: 'Your other servers' }),
+      list, addForm, err,
+      h('div', { class: 'site-row' }, go, skip),
+      h('p', { class: 'site-hint', text: 'You can change all of this later on the Admin page, under Network: names, colours and keys.' }));
+    draw();
+    W.poll = setInterval(async () => {
+      if (document.hidden) return;
+      try { st = await api(base); update(); } catch { /* try again */ }
+    }, 5000);
+  }
+
   // The last step: the server is set up. It says how players get in (the address, or a join link for a private
   // server) with the button to open it, then the settings that can wait (also changeable later, from “Your servers”).
   // The time zone, as a dropdown with a search box (public/ui.js, data-search): every zone the browser knows, under
@@ -1488,7 +1663,7 @@
     W.me = await api('/api/site/me').catch(() => ({ email: null, servers: [] }));
     if (!W.me.email) return show(1);
     const want = params.get('server');
-    const pick = want ? W.me.servers.find((x) => x.slug === want) : (!params.has('fresh') && W.me.servers.find((x) => x.step < 5));
+    const pick = want ? W.me.servers.find((x) => x.slug === want) : (!params.has('fresh') && W.me.servers.find((x) => x.step < LAST));
     if (pick || (want && W.me.super)) {
       W.server = { slug: pick?.slug || want };
       try {
@@ -1498,7 +1673,7 @@
         return show(2);
       }
       const asked = Number(params.get('step'));
-      return show(asked >= 3 && asked <= Math.min(5, W.server.step) ? asked : Math.max(3, Math.min(5, W.server.step)));
+      return show(asked >= 3 && asked <= Math.min(LAST, W.server.step) ? asked : Math.max(3, Math.min(LAST, W.server.step)));
     }
     show(2);
   }

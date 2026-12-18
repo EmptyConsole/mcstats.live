@@ -176,6 +176,31 @@ describe('backends', () => {
   });
 });
 
+describe('the Network step of /new (public/site.js stepNetwork)', () => {
+  it('names the server set up first before it has sent anything, and gives each other server its own file', async () => {
+    const s = await makeServer('net-wizard');
+    // nothing sent yet: naming the unnamed backend makes it
+    let st = await (await act(s, { action: 'rename', id: '', name: 'Lobby' })).json();
+    expect(st.backends.find((b) => b.id === '')).toMatchObject({ name: 'Lobby', unnamed: true });
+    // an empty name for a backend that isn't there yet is still refused
+    expect((await act(s, { action: 'rename', id: 'nope', name: '' })).status).toBe(404);
+    const made = await (await act(s, { action: 'key', id: 'survival' })).json();
+    expect(made.config).toMatch(/^backend=survival$/m);
+    st = await (await act(s, { action: 'rename', id: 'survival', name: 'Survival' })).json();
+    expect(st.network).toBe(true);
+    expect(st.backends.map((b) => [b.id, b.name])).toEqual([['', 'Lobby'], ['survival', 'Survival']]);
+  });
+
+  it('counts six setup steps: a server past its key is on the Network step, and opening it finishes setup', async () => {
+    const s = await makeServer('net-steps');
+    await newKey(s);
+    const state = async () => (await call(`/api/site/servers/${s.slug}`, { cookie: s.cookie })).json();
+    expect((await state()).step).toBe(5);
+    await call(`/api/site/servers/${s.slug}/open`, { method: 'POST', cookie: s.cookie, body: {} });
+    expect((await state()).step).toBe(6);
+  });
+});
+
 describe('a test network made by the site’s operator (src/ops.js)', () => {
   const ops = (path, body, token = env.OPS_TOKEN) => call(`/api/ops${path}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body });
   it('makes the server with its admins, a mod key, and takes a network’s history', async () => {

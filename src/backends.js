@@ -198,8 +198,13 @@ export async function handleNetwork(t, request, url, who, configFor) {
       break;
     }
     case 'rename': {
-      if (id == null || !known()) return json({ error: 'No such backend.' }, 404);
       const name = cleanName(b.name);
+      // the unnamed backend (the server set up first) can be named on /new's Network step before it has sent anything
+      if (id === '' && !known() && name) {
+        const full = add();
+        if (full) return json({ error: full }, 409);
+      }
+      if (id == null || !known()) return json({ error: 'No such backend.' }, 404);
       if (name == null) return json({ error: `A backend’s name on the page is at most ${MAX_NAME} characters.`, field: 'name' }, 400);
       sql.exec('UPDATE backends SET name = ? WHERE id = ?', name || null, id);
       break;

@@ -38,7 +38,7 @@ import { handleMine, noteServer, saveServer } from './myservers.js';
 import { cleanTz, json } from './util.js';
 
 export const JOIN_FAILED = 'That server name and password don’t match.';
-const STEPS = 5; // the /new wizard's steps (public/site.js STEPS); reaching the last one means setup is done
+const STEPS = 6; // the /new wizard's steps (public/site.js STEPS); reaching the last one means setup is done
 
 const withCookies = (body, cookies, status = 200) => {
   const headers = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });

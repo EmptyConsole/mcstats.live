@@ -71,7 +71,10 @@ password) or **public** (anyone with the address can look; no password needed), 
 server's software is picked: download it, put it in the folder and restart; /mod has the longer version), then paste
 the mod's file the next step shows, key and all (a server that has never had a key gets one as that step opens); the
 same step turns green when the mod's first upload arrives (it uploads within about 20 seconds of reading the key, with
-nobody on the server). The last of the five steps says how players get in, with the optional settings below it and
+nobody on the server). Then **Network**, which most owners skip with its big button: for several Minecraft servers
+that players move between, it explains networks in three lines, names the server just connected (the unnamed backend)
+and makes each other server its own key, with its name in it, as Admin → Network does (it uses that page's API;
+see Networks). The last of the six steps says how players get in, with the optional settings below it and
 inviting admins, web chat and Liveview folded away under them. Players of a private server get in with its **join
 link** (the last step offers to make one: a single address that lets in whoever opens it), or at `/join` with the
 server's name and password; a public server's stats are simply at its address. A public server can be made private
