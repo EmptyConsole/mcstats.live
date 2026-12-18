@@ -10,10 +10,15 @@
 //    between them, their sessions and time on each, each minute's counts, the chat log and deaths;
 // 3. then, for --live minutes (0 for none), plays the part of the four servers' mods with that key, as mod 2.18.0
 //    does: who's on each (every 20 seconds, X-MCS-Backend), players joining, moving, chatting and dying, and each
-//    one's web chat link, so messages sent from the page (to all of them, or one with /to) show up as sent.
+//    one's web chat link, so messages sent from the page (to all of them, or one with /to) show up as sent;
+// 4. and Liveview on all four (scripts/fake-liveview.mjs): a small made-up world each, built from the real game's
+//    textures, with the players walking about in it and animals. The owner and --admin accounts may watch and use
+//    the controls; anyone else on the server's dashboard with Liveview may watch with the viewer key it prints.
+//    --no-liveview leaves it out; --viewer-key and --control-key pick the keys (else made up each run).
 // Running it again on the same server adds history again (rows with the same ids are replaced) and starts afresh.
 // With --live-only, step 2 is skipped; --key <key> uses that key instead of making one (it skips step 1 too).
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { MC_VERSION, startLiveview } from './fake-liveview.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, fallback = null) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : fallback; };
@@ -28,8 +33,12 @@ const DAYS = Number(opt('days', 21));
 const LIVE_MIN = Number(opt('live', 60));
 const TOKEN = process.env.OPS_TOKEN || '';
 let KEY = opt('key');
+const LIVEVIEW = !flag('no-liveview');
+const LV_KEYS = { viewer: opt('viewer-key') || `view-${randomBytes(4).toString('hex')}`, control: opt('control-key') || `ctrl-${randomBytes(6).toString('hex')}` };
+let lv = null; // Liveview, once it's started
 
 const POLL = 60;
+const AGENT = `mcstats-chat/2.18.0 (Minecraft ${MC_VERSION}) Paper`;
 const BACKENDS = [['lobby', 'Lobby'], ['survival', 'Survival'], ['creative', 'Creative'], ['skyblock', 'Skyblock']];
 const PLAYERS = [
   // name, chance of playing a day, favourite hour (server time), average session minutes, favourite backend
@@ -195,11 +204,13 @@ function link(backend, on, end) {
   const url = `${URL_BASE.replace(/^http/, 'ws')}/api/ingest/link`;
   const open = () => {
     if (Date.now() > end) return;
-    const ws = new WebSocket(url, { headers: { Authorization: `Bearer ${KEY}`, 'User-Agent': 'mcstats-chat/2.18.0 (Minecraft 1.21.11) Paper', 'X-MCS-Backend': backend, 'X-MCS-Web-Chat': 'on' } });
+    const ws = new WebSocket(url, { headers: { Authorization: `Bearer ${KEY}`, 'User-Agent': AGENT, 'X-MCS-Backend': backend, 'X-MCS-Web-Chat': 'on' } });
     const ping = setInterval(() => { try { ws.send('ping'); } catch { /* closed */ } }, 30_000);
+    ws.addEventListener('open', () => lv?.hello(backend, ws));
     ws.addEventListener('message', async (e) => {
       let m;
       try { m = JSON.parse(e.data); } catch { return; }
+      if (lv?.onLink(backend, ws, m)) return;
       if (m.type !== 'say' && m.type !== 'whisper') return;
       ws.send(JSON.stringify({ type: 'ack', id: m.id, ok: true }));
       if (m.type === 'say' && m.log !== false && m.text !== 'connection test') {
@@ -216,12 +227,23 @@ function link(backend, on, end) {
 async function live() {
   const end = Date.now() + LIVE_MIN * 60_000;
   const on = new Map(); // uuid -> { p, backend, since }
+  if (LIVEVIEW) {
+    const access = Object.fromEntries([OWNER, ...ADMINS].filter(Boolean).map((e) => [e.toLowerCase(), 'control']));
+    lv = await startLiveview({ urlBase: URL_BASE, key: KEY, agent: AGENT, backends: BACKENDS.map(([b]) => b), access, keys: LV_KEYS });
+  }
   for (const [b] of BACKENDS) link(b, on, end);
   let n = 0;
-  const event = (kind, p, text, backend) => send('/api/ingest/chat', { events: [{ id: `live-${SLUG}-${Date.now()}-${n++}`, ts: Date.now(), kind, uuid: p.uuid, name: p.name, text }] }, backend);
+  // who's on each server, for Liveview, straight away rather than at the next list
+  const sync = () => { for (const [b] of BACKENDS) lv?.players(b, [...on.values()].filter((x) => x.backend === b).map(({ p }) => p)); };
+  const event = (kind, p, text, backend) => {
+    sync();
+    lv?.event(backend, kind, p, text);
+    return send('/api/ingest/chat', { events: [{ id: `live-${SLUG}-${Date.now()}-${n++}`, ts: Date.now(), kind, uuid: p.uuid, name: p.name, text }] }, backend);
+  };
   // some players are on when it starts
   for (const p of PLAYERS) if (rand() < 0.4) on.set(p.uuid, { p, backend: rand() < 0.2 ? 'lobby' : p.fav });
   console.log(`live for ${LIVE_MIN} minutes: ${on.size} on to start with`);
+  sync();
   let tick = 0;
   while (Date.now() < end) {
     // every 20 seconds, each server's list
@@ -246,6 +268,7 @@ async function live() {
       } else if (r < 0.62 && here.length > 3) {
         const x = pick(here);
         on.delete(x.p.uuid);
+        sync();
         await event('leave', x.p, `${x.p.name} left the game`, x.backend);
       } else if (r < 0.92 && here.length) {
         const x = pick(here);

@@ -50,6 +50,7 @@ Nothing yet.
 - **Setting up a server has a Network step.** Right after connecting the mod, owners with more than one Minecraft
   server can put them all on the page: it explains how in three lines, then makes each server its own file to paste,
   with its name already in it. Anyone with one server skips it with one button.
+- Liveview shows players in their own skins and capes. They weren't found before, so everyone wore the default skin.
 
 ### Mod 2.18.0
 

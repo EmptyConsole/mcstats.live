@@ -43,6 +43,9 @@ const lvBackend = (() => {
 })();
 const lvUrl = (u) => (lvBackend == null || typeof u !== 'string' || !u.startsWith('/api/liveview') ? u : u + (u.includes('?') ? '&' : '?') + 'backend=' + encodeURIComponent(lvBackend));
 const fetch = (u, o) => window.fetch(lvUrl(u), o);
+// Images (skins, capes, the files the atlas names) don't go through fetch, so tenant.js can't send them to this
+// server's /<server>/api/...: they're given its address here, or they'd be asked of the site's root and not found.
+const lvImg = (u) => { const s = lvUrl(u); return typeof s === 'string' && s.startsWith('/api/') && window.MCS?.base ? window.MCS.base + s : s; };
 {
   const pick = $('backend');
   if (pick && lvBackend != null) {
@@ -503,7 +506,7 @@ function skinTexture(player) {
   const slim = player.skinModel === 'slim';
   if (player.skin) {
     if (!skinTextures.has(player.skin)) {
-      const texture = textureLoader.load(lvUrl(player.skin), (t) => { pixelTexture(t); });
+      const texture = textureLoader.load(lvImg(player.skin), (t) => { pixelTexture(t); });
       skinTextures.set(player.skin, pixelTexture(texture));
     }
     return skinTextures.get(player.skin);
@@ -705,7 +708,7 @@ function variantTexture(type, look) {
 
 const capeTextures = new Map();
 function capeTexture(path) {
-  if (!capeTextures.has(path)) capeTextures.set(path, pixelTexture(textureLoader.load(lvUrl(path), (t) => { pixelTexture(t); })));
+  if (!capeTextures.has(path)) capeTextures.set(path, pixelTexture(textureLoader.load(lvImg(path), (t) => { pixelTexture(t); })));
   return capeTextures.get(path);
 }
 
@@ -1312,7 +1315,7 @@ const files = { items: null, images: new Map(), fontJson: null, font: null, read
 const glintTexture = { item: null, armor: null };
 
 function loadImage(url) {
-  return new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = lvUrl(url); });
+  return new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = lvImg(url); });
 }
 // The mod hands assets to the relay one at a time, so a burst of several dozen can outlast the relay's wait and come
 // back 504 (nothing is cached on a failure). A few at a time, each retried with a growing pause, all get through.
@@ -4381,7 +4384,7 @@ function skinImage(p) {
   if (p && p.skin) {
     image = new Image();
     image.onload = () => { faceVersion++; schedulePaint(); };
-    image.src = lvUrl(p.skin);
+    image.src = lvImg(p.skin);
   } else if (atlas.ready) {
     const r = atlasRect(key);
     if (r) image = cropAtlas(r, 64, 64);
