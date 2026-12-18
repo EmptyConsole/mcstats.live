@@ -2,7 +2,7 @@ import { canonName, canonUuid, marks, playerGroup } from './aliases.js';
 import { deathInsert } from './combat.js';
 import { OPEN_ENDED } from './seasons.js';
 import { backendWhere } from './backends.js';
-import { json, UUID_RE, ingestDenied } from './util.js';
+import { json, UUID_RE, ingestDenied, unmark } from './util.js';
 import { tellPresence } from './presence.js';
 import { hiddenByRules, loadRules } from './chatrules.js';
 import { tellRelay } from './discord/relay.js';
@@ -23,7 +23,7 @@ export async function sameSecret(a, b) {
 }
 
 // Control characters and leftover § color codes out; newlines stay.
-const clean = (s, max) => s.replace(/[\u0000-\u0009\u000b-\u001f\u007f]|§[0-9a-fk-or]/gi, '').trim().slice(0, max);
+const clean = (s, max) => unmark(s.replace(/[\u0000-\u0009\u000b-\u001f\u007f]|§[0-9a-fk-or]/gi, '')).trim().slice(0, max);
 
 // The styled name: up to 8 pieces of text, each with an optional color. Anything else is dropped.
 function cleanDisplay(d) {
@@ -69,7 +69,7 @@ function cleanRich(d) {
   const out = [];
   for (const p of d) {
     if (!p || typeof p.t !== 'string') return null;
-    const t = p.t.replace(/[\u0000-\u0009\u000b-\u001f\u007f]|§[0-9a-fk-or]/gi, '').slice(0, 300);
+    const t = unmark(p.t.replace(/[\u0000-\u0009\u000b-\u001f\u007f]|§[0-9a-fk-or]/gi, '')).slice(0, 300);
     if (!t) continue;
     const piece = { t };
     if (typeof p.c === 'string' && COLOR_RE.test(p.c)) piece.c = p.c.toLowerCase();

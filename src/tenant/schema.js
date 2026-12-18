@@ -12,6 +12,8 @@
 //
 // To change the schema later: add { v: next number, up(sql) { ... } } at the end. Never edit one that's out.
 
+import { unmark } from '../util.js';
+
 const V1 = `
 CREATE TABLE IF NOT EXISTS snapshots (
   ts      INTEGER PRIMARY KEY,
@@ -541,6 +543,21 @@ export const MIGRATIONS = [
       // a server that has uploaded already has its unnamed backend
       sql.exec(`INSERT OR IGNORE INTO backends (id, first_seen, last_seen, keyed)
         SELECT '', CAST(value AS INTEGER), CAST(value AS INTEGER), 'shared' FROM settings WHERE key = 'FIRST_UPLOAD_AT'`);
+    },
+  },
+  {
+    // Chat lines stored with InteractiveChat's <chat=<uuid>:[i]:> markers (unmark, src/util.js) get back
+    // what the player typed. Ingest does this for new lines; this does it once for the ones already kept.
+    v: 16,
+    up(sql) {
+      const rows = sql.exec("SELECT id, text, rich FROM chat WHERE instr(text, '<chat=') > 0 OR instr(rich, '<chat=') > 0").toArray();
+      for (const r of rows) {
+        let rich = r.rich;
+        try {
+          if (rich) rich = JSON.stringify(JSON.parse(rich).map((p) => ({ ...p, t: unmark(p.t) })).filter((p) => p.t));
+        } catch { /* leave it */ }
+        sql.exec('UPDATE chat SET text = ?, rich = ? WHERE id = ?', unmark(r.text), rich, r.id);
+      }
     },
   },
 ];

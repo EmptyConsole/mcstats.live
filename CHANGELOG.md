@@ -28,6 +28,8 @@ Nothing yet.
 
 ### Website
 
+- On servers with InteractiveChat, a chat line where someone showed their item ([i]) no longer appears as
+  <chat=…:[i]:> in the Chat log; it says [i], as they typed it. Lines already logged are fixed too.
 - The cracked or premium tag beside a server's name is now just its padlock; pointing at it (or tapping it) still
   says what it means.
 - The front page's Liveview demo flies through walls as a spectator does in the game: inside rock you now see
