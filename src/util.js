@@ -28,8 +28,8 @@ export function cleanTz(v) {
 }
 
 // InteractiveChat (a Paper plugin) swaps a player's [i], [inv] and the like for a marker of its own,
-// <chat=<uuid>:[i]:>, and fills it in only as each player's client is sent the line. The mod reads the
+// <chat=<uuid>:[i]:>, and a mention (@Name) for <chat=<uuid>:<IC^@Name>:>, and fills it in only as each player's client is sent the line. The mod reads the
 // message before that, so the marker arrives; this puts back what the player typed (on ingest in src/chat.js,
-// and for lines already stored, Tenant migration 16).
-const IC_MARK_RE = /<chat=[0-9a-f-]{36}:([^<>]{0,64}?):>/gi;
-export const unmark = (s) => s.replace(IC_MARK_RE, '$1');
+// and for lines already stored, Tenant migrations 16 and 17).
+const IC_MARK_RE = /<chat=[0-9a-f-]{36}:(?:<IC\^([^<>]{0,64})>|([^<>]{0,64}?)):>/gi;
+export const unmark = (s) => s.replace(IC_MARK_RE, (_, mention, typed) => mention ?? typed);

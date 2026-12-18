@@ -9,6 +9,7 @@ const MARK = '<chat=760937ad-4963-3b6c-b933-bfb699f508f9:[i]:>';
 describe('InteractiveChat markers', () => {
   it('unmark puts back what was typed and leaves other text alone', () => {
     expect(unmark(`look ${MARK} and <chat=x:y:>`)).toBe('look [i] and <chat=x:y:>');
+    expect(unmark('hi <chat=760937ad-4963-3b6c-b933-bfb699f508f9:<IC^@Rip_shy>:>')).toBe('hi @Rip_shy');
     expect(unmark('<b>not a marker</b>')).toBe('<b>not a marker</b>');
   });
 

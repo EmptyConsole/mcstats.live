@@ -549,18 +549,26 @@ export const MIGRATIONS = [
     // Chat lines stored with InteractiveChat's <chat=<uuid>:[i]:> markers (unmark, src/util.js) get back
     // what the player typed. Ingest does this for new lines; this does it once for the ones already kept.
     v: 16,
-    up(sql) {
-      const rows = sql.exec("SELECT id, text, rich FROM chat WHERE instr(text, '<chat=') > 0 OR instr(rich, '<chat=') > 0").toArray();
-      for (const r of rows) {
-        let rich = r.rich;
-        try {
-          if (rich) rich = JSON.stringify(JSON.parse(rich).map((p) => ({ ...p, t: unmark(p.t) })).filter((p) => p.t));
-        } catch { /* leave it */ }
-        sql.exec('UPDATE chat SET text = ?, rich = ? WHERE id = ?', unmark(r.text), rich, r.id);
-      }
-    },
+    up(sql) { unmarkChat(sql); },
+  },
+  {
+    // and the mentions (<chat=<uuid>:<IC^@Name>:>), which 16 didn't know of yet
+    v: 17,
+    up(sql) { unmarkChat(sql); },
   },
 ];
+
+// Puts InteractiveChat's markers in stored chat back to what was typed (unmark, src/util.js).
+function unmarkChat(sql) {
+  const rows = sql.exec("SELECT id, text, rich FROM chat WHERE instr(text, '<chat=') > 0 OR instr(rich, '<chat=') > 0").toArray();
+  for (const r of rows) {
+    let rich = r.rich;
+    try {
+      if (rich) rich = JSON.stringify(JSON.parse(rich).map((p) => ({ ...p, t: unmark(p.t) })).filter((p) => p.t));
+    } catch { /* leave it */ }
+    sql.exec('UPDATE chat SET text = ?, rich = ? WHERE id = ?', unmark(r.text), rich, r.id);
+  }
+}
 
 // The table behind /mcstats connect (src/connect.js). Only adds what is missing.
 function playerAccounts(sql) {
