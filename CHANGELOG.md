@@ -28,6 +28,8 @@ Nothing yet.
 
 ### Website
 
+- The cracked or premium tag beside a server's name is now just its padlock; pointing at it (or tapping it) still
+  says what it means.
 - The front page's Liveview demo flies through walls as a spectator does in the game: inside rock you now see
   into the caves around you, not the outlines of every cave seen from behind.
 - **Check any server** from the front page: type a Java or Bedrock server's address to see whether it's up, in

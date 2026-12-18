@@ -240,14 +240,15 @@ a { color: inherit; }
 }
 #live-text { overflow: hidden; text-overflow: ellipsis; }
 
-/* cracked or premium (app.js "cracked or premium"): a plain square tag beside the status, a pixel padlock and a word.
+/* cracked or premium (app.js "cracked or premium"): a plain square tag beside the status, a pixel padlock alone.
    The lock is shut on a premium server and sprung open on a cracked one; its colour is the state's (warning for
-   cracked: names can't be trusted there; good for premium). What it means is a floating card under it. */
+   cracked: names can't be trusted there; good for premium). Its word is there for screen readers only; what it means
+   is a floating card under it. */
 .auth-tag { position: relative; display: inline-flex; flex: none; }
 .auth-tag[hidden] { display: none; }
 .auth-tag-btn {
   --tint: var(--muted);
-  display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px 0 6px; border: 0;
+  display: inline-flex; align-items: center; justify-content: center; height: 22px; padding: 0 6px; border: 0;
   background: color-mix(in srgb, var(--tint) 14%, var(--surface-2)); color: var(--ink-2);
   font: 600 12.5px/1 var(--font); white-space: nowrap; cursor: default;
   transition: background-color 0.15s, color 0.15s;
@@ -279,8 +280,8 @@ a { color: inherit; }
 .auth-tip strong { font-size: 13.5px; font-weight: 700; color: var(--ink); }
 .auth-tip-how { margin-top: 2px; font-size: 12px; color: var(--muted); }
 .auth-tag:hover .auth-tip, .auth-tag.open .auth-tip, .auth-tag:has(.auth-tag-btn:focus-visible) .auth-tip { display: flex; }
-/* where the bar is tight it's the lock alone, like the status beside it; the word is still in its card */
-@media (max-width: 1100px) and (min-width: 861px) { .top .auth-tag-text { display: none; } .top .auth-tag-btn { padding: 0 5px; } }
+/* the word ("Cracked", "Premium") is read out, not shown: the lock and its card say it */
+.auth-tag-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 420px) { .top-right { gap: 6px; } }
 
 /* light/dark switch: a knob slides between a sun and a moon */
@@ -1013,8 +1014,6 @@ tr.link:hover td { background: var(--hover); }
   .top .live { flex: none; }
   .top .live #live-text { display: none; }
   .top .auth-tag { margin-right: 0; }
-  .top .auth-tag-text { display: none; }
-  .top .auth-tag-btn { padding: 0 5px; }
   /* where it lands in the row depends on the name, so its card spans the screen just under the bar instead */
   .top .auth-tip { position: fixed; top: 52px; left: 10px; right: 10px; width: auto; max-width: none; }
   .top-left > .tabs { overflow-x: auto; scrollbar-width: none; margin: 0 -10px; padding: 0 10px 2px; }
@@ -3502,7 +3501,7 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .home-partner-text { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 90ch; }
 /* the name with its cracked/premium tag beside it: the dashboard's tag (.auth-tag), dressed for the banner's dark art */
 .home-partner-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.home-partner-auth .auth-tag-btn { height: 26px; padding: 0 10px 0 8px; gap: 7px; font-size: 13.5px; color: #fff; background: rgba(0, 0, 0, 0.4);
+.home-partner-auth .auth-tag-btn { height: 26px; padding: 0 8px; font-size: 13.5px; color: #fff; background: rgba(0, 0, 0, 0.4);
   box-shadow: -2px 0 0 rgba(255, 255, 255, 0.28), 2px 0 0 rgba(255, 255, 255, 0.28), 0 -2px 0 rgba(255, 255, 255, 0.28), 0 2px 0 rgba(255, 255, 255, 0.28); }
 .home-partner-auth .auth-tag-btn:hover, .home-partner-auth.open .auth-tag-btn { color: #fff; background: rgba(240, 180, 41, 0.28); }
 .home-partner-auth .auth-tag-btn:focus-visible { outline: 3px solid var(--series-1); outline-offset: 3px; }
