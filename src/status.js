@@ -8,11 +8,15 @@
 //     exact: public servers whose address (MC_SERVER, kept in the directory by src/tenant.js syncDirectory) is this one.
 //     maybe: when there's none, public servers whose name or page address has the address's own name in it
 //     ("wysterncraft" for play.wysterncraft.xyz), since a server's page may not have its address set.
+//   GET /api/site/skin/<name>?uuid=…
+//     a player's skin, for the heads of who's on (public/home.js crops the face out): the same as a server's own
+//     /api/skin (src/mcassets.js serveSkin, cached an hour), here for any server's players. Counted per visitor.
 //
 // Private servers and closed ones are never named: that an address belongs to a private mcstats server is theirs to
 // say. Answers are cached for a minute (the status service caches as long) and counted per visitor.
 import { ipKey, limit, tooMany } from './limiter.js';
 import { json } from './util.js';
+import { serveSkin } from './mcassets.js';
 
 const HOST_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/;
 const DEFAULT_PORT = { java: 25565, bedrock: 19132 };
@@ -136,4 +140,14 @@ export async function serverStatus(request, env, url) {
   return new Response(JSON.stringify({ address, status, mcstats }), {
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
+}
+
+export async function statusSkin(request, env, url) {
+  if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
+  let name = '';
+  try { name = decodeURIComponent(url.pathname.slice('/api/site/skin/'.length)); } catch { /* not a name */ }
+  if (!/^[A-Za-z0-9_]{1,16}$/.test(name)) return json({ error: 'bad name' }, 400);
+  const lim = await limit(env, [[`skin:${await ipKey(env, request)}`, 240, 60]]);
+  if (!lim.ok) return tooMany(lim.retry);
+  return serveSkin(env, name, (url.searchParams.get('uuid') || '').replace(/-/g, '').toLowerCase());
 }

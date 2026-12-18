@@ -199,9 +199,6 @@ const HOME_ITEM_TEXTURE_RE = /^textures\/item\/([a-z_]+?)(_overlay|_in_hand)?\.p
 
 // GET /api/mc/… outside any server: only what the landing page uses
 export function serveHomeAsset(env, path) {
-  // the game's font, for the server status lookup's server list entry (public/home.js "server status", public/mcfont.js)
-  if (path === 'font.json') return serveFont(env);
-  if (/^textures\/font\/[a-z0-9_]{1,64}\.png$/.test(path)) return serveTexture(env, path);
   const item = /^item\/([a-z_]+)\.json$/.exec(path);
   if (item) return HOME_ITEMS.has(item[1]) ? serveItem(env, path.slice(5)) : json({ error: 'not found' }, 404);
   const tex = HOME_ITEM_TEXTURE_RE.exec(path);

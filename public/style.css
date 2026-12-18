@@ -4301,10 +4301,9 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .site-inline .site-ok { align-self: center; }
 
 /* ---------- the landing page's server status lookup (public/home.js "server status") ----------
-   The answer is the game's own multiplayer list entry, on the darkened dirt of the game's menus: always dark, light
-   theme or not, since the game's text colors are made to be read on dark. Its parts are sized in the game's pixels,
-   --gp: two CSS pixels each (the game's GUI scale 2), fewer when the screen is too narrow for the entry's 305. Under it
-   the plain dashboard pieces: whether it's on mcstats, the tiles and the cards. */
+   The answer in the dashboard's own parts: the Activity page's header (.about-card, its icon blown up behind it),
+   tiles, head chips and cards. Only the message of the day keeps the game's colors, on the header's dark backdrop
+   where they read as they do in the game. */
 .home-status { --gap: 90px; }
 .st-head { max-width: 640px; margin: 0 0 18px; }
 .st-head h2 { font: 400 40px/1 var(--px-40); margin: 0 0 10px; text-wrap: balance; text-shadow: 3px 3px 0 var(--title-shadow); }
@@ -4322,34 +4321,20 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .st-out:empty { display: none; }
 .st-error { margin: 0; padding: 10px 14px; background: var(--surface); box-shadow: var(--frame); color: var(--critical); font-weight: 550; font-size: 14px; max-width: 640px; }
 
-.st-screen {
-  position: relative; isolation: isolate; container-type: inline-size; display: flex; justify-content: center; padding: 26px 12px;
-  background: #3b2a1d url("/api/mc/textures/block/dirt.png") 0 0 / 32px 32px; image-rendering: pixelated; box-shadow: var(--frame);
-}
-.st-screen::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(0, 0, 0, 0.74); }
-.st-entry {
-  --gp: min(2px, calc((100cqi - 4px) / 307));
-  display: grid; grid-template-columns: calc(var(--gp) * 32) minmax(0, 1fr); column-gap: calc(var(--gp) * 3); align-items: start;
-  width: calc(var(--gp) * 305); padding: calc(var(--gp) * 2); background: #000;
-  box-shadow: 0 0 0 var(--gp) #808080; font: 400 calc(var(--gp) * 9.5)/1 var(--px-20); color: #fff;
-}
-.st-icon { width: calc(var(--gp) * 32); height: calc(var(--gp) * 32); image-rendering: pixelated; }
-/* a server with no icon: the game's own stand-in is a grey square with a question mark */
-.st-icon-none { display: block; background: #2b2b2b; box-shadow: inset 0 0 0 var(--gp) #555; position: relative; }
-.st-icon-none::after { content: "?"; position: absolute; inset: 0; display: grid; place-items: center; font: 400 calc(var(--gp) * 20)/1 var(--px-20); color: #8b8b8b; }
-.st-text { display: flex; flex-direction: column; gap: calc(var(--gp) * 2); min-width: 0; padding-top: var(--gp); overflow: hidden; }
-.st-line { display: flex; align-items: flex-start; justify-content: space-between; gap: calc(var(--gp) * 5); min-width: 0; }
-.st-right { display: flex; align-items: flex-start; gap: calc(var(--gp) * 5); flex: none; margin-right: calc(var(--gp) * 3); }
-.st-pic { display: block; max-width: none; height: auto; image-rendering: pixelated; }
-.st-name { min-width: 0; }
-img.st-name { object-fit: cover; object-position: left; max-width: 100%; height: calc(var(--gp) * 9); }
-.st-pic-text { white-space: pre; overflow: hidden; }
-.st-pic-line { display: block; height: calc(var(--gp) * 9); text-shadow: var(--gp) var(--gp) 0 rgba(0, 0, 0, 0.75); }
-.st-bars { width: calc(var(--gp) * 10); height: calc(var(--gp) * 8); flex: none; }
-.st-bars-up .st-bar { fill: #3fff3f; }
-.st-bars-wait .st-bar { fill: #3fff3f; animation: st-ping 1s steps(1, end) infinite; animation-delay: calc(var(--k) * -0.2s); }
-@keyframes st-ping { 0% { opacity: 1; } 20%, 100% { opacity: 0.18; } }
-@media (prefers-reduced-motion: reduce) { .st-bars-wait .st-bar { animation: none; opacity: 0.5; } }
+/* the header: as the Activity page's with its "art" or "night" backdrop, plus the status pill and when it was checked */
+.st-hero { margin: 0 0 14px; }
+.st-hero .about-name { font-size: 40px; line-height: 1; text-shadow: 3px 3px 0 #000; margin: 6px 0 0; }
+.st-hero .about-desc { color: #c9c3d6; }
+.st-hero .st-motd { color: #aaaaaa; font-weight: 600; text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.55); }
+.st-hero-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.st-hero .live { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px 3px 8px; font-size: 13px; font-weight: 600; color: #fff; background: rgba(0, 0, 0, 0.45); }
+.st-checked { font-size: 12.5px; color: #b9b2c9; }
+.st-icon-none { display: block; background: rgba(255, 255, 255, 0.08); position: relative; }
+.st-icon-none::after { content: "?"; position: absolute; inset: 0; display: grid; place-items: center; font: 400 64px/1 var(--px-40); color: rgba(255, 255, 255, 0.35); }
+.about-card[data-bg] .st-icon-none { box-shadow: -3px 0 0 #fff, 3px 0 0 #fff, 0 -3px 0 #fff, 0 3px 0 #fff, 6px 6px 0 rgba(0, 0, 0, 0.45); }
+.st-out[aria-busy="true"] .st-hero .dot { animation: st-wait 1s steps(2, end) infinite; }
+@keyframes st-wait { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .st-out[aria-busy="true"] .st-hero .dot { animation: none; } }
 
 .st-mcstats { display: flex; align-items: center; gap: 12px; margin: 14px 0; }
 .st-mcstats p { flex: 1 1 auto; margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--ink-2); min-width: 0; }
@@ -4359,27 +4344,35 @@ img.st-name { object-fit: cover; object-position: left; max-width: 100%; height:
 .st-logo { flex: none; }
 .st-mcstats-yes { box-shadow: var(--frame), inset 3px 0 0 var(--series-1); }
 .st-tiles { grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); }
-.st-version { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
-.st-state { display: flex; align-items: center; gap: 10px; }
-.st-state .dot { width: 10px; height: 10px; flex: none; }
-.st-state-up .dot { background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 25%, transparent); }
-.st-state-down .dot { background: var(--critical); }
-.st-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; align-items: start; }
+.st-clip { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+.st-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; align-items: start; }
 .st-cards > .card { margin: 0; }
+.st-chips { margin: 0; gap: 10px 12px; }
+.st-chips .chip, .st-top .chip { color: var(--ink); }
+.st-face { image-rendering: pixelated; background: var(--surface-2); }
 .st-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: 14px; }
 .st-facts dt { color: var(--ink-2); font-weight: 500; padding-top: 6px; }
 .st-facts dd { margin: 0; min-width: 0; padding-top: 6px; overflow-wrap: anywhere; }
 .st-facts dd:has(.st-copy) { padding-top: 2px; }
 .st-copy { padding: 4px 10px; }
-.st-motd-text { white-space: pre-line; }
 .st-blocked { color: var(--critical); font-weight: 550; }
 .st-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .st-list li { padding: 3px 9px; background: var(--raise); --pc: var(--raise); box-shadow: var(--pixel), var(--drop-sm); font-weight: 550; overflow-wrap: anywhere; }
-.st-list li:has(.st-more) { padding: 0; background: none; box-shadow: none; }
 .st-ver { color: var(--muted); font-weight: 400; }
-.st-more { border: 0; padding: 3px 4px; background: none; font: inherit; font-weight: 600; color: var(--series-1); cursor: pointer; }
+.st-more { border: 0; padding: 3px 4px; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--series-1); cursor: pointer; align-self: center; }
 .st-more:focus-visible { outline: 2px solid var(--series-1); outline-offset: 1px; }
 .st-none { margin: 0; font-size: 14px; color: var(--muted); }
+
+/* what its mcstats page has recorded: a heading, its tiles and last week's most played */
+.st-recorded:empty { display: none; }
+.st-sub { margin: 28px 0 12px; font: 400 26px/1.1 var(--px-30); }
+.st-sub span { color: var(--ink-2); }
+.st-top { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px 24px; }
+.st-top li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.st-rank { width: 2ch; flex: none; text-align: right; font: 400 20px/1 var(--px-20); color: var(--muted); }
+.st-top .chip { min-width: 0; }
+.st-top .chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-hours { margin-left: auto; flex: none; font: 400 20px/1 var(--px-20); color: var(--ink-2); }
 @media (max-width: 1000px) { .home-status { --gap: 68px; } }
 @media (max-width: 700px) {
   .st-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -4391,5 +4384,5 @@ img.st-name { object-fit: cover; object-position: left; max-width: 100%; height:
   .st-form { flex-wrap: wrap; }
   .st-form .st-address { flex-basis: 100%; order: -1; }
   .st-form .st-go { flex: 1 1 auto; }
-  .st-screen { padding: 16px 6px; }
+  .st-hero .about-name { font-size: 30px; }
 }

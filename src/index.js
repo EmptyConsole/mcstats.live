@@ -9,8 +9,8 @@
 //                        server's object checks the key itself. The old shared CHAT_INGEST_TOKEN still works,
 //                        for the first server (LEGACY_SLUG) only.
 //   /api/site/*          joining and making servers, and each account's list of them (src/site.js, src/myservers.js)
-//                        /api/ops/*  the operator's (src/ops.js); /api/site/status the landing page's server status
-//                        lookup (src/status.js)
+//                        /api/ops/*  the operator's (src/ops.js); /api/site/status and /api/site/skin/* the landing page's
+//                        server status lookup (src/status.js)
 //   /api/account/*       mcstats accounts: signing in and out, passwords (src/account.js)
 //   /api/discord/*       the Discord bot: Discord's interactions, adding it to a Discord server, player faces (src/discord/)
 //   /site-analytics, /api/site-analytics/*  numbers about the site itself, for its operators only; anyone else is
@@ -29,7 +29,7 @@ import { pictureOf } from './picture.js';
 import { handleOps } from './ops.js';
 import { serverById, serverBySlug, SITE_PATHS, SLUG_RE } from './directory.js';
 import { canonicalOf, indexable, sitemap } from './seo.js';
-import { serverStatus } from './status.js';
+import { serverStatus, statusSkin } from './status.js';
 import { joinByLink } from './joinlink.js';
 import { tenantEnv, tenantStub } from './tenantenv.js';
 import { remoteDb } from './sql.js';
@@ -390,6 +390,7 @@ export default {
     if (p === '/api/site/visit') return recordVisit(request, env, url);
     if (p === '/sitemap.xml') return sitemap(env, url);
     if (p === '/api/site/status') return serverStatus(request, env, url);
+    if (p.startsWith('/api/site/skin/')) return statusSkin(request, env, url);
     if (p.startsWith('/api/site/')) return handleSite(request, env, url);
     if (p.startsWith('/api/site-analytics/')) return handleSiteAnalytics(request, env, url);
     if (isSitePage(p)) return sitePage(request, env, url);

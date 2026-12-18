@@ -780,10 +780,13 @@ The front page has a lookup anyone can use, like mcstatus.io's: type a Java or B
 it's up, its message of the day, players, version, software, mods and plugins. `GET /api/site/status?address=…&edition=java|bedrock`
 (`src/status.js`) asks api.mcstatus.io, as each server's minute check does (`src/poll.js`), keeps only what the page shows,
 caches it a minute per address and allows 30 lookups a minute per visitor. The page (`public/home.js` "server status")
-draws the answer as the game's multiplayer list entry: the icon, the address, the message of the day in the game's font
-and § colors (`textPicture` in `public/mcfont.js`; the landing page may load `/api/mc/font.json` and `textures/font/*`
-for it, `serveHomeAsset` in `src/mcassets.js`), the player count and the signal bars, on the darkened dirt of the game's
-menus. `/?server=<address>[&edition=bedrock]#status` opens the page with that server looked up.
+shows it in the dashboard's own parts: the Activity page's header (`.about-card` with the server's icon blown up behind it,
+the message of the day in the game's § colors), tiles, who's on as head chips (faces cut from `GET /api/site/skin/<name>`,
+the same as a server's own `/api/skin`, 240 a minute per visitor; lines of text a server puts in its player list are left
+out) and cards for the details, mods and plugins. When the address has a public mcstats page, that page's own
+`/api/status` and last week's `/api/leaderboard` add what it has recorded: players seen, hours played, the most at once,
+cracked or premium, and the week's most played. `/?server=<address>[&edition=bedrock]#status` opens the page with that
+server looked up.
 
 It also says whether the server has a public page here. The directory keeps a copy of each server's game address
 (`MC_SERVER`, lowercased, without the default port: `cleanAddress`) in `servers.address` (directory migration 0015),

@@ -102,3 +102,13 @@ describe('the status lookup', () => {
     expect(out.mcstats).toEqual({ exact: [], maybe: [] });
   });
 });
+
+describe('players’ skins for the lookup', () => {
+  it('refuse what isn’t a player name, without asking anyone', async () => {
+    const asked = fakeStatus();
+    expect((await call('/api/site/skin/not%20a%20name')).status).toBe(400);
+    expect((await call('/api/site/skin/..%2F..%2Fx')).status).toBe(400);
+    expect(asked).toEqual([]);
+  });
+});
+

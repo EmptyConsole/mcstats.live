@@ -22,8 +22,17 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
+Nothing yet.
+
+## 2026-12-18
+
 ### Website
 
+- **Check any server** from the front page: type a Java or Bedrock server's address to see whether it's up, in
+  mcstats' own look: the server's header with its icon and colored message of the day, tiles for players, version and
+  edition, who's on with their faces, the details, mods and plugins. If the server has a public page on mcstats, it
+  links to it and shows what it has recorded: players seen, hours played, the most at once, cracked or premium, and
+  last week's most played. A lookup's address (`mcstats.live/?server=play.example.net`) can be shared.
 - Search engines: clearer titles and descriptions for the front page, the mod download and setting up a server,
   so they show up for searches like "Minecraft server stats" and "Paper stats plugin". A public server that lets
   search engines in is titled "<name>: Minecraft Server Stats, Players & Playtime" on its Activity page.
@@ -74,15 +83,6 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 - Linking a server, the last step: the time zone is a dropdown you can search by city or region, instead of a box to
   type its name in. The name and who can see the stats, already chosen when naming the server, aren't asked again
   (both are still on the Admin page), and "Open my server" is the same size as the Copy button beside it.
-
-## 2026-12-18
-
-### Website
-
-- **Check any server** from the front page: type a Java or Bedrock server's address to see whether it's up, its
-  message of the day (drawn in the game's own font and colors, as the multiplayer list shows it), players, version,
-  software, mods and plugins. If the server has a public page on mcstats, it says so and links to it. A lookup's address
-  (`mcstats.live/?server=play.example.net`) can be shared.
 
 ## 2026-12-15
 

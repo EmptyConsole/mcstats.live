@@ -96,8 +96,8 @@ summary, and share chat both ways, with players talking into the game through `/
 ### Check any server
 
 - **Server status for anyone**: type a Java or Bedrock server's address on the front page to see whether it's up,
-  its message of the day as the game shows it, who's on, its version, and its mods and plugins. If it has a public
-  page on mcstats, you'll find that too.
+  its message of the day, who's on, its version, and its mods and plugins. If it has a public page on mcstats, you'll
+  see what that page has recorded too: players seen, hours played and last week's most played.
 
 ## Privacy
 
