@@ -50,20 +50,20 @@ export class Tenant extends DurableObject {
       migrate(ctx.storage);
       this.load();
       await this.arm();
-      // the directory's copy of the address and of being public came after many servers were made: each fills its
-      // own in the first time it starts (not waited for; tried again next start if it fails)
+      // the directory's copy of the address came after many servers were made: each fills its own in the first time
+      // it starts (not waited for; tried again next start if it fails)
       if (this.settings.SLUG && this.settings.DIR_SYNC !== '1') this.ctx.waitUntil(this.syncDirectory());
     });
   }
 
-  // The directory keeps a copy of the server's game address and whether it's public, for the landing page's status
-  // lookup to find public servers by address (src/status.js). Written whenever either changes.
+  // The directory keeps a copy of the server's game address, for the landing page's status lookup to find public
+  // servers by address (src/status.js; whether it's public has its own copy, setPublicFlag in src/directory.js).
+  // Written whenever the address changes.
   // A failure is logged and never stops what changed the setting: the lookup only misses this server until next time.
   async syncDirectory() {
     const address = cleanAddress(this.settings.MC_SERVER || '') || null;
     try {
-      await this.env.DIRECTORY.prepare('UPDATE servers SET address = ?, public = ? WHERE id = ?')
-        .bind(address, this.settings.PUBLIC === '1' ? 1 : 0, this.id).run();
+      await this.env.DIRECTORY.prepare('UPDATE servers SET address = ? WHERE id = ?').bind(address, this.id).run();
     } catch (err) {
       console.error('directory sync:', err.message);
       return;
@@ -504,7 +504,7 @@ export class Tenant extends DurableObject {
     this.load();
     await clearCache(this.db);
     await this.arm();
-    if ('MC_SERVER' in clean || 'PUBLIC' in clean) await this.syncDirectory();
+    if ('MC_SERVER' in clean) await this.syncDirectory();
     return this.info();
   }
 

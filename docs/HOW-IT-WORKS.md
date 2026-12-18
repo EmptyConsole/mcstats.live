@@ -786,10 +786,10 @@ for it, `serveHomeAsset` in `src/mcassets.js`), the player count and the signal 
 menus. `/?server=<address>[&edition=bedrock]#status` opens the page with that server looked up.
 
 It also says whether the server has a public page here. The directory keeps a copy of each server's game address
-(`MC_SERVER`, lowercased, without the default port: `cleanAddress`) and whether it's public, in `servers.address` and
-`servers.public` (directory migration 0013). The server's object writes them whenever either setting changes, when it's
-made, and once the first time it starts after they were added (`syncDirectory` in `src/tenant.js`, which then sets
-`DIR_SYNC`). A public, open server with that address is named outright; with none, public servers whose page address
+(`MC_SERVER`, lowercased, without the default port: `cleanAddress`) in `servers.address` (directory migration 0015),
+beside `servers.public` (0014, for /join). The server's object writes the address whenever it changes, when the server
+is made, and once the first time it starts after the column was added (`syncDirectory` in `src/tenant.js`, which then
+sets `DIR_SYNC`). A public, open server with that address is named outright; with none, public servers whose page address
 or name holds the address's own name ("wysterncraft" in play.wysterncraft.xyz, `nameOf`) are offered as maybes. A
 private or closed server is never named. test/status.test.js covers both, and the refusals.
 
