@@ -44,13 +44,15 @@ final class WebChatLink {
 	interface Handler {
 		// claim is asked once, on the server thread, right before showing the message: false means the
 		// wait ran out and the sender was already told no, so it must not be shown (and never answer).
-		CompletableFuture<String> say(String name, String text, BooleanSupplier claim);
+		// log (2.18.0): false when the same message goes to the network's other servers too and one of them logs it,
+		// so the chat log has it once.
+		CompletableFuture<String> say(String name, String text, boolean log, BooleanSupplier claim);
 
 		// The same for a message from Discord (2.4.0): shown with a [Discord] tag instead of [Web]. guest: sent
 		// by someone on Discord who isn't linked to a player, so the name is theirs on Discord and must not pass
 		// for a player's.
-		default CompletableFuture<String> sayFromDiscord(String name, String text, boolean guest, BooleanSupplier claim) {
-			return say(name, text, claim);
+		default CompletableFuture<String> sayFromDiscord(String name, String text, boolean guest, boolean log, BooleanSupplier claim) {
+			return say(name, text, log, claim);
 		}
 
 		// The same for a whisper to one player in game (`to`); from is null for an admin.
@@ -216,6 +218,8 @@ final class WebChatLink {
 				.header("User-Agent", userAgent)
 				// whether chat may come over it (2.8.0): with web_chat=false it's open for Liveview only
 				.header("X-MCS-Web-Chat", c.webChat() ? "on" : "off");
+		// which server of a network this is (2.18.0): each has its own connection
+		if (!c.backend().isEmpty()) b.header("X-MCS-Backend", c.backend());
 		b.buildAsync(uri, new Listener()).whenComplete((ws, err) -> {
 			if (connectStarted != attempt || !connecting) { // given up on as stuck; a newer attempt may be under way
 				if (ws != null) ws.abort();
@@ -478,8 +482,9 @@ final class WebChatLink {
 		AtomicBoolean taken = new AtomicBoolean();
 		boolean discord = !admin && m.has("via") && "discord".equals(m.get("via").getAsString());
 		boolean guest = discord && m.has("guest") && m.get("guest").getAsBoolean();
-		(discord ? handler.sayFromDiscord(name, text, guest, () -> taken.compareAndSet(false, true))
-				: handler.say(name, text, () -> taken.compareAndSet(false, true)))
+		boolean log = !m.has("log") || m.get("log").getAsBoolean();
+		(discord ? handler.sayFromDiscord(name, text, guest, log, () -> taken.compareAndSet(false, true))
+				: handler.say(name, text, log, () -> taken.compareAndSet(false, true)))
 				.whenComplete((error, err) -> ack(ws, id, err != null ? "the server couldn't show it" : error));
 		ScheduledExecutorService e = exec;
 		if (e != null) {

@@ -332,6 +332,12 @@ export function deathsEmbed(srv, name, list, em = EM) {
 
 // One feed line for an event from the game (src/discord/relay.js).
 export function eventLine(e, em = EM) {
+  const line = eventText(e, em);
+  // on a network, which of its servers it happened on (src/backends.js)
+  return e.where && e.kind !== 'season' ? `${line} · ${esc(e.where)}` : line;
+}
+
+function eventText(e, em) {
   const who = e.name ? `**${nameMd(e.name)}**` : '';
   switch (e.kind) {
     case 'join': return `▶ ${who} joined${e.online != null ? ` (${e.online} online)` : ''}`;

@@ -476,5 +476,14 @@ window.MCS_I18N = { lang: 'uk', strings: {
   "This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.": "Цей обліковий запис ({email}) не має доступу до панелі. Попросіть адміна його надати.",
   "This page is only for admins.": "Ця сторінка лише для адмінів.",
   "The sample data has no server to change.": "У прикладових даних немає сервера, який можна змінити.",
-  "The sample data has no Discord.": "У прикладових даних немає Discord."
+  "The sample data has no Discord.": "У прикладових даних немає Discord.",
+  // networks: several servers on one page (src/backends.js)
+  "All servers": "Усі сервери",
+  "Season {n} is for {server} only.": "Сезон {n} лише для {server}.",
+  "The other servers carry on in the season before.": "Інші сервери продовжують у попередньому сезоні.",
+  "Time on each server": "Час на кожному сервері",
+  "went from {from} to {to}": "перейшов з {from} на {to}",
+  "send to one server only": "надіслати лише на один сервер",
+  "The sample data has no network.": "У прикладі даних немає мережі.",
+  "Server": "Сервер",
 } };

@@ -36,6 +36,7 @@ import { loadPerms } from './roles.js';
 import { json, ingestDenied } from './util.js';
 import { webChatOff } from './link.js';
 import { compareVersions } from './modupdate.js';
+import { backendParam, linkName, liveName } from './backends.js';
 
 const MAX_VIEWERS = 8;
 const MAX_PAGE_MESSAGE = 8 * 1024; // what the mod accepts from a page
@@ -45,8 +46,10 @@ const MAX_ASSET_BYTES = 32 * 1024 * 1024;
 const ASSET_NAME = /^[0-9a-f]{64}\.(png|json)$/;
 const KEY_LEVELS = ['viewer', 'control'];
 
-const link = (env) => env.LINK.get(env.LINK.idFromName('server'));
-const relay = (env) => env.LIVEVIEW.get(env.LIVEVIEW.idFromName('server'));
+// On a network each backend has its own world, so its own connection and relay (src/backends.js): the one the
+// request is for (the page says with ?backend=, the mod with its backend), '' on a single server.
+const link = (env) => env.LINK.get(env.LINK.idFromName(linkName(env.BACKEND || '')));
+const relay = (env) => env.LIVEVIEW.get(env.LIVEVIEW.idFromName(liveName(env.BACKEND || '')));
 const mayWatch = new Map(); // email -> when it was last found allowed to watch (for the asset burst only)
 const MAY_WATCH_MS = 20_000;
 
@@ -193,6 +196,9 @@ async function asset(request, env, url, ctx) {
 // Everything under /api/liveview, for a signed-in user with the "liveview" permission.
 export async function handleLiveview(request, env, url, who, ctx) {
   if (!who.perms?.liveview) return json({ error: 'forbidden' }, 403);
+  // which backend's world, on a network (?backend=; public/liveview.js asks for the one picked)
+  const b = backendParam(url);
+  env = { ...env, BACKEND: b ?? '' };
   if (!env.LIVEVIEW) return json({ error: 'not set up' }, 503);
   const path = url.pathname;
 

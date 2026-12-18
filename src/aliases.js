@@ -55,7 +55,7 @@ async function namedByMod(db, { uuid = null, name = null }) {
   const match = (c) => (uuid ? `lower(${c}) = ?1` : `${c} = ?1 COLLATE NOCASE`);
   const tries = [
     `SELECT json_extract(o.value, '$.uuid') AS uuid, json_extract(o.value, '$.name') AS name
-     FROM server_online s, json_each(s.players) o WHERE s.stopping = 0 AND ${match(`json_extract(o.value, '$.${col}')`)} LIMIT 1`,
+     FROM backend_online s, json_each(s.players) o WHERE s.stopping = 0 AND ${match(`json_extract(o.value, '$.${col}')`)} LIMIT 1`,
     `SELECT uuid, name FROM chat WHERE ${match(col)} AND uuid IS NOT NULL AND name IS NOT NULL ORDER BY ts_ms DESC LIMIT 1`,
     `SELECT uuid, name FROM gear WHERE ${match(col)} AND uuid IS NOT NULL ORDER BY ts DESC LIMIT 1`,
   ];

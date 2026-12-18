@@ -26,6 +26,7 @@ import { getConfig, getFeeds, getLink, noteFeed, setBroken } from './store.js';
 import { openServer } from './server.js';
 import { daySummary, lastHours, onlineNow, teamsOf } from './data.js';
 import { digestEmbeds, eventLine, faceUrl, NO_PINGS, onlineEmbed } from './render.js';
+import { shownBackends } from '../backends.js';
 import { clip, dayStart, esc, hourIn } from './text.js';
 
 const SECOND = 1000;
@@ -150,10 +151,12 @@ export class DiscordRelay extends DurableObject {
       db.prepare('SELECT alias, name FROM player_aliases'),
     ]).then(([h, a]) => [new Set(h.results.map((r) => r.name.toLowerCase())), new Map(a.results.map((r) => [r.alias.toLowerCase(), r.name]))]);
     const now = Date.now();
+    // on a network, each line says which of its servers it came from (src/backends.js)
+    const where = new Map((await shownBackends(db).catch(() => [])).map((b) => [b.id, b.name]));
     let queued = 0, status = false;
     for (const e of items) {
       if (e.name && hidden.has(String(e.name).toLowerCase())) continue;
-      const item = { ...e, name: e.name ? aliases.get(e.name.toLowerCase()) || e.name : e.name };
+      const item = { ...e, name: e.name ? aliases.get(e.name.toLowerCase()) || e.name : e.name, ...(where.size && { where: where.get(e.backend ?? '') || null }) };
       if (['join', 'leave', 'server'].includes(e.kind)) status = true;
       let feed = null;
       if (CHAT_KINDS.has(e.kind)) feed = share.chat && feedsRaw.chat ? 'chat' : null;
@@ -425,7 +428,7 @@ export class DiscordRelay extends DurableObject {
 // What a chat line looks like when it can't be posted as the player (no webhook, or several in one message).
 function chatLine(it, named) {
   const who = it.via === 'admin' ? '**[Admin]**' : it.name ? `**${it.name.replace(/_/g, '\\_')}**` : '**Server**';
-  const tag = it.via === 'web' ? '[Web] ' : '';
+  const tag = `${it.where && named ? `[${esc(it.where)}] ` : ''}${it.via === 'web' ? '[Web] ' : ''}`;
   if (it.kind === 'emote') return `* ${tag}${who} ${esc(it.text)}`;
   return named ? `${tag}${who}: ${esc(it.text)}` : esc(it.text);
 }
@@ -433,7 +436,7 @@ function chatLine(it, named) {
 // The name a chat line is posted under (a webhook's username: 1-80 characters, and Discord refuses some words).
 function chatUsername(it) {
   const base = it.via === 'admin' ? '[Admin]' : it.name || 'Server';
-  const name = `${it.via === 'web' ? '[Web] ' : ''}${base}`;
+  const name = `${it.where ? `[${it.where}] ` : ''}${it.via === 'web' ? '[Web] ' : ''}${base}`;
   return clip(name.replace(/discord|clyde/gi, (w) => `${w[0]}​${w.slice(1)}`), 80);
 }
 

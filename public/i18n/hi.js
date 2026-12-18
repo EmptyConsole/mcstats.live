@@ -476,5 +476,14 @@ window.MCS_I18N = { lang: 'hi', strings: {
   "This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.": "इस खाते ({email}) को डैशबोर्ड की पहुँच नहीं है। किसी एडमिन से अनुमति देने को कहें।",
   "This page is only for admins.": "यह पेज सिर्फ़ एडमिन के लिए है।",
   "The sample data has no server to change.": "नमूना डेटा में बदलने के लिए कोई सर्वर नहीं है।",
-  "The sample data has no Discord.": "नमूना डेटा में Discord नहीं है।"
+  "The sample data has no Discord.": "नमूना डेटा में Discord नहीं है।",
+  // networks: several servers on one page (src/backends.js)
+  "All servers": "सभी सर्वर",
+  "Season {n} is for {server} only.": "सीज़न {n} सिर्फ़ {server} के लिए है।",
+  "The other servers carry on in the season before.": "बाकी सर्वर पिछले सीज़न में चलते रहते हैं।",
+  "Time on each server": "हर सर्वर पर समय",
+  "went from {from} to {to}": "{from} से {to} गए",
+  "send to one server only": "सिर्फ़ एक सर्वर पर भेजें",
+  "The sample data has no network.": "नमूना डेटा में कोई नेटवर्क नहीं है।",
+  "Server": "सर्वर",
 } };

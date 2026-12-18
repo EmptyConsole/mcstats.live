@@ -13,6 +13,9 @@
 // back the moment the player moves again.
 // With no list for ONLINE_FRESH_SECONDS (the mod isn't running, or the server is asleep) what this
 // knows is marked stale, and pages go back to the once-a-minute check's numbers.
+// On a network (src/backends.js) each backend sends its own list and its own lines: each list is kept apart
+// (st.lists), and the page gets them together, each player saying which backend they're on. A player leaving
+// one backend for another is a leave there and a join here, so a leave only counts on the backend it came from.
 //
 // Pages connect with a WebSocket (GET /api/live, signed in like the rest of /api/). Sockets hibernate
 // between updates, so an open page costs next to nothing; what's known is kept in this object's own
@@ -30,6 +33,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { siblingEnv } from './tenantenv.js';
 import { ONLINE_FRESH_SECONDS } from './online.js';
 import { json } from './util.js';
+import { backendIds, linkName } from './backends.js';
 
 const INFO_MS = 5 * 60_000; // hidden players and aliases are read again after this long
 const JOIN_MEMORY_MS = 120_000; // a join line older than this doesn't give anyone's start time
@@ -90,23 +94,27 @@ export class Presence extends DurableObject {
       return new Response(null, { status: 101, webSocket: client });
     }
 
-    // who's in game and who's on the website, for sending a whisper (src/link.js)
+    // who's in game and who's on the website, for sending a whisper (src/link.js); where: each player's backend
     if (path === '/state') {
-      return json({ game: this.st.up ? this.st.players.map((p) => p.name) : [], web: this.webNames() });
+      const on = this.st.up ? this.st.players : [];
+      return json({ game: on.map((p) => p.name), where: Object.fromEntries(on.map((p) => [p.name, p.backend ?? ''])), web: this.webNames() });
     }
 
     if (request.method !== 'POST') return json({ error: 'not found' }, 404);
     const body = await request.json().catch(() => null);
 
-    // the mod's list: { players: [{ uuid, name, afk? }], stopping }, already checked by src/online.js
+    // a backend's list: { backend, players: [{ uuid, name, afk? }], stopping }, already checked by src/online.js
     if (path === '/report' && body && Array.isArray(body.players)) {
       const now = Date.now();
       const before = this.key();
       const prev = new Set(this.st.players.map((p) => p.uuid));
-      this.st.reportAt = now;
-      this.st.stopping = !!body.stopping;
-      this.st.up = !body.stopping;
-      this.st.players = body.stopping ? [] : body.players.map((p) => ({ uuid: p.uuid, name: p.name, ...(Number.isFinite(p.afk) && { afk: p.afk }) }));
+      const backend = typeof body.backend === 'string' ? body.backend : '';
+      this.st.lists ??= {};
+      this.st.lists[backend] = {
+        at: now, stopping: !!body.stopping,
+        players: body.stopping ? [] : body.players.map((p) => ({ uuid: p.uuid, name: p.name, backend, ...(Number.isFinite(p.afk) && { afk: p.afk }) })),
+      };
+      this.merge(now);
       const missing = [];
       for (const p of this.st.players) if (!prev.has(p.uuid) && !this.st.since[p.uuid]) missing.push(p);
       await this.fillSince(missing, now);
@@ -136,9 +144,12 @@ export class Presence extends DurableObject {
       return json({ ok: true });
     }
 
-    // the server mod's web chat connection came up or went down (src/link.js): { up }
+    // a backend's web chat connection came up or went down (src/link.js): { up, backend }. Messages can reach the
+    // game while any backend's is up.
     if (path === '/link' && body) {
-      this.st.link = body.up === true;
+      this.st.links ??= {};
+      this.st.links[typeof body.backend === 'string' ? body.backend : ''] = body.up === true;
+      this.st.link = Object.values(this.st.links).some(Boolean);
       await this.save();
       this.send(JSON.stringify({ type: 'link', up: this.st.link }));
       return json({ ok: true });
@@ -157,7 +168,19 @@ export class Presence extends DurableObject {
 
   // What a list looks like, to tell whether it changed.
   key() {
-    return `${this.st.up ? 1 : 0}|${this.st.players.map((p) => `${p.uuid}:${p.name}${p.afk ? ':afk' : ''}`).sort().join(',')}`;
+    return `${this.st.up ? 1 : 0}|${this.st.players.map((p) => `${p.uuid}:${p.name}:${p.backend ?? ''}${p.afk ? ':afk' : ''}`).sort().join(',')}`;
+  }
+
+  // Every backend's list that's recent enough, together: who's on (each player once, on the backend whose list is
+  // newest), whether any of it is up, and when the last list came. A list too old to trust no longer counts.
+  merge(now) {
+    const fresh = Object.values(this.st.lists || {}).filter((l) => now - l.at <= ONLINE_FRESH_SECONDS * 1000).sort((a, b) => a.at - b.at);
+    const who = new Map();
+    for (const l of fresh) for (const p of l.players) who.set(p.uuid, p);
+    this.st.players = [...who.values()];
+    this.st.reportAt = fresh.length ? fresh[fresh.length - 1].at : this.st.reportAt;
+    this.st.up = fresh.some((l) => !l.stopping);
+    this.st.stopping = !!fresh.length && fresh.every((l) => l.stopping);
   }
 
   // Chat lines move the list on until the next full list arrives. A line older than the last list is
@@ -168,23 +191,37 @@ export class Presence extends DurableObject {
     for (const e of events) {
       if (!e || !Number.isFinite(e.ts) || now - e.ts > JOIN_MEMORY_MS) continue;
       const lname = typeof e.name === 'string' ? e.name.toLowerCase() : '';
+      const backend = typeof e.backend === 'string' ? e.backend : '';
       if (e.kind === 'join' && lname) this.st.joins[lname] = e.ts;
-      if (e.ts <= this.st.reportAt) continue;
+      // (a line older than its own backend's last list is already in that list)
+      if (e.ts <= (this.st.lists?.[backend]?.at ?? this.st.reportAt)) continue;
       if (e.kind === 'server') {
+        // a backend starting or stopping: its players are gone; the network is up while another backend is
         const stopped = /stopp/i.test(e.text || '');
-        if (this.st.players.length || this.st.up !== !stopped) changed = true;
-        this.st.players = [];
-        this.st.up = !stopped;
-        this.st.stopping = stopped;
+        const left = this.st.players.filter((p) => (p.backend ?? '') !== backend);
+        if (left.length !== this.st.players.length) changed = true;
+        this.st.players = left;
+        if (this.st.lists?.[backend]) this.st.lists[backend] = { ...this.st.lists[backend], at: e.ts, stopping: stopped, players: [] };
+        const others = Object.entries(this.st.lists || {}).some(([b, l]) => b !== backend && !l.stopping && now - l.at <= ONLINE_FRESH_SECONDS * 1000);
+        const up = !stopped || others;
+        if (this.st.up !== up) changed = true;
+        this.st.up = up;
+        this.st.stopping = !up;
         continue;
       }
       if (!lname) continue;
       const at = this.st.players.findIndex((p) => p.name.toLowerCase() === lname);
-      if (e.kind === 'leave' && at >= 0) {
+      // a leave from a backend they've already moved on from changes nothing
+      if (e.kind === 'leave' && at >= 0 && (this.st.players[at].backend ?? '') === backend) {
         this.st.players.splice(at, 1);
         changed = true;
-      } else if (e.kind === 'join' && at < 0 && typeof e.uuid === 'string' && e.uuid) {
-        const p = { uuid: e.uuid.toLowerCase(), name: e.name };
+      } else if (e.kind === 'join' && typeof e.uuid === 'string' && e.uuid) {
+        if (at >= 0) {
+          // moved here from another backend: the same session, on a new backend
+          if ((this.st.players[at].backend ?? '') !== backend) { this.st.players[at] = { ...this.st.players[at], backend }; changed = true; }
+          continue;
+        }
+        const p = { uuid: e.uuid.toLowerCase(), name: e.name, backend };
         this.st.players.push(p);
         this.st.since[p.uuid] = e.ts;
         this.st.up = true;
@@ -271,7 +308,7 @@ export class Presence extends DurableObject {
         seen.start_ts = Math.min(seen.start_ts, since);
         if (seen.afk && p.afk) seen.afk = Math.max(seen.afk, p.afk);
         else delete seen.afk;
-      } else people.set(name.toLowerCase(), { uuid, name, start_ts: since, ...(p.afk && { afk: p.afk }) });
+      } else people.set(name.toLowerCase(), { uuid, name, start_ts: since, backend: p.backend ?? '', ...(p.afk && { afk: p.afk }) });
     }
     const players = [...people.values()].sort((a, b) => a.start_ts - b.start_ts || a.name.localeCompare(b.name));
     const fresh = this.st.reportAt > 0 && Date.now() - this.st.reportAt <= ONLINE_FRESH_SECONDS * 1000;
@@ -321,13 +358,18 @@ export class Presence extends DurableObject {
     this.webKey = key;
     await this.ctx.storage.put('webKey', key);
     if (this.env.LINK) {
-      try {
-        await this.env.LINK.get(this.env.LINK.idFromName('server')).fetch('https://link/web', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ names }),
-        });
-      } catch (err) {
-        console.error('presence web list:', err.message);
-      }
+      // every backend's mod hears it (src/backends.js): a whisper can be typed in game on any of them
+      let ids = [''];
+      try { ids = await backendIds(this.env.DB); } catch { /* just the unnamed one */ }
+      await Promise.all(ids.map(async (b) => {
+        try {
+          await this.env.LINK.get(this.env.LINK.idFromName(linkName(b))).fetch('https://link/web', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ names }),
+          });
+        } catch (err) {
+          console.error('presence web list:', err.message);
+        }
+      }));
     }
     await this.broadcast(false);
   }

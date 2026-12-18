@@ -15,8 +15,8 @@ const T0 = Math.floor(Date.now() / 3600_000) * 3600 - 7200;
 async function minute(server, ts, players) {
   await runInDurableObject(tenant(server), async (obj, state) => {
     state.storage.sql.exec(
-      `INSERT INTO server_online (id, ts, players, stopping) VALUES (1, ?1, ?2, 0)
-       ON CONFLICT(id) DO UPDATE SET ts = excluded.ts, players = excluded.players, stopping = 0`,
+      `INSERT INTO backend_online (backend, ts, players, stopping) VALUES ('', ?1, ?2, 0)
+       ON CONFLICT(backend) DO UPDATE SET ts = excluded.ts, players = excluded.players, stopping = 0`,
       ts, JSON.stringify(players.map(([uuid, name]) => ({ uuid, name }))));
     await poll(obj.serverEnv(), ts);
     state.storage.sql.exec('DELETE FROM cache');

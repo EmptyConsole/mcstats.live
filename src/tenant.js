@@ -11,6 +11,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { localDb } from './sql.js';
 import { DATA_TABLES, migrate } from './tenant/schema.js';
+const NETWORK_TABLES = ['backends', 'backend_online', 'stints', 'snapshot_backends'];
 import { SETTING_RE, tenantEnv } from './tenantenv.js';
 import { handleApi } from './api.js';
 import { poll, softwareFrom } from './poll.js';
@@ -30,6 +31,8 @@ import { handleSeasons } from './seasonadmin.js';
 import { modOnline } from './online.js';
 import { cleanCommandsOff } from './commands.js';
 import { TEAM_SOURCES, TEAM_USES } from './teamsync.js';
+import { cleanBackend, handleNetwork, linkName, shownBackends } from './backends.js';
+import { configFor, uploadOrigin } from './site.js';
 
 const ADDRESS_RE = /^[A-Za-z0-9.-]+(:\d{1,5})?$/;
 const MINUTE = 60_000;
@@ -247,7 +250,7 @@ export class Tenant extends DurableObject {
   }
 
   async info() {
-    const key = this.ctx.storage.sql.exec('SELECT created_at FROM api_keys ORDER BY created_at DESC LIMIT 1').toArray()[0];
+    const key = this.ctx.storage.sql.exec('SELECT created_at FROM api_keys WHERE backend IS NULL ORDER BY created_at DESC LIMIT 1').toArray()[0];
     const members = this.ctx.storage.sql.exec('SELECT COUNT(*) AS n FROM user_perms').one().n;
     const visible = Object.fromEntries(PUBLIC_SETTINGS.filter((k) => this.settings[k] != null).map((k) => [k, this.settings[k]]));
     return {
@@ -265,29 +268,66 @@ export class Tenant extends DurableObject {
     };
   }
 
-  // A new mod key (its hash). The old one is deleted in the same transaction: it stops working at once.
+  // A new mod key (its hash). The old one is deleted in the same transaction: it stops working at once. A network's
+  // backends' own keys (src/backends.js) are left as they are.
   async setKey(keyHash) {
     const now = Math.floor(Date.now() / 1000);
     this.ctx.storage.transactionSync(() => {
-      this.ctx.storage.sql.exec('DELETE FROM api_keys');
+      this.ctx.storage.sql.exec('DELETE FROM api_keys WHERE backend IS NULL');
       this.ctx.storage.sql.exec('INSERT INTO api_keys (key_hash, created_at) VALUES (?, ?)', keyHash, now);
     });
     return now;
   }
 
-  // Whether `token` is this server's mod key: { ok, paused }. The first server also takes the old shared
+  // Whether `token` is this server's mod key: { ok, paused, backend }. The first server also takes the old shared
   // CHAT_INGEST_TOKEN. An upload that gets in is noted, for /new's "waiting for your server".
-  async verifyKey(token) {
-    let ok = false;
+  // said: the backend the mod's config names (backend=, mod 2.18.0; '' for none). A key made for one backend on
+  // Admin → Network (src/backends.js) uploads as that backend whatever the config says, and with LOCKED_KEYS on
+  // only those keys work.
+  async verifyKey(token, said = '') {
+    let ok = false, backend = cleanBackend(said) || '', keyed = 'shared';
     if (typeof token === 'string' && token.length >= 32 && token.length <= 200) {
       const legacy = this.settings.LEGACY === '1' && (this.env.CHAT_INGEST_TOKEN || '').length >= 32;
       if (legacy && (await sameString(token, this.env.CHAT_INGEST_TOKEN))) ok = true;
-      else ok = this.ctx.storage.sql.exec('SELECT 1 FROM api_keys WHERE key_hash = ?', await sha256Hex(token)).toArray().length > 0;
+      else {
+        const row = this.ctx.storage.sql.exec('SELECT backend FROM api_keys WHERE key_hash = ?', await sha256Hex(token)).toArray()[0];
+        ok = !!row;
+        if (row?.backend != null) { backend = row.backend; keyed = 'locked'; }
+      }
+      if (ok && keyed === 'shared' && this.settings.LOCKED_KEYS === '1') ok = false;
     }
     // a closed server's key stops working at once (src/closing.js), as the directory's lookups do
     if (this.settings.CLOSED_AT) ok = false;
     if (ok && this.noteUpload()) await this.arm(); // the mod's first upload starts the checks on a server with no address
-    return { ok, paused: this.settings.PAUSED === '1' };
+    if (ok) this.noteBackend(backend, keyed);
+    return { ok, paused: this.settings.PAUSED === '1', backend };
+  }
+
+  // A network's backends (src/backends.js): each one that uploads is in the table, with when it was last heard
+  // from (written at most once a minute) and which key it used. The list the pages get is kept here until it changes.
+  noteBackend(id, keyed) {
+    const now = Math.floor(Date.now() / 1000);
+    this.backendNoted ??= new Map();
+    const was = this.backendNoted.get(id);
+    if (was && now - was.at < 60 && was.keyed === keyed) return;
+    this.backendNoted.set(id, { at: now, keyed });
+    const sql = this.ctx.storage.sql;
+    const known = sql.exec('SELECT 1 FROM backends WHERE id = ?', id).toArray().length > 0;
+    if (!known && sql.exec('SELECT COUNT(*) AS n FROM backends').one().n >= 24) return; // full: Admin → Network says so
+    sql.exec(`INSERT INTO backends (id, first_seen, last_seen, keyed) VALUES (?1, ?2, ?2, ?3)
+      ON CONFLICT(id) DO UPDATE SET last_seen = ?2, keyed = ?3, first_seen = COALESCE(first_seen, ?2)`, id, now, keyed);
+    if (!known) this.forgetBackends();
+  }
+
+  async shownBackends() {
+    this.backendList ??= await shownBackends(this.db);
+    return this.backendList;
+  }
+
+  // after Admin → Network changes the list: read it again, and note the next upload from a forgotten backend
+  forgetBackends() {
+    this.backendList = null;
+    this.backendNoted = null;
   }
 
   // The server software the status ping last named (src/poll.js softwareFrom), kept as PING_SOFTWARE when it changes.
@@ -317,12 +357,14 @@ export class Tenant extends DurableObject {
   // Which mod is uploading, from its User-Agent ("mcstats-chat/2.9.0 (Minecraft 1.21.11) Paper"): handed to the server's
   // ServerLink when it changes, which keeps the version the admin page's update notice and site analytics go by.
   // (Its web chat connection says the same when it connects, but a mod with web chat and Liveview off never does.)
-  noteAgent(agent) {
-    if (!agent || !/mcstats-chat\//.test(agent) || agent === this.agentSeen) return;
-    this.agentSeen = agent;
+  noteAgent(agent, backend = '') {
+    this.agentSeen ??= new Map();
+    if (!agent || !/mcstats-chat\//.test(agent) || agent === this.agentSeen.get(backend)) return;
+    this.agentSeen.set(backend, agent);
     const env = this.serverEnv();
     if (!env.LINK) return;
-    const stub = env.LINK.get(env.LINK.idFromName('server'));
+    // (each backend of a network has its own connection, which keeps its own mod's version)
+    const stub = env.LINK.get(env.LINK.idFromName(linkName(backend)));
     this.ctx.waitUntil(stub.fetch('https://link/agent', { method: 'POST', headers: { 'X-MCS-Agent': agent } }).catch(() => {}));
   }
 
@@ -421,6 +463,13 @@ export class Tenant extends DurableObject {
         const n = Number(v || 1);
         if (!Number.isInteger(n) || n < 1 || n > 99) return { error: 'The season is a number from 1 to 99.' };
         clean[k] = String(n);
+      } else if (k === 'LOCKED_KEYS') {
+        return { error: 'Which keys work is set on Admin → Network.' };
+      } else if (/^SEASON\d{1,2}_BACKEND$/.test(k)) {
+        // the one backend a season applies to on a network (src/seasons.js); '' every backend
+        const b = cleanBackend(v);
+        if (b == null) return { error: 'That isn’t one of the network’s backends.' };
+        clean[k] = b;
       } else if (k === 'CHAT_RESETS') {
         if (v.split(/[\s,]+/).filter(Boolean).some((t) => parseStart(t) == null)) return { error: 'Chat resets are dates (e.g. 2026-11-15T18:00:00-08:00), separated by commas.' };
         clean[k] = v;
@@ -551,7 +600,7 @@ export class Tenant extends DurableObject {
   async gate(proof) {
     const who = await this.access(proof);
     const perms = who?.email ? await loadPerms(this.serverEnv(), { email: who.email }) : null;
-    return { who, member: !!perms?.role, admin: !!(perms?.admin || perms?.super), tenant: this.tenant, settings: { ...this.settings } };
+    return { who, member: !!perms?.role, admin: !!(perms?.admin || perms?.super), tenant: this.tenant, settings: { ...this.settings }, backends: await this.shownBackends() };
   }
 
   // One row of an account's "Your servers" list (src/myservers.js): what the account is here, and who's on now.
@@ -656,7 +705,8 @@ export class Tenant extends DurableObject {
 
   // rows: [[...values]] in the order of `columns`; replaces rows with the same key, so a chunk can be sent twice.
   async importRows(table, columns, rows) {
-    if (!DATA_TABLES.includes(table)) return { error: `unknown table ${table}` };
+    // (and a network's own tables, src/backends.js: a test server's made-up history comes in this way too)
+    if (!DATA_TABLES.includes(table) && !NETWORK_TABLES.includes(table)) return { error: `unknown table ${table}` };
     const known = new Set(this.ctx.storage.sql.exec(`PRAGMA table_info(${table})`).toArray().map((c) => c.name));
     if (!Array.isArray(columns) || !columns.length || !columns.every((c) => typeof c === 'string' && known.has(c))) return { error: 'unknown columns' };
     if (!Array.isArray(rows) || rows.length > 5000 || rows.some((r) => !Array.isArray(r) || r.length !== columns.length)) return { error: 'bad rows' };
@@ -699,15 +749,15 @@ export class Tenant extends DurableObject {
     const url = new URL(request.url);
     if (request.headers.get('X-MCS-Ingest') === '1') {
       const auth = request.headers.get('Authorization') || '';
-      const { ok, paused } = await this.verifyKey(auth.startsWith('Bearer ') ? auth.slice(7).trim() : '');
+      const { ok, paused, backend } = await this.verifyKey(auth.startsWith('Bearer ') ? auth.slice(7).trim() : '', request.headers.get('X-MCS-Backend') || '');
       if (!ok) return json({ error: 'unauthorized' }, 401);
       this.noteHeard(url.pathname);
       this.noteWebChat(request.headers.get('X-MCS-Web-Chat'));
-      this.noteAgent(request.headers.get('User-Agent'));
+      this.noteAgent(request.headers.get('User-Agent'), backend);
       // while the server's old data is being copied in, uploads wait (the mod keeps them and tries again)
       if (paused) return json({ error: 'paused' }, 503);
       // AUTO_EXTENSION: an upload that finds what an extension is for switches it on, once (src/extensions.js `auto`)
-      return handleApi(request, this.serverEnv({ INGEST_OK: true, AUTO_EXTENSION: (id) => this.autoExtension(id) }), url, this.ctx);
+      return handleApi(request, this.serverEnv({ INGEST_OK: true, BACKEND: backend, AUTO_EXTENSION: (id) => this.autoExtension(id) }), url, this.ctx);
     }
     let proof = null;
     try {
@@ -719,6 +769,10 @@ export class Tenant extends DurableObject {
     if (who && url.pathname === '/api/admin/server') return handleServerAdmin(this, request, url, who);
     // its seasons too: they're this object's settings
     if (who && url.pathname === '/api/admin/seasons') return handleSeasons(this, request, url, who);
+    // a network's backends, their keys and names (Admin → Network, src/backends.js)
+    if (who && url.pathname === '/api/admin/network') {
+      return handleNetwork(this, request, url, who, (key) => configFor(uploadOrigin(this.env, url), key));
+    }
     // its icon (Admin → Server), for anyone who may look at its pages
     if (who && url.pathname === '/api/icon' && request.method === 'GET') {
       const png = this.icon();

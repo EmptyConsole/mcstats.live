@@ -294,8 +294,10 @@ final class Uploader {
 					.header("Content-Type", "application/json")
 					.header("Authorization", "Bearer " + c.token())
 					.header("User-Agent", userAgent)
-					.header("X-MCS-Web-Chat", c.webChat() ? "on" : "off")
-					.POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8));
+					.header("X-MCS-Web-Chat", c.webChat() ? "on" : "off");
+			// which server of a network this is (2.18.0); none on a single server
+			if (!c.backend().isEmpty()) req.header("X-MCS-Backend", c.backend());
+			req.POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8));
 			HttpResponse<String> res = http.send(req.build(), HttpResponse.BodyHandlers.ofString());
 			if (res.statusCode() >= 200 && res.statusCode() < 300) {
 				String p = res.headers().firstValue("X-MCS-Page").orElse(null);

@@ -103,14 +103,15 @@ export async function ingestAdvancements(request, env) {
     }
   }
   const stmt = env.DB.prepare(
-    `INSERT INTO advancements (name, uuid, ts, data) VALUES (?1, ?2, ?3, ?4)
-     ON CONFLICT(name) DO UPDATE SET uuid = excluded.uuid, ts = excluded.ts, data = excluded.data WHERE excluded.ts >= advancements.ts`
+    // (backend: which server of a network it's from, src/backends.js; the latest wins, wherever it's from)
+    `INSERT INTO advancements (name, uuid, ts, data, backend) VALUES (?1, ?2, ?3, ?4, ?5)
+     ON CONFLICT(name) DO UPDATE SET uuid = excluded.uuid, ts = excluded.ts, data = excluded.data, backend = excluded.backend WHERE excluded.ts >= advancements.ts`
   );
   let stored = 0;
   for (const p of players) {
     if (!p || typeof p !== 'object' || typeof p.name !== 'string' || !NAME_RE.test(p.name) || !okTime(p.ts)) continue;
     const uuid = typeof p.uuid === 'string' && UUID_RE.test(p.uuid) ? p.uuid.toLowerCase() : null;
-    rows.push(stmt.bind(p.name, uuid, Math.floor(p.ts / 1000), JSON.stringify(cleanProgress(p))));
+    rows.push(stmt.bind(p.name, uuid, Math.floor(p.ts / 1000), JSON.stringify(cleanProgress(p)), env.BACKEND || ''));
     stored++;
   }
   if (rows.length) await env.DB.batch(rows);

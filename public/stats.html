@@ -89,6 +89,9 @@
           <ul class="pfind-list" id="pfind-list" role="listbox" aria-label="Players"></ul>
         </div>
       </div>
+      <!-- on a network (several Minecraft servers on one page, src/backends.js): show all of them, or one
+           (app.js setupBackendPick fills it in) -->
+      <label class="bk-pick-wrap"><span class="sr-only">Server</span><select id="bk-pick" class="bk-pick" hidden></select></label>
       <div class="seg name-toggle" id="name-toggle" role="group" aria-label="Show players by" hidden>
         <button type="button" data-v="ign" title="Show in-game names">IGN</button><button type="button" data-v="real" title="Show real names">Name</button>
       </div>
@@ -261,6 +264,8 @@
               <div class="tile-value" id="p-chat">–</div><div class="tile-sub" id="p-chat-sub"></div>
             </div>
           </div>
+          <!-- on a network: their time on each of its servers this season (app.js renderPlayerBackends) -->
+          <div class="bk-split" id="p-backends" hidden></div>
         </div>
       </div>
 
@@ -410,6 +415,7 @@
             <a href="#/admin/server" id="adm-tab-server">Server<i class="adm-rail-n" hidden></i></a>
             <a href="#/admin/extensions" id="adm-tab-extensions">Extensions<i class="adm-rail-n" hidden></i></a>
             <a href="#/admin/discord" id="adm-tab-discord">Discord</a>
+            <a href="#/admin/network" id="adm-tab-network">Network</a>
             <!-- owners and super admins only (app.js shows it once /api/me says so) -->
             <a href="#/admin/roles" id="adm-tab-roles" hidden>Roles</a>
             <span class="adm-rail-rule" aria-hidden="true"></span>
@@ -427,6 +433,7 @@
           <div id="analytics" hidden></div>
           <div id="roles" hidden></div>
           <div id="discord-admin" hidden></div>
+          <div id="network-admin" hidden></div>
           <div id="adm-bar"></div>
         </div>
       </div>
@@ -444,6 +451,8 @@
             <a role="tab" href="#/live/log" data-tab="log">Log<span class="tab-badge" id="lv-log-badge" hidden></span></a>
             <a role="tab" href="#/live/console" data-tab="console">Console</a>
           </div>
+          <!-- on a network: which of its servers' world to watch (public/liveview.js) -->
+          <label class="bk-pick-wrap"><span class="sr-only">Server</span><select id="lv-backend" class="bk-pick" hidden></select></label>
           <button type="button" class="lv-control" id="lv-control-pill" aria-pressed="false">
             <svg class="lv-lock" width="14" height="16" viewBox="0 0 7 8" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path class="lv-lock-bar" d="M1 1h1v3H1zM5 1h1v3H5zM2 0h3v1H2z"/><path d="M0 4h7v4H0z"/><path class="lv-lock-hole" d="M3 5h1v2H3z"/></svg>
             <span id="lv-control-label">Watching only</span>

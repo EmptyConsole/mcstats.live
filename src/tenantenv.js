@@ -30,10 +30,14 @@
 //   PING_SOFTWARE           the server software the status ping last named, { edition, name } as JSON (src/tenant.js
 //                           noteSoftware; read by src/admin.js modEdition). Not a setting anyone can change
 //   LAST_UPLOAD_AT          when the mod last uploaded anything (unix seconds), for telling admins it has gone quiet
+//   SEASONn_BACKEND         the one backend season n applies to on a network ('' or unset: every backend; src/seasons.js)
+//   LOCKED_KEYS             '1' when only backends' own keys may upload, not the server's shared one (src/backends.js)
+//   BACKEND                 for the mod's uploads and connections: which backend of a network sent it ('' for the
+//                           unnamed one: every single server). For a backend's own ServerLink and LiveRelay, theirs
 //   TENANT                  { id, slug, name }
 import { remoteDb } from './sql.js';
 
-export const SETTING_RE = /^(MC_SERVER|TZ_NAME|TZ_VIEWER|TZ_PICK|LANG|CURRENT_SEASON|CHAT_RESETS|PUBLIC|INDEXABLE|ACCENT|TAB_STYLE|LAYOUT|ABOUT|BANNER|BANNER_BG|EXTENSIONS|EXTENSION_OPTS|COMMANDS_OFF|COMMANDS_FOLD|MOD_AUTO_UPDATE|DATA_NOTE|AFK|TEAM_SOURCE|TEAM_USE|SEASON\d{1,2}_(START|OPENS))$/;
+export const SETTING_RE = /^(MC_SERVER|TZ_NAME|TZ_VIEWER|TZ_PICK|LANG|CURRENT_SEASON|CHAT_RESETS|PUBLIC|INDEXABLE|ACCENT|TAB_STYLE|LAYOUT|ABOUT|BANNER|BANNER_BG|EXTENSIONS|EXTENSION_OPTS|COMMANDS_OFF|COMMANDS_FOLD|MOD_AUTO_UPDATE|DATA_NOTE|AFK|TEAM_SOURCE|TEAM_USE|SEASON\d{1,2}_(START|OPENS|BACKEND)|LOCKED_KEYS)$/;
 
 // The site-wide values every server shares.
 const SHARED = ['ASSETS', 'MC_VERSION', 'SUPER_ADMIN_EMAIL', 'SESSION_SECRET', 'RESEND_API_KEY', 'EMAIL_FROM', 'EMAIL_DEV_LOG', 'LIMITER', 'DEV_NO_AUTH', 'DEV_EMAIL'];
@@ -74,11 +78,13 @@ export function tenantEnv(raw, tenant, db, settings = {}, extra = {}) {
 
 // For a server's other objects (ServerLink, Presence, LiveRelay), which are named by the server's id: its
 // env, with the database reached through its Tenant object. They don't need its settings.
+// A network's backends each have their own ServerLink and LiveRelay, named '<server id>:link:<backend>' and
+// '<server id>:live:<backend>' (src/backends.js linkName); BACKEND says which, '' for the server's own.
 export function siblingEnv(raw, ctx) {
-  const id = ctx.id.name;
-  if (!id || !/^[0-9a-f]{16}$/.test(id)) {
+  const m = /^([0-9a-f]{16})(?::(?:link|live):([a-z0-9_-]{1,24}))?$/.exec(ctx.id.name || '');
+  if (!m) {
     // an instance from before servers had their own (named 'server'): nothing to reach
     return { ...raw, DB: null, LINK: null, PRESENCE: null, LIVEVIEW: null, TENANT: null };
   }
-  return tenantEnv(raw, { id }, remoteDb(tenantStub(raw, id)));
+  return tenantEnv(raw, { id: m[1] }, remoteDb(tenantStub(raw, m[1])), {}, { BACKEND: m[2] || '' });
 }

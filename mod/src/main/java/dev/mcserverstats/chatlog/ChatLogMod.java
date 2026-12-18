@@ -90,13 +90,13 @@ public final class ChatLogMod {
 		uploader = new Uploader(dir.resolve("mcstats-chat.properties"), dir.resolve("mcstats-chat-pending.json"), agent);
 		link = new WebChatLink(uploader::config, uploader::linkDownFor, agent, new WebChatLink.Handler() {
 			@Override
-			public CompletableFuture<String> say(String name, String text, java.util.function.BooleanSupplier claim) {
-				return webMessage(name, text, claim);
+			public CompletableFuture<String> say(String name, String text, boolean log, java.util.function.BooleanSupplier claim) {
+				return webMessage(name, text, log, claim);
 			}
 
 			@Override
-			public CompletableFuture<String> sayFromDiscord(String name, String text, boolean guest, java.util.function.BooleanSupplier claim) {
-				return discordMessage(name, text, guest, claim);
+			public CompletableFuture<String> sayFromDiscord(String name, String text, boolean guest, boolean log, java.util.function.BooleanSupplier claim) {
+				return discordMessage(name, text, guest, log, claim);
 			}
 
 			@Override
@@ -416,7 +416,7 @@ public final class ChatLogMod {
 		if (!c.ready()) return null;
 		try {
 			java.net.URI uri = java.net.URI.create(c.url().replaceFirst("/chat/?$", "/liveview").replaceFirst("^http", "ws"));
-			return new RelayLink.Target(uri, c.token(), userAgent);
+			return new RelayLink.Target(uri, c.token(), userAgent, c.backend());
 		} catch (IllegalArgumentException e) {
 			return null;
 		}
@@ -428,7 +428,8 @@ public final class ChatLogMod {
 	// the answer is "" when it was shown.
 	// `claim` says whether it's still wanted: false once the wait for the server thread ran out and the
 	// sender was told it wasn't shown, so it mustn't turn up afterwards.
-	private CompletableFuture<String> webMessage(String name, String text, java.util.function.BooleanSupplier claim) {
+	// log: false when another server of the network logs the same message (2.18.0), so it's shown here but not logged.
+	private CompletableFuture<String> webMessage(String name, String text, boolean log, java.util.function.BooleanSupplier claim) {
 		MinecraftServer s = server;
 		if (s == null) return CompletableFuture.completedFuture("the server is starting or stopping");
 		CompletableFuture<String> done = new CompletableFuture<>();
@@ -451,13 +452,15 @@ public final class ChatLogMod {
 				} finally {
 					postingWeb = false;
 				}
-				if (name == null) {
+				if (!log) {
+					// another server of the network logs it
+				} else if (name == null) {
 					uploader.add("chat", null, null, styled(who, 8), null, text, "admin");
 				} else {
 					ServerPlayer online = s.getPlayerList().getPlayerByName(name);
 					uploader.add("chat", online == null ? null : online.getUUID(), name, styled(who, 8), null, text, "web");
 				}
-				uploader.flushSoon();
+				if (log) uploader.flushSoon();
 				done.complete("");
 			} catch (RuntimeException e) {
 				LOG.error("Couldn't show a web chat message", e);
@@ -474,7 +477,7 @@ public final class ChatLogMod {
 	// team's colors and logged as their chat, like one from the dashboard; a guest's (someone on Discord who isn't
 	// linked to a player) is grey, italic and ends in *, and is logged under no player, so it can't pass for one.
 	// Logged with via "discord", so the dashboard doesn't post it back to Discord.
-	private CompletableFuture<String> discordMessage(String name, String text, boolean guest, java.util.function.BooleanSupplier claim) {
+	private CompletableFuture<String> discordMessage(String name, String text, boolean guest, boolean log, java.util.function.BooleanSupplier claim) {
 		MinecraftServer s = server;
 		if (s == null) return CompletableFuture.completedFuture("the server is starting or stopping");
 		CompletableFuture<String> done = new CompletableFuture<>();
@@ -494,9 +497,11 @@ public final class ChatLogMod {
 				} finally {
 					postingWeb = false;
 				}
-				ServerPlayer online = guest ? null : s.getPlayerList().getPlayerByName(name);
-				uploader.add("chat", online == null ? null : online.getUUID(), guest ? null : name, styled(who, 8), null, text, "discord");
-				uploader.flushSoon();
+				if (log) {
+					ServerPlayer online = guest ? null : s.getPlayerList().getPlayerByName(name);
+					uploader.add("chat", online == null ? null : online.getUUID(), guest ? null : name, styled(who, 8), null, text, "discord");
+					uploader.flushSoon();
+				}
 				done.complete("");
 			} catch (RuntimeException e) {
 				LOG.error("Couldn't show a message from Discord", e);

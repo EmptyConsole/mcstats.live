@@ -476,5 +476,14 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.": "此账号（{email}）无权访问仪表盘。请让管理员授权。",
   "This page is only for admins.": "此页面仅供管理员使用。",
   "The sample data has no server to change.": "示例数据没有可更改的服务器。",
-  "The sample data has no Discord.": "示例数据没有 Discord。"
+  "The sample data has no Discord.": "示例数据没有 Discord。",
+  // networks: several servers on one page (src/backends.js)
+  "All servers": "所有服务器",
+  "Season {n} is for {server} only.": "第 {n} 赛季仅适用于 {server}。",
+  "The other servers carry on in the season before.": "其他服务器继续留在上一个赛季。",
+  "Time on each server": "在每个服务器上的时间",
+  "went from {from} to {to}": "从 {from} 转到 {to}",
+  "send to one server only": "只发送到一个服务器",
+  "The sample data has no network.": "示例数据没有网络。",
+  "Server": "服务器",
 } };

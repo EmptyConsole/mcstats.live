@@ -23,6 +23,20 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.18.0 (2026-12-17)
+
+### Added
+
+- **Networks.** Running several servers behind a proxy (Velocity or BungeeCord)? They can now share one mcstats page.
+  Use the same token on each and give each one a name with the new `backend=` line in `mcstats-chat.properties`, like
+  `backend=lobby` or `backend=survival` (lowercase letters, digits, `_` and `-`). Every upload says which server it
+  came from, so the page counts playtime, chat, deaths and who's online across all of them and shows where each thing
+  happened. Each server keeps its own web chat link and its own Liveview. Leave `backend=` blank on a single server:
+  nothing changes there.
+- A server can also have a key of its own, made on the page under Admin → Network. That key says which server it is,
+  so the `backend=` line can't be wrong, and it can be replaced without touching the others.
+- Messages sent from the website or Discord go to every server of the network, and are logged once.
+
 ## 2.17.1 (2026-12-14)
 
 ### Changed

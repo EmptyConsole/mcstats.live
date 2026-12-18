@@ -2,7 +2,9 @@ import { signedIn } from './auth.js';
 import { POLL_SECONDS } from './poll.js';
 import { chatPlayers, ingestChat, playerChat, readChat, searchChat } from './chat.js';
 import { combatData, combatLog } from './combat.js';
-import { chatSeason, clampRange, currentSeason, seasonFor } from './seasons.js';
+import { chatSeason, clampRange, currentSeason, readSpan, scopeBounds, seasonFor } from './seasons.js';
+import { backendParam, shownBackends, sqlBackend } from './backends.js';
+import { modOnline } from './online.js';
 import { gearFor, gearStyles, ingestGear } from './gear.js';
 import { advancementsFor, advancementsSummary, ingestAdvancements } from './advancements.js';
 import { EXTENSIONS, extensionOptions, hasExtension } from './extensions.js';
@@ -182,9 +184,14 @@ export async function handleApi(request, env, url, ctx) {
     // whether this server has AFK time at all, and after how long its mod calls a player AFK (src/afk.js)
     const afk = await afkState(env);
     let online = [];
+    // a network's backends (src/backends.js): [] on a single server, so its page shows nothing of them
+    const backends = await shownBackends(db);
     if (last) {
+      // (backend: where each one was at that check, on a network)
       const { results } = await db.prepare(
-        `SELECT ${canonUuid('p.name', 'p.uuid')} AS uuid, ${canonName('p.name')} AS name, MAX(s.start_ts, ?2) AS start_ts FROM sessions s JOIN players p ON p.uuid = s.uuid
+        `SELECT ${canonUuid('p.name', 'p.uuid')} AS uuid, ${canonName('p.name')} AS name, MAX(s.start_ts, ?2) AS start_ts${backends.length
+          ? ', (SELECT st.backend FROM stints st WHERE st.uuid = s.uuid AND st.end_ts = ?1 ORDER BY st.start_ts DESC LIMIT 1) AS backend' : ''}
+         FROM sessions s JOIN players p ON p.uuid = s.uuid
          WHERE s.end_ts = ?1 AND ${notHidden('p.name')} ORDER BY s.start_ts`
       ).bind(last.ts, lo).all();
       online = results;
@@ -240,6 +247,8 @@ export async function handleApi(request, env, url, ctx) {
       afk,
       // 'cracked' or 'premium' (src/cracked.js), null until players have joined
       accounts: await accountMode(db),
+      // a network's backends, each with whether it's up and how many are on it now (src/backends.js); [] otherwise
+      backends: backends.length ? await backendsNow(db, backends) : [],
     });
   }
 
@@ -251,6 +260,9 @@ export async function handleApi(request, env, url, ctx) {
   }
 
   if (path === '/api/leaderboard') {
+    // one backend of a network (?backend=), or a network with seasons for one backend: time on each backend (stints)
+    const only = backendParam(url);
+    if (only != null || season.by) return stintBoard(env, url, season, only);
     const [from, to] = clampRange(season, ...range(url, 36500));
     if (from >= to) return json({ from, to, players: [] });
     const { results } = await db.prepare(
@@ -266,6 +278,36 @@ export async function handleApi(request, env, url, ctx) {
     const away = afkOn(env) ? await afkTotals(db, from, to, POLL_SECONDS) : new Map();
     for (const p of results) p.afk = Math.min(p.secs, away.get(String(p.name).toLowerCase()) || 0);
     return json({ from, to, players: results });
+  }
+
+  if (path === '/api/snapshots' && backendParam(url) != null) {
+    // one backend of a network: its own count at each check (src/backends.js), with nobody AFK split out
+    const [from, to] = clampRange(season, ...range(url, 1, 8));
+    const rows = await db.prepare('SELECT ts, 1, online, 0 FROM snapshot_backends WHERE backend = ? AND ts >= ? AND ts < ? AND ts <= ? ORDER BY ts')
+      .bind(backendParam(url), from, hi, to).raw();
+    return json({ from, to, cols: ['ts', 'up', 'online', 'afk'], rows });
+  }
+
+  if (path === '/api/hourly' && backendParam(url) != null) {
+    // one backend's hours, from its checks (src/backends.js): only from when the network began
+    const [reqFrom, reqTo] = range(url, 371, 800);
+    const from = Math.max(reqFrom, Math.floor(lo / 3600) * 3600);
+    const to = Math.min(reqTo, hi - 1);
+    const rows = await db.prepare(
+      `SELECT ts - ts % 3600 AS h, COUNT(*), COUNT(*), SUM(online), MAX(online), 0, MAX(online) FROM snapshot_backends
+       WHERE backend = ? AND ts >= ? AND ts < ? + 3600 GROUP BY h ORDER BY h`
+    ).bind(backendParam(url), from, to).raw();
+    return json({ from, to, cols: ['hour_ts', 'samples', 'up_samples', 'online_sum', 'peak', 'afk_sum', 'active_peak'], rows });
+  }
+
+  if (path === '/api/sessions' && backendParam(url) != null) {
+    // one backend's stretches (time on it), shaped as sessions are
+    const [from, to] = clampRange(season, ...range(url, 1, 120));
+    const rows = await db.prepare(
+      `SELECT ${canonUuid('p.name', 'p.uuid')}, ${canonName('p.name')}, MAX(s.start_ts, ?4), MIN(s.end_ts, ?5 - ?3) FROM stints s JOIN players p ON p.uuid = s.uuid
+       WHERE s.backend = ?6 AND s.end_ts > ?1 - ?3 AND s.start_ts < ?2 AND ${notHidden('p.name')} ORDER BY s.start_ts`
+    ).bind(from, to, POLL_SECONDS, lo, hi, backendParam(url)).raw();
+    return json({ from, to, poll_seconds: POLL_SECONDS, cols: ['uuid', 'name', 'start_ts', 'end_ts'], rows });
   }
 
   if (path === '/api/snapshots') {
@@ -358,8 +400,50 @@ export async function handleApi(request, env, url, ctx) {
     if (gear) gear.styles = await gearStyles(db, gear, group.names).catch(() => ({}));
     // the stretches of those sessions they were AFK for (src/afk.js)
     const afk = afkOn(env) ? await afkFor(db, group.uuids, POLL_SECONDS, lo, hi) : [];
-    return json({ player, poll_seconds: POLL_SECONDS, sessions, afk, gear });
+    // on a network, their time on each backend this season (src/backends.js), most first
+    const shown = await shownBackends(db);
+    let backends = [];
+    if (shown.length) {
+      const { lo: slo, hi: shi } = readSpan(season);
+      const [blo, bhi] = scopeBounds(season, 's.backend');
+      backends = (await db.prepare(
+        `SELECT s.backend AS id, SUM(MAX(0, MIN(s.end_ts + ?3, ${bhi}) - MAX(s.start_ts, ${blo}))) AS secs FROM stints s
+         WHERE s.uuid IN (${group.uuids.map((_, i) => `?${i + 4}`).join(', ')}) AND s.end_ts > ?1 - ?3 AND s.start_ts < ?2 GROUP BY s.backend ORDER BY secs DESC`
+      ).bind(slo, shi, POLL_SECONDS, ...group.uuids).all()).results.filter((r) => r.secs > 0);
+    }
+    return json({ player, poll_seconds: POLL_SECONDS, sessions, afk, gear, backends });
   }
 
   return json({ error: 'not found' }, 404);
+}
+
+// Each of a network's backends now: { id, name, color, up, online } (src/backends.js). Up when its own list from
+// the mod is recent and it isn't stopping; online, how many it has on.
+async function backendsNow(db, list) {
+  const mod = await modOnline(db, Math.floor(Date.now() / 1000));
+  const now = new Map((mod?.backends || []).map((b) => [b.id, b]));
+  return list.map((b) => ({ ...b, up: !!now.get(b.id)?.up, online: now.get(b.id)?.players ?? 0 }));
+}
+
+// The leaderboard from time on each backend (stints): one backend's (only), or the whole network's where a season
+// applies to one backend only, each backend counted within its own bounds (src/seasons.js). AFK time isn't split
+// out per backend, so it's left out here.
+async function stintBoard(env, url, season, only) {
+  const db = env.DB;
+  const span = readSpan(season);
+  const [from, to] = clampRange(span, ...range(url, 36500));
+  if (from >= to) return json({ from, to, players: [] });
+  const [blo, bhi] = scopeBounds(season, 's.backend');
+  const lo = `MAX(?1, ${blo})`, hi = `MIN(?2, ${bhi})`;
+  const { results } = await db.prepare(
+    `SELECT ${canonUuid('p.name', 'p.uuid')} AS uuid, ${canonName('p.name')} AS name, MIN(p.first_seen) AS first_seen,
+            SUM(MAX(0, MIN(s.end_ts + ?3, ${hi}) - MAX(s.start_ts, ${lo}))) AS secs,
+            COUNT(*) AS sessions,
+            MIN(MAX(s.end_ts), ?2 - ?3) AS last_seen
+     FROM stints s JOIN players p ON p.uuid = s.uuid
+     WHERE s.end_ts > ?1 - ?3 AND s.start_ts < ?2 AND ${notHidden('p.name')}${only != null ? ` AND s.backend = ${sqlBackend(only)}` : ''}
+     GROUP BY lower(${canonName('p.name')}) HAVING secs > 0 ORDER BY secs DESC`
+  ).bind(from, to, POLL_SECONDS).all();
+  for (const p of results) p.afk = 0;
+  return json({ from, to, players: results, ...(only != null && { backend: only }) });
 }

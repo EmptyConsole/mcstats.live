@@ -24,12 +24,17 @@ describe('server schema', () => {
         expect(mine, `table ${t}`).toContain(t);
         const cols = shape(sql.exec(`PRAGMA table_info(${t})`).toArray());
         // user_perms gains a role and a chat_admin column here, and the checks, hours and the mod's list their AFK
-        // columns (src/afk.js); everything else is identical
+        // columns (src/afk.js), and what's recorded which of a network's servers it came from (src/backends.js);
+        // everything else is identical
         const added = {
           user_perms: [['role', 'TEXT', true, "'member'", 0], ['chat_admin', 'INTEGER', true, '0', 0]],
           snapshots: [['afk', 'INTEGER', true, '0', 0]],
           hourly: [['afk_sum', 'INTEGER', true, '0', 0], ['active_peak', 'INTEGER', false, null, 0]],
           server_online: [['afk_after', 'INTEGER', false, null, 0]],
+          chat: [['backend', 'TEXT', true, "''", 0]],
+          deaths: [['backend', 'TEXT', true, "''", 0]],
+          gear: [['backend', 'TEXT', true, "''", 0]],
+          advancements: [['backend', 'TEXT', true, "''", 0]],
         };
         const want = added[t] ? [...d1Cols[t], ...added[t]].sort() : d1Cols[t];
         expect(cols, `columns of ${t}`).toEqual(want);

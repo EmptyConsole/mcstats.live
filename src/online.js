@@ -1,6 +1,10 @@
 // Who's online according to the server mod (POST /api/ingest/online, from mod 1.7.0): everyone in
 // the server's tab list. The minute-by-minute check (src/poll.js) adds these players to the ones the
 // server-list ping names, since the ping can leave some out.
+//
+// On a network (src/backends.js) each backend sends its own list, kept in its own row of backend_online, and
+// the lists are taken together when they're read: everyone on any backend, each player once, on the backend
+// whose list is newest (a player moving between backends is briefly on two lists).
 
 import { json, UUID_RE, ingestDenied } from './util.js';
 import { tellPresence } from './presence.js';
@@ -53,7 +57,7 @@ export async function ingestOnline(request, env) {
   const stopped = new Map();
   if (keepAfk) {
     try {
-      const before = await env.DB.prepare('SELECT players FROM server_online WHERE id = 1').first();
+      const before = await env.DB.prepare('SELECT players FROM backend_online WHERE backend = ?').bind(env.BACKEND || '').first();
       for (const p of JSON.parse(before?.players || '[]')) if (Number.isFinite(p.afk)) stopped.set(p.uuid, p.afk);
     } catch { /* nothing kept, or unreadable: they start from this list */ }
   }
@@ -78,12 +82,14 @@ export async function ingestOnline(request, env) {
   }
   const stopping = body.stopping === true;
   // (a list sent on the way down says nothing of AFK: what the last one said about afk_after stays)
+  const backend = env.BACKEND || '';
   await env.DB.prepare(
-    `INSERT INTO server_online (id, ts, players, stopping, afk_after) VALUES (1, ?1, ?2, ?3, ?4)
-     ON CONFLICT(id) DO UPDATE SET ts = excluded.ts, players = excluded.players, stopping = excluded.stopping,
+    `INSERT INTO backend_online (backend, ts, players, stopping, afk_after) VALUES (?5, ?1, ?2, ?3, ?4)
+     ON CONFLICT(backend) DO UPDATE SET ts = excluded.ts, players = excluded.players, stopping = excluded.stopping,
        afk_after = CASE WHEN excluded.stopping = 1 THEN afk_after ELSE excluded.afk_after END`
-  ).bind(now, JSON.stringify(stopping ? [] : players), stopping ? 1 : 0, afkAfter).run();
-  await tellPresence(env, '/report', { players: players.map(({ uuid, name, afk }) => ({ uuid, name, ...(afk != null && { afk }) })), stopping }); // the live badges (src/presence.js)
+  ).bind(now, JSON.stringify(stopping ? [] : players), stopping ? 1 : 0, afkAfter, backend).run();
+  // the live badges (src/presence.js), for this backend's list
+  await tellPresence(env, '/report', { backend, players: players.map(({ uuid, name, afk }) => ({ uuid, name, ...(afk != null && { afk }) })), stopping });
   // LuckPerms groups (mod 2.9.0, src/teamsync.js): players' groups and the server's, and teams from them when they're the
   // source; the first ones switch the LuckPerms extension on
   if (!stopping && (players.some((p) => p.group) || Array.isArray(body.groups))) {
@@ -102,19 +108,28 @@ export async function ingestOnline(request, env) {
   return json({ ok: true, players: stopping ? 0 : players.length, ...(link == null ? {} : { link }) });
 }
 
-// The mod's latest list, if it's recent enough to trust: { players: [{ uuid, name, afk? }], stopping } or null
-// (afk: when an AFK player stopped, unix seconds).
+// The mod's latest lists, every backend's that's recent enough to trust, taken together:
+//   { players: [{ uuid, name, backend, afk? }], stopping, age, backends: [{ id, up, players }] } or null
+// (afk: when an AFK player stopped, unix seconds). stopping only when every backend heard from is stopping: the
+// network is up while any of it is. A player on two lists (moving between backends) counts once, on the newest.
 export async function modOnline(db, nowSeconds) {
-  let row;
+  let rows;
   try {
-    row = await db.prepare('SELECT ts, players, stopping FROM server_online WHERE id = 1').first();
+    rows = (await db.prepare('SELECT backend, ts, players, stopping FROM backend_online').all()).results;
   } catch {
     return null; // table not there yet (migration not applied): the ping alone, as before
   }
-  if (!row || nowSeconds - row.ts > ONLINE_FRESH_SECONDS || row.ts > nowSeconds + 60) return null;
-  try {
-    return { players: JSON.parse(row.players), stopping: !!row.stopping, age: nowSeconds - row.ts };
-  } catch {
-    return null;
+  const fresh = rows.filter((r) => nowSeconds - r.ts <= ONLINE_FRESH_SECONDS && r.ts <= nowSeconds + 60).sort((a, b) => a.ts - b.ts);
+  if (!fresh.length) return null;
+  const where = new Map();
+  const backends = [];
+  for (const r of fresh) {
+    let list = [];
+    try { list = r.stopping ? [] : JSON.parse(r.players); } catch { continue; }
+    for (const p of list) where.set(p.uuid, { ...p, backend: r.backend });
+    backends.push({ id: r.backend, up: !r.stopping });
   }
+  const players = [...where.values()];
+  for (const b of backends) b.players = players.filter((p) => p.backend === b.id).length;
+  return { players, stopping: backends.every((b) => !b.up), age: nowSeconds - fresh[fresh.length - 1].ts, backends };
 }

@@ -730,6 +730,47 @@ from the name (version 3). One version-3 player among those seen in the last 30 
 version-4 ones make it premium; Bedrock players through Floodgate (version 0) count as neither. With nobody seen in 30
 days it goes by everyone it has seen, and with nobody at all there's no tag. Hidden players are left out.
 
+## Networks
+
+A network is several Minecraft servers behind a proxy (Velocity, BungeeCord) on one mcstats server; each of them is a
+**backend** (`src/backends.js`). Every backend runs the mod (2.18.0 or newer) with the server's key and names itself
+with `backend=<name>` in `mcstats-chat.properties` (lowercase letters, digits, `_` and `-`, at most 24), which the mod
+sends as the `X-MCS-Backend` header on every upload and connection. A server that never names one is the unnamed
+backend `''` ("Main" on the page): every single server, and every mod before 2.18.0. More than one backend that
+isn't hidden makes the server a network; with one, the pages show nothing of any of this.
+
+- **Keys.** The server's key (made in setup) is the **shared key**: any backend may use it, and its `backend=` line says
+  which it is. An owner can also make a **locked key** for one backend on Admin → Network (`api_keys.backend`); it
+  sends as that backend whatever the config says, and can be replaced or removed alone. "Only servers with their own
+  key" (`LOCKED_KEYS`, set only from that page) turns the shared key off. Making a new shared key in setup deletes only
+  the shared key (`backend IS NULL`), never the locked ones. A key still names its server (`mcs_<server id>_…`), so
+  the Worker finds the server the same way; `Tenant.verifyKey` says which backend.
+- **What's kept per backend.** Who's on (`backend_online`, one row per backend; the merged list is what the minute
+  check and the pages read, `modOnline` in `src/online.js`); time on each (`stints`, alongside network-wide `sessions`,
+  so moving from the lobby to survival doesn't end a session, and lobby time is playtime); each minute's count
+  (`snapshot_backends`); and which backend each chat line, death, gear upload and advancement came from (a `backend`
+  column on each). The table `backends` has each one's name and colour on the page, whether it's hidden, when it was
+  first and last heard from, and whether it used the shared or a locked key.
+- **Reading one backend.** `?backend=<id>` on `/api/leaderboard` (from `stints`), `/api/snapshots`, `/api/hourly`,
+  `/api/sessions`, `/api/chat`, `/api/chat/search`, `/api/combat` and `/api/combat/log` gives that backend's figures.
+  The top bar's server menu (app.js `setupBackendPick`) sets it for the whole page, kept in the browser; the
+  online list, chat log, death log and chips tag each thing with its backend, a player's page shows their time on
+  each, and a leave on one backend followed within 15 seconds by a join on another is one "went from … to …" line.
+- **Web chat and Liveview.** Each backend has its own `ServerLink` (`link:<id>`) and `LiveRelay` (`live:<id>`); the
+  unnamed backend keeps `server`, so a single server's objects are what they always were. A message from the website
+  goes to every connected backend, with `log: false` to all but the first so the chat log has it once; `/to <backend>
+  <message>` sends to one, and a whisper goes to the backend the player is on (Presence's `where`). Liveview shows
+  one backend's world, picked in its bar (`?backend=` on every `/api/liveview` request). Two servers sending under
+  one name keep replacing each other's link; `ServerLink` counts those swaps, and Admin → Network warns.
+- **Seasons.** A season applies to every backend unless Admin → Server → Seasons sets "Applies to" one
+  (`SEASONn_BACKEND`): that backend starts afresh in it, and the others carry on in the season before
+  (`scopeSql`/`scopeBounds` in `src/seasons.js` bound each backend's rows by its own season).
+- **Discord.** On a network, relayed chat and event lines say which server they came from.
+- **Admin → Network** (`#/admin/network`, `GET/POST /api/admin/network`): every backend with whether it's up, how
+  many are on, its mod version and key; rename, colour, hide (still counted, not listed), forget (its data stays, and
+  it comes back if it sends again) and add (to make its key before it's set up) for admins; keys and "only own keys"
+  for owners.
+
 ## Whispers
 
 Players typing in the Chat log can whisper with `/w <player> <message>` (or `/msg`, `/tell`, as in game); the box turns to

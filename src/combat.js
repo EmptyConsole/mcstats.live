@@ -10,6 +10,8 @@ import { canonName, canonUuid } from './aliases.js';
 import { notHidden } from './hidden.js';
 import { afkOn, diedAfk } from './afk.js';
 import { json } from './util.js';
+import { readSpan } from './seasons.js';
+import { backendWhere } from './backends.js';
 
 const NAME_RE = /^[A-Za-z0-9_.]{1,20}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -112,10 +114,10 @@ export function describeDeath(m, names = null) {
 export function deathInsert(db, eventId, m) {
   const d = describeDeath(m);
   return db.prepare(
-    `INSERT OR IGNORE INTO deaths (id, ts_ms, victim, victim_uuid, killer, killer_uuid, mob, cause, weapon)
+    `INSERT OR IGNORE INTO deaths (id, ts_ms, victim, victim_uuid, killer, killer_uuid, mob, cause, weapon, backend)
      SELECT id, ts_ms, name, uuid, ?2,
             COALESCE(?3, (SELECT uuid FROM players WHERE name = ?2 COLLATE NOCASE ORDER BY first_seen DESC LIMIT 1)),
-            ?4, ?5, ?6
+            ?4, ?5, ?6, backend
      FROM chat WHERE event_id = ?1 AND kind = 'death' AND name IS NOT NULL`
   ).bind(eventId, d.killer, d.killer_uuid, d.mob, d.cause, d.weapon);
 }
@@ -157,19 +159,21 @@ export async function combatData(env, url, season) {
   // A live update (after=ID) reads only newer deaths by row number; the + keeps SQLite from reading the
   // whole season through the time index instead. A first load reads the season through that index.
   const T = after ? '+ts_ms' : 'ts_ms';
+  // on a network: one backend's deaths (?backend=), and each backend's own bounds where a season is for one (src/seasons.js)
+  const { lo, hi } = readSpan(season);
   const rows = await db.prepare(
-    `SELECT id, ts_ms, ${canonName('victim')}, ${canonUuid('victim', 'victim_uuid')}, ${KILLER('')}, ${KILLER_UUID('')}, cause, mob FROM deaths
-     WHERE ${T} >= ? AND ${T} < ? AND id > ? AND ${COUNTED} AND ${notHidden('victim')} ORDER BY ${T}, id LIMIT 50000`
-  ).bind(season.lo * 1000, season.hi * 1000, after).raw();
+    `SELECT id, ts_ms, ${canonName('victim')}, ${canonUuid('victim', 'victim_uuid')}, ${KILLER('')}, ${KILLER_UUID('')}, cause, mob, backend FROM deaths
+     WHERE ${T} >= ? AND ${T} < ? AND id > ? AND ${COUNTED} AND ${notHidden('victim')}${backendWhere(url, season)} ORDER BY ${T}, id LIMIT 50000`
+  ).bind(lo * 1000, hi * 1000, after).raw();
   const uuids = {};
   let maxId = after;
-  const out = rows.map(([id, ts, victim, victimUuid, killer, killerUuid, cause, mob]) => {
+  const out = rows.map(([id, ts, victim, victimUuid, killer, killerUuid, cause, mob, backend]) => {
     if (victimUuid) uuids[victim.toLowerCase()] = victimUuid;
     if (killer && killerUuid) uuids[killer.toLowerCase()] = killerUuid;
     if (id > maxId) maxId = id;
-    return [id, Math.floor(ts / 1000), victim, killer, cause || 'other', mob];
+    return [id, Math.floor(ts / 1000), victim, killer, cause || 'other', mob, backend];
   });
-  return json({ cols: ['id', 'ts', 'victim', 'killer', 'cause', 'mob'], rows: out, uuids, max_id: maxId });
+  return json({ cols: ['id', 'ts', 'victim', 'killer', 'cause', 'mob', 'backend'], rows: out, uuids, max_id: maxId });
 }
 
 // GET /api/combat/log — death messages, newest first, `limit` at a time, as the chat log gives them
@@ -181,7 +185,10 @@ export async function combatLog(env, url, season) {
   const q = url.searchParams;
   const limit = Math.min(100, Math.max(1, Math.floor(Number(q.get('limit'))) || 40));
   const where = ['d.ts_ms >= ?', 'd.ts_ms < ?', COUNTED, notHidden('d.victim')];
-  const args = [season.lo * 1000, season.hi * 1000];
+  const { lo, hi } = readSpan(season);
+  const args = [lo * 1000, hi * 1000];
+  const narrow = backendWhere(url, season, 'd.backend', 'd.ts_ms');
+  if (narrow) where.push(narrow.slice(5));
   const player = q.get('player');
   if (player) {
     if (!NAME_RE.test(player)) return json({ error: 'bad name' }, 400);
@@ -198,7 +205,7 @@ export async function combatLog(env, url, season) {
     args.push(Number(c[1]), Number(c[1]), Number(c[2]));
   }
   const { results } = await env.DB.prepare(
-    `SELECT c.id, c.ts_ms AS ts, c.kind, c.uuid, c.name, c.text, c.display, c.rich, ${KILLER('d.')} AS killer, d.cause, d.mob, d.attr_note,
+    `SELECT c.id, c.ts_ms AS ts, c.kind, c.uuid, c.name, c.text, c.display, c.rich, c.backend, ${KILLER('d.')} AS killer, d.cause, d.mob, d.attr_note,
             ${afkOn(env) ? diedAfk('d') : '0'} AS afk
      FROM deaths d JOIN chat c ON c.id = d.id
      WHERE ${where.join(' AND ')} ORDER BY d.ts_ms DESC, d.id DESC LIMIT ?`

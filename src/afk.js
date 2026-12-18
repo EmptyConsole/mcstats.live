@@ -4,7 +4,7 @@
 // The server mod (2.17.0) works out who's AFK (mod AfkTracker: no mouse, key, hotbar, inventory, chat or command
 // input for afk_after seconds, five minutes unless the server's config says otherwise) and says so in its list of
 // who's online: { players: [{ uuid, name, afk: true, idle: <seconds since their last input> }], afk_after }.
-// src/online.js keeps, for each AFK player, the moment they stopped ("afk": unix seconds, in server_online), and
+// src/online.js keeps, for each AFK player, the moment they stopped ("afk": unix seconds, in backend_online), and
 // keeps that same moment for as long as the mod goes on saying they're AFK. The once-a-minute check (src/poll.js)
 // turns it into rows of the `afk` table (afkSteps below), shaped like sessions: start_ts and end_ts are checks.
 //
@@ -33,7 +33,8 @@ export const AFK_AFTER_MIN = 60, AFK_AFTER_MAX = 3600;
 // `after` is the mod's own setting as its last list had it (seconds), null from a mod that doesn't report AFK.
 export async function afkState(env) {
   const [row, any] = await env.DB.batch([
-    env.DB.prepare('SELECT afk_after FROM server_online WHERE id = 1'),
+    // (on a network, the backend heard from last: src/backends.js)
+    env.DB.prepare('SELECT afk_after FROM backend_online WHERE afk_after IS NOT NULL ORDER BY ts DESC LIMIT 1'),
     env.DB.prepare('SELECT 1 AS x FROM afk LIMIT 1'),
   ]);
   const after = row.results[0]?.afk_after ?? null;

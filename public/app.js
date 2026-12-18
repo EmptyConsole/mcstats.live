@@ -281,10 +281,51 @@ function dbLimitMessage(resetsAt) {
   return L('The site hit its database’s free-plan daily limit, so nothing can load until about {at} today, when the limit resets. No data is lost; please check back then.', { at });
 }
 
-// Every request is for this page's season.
+/* ---------- networks: several Minecraft servers on one page (src/backends.js) ---------- */
+
+// A network's servers ("backends"), as the Worker put them on the page: [{ id, name, color }], [] for a single
+// server, which then shows nothing of this. A visitor can pick one (the menu in the top bar): the charts, the
+// leaderboard, the chat log and the deaths then show only that server, until they pick All servers again.
+const BK = { list: MCS.backends || [], on: null };
+const BK_KEY = `mcs-backend:${MCS.slug || ''}`;
+try {
+  const v = localStorage.getItem(BK_KEY);
+  if (v != null && BK.list.some((b) => b.id === v)) BK.on = v;
+} catch { /* private browsing: All servers */ }
+const bkOf = (id) => BK.list.find((b) => b.id === (id ?? ''));
+// what's read per backend: these answer ?backend= with one server's figures
+const BK_PATHS = /^\/api\/(leaderboard|snapshots|hourly|sessions|combat|combat\/log|chat|chat\/search)(\?|$)/;
+// a small coloured tag saying which server something happened on, on a network (null otherwise, or for one
+// server's own page when that's the one picked)
+function bkTag(id, { always = false } = {}) {
+  const b = bkOf(id);
+  if (!b || (BK.on != null && !always)) return null;
+  return el('span', { class: 'bk-tag', style: `--bk:${b.color}`, text: b.name });
+}
+// The menu in the top bar: All servers, or one. Picking reloads the page, so every chart starts again from that
+// server's own data.
+function setupBackendPick() {
+  const pick = $('#bk-pick');
+  if (!pick || BK.list.length < 2) return;
+  pick.replaceChildren(el('option', { value: '*', text: L('All servers') }),
+    ...BK.list.map((b) => el('option', { value: b.id, text: b.name })));
+  pick.value = BK.on ?? '*';
+  pick.hidden = false;
+  pick.parentElement.style.setProperty('--bk', bkOf(BK.on)?.color || 'transparent');
+  pick.addEventListener('change', () => {
+    try {
+      if (pick.value === '*') localStorage.removeItem(BK_KEY);
+      else localStorage.setItem(BK_KEY, pick.value);
+    } catch { /* this page only */ }
+    BK.on = pick.value === '*' ? null : pick.value;
+    location.reload();
+  });
+}
+
+// Every request is for this page's season (and, on a network with one server picked, that server).
 async function api(path) {
   if (DUMMY && !path.startsWith('/api/roster')) return (await dummyApi())(path);
-  const url = `${path}${path.includes('?') ? '&' : '?'}season=${SEASON}`;
+  const url = `${path}${path.includes('?') ? '&' : '?'}season=${SEASON}${BK.on != null && BK_PATHS.test(path) ? `&backend=${encodeURIComponent(BK.on)}` : ''}`;
   const res = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
   if (res.status === 401) {
     // not let in on this server (any more): its join page
@@ -2815,6 +2856,11 @@ function renderSeasonNote() {
       archived() ? ` · ${seasonSpan()}. ` : ` · ${L('still recording until Season {n} starts.', { n: SEASON + 1 })} `,
       el('a', { href: seasonHref(SEASON + 1), text: L('Go to Season {n} →', { n: SEASON + 1 }) })];
   }
+  // on a network, a season for one of its servers only (Admin → Server → Seasons)
+  const only = bkOf(MCS.season_backends?.[SEASON]);
+  if (!kids && only && BK.list.length > 1 && !$('#view-home').hidden) {
+    kids = [el('strong', { text: L('Season {n} is for {server} only.', { n: SEASON, server: only.name }) }), ` ${L('The other servers carry on in the season before.')}`];
+  }
   note.classList.toggle('dummy', DUMMY);
   note.hidden = !kids;
   if (kids) note.replaceChildren(...kids);
@@ -2856,7 +2902,12 @@ function markChip(chip, p) {
   const away = p.afk && afkShown() ? p.afk : 0;
   chip.classList.toggle('afk', !!away);
   if (away) chip.dataset.afk = away; else delete chip.dataset.afk;
-  chip.querySelector('.since').textContent = away ? L('AFK') : L('since {time}', { time: fmt(p.start_ts, { hour: 'numeric', minute: '2-digit' }) });
+  const since = chip.querySelector('.since');
+  since.textContent = away ? L('AFK') : L('since {time}', { time: fmt(p.start_ts, { hour: 'numeric', minute: '2-digit' }) });
+  // on a network, which of its servers they're on
+  const where = bkTag(p.backend);
+  chip.querySelector('.bk-tag')?.remove();
+  if (where) since.before(where);
 }
 
 // The player disintegrates into the page in pixels, then the gap closes.
@@ -2961,6 +3012,13 @@ function renderTiles() {
     last.max ? L('of {n} slots', { n: num(last.max) }) : '',
     ...(away ? [last.max ? ' · ' : '', el('span', { class: 'afk-word', text: L('{n} AFK', { n: num(away) }) })] : []),
   ]));
+  // on a network with all its servers shown: how many are on each
+  if (fresh && last.up && BK.list.length > 1 && BK.on == null) {
+    const on = new Map();
+    for (const p of onlineNow().online) on.set(p.backend ?? '', (on.get(p.backend ?? '') || 0) + 1);
+    const parts = BK.list.filter((b) => on.get(b.id)).map((b) => el('span', { class: 'bk-tag', style: `--bk:${b.color}`, text: `${b.name} ${num(on.get(b.id))}` }));
+    if (parts.length) $('#t-online-sub').append(el('div', { class: 'bk-count' }, ...parts));
+  }
 
   const today = todayStr();
   const weekAgo = nowSec() - 7 * 86400;
@@ -3950,6 +4008,22 @@ function showPlayerLoading(uuid) {
 
 let playerReq = 0;
 
+// On a network, how long they've played on each of its servers this season, longest first, as bars.
+function renderPlayerBackends(list) {
+  const box = $('#p-backends');
+  const rows = BK.list.length > 1 ? list.filter((x) => bkOf(x.id)) : [];
+  box.hidden = !rows.length;
+  if (!rows.length) return box.replaceChildren();
+  const most = Math.max(...rows.map((x) => x.secs));
+  box.replaceChildren(el('div', { class: 'tile-label', text: L('Time on each server') }), ...rows.map((x) => {
+    const b = bkOf(x.id);
+    return el('div', { class: 'bk-split-row', style: `--bk:${b.color}` },
+      el('span', { class: 'bk-tag', text: b.name }),
+      el('span', { class: 'bk-bar', role: 'presentation' }, el('i', { style: `width:${Math.max(2, Math.round((x.secs / most) * 100))}%` })),
+      el('span', { class: 'num', text: dur(x.secs) }));
+  }));
+}
+
 async function showPlayer(uuid, { refresh = false } = {}) {
   showView('player');
   if (!refresh) window.scrollTo(0, 0);
@@ -3969,6 +4043,7 @@ async function showPlayer(uuid, { refresh = false } = {}) {
   if (req !== playerReq) return; // another player was opened meanwhile
   const { player } = r;
   knownNames.set(player.uuid, player.name);
+  renderPlayerBackends(r.backends || []);
   setHead($('#p-head'), player.name);
 
   const sessions = r.sessions.map(([s, e]) => [s, e + r.poll_seconds]);
@@ -4875,8 +4950,39 @@ function sysRow(m) {
   else if (m.name && m.text.startsWith(m.name)) body.append(chatName({ ...m, display: null }), m.text.slice(m.name.length));
   else body.append(noTag(m.text));
   if (m.kind === 'death' && m.attr_note && m.killer) body.append(byNote(m.killer));
+  const where = bkTag(m.backend);
+  if (where) body.append(' ', where);
   return el('div', { class: `msg-sys sys-${m.kind}` },
     el('span', { class: 'msg-lead' }, lead), body, el('time', { class: 'msg-time', text: clock(m.ts / 1000) }));
+}
+
+// On a network, a player leaving one server and joining another a moment later moved between them (through the
+// proxy): one line for the two. { to: leave id -> the join, skip: the joins folded in }
+const MOVE_MS = 15_000;
+function chatMoves() {
+  const to = new Map(), skip = new Set();
+  if (BK.list.length < 2 || BK.on != null) return { to, skip };
+  const ms = chat.messages;
+  for (let i = 0; i < ms.length; i++) {
+    const m = ms[i];
+    if (m.kind !== 'leave' || !m.name) continue;
+    for (let j = i + 1; j < ms.length && ms[j].ts - m.ts <= MOVE_MS; j++) {
+      const n = ms[j];
+      if (n.kind === 'join' && n.name === m.name && (n.backend ?? '') !== (m.backend ?? '') && !skip.has(n.id)) {
+        to.set(m.id, n);
+        skip.add(n.id);
+        break;
+      }
+    }
+  }
+  return { to, skip };
+}
+function movedRow(m, join) {
+  const a = bkOf(m.backend), b = bkOf(join.backend);
+  const body = el('div', { class: 'sys-text sys-moved' }, chatName({ ...m, display: null }), ' ',
+    L('went from {from} to {to}', { from: a?.name || m.backend || '?', to: b?.name || join.backend || '?' }));
+  return el('div', { class: 'msg-sys sys-join' },
+    el('span', { class: 'msg-lead' }, icon(SYS_ICONS.join || SYS_ICONS.system, 14)), body, el('time', { class: 'msg-time', text: clock(join.ts / 1000) }));
 }
 
 // "(by name)" after a death an admin attributed, when they chose to show it
@@ -4894,6 +5000,7 @@ function msgGroup(m) {
       m.kind === 'say' ? el('span', { class: 'msg-tag', text: '/say' }) : null,
       m.via === 'web' ? el('span', { class: 'msg-tag', text: 'web', title: L('Sent from this dashboard') })
         : m.via === 'discord' ? el('span', { class: 'msg-tag', text: 'discord', title: L('Sent from Discord') }) : null,
+      m.via ? null : bkTag(m.backend),
       el('time', { class: 'msg-time', text: clock(m.ts / 1000) }))));
 }
 
@@ -4978,7 +5085,9 @@ function renderChat(fresh = new Set(), freshWhispers = new Set()) {
     }
   };
   settlePending();
+  const moves = chatMoves();
   for (const m of [...chat.messages, ...pendingMessages()]) {
+    if (moves.skip.has(m.id)) continue;
     putWhispers(m.ts);
     dayBreak(m.ts);
     // what was unread when the page opened starts under a "New" line
@@ -4988,7 +5097,7 @@ function renderChat(fresh = new Set(), freshWhispers = new Set()) {
     }
     let node;
     if (m.kind === 'chat' || m.kind === 'say') {
-      const opens = !group || prev.kind !== m.kind || prev.name !== m.name || prev.via !== m.via || m.ts - prev.ts > CHAT_GROUP_MS;
+      const opens = !group || prev.kind !== m.kind || prev.name !== m.name || prev.via !== m.via || (prev.backend ?? '') !== (m.backend ?? '') || m.ts - prev.ts > CHAT_GROUP_MS;
       if (opens) {
         group = msgGroup(m);
         frag.append(group);
@@ -5009,7 +5118,7 @@ function renderChat(fresh = new Set(), freshWhispers = new Set()) {
       }
     } else {
       group = null;
-      node = sysRow(m);
+      node = moves.to.has(m.id) ? movedRow(m, moves.to.get(m.id)) : sysRow(m);
       frag.append(node);
     }
     if (fresh.has(m.id)) node.classList.add('msg-new');
@@ -5529,7 +5638,7 @@ function composeMode() {
 // Who a whisper can go to: everyone in game, and roster players with the dashboard open. { name, web }
 function whisperTargets() {
   const out = new Map();
-  for (const p of onlineNow().online) out.set(p.name.toLowerCase(), { name: p.name, web: false });
+  for (const p of onlineAll().online) out.set(p.name.toLowerCase(), { name: p.name, web: false });
   for (const n of presence.data?.web || []) if (!out.has(n.toLowerCase())) out.set(n.toLowerCase(), { name: n, web: true });
   const me = compose.me?.ign?.toLowerCase();
   if (me) out.delete(me);
@@ -5541,7 +5650,13 @@ function suggestionsFor(v) {
   const cmd = v.match(/^\/(\S*)$/);
   if (cmd) {
     const typed = cmd[1].toLowerCase();
-    return WHISPER_CMDS.filter((c) => c.startsWith(typed) && c !== typed).map((c) => ({ from: 0, text: `/${c} `, cmd: c }));
+    // (on a network, /to sends to one of its servers: src/whisper.js)
+    return [...WHISPER_CMDS, ...(BK.list.length > 1 ? ['to'] : [])].filter((c) => c.startsWith(typed) && c !== typed).map((c) => ({ from: 0, text: `/${c} `, cmd: c }));
+  }
+  const to = BK.list.length > 1 && v.match(/^\/to\s+(\S*)$/i);
+  if (to) {
+    const typed = to[1].toLowerCase();
+    return BK.list.filter((b) => b.id && b.id.startsWith(typed) && b.id !== typed).map((b) => ({ from: v.length - to[1].length, text: `${b.id} `, server: b }));
   }
   const who = v.match(/^\/(w|msg|tell)\s+(\S*)$/i);
   if (!who) return [];
@@ -5569,7 +5684,8 @@ function renderSuggest() {
   box.replaceChildren(...suggest.items.map((it, i) => {
     const row = el('div', { class: `chat-suggest-item${i === suggest.sel ? ' sel' : ''}`, role: 'option', 'aria-selected': String(i === suggest.sel) },
       ...(it.cmd
-        ? [el('span', { class: 'chat-suggest-cmd', text: `/${it.cmd}` }), el('span', { class: 'muted', text: L('whisper to a player') })]
+        ? [el('span', { class: 'chat-suggest-cmd', text: `/${it.cmd}` }), el('span', { class: 'muted', text: it.cmd === 'to' ? L('send to one server only') : L('whisper to a player') })]
+        : it.server ? [el('span', { class: 'bk-tag', style: `--bk:${it.server.color}`, text: it.server.id }), el('span', { class: 'muted', text: it.server.name })]
         : [headImg(it.name, 16, { width: 16, height: 16 }), teamName(el('span', { class: 'chat-suggest-name', text: it.name }), it.name),
           ...(it.web ? [el('span', { class: 'chat-suggest-where', text: L('on the website') })] : [])]));
     row.addEventListener('pointerdown', (e) => {
@@ -7151,6 +7267,8 @@ function deathRow(m, { when = clock(m.ts / 1000) } = {}) {
   if (m.attr_note && m.killer) text.append(byNote(m.killer));
   // whoever died was away from their keyboard at the time (src/afk.js): an easy kill, or a farm gone wrong
   if (m.afk && afkShown()) text.append(' ', el('span', { class: 'dl-afk', text: L('AFK'), title: L('{name} was AFK at the time', { name: shownName(m.name || '') }) }));
+  const where = bkTag(m.backend); // on a network, which server it happened on
+  if (where) text.append(' ', where);
   const time = el('button', { type: 'button', class: 'dl-time', text: when,
     title: `${fmt(m.ts / 1000, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${L('open the chat log here')}` });
   time.addEventListener('click', () => {
@@ -7820,7 +7938,7 @@ window.addEventListener('beforeunload', (e) => {
 const ADMIN_SECTIONS = {
   players: ['admin', LA('Players')], teams: ['admin', LA('Teams')], layout: ['layout-admin', LA('Layout & UI')], server: ['server-admin', LA('Server')], extensions: ['extensions-admin', LA('Extensions')],
   roles: ['roles', LA('Roles')], moderation: ['admin', LA('Chat and deaths')], mod: ['admin', LA('Mod and commands')], data: ['admin', LA('Connection and data')], analytics: ['analytics', LA('Analytics')],
-  discord: ['discord-admin', 'Discord'],
+  discord: ['discord-admin', 'Discord'], network: ['network-admin', LA('Network')],
 };
 function adminTab(name) {
   admin.tab = name;
@@ -8467,13 +8585,16 @@ function newSeasonDialog() {
       laterRadio.addEventListener('change', sync);
       const copy = el('input', { type: 'checkbox' });
       copy.checked = true;
+      let backend = '';
+      const where = seasonBackendPick('', (v) => { backend = v; }, 'sea:new:backend');
       form.append(
         el('div', { class: 'sea-opts', role: 'radiogroup', 'aria-label': LA('When it starts') }, nowOpt, laterOpt, later),
+        where ? el('div', { class: 'sea-later' }, where, el('span', { class: 'site-hint', text: LA('A season for one server starts that server afresh. The others carry on in Season {cur}.', { cur }) })) : null,
         el('label', { class: 'sea-opt sea-copy' }, copy, el('span', {},
           LA('Bring over Season {cur}’s teams, players and sign-in emails', { cur }),
           el('span', { class: 'site-hint', text: LA('Without them Season {n} has no teams, and nobody can chat from the website until players are added in Admin → Players.', { n }) }))));
       return () => {
-        const out = { action: 'create', copy: copy.checked };
+        const out = { action: 'create', copy: copy.checked, ...(backend && { backend }) };
         if (laterRadio.checked) {
           const ts = inputTs(at.value);
           if (!ts) return { error: LA('Pick when it starts.') };
@@ -8500,6 +8621,18 @@ function removeSeasonDialog() {
   });
 }
 
+// On a network, which of its servers a season is for: all of them (the usual), or one, whose own data then starts
+// afresh while the others carry on in the season before. null on a single server.
+function seasonBackendPick(value, onChange, fk) {
+  if (BK.list.length < 2) return null;
+  const sel = el('select', { class: 'adm-input', 'data-fk': fk, 'aria-label': LA('Which servers it applies to') },
+    el('option', { value: '', text: LA('Every server') }),
+    ...BK.list.filter((b) => b.id).map((b) => el('option', { value: b.id, text: LA('{name} only', { name: b.name }) })));
+  sel.value = value || '';
+  sel.addEventListener('change', () => onChange(sel.value));
+  return el('label', { class: 'sea-field' }, el('span', { class: 'site-label', text: LA('Applies to') }), sel);
+}
+
 // The Seasons card of Admin → Server. card: the tab's own card maker; redraw: draws the tab again.
 function renderSeasons(card, redraw) {
   const { current, seasons, now } = srv.seasons;
@@ -8516,7 +8649,7 @@ function renderSeasons(card, redraw) {
       return el('div', { class: 'sea-row' }, head,
         el('span', { class: 'site-hint', text: `${LA('Starts at the first thing recorded.')} ${ends}` }));
     }
-    const saved = { start: s.start ? localInput(s.start) : '', opens: s.opens ? localInput(s.opens) : '' };
+    const saved = { start: s.start ? localInput(s.start) : '', opens: s.opens ? localInput(s.opens) : '', backend: s.backend || '' };
     const edit = srv.seasonEdits[n] || (srv.seasonEdits[n] = { ...saved });
     const box = (key, label) => {
       const input = el('input', { class: 'adm-input adm-time', type: 'datetime-local', 'aria-label': `${L('Season {n}', { n })}: ${label}`, 'data-fk': `sea:${n}:${key}` });
@@ -8524,7 +8657,9 @@ function renderSeasons(card, redraw) {
       input.addEventListener('input', () => { edit[key] = input.value; save.disabled = !changed(); });
       return el('label', { class: 'sea-field' }, el('span', { class: 'site-label', text: label }), input);
     };
-    const changed = () => edit.start !== saved.start || edit.opens !== saved.opens;
+    const changed = () => edit.start !== saved.start || edit.opens !== saved.opens || edit.backend !== saved.backend;
+    // on a network: the season can be for one of its servers only (src/seasons.js); the others carry on in the one before
+    const where = seasonBackendPick(edit.backend, (v) => { edit.backend = v; save.disabled = !changed(); }, `sea:${n}:backend`);
     const save = el('button', { type: 'button', class: 'btn', text: LA('Save'), 'data-fk': `sea:${n}:save` });
     save.disabled = !changed();
     save.addEventListener('click', async () => {
@@ -8536,14 +8671,14 @@ function renderSeasons(card, redraw) {
         if (!confirm(LA('Move the start of Season {n} to {when}?', { n, when: seasonWhen(start) }) + '\n\n' + LA('What was recorded between the old and new start will count as Season {a} instead of Season {b}. Nothing is deleted, and you can move it back.', { a, b }))) return;
       }
       save.disabled = true;
-      const r = await seasonsPost({ action: 'update', n, start, ...(opens && { opens }) });
+      const r = await seasonsPost({ action: 'update', n, start, ...(opens && { opens }), ...(BK.list.length > 1 && { backend: edit.backend }) });
       if (!r.ok) { srv.seasonErrors[n] = r.error; return redraw(`sea:${n}:${r.field === 'opens' ? 'opens' : 'start'}`); }
       seasonsReload();
     });
     const err = srv.seasonErrors[n] ? el('span', { class: 'site-err', role: 'alert', text: srv.seasonErrors[n] }) : null;
     delete srv.seasonErrors[n];
     return el('div', { class: 'sea-row' }, head,
-      el('div', { class: 'sea-fields' }, box('start', LA('Starts')), box('opens', LA('Officially opens (optional)')), save),
+      el('div', { class: 'sea-fields' }, box('start', LA('Starts')), box('opens', LA('Officially opens (optional)')), where, save),
       err,
       el('span', { class: 'site-hint', text: `${ends} ${LA('A start on the hour is tidiest. Set “officially opens” only if recording starts before the season does: charts then mark the opening, and what’s recorded before it still counts.')}` }));
   });
@@ -11181,6 +11316,193 @@ function renderDiscordAdmin() {
   root.replaceChildren(...cards);
 }
 
+/* ---------- Admin → Network (src/backends.js; GET/POST /api/admin/network) ---------- */
+
+// One mcstats server for several Minecraft servers behind a proxy (Velocity, BungeeCord): each is a "backend",
+// named by backend=<name> in its mod's config, or by a key of its own made here. This page lists them, sets how
+// each is shown (name, colour, hidden), and, for owners, makes and removes their keys.
+const net = { data: null, busy: false, made: null, adding: false };
+
+async function showNetworkAdmin() {
+  showView('admin');
+  adminTab('network');
+  const root = $('#network-admin');
+  if (!site.perms) {
+    const r = DUMMY ? null : await api('/api/me').catch(() => null);
+    if (r) setMe(r);
+  }
+  if (!site.admin || DUMMY) {
+    root.replaceChildren(el('div', { class: 'card empty', text: DUMMY ? L('The sample data has no network.') : L('This page is only for admins.') }));
+    return;
+  }
+  if (!net.data) root.replaceChildren(el('div', { class: 'card empty', text: L('Loading…') }));
+  net.data = await api('/api/admin/network');
+  renderNetworkAdmin();
+}
+
+async function netPost(body) {
+  if (net.busy) return null;
+  net.busy = true;
+  $('#network-admin').classList.add('adm-busy');
+  try {
+    const res = await fetch('/api/admin/network', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body),
+    });
+    const r = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(r?.error || LA('the server answered {status}', { status: res.status }));
+    net.data = r;
+    // the page's own copy of the list (filters, tags) follows what was changed here
+    MCS.backends = r.network ? r.backends.filter((b) => !b.hidden).map(({ id, name, color }) => ({ id, name, color })) : [];
+    return r;
+  } catch (err) {
+    toast(err.message, { error: true, ms: 6000 });
+    return null;
+  } finally {
+    net.busy = false;
+    $('#network-admin').classList.remove('adm-busy');
+    renderNetworkAdmin();
+  }
+}
+
+function renderNetworkAdmin() {
+  const d = net.data;
+  if (!d) return;
+  const root = $('#network-admin');
+  const card = (title, sub, ...kids) => el('section', { class: 'card adm-card' },
+    el('div', { class: 'card-head' }, el('h2', { text: title }), sub ? el('span', { class: 'card-sub', text: sub }) : null),
+    el('div', { class: 'srv-fields net-fields' }, ...kids));
+  const note = (text) => el('p', { class: 'adm-note', text });
+  const btn = (text, onclick, { primary = false, danger = false, ...attrs } = {}) => {
+    const b = el('button', { class: `btn${primary ? ' btn-primary' : ''}${danger ? ' adm-danger' : ''}`, type: 'button', text, ...attrs });
+    b.addEventListener('click', onclick);
+    return b;
+  };
+  const copy = (text) => btn(LA('Copy'), () => navigator.clipboard?.writeText(text).then(() => toast(LA('Copied.'))));
+  const code = (text) => el('code', { class: 'dsc-code', text });
+  const when = (ts) => fmt(ts, { month: 'short', day: 'numeric', year: 'numeric' });
+  const heard = (ts) => { const s = nowSec() - ts; return s < 120 ? L('just now') : s < 3600 ? LA('{n} min ago', { n: Math.round(s / 60) }) : s < 86400 ? LA('{n} h ago', { n: Math.round(s / 3600) }) : when(ts); };
+  const shown = d.backends.filter((b) => !b.hidden);
+  const up = shown.filter((b) => b.up);
+  const cards = [];
+
+  // two servers sending under one name: their live links keep pushing each other off
+  for (const c of d.clash) {
+    const b = d.backends.find((x) => x.id === c.id);
+    cards.push(el('div', { class: 'card net-warn', role: 'status' },
+      el('b', { text: LA('Two servers are sending as “{name}”.', { name: b?.name || c.id }) }), ' ',
+      LA('Their live links keep replacing each other, so web chat and Liveview drop in and out, and who’s online jumps between them. Give each server its own name: add a backend= line to each one’s config file, as shown below.')));
+  }
+
+  /* ---- what a network is, and how far this one is ---- */
+  const steps = el('ol', { class: 'net-steps' },
+    el('li', {}, el('b', { text: LA('Put the mod on every server.') }), ' ', LA('The lobby too: every server behind the proxy that players can be on. It needs mod {version} or newer.', { version: '2.18.0' })),
+    el('li', {}, el('b', { text: LA('Give each one a name.') }), ' ', LA('Add one line to its config file ({file}), with a different name on each server:', { file: d.config_file || 'mcstats-chat.properties' }),
+      el('div', { class: 'net-line' }, code('backend=survival'), copy('backend=survival'))),
+    el('li', {}, el('b', { text: LA('Restart it.') }), ' ', LA('It shows up below within a minute, and the pages start showing which server things happened on.')));
+  const summary = d.network
+    ? LA('{servers} on this page, {up} up, {players} online.', { servers: LAn(shown.length, '{n} server', '{n} servers'), up: up.length, players: LAn(up.reduce((n, b) => n + b.online, 0), '{n} player', '{n} players') })
+    : LA('Not a network yet: this page is for one Minecraft server.');
+  cards.push(card(LA('Network'), summary,
+    note(LA('Running several Minecraft servers behind a proxy, like Velocity or BungeeCord? Put them all on this one page. Playtime, chat, deaths and who’s online are counted across all of them, and the pages say which server each thing happened on. Moving from the lobby to survival doesn’t end a session.')),
+    steps,
+    note(LA('Every server can use the same key, the one already in your config file. To give a server a key of its own instead, use Keys below.'))));
+
+  /* ---- the servers ---- */
+  const rows = d.backends.map((b) => {
+    const status = b.up ? el('span', { class: 'net-up' }, el('i', { class: 'net-dot on' }), LAn(b.online, '{n} online', '{n} online'))
+      : b.heard_at ? el('span', { class: 'net-up' }, el('i', { class: 'net-dot' }), LA('Last heard {when}', { when: heard(b.heard_at) }))
+      : el('span', { class: 'net-up' }, el('i', { class: 'net-dot' }), LA('Not heard from yet'));
+    const name = el('input', { class: 'adm-input net-name', value: b.name, maxlength: '32', 'aria-label': `${LA('Its name on the page')} (${b.id ? `backend=${b.id}` : b.name})` });
+    const saveName = () => { const v = name.value.trim(); if (v !== b.name) netPost({ action: 'rename', id: b.id, name: v }); };
+    name.addEventListener('change', saveName);
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') name.blur(); });
+    const swatch = el('input', { type: 'color', class: 'net-color', value: b.color, 'aria-label': LA('Colour of {name}', { name: b.name }) });
+    swatch.addEventListener('change', () => netPost({ action: 'color', id: b.id, color: swatch.value }));
+    const ver = b.link?.version ? `${b.link.version}${b.link.minecraft ? ` · ${b.link.minecraft}` : ''}` : null;
+    const keyText = b.unnamed ? LA('The shared key, with no backend= line')
+      : b.key ? LA('Own key, made {when}', { when: when(b.key.created_at) })
+      : LA('The shared key');
+    const actions = [];
+    if (d.can_keys && !b.unnamed) {
+      actions.push(btn(b.key ? LA('New key') : LA('Make a key'), () => {
+        if (b.key && !confirm(LA('Make a new key for {name}? Its old key stops working at once, until its config file has the new one.', { name: b.name }))) return;
+        netPost({ action: 'key', id: b.id }).then((r) => { if (r?.key) { net.made = { id: r.id, name: b.name, key: r.key, config: r.config }; renderNetworkAdmin(); } });
+      }));
+      if (b.key) actions.push(btn(LA('Remove key'), () => {
+        if (confirm(d.locked_only ? LA('Remove {name}’s key? Only servers with their own key can send right now, so it stops sending until it has a new one.', { name: b.name })
+          : LA('Remove {name}’s key? It stops working at once. The server can go back to the shared key, with its backend= line.', { name: b.name }))) netPost({ action: 'revoke', id: b.id });
+      }));
+    }
+    actions.push(btn(b.hidden ? LA('Show') : LA('Hide'), () => netPost({ action: 'hide', id: b.id, hidden: !b.hidden }), { title: LA('A hidden server still counts in playtime and its chat still shows; it just isn’t listed as a server of its own.') }));
+    actions.push(btn(LA('Forget'), () => {
+      if (confirm(LA('Forget {name}? It leaves this list and its key stops working. Its data stays. If it sends anything again, it comes back.', { name: b.name }))) netPost({ action: 'forget', id: b.id });
+    }, { danger: true }));
+    return el('div', { class: `net-row${b.hidden ? ' net-hidden' : ''}` },
+      el('div', { class: 'net-who' }, swatch,
+        el('div', { class: 'net-names' }, name,
+          el('span', { class: 'net-id' }, b.unnamed ? LA('no backend= line (older mods, or the first server)') : el('code', { text: `backend=${b.id}` }), b.hidden ? ` · ${LA('hidden')}` : ''))),
+      el('div', { class: 'net-state' }, status,
+        el('span', { class: 'site-hint', text: [ver ? LA('mod {version}', { version: ver }) : null, keyText].filter(Boolean).join(' · ') })),
+      el('div', { class: 'dsc-actions net-actions' }, ...actions));
+  });
+  const addId = el('input', { class: 'adm-input', placeholder: 'survival', maxlength: '24', spellcheck: 'false', autocomplete: 'off', required: '' });
+  const addName = el('input', { class: 'adm-input', placeholder: 'Survival', maxlength: '32' });
+  const add = el('form', { class: 'net-add' },
+    el('label', { class: 'site-field' }, el('span', { class: 'site-label', text: LA('Backend name') }), addId),
+    el('label', { class: 'site-field' }, el('span', { class: 'site-label', text: LA('Name on the page (optional)') }), addName),
+    el('button', { class: 'btn', type: 'submit', text: LA('Add server') }));
+  addId.addEventListener('input', () => { addId.value = addId.value.toLowerCase().replace(/\s+/g, '-'); });
+  add.addEventListener('submit', (e) => {
+    e.preventDefault();
+    netPost({ action: 'add', id: addId.value, name: addName.value }).then((r) => { if (r) toast(LA('Added. Now put backend={id} in that server’s config file.', { id: addId.value })); });
+  });
+  cards.push(card(LA('Servers'), d.backends.length ? LAn(d.backends.length, '{n} server', '{n} servers') : LA('None yet'),
+    ...(rows.length ? rows : [note(LA('No server has sent anything yet.'))]),
+    d.backends.some((b) => b.unnamed) && d.backends.length > 1 ? note(LA('“{name}” is the server that sends without a backend= line: your first server, or any on a mod older than 2.18.0. Rename it to what it is, or give it a backend= line too.', { name: d.backends.find((b) => b.unnamed).name })) : null,
+    note(LA('Servers add themselves when they first send. Add one here to make its key before it’s set up.')),
+    add));
+
+  /* ---- keys ---- */
+  const keyKids = [
+    note(LA('The shared key is the one in your config file now. Every server can use it, and its backend= line says which server it is. That’s the simplest: copy the same file to every server and change one line.')),
+    note(LA('A server can have its own key instead. That key already says which server it is, so a wrong backend= line can’t mix two servers up, and if it leaks you replace that one key without touching the others.')),
+  ];
+  if (net.made) {
+    const m = net.made;
+    keyKids.unshift(el('div', { class: 'net-made', role: 'status' },
+      el('b', { text: LA('{name}’s key. Copy it now: it isn’t shown again.', { name: m.name }) }),
+      note(LA('Put this file on that server as {file}, in place of the one there, and restart it. It has the key and its backend= line.', { file: d.config_file || 'mcstats-chat.properties' })),
+      el('pre', { class: 'net-config' }, m.config),
+      el('div', { class: 'dsc-actions' }, copy(m.config),
+        btn(LA('Download'), () => {
+          const a = el('a', { href: URL.createObjectURL(new Blob([m.config], { type: 'text/plain' })), download: d.config_file || 'mcstats-chat.properties' });
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        }),
+        btn(LA('Done'), () => { net.made = null; renderNetworkAdmin(); }))));
+  }
+  if (d.can_keys) {
+    const locked = el('input', { type: 'checkbox' });
+    locked.checked = d.locked_only;
+    locked.addEventListener('change', () => {
+      const users = d.shared_in_use.map((id) => d.backends.find((b) => b.id === id)?.name || id);
+      if (locked.checked && users.length && !confirm(LA('These still use the shared key and would stop sending: {names}. Turn it off anyway?', { names: users.join(', ') }))) { locked.checked = false; return; }
+      netPost({ action: 'locked_only', on: locked.checked });
+    });
+    keyKids.push(el('label', { class: 'dsc-check' }, locked, el('span', {}, el('b', { text: LA('Only servers with their own key') }), ' ',
+      el('span', { class: 'site-hint', text: LA('Turns the shared key off. Make a key for every server first.') }))));
+    if (d.shared_in_use.length && !d.locked_only && d.backends.some((b) => b.key)) {
+      keyKids.push(note(LA('Still on the shared key: {names}.', { names: d.shared_in_use.map((id) => d.backends.find((b) => b.id === id)?.name || id).join(', ') })));
+    }
+  } else {
+    keyKids.push(note(LA('Only the server’s owners can make keys.')));
+  }
+  cards.push(card(LA('Keys'), d.locked_only ? LA('Only own keys work') : LA('Shared key on'), ...keyKids));
+
+  root.replaceChildren(...cards);
+}
+
 /* ---------- admin search: every setting on the admin page, found by name (⌘F / Ctrl+F on the admin page) ---------- */
 
 // The box at the top of the admin rail. What it searches is put together each time it opens, from four places:
@@ -11263,6 +11585,8 @@ const AFIND_ITEMS = [
   ['data', LA('Mod connection'), null, 'key mod key token uploads websocket live link connected status'],
   ['data', LA('Mod connection'), LA('Test connection'), 'check test ping', { find: (box) => afindText(afindCard(box, LA('Mod connection')), LA('Test connection')) }],
   ['data', LA('Missed checks'), null, 'gaps fill gaps missing data backfill'],
+  ['network', LA('Servers'), null, 'network proxy velocity bungeecord backend backends lobby servers'],
+  ['network', LA('Keys'), null, 'network key keys locked own key shared key'],
   ['analytics', LA('Each day'), null, 'visits views traffic'],
   ['analytics', LA('Pages'), null, 'page views'],
   ['analytics', LA('Visitors'), null, 'logins who visited'],
@@ -11715,6 +12039,7 @@ async function route() {
     else if (location.hash === '#/admin/analytics') await showAnalytics();
     else if (location.hash === '#/admin/roles') await showRoles();
     else if (location.hash === '#/admin/discord') await showDiscordAdmin();
+    else if (location.hash === '#/admin/network') await showNetworkAdmin();
     else if (onLive()) await showLive();
     else if (extensionPageAt()) await showExtensionPage(extensionPageAt());
     else await showHome();
@@ -12037,6 +12362,7 @@ pinchZoom($('#p-heatmap'), {
 });
 
 window.addEventListener('hashchange', route);
+setupBackendPick();
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
   if (!$('#view-home').hidden) loadTimeline().catch(() => {});
 });
@@ -12248,6 +12574,15 @@ function livePresence() {
 // What to show as online now: the live list when it's current, otherwise the last minute check's.
 // last is shaped like status.last ({ ts, up, online, listed, max, afk }); each of online may have afk (since when).
 function onlineNow() {
+  const all = onlineAll();
+  if (BK.on == null || !all.last) return all;
+  // one server of a network picked: who's on that one
+  const online = all.online.filter((p) => (p.backend ?? '') === BK.on);
+  const b = state.status?.backends?.find((x) => x.id === BK.on);
+  const up = all.live ? !!all.last.up && (b ? b.up || online.length > 0 : true) : b ? b.up : !!all.last.up;
+  return { ...all, online, last: { ...all.last, up: up ? 1 : 0, online: online.length, listed: online.length, afk: online.filter((x) => x.afk).length, max: null } };
+}
+function onlineAll() {
   const st = state.status;
   const p = SEASON === CURRENT_SEASON && !archived() ? livePresence() : null;
   if (!p || !st) return { last: st?.last ?? null, online: st?.online ?? [], live: false };

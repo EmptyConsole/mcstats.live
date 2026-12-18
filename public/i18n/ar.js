@@ -477,5 +477,14 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   "This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.": "هذا الحساب ({email}) لا يملك صلاحية الوصول إلى لوحة التحكم. اطلب من مشرف السماح له.",
   "This page is only for admins.": "هذه الصفحة للمشرفين فقط.",
   "The sample data has no server to change.": "البيانات التجريبية لا تحتوي على خادم لتغييره.",
-  "The sample data has no Discord.": "البيانات التجريبية لا تحتوي على Discord."
+  "The sample data has no Discord.": "البيانات التجريبية لا تحتوي على Discord.",
+  // networks: several servers on one page (src/backends.js)
+  "All servers": "كل الخوادم",
+  "Season {n} is for {server} only.": "الموسم {n} مخصص لـ {server} فقط.",
+  "The other servers carry on in the season before.": "تستمر الخوادم الأخرى في الموسم السابق.",
+  "Time on each server": "الوقت على كل خادم",
+  "went from {from} to {to}": "انتقل من {from} إلى {to}",
+  "send to one server only": "أرسل إلى خادم واحد فقط",
+  "The sample data has no network.": "البيانات التجريبية ليس فيها شبكة.",
+  "Server": "الخادم",
 } };

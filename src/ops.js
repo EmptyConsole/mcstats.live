@@ -1,12 +1,14 @@
 // For the site's operator only (Authorization: Bearer <OPS_TOKEN secret>): bringing the single-server
 // database from before into its own server, with scripts/copy-tenant.mjs.
 //
-//   POST /api/ops/servers                  { slug, name, owner, password, settings, legacy, paused }
-//                                          make (or update) a server in the directory and set up its object
+//   POST /api/ops/servers                  { slug, name, owner, password, settings, legacy, paused, admins? }
+//                                          make (or update) a server in the directory and set up its object;
+//                                          admins: emails made its admins (a test server, made for people)
+//   POST /api/ops/servers/<slug>/key       a new mod key for it (the shared one, as setup makes it), shown once
 //   POST /api/ops/servers/<slug>/import    { table, columns, rows }   rows into that server's own database
 //   GET  /api/ops/servers/<slug>/counts    rows in each of its tables
 //   POST /api/ops/servers/<slug>/finish    copying is done: take uploads and check the server again
-import { sameString, hashPassword, MIN_PASSWORD, cleanEmail, EMAIL_RE } from './session.js';
+import { sameString, hashPassword, MIN_PASSWORD, cleanEmail, EMAIL_RE, newApiKey, sha256Hex } from './session.js';
 import { forgetSlug, newServerId, serverBySlug, slugProblem } from './directory.js';
 import { tenantStub } from './tenantenv.js';
 import { json } from './util.js';
@@ -57,16 +59,23 @@ export async function handleOps(request, env, url) {
     // the old ADMIN_EMAIL logins were admins by default: they become admins of this server (once the copy
     // is finished, if it's paused for one)
     if (b.legacy && !info.paused) await stub.finishImport({ owner, admins: list(env.ADMIN_EMAIL) });
+    else if (Array.isArray(b.admins) && b.admins.length) await stub.finishImport({ owner, admins: b.admins.slice(0, 20).map(String) });
     return json({ ok: true, id: row.id, info });
   }
 
-  const m = /^\/servers\/([a-z0-9-]{1,32})\/(import|counts|finish)$/.exec(path);
+  const m = /^\/servers\/([a-z0-9-]{1,32})\/(import|counts|finish|key)$/.exec(path);
   if (!m) return json({ error: 'not found' }, 404);
   const row = await serverBySlug(env, m[1], { fresh: true });
   if (!row) return json({ error: 'no such server' }, 404);
   const stub = tenantStub(env, row.id);
   if (m[2] === 'counts') return json(await stub.counts());
   if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+  if (m[2] === 'key') {
+    const key = newApiKey(row.id);
+    await stub.setKey(await sha256Hex(key)); // the old key stops working here
+    console.log(`ops: made a new mod key for ${row.slug}`);
+    return json({ ok: true, key });
+  }
   if (m[2] === 'import') {
     const out = await stub.importRows(b.table, b.columns, b.rows);
     return json(out, out.error ? 400 : 200);

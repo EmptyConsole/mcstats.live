@@ -24,6 +24,31 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
+## 2026-12-17 · mod 2.18.0
+
+### Website
+
+- **Networks: several Minecraft servers on one page** (needs mod 2.18.0). A network behind Velocity or BungeeCord can
+  put its lobby, survival, creative and any other servers on one mcstats page: playtime, chat, deaths and who's
+  online are counted across all of them, and moving between them doesn't end a session. Lobby time counts as playtime.
+  - A menu at the top of the page shows all the servers or one of them: the charts, the leaderboard, the chat log and
+    the deaths then show only that server.
+  - The chat log, the death log and who's online say which server each thing happened on, and a player leaving one
+    server and joining another is one "went from Lobby to Survival" line.
+  - Each player's page shows their time on each server.
+  - Messages sent from the website go to every server; `/to <server> <message>` sends to one.
+  - Liveview shows one server's world at a time, with a menu to switch.
+- **Admin → Network**: see every server of the network, whether it's up and how many are on, and give each a name and
+  colour on the page, hide it or forget it. Owners can give a server a key of its own, which says which server it is,
+  and turn the shared key off once every server has one. It warns when two servers are sending under the same name.
+- Seasons can apply to every server (the usual) or to one only: Admin → Server → Seasons, "Applies to".
+- On Discord, chat and events from a network say which server they came from.
+
+### Mod 2.18.0
+
+- Networks: a `backend=` line in the config names which server of the network this is, and messages from the
+  website are logged once across the network. [Details](mod/CHANGELOG.md#2180-2026-12-17)
+
 ## 2026-12-16
 
 ### Website

@@ -476,5 +476,14 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.": "Bu hesabın ({email}) panele erişimi yok. Bir yöneticiden izin vermesini iste.",
   "This page is only for admins.": "Bu sayfa yalnızca yöneticiler içindir.",
   "The sample data has no server to change.": "Örnek verilerde değiştirilecek bir sunucu yok.",
-  "The sample data has no Discord.": "Örnek verilerde Discord yok."
+  "The sample data has no Discord.": "Örnek verilerde Discord yok.",
+  // networks: several servers on one page (src/backends.js)
+  "All servers": "Tüm sunucular",
+  "Season {n} is for {server} only.": "Sezon {n} yalnızca {server} için.",
+  "The other servers carry on in the season before.": "Diğer sunucular önceki sezonda devam eder.",
+  "Time on each server": "Her sunucudaki süre",
+  "went from {from} to {to}": "{from} sunucusundan {to} sunucusuna geçti",
+  "send to one server only": "yalnızca bir sunucuya gönder",
+  "The sample data has no network.": "Örnek verilerde ağ yok.",
+  "Server": "Sunucu",
 } };

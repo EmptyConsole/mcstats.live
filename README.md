@@ -73,6 +73,9 @@ summary, and share chat both ways, with players talking into the game through `/
 
 ### Seasons and teams
 
+- **Networks**: running a lobby, survival and more behind Velocity or BungeeCord? Put them all on one page. Playtime,
+  chat, deaths and who's online count across every server, each thing says which server it happened on, and anyone
+  can look at one server on its own.
 - **Seasons**: start a new season whenever you like. Earlier seasons stay viewable on their own pages, and nothing is
   deleted.
 - **Teams**: set them yourself, or take them from LuckPerms groups or MMOCore guilds or classes. Team colors run

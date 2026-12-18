@@ -59,11 +59,12 @@ export async function poll(env, nowSeconds, onPing = null) {
   const { up, seen, max } = merged;
   let { online } = merged;
 
-  const [dup, open, hidden, afkOpen] = await db.batch([
+  const [dup, open, hidden, afkOpen, stintsOpen] = await db.batch([
     db.prepare('SELECT 1 FROM snapshots WHERE ts = ?').bind(ts),
     db.prepare('SELECT id, uuid, start_ts FROM sessions WHERE end_ts >= ?').bind(ts - SESSION_GAP),
     db.prepare('SELECT name FROM hidden_players'),
     db.prepare('SELECT uuid, start_ts FROM afk WHERE end_ts >= ?').bind(ts - SESSION_GAP),
+    db.prepare('SELECT id, uuid, backend FROM stints WHERE end_ts >= ?').bind(ts - SESSION_GAP),
   ]);
   if (dup.results.length) return; // this minute was already recorded
 
@@ -117,6 +118,26 @@ export async function poll(env, nowSeconds, onPing = null) {
         ).bind(uuid, name, ts)
       );
     }
+  }
+
+  // Time on each backend of a network (src/backends.js): a stint per player per backend, carried on while they stay
+  // there, the way sessions are. Each player is on the backend whose list names them; with no list from the mod at
+  // all (the ping alone), on the unnamed one. A player only the ping names, on a network, is on no backend we know.
+  const backendOf = new Map(mod && !mod.stopping ? mod.players.map((p) => [p.uuid, p.backend ?? '']) : []);
+  const openStint = new Map(stintsOpen.results.map((r) => [`${r.uuid}|${r.backend}`, r.id]));
+  const perBackend = new Map((mod?.backends || []).map((b) => [b.id, 0]));
+  for (const uuid of seen.keys()) {
+    const b = backendOf.get(uuid) ?? (mod ? null : '');
+    if (b == null) continue;
+    perBackend.set(b, (perBackend.get(b) || 0) + 1);
+    const id = openStint.get(`${uuid}|${b}`);
+    stmts.push(id !== undefined
+      ? db.prepare('UPDATE stints SET end_ts = ? WHERE id = ?').bind(ts, id)
+      : db.prepare('INSERT INTO stints (uuid, backend, start_ts, end_ts) VALUES (?, ?, ?, ?)').bind(uuid, b, ts, ts));
+  }
+  // and each backend's count at this check, for its own chart (only where the mod says who's where)
+  if (mod && up) {
+    for (const [b, n] of perBackend) stmts.push(db.prepare('INSERT OR REPLACE INTO snapshot_backends (ts, backend, online) VALUES (?, ?, ?)').bind(ts, b, n));
   }
 
   // (after the check's own row: a stretch counted back from before this check adds itself to the checks since)

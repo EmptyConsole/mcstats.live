@@ -1,6 +1,7 @@
 import { canonName, canonUuid, marks, playerGroup } from './aliases.js';
 import { deathInsert } from './combat.js';
 import { OPEN_ENDED } from './seasons.js';
+import { backendWhere } from './backends.js';
 import { json, UUID_RE, ingestDenied } from './util.js';
 import { tellPresence } from './presence.js';
 import { hiddenByRules, loadRules } from './chatrules.js';
@@ -212,7 +213,7 @@ export async function ingestChat(request, env) {
     // a death the server had no wording for arrives as its bare key ("death.attack.generic.item")
     const worded = e.kind === 'death' && name && RAW_DEATH_RE.test(text) ? await wordDeath(env.DB, name, e.death) : null;
     if (worded) rich = JSON.stringify(worded.rich);
-    rows.push([e.id, e.ts, e.kind, e.uuid ? e.uuid.toLowerCase() : null, name, worded ? worded.text : text, cleanDisplay(e.display), rich, ['web', 'admin', 'discord'].includes(e.via) ? e.via : null]);
+    rows.push([e.id, e.ts, e.kind, e.uuid ? e.uuid.toLowerCase() : null, name, worded ? worded.text : text, cleanDisplay(e.display), rich, ['web', 'admin', 'discord'].includes(e.via) ? e.via : null, env.BACKEND || '']);
     if (e.kind === 'death' && name) deaths.push([e.id, { name, text: worded ? worded.text : text, rich: rich ? JSON.parse(rich) : null, death: e.death }]);
   }
 
@@ -220,10 +221,11 @@ export async function ingestChat(request, env) {
     // Server messages name a player without a UUID sometimes; fill it in from the players we know.
     // lines the admin page's rules hide are stored all the same, marked (src/chatrules.js)
     const rules = await loadRules(env.DB).catch(() => []);
+    // (and which backend of a network it came from, ?10: src/backends.js)
     for (const r of rows) r.push(hiddenByRules(rules, { kind: r[2], text: r[5], ts: r[1] }) ? 1 : 0);
     const stmt = env.DB.prepare(
-      `INSERT OR IGNORE INTO chat (event_id, ts_ms, kind, uuid, name, text, display, rich, via, hidden)
-       SELECT ?1, ?2, ?3, COALESCE(?4, (SELECT uuid FROM players WHERE name = ?5 COLLATE NOCASE ORDER BY first_seen DESC LIMIT 1)), ?5, ?6, ?7, ?8, ?9, ?10
+      `INSERT OR IGNORE INTO chat (event_id, ts_ms, kind, uuid, name, text, display, rich, via, backend, hidden)
+       SELECT ?1, ?2, ?3, COALESCE(?4, (SELECT uuid FROM players WHERE name = ?5 COLLATE NOCASE ORDER BY first_seen DESC LIMIT 1)), ?5, ?6, ?7, ?8, ?9, ?10, ?11
        WHERE NOT EXISTS (SELECT 1 FROM deleted_chat WHERE event_id = ?1)` // an admin deleted it; a resend stays out
     );
     // each death also goes in the deaths table, with who did it (after its message, in the same batch)
@@ -231,19 +233,19 @@ export async function ingestChat(request, env) {
     // open pages fetch the new lines at once, and joins, leaves and server starts/stops move the live
     // online badges (src/presence.js)
     const moves = rows.filter((r) => r[2] === 'join' || r[2] === 'leave' || r[2] === 'server')
-      .map(([, ts, kind, uuid, name, text]) => ({ ts, kind, uuid, name, text }));
+      .map(([, ts, kind, uuid, name, text, , , , backend]) => ({ ts, kind, uuid, name, text, backend }));
     await tellPresence(env, '/events', { events: moves });
     // and to Discord, where the server is linked to one (src/discord/relay.js)
     const deathOf = new Map(events.filter((e) => e?.kind === 'death' && e.death).map((e) => [e.id, e.death]));
-    await tellRelay(env, rows.map(([event_id, ts, kind, uuid, name, text, , rich, via, hidden]) => ({
-      event_id, ts, kind, uuid, name, text, rich, via, hidden, death: deathOf.get(event_id),
+    await tellRelay(env, rows.map(([event_id, ts, kind, uuid, name, text, , rich, via, backend, hidden]) => ({
+      event_id, ts, kind, uuid, name, text, rich, via, hidden, backend, death: deathOf.get(event_id),
     })));
   }
   return json({ accepted: rows.length, skipped: events.length - rows.length });
 }
 
 // a death's killer, and whether an admin asked for "(by name)" after it (src/admin.js death.attribute)
-const COLS = `id, ts_ms AS ts, kind, uuid, name, text, display, rich, via,
+const COLS = `id, ts_ms AS ts, kind, uuid, name, text, display, rich, via, backend,
   CASE WHEN kind = 'death' THEN (SELECT killer FROM deaths WHERE deaths.id = chat.id) END AS killer,
   CASE WHEN kind = 'death' THEN (SELECT attr_note FROM deaths WHERE deaths.id = chat.id) END AS attr_note`;
 const withDisplay = (rows) => rows.map((r) => ({
@@ -259,11 +261,13 @@ const BIG = Number.MAX_SAFE_INTEGER;
 //   since_id=ID       stored after that id (live updates), whatever their time; add unread_since=ID for a count
 // Only messages within the season's time span, and since its last chat reset, are returned, and none
 // that the admin page's rules hide.
+// On a network (src/backends.js): ?backend= shows one backend's lines, and seasons for one backend are kept to.
 export async function readChat(env, url, season) {
   const q = url.searchParams;
   const db = env.DB;
   const lo = season.lo * 1000, hi = season.hi * 1000;
-  const inSeason = (a, b) => `ts_ms >= ?${a} AND ts_ms < ?${b} AND hidden = 0`;
+  const narrow = backendWhere(url, season);
+  const inSeason = (a, b) => `ts_ms >= ?${a} AND ts_ms < ?${b} AND hidden = 0${narrow}`;
   const limit = Math.min(200, Math.max(1, Math.floor(Number(q.get('limit'))) || 100));
   const cursor = (v) => {
     const m = /^(\d+):(\d+)$/.exec(v || '');
@@ -355,6 +359,8 @@ export async function searchChat(env, url, season) {
   const text = (q.get('q') || '').trim().slice(0, 100);
   const where = [], args = [];
   const bounds = ['ts_ms >= ?', 'ts_ms < ?', 'hidden = 0'];
+  const narrow = backendWhere(url, season);
+  if (narrow) bounds.push(narrow.slice(5));
   if (text) {
     const field = q.get('in');
     if (field === 'text') where.push("text LIKE ? ESCAPE '\\'");
@@ -422,7 +428,7 @@ export async function playerChat(env, url, season) {
   if (q.get('events') === '1') {
     stmts.push(db.prepare(
       `SELECT id, ts_ms, kind, substr(text, 1, 200) FROM chat
-       WHERE ${inIds} AND kind IN ('chat', 'say', 'emote', 'death', 'advancement') AND ts_ms >= ? AND ts_ms < ? AND hidden = 0
+       WHERE ${inIds} AND kind IN ('chat', 'say', 'emote', 'death', 'advancement') AND ts_ms >= ? AND ts_ms < ? AND hidden = 0${backendWhere(url, season)}
        ORDER BY ts_ms DESC LIMIT 20000`
     ).bind(...ids, lo, hi));
   }

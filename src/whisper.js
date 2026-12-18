@@ -18,12 +18,20 @@ export const ADMIN_SENDER = '@admin';
 const HISTORY = 200;
 
 // A message typed on the website: null when it isn't a command (plain chat), { target, text } for a
-// whisper, or { error } for anything else starting with "/".
-export function parseCommand(text) {
+// whisper, { to, text } for a message to one backend of a network (/to <backend> <message>; src/backends.js),
+// or { error } for anything else starting with "/". backends: the network's backends' ids (none on a single server).
+export function parseCommand(text, backends = []) {
   const cmd = text.match(COMMAND_RE);
   if (!cmd) return null;
+  if (cmd[1].toLowerCase() === 'to' && backends.length > 1) {
+    const m = text.match(/^\/\S+\s+(\S+)\s+(\S[\s\S]*)$/);
+    if (!m) return { error: 'To send to one server of the network, type /to <server> <message>.' };
+    const to = backends.find((b) => b === m[1].toLowerCase());
+    if (to == null) return { error: `There's no server called ${m[1].slice(0, 32)} in this network. They are: ${backends.filter(Boolean).join(', ')}.` };
+    return { to, text: m[2].trim() };
+  }
   if (!WHISPER_COMMANDS.includes(cmd[1].toLowerCase())) {
-    return { error: `Only /w, /msg and /tell work from here, as /w <player> <message>.` };
+    return { error: backends.length > 1 ? 'Only /w, /msg, /tell and /to work from here, as /w <player> <message> or /to <server> <message>.' : `Only /w, /msg and /tell work from here, as /w <player> <message>.` };
   }
   const m = text.match(/^\/\S+\s+(\S+)\s+(\S[\s\S]*)$/);
   if (!m) return { error: `To whisper, type /${cmd[1].toLowerCase()} <player> <message>.` };

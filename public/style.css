@@ -4231,6 +4231,58 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .dsc-notice { padding: 12px 16px; margin-bottom: 16px; border-left: 4px solid var(--series-1); }
 @media (max-width: 640px) { .dsc-feed { grid-template-columns: 1fr; } .dsc-feed-state { text-align: left; } }
 
+/* ---------- Admin → Network (public/app.js renderNetworkAdmin) and backend tags on a network's pages ---------- */
+.net-fields { max-width: 820px; }
+.net-steps { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; color: var(--ink-2); }
+.net-steps b { color: var(--ink); }
+.net-line { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.net-line .dsc-code { display: inline-block; }
+.net-row { display: grid; grid-template-columns: minmax(220px, 1.3fr) minmax(160px, 1fr) auto; gap: 8px 16px; align-items: center; padding: 12px 0; border-top: 2px solid var(--grid); }
+.net-row:first-child { border-top: 0; padding-top: 0; }
+.net-hidden .net-who, .net-hidden .net-state { opacity: 0.6; }
+.net-who { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.net-names { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.net-name { font-weight: 600; max-width: 260px; }
+.net-id { font-size: 12px; color: var(--muted); }
+.net-color { width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; flex: none; }
+.net-color::-webkit-color-swatch-wrapper { padding: 0; }
+.net-color::-webkit-color-swatch { border: 0; border-radius: 2px; }
+.net-color::-moz-color-swatch { border: 0; border-radius: 2px; }
+.net-state { display: grid; gap: 2px; font-size: 13px; }
+.net-up { display: inline-flex; gap: 6px; align-items: center; color: var(--ink); }
+.net-dot { width: 8px; height: 8px; border-radius: 2px; background: var(--muted); flex: none; }
+.net-dot.on { background: var(--good); }
+.net-actions { justify-content: flex-end; }
+.net-add { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin-top: 4px; }
+.net-add .site-field { min-width: 160px; }
+.net-made { display: grid; gap: 8px; padding: 12px 14px; margin-bottom: 8px; background: var(--surface-2); border-left: 4px solid var(--series-1); }
+.net-made .adm-note { margin: 0; }
+.net-config { margin: 0; padding: 10px 12px; background: var(--surface); font-size: 12px; line-height: 1.5; overflow-x: auto; white-space: pre; user-select: all; max-height: 260px; }
+.net-warn { padding: 12px 16px; margin-bottom: 16px; border-left: 4px solid var(--critical); }
+@media (max-width: 760px) { .net-row { grid-template-columns: 1fr; } .net-actions { justify-content: flex-start; } }
+
+/* the top bar's server menu, on a network: All servers or one, with that one's colour beside it */
+.bk-pick-wrap { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.bk-pick-wrap::before { content: ''; width: 8px; height: 8px; border-radius: 2px; background: var(--bk, transparent); }
+.bk-pick-wrap:has(.bk-pick[hidden]) { display: none; }
+.bk-pick { font: inherit; font-size: 12.5px; font-weight: 600; padding: 3px 6px; border: 1px solid var(--edge); background: var(--surface); color: var(--ink); cursor: pointer; max-width: 150px; }
+.bk-pick:hover { background: var(--surface-2); }
+.chip .bk-tag { margin-right: 6px; }
+
+/* which server of a network something happened on: a small coloured tag (its colour from Admin → Network) */
+.bk-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--ink-2); white-space: nowrap; vertical-align: 1px; }
+.bk-tag::before { content: ''; width: 7px; height: 7px; border-radius: 2px; background: var(--bk, var(--muted)); }
+.bk-filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bk-filter .seg a, .bk-filter .seg button { display: inline-flex; align-items: center; gap: 6px; }
+.bk-filter .bk-sw { width: 8px; height: 8px; border-radius: 2px; background: var(--bk); }
+.bk-split { display: grid; gap: 6px; margin-top: 10px; }
+.bk-split-row { display: grid; grid-template-columns: minmax(80px, 140px) 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
+.bk-bar { height: 8px; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
+.bk-bar > i { display: block; height: 100%; background: var(--bk); }
+.sys-moved { color: var(--muted); }
+.bk-count { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; }
+#p-backends { margin-top: 14px; }
+
 /* Admin → Server: a checkbox that can't be used right now (the search engines one, while the server is private) */
 /* a checkbox and what it does: room between them (the box's pixel edge reaches 2px out), the box level with the
    first line when the words wrap */

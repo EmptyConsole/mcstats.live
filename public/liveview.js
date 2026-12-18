@@ -28,6 +28,34 @@ const seenActions = new Set();
 const root = document.getElementById('view-live');
 const $ = (id) => document.getElementById('lv-' + id);
 const app = $('app');
+
+// ---------- networks: which server's world (src/backends.js) ----------
+// On a network (several Minecraft servers on one page) each server has its own world and its own Liveview. This shows
+// one: the one picked in the Liveview bar (kept in this browser), else the one the page's top bar shows, else the
+// first. Every request to /api/liveview says which (?backend=); picking another opens the page again.
+const NET = window.MCS?.backends || [];
+const NET_KEY = 'mcs-lv-backend:' + (window.MCS?.slug || '');
+const lvBackend = (() => {
+  if (NET.length < 2) return null;
+  let v = null;
+  try { v = localStorage.getItem(NET_KEY) ?? localStorage.getItem('mcs-backend:' + (window.MCS?.slug || '')); } catch { /* the first, then */ }
+  return NET.some((b) => b.id === v) ? v : NET[0].id;
+})();
+const lvUrl = (u) => (lvBackend == null || typeof u !== 'string' || !u.startsWith('/api/liveview') ? u : u + (u.includes('?') ? '&' : '?') + 'backend=' + encodeURIComponent(lvBackend));
+const fetch = (u, o) => window.fetch(lvUrl(u), o);
+{
+  const pick = $('backend');
+  if (pick && lvBackend != null) {
+    pick.replaceChildren(...NET.map((b) => Object.assign(document.createElement('option'), { value: b.id, textContent: b.name })));
+    pick.value = lvBackend;
+    pick.hidden = false;
+    pick.parentElement.style.setProperty('--bk', NET.find((b) => b.id === lvBackend)?.color || 'transparent');
+    pick.addEventListener('change', () => {
+      try { localStorage.setItem(NET_KEY, pick.value); } catch { /* this page only */ }
+      location.reload();
+    });
+  }
+}
 const statusEl = $('status'), statusPill = $('status-pill'), terrainEl = $('terrain');
 const throttleEl = $('throttle'), stage = $('stage'), canvas = $('view'), banner = $('banner');
 const hudPos = $('hud-pos'), hudMore = $('hud-more');
@@ -475,7 +503,7 @@ function skinTexture(player) {
   const slim = player.skinModel === 'slim';
   if (player.skin) {
     if (!skinTextures.has(player.skin)) {
-      const texture = textureLoader.load(player.skin, (t) => { pixelTexture(t); });
+      const texture = textureLoader.load(lvUrl(player.skin), (t) => { pixelTexture(t); });
       skinTextures.set(player.skin, pixelTexture(texture));
     }
     return skinTextures.get(player.skin);
@@ -677,7 +705,7 @@ function variantTexture(type, look) {
 
 const capeTextures = new Map();
 function capeTexture(path) {
-  if (!capeTextures.has(path)) capeTextures.set(path, pixelTexture(textureLoader.load(path, (t) => { pixelTexture(t); })));
+  if (!capeTextures.has(path)) capeTextures.set(path, pixelTexture(textureLoader.load(lvUrl(path), (t) => { pixelTexture(t); })));
   return capeTextures.get(path);
 }
 
@@ -1284,7 +1312,7 @@ const files = { items: null, images: new Map(), fontJson: null, font: null, read
 const glintTexture = { item: null, armor: null };
 
 function loadImage(url) {
-  return new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = url; });
+  return new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = lvUrl(url); });
 }
 // The mod hands assets to the relay one at a time, so a burst of several dozen can outlast the relay's wait and come
 // back 504 (nothing is cached on a failure). A few at a time, each retried with a growing pause, all get through.
@@ -4041,7 +4069,7 @@ function connect() {
   if (socket || !active || !access || !access.view) return;
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   setStatus('Connecting', 'wait');
-  const ws = new WebSocket(proto + '//' + location.host + '/api/liveview/ws');
+  const ws = new WebSocket(proto + '//' + location.host + lvUrl('/api/liveview/ws'));
   socket = ws;
   ws.binaryType = 'arraybuffer';
   ws.addEventListener('close', (event) => {
@@ -4353,7 +4381,7 @@ function skinImage(p) {
   if (p && p.skin) {
     image = new Image();
     image.onload = () => { faceVersion++; schedulePaint(); };
-    image.src = p.skin;
+    image.src = lvUrl(p.skin);
   } else if (atlas.ready) {
     const r = atlasRect(key);
     if (r) image = cropAtlas(r, 64, 64);

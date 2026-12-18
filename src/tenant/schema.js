@@ -483,6 +483,66 @@ export const MIGRATIONS = [
       if (!hasColumn(sql, 'server_online', 'afk_after')) sql.exec('ALTER TABLE server_online ADD COLUMN afk_after INTEGER');
     },
   },
+  {
+    // Networks (src/backends.js; mod 2.18.0): one server for several Minecraft servers behind a proxy, each a
+    // "backend". The unnamed backend '' is what every server had before, so everything already recorded is its.
+    //   backends           each backend seen (or made on Admin → Network for its key): its name and colour on the
+    //                      page, hidden, and which key it last uploaded with (keyed: 'shared' or 'locked')
+    //   backend_online     each backend's own list of who's on, as server_online was for the whole server (that
+    //                      table stays, unused, for a rollback); the minute check takes them all together
+    //   stints             time on each backend, shaped like sessions: a session can span several stints as a
+    //                      player moves between backends. Filled from sessions for what came before, as ''
+    //   snapshot_backends  each check's count on each backend
+    //   chat.backend, deaths.backend, gear.backend, advancements.backend   where each came from
+    //   api_keys.backend   a locked key: it uploads as that backend only (NULL: the server's own key, any backend)
+    v: 15,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS backends (
+        id         TEXT PRIMARY KEY,
+        name       TEXT,
+        color      TEXT,
+        hidden     INTEGER NOT NULL DEFAULT 0,
+        first_seen INTEGER,
+        last_seen  INTEGER,
+        keyed      TEXT
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS backend_online (
+        backend   TEXT PRIMARY KEY,
+        ts        INTEGER NOT NULL,
+        players   TEXT NOT NULL,
+        stopping  INTEGER NOT NULL DEFAULT 0,
+        afk_after INTEGER
+      )`);
+      sql.exec(`INSERT OR IGNORE INTO backend_online (backend, ts, players, stopping, afk_after)
+        SELECT '', ts, players, stopping, afk_after FROM server_online WHERE id = 1`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS stints (
+        id        INTEGER PRIMARY KEY,
+        uuid      TEXT NOT NULL,
+        backend   TEXT NOT NULL,
+        start_ts  INTEGER NOT NULL,
+        end_ts    INTEGER NOT NULL
+      )`);
+      sql.exec('CREATE INDEX IF NOT EXISTS stints_end ON stints (end_ts)');
+      sql.exec('CREATE INDEX IF NOT EXISTS stints_uuid ON stints (uuid, start_ts)');
+      if (!sql.exec('SELECT 1 FROM stints LIMIT 1').toArray().length) {
+        sql.exec("INSERT INTO stints (uuid, backend, start_ts, end_ts) SELECT uuid, '', start_ts, end_ts FROM sessions");
+      }
+      sql.exec(`CREATE TABLE IF NOT EXISTS snapshot_backends (
+        ts       INTEGER NOT NULL,
+        backend  TEXT NOT NULL,
+        online   INTEGER NOT NULL,
+        PRIMARY KEY (ts, backend)
+      )`);
+      for (const t of ['chat', 'deaths', 'gear', 'advancements']) {
+        if (!hasColumn(sql, t, 'backend')) sql.exec(`ALTER TABLE ${t} ADD COLUMN backend TEXT NOT NULL DEFAULT ''`);
+      }
+      sql.exec('CREATE INDEX IF NOT EXISTS chat_backend ON chat (backend, ts_ms)');
+      if (!hasColumn(sql, 'api_keys', 'backend')) sql.exec('ALTER TABLE api_keys ADD COLUMN backend TEXT');
+      // a server that has uploaded already has its unnamed backend
+      sql.exec(`INSERT OR IGNORE INTO backends (id, first_seen, last_seen, keyed)
+        SELECT '', CAST(value AS INTEGER), CAST(value AS INTEGER), 'shared' FROM settings WHERE key = 'FIRST_UPLOAD_AT'`);
+    },
+  },
 ];
 
 // The table behind /mcstats connect (src/connect.js). Only adds what is missing.

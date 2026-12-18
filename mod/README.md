@@ -213,6 +213,23 @@ The dashboard walks you through this: open it, choose **Create a server**, and f
 A dashboard set up before servers had their own keys still takes its old shared `CHAT_INGEST_TOKEN` in `token=`, for
 its first server only.
 
+### Networks (2.18.0)
+
+Several servers behind a proxy (Velocity or BungeeCord) can share one mcstats page. Put the mod on every one of them
+(the lobby too), with the same `token=`, and give each a different name:
+
+```properties
+backend=survival
+```
+
+The name is lowercase letters, digits, `_` and `-` (at most 24); a bad one is logged and left out. The mod sends it as
+the `X-MCS-Backend` header on every upload and on its web chat and Liveview connections, so each server has its own
+of each. Leave it blank on a single server. A server can also have a key of its own, made on the dashboard under
+Admin → Network: that key says which server it is, so the `backend=` line doesn't matter with it.
+
+A message from the website goes to every server of the network; all but one are told `log: false`, so it's shown on
+each but logged once.
+
 ## In-game menus (/mcstats)
 
 Every player can open chest-style menus with `/mcstats view` (or just `/mcstats`). Nothing in them can be taken
@@ -518,7 +535,7 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-fabric-2.17.1+mc<mc>.jar (Fabric)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-fabric-2.18.0+mc<mc>.jar (Fabric)
                                  #   paper/<mc>/build/libs/mcstats-paper-2.17.0+mc<mc>.jar (Paper)
                                  #   forge/<mc>/build/libs/mcstats-forge-2.17.0+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version

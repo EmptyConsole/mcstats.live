@@ -119,8 +119,9 @@ export async function ingestGear(request, env) {
 
   const now = Date.now();
   const stmt = env.DB.prepare(
-    `INSERT INTO gear (name, uuid, ts, data) VALUES (?1, ?2, ?3, ?4)
-     ON CONFLICT(name) DO UPDATE SET uuid = excluded.uuid, ts = excluded.ts, data = excluded.data WHERE excluded.ts >= gear.ts`
+    // (backend: which server of a network it's from, src/backends.js; the latest wins, wherever it's from)
+    `INSERT INTO gear (name, uuid, ts, data, backend) VALUES (?1, ?2, ?3, ?4, ?5)
+     ON CONFLICT(name) DO UPDATE SET uuid = excluded.uuid, ts = excluded.ts, data = excluded.data, backend = excluded.backend WHERE excluded.ts >= gear.ts`
   );
   const rows = [];
   const kept = []; // what the extensions keep from it (src/extensions.js `server`)
@@ -130,7 +131,7 @@ export async function ingestGear(request, env) {
     if (!Number.isSafeInteger(p.ts) || p.ts > now + 5 * 60_000) continue;
     const uuid = typeof p.uuid === 'string' && UUID_RE.test(p.uuid) ? p.uuid.toLowerCase() : null;
     const report = cleanReport(p);
-    rows.push(stmt.bind(p.name, uuid, Math.floor(p.ts / 1000), JSON.stringify(report)));
+    rows.push(stmt.bind(p.name, uuid, Math.floor(p.ts / 1000), JSON.stringify(report), env.BACKEND || ''));
     kept.push({ name: p.name, uuid, ts: Math.floor(p.ts / 1000), report: p });
     for (const it of [...Object.values(report.armor), report.mainhand, report.offhand, ...report.items, report.display?.mainhand, report.display?.offhand]) if (it?.look) looks.push(it.look);
   }
@@ -150,11 +151,12 @@ export async function ingestGear(request, env) {
 // The player's last report, as { ts, uuid, armor, mainhand?, offhand?, items, egg?, display? }, or null.
 // The latest of these names' (one player's accounts) gear reports.
 export async function gearFor(db, names) {
-  const row = await db.prepare(`SELECT ts, uuid, data FROM gear WHERE name IN (${names.map(() => '?').join(', ')}) ORDER BY ts DESC LIMIT 1`)
+  const row = await db.prepare(`SELECT ts, uuid, data, backend FROM gear WHERE name IN (${names.map(() => '?').join(', ')}) ORDER BY ts DESC LIMIT 1`)
     .bind(...names).first();
   if (!row) return null;
   try {
-    return { ts: row.ts, uuid: row.uuid, ...JSON.parse(row.data) };
+    // backend: the server of a network it was reported from ('' on a single server)
+    return { ts: row.ts, uuid: row.uuid, backend: row.backend ?? '', ...JSON.parse(row.data) };
   } catch {
     return null;
   }

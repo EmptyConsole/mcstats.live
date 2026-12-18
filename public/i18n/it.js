@@ -476,5 +476,14 @@ window.MCS_I18N = { lang: 'it', strings: {
   "This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.": "Questo account ({email}) non ha accesso alla dashboard. Chiedi a un admin di consentirlo.",
   "This page is only for admins.": "Questa pagina è solo per gli admin.",
   "The sample data has no server to change.": "I dati di esempio non hanno un server da modificare.",
-  "The sample data has no Discord.": "I dati di esempio non hanno Discord."
+  "The sample data has no Discord.": "I dati di esempio non hanno Discord.",
+  // networks: several servers on one page (src/backends.js)
+  "All servers": "Tutti i server",
+  "Season {n} is for {server} only.": "La Stagione {n} è solo per {server}.",
+  "The other servers carry on in the season before.": "Gli altri server continuano nella stagione precedente.",
+  "Time on each server": "Tempo su ogni server",
+  "went from {from} to {to}": "è passato da {from} a {to}",
+  "send to one server only": "invia a un solo server",
+  "The sample data has no network.": "I dati di esempio non hanno una rete.",
+  "Server": "Server",
 } };

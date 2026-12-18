@@ -54,8 +54,11 @@ import java.util.regex.Pattern;
  * because the relay is billed per frame it receives.
  */
 public final class RelayLink {
-	/** Where and how to connect: the dashboard's {@code /api/ingest/liveview}, with the same credentials as chat. */
-	public record Target(URI uri, String token, String userAgent) {
+	/**
+	 * Where and how to connect: the dashboard's {@code /api/ingest/liveview}, with the same credentials as chat.
+	 * backend (2.18.0): which server of a network this is ("" for none), so each has a Liveview of its own.
+	 */
+	public record Target(URI uri, String token, String userAgent, String backend) {
 	}
 
 	/** Someone watching, for {@code /liveview who}. */
@@ -130,6 +133,7 @@ public final class RelayLink {
 				.connectTimeout(Duration.ofSeconds(15))
 				.header("Authorization", "Bearer " + t.token())
 				.header("User-Agent", t.userAgent());
+		if (t.backend() != null && !t.backend().isEmpty()) builder.header("X-MCS-Backend", t.backend());
 		builder.buildAsync(t.uri(), new Listener()).whenComplete((ws, error) -> {
 			if (error != null || closed) {
 				connecting = false;

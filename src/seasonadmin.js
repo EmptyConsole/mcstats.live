@@ -1,8 +1,9 @@
 // Admin → Server → Seasons: a server's seasons, made and moved from its dashboard by its admins.
 //
 //   GET  /api/admin/seasons   { current, now, tz, seasons: [{ n, start, opens, end, started, ended }] }
-//   POST /api/admin/seasons   { action: 'create', start?, copy?, confirm: 'Season N' }   a new season, after the current one
-//                             { action: 'update', n, start, opens? }                     when season n starts (and officially opens)
+//   POST /api/admin/seasons   { action: 'create', start?, copy?, backend?, confirm: 'Season N' }   a new season, after the current one
+//                             { action: 'update', n, start, opens?, backend? }                     when season n starts (and officially opens)
+//   backend: on a network (src/backends.js), the one backend the season applies to ('' for every backend, as it comes)
 //                             { action: 'remove', confirm: 'Season N' }                  undo the newest season
 //
 // A season is only a stretch of time (src/seasons.js): season n runs from its start to the next season's
@@ -16,7 +17,8 @@
 // set up. Teams, players and their sign-in emails are per season; making a season can bring them over.
 import { json } from './util.js';
 import { loadPerms } from './roles.js';
-import { currentSeason, parseStart } from './seasons.js';
+import { currentSeason, parseStart, seasonBackend } from './seasons.js';
+import { cleanBackend, shownBackends } from './backends.js';
 import { tellSeason } from './discord/relay.js';
 
 const MAX_SEASONS = 99;
@@ -41,9 +43,17 @@ export function seasonsState(t) {
       end,
       started: start != null && start <= at,
       ended: end != null && end <= at,
+      backend: seasonBackend(s, n) || null, // on a network: the one backend it applies to, or null for all
     });
   }
   return { current, now: at, tz: s.TZ_NAME || 'UTC', seasons };
+}
+
+// A season's backend as sent: '' for every backend, a backend of the network's, or null when it isn't one.
+async function pickBackend(t, v) {
+  const b = cleanBackend(v);
+  if (!b) return b === '' ? '' : null;
+  return (await shownBackends(t.db)).some((x) => x.id === b) ? b : null;
 }
 
 // A time sent by the page: whole unix seconds, within reason. null when it isn't one.
@@ -88,7 +98,9 @@ export async function handleSeasons(t, request, url, who) {
     if (start == null) return bad('That isn’t a time.', 'start');
     if (start <= prev) return bad(`Season ${n} has to start after Season ${current} did.`, 'start');
     if (start > at + YEAR) return bad('That’s more than a year away.', 'start');
-    const out = await t.updateSettings({ CURRENT_SEASON: String(n), [`SEASON${n}_START`]: iso(start), [`SEASON${n}_OPENS`]: '' });
+    const backend = await pickBackend(t, b.backend);
+    if (backend == null) return bad('That isn’t one of the network’s servers.', 'backend');
+    const out = await t.updateSettings({ CURRENT_SEASON: String(n), [`SEASON${n}_START`]: iso(start), [`SEASON${n}_OPENS`]: '', [`SEASON${n}_BACKEND`]: backend });
     if (out.error) return bad(out.error);
     if (b.copy === true) {
       // Teams, players and who may chat as them, as they stand now. Anything the new season already has
@@ -125,8 +137,14 @@ export async function handleSeasons(t, request, url, who) {
       if (next != null && o >= next) return bad(`It has to open before Season ${n + 1} starts.`, 'opens');
       opens = iso(o);
     }
-    console.log(`seasons: ${who.email} set season ${n} of ${s.SLUG} to start ${iso(start)}`);
-    return apply({ [`SEASON${n}_START`]: iso(start), [`SEASON${n}_OPENS`]: opens });
+    const patch = { [`SEASON${n}_START`]: iso(start), [`SEASON${n}_OPENS`]: opens };
+    if (b.backend !== undefined) {
+      const backend = await pickBackend(t, b.backend);
+      if (backend == null) return bad('That isn’t one of the network’s servers.', 'backend');
+      patch[`SEASON${n}_BACKEND`] = backend;
+    }
+    console.log(`seasons: ${who.email} set season ${n} of ${s.SLUG} to start ${iso(start)}${patch[`SEASON${n}_BACKEND`] ? ` for ${patch[`SEASON${n}_BACKEND`]} only` : ''}`);
+    return apply(patch);
   }
 
   if (b.action === 'remove') {
@@ -135,7 +153,7 @@ export async function handleSeasons(t, request, url, who) {
     // Its time goes back to the season before, which becomes the current one again. Its teams and players
     // stay in the database, for if it's made again.
     console.log(`seasons: ${who.email} removed season ${current} of ${s.SLUG}`);
-    return apply({ CURRENT_SEASON: String(current - 1), [`SEASON${current}_START`]: '', [`SEASON${current}_OPENS`]: '' });
+    return apply({ CURRENT_SEASON: String(current - 1), [`SEASON${current}_START`]: '', [`SEASON${current}_OPENS`]: '', [`SEASON${current}_BACKEND`]: '' });
   }
 
   return bad('unknown action');

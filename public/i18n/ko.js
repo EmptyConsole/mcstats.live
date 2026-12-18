@@ -476,5 +476,14 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.": "이 계정({email})은 대시보드에 접근할 수 없습니다. 관리자에게 허용을 요청하세요.",
   "This page is only for admins.": "이 페이지는 관리자 전용입니다.",
   "The sample data has no server to change.": "샘플 데이터에는 바꿀 서버가 없습니다.",
-  "The sample data has no Discord.": "샘플 데이터에는 Discord가 없습니다."
+  "The sample data has no Discord.": "샘플 데이터에는 Discord가 없습니다.",
+  // networks: several servers on one page (src/backends.js)
+  "All servers": "모든 서버",
+  "Season {n} is for {server} only.": "시즌 {n}은(는) {server} 전용입니다.",
+  "The other servers carry on in the season before.": "다른 서버는 이전 시즌에서 계속됩니다.",
+  "Time on each server": "서버별 시간",
+  "went from {from} to {to}": "{from}에서 {to}(으)로 이동",
+  "send to one server only": "한 서버에만 보내기",
+  "The sample data has no network.": "샘플 데이터에는 네트워크가 없습니다.",
+  "Server": "서버",
 } };

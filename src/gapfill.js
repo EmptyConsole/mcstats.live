@@ -9,6 +9,8 @@
 // server was up, and everyone on then, starting from who was on at the check before the gap. Players'
 // sessions are extended, joined across the gap or added, and the hourly figures recomputed.
 // Once filled, a gap is gone, so running this again changes nothing.
+// On a network (src/backends.js) each line says which backend it came from: a backend stopping empties only that
+// backend, the network is up while any of it is, and each player's time is also kept per backend (stints).
 import { POLL_SECONDS, rebuildHour } from './poll.js';
 import { clearCache } from './cache.js';
 
@@ -42,10 +44,11 @@ async function fillGap(db, a, b, upA, maxA) {
   const [players, hidden, openA, startB, events] = await db.batch([
     db.prepare('SELECT uuid, name FROM players'),
     db.prepare('SELECT name FROM hidden_players'),
-    db.prepare('SELECT s.id, s.uuid, p.name FROM sessions s JOIN players p ON p.uuid = s.uuid WHERE s.end_ts = ? AND s.start_ts <= ?').bind(a, a),
+    db.prepare(`SELECT s.id, s.uuid, p.name, (SELECT st.backend FROM stints st WHERE st.uuid = s.uuid AND st.end_ts = ?1 LIMIT 1) AS backend
+      FROM sessions s JOIN players p ON p.uuid = s.uuid WHERE s.end_ts = ?1 AND s.start_ts <= ?1`).bind(a),
     db.prepare('SELECT id, uuid, end_ts FROM sessions WHERE start_ts = ?').bind(b),
     db.prepare(
-      `SELECT ts_ms, kind, uuid, name, text FROM chat
+      `SELECT ts_ms, kind, uuid, name, text, backend FROM chat
        WHERE kind IN ('join', 'leave', 'server') AND ts_ms > ? AND ts_ms <= ? ORDER BY ts_ms, id`
     ).bind(a * 1000, b * 1000),
   ]);
@@ -56,10 +59,12 @@ async function fillGap(db, a, b, upA, maxA) {
   // "Name" and "name" different accounts), else the UUID the mod logged with the join.
   const accountFor = (e) => exact.get(e.name) || (typeof e.uuid === 'string' && e.uuid ? e.uuid.toLowerCase() : null);
 
-  // who's on, by lowercased name -> { uuid, name }
+  // who's on, by lowercased name -> { uuid, name, backend }
   const on = new Map();
-  for (const s of openA.results) if (!skip.has(s.name.toLowerCase())) on.set(s.name.toLowerCase(), { uuid: s.uuid, name: s.name });
+  for (const s of openA.results) if (!skip.has(s.name.toLowerCase())) on.set(s.name.toLowerCase(), { uuid: s.uuid, name: s.name, backend: s.backend ?? '' });
   let up = upA === 1;
+  const backendUp = new Map(); // what the lines said of each backend starting or stopping
+  const stints = new Map(); // "uuid|backend" -> [[from, to], …], as runs are
 
   const minutes = [];
   const runs = new Map(); // uuid -> [[from, to], …] minutes on, in order
@@ -69,18 +74,22 @@ async function fillGap(db, a, b, upA, maxA) {
   for (let t = a + POLL_SECONDS; t < b; t += POLL_SECONDS) {
     for (; i < ev.length && ev[i].ts_ms <= t * 1000; i++) {
       const e = ev[i];
+      const where = e.backend ?? '';
       if (e.kind === 'server') {
-        on.clear(); // a start or a stop: nobody carries over
-        up = !/stopp/i.test(e.text);
+        // a start or a stop: nobody on that backend carries over; the network is up while any backend is
+        for (const [k, p] of on) if (p.backend === where) on.delete(k);
+        backendUp.set(where, !/stopp/i.test(e.text));
+        up = [...backendUp.values()].some(Boolean) || on.size > 0;
         continue;
       }
       if (!e.name || skip.has(e.name.toLowerCase())) continue;
       const key = e.name.toLowerCase();
-      if (e.kind === 'leave') on.delete(key);
-      else if (!on.has(key)) {
-        const uuid = accountFor(e);
+      // (a leave from a backend they've already moved on from changes nothing)
+      if (e.kind === 'leave') { if (on.get(key)?.backend === where) on.delete(key); }
+      else if (!on.has(key) || on.get(key).backend !== where) {
+        const uuid = on.get(key)?.uuid || accountFor(e);
         if (uuid) {
-          on.set(key, { uuid, name: e.name });
+          on.set(key, { uuid, name: e.name, backend: where });
           names.set(uuid, e.name);
           up = true; // someone joined, so it's running
         }
@@ -89,12 +98,14 @@ async function fillGap(db, a, b, upA, maxA) {
     const n = up ? on.size : 0;
     minutes.push([t, up ? 1 : 0, n, maxA, n]);
     if (!up) continue;
-    for (const { uuid } of on.values()) {
-      const r = runs.get(uuid) || [];
-      const last = r[r.length - 1];
-      if (last && t - last[1] <= SESSION_GAP) last[1] = t;
-      else r.push([t, t]);
-      runs.set(uuid, r);
+    for (const { uuid, backend } of on.values()) {
+      for (const [map, key] of [[runs, uuid], [stints, `${uuid}|${backend}`]]) {
+        const r = map.get(key) || [];
+        const last = r[r.length - 1];
+        if (last && t - last[1] <= SESSION_GAP) last[1] = t;
+        else r.push([t, t]);
+        map.set(key, r);
+      }
     }
   }
 
@@ -135,6 +146,12 @@ async function fillGap(db, a, b, upA, maxA) {
       known.add(uuid);
       newPlayers++;
     }
+  }
+
+  // time on each backend in the gap: stretches of their own, beside the ones the checks either side carry on
+  for (const [key, list] of stints) {
+    const [uuid, backend] = key.split('|');
+    for (const [from, to] of list) stmts.push(db.prepare('INSERT INTO stints (uuid, backend, start_ts, end_ts) VALUES (?, ?, ?, ?)').bind(uuid, backend, from, to));
   }
 
   // a player who was AFK right across the gap (src/afk.js: their stretch was carried on by the check after it)

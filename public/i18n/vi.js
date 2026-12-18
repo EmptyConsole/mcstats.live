@@ -476,5 +476,14 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.": "Tài khoản này ({email}) không có quyền vào bảng điều khiển. Hãy nhờ admin cho phép.",
   "This page is only for admins.": "Trang này chỉ dành cho admin.",
   "The sample data has no server to change.": "Dữ liệu mẫu không có máy chủ nào để thay đổi.",
-  "The sample data has no Discord.": "Dữ liệu mẫu không có Discord."
+  "The sample data has no Discord.": "Dữ liệu mẫu không có Discord.",
+  // networks: several servers on one page (src/backends.js)
+  "All servers": "Mọi máy chủ",
+  "Season {n} is for {server} only.": "Mùa {n} chỉ dành cho {server}.",
+  "The other servers carry on in the season before.": "Các máy chủ khác tiếp tục ở mùa trước.",
+  "Time on each server": "Thời gian trên từng máy chủ",
+  "went from {from} to {to}": "chuyển từ {from} sang {to}",
+  "send to one server only": "chỉ gửi đến một máy chủ",
+  "The sample data has no network.": "Dữ liệu mẫu không có mạng.",
+  "Server": "Máy chủ",
 } };

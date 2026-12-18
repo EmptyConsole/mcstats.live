@@ -19,11 +19,15 @@ import dev.mcserverstats.liveview.LiveSettings;
 // messages from the website and Discord are logged as chat, so with it off webChat is off too, whatever web_chat says.
 // afk (2.17.0): false stops the mod working out who's away from their keyboard (AfkTracker); afkAfterSeconds is how
 // long without any input makes a player AFK.
+// backend (2.18.0): on a network (several servers behind a proxy on one mcstats page), which of them this is, sent
+// with every upload and connection as X-MCS-Backend. "" on a single server, and when backend= isn't a good name.
 record Config(String url, String token, boolean recordChat, boolean systemMessages, boolean webChat,
 		LiveSettings liveview, String resourcePack, boolean autoUpdate, boolean updateWithoutRestart, boolean autoRestart,
-		boolean afk, int afkAfterSeconds) {
+		boolean afk, int afkAfterSeconds, String backend) {
 	static final int AFK_AFTER_MINUTES = 5;
-	static final Config EMPTY = new Config("", "", true, true, true, LiveSettings.DEFAULT, "", true, true, false, true, AFK_AFTER_MINUTES * 60);
+	static final Config EMPTY = new Config("", "", true, true, true, LiveSettings.DEFAULT, "", true, true, false, true, AFK_AFTER_MINUTES * 60, "");
+	// what backend= may be: lowercase letters, digits, _ and -, as the dashboard takes it
+	private static final java.util.regex.Pattern BACKEND = java.util.regex.Pattern.compile("[a-z0-9_-]{1,24}");
 	// Where uploads go when the file has no url= line (or a blank one).
 	static final String DEFAULT_URL = "https://mcstats.live/api/ingest/chat";
 
@@ -35,6 +39,11 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 			# This server's key, from the dashboard's setup page (/new, "Connect the mod"). It starts with mcs_
 			# and is shown once; making a new one there stops the old one at once.
 			token=
+
+			# Networks (2.18.0): running several servers behind a proxy (Velocity, BungeeCord) on one mcstats page? Use
+			# the same token on each, and give each one a different name here, like lobby or survival (lowercase
+			# letters, digits, _ and -). Leave it blank on a single server.
+			backend=
 
 			# Log what players say in chat (and /say and /me), for the page's Chat log. false = players' messages
 			# are never sent to mcstats.live; web chat is then off too. Private messages and commands are never
@@ -137,7 +146,20 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 				!get(p, "update_without_restart").equalsIgnoreCase("false"),
 				get(p, "auto_restart").equalsIgnoreCase("when_empty"),
 				!get(p, "afk_detection").equalsIgnoreCase("false"),
-				afkAfter(get(p, "afk_after_minutes")) * 60);
+				afkAfter(get(p, "afk_after_minutes")) * 60,
+				backend(get(p, "backend")));
+	}
+
+	// backend= as written, lowercased: "" when it's blank or isn't a name the dashboard takes (said once in the log).
+	private static String lastBadBackend = null;
+	private static String backend(String v) {
+		String b = v.toLowerCase(java.util.Locale.ROOT);
+		if (b.isEmpty() || BACKEND.matcher(b).matches()) return b;
+		if (!v.equals(lastBadBackend)) {
+			lastBadBackend = v;
+			ChatLogMod.LOG.warn("backend={} in mcstats-chat.properties isn't a name mcstats can use: 1 to 24 lowercase letters, digits, _ or -, like survival or lobby-1. Sending without one.", v);
+		}
+		return "";
 	}
 
 	// afk_after_minutes as written: a whole number from 1 to 60, or 5 when it's missing or isn't one.

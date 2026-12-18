@@ -42,6 +42,13 @@ Worker ── web chat connection (/api/ingest/link) ──► mod      "someone
 
 Pages ignore unknown `type` values, and so does the mod (with one log line per type).
 
+### Networks (2.18.0)
+
+On a network (several servers behind a proxy on one mcstats page), the mod's `/api/ingest/liveview` socket carries
+`X-MCS-Backend: <name>` (its `backend=` line, absent on a single server), and the Worker connects it to that backend's
+own relay. Pages say which backend they're watching with `?backend=<name>` on `/api/liveview`, `/api/liveview/unlock`,
+`/api/liveview/ws` and `/api/liveview/assets/…`. Nothing in the frames changes.
+
 ## Keys and who may do what
 
 Nothing here is a login: the dashboard has already signed the person in (their mcstats account) and checked the

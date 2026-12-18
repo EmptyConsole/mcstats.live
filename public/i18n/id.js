@@ -476,5 +476,14 @@ window.MCS_I18N = { lang: 'id', strings: {
   "This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.": "Akun ini ({email}) tidak punya akses ke dasbor. Minta admin untuk mengizinkannya.",
   "This page is only for admins.": "Halaman ini hanya untuk admin.",
   "The sample data has no server to change.": "Data contoh tidak punya server untuk diubah.",
-  "The sample data has no Discord.": "Data contoh tidak punya Discord."
+  "The sample data has no Discord.": "Data contoh tidak punya Discord.",
+  // networks: several servers on one page (src/backends.js)
+  "All servers": "Semua server",
+  "Season {n} is for {server} only.": "Season {n} hanya untuk {server}.",
+  "The other servers carry on in the season before.": "Server lain tetap di season sebelumnya.",
+  "Time on each server": "Waktu di setiap server",
+  "went from {from} to {to}": "pindah dari {from} ke {to}",
+  "send to one server only": "kirim ke satu server saja",
+  "The sample data has no network.": "Data contoh tidak punya jaringan.",
+  "Server": "Server",
 } };

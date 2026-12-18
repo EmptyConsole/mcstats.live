@@ -31,6 +31,7 @@ import { canonicalOf, indexable, sitemap } from './seo.js';
 import { joinByLink } from './joinlink.js';
 import { tenantEnv, tenantStub } from './tenantenv.js';
 import { remoteDb } from './sql.js';
+import { cleanBackend } from './backends.js';
 import { clearCookie, cookie, keyServer, oldServerPath, parseCookies, passwordStamp, sameString, serverPath, verifyToken } from './session.js';
 import { currentSeason } from './seasons.js';
 import { json } from './util.js';
@@ -191,19 +192,26 @@ async function ingest(request, env, url, ctx, kind) {
   }
   if (!row) return json({ error: 'unauthorized' }, 401);
   const stub = tenantStub(env, row.id);
+  // Which server of a network sent it (mod 2.18.0, backend= in its config; src/backends.js). None is the unnamed
+  // backend: every single server, and every older mod. A key made for one backend says which itself, and wins.
+  const said = cleanBackend(request.headers.get('X-MCS-Backend'));
+  if (said == null) {
+    return json({ error: 'backend= in the mod’s config is 1 to 24 lowercase letters, digits, _ or -, like survival or lobby-1.', reason: 'backend' }, 400);
+  }
   if (kind === 'link' || kind === 'liveview') {
-    // the mod's WebSockets go straight to the server's ServerLink or LiveRelay object, once its key checks out
-    const { ok, paused } = await stub.verifyKey(token);
+    // the mod's WebSockets go straight to the server's ServerLink or LiveRelay object (its backend's), once its key checks out
+    const { ok, paused, backend } = await stub.verifyKey(token, said);
     if (!ok) return json({ error: 'unauthorized' }, 401);
     if (paused) return json({ error: 'paused' }, 503);
     const g = await stub.gate(null);
-    return handleApi(request, tenantEnv(env, g.tenant, remoteDb(stub), g.settings, { INGEST_OK: true }), url, ctx);
+    return handleApi(request, tenantEnv(env, g.tenant, remoteDb(stub), g.settings, { INGEST_OK: true, BACKEND: backend }), url, ctx);
   }
   // whether the mod's web chat is switched on (mod 2.7.0, src/tenant.js noteWebChat): forServer drops every
   // X-MCS- header the request came with, so the one the mod sends is passed on here, as 'on' or 'off' only
   const webChat = request.headers.get('X-MCS-Web-Chat');
   const res = await stub.fetch(forServer(request, url, url.pathname, {
-    'X-MCS-Ingest': '1', ...(webChat === 'on' || webChat === 'off' ? { 'X-MCS-Web-Chat': webChat } : {}),
+    'X-MCS-Ingest': '1', ...(said && { 'X-MCS-Backend': said }),
+    ...(webChat === 'on' || webChat === 'off' ? { 'X-MCS-Web-Chat': webChat } : {}),
   }));
   if (!res.ok) return res;
   // Where this server's pages are, on every upload that got in (mod 2.7.1): the mod links to it in its "stats are
@@ -303,6 +311,10 @@ async function server(request, env, url, ctx, slug, rest) {
     team_use: teamUseOf(g.settings),
     // the /mcstats commands switched off, and whether the commands box on the Activity page starts closed (src/commands.js)
     commands: commandsOf(g.settings),
+    // a network's backends, { id, name, color }, [] for a single server; and the seasons that apply to one backend
+    // only, { n: backend } (src/backends.js, src/seasons.js)
+    backends: g.backends || [],
+    season_backends: Object.fromEntries(Object.entries(g.settings).filter(([k, v]) => /^SEASON\d{1,2}_BACKEND$/.test(k) && v).map(([k, v]) => [k.match(/\d+/)[0], v])),
   };
   // Only this server's extensions are put on its page (src/extensions.js), ahead of app.js so they're there when it starts.
   const extras = [

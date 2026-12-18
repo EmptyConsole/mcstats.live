@@ -476,5 +476,14 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.": "このアカウント（{email}）はダッシュボードを利用できません。管理者に許可を依頼してください。",
   "This page is only for admins.": "このページは管理者専用です。",
   "The sample data has no server to change.": "サンプルデータには変更できるサーバーがありません。",
-  "The sample data has no Discord.": "サンプルデータには Discord がありません。"
+  "The sample data has no Discord.": "サンプルデータには Discord がありません。",
+  // networks: several servers on one page (src/backends.js)
+  "All servers": "すべてのサーバー",
+  "Season {n} is for {server} only.": "シーズン {n} は {server} のみです。",
+  "The other servers carry on in the season before.": "ほかのサーバーは前のシーズンのまま続きます。",
+  "Time on each server": "サーバーごとの時間",
+  "went from {from} to {to}": "{from} から {to} に移動",
+  "send to one server only": "1 つのサーバーにだけ送る",
+  "The sample data has no network.": "サンプルデータにはネットワークがありません。",
+  "Server": "サーバー",
 } };

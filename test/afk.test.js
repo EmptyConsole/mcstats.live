@@ -15,8 +15,8 @@ const settings = (server, cookie, body) => call(`/${server.slug}/api/admin/serve
 async function minute(server, ts, players, afkAfter = 300) {
   await runInDurableObject(tenant(server), async (obj, state) => {
     state.storage.sql.exec(
-      `INSERT INTO server_online (id, ts, players, stopping, afk_after) VALUES (1, ?1, ?2, 0, ?3)
-       ON CONFLICT(id) DO UPDATE SET ts = excluded.ts, players = excluded.players, stopping = 0, afk_after = excluded.afk_after`,
+      `INSERT INTO backend_online (backend, ts, players, stopping, afk_after) VALUES ('', ?1, ?2, 0, ?3)
+       ON CONFLICT(backend) DO UPDATE SET ts = excluded.ts, players = excluded.players, stopping = 0, afk_after = excluded.afk_after`,
       ts, JSON.stringify(players.map(([uuid, name, afk]) => ({ uuid, name, ...(afk != null && { afk }) }))), afkAfter);
     await poll(obj.serverEnv(), ts);
   });
@@ -35,7 +35,7 @@ describe('the mod’s list', () => {
     const a = await makeServer('afk-ingest');
     const key = await newKey(a);
     const send = (players, extra = { afk_after: 300 }) => upload(key, null, { path: '/api/ingest/online', body: { players, ...extra } });
-    const kept = async () => (await rows(a, 'SELECT players, afk_after FROM server_online'))[0];
+    const kept = async () => (await rows(a, 'SELECT players, afk_after FROM backend_online'))[0];
 
     expect((await send([{ uuid: ALEX, name: 'Alex', afk: true, idle: 320 }, { uuid: STEVE, name: 'Steve' }])).status).toBe(200);
     const first = await kept();
@@ -173,7 +173,7 @@ describe('turning it off', () => {
     // and the mod's list keeps no AFK moments while it's off
     const key = await newKey(a);
     expect((await upload(key, null, { path: '/api/ingest/online', body: { players: [{ uuid: STEVE, name: 'Steve', afk: true, idle: 400 }], afk_after: 300 } })).status).toBe(200);
-    expect(JSON.parse((await rows(a, 'SELECT players FROM server_online'))[0].players)[0].afk).toBeUndefined();
+    expect(JSON.parse((await rows(a, 'SELECT players FROM backend_online'))[0].players)[0].afk).toBeUndefined();
 
     // on again: what was recorded before is back
     expect((await (await settings(a, a.cookie, { afk: true })).json()).afk).toBe(true);

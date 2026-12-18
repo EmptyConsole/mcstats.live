@@ -38,10 +38,11 @@ import { DurableObject } from 'cloudflare:workers';
 import { siblingEnv } from './tenantenv.js';
 import { currentSeason } from './seasons.js';
 import { json, ingestDenied } from './util.js';
-import { tellPresence } from './presence.js';
+import { presence, tellPresence } from './presence.js';
 import { ADMIN_SENDER, deliverWhisper, parseCommand } from './whisper.js';
 import { editionFromAgent, modUpdateMessage } from './modupdate.js';
 import { MOD } from './modinfo.gen.js';
+import { backendIds, linkName, shownBackends } from './backends.js';
 
 // What the mod may say about updating itself (mod 2.14.0): see the 'update_state' message below.
 const AUTO_STATES = ['off', 'downloading', 'staged', 'live', 'failed', 'manual'];
@@ -60,7 +61,21 @@ const BURST_MS = 30_000;
 
 // The mod pings every 30 seconds; a connection not heard from for this long is dead, whatever it looks like.
 const QUIET_MS = 100_000;
-const link = (env) => env.LINK.get(env.LINK.idFromName('server'));
+// A backend's web chat connection: the request's own backend (a mod's upload, or a backend's own objects), or one
+// named. On a single server there's just the unnamed one, 'server', as there always was.
+const link = (env, backend = env.BACKEND || '') => env.LINK.get(env.LINK.idFromName(linkName(backend)));
+// Two connections replacing each other this often (one every few minutes or less) are two servers sending as one
+// backend: a network whose servers don't say which they are (Admin → Network warns).
+const SWAP_MS = 120_000, SWAP_WINDOW_MS = 10 * 60_000;
+
+// Every backend a network has, connected or not, the unnamed one first (src/backends.js); [''] on a single server.
+async function linkIds(env) {
+  try {
+    return await backendIds(env.DB);
+  } catch {
+    return [''];
+  }
+}
 
 // The server's admin switched web chat off in the mod's config (web_chat=false), and the mod said so in an
 // upload within the last few minutes (mod 2.7.0; src/tenant.js noteWebChat). Before 2.8.0 the mod then never
@@ -80,22 +95,48 @@ function offInstead(env, status, body) {
   return { status: 503, body: { error: WEB_CHAT_OFF_TEXT, reason: 'off' } };
 }
 
-export async function linkProbe(env) {
-  try {
-    return await (await link(env).fetch('https://link/probe')).json();
-  } catch (err) {
-    return { ok: false, why: err.message };
+// A round trip to the mod (Admin → Connection's test): the backend asked for, or on a network every connected one,
+// the first that answers.
+export async function linkProbe(env, backend = env.BACKEND) {
+  const ids = backend != null ? [backend] : await linkIds(env);
+  let last = { ok: false, why: 'not connected' };
+  for (const b of ids) {
+    try {
+      const r = await (await link(env, b).fetch('https://link/probe')).json();
+      if (r.ok) return { ...r, ...(ids.length > 1 && { backend: b }) };
+      if (b === '' || last.why === 'not connected') last = r;
+    } catch (err) {
+      last = { ok: false, why: err.message };
+    }
   }
+  return last;
 }
 
 // What the web chat connection is doing, for the logs and the admin page: { linked, sockets, version,
 // connected_ago, heard_ago, started_ago (this object), log: recent connects and closes, off: the server's admin
 // turned web chat off (connected for Liveview only, from mod 2.8.0, or not connected at all with older mods) }.
-export async function linkStatus(env) {
+// backend: that backend's connection. Without one (a page's request), a network's are taken together: linked when
+// any is, and the rest from the one connected (the unnamed one first), with each one's in backends.
+export async function linkStatus(env, backend = env.BACKEND) {
   if (!env.LINK) return null;
-  try {
-    const s = await (await link(env).fetch('https://link/status')).json();
+  const one = async (b) => {
+    const s = await (await link(env, b).fetch('https://link/status')).json();
     return { ...s, off: !!s.chat_off || (!s.linked && webChatOff(env)) };
+  };
+  try {
+    if (backend != null) return await one(backend);
+    const ids = await linkIds(env);
+    if (ids.length === 1) return await one(ids[0]);
+    const all = await Promise.all(ids.map((b) => one(b).then((s) => ({ ...s, backend: b })).catch(() => null)));
+    const got = all.filter(Boolean);
+    const chat = got.filter((s) => s.linked && !s.chat_off);
+    const main = chat[0] || got.find((s) => s.linked) || got.find((s) => s.backend === '' && s.last_version) || got.find((s) => s.last_version) || got[0];
+    if (!main) return null;
+    return {
+      ...main, linked: got.some((s) => s.linked), chat_off: !chat.length && got.some((s) => s.linked),
+      off: !chat.length && (got.some((s) => s.chat_off) || webChatOff(env)),
+      backends: got.map((s) => ({ id: s.backend, linked: !!s.linked, chat_off: !!s.chat_off, version: s.version ?? s.last_version ?? null })),
+    };
   } catch (err) {
     console.error('link status:', err.message);
     return null;
@@ -106,13 +147,17 @@ export async function linkStatus(env) {
 // It hears the list again each time it connects, so nothing is lost when it isn't. Returns whether it was told.
 export async function tellCommands(env, off) {
   if (!env.LINK) return false;
-  try {
-    const res = await link(env).fetch('https://link/commands', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ off }) });
-    return !!(await res.json()).told;
-  } catch (err) {
-    console.error('link commands:', err.message);
-    return false;
-  }
+  // every backend of a network has the same commands
+  const told = await Promise.all((await linkIds(env)).map(async (b) => {
+    try {
+      const res = await link(env, b).fetch('https://link/commands', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ off }) });
+      return !!(await res.json()).told;
+    } catch (err) {
+      console.error('link commands:', err.message);
+      return false;
+    }
+  }));
+  return told.some(Boolean);
 }
 
 // Whether the mod may update itself changed (Admin → Mod): send a connected mod the update message again, with or
@@ -120,23 +165,41 @@ export async function tellCommands(env, off) {
 // isn't connected. Switched off, a download already under way still finishes. Returns whether it was told.
 export async function tellSelfUpdate(env, on) {
   if (!env.LINK) return false;
-  try {
-    const res = await link(env).fetch('https://link/self-update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: !!on }) });
-    return !!(await res.json()).told;
-  } catch (err) {
-    console.error('link self-update:', err.message);
-    return false;
-  }
+  const told = await Promise.all((await linkIds(env)).map(async (b) => {
+    try {
+      const res = await link(env, b).fetch('https://link/self-update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: !!on }) });
+      return !!(await res.json()).told;
+    } catch (err) {
+      console.error('link self-update:', err.message);
+      return false;
+    }
+  }));
+  return told.some(Boolean);
+}
+
+// A message to the game: to one backend (to), or to every backend of a network that's connected. Only one of them
+// logs it (log: false to the rest; mods before 2.18.0 log their own copy anyway), so the chat log has it once. The
+// answer is the first backend's that showed it, else the best of the refusals. -> Response from ServerLink.
+async function sendToGame(env, body, to = null) {
+  const ids = to != null ? [to] : await linkIds(env);
+  if (ids.length === 1) return link(env, ids[0]).fetch('https://link/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  // the ones connected, so the log goes to one that will show it
+  const up = (await Promise.all(ids.map(async (b) => {
+    try { return (await (await link(env, b).fetch('https://link/status')).json()).linked ? b : null; } catch { return null; }
+  }))).filter((b) => b != null);
+  if (!up.length) return json({ error: "The server isn't connected right now, so messages can't reach the game.", reason: 'offline' }, 503);
+  const answers = await Promise.all(up.map((b, i) => link(env, b).fetch('https://link/send', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, ...(i > 0 && { log: false }) }),
+  }).then(async (res) => ({ res, status: res.status, body: await res.json().catch(() => ({})) }))));
+  const pick = answers.find((a) => a.status === 200) || answers.find((a) => a.status === 202) || answers[0];
+  return json(pick.body, pick.status);
 }
 
 // A message from Discord (/say, src/discord/commands.js), sent on into game chat the way the dashboard's are:
 // { name, guest, key (who to rate-limit), text } -> { status, body } as ServerLink answered.
 export async function sendFromDiscord(env, { name, guest = false, key, text }) {
-  const res = await link(env).fetch('https://link/send', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: guest ? name : await gameName(env, name), key, text: cleanWebText(text), via: 'discord', guest }),
-  });
+  // (to every backend of a network, as the dashboard's are)
+  const res = await sendToGame(env, { name: guest ? name : await gameName(env, name), key, text: cleanWebText(text), via: 'discord', guest });
   return offInstead(env, res.status, await res.json().catch(() => ({})));
 }
 
@@ -273,13 +336,24 @@ export async function sendWebChat(request, env, url, who) {
 
   const sendAs = player.admin ? null : await gameName(env, player.ign);
 
-  // "/w Name message" (or /msg, /tell): a whisper (src/whisper.js)
-  const command = parseCommand(text);
+  // "/w Name message" (or /msg, /tell): a whisper (src/whisper.js); on a network, "/to survival message" is to one
+  // of its servers only (src/backends.js)
+  const backends = (await shownBackends(env.DB).catch(() => [])).map((b) => b.id);
+  const command = parseCommand(text, backends);
   if (command?.error) return json({ error: command.error, reason: 'command' }, 400);
-  if (command) {
+  const to = command?.to ?? null;
+  if (to != null) text = command.text;
+  if (command && to == null) {
     const sender = player.admin ? ADMIN_SENDER : player.ign;
     if (command.target.toLowerCase() === sender.toLowerCase()) return json({ error: 'You can’t whisper to yourself.', reason: 'command' }, 400);
-    const res = await link(env).fetch('https://link/whisper', {
+    // to the backend the player is on (a network's: src/presence.js says where), which looks for them on the website too
+    let where = '';
+    try {
+      const st = await (await presence(env).fetch('https://presence/state')).json();
+      const name = (st.game || []).find((n) => n.toLowerCase() === command.target.toLowerCase());
+      if (name && st.where?.[name] != null) where = st.where[name];
+    } catch { /* the unnamed one */ }
+    const res = await link(env, where).fetch('https://link/whisper', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: sendAs, admin: !!player.admin, key: player.admin ? who.email : player.ign, target: command.target, text: command.text }),
@@ -294,11 +368,7 @@ export async function sendWebChat(request, env, url, who) {
   }
 
   const began = Date.now();
-  const res = await link(env).fetch('https://link/send', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(player.admin ? { admin: true, key: who.email, text } : { name: sendAs, key: player.ign, text }),
-  });
+  const res = await sendToGame(env, player.admin ? { admin: true, key: who.email, text } : { name: sendAs, key: player.ign, text }, to);
   console.log(`web chat send: HTTP ${res.status} after ${Date.now() - began}ms`);
   if (res.status === 503 && webChatOff(env)) {
     const refused = offInstead(env, res.status, await res.json().catch(() => ({})));
@@ -420,8 +490,15 @@ export class ServerLink extends DurableObject {
 
     if (path === '/connect') {
       const page = reqUrl.searchParams.get('page') || '';
-      // One server at a time: a new connection (say, after a restart) replaces any old one.
+      // One server at a time: a new connection (say, after a restart) replaces any old one. One replaced within
+      // minutes of connecting, again and again, is two servers sending as one backend (Admin → Network warns).
+      const nowMs = Date.now();
       for (const old of this.ctx.getWebSockets()) {
+        const a = old.deserializeAttachment() || {};
+        if (old.readyState === WebSocket.OPEN && nowMs - (a.at || 0) < SWAP_MS) {
+          this.swaps = [...((this.swaps ??= (await this.ctx.storage.get('swaps')) ?? [])).filter((t) => nowMs - t < SWAP_WINDOW_MS), nowMs];
+          this.ctx.waitUntil(this.ctx.storage.put('swaps', this.swaps));
+        }
         try { old.close(4000, 'replaced by a newer connection'); } catch {}
       }
       const [client, server] = Object.values(new WebSocketPair());
@@ -458,7 +535,7 @@ export class ServerLink extends DurableObject {
       await this.releaseSeen();
       server.send(JSON.stringify({ type: 'web', names: await this.webList() }));
       // pages' message boxes: up only if messages can reach the game (a connection for Liveview only can't take them)
-      this.ctx.waitUntil(tellPresence(this.env, '/link', { up: chat }));
+      this.ctx.waitUntil(tellPresence(this.env, '/link', { up: chat, backend: this.env.BACKEND || '' }));
       return new Response(null, { status: 101, webSocket: client });
     }
 
@@ -611,6 +688,8 @@ export class ServerLink extends DurableObject {
         liveview: a.live ? { ...a.live, access: await this.liveAccess() } : null,
         connected_ago: ago(a.at), heard_ago: ago(a.heard), started_ago: ago(this.started),
         log: this.log.slice(-12).map((e) => ({ ago: ago(e.at), what: e.what })),
+        // how often a connection was replaced minutes after it came in, lately: two servers sending as one backend
+        swaps: ((this.swaps ??= (await this.ctx.storage.get('swaps')) ?? [])).filter((t) => now - t < SWAP_WINDOW_MS).length,
       });
     }
 
@@ -629,7 +708,8 @@ export class ServerLink extends DurableObject {
     if (path === '/send' && request.method === 'POST') {
       // via 'discord': sent from Discord (src/discord/commands.js /say); guest: by someone on Discord who isn't
       // linked to a player (mod 2.4.0 shows those apart, so they can't pass for a player)
-      const { name = null, admin = false, key, text, via = null, guest = false } = await request.json();
+      // log: false for every backend but one when a network's servers are all sent the message (mod 2.18.0)
+      const { name = null, admin = false, key, text, via = null, guest = false, log = true } = await request.json();
       const ws = this.socket();
       if (!ws) return json({ error: "The server isn't connected right now, so messages can't reach the game.", reason: 'offline' }, 503);
       if (ws.deserializeAttachment()?.chat === false) return json({ error: WEB_CHAT_OFF_TEXT, reason: 'off' }, 503);
@@ -637,7 +717,7 @@ export class ServerLink extends DurableObject {
       const slow = this.limited(key);
       if (slow) return slow;
       const began = Date.now();
-      const extra = { ...(via === 'discord' ? { via } : {}), ...(guest ? { guest: true } : {}) };
+      const extra = { ...(via === 'discord' ? { via } : {}), ...(guest ? { guest: true } : {}), ...(log === false ? { log: false } : {}) };
       const r = await this.ask(ws, admin ? { type: 'say', admin: true, text, ...extra } : { type: 'say', name, text, ...extra });
       if (!r) return json({ error: "The server isn't connected right now.", reason: 'offline' }, 503);
       const took = Date.now() - began;
@@ -789,7 +869,7 @@ export class ServerLink extends DurableObject {
   // The mod's connection is gone (unless a newer one replaced it): pages' message boxes say so.
   async gone(ws) {
     await this.ctx.storage.put('closed_at', Date.now());
-    if (!this.ctx.getWebSockets().some((s) => s !== ws)) await tellPresence(this.env, '/link', { up: false });
+    if (!this.ctx.getWebSockets().some((s) => s !== ws)) await tellPresence(this.env, '/link', { up: false, backend: this.env.BACKEND || '' });
   }
 
   async webSocketClose(ws, code, reason) {
