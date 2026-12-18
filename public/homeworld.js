@@ -1116,11 +1116,15 @@ export function makeMaterials(atlas) {
     atlas: { value: atlas.texture }, fogColor: { value: hex3(0xc0d8ff) }, fogNear: { value: 96 }, fogFar: { value: 200 },
     day: { value: 1 }, ambient: { value: 0 }, fullbright: { value: 0 }, alpha: { value: 1 }, endTint: { value: 0 },
   };
-  const solid = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, side: THREE.DoubleSide });
+  // Full blocks are drawn from the front only, as the game draws them. So a camera inside rock (the demo is a
+  // spectator, and flies through walls) sees past the backs of the faces round it and into the caves beyond,
+  // instead of a shell of every cave wall seen from behind. Plants, torches, leaves and lava stay two-sided.
+  const solid = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, side: THREE.FrontSide });
+  const thin = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, side: THREE.DoubleSide });
   const clear = new THREE.ShaderMaterial({
     uniforms: { ...uniforms, alpha: { value: 0.74 } }, vertexShader, fragmentShader, side: THREE.DoubleSide, transparent: true, depthWrite: false,
   });
-  return { uniforms, solid, clear, hex3 };
+  return { uniforms, solid, thin, clear, hex3 };
 }
 
 // name -> a Place with .group (empty to start with: pump fills it a chunk at a time) ready to add to a scene
@@ -1166,7 +1170,7 @@ function meshChunk(w, cx, cz, atlas, mats) {
   const lightAt = (x, y, z) => (w.inside(x, y, z)
     ? [w.skyLight[(y * sz + z) * sx + x] / 15, w.blockLight[(y * sz + z) * sx + x] / 15]
     : [w.sky && y >= 0 ? 1 : 0, 0]);
-  const out = { solid: { p: [], u: [], t: [], l: [], i: [] }, clear: { p: [], u: [], t: [], l: [], i: [] } };
+  const out = { solid: { p: [], u: [], t: [], l: [], i: [] }, thin: { p: [], u: [], t: [], l: [], i: [] }, clear: { p: [], u: [], t: [], l: [], i: [] } };
   // lights: one [sky, block] for the whole face, or one for each corner (smooth lighting)
   const quad = (buf, corners, texName, tint, shades, lights, rect = WHOLE) => {
     const [tx, ty] = atlas.uv(texName), base = buf.p.length / 3, e = 0.1; // kept off the tile's edge, so the one beside it never shows
@@ -1194,31 +1198,31 @@ function meshChunk(w, cx, cz, atlas, mats) {
         const here = d.light ? [lightAt(x, y, z)[0], 1] : lightAt(x, y, z);
         const t = d.tint ? tintOf(d.tint, 1) : white;
         if (d.kind === 'cross') {
-          quad(out.solid, [[x, y, z], [x + 1, y, z + 1], [x + 1, y + 1, z + 1], [x, y + 1, z]], d.side, t, ones, here);
-          quad(out.solid, [[x, y, z + 1], [x + 1, y, z], [x + 1, y + 1, z], [x, y + 1, z + 1]], d.side, t, ones, here);
+          quad(out.thin, [[x, y, z], [x + 1, y, z + 1], [x + 1, y + 1, z + 1], [x, y + 1, z]], d.side, t, ones, here);
+          quad(out.thin, [[x, y, z + 1], [x + 1, y, z], [x + 1, y + 1, z], [x, y + 1, z + 1]], d.side, t, ones, here);
           continue;
         }
         if (d.kind === 'crop') {
           // the game's crop model: four planes 4 pixels in from each side
           for (const k of [0.25, 0.75]) {
-            quad(out.solid, [[x + k, y, z], [x + k, y, z + 1], [x + k, y + 1, z + 1], [x + k, y + 1, z]], d.side, t, ones, here);
-            quad(out.solid, [[x, y, z + k], [x + 1, y, z + k], [x + 1, y + 1, z + k], [x, y + 1, z + k]], d.side, t, ones, here);
+            quad(out.thin, [[x + k, y, z], [x + k, y, z + 1], [x + k, y + 1, z + 1], [x + k, y + 1, z]], d.side, t, ones, here);
+            quad(out.thin, [[x, y, z + k], [x + 1, y, z + k], [x + 1, y + 1, z + k], [x, y + 1, z + k]], d.side, t, ones, here);
           }
           continue;
         }
         if (d.kind === 'torch') {
           // a stick two pixels square and ten tall, its flame on top: the middle of the torch texture
           const a = 7 / 16, b2 = 9 / 16, top = 10 / 16, side = [7, 6, 9, 16];
-          quad(out.solid, [[x + a, y, z + b2], [x + b2, y, z + b2], [x + b2, y + top, z + b2], [x + a, y + top, z + b2]], d.side, white, ones, here, side);
-          quad(out.solid, [[x + b2, y, z + a], [x + a, y, z + a], [x + a, y + top, z + a], [x + b2, y + top, z + a]], d.side, white, ones, here, side);
-          quad(out.solid, [[x + b2, y, z + b2], [x + b2, y, z + a], [x + b2, y + top, z + a], [x + b2, y + top, z + b2]], d.side, white, ones, here, side);
-          quad(out.solid, [[x + a, y, z + a], [x + a, y, z + b2], [x + a, y + top, z + b2], [x + a, y + top, z + a]], d.side, white, ones, here, side);
-          quad(out.solid, [[x + a, y + top, z + b2], [x + b2, y + top, z + b2], [x + b2, y + top, z + a], [x + a, y + top, z + a]], d.side, white, ones, here, [7, 6, 9, 8]);
+          quad(out.thin, [[x + a, y, z + b2], [x + b2, y, z + b2], [x + b2, y + top, z + b2], [x + a, y + top, z + b2]], d.side, white, ones, here, side);
+          quad(out.thin, [[x + b2, y, z + a], [x + a, y, z + a], [x + a, y + top, z + a], [x + b2, y + top, z + a]], d.side, white, ones, here, side);
+          quad(out.thin, [[x + b2, y, z + b2], [x + b2, y, z + a], [x + b2, y + top, z + a], [x + b2, y + top, z + b2]], d.side, white, ones, here, side);
+          quad(out.thin, [[x + a, y, z + a], [x + a, y, z + b2], [x + a, y + top, z + b2], [x + a, y + top, z + a]], d.side, white, ones, here, side);
+          quad(out.thin, [[x + a, y + top, z + b2], [x + b2, y + top, z + b2], [x + b2, y + top, z + a], [x + a, y + top, z + a]], d.side, white, ones, here, [7, 6, 9, 8]);
           continue;
         }
         if (d.kind === 'flat') {
           const k = 1 / 64; // a lily pad lies just over the water
-          quad(out.solid, [[x, y + k, z + 1], [x + 1, y + k, z + 1], [x + 1, y + k, z], [x, y + k, z]], d.side, t, ones, here);
+          quad(out.thin, [[x, y + k, z + 1], [x + 1, y + k, z + 1], [x + 1, y + k, z], [x, y + k, z]], d.side, t, ones, here);
           continue;
         }
         if (d.kind === 'pane') {
@@ -1260,7 +1264,7 @@ function meshChunk(w, cx, cz, atlas, mats) {
             lights.push(d.light ? [ls / cnt, 1] : [ls / cnt, lb / cnt]);
           }
           const rect = f.tex === 'side' && low < 1 ? [0, 16 * (1 - low), 16, 16] : WHOLE;
-          quad(fluid && id === B.water ? out.clear : out.solid, corners, texName, tint, shades, lights, rect);
+          quad(fluid && id === B.water ? out.clear : d.kind === 'solid' ? out.solid : out.thin, corners, texName, tint, shades, lights, rect);
         }
       }
     }
@@ -1277,8 +1281,9 @@ function meshChunk(w, cx, cz, atlas, mats) {
     return new THREE.Mesh(geo, material);
   };
   const chunk = new THREE.Group();
-  const a = meshOf(out.solid, mats.solid), b = meshOf(out.clear, mats.clear);
+  const a = meshOf(out.solid, mats.solid), t = meshOf(out.thin, mats.thin), b = meshOf(out.clear, mats.clear);
   if (a) chunk.add(a);
+  if (t) chunk.add(t);
   if (b) { b.renderOrder = 2; chunk.add(b); }
   chunk.userData.rise = 0; // homelive.js brings it up out of the ground
   return chunk;

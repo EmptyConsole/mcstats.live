@@ -28,6 +28,8 @@ Nothing yet.
 
 ### Website
 
+- The front page's Liveview demo flies through walls as a spectator does in the game: inside rock you now see
+  into the caves around you, not the outlines of every cave seen from behind.
 - **Check any server** from the front page: type a Java or Bedrock server's address to see whether it's up, in
   mcstats' own look: the server's header with its icon and colored message of the day, tiles for players, version and
   edition, who's on with their faces, the details, mods and plugins. If the server has a public page on mcstats, it
