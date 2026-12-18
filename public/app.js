@@ -3911,7 +3911,8 @@ function showView(name) {
 
 async function showHome() {
   showView('home');
-  document.title = SITE;
+  // a server search engines may list keeps the title the Worker gave it (src/index.js, seo_title); not on an old season
+  document.title = (SEASON === CURRENT_SEASON && MCS.seo_title) || SITE;
   await loadStatus();
   await loadHourly();
   renderAbout();

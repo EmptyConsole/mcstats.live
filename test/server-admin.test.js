@@ -429,7 +429,10 @@ describe('search engines (src/seo.js)', () => {
     const owner = await idCookie(a, a.owner);
     const robots = async () => /<meta name="robots" content="([^"]+)">/.exec(await page(a.slug, owner))[1];
     const sitemap = async () => (await call('/sitemap.xml')).text();
+    const title = async (cookie = owner) => /<title>([^<]*)<\/title>/.exec(await page(a.slug, cookie))[1];
     expect(await (await settings(a, owner)).json()).toMatchObject({ public: false, indexable: false });
+    // out of search, the tab is just the server's name
+    expect(await title()).not.toContain('Minecraft Server Stats');
     // private: refused, and its pages stay out of search
     const refused = await settings(a, owner, { indexable: true });
     expect(refused.status).toBe(400);
@@ -450,6 +453,9 @@ describe('search engines (src/seo.js)', () => {
     expect(html).toContain('<meta name="robots" content="index, follow">');
     expect(html).toMatch(new RegExp(`<link rel="canonical" href="https?://[^"]+/${a.slug}">`));
     expect(await sitemap()).toContain(`/${a.slug}</loc>`);
+    // titled for the searches it should turn up in
+    expect(await title(null)).toMatch(/: Minecraft Server Stats, Players &amp; Playtime$/);
+    expect(html).toContain('"seo_title"');
     // made private again: out of search, and it stays off if it's made public later
     expect((await settings(a, owner, { public: false })).status).toBe(200);
     expect(await (await settings(a, owner)).json()).toMatchObject({ public: false, indexable: false });
@@ -457,5 +463,6 @@ describe('search engines (src/seo.js)', () => {
     expect((await settings(a, owner, { public: true })).status).toBe(200);
     expect(await (await settings(a, owner)).json()).toMatchObject({ public: true, indexable: false });
     expect(await robots()).toBe('noindex, nofollow');
+    expect(await title()).not.toContain('Minecraft Server Stats');
   });
 });

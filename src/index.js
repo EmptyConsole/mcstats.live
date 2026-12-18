@@ -326,10 +326,13 @@ async function server(request, env, url, ctx, slug, rest) {
       ...EXTENSIONS[id].scripts.map((src) => `<script src="${src}" defer></script>`),
     ]),
   ].join('');
+  // A server that search engines may list (src/seo.js) is titled for the searches it should turn up in, on its
+  // Activity page; app.js keeps it there (showHome). Every other server's tab is just its name.
+  if (indexable(g.settings)) config.seo_title = `${row.name}: Minecraft Server Stats, Players & Playtime`;
   const script = `<script>window.MCS=${JSON.stringify(config).replace(/</g, '\\u003c')};</script><script src="/tenant.js"></script>`;
   // Link previews (Discord and the like) show the server: its name, its description and its icon, as set in
   // Admin → Server. The browser tab keeps the mcstats icon. A crawler only gets this far on a public server.
-  const ogDesc = (config.about || `Stats for ${row.name} on mcstats.live: who played, the chat, deaths and advancements.`).slice(0, 300);
+  const ogDesc = (config.about || `${row.name} Minecraft server stats: who’s online, the playtime leaderboard, the chat log, deaths and advancements, on mcstats.live.`).slice(0, 300);
   const ogImage = config.icon ? new URL(config.icon, url).href : null;
   const out = absoluteOgImage(new HTMLRewriter(), url)
     // the server's accent color and tab style, on <html> before anything is drawn (src/look.js)
@@ -339,7 +342,7 @@ async function server(request, env, url, ctx, slug, rest) {
       if (RTL.includes(lang)) e.setAttribute('dir', 'rtl');
     } })
     .on('head', { element(e) { e.prepend(script, { html: true }); } })
-    .on('title', { element(e) { e.setInnerContent(row.name); } })
+    .on('title', { element(e) { e.setInnerContent(config.seo_title || row.name); } })
     // search engines: only a public server whose owner said yes (src/seo.js); every other server page stays noindex
     .on('meta[name="robots"]', { element(e) {
       if (!indexable(g.settings)) return;

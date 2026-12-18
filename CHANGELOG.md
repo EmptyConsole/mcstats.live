@@ -22,7 +22,11 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
-Nothing yet.
+### Website
+
+- Search engines: clearer titles and descriptions for the front page, the mod download and setting up a server,
+  so they show up for searches like "Minecraft server stats" and "Paper stats plugin". A public server that lets
+  search engines in is titled "<name>: Minecraft Server Stats, Players & Playtime" on its Activity page.
 
 ## 2026-12-17 · mod 2.18.0
 
