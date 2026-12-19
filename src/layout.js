@@ -29,14 +29,15 @@ export const ACCENTS = ['accent', 'red', 'orange', 'amber', 'green', 'teal', 'bl
 
 // [id, default width, hidden by default?]
 const BASE_SECTIONS = {
-  home: [['about', 'full'], ['now', 'full'], ['timeline', 'full'], ['daily', 'full'], ['leaderboard', 'wide'], ['busiest', 'narrow'], ['commands', 'full']],
+  home: [['about', 'full'], ['now', 'full'], ['timeline', 'full'], ['daily', 'full'], ['weekly', 'full'], ['leaderboard', 'wide'], ['busiest', 'narrow'],
+    ['growth', 'full'], ['calendar', 'full'], ['retention', 'wide'], ['regulars', 'narrow'], ['joins', 'full'], ['commands', 'full']],
   player: [['extension', 'narrow'], ['combat', 'wide'], ['extensionwide', 'full'], ['activity', 'full'], ['when', 'narrow'], ['recent', 'wide'], ['advancements', 'full']],
-  combat: [['score', 'full'], ['chart', 'full'], ['leaderboard', 'full']],
+  combat: [['score', 'full'], ['chart', 'full'], ['trend', 'full'], ['leaderboard', 'full'], ['weapons', 'full']],
 };
 // [id, hidden by default?]
 const BASE_TILES = {
   home: [['online'], ['peak'], ['played'], ['seen']],
-  player: [['total'], ['sessions'], ['longest'], ['chat']],
+  player: [['total'], ['sessions'], ['longest'], ['chat'], ['mined'], ['placed']],
 };
 
 // The site's pages with every extension's sections put in where it says (after one of the page's own), and every

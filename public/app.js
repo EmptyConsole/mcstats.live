@@ -671,8 +671,14 @@ const LAYOUT_PAGES = {
       ['now', LA('Right now'), 'tiles', false, LA('The number tiles and who’s online')],
       ['timeline', LA('Players online'), 'line', true],
       ['daily', LA('Daily activity'), 'bars', true],
+      ['weekly', LA('This week vs last week'), 'tiles', true],
       ['leaderboard', LA('Leaderboard'), 'rows', true],
       ['busiest', LA('Busiest times'), 'grid', true],
+      ['growth', LA('New and returning players'), 'bars', true],
+      ['calendar', LA('Calendar'), 'grid', true],
+      ['retention', LA('Retention'), 'line', true],
+      ['regulars', LA('Regulars who stopped'), 'rows', true],
+      ['joins', LA('Join addresses'), 'rows', true, LA('Only admins see it. Needs mod 2.19.0.')],
       ['commands', LA('In-game commands'), 'commands', true],
     ],
     tiles: [['online', LA('Online now')], ['peak', LA('Peak today')], ['played', LA('Total played')], ['seen', LA('Players seen')]],
@@ -698,18 +704,24 @@ const LAYOUT_PAGES = {
       ['recent', LA('Recent sessions'), 'rows', true],
       ['advancements', LA('Advancements'), 'tree', true, LA('Shows once the mod has sent their advancements.')],
     ],
-    tiles: [['total', LA('Total played')], ['sessions', LA('Sessions')], ['longest', LA('Longest session')], ['chat', LA('Chat messages')]],
+    tiles: [['total', LA('Total played')], ['sessions', LA('Sessions')], ['longest', LA('Longest session')], ['chat', LA('Chat messages')],
+      ['mined', LA('Blocks mined')], ['placed', LA('Blocks placed')]],
   },
   combat: {
     name: LA('Combat'), href: '#/combat',
-    sections: [['score', LA('Teams'), 'score', true], ['chart', LA('Kills and deaths over time'), 'bars', true], ['leaderboard', LA('Leaderboard'), 'rows', true]],
+    sections: [['score', LA('Teams'), 'score', true], ['chart', LA('Kills and deaths over time'), 'bars', true],
+      ['trend', LA('Over time'), 'line', true, LA('Player kills, mob kills and deaths each day. Mob kills need mod 2.19.0.')],
+      ['leaderboard', LA('Leaderboard'), 'rows', true], ['weapons', LA('Top PvP weapons'), 'rows', true]],
     tiles: null,
   },
 };
 const LAYOUT_DEFAULT_W = {
-  home: { about: 'full', now: 'full', timeline: 'full', daily: 'full', leaderboard: 'wide', busiest: 'narrow', commands: 'full' },
+  home: {
+    about: 'full', now: 'full', timeline: 'full', daily: 'full', weekly: 'full', leaderboard: 'wide', busiest: 'narrow',
+    growth: 'full', calendar: 'full', retention: 'wide', regulars: 'narrow', joins: 'full', commands: 'full',
+  },
   player: { extension: 'narrow', combat: 'wide', extensionwide: 'full', activity: 'full', when: 'narrow', recent: 'wide', advancements: 'full' },
-  combat: { score: 'full', chart: 'full', leaderboard: 'full' },
+  combat: { score: 'full', chart: 'full', trend: 'full', leaderboard: 'full', weapons: 'full' },
 };
 const LAYOUT_SPAN = { full: 6, wide: 4, half: 3, narrow: 2 };
 
@@ -1215,8 +1227,9 @@ function scaleLegend(lowLabel = L('Less'), highLabel = L('More')) {
 
 /* ---------- GitHub-style calendar heatmap ---------- */
 
-// days: Map<'YYYY-MM-DD', number>, describe(date, value) -> tooltip rows
-function renderHeatmap(root, days, describe) {
+// days: Map<'YYYY-MM-DD', number>, describe(date, value) -> tooltip rows. The squares grow to fill the width they're
+// given (up to 16px), and the days before `before` (when the data starts) are hatched rather than counted as empty.
+function renderHeatmap(root, days, describe, { before = null } = {}) {
   root.replaceChildren();
   const end = todayStr();
   let start = addDays(end, -364);
@@ -1226,12 +1239,18 @@ function renderHeatmap(root, days, describe) {
   for (let d = start; d <= end; d = addDays(d, 1)) dates.push(d);
   const cols = Math.ceil(dates.length / 7);
 
-  const cell = 11, gap = 3, left = 30, top = 18;
+  const left = 30, top = 18, gap = 3;
+  const cell = Math.max(9, Math.min(16, Math.floor((Math.max(0, root.clientWidth) - left) / cols) - gap));
   const W = left + cols * (cell + gap);
   const H = top + 7 * (cell + gap);
   const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': L('Activity per day for the past year') });
 
   const level = quantileLevels(dates.map((d) => days.get(d) || 0));
+  if (before && before > start) {
+    const pattern = sv('pattern', { id: `${root.id}-hatch`, width: 5, height: 5, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
+    pattern.append(sv('line', { x1: 0, y1: 0, x2: 0, y2: 5, class: 'nodata-line' }));
+    svg.append(pattern);
+  }
   let lastMonth = '';
   dates.forEach((d, i) => {
     const col = Math.floor(i / 7);
@@ -1246,23 +1265,26 @@ function renderHeatmap(root, days, describe) {
       }
     }
     const v = days.get(d) || 0;
+    const none = before && d < before;
     const r = sv('rect', {
       x: left + col * (cell + gap), y: top + row * (cell + gap), width: cell, height: cell,
-      class: `cell lv${level(v)}`,
+      class: none ? 'cell nodata-fill' : `cell lv${level(v)}`,
+      ...(none && { fill: `url(#${root.id}-hatch)` }),
     });
     r.dataset.d = d;
     svg.append(r);
   });
 
   [[DOW_SHOW[1], 1], [DOW_SHOW[3], 3], [DOW_SHOW[5], 5]].forEach(([name, row]) => {
-    const t = sv('text', { x: 0, y: top + row * (cell + gap) + 9, class: 'axis-text' });
+    const t = sv('text', { x: 0, y: top + row * (cell + gap) + cell - 2, class: 'axis-text' });
     t.textContent = name;
     svg.append(t);
   });
 
-  root.append(svg, scaleLegend());
-  attachCellTips(root, 'rect.cell', (r) => describe(r.dataset.d, days.get(r.dataset.d) || 0));
-  root.scrollLeft = root.scrollWidth; // most recent weeks visible on narrow screens
+  const wrap = el('div', { class: 'heatmap-wrap' }, svg);
+  root.append(wrap, scaleLegend());
+  attachCellTips(wrap, 'rect.cell', (r) => describe(r.dataset.d, days.get(r.dataset.d) || 0));
+  wrap.scrollLeft = wrap.scrollWidth; // most recent weeks visible on narrow screens
 }
 
 /* ---------- update effects ---------- */
@@ -1773,7 +1795,7 @@ function drawLineChart(root, opts, f) {
     return;
   }
 
-  const W = Math.max(280, root.clientWidth);
+  const W = Math.max(opts.minW ?? 280, root.clientWidth);
   const H = root.clientHeight || 240;
   const m = { l: opts.fmtTick ? 40 : 30, r: 10, t: 10, b: 24 };
   root.plotBox = { l: m.l, r: m.r }; // for pinch zoom
@@ -2111,6 +2133,8 @@ function drawBars(root, spec, f) {
           : day === 1 || slot >= 44 || i < labelEvery || labelEvery >= 7 ? fmtDay(b.date, { month: 'short', day: 'numeric' })
           : String(day);
       }
+      // the newest label sits under a narrow bar at the right edge: keep it inside the chart
+      if (cx + t.textContent.length * 3.3 > W - 1) { t.setAttribute('text-anchor', 'end'); t.setAttribute('x', W - 1); }
       svg.append(t);
     }
 
@@ -3907,8 +3931,303 @@ async function showHome() {
   renderTiles();
   renderOnlineChips();
   renderServerWeekGrid().catch((e) => showError(e.message));
+  // the playerbase's sections (src/insights.js), and the join addresses for admins; neither holds up the rest
+  renderInsights(live()).catch((e) => console.error('insights:', e));
+  renderJoins().catch((e) => console.error('join addresses:', e));
   await Promise.all([loadTimeline(), renderServerDaily(live()), loadLeaderboard()]);
 }
+
+/* ---------- the playerbase: this week against last, new and returning players, the calendar, retention, regulars (src/insights.js) ---------- */
+
+// GET /api/insights, for the page's time zone: kept two minutes (the Worker keeps it five), and asked for again when the
+// zone changes. Every section below draws from the one answer.
+const ins = {
+  data: null, at: 0, tz: null, pending: null,
+  grDays: [30, 90, 365].includes(Number(recall('growthDays'))) ? Number(recall('growthDays')) : 90,
+  jnDays: [7, 30, 90].includes(Number(recall('joinDays'))) ? Number(recall('joinDays')) : 30,
+  joins: null, joinsKey: null,
+};
+function loadInsights() {
+  if (ins.data && ins.tz === TZ && Date.now() - ins.at < 120_000) return Promise.resolve(ins.data);
+  if (ins.pending) return ins.pending;
+  ins.pending = api(`/api/insights?tz=${encodeURIComponent(TZ)}`).then((d) => {
+    ins.data = d;
+    ins.at = Date.now();
+    ins.tz = TZ;
+    return d;
+  }).finally(() => { ins.pending = null; });
+  return ins.pending;
+}
+async function renderInsights(animate = false) {
+  const d = await loadInsights();
+  renderWeekly(d, animate);
+  renderGrowth(d, animate);
+  renderCalendar(d);
+  renderRetention(d);
+  renderRegulars(d);
+}
+
+// "▲ 12%": how much a figure moved from the week before, and which way. tone: whether up is good news (players,
+// time played) or just a change (kills, deaths).
+function weekDelta(now, before, tone) {
+  const dir = now > before ? 'up' : now < before ? 'down' : 'flat';
+  const pct = before > 0 ? Math.round((Math.abs(now - before) / before) * 100) : null;
+  const text = dir === 'flat' ? L('no change') : pct == null ? L('new this week') : `${dir === 'up' ? '▲' : '▼'} ${num(pct)}%`;
+  return el('span', { class: `wk-delta wk-${dir}${tone ? ' wk-tone' : ''}`, text });
+}
+
+function renderWeekly(d, animate) {
+  const root = $('#wk-grid');
+  const w = d?.week;
+  if (!w) return root.replaceChildren(el('div', { class: 'empty', text: L('No data yet') }));
+  const cells = [
+    ['players', L('Players'), num, true],
+    ['new', L('New players'), num, true],
+    ['sessions', L('Sessions'), num, true],
+    ['secs', L('Time played'), dur, true],
+    ['kills', L('PvP kills'), num, false],
+    ['deaths', L('Deaths'), num, false],
+    // (only once the mod sends the game's counts)
+    ...(w.now.mob_kills != null || w.before.mob_kills != null ? [['mob_kills', L('Mob kills'), num, false]] : []),
+  ];
+  // the cells stay, so their numbers can roll from one minute to the next
+  if (root.dataset.keys !== cells.map((c) => c[0]).join()) {
+    root.dataset.keys = cells.map((c) => c[0]).join();
+    root.replaceChildren(...cells.map(([key, label]) => el('div', { class: 'wk-cell', 'data-k': key },
+      el('div', { class: 'wk-label', text: label }), el('div', { class: 'wk-value' }), el('div', { class: 'wk-sub' }))));
+  }
+  for (const [key, , show, tone] of cells) {
+    const cell = root.querySelector(`[data-k="${key}"]`);
+    const now = w.now[key] ?? 0, before = w.before[key] ?? 0;
+    setCounter(cell.querySelector('.wk-value'), show(now), now, animate);
+    cell.querySelector('.wk-sub').replaceChildren(weekDelta(now, before, tone), el('span', { class: 'wk-was', text: L('{n} the week before', { n: show(before) }) }));
+  }
+}
+
+// The days as bars: the ones who'd played before at the bottom, in the accent, and the new ones on top.
+function renderGrowth(d, animate) {
+  const root = $('#gr-chart');
+  for (const b of $('#gr-range').children) b.setAttribute('aria-pressed', String(Number(b.dataset.v) === ins.grDays));
+  const days = (d?.days || []).slice(-ins.grDays);
+  if (!days.length) {
+    redraws.delete(root);
+    root.replaceChildren(el('div', { class: 'empty-chart', text: L('No data in this range yet') }));
+    $('#gr-side').replaceChildren();
+    return;
+  }
+  const buckets = days.map((x, i) => ({ key: x.date, date: x.date, start: x.start, end: days[i + 1]?.start ?? x.start + 86400 }));
+  const vals = days.map((x) => x.players);
+  const fresh = days.reduce((n, x) => n + x.new, 0);
+  const range = ins.grDays === 365 ? L('Last year') : longLabel(`Last ${ins.grDays} days`);
+  $('#gr-label').textContent = `${Ln(fresh, '{n} new player', '{n} new players')} · ${range}`;
+  renderBars(root, {
+    buckets, vals, windowKey: `growth:${ins.grDays}`, labels: 'day', dataStart: chartStart(), fmtTick: (v) => num(v),
+    split: days.map((x) => (x.players ? [['', (x.players - x.new) / x.players], ['dnew', x.new / x.players]] : null)),
+    describe: (i) => [
+      { value: days[i].players ? Ln(days[i].players, '{n} player', '{n} players') : L('Nobody played') },
+      ...(days[i].players ? [
+        { value: num(days[i].players - days[i].new), label: L('returning'), color: 'var(--series-1)' },
+        { value: num(days[i].new), label: L('new'), color: 'var(--series-2)' },
+      ] : []),
+      { label: fmtDay(days[i].date) },
+    ],
+  }, { animate });
+
+  // beside the chart: how many of the newcomers came back another day
+  const r = d.retention;
+  const stat = (x, label) => {
+    const pct = x?.n ? Math.round((x.back / x.n) * 100) : null;
+    return el('div', { class: 'gr-stat' },
+      el('div', { class: 'gr-stat-value', text: pct == null ? '–' : `${num(pct)}%` }),
+      el('div', { class: 'gr-stat-label', text: label }),
+      el('div', { class: 'gr-stat-sub', text: x?.n ? L('{back} of {n} came back another day', { back: num(x.back), n: num(x.n) }) : L('No new players yet') }),
+      el('div', { class: 'gr-meter', role: 'presentation' }, el('i', { style: `width:${pct ?? 0}%` })));
+  };
+  $('#gr-side').replaceChildren(
+    el('div', { class: 'gr-side-head', text: L('New-player retention') }),
+    stat(r?.d7, L('of the last 7 days’ new players')),
+    stat(r?.d30, L('of the last 30 days’ new players')));
+}
+$('#gr-range').addEventListener('click', (e) => {
+  const v = Number(e.target.closest('button')?.dataset.v);
+  if (!v || v === ins.grDays) return;
+  ins.grDays = v;
+  remember('growthDays', String(v));
+  if (ins.data) renderGrowth(ins.data, false);
+});
+
+// A year of days as squares, a week to a column (renderHeatmap), each as busy as how many played that day.
+function renderCalendar(d) {
+  const root = $('#calendar');
+  const days = d?.days || [];
+  const by = new Map(days.map((x) => [x.date, x]));
+  const counts = new Map(days.map((x) => [x.date, x.players]));
+  const first = state.dataStart ? hourInfo(state.dataStart).date : null;
+  const busiest = days.reduce((m, x) => (x.players > (m?.players ?? 0) ? x : m), null);
+  const played = days.filter((x) => x.players).length;
+  $('#cal-sub').textContent = busiest
+    ? `${L('busiest: {n} on {date}', { n: num(busiest.players), date: fmtDay(busiest.date, { month: 'short', day: 'numeric' }) })} · ${Ln(played, 'players on {n} day', 'players on {n} days')}`
+    : '';
+  const draw = () => renderHeatmap(root, counts, (date, v) => {
+    if (first && date < first) return [{ value: L('No data yet') }, { label: fmtDay(date) }];
+    const x = by.get(date);
+    return [
+      { value: v ? Ln(v, '{n} player', '{n} players') : L('Nobody played') },
+      ...(x?.new ? [{ label: Ln(x.new, '{n} new', '{n} new') }] : []),
+      { label: fmtDay(date) },
+    ];
+  }, { before: first });
+  redraws.set(root, draw);
+  draw();
+}
+
+// Each month's new players: the share still coming back one week, two weeks … twelve weeks after they joined. Drawn
+// here rather than as a time chart: its x is weeks since joining. The newest month is the strongest line.
+function renderRetention(d) {
+  const root = $('#retention');
+  const list = (d?.cohorts || []).filter((c) => c.n > 0);
+  const legend = $('#ret-legend');
+  // the newest month in the accent, older ones fading towards the background; pointing at a month's key picks its line out
+  const shade = (i) => (i === list.length - 1 ? 'var(--series-1)' : `color-mix(in oklab, var(--series-1) ${Math.round(28 + (54 * i) / Math.max(1, list.length - 1))}%, var(--surface))`);
+  const monthName = (m) => fmtDay(`${m}-15`, { month: 'short', year: 'numeric' });
+  const pick = (i) => {
+    root.classList.toggle('ret-picking', i != null);
+    root.querySelectorAll('.ret-line').forEach((p) => p.classList.toggle('ret-picked', Number(p.dataset.i) === i));
+  };
+  legend.replaceChildren(...list.map((c, i) => {
+    const k = el('span', { class: 'ret-key' }, el('span', { class: 'key key-sq', style: `background:${shade(i)}` }), `${monthName(c.month)} · ${num(c.n)}`);
+    k.addEventListener('pointerenter', () => pick(i));
+    k.addEventListener('pointerleave', () => pick(null));
+    return k;
+  }));
+  if (!list.some((c) => c.weeks.length)) {
+    redraws.delete(root);
+    root.replaceChildren(el('div', { class: 'empty-chart', text: L('It takes a week or two after players join for this to show.') }));
+    return;
+  }
+  const draw = () => {
+    root.replaceChildren();
+    const W = Math.max(260, root.clientWidth), H = root.clientHeight || 220;
+    const m = { l: 38, r: 12, t: 10, b: 34 };
+    const pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const weeks = Math.max(4, ...list.map((c) => c.weeks.length));
+    const x = (w) => m.l + (w / weeks) * pw;
+    const y = (v) => m.t + ph - (v / 100) * ph;
+    const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': L('Share of new players still playing, by weeks since they joined') });
+    for (let v = 0; v <= 100; v += 25) {
+      if (v) svg.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: 'gridline' }));
+      const t = sv('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'axis-text' });
+      t.textContent = `${v}%`;
+      svg.append(t);
+    }
+    svg.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: 'baseline' }));
+    const every = weeks > 8 && pw < 420 ? 2 : 1;
+    for (let w = 0; w <= weeks; w += every) {
+      const t = sv('text', { x: x(w), y: H - 18, 'text-anchor': 'middle', class: 'axis-text' });
+      t.textContent = String(w);
+      svg.append(t);
+    }
+    const cap = sv('text', { x: m.l + pw, y: H - 3, 'text-anchor': 'end', class: 'axis-text' });
+    cap.textContent = L('weeks since they joined');
+    svg.append(cap);
+    const pts = list.map((c) => [100, ...c.weeks]);
+    list.forEach((c, i) => {
+      const p = pts[i];
+      if (p.length < 2) return;
+      svg.append(sv('path', { d: p.map((v, w) => `${w ? 'L' : 'M'}${x(w)},${y(v)}`).join(''), class: `ret-line${i === list.length - 1 ? ' ret-newest' : ''}`, style: `stroke:${shade(i)}`, 'data-i': i }));
+    });
+    const cross = sv('line', { y1: m.t, y2: m.t + ph, class: 'crosshair', visibility: 'hidden' });
+    const dots = list.map((c, i) => sv('circle', { r: 3.5, class: 'marker', style: `fill:${shade(i)}`, visibility: 'hidden' }));
+    svg.append(cross, ...dots);
+    const hit = sv('rect', { x: m.l, y: 0, width: pw, height: H, fill: 'transparent' });
+    svg.append(hit);
+    const move = (e) => {
+      const w = Math.max(0, Math.min(weeks, Math.round(((e.clientX - svg.getBoundingClientRect().left - m.l) / pw) * weeks)));
+      cross.setAttribute('x1', x(w));
+      cross.setAttribute('x2', x(w));
+      cross.setAttribute('visibility', 'visible');
+      const rows = [];
+      list.forEach((c, i) => {
+        const v = pts[i][w];
+        dots[i].setAttribute('visibility', v == null ? 'hidden' : 'visible');
+        if (v == null) return;
+        dots[i].setAttribute('cx', x(w));
+        dots[i].setAttribute('cy', y(v));
+        rows.unshift({ value: `${num(Math.round(v))}%`, label: monthName(c.month), color: shade(i) });
+      });
+      rows.push({ label: w ? Ln(w, '{n} week after joining', '{n} weeks after joining') : L('when they joined') });
+      showTip(e.clientX, e.clientY, rows);
+    };
+    const leave = () => { cross.setAttribute('visibility', 'hidden'); for (const dt of dots) dt.setAttribute('visibility', 'hidden'); hideTip(); };
+    hit.addEventListener('pointermove', move);
+    hit.addEventListener('pointerdown', move);
+    hit.addEventListener('pointerleave', leave);
+    root.append(svg);
+  };
+  redraws.set(root, draw);
+  draw();
+}
+
+// Regulars who stopped coming, the latest to stop first: their head and name, when they were last on, and how much they
+// played in their last month on.
+function renderRegulars(d) {
+  const root = $('#regulars');
+  const r = d?.regulars;
+  if (!r) return root.replaceChildren();
+  $('#reg-sub').textContent = `${Ln(r.now, '{n} regular now', '{n} regulars now')} · ${Ln(r.quiet, '{n} stopped in the last 30 days', '{n} stopped in the last 30 days')}`;
+  const rows = r.list.map((p) => {
+    knownNames.set(p.uuid, p.name);
+    const a = el('a', { class: 'reg-row', href: `#/player/${p.uuid}` },
+      headImg(p.name, 24, { width: 24, height: 24, class: 'reg-head' }),
+      el('span', { class: 'reg-who' }, teamName(el('span', { class: 'reg-name', text: shownName(p.name) }), p.name),
+        el('span', { class: 'reg-when', text: L('Last seen {ago}', { ago: ago(p.last_seen) }) })),
+      el('span', { class: 'reg-time num', title: L('Time played in their last 30 days on') }, dur(p.secs)));
+    a.addEventListener('pointerenter', () => prefetchPlayer(p.uuid));
+    return a;
+  });
+  root.replaceChildren(...(rows.length ? rows : [el('div', { class: 'empty', text: L('No regulars have stopped playing.') })]),
+    el('p', { class: 'reg-note', text: L('A regular played on {days} or more of their last 30 days on. These haven’t been on for {gone} days or more.', { days: r.min_days, gone: r.gone_days }) }));
+}
+
+// Join addresses, for the server's admins: each address players connected with, how many came in through it (and how
+// many of them were new), and the sessions begun there.
+async function renderJoins() {
+  const card = $('#joins-card');
+  if (!site.admin || DUMMY) { card.hidden = true; return; }
+  card.hidden = false;
+  for (const b of $('#jn-range').children) b.setAttribute('aria-pressed', String(Number(b.dataset.v) === ins.jnDays));
+  const root = $('#joins');
+  const key = `${ins.jnDays}:${Math.floor(Date.now() / 120_000)}`;
+  if (ins.joinsKey !== key) {
+    if (!ins.joins) root.replaceChildren(el('div', { class: 'empty', text: L('Loading…') }));
+    const from = nowSec() - ins.jnDays * 86400;
+    ins.joins = await api(`/api/joins?from=${from}&to=${nowSec()}`);
+    ins.joinsKey = key;
+  }
+  const d = ins.joins;
+  if (!d.hosts.length) {
+    root.replaceChildren(el('div', { class: 'empty', text: d.since ? L('Nobody joined in this range.') : L('No addresses yet. The mod records them from version 2.19.0.') }));
+    return;
+  }
+  const top = Math.max(...d.hosts.map((h) => h.players));
+  const body = d.hosts.map((h) => el('tr', {},
+    el('td', { class: 'jn-host' }, el('span', { class: 'jn-name', text: h.host }),
+      el('span', { class: 'jn-bar', role: 'presentation' }, el('i', { style: `width:${Math.max(2, (h.players / top) * 100)}%` }))),
+    el('td', { class: 'num', text: num(h.players) }),
+    el('td', { class: 'num', text: num(h.new_players) }),
+    el('td', { class: 'num muted', text: num(h.sessions) })));
+  root.replaceChildren(el('div', { class: 'an-scroll' }, el('table', { class: 'an-table jn-table' },
+    el('thead', {}, el('tr', {}, el('th', { text: L('Address') }), el('th', { class: 'num', text: L('Players') }), el('th', { class: 'num', text: L('New') }), el('th', { class: 'num', text: L('Sessions') }))),
+    el('tbody', {}, ...body))),
+  ...(d.unknown ? [el('p', { class: 'reg-note', text: Ln(d.unknown, '{n} session from before the mod sent addresses isn’t counted.', '{n} sessions from before the mod sent addresses aren’t counted.') })] : []));
+}
+$('#jn-range').addEventListener('click', (e) => {
+  const v = Number(e.target.closest('button')?.dataset.v);
+  if (!v || v === ins.jnDays) return;
+  ins.jnDays = v;
+  remember('joinDays', String(v));
+  renderJoins().catch((err) => showError(err.message));
+});
 
 /* ---------- player page ---------- */
 
@@ -3919,7 +4238,8 @@ const playerCache = new Map(); // uuid -> { at, promise }
 function fetchPlayer(uuid, fresh = false) {
   const hit = playerCache.get(uuid);
   if (!fresh && hit && Date.now() - hit.at < 60_000) return hit.promise;
-  const promise = api(`/api/player/${encodeURIComponent(uuid)}`);
+  // (today: when the viewer's day began, for the blocks tiles' counts since then)
+  const promise = api(`/api/player/${encodeURIComponent(uuid)}?today=${startOfTodayTs()}`);
   playerCache.set(uuid, { at: Date.now(), promise });
   promise.catch(() => playerCache.delete(uuid));
   return promise;
@@ -3964,13 +4284,13 @@ function showPlayerLoading(uuid) {
   if (name) setHead(ph, name);
   else { ph.removeAttribute('src'); delete ph.dataset.name; }
   $('#p-status').textContent = L('Loading…');
-  for (const id of ['p-total', 'p-sessions', 'p-longest', 'p-chat']) {
+  for (const id of ['p-total', 'p-sessions', 'p-longest', 'p-chat', 'p-mined', 'p-placed']) {
     const n = $(`#${id}`);
     delete n.dataset.text;
     delete n.dataset.value;
     n.textContent = '–';
   }
-  for (const id of ['p-total-sub', 'p-avg', 'p-longest-sub', 'p-chat-sub', 'pa-label']) $(`#${id}`).textContent = '';
+  for (const id of ['p-total-sub', 'p-avg', 'p-longest-sub', 'p-chat-sub', 'p-mined-sub', 'p-placed-sub', 'pa-label']) $(`#${id}`).textContent = '';
   const chart = $('#p-heatmap');
   stopTween(chart);
   chartPrev.delete(chart);
@@ -4071,7 +4391,7 @@ async function showPlayer(uuid, { refresh = false } = {}) {
   const animate = live() && state.playerShown === player.uuid;
   if (state.playerShown !== player.uuid) pCtl.set(playerDefaultWindow());
   state.playerShown = player.uuid;
-  state.playerData = { name: player.name, sessions, away, liveSession: isOnline ? sessions.at(-1) : null, chat: chatInfo, gear: r.gear };
+  state.playerData = { name: player.name, sessions, away, liveSession: isOnline ? sessions.at(-1) : null, chat: chatInfo, gear: r.gear, blocks: r.blocks ?? null };
   renderPlayerName();
   renderPlayerModel(player.name, r.gear);
   renderPlayerExtensions(player.name, r.gear);
@@ -4087,6 +4407,7 @@ async function showPlayer(uuid, { refresh = false } = {}) {
   setCounter($('#p-longest'), dur(longest[0]), longest[0], animate);
   $('#p-longest-sub').textContent = longest[1] ? fmt(longest[1], { month: 'short', day: 'numeric', year: 'numeric' }) : '';
   renderPlayerChatTile(animate);
+  renderPlayerBlockTiles(animate);
 
   // A newly opened player fades in, with the activity bars rising from zero.
   const view = $('#view-player');
@@ -4575,6 +4896,39 @@ function renderPlayerChatTile(animate = false) {
   setCounter(node, num(n), n, animate);
   $('#p-chat-sub').textContent = c.data_start ? L('data starts {date}', { date: chatDataStartLabel(c.data_start) }) : L('no chat logged yet');
 }
+// Blocks mined and placed: the game's own counts (mod 2.19.0, src/gamestats.js), all time or since the viewer's midnight,
+// each switch remembered like Chat messages'. All time is the game's whole count, from before mcstats too; today counts
+// from when mcstats first heard their numbers.
+function renderPlayerBlockTiles(animate = false) {
+  const b = state.playerData?.blocks;
+  for (const kind of ['mined', 'placed']) {
+    const pick = $(`#p-${kind}-mode`);
+    pick.hidden = archived();
+    const mode = archived() ? 'total' : pick.value;
+    const node = $(`#p-${kind}`), sub = $(`#p-${kind}-sub`);
+    if (!b) {
+      delete node.dataset.text;
+      delete node.dataset.value;
+      node.textContent = '–';
+      sub.textContent = L('not counted on this server yet');
+      continue;
+    }
+    const n = mode === 'today' ? b[`${kind}_today`] : b[kind];
+    setCounter(node, num(n), n, animate);
+    const counting = b.since && b.since > startOfTodayTs();
+    sub.textContent = mode !== 'today' ? L('all time, as the game counts')
+      : counting ? L('counted from {time}', { time: fmt(b.since, { hour: 'numeric', minute: '2-digit' }) }) : L('since midnight');
+  }
+}
+for (const kind of ['mined', 'placed']) {
+  const key = kind === 'mined' ? 'playerMinedMode' : 'playerPlacedMode';
+  $(`#p-${kind}-mode`).value = recall(key) === 'today' ? 'today' : 'total';
+  $(`#p-${kind}-mode`).addEventListener('change', (e) => {
+    remember(key, e.target.value);
+    renderPlayerBlockTiles(true);
+  });
+}
+
 $('#p-chat-mode').value = recall('playerChatMode') === 'today' ? 'today' : 'total';
 $('#p-chat-mode').addEventListener('change', (e) => {
   remember('playerChatMode', e.target.value);
@@ -6545,7 +6899,8 @@ const SWORD_ICON = ['M13.5 2.5 10.6 3 4.9 8.7', 'M13.5 2.5 13 5.4 7.3 11.1', 'M3
 const teamOf = (name) => rosterOf(name)?.team ?? null;
 
 const combat = {
-  rows: [], // every death this season, oldest first: { id, ts (seconds), victim, killer, cause, mob }
+  rows: [], // every death this season, oldest first: { id, ts (seconds), victim, killer, cause, mob, weapon, item }
+  mob: null, // everyone's mob kills each hour for the range on show (loadMobKills)
   uuids: new Map(), // lowercased name -> uuid, for the players named in them
   maxId: 0,
   loaded: false,
@@ -6569,7 +6924,7 @@ function loadCombat() {
     const res = await api(combat.loaded ? `/api/combat?after=${combat.maxId}` : '/api/combat');
     for (const [name, uuid] of Object.entries(res.uuids || {})) combat.uuids.set(name, uuid);
     const have = new Set(combat.rows.map((d) => d.id));
-    const fresh = res.rows.filter((r) => !have.has(r[0])).map(([id, ts, victim, killer, cause, mob]) => ({ id, ts, victim, killer, cause, mob }));
+    const fresh = res.rows.filter((r) => !have.has(r[0])).map(([id, ts, victim, killer, cause, mob, , weapon, item]) => ({ id, ts, victim, killer, cause, mob, weapon, item }));
     for (const d of fresh) {
       for (const n of [d.victim, d.killer]) {
         const uuid = n && combat.uuids.get(n.toLowerCase());
@@ -7444,7 +7799,138 @@ function renderCombat() {
   renderFactionBar();
   renderCombatExtensions();
   renderCombatChart();
+  renderCombatTrend();
   renderCombatLeaderboard();
+  renderWeapons();
+}
+
+/* Over time: player kills, mob kills and deaths, each its own line over the range's days (or hours) */
+
+// Everyone's mob kills each hour, from the game's own counts (mod 2.19.0, src/gamestats.js), for the range on show:
+// fetched again when the range changes, or after two minutes.
+async function loadMobKills(from, to) {
+  const key = `${from}|${to}`;
+  const m = combat.mob;
+  if (m && m.key === key && Date.now() - m.at < 120_000) return m;
+  const r = await api(`/api/mobkills?from=${from}&to=${Math.min(to, nowSec() + 3600)}`);
+  combat.mob = { key, at: Date.now(), rows: r.rows, since: r.since };
+  return combat.mob;
+}
+
+const TREND = [
+  { id: 'kills', label: () => L('Player kills'), cls: 'kills', color: 'var(--series-1)' },
+  { id: 'mobs', label: () => L('Mob kills'), cls: 'mob', color: 'var(--good)' },
+  { id: 'deaths', label: () => L('Deaths'), cls: 'death', color: 'var(--critical)' },
+];
+
+function renderCombatTrend() {
+  const v = combat.view;
+  if (!v || !v.buckets?.length) return;
+  const root = $('#cb-trend');
+  if (!root.children.length) {
+    root.replaceChildren(...TREND.map((t) => el('div', { class: 'cbt-cell', 'data-k': t.id },
+      el('div', { class: 'cbt-head' }, el('span', { class: 'cbt-key', style: `--c:${t.color}` }), el('span', { class: 'cbt-name', text: t.label() }),
+        el('span', { class: 'cbt-total' })),
+      el('div', { class: 'chart cbt-chart', id: `cbt-${t.id}` }))));
+  }
+  $('#cb-trend-label').textContent = v.hourly ? L('each hour') : L('each day');
+  const n = v.buckets.length;
+  const at = (ts) => {
+    let lo = 0, hi = n - 1;
+    if (ts < v.buckets[0].start || ts >= v.buckets[n - 1].end) return -1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (v.buckets[mid].start <= ts) lo = mid; else hi = mid - 1; }
+    return lo;
+  };
+  const kills = Array(n).fill(0), deaths = Array(n).fill(0);
+  for (const d of v.rows) {
+    const i = at(d.ts);
+    if (i < 0) continue;
+    deaths[i]++;
+    if (d.killer) kills[i]++;
+  }
+  const from = v.buckets[0].start, last = v.buckets[n - 1].start;
+  const step = v.hourly ? 3600 : 86400;
+  const draw = (t, vals, since = null) => {
+    const cell = root.querySelector(`[data-k="${t.id}"]`);
+    const chart = cell.querySelector('.cbt-chart');
+    const total = vals ? vals.reduce((a, b) => a + b, 0) : null;
+    cell.querySelector('.cbt-total').textContent = total == null ? '' : L('{n} total', { n: num(total) });
+    if (!vals) {
+      redraws.delete(chart);
+      chartPrev.delete(chart);
+      chart.replaceChildren(el('div', { class: 'empty-chart', text: L('Counted once the server runs mod 2.19.0') }));
+      return;
+    }
+    const pts = v.buckets.map((b, i) => ({ t: b.start, v: vals[i] })).filter((p) => p.t <= nowSec());
+    renderLineChart(chart, {
+      key: `cbt:${t.id}:${from}:${n}:${v.hourly}`, from, to: Math.max(last, from + step), step, minW: 200,
+      series: [{ name: t.label(), cls: t.cls, color: t.color, area: true, pts }],
+      yScale: (vmax) => { const ystep = niceStep(Math.max(1, Math.max(vmax, 4) / 3)); return { ymax: Math.max(4, Math.ceil(vmax / ystep) * ystep), ystep }; },
+      fmtValue: (x) => Ln(Math.round(x), t.id === 'deaths' ? '{n} death' : '{n} kill', t.id === 'deaths' ? '{n} deaths' : '{n} kills'),
+      fmtTime: (ts) => (v.hourly ? fmt(ts, { weekday: 'short', hour: 'numeric' }) : fmtDay(hourInfo(ts + 3600).date)),
+      dataStart: Math.max(chartStart() ?? 0, since ?? 0) || null,
+    }, { animate: live() });
+  };
+  draw(TREND[0], kills);
+  draw(TREND[2], deaths);
+  const mine = (combat.trendReq = (combat.trendReq || 0) + 1);
+  const m = combat.mob?.key === `${from}|${v.buckets[n - 1].end}` ? combat.mob : null;
+  const drawMobs = (mob) => {
+    if (!mob?.since) return draw(TREND[1], null);
+    const vals = Array(n).fill(0);
+    for (const [h, k] of mob.rows) { const i = at(h); if (i >= 0) vals[i] += k; }
+    draw(TREND[1], vals, mob.since);
+  };
+  if (m) drawMobs(m);
+  loadMobKills(from, v.buckets[n - 1].end).then((mob) => { if (mine === combat.trendReq) drawMobs(mob); }).catch((err) => console.error('mob kills:', err));
+}
+
+/* Top PvP weapons: what players' kills of other players were made with */
+
+// Kills by what the killer held (mod 2.19.0: the item, so a plain netherite sword counts too), and before that by the
+// item's name when the death message gave one (only named items). The ones with neither are counted at the end.
+function renderWeapons() {
+  const v = combat.view;
+  if (!v) return;
+  const root = $('#cb-weapons');
+  const kills = v.rows.filter((d) => d.killer);
+  const groups = new Map();
+  let unknown = 0;
+  for (const d of kills) {
+    const key = d.item ? `i:${d.item}` : d.weapon ? `n:${d.weapon.toLowerCase()}` : null;
+    if (!key) { unknown++; continue; }
+    if (!groups.has(key)) groups.set(key, { item: d.item || null, name: d.weapon || null, n: 0, names: new Map() });
+    const g = groups.get(key);
+    g.n++;
+    // a named item's own names, under the kind of item it is
+    if (d.item && d.weapon && d.weapon.toLowerCase() !== mobLabel(d.item).toLowerCase()) g.names.set(d.weapon, (g.names.get(d.weapon) || 0) + 1);
+  }
+  const list = [...groups.values()].sort((a, b) => b.n - a.n).slice(0, 12);
+  const known = kills.length - unknown;
+  $('#cb-wp-sub').textContent = kills.length ? Ln(kills.length, '{n} player kill', '{n} player kills') : '';
+  if (!list.length) {
+    root.replaceChildren(el('div', { class: 'empty', text: kills.length ? L('These kills don’t say what they were made with. The mod records it from version 2.19.0.') : L('No PvP kills in this range.') }));
+    return;
+  }
+  const top = list[0].n;
+  root.replaceChildren(el('div', { class: 'wp-list' }, ...list.map((g, i) => {
+    const slot = el('span', { class: 'wp-slot' });
+    if (g.item && g.item !== 'air') {
+      const img = el('img', { class: 'wp-icon', alt: '', width: 32, height: 32 });
+      slot.append(img);
+      setItemIcon(img, { id: g.item });
+    } else if (g.item === 'air') slot.append(el('span', { class: 'wp-fist', 'aria-hidden': 'true' }));
+    const name = g.item === 'air' ? L('Fists') : g.item ? mobLabel(g.item) : g.name;
+    const also = [...g.names].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([x]) => x);
+    return el('div', { class: 'wp-row' },
+      el('span', { class: 'wp-rank num', text: String(i + 1) }), slot,
+      el('span', { class: 'wp-what' },
+        el('span', { class: 'wp-name', text: name }),
+        also.length ? el('span', { class: 'wp-also', text: also.join(' · ') }) : null,
+        el('span', { class: 'wp-bar', role: 'presentation' }, el('i', { style: `width:${Math.max(2, (g.n / top) * 100)}%` }))),
+      el('span', { class: 'wp-n num' }, num(g.n), el('span', { class: 'wp-pct', text: ` ${num(Math.round((g.n / known) * 100))}%` })));
+  })),
+  ...(unknown ? [el('p', { class: 'reg-note', text: Ln(unknown, '{n} kill doesn’t say what it was made with.', '{n} kills don’t say what they were made with.') })] : []));
 }
 
 // The sections extensions add to the Combat page (the WysternCraft Combat extension: the bounty board and its
@@ -7745,6 +8231,8 @@ if (!DUMMY) {
   api('/api/me').then((r) => {
     setMe(r);
     if (site.admin && state.status) renderLive();
+    // (the Activity page may have drawn before this said they're an admin: their Join addresses)
+    if (site.admin && !$('#view-home').hidden) renderJoins().catch(() => {});
   }).catch(() => {});
 }
 
@@ -7947,7 +8435,7 @@ window.addEventListener('beforeunload', (e) => {
 const ADMIN_SECTIONS = {
   players: ['admin', LA('Players')], teams: ['admin', LA('Teams')], layout: ['layout-admin', LA('Layout & UI')], server: ['server-admin', LA('Server')], extensions: ['extensions-admin', LA('Extensions')],
   roles: ['roles', LA('Roles')], moderation: ['admin', LA('Chat and deaths')], mod: ['admin', LA('Mod and commands')], data: ['admin', LA('Connection and data')], analytics: ['analytics', LA('Analytics')],
-  discord: ['discord-admin', 'Discord'], network: ['network-admin', LA('Network')],
+  discord: ['discord-admin', 'Discord'], network: ['network-admin', LA('Network')], performance: ['perf-admin', LA('Performance')],
 };
 function adminTab(name) {
   admin.tab = name;
@@ -11512,6 +12000,127 @@ function renderNetworkAdmin() {
   root.replaceChildren(...cards);
 }
 
+/* ---------- Admin → Performance: how the Minecraft server itself runs (mod 2.19.0; GET /api/admin/perf, src/perf.js) ---------- */
+
+const perf = {
+  data: null,
+  days: [1, 7, 30].includes(Number(recall('perfDays'))) ? Number(recall('perfDays')) : 1,
+  backend: null, // on a network, whose figures (null: the Worker picks)
+};
+
+async function showPerfAdmin({ refresh = false } = {}) {
+  showView('admin');
+  adminTab('performance');
+  const root = $('#perf-admin');
+  if (!site.perms) {
+    const r = DUMMY ? null : await api('/api/me').catch(() => null);
+    if (r) setMe(r);
+  }
+  if (!site.admin || DUMMY) {
+    root.replaceChildren(el('div', { class: 'card empty', text: DUMMY ? LA('The sample data has no performance figures.') : L('This page is only for admins.') }));
+    return;
+  }
+  if (!perf.data && !refresh) root.replaceChildren(el('div', { class: 'card empty', text: L('Loading…') }));
+  const to = nowSec(), from = to - perf.days * 86400;
+  perf.data = await api(`/api/admin/perf?from=${from}&to=${to}${perf.backend != null ? `&backend=${encodeURIComponent(perf.backend)}` : ''}`);
+  renderPerfAdmin();
+}
+
+function renderPerfAdmin() {
+  const d = perf.data;
+  if (!d) return;
+  const root = $('#perf-admin');
+  const seg = el('div', { class: 'seg', role: 'group', 'aria-label': LA('Range') }, ...[[1, '24h'], [7, '7d'], [30, '30d']].map(([n, text]) => {
+    const b = el('button', { type: 'button', text, 'aria-pressed': String(perf.days === n) });
+    b.addEventListener('click', () => {
+      if (perf.days === n) return;
+      perf.days = n;
+      remember('perfDays', String(n));
+      showPerfAdmin({ refresh: true }).catch((e) => showError(e.message));
+    });
+    return b;
+  }));
+  const controls = el('div', { class: 'an-controls' }, seg);
+  // on a network, one server at a time
+  if (d.backends.length > 1) {
+    const pick = el('select', { class: 'adm-input', 'aria-label': LA('Server') }, ...d.backends.map((id) => el('option', { value: id, text: bkOf(id)?.name || id || LA('Main server') })));
+    pick.value = d.backend;
+    pick.addEventListener('change', () => { perf.backend = pick.value; showPerfAdmin({ refresh: true }).catch((e) => showError(e.message)); });
+    controls.append(pick);
+  }
+  const intro = el('p', { class: 'adm-intro', text: LA('How the Minecraft server itself is running, as the mod measures it every 15 seconds: ticks per second (20 is full speed), how long each tick takes (under 50 ms keeps up), memory, and what’s loaded. Kept for 90 days.') });
+  if (!d.rows.length) {
+    root.replaceChildren(controls, el('section', { class: 'card' }, el('div', { class: 'empty' },
+      d.since ? LA('No figures in this range: the server wasn’t running.') : LA('No figures yet. The mod sends them from version 2.19.0; once the server runs it, they start within a minute.'),
+      d.since ? null : el('div', {}, el('a', { href: '#/admin/mod', text: LA('Update the mod') })))), intro);
+    return;
+  }
+  const col = (k) => d.cols.indexOf(k);
+  const vals = (k) => d.rows.map((r) => r[col(k)]).filter((v) => v != null);
+  const avg = (k) => { const v = vals(k); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const gb = (mb) => (mb == null ? '–' : mb >= 1024 ? LA('{n} GB', { n: (mb / 1024).toFixed(1) }) : LA('{n} MB', { n: num(Math.round(mb)) }));
+  const fixed = (v, n = 1) => (v == null ? '–' : num(Number(v.toFixed(n))));
+  const tile = (label, value, sub, cls = '') => el('div', { class: `tile ${cls}` }, el('div', { class: 'tile-label', text: label }), el('div', { class: 'tile-value', text: value }), el('div', { class: 'tile-sub', text: sub }));
+  const tpsAvg = avg('tps'), lowest = Math.min(...vals('tps_min'));
+  const latest = d.rows.at(-1);
+  const tiles = el('div', { class: 'tiles' },
+    tile(LA('Ticks per second'), fixed(tpsAvg), LA('lowest {n}', { n: fixed(lowest) }), tpsAvg != null && tpsAvg < 18 ? 'pf-warn' : ''),
+    tile(LA('Milliseconds per tick'), fixed(avg('mspt')), LA('worst {n} ms', { n: fixed(Math.max(...vals('mspt_max'))) })),
+    tile(LA('Memory'), gb(latest[col('ram')]), latest[col('ram_max')] ? LA('of {n} · peak {peak}', { n: gb(latest[col('ram_max')]), peak: gb(Math.max(...vals('ram'))) }) : ''),
+    tile(LA('Entities'), num(Math.round(latest[col('entities')] ?? 0)), LA('{n} chunks loaded', { n: num(Math.round(latest[col('chunks')] ?? 0)) })));
+
+  const onlineAt = new Map(d.rows.map((r) => [r[0], r[col('online')]]));
+  const when = (t) => {
+    const n = onlineAt.get(t);
+    const at = fmt(t, d.step >= 3600 ? { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric' } : { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    return n == null ? at : `${at} · ${LA('{n} online', { n: fixed(n, n < 10 ? 1 : 0) })}`;
+  };
+  const card = (title, sub, keys) => {
+    const chart = el('div', { class: 'chart pf-chart', id: `pf-${keys[0][0]}` });
+    const legend = keys.length > 1 ? el('div', { class: 'legend' }, ...keys.map(([, name, cls]) => el('span', {}, el('span', { class: `key pf-key-${cls}` }), name))) : null;
+    return { node: el('section', { class: 'card' }, el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: title }), el('span', { class: 'card-sub', text: sub }))), legend, chart), chart, keys };
+  };
+  const charts = [
+    card(LA('Ticks per second'), LA('20 is full speed'), [['tps', LA('average'), '1'], ['tps_min', LA('lowest'), 'muted']]),
+    card(LA('Milliseconds per tick'), LA('under 50 keeps up'), [['mspt', LA('average'), '1'], ['mspt_max', LA('slowest'), 'muted']]),
+    card(LA('Memory'), LA('in use'), [['ram', LA('in use'), '1'], ['ram_max', LA('the most it may use'), 'muted']]),
+    card(LA('Entities and chunks'), LA('loaded'), [['entities', LA('Entities'), '1'], ['chunks', LA('Chunks'), '2']]),
+  ];
+
+  // lag spikes, newest first: what was going on while the server fell behind
+  const s = d.spikes;
+  const spikes = el('section', { class: 'card' },
+    el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: LA('Lag spikes') }),
+      el('span', { class: 'card-sub', text: LA('minutes below {n} ticks per second', { n: d.spike_tps }) }))),
+    s.length ? el('div', { class: 'an-scroll' }, el('table', { class: 'an-table' },
+      el('thead', {}, el('tr', {}, ...[LA('When'), LA('How long'), LA('Lowest TPS'), LA('Slowest tick'), LA('Players'), LA('Entities'), LA('Chunks')].map((h, i) => el('th', { class: i ? 'num' : '', text: h })))),
+      el('tbody', {}, ...s.map((x) => el('tr', {},
+        el('td', { text: fmt(x.start, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }),
+        el('td', { class: 'num', text: dur(x.end - x.start + 60) }),
+        el('td', { class: `num${x.tps < 10 ? ' pf-bad' : ''}`, text: fixed(x.tps) }),
+        el('td', { class: 'num', text: x.mspt == null ? '–' : LA('{n} ms', { n: num(Math.round(x.mspt)) }) }),
+        el('td', { class: 'num', text: x.online == null ? '–' : num(x.online) }),
+        el('td', { class: 'num', text: x.entities == null ? '–' : num(x.entities) }),
+        el('td', { class: 'num', text: x.chunks == null ? '–' : num(x.chunks) })))))) :
+      el('div', { class: 'muted adm-empty', text: LA('None in this range: it kept up the whole time.') }));
+
+  root.replaceChildren(controls, tiles, el('div', { class: 'grid2' }, charts[0].node, charts[1].node), el('div', { class: 'grid2' }, charts[2].node, charts[3].node), spikes, intro);
+  for (const c of charts) {
+    const scaleMb = c.keys[0][0] === 'ram' ? 1 / 1024 : 1;
+    renderLineChart(c.chart, {
+      key: `perf:${d.from}:${d.backend}:${c.keys[0][0]}`, from: d.from, to: d.to, step: d.step,
+      series: c.keys.map(([k, name, cls]) => ({
+        name, cls, color: cls === 'muted' ? 'var(--muted)' : `var(--series-${cls})`, area: cls === '1',
+        pts: d.rows.filter((r) => r[col(k)] != null).map((r) => ({ t: r[0], v: r[col(k)] * scaleMb })),
+      })).filter((x) => x.pts.length),
+      yScale: c.keys[0][0] === 'tps' ? () => ({ ymax: 20, ystep: 5, ytop: 21 }) : undefined,
+      fmtValue: (v) => (c.keys[0][0] === 'ram' ? gb(v * 1024) : c.keys[0][0] === 'mspt' ? LA('{n} ms', { n: fixed(v) }) : c.keys[0][0] === 'tps' ? fixed(v) : num(Math.round(v))),
+      fmtTick: c.keys[0][0] === 'ram' ? (v) => `${v} GB` : undefined,
+      fmtTime: when,
+    });
+  }
+}
+
 /* ---------- admin search: every setting on the admin page, found by name (⌘F / Ctrl+F on the admin page) ---------- */
 
 // The box at the top of the admin rail. What it searches is put together each time it opens, from four places:
@@ -11568,6 +12177,8 @@ const AFIND_ITEMS = [
   ['server', LA('Seasons'), LA('Start a new season'), 'new season reset wipe fresh start', { find: (box) => box.querySelector('[data-fk="sea:new"]') }],
   ['server', LA('Seasons'), LA('Before the data'), 'data starts leaderboard range history before linked'],
   ['extensions', LA('Extensions'), null, 'extension extensions add-on addon addons plugins features'],
+  ['performance', LA('Performance'), null, 'tps mspt lag spikes ram memory entities chunks cpu performance slow ticks'],
+  ['performance', LA('Lag spikes'), null, 'lag spike tps drop slow freeze'],
   ['discord', LA('Discord'), null, 'bot add to discord link discord guild invite bot'],
   ['discord', LA('Shared with Discord'), null, 'privacy what discord sees share'],
   ['discord', LA('Setup'), null, 'preset channels posts'],
@@ -12049,6 +12660,7 @@ async function route() {
     else if (location.hash === '#/admin/roles') await showRoles();
     else if (location.hash === '#/admin/discord') await showDiscordAdmin();
     else if (location.hash === '#/admin/network') await showNetworkAdmin();
+    else if (location.hash === '#/admin/performance') await showPerfAdmin();
     else if (onLive()) await showLive();
     else if (extensionPageAt()) await showExtensionPage(extensionPageAt());
     else await showHome();
@@ -12443,6 +13055,7 @@ async function refresh() {
     else if (location.hash === '#/chat') await showChat({ refresh: true });
     else if (location.hash === '#/combat') await showCombat({ refresh: true });
     else if (location.hash === '#/admin/analytics') await showAnalytics({ refresh: true });
+    else if (location.hash === '#/admin/performance') await showPerfAdmin({ refresh: true });
     else if (location.hash.startsWith('#/admin')) { /* the admin page reloads only on a change */ }
     else if (onLive()) { /* Liveview keeps itself up to date over its own connection */ }
     else if (extensionPageAt()) await showExtensionPage(extensionPageAt(), { refresh: true });

@@ -105,13 +105,18 @@ export async function poll(env, nowSeconds, onPing = null) {
     ).bind(hourTs, up ? 1 : 0, online, online, afkNow, online - afkNow),
   ];
 
+  // the address each player joined with (mod 2.19.0, src/joins.js), kept with their session
+  const hostOf = new Map(mod && !mod.stopping ? mod.players.filter((p) => p.host).map((p) => [p.uuid, p.host]) : []);
   for (const [uuid, name] of seen) {
     const id = openByUuid.get(uuid);
+    const host = hostOf.get(uuid) ?? null;
     if (id !== undefined) {
-      stmts.push(db.prepare('UPDATE sessions SET end_ts = ? WHERE id = ?').bind(ts, id));
+      stmts.push(host
+        ? db.prepare('UPDATE sessions SET end_ts = ?, host = COALESCE(host, ?) WHERE id = ?').bind(ts, host, id)
+        : db.prepare('UPDATE sessions SET end_ts = ? WHERE id = ?').bind(ts, id));
     } else {
       stmts.push(
-        db.prepare('INSERT INTO sessions (uuid, start_ts, end_ts) VALUES (?, ?, ?)').bind(uuid, ts, ts),
+        db.prepare('INSERT INTO sessions (uuid, start_ts, end_ts, host) VALUES (?, ?, ?, ?)').bind(uuid, ts, ts, host),
         db.prepare(
           `INSERT INTO players (uuid, name, first_seen) VALUES (?, ?, ?)
            ON CONFLICT(uuid) DO UPDATE SET name = excluded.name`

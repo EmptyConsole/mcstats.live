@@ -27,6 +27,10 @@ import { teamRows } from './teams.js';
 import { analytics, recordHit } from './analytics.js';
 import { connectLiveview, handleLiveview, serverAccess } from './liveview.js';
 import { handleRoles, loadPerms } from './roles.js';
+import { mobKillHours, playerBlocks } from './gamestats.js';
+import { insights } from './insights.js';
+import { readJoins } from './joins.js';
+import { readPerf } from './perf.js';
 
 const DAY = 86400;
 
@@ -148,6 +152,8 @@ export async function handleApi(request, env, url, ctx) {
     return json({ error: 'method not allowed' }, 405);
   }
   if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
+  // How the server itself runs (mod 2.19.0, src/perf.js): Admin → Performance, this server's admins only.
+  if (url.pathname === '/api/admin/perf') return isAdmin(env, who) ? readPerf(env, url) : json({ error: 'forbidden' }, 403);
   if (url.pathname === '/api/chat/me') return webChatMe(env, who);
   // Your own whispers (src/whisper.js).
   if (url.pathname === '/api/chat/whispers') {
@@ -377,6 +383,15 @@ export async function handleApi(request, env, url, ctx) {
     if (route) return hasExtension(env, id) ? route(env, url, { season, opts: extensionOptions(env)[id] || {} }) : json({ error: 'not found' }, 404);
   }
   if (path === '/api/combat') return combatData(env, url, season);
+  // New and returning players, this week against last, retention and regulars (src/insights.js).
+  if (path === '/api/insights') return insights(env, url, season);
+  // Everyone's mob kills in each hour, from the game's own counts (mod 2.19.0, src/gamestats.js).
+  if (path === '/api/mobkills') {
+    const [from, to] = clampRange(season, ...range(url, 30, 400));
+    return json({ from, to, cols: ['hour_ts', 'mob_kills'], ...(await mobKillHours(db, Math.floor(from / 3600) * 3600, to)) });
+  }
+  // The addresses players joined with (mod 2.19.0, src/joins.js): admins only, since a server may have ones it doesn't advertise.
+  if (path === '/api/joins') return isAdmin(env, who) ? readJoins(env, url, season) : json({ error: 'forbidden' }, 403);
   if (path === '/api/combat/log') return combatLog(env, url, season);
 
   const m = path.match(/^\/api\/player\/([^/]+)$/);
@@ -411,7 +426,10 @@ export async function handleApi(request, env, url, ctx) {
          WHERE s.uuid IN (${group.uuids.map((_, i) => `?${i + 4}`).join(', ')}) AND s.end_ts > ?1 - ?3 AND s.start_ts < ?2 GROUP BY s.backend ORDER BY secs DESC`
       ).bind(slo, shi, POLL_SECONDS, ...group.uuids).all()).results.filter((r) => r.secs > 0);
     }
-    return json({ player, poll_seconds: POLL_SECONDS, sessions, afk, gear, backends });
+    // blocks mined and placed, from the game's own counts (mod 2.19.0, src/gamestats.js): all time, and since
+    // ?today= (when the viewer's day began); null until the mod has sent theirs
+    const blocks = await playerBlocks(db, group.uuids, url.searchParams.get('today')).catch(() => null);
+    return json({ player, poll_seconds: POLL_SECONDS, sessions, afk, gear, backends, blocks });
   }
 
   return json({ error: 'not found' }, 404);

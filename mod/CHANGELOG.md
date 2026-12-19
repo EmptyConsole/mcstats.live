@@ -23,6 +23,24 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.19.0 (2026-12-19)
+
+### Added
+
+- **Blocks mined and placed, and mobs killed.** Every few minutes the mod sends each player's totals from the game's
+  own statistics, so each player's page shows blocks mined and blocks placed, today and in all, and the Combat page
+  charts mob kills day by day. The first numbers only set where each player starts from: mcstats counts what's done
+  from now on, day by day, and shows the game's all-time totals beside them.
+- **Server performance.** Every 15 seconds the mod measures how the server itself is running: ticks per second, how
+  long each tick takes, memory in use, and the entities and chunks loaded. A server's admins see it under
+  Admin → Performance, with every lag spike and what was going on at the time (players on, entities, chunks).
+- **Join addresses.** The mod notes which address each player typed to connect (`play.example.net`,
+  `mc.example.net`), so admins can see which address brings players in: handy if you advertise with an address of
+  its own. On Fabric and Forge this needs a restart to start (a server that updates itself picks the new version up
+  while running, but this part waits for the restart); on Paper it works straight away.
+- **What a kill was made with.** A player's kill now says which item they held (a mace, a bow, bare hands), not only
+  a weapon's custom name, so the Combat page can list the top PvP weapons.
+
 ## 2.18.0 (2026-12-17)
 
 ### Added

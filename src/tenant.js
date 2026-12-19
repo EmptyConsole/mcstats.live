@@ -12,10 +12,13 @@ import { DurableObject } from 'cloudflare:workers';
 import { localDb } from './sql.js';
 import { DATA_TABLES, migrate } from './tenant/schema.js';
 const NETWORK_TABLES = ['backends', 'backend_online', 'stints', 'snapshot_backends'];
+// the game's own counts and the server's performance (mod 2.19.0: src/gamestats.js, src/perf.js)
+const STATS_TABLES = ['player_stats', 'stat_hours', 'perf'];
 import { SETTING_RE, tenantEnv } from './tenantenv.js';
 import { handleApi } from './api.js';
 import { poll, softwareFrom } from './poll.js';
 import { fillGaps } from './gapfill.js';
+import { prunePerf } from './perf.js';
 import { forgetPerms, loadPerms, ROLES, setRoleStmt } from './roles.js';
 import { clearCache } from './cache.js';
 import { cleanEmail, EMAIL_RE, emailTag, newJoinToken, sameString, sha256Hex } from './session.js';
@@ -135,7 +138,10 @@ export class Tenant extends DurableObject {
         const env = this.serverEnv();
         await poll(env, now, (d) => this.noteSoftware(d));
         // once an hour, fill in minutes an outage kept from being recorded (src/gapfill.js)
-        if (Math.floor(now / 60) % 60 === 7) await fillGaps(env, now);
+        if (Math.floor(now / 60) % 60 === 7) {
+          await fillGaps(env, now);
+          await prunePerf(env.DB, now); // and drop performance figures past their time (src/perf.js)
+        }
       }
     } finally {
       await this.arm();
@@ -726,8 +732,9 @@ export class Tenant extends DurableObject {
 
   // rows: [[...values]] in the order of `columns`; replaces rows with the same key, so a chunk can be sent twice.
   async importRows(table, columns, rows) {
-    // (and a network's own tables, src/backends.js: a test server's made-up history comes in this way too)
-    if (!DATA_TABLES.includes(table) && !NETWORK_TABLES.includes(table)) return { error: `unknown table ${table}` };
+    // (and a network's own tables, src/backends.js, and the stats and performance tables: a test server's made-up
+    // history comes in this way too)
+    if (![DATA_TABLES, NETWORK_TABLES, STATS_TABLES].some((l) => l.includes(table))) return { error: `unknown table ${table}` };
     const known = new Set(this.ctx.storage.sql.exec(`PRAGMA table_info(${table})`).toArray().map((c) => c.name));
     if (!Array.isArray(columns) || !columns.length || !columns.every((c) => typeof c === 'string' && known.has(c))) return { error: 'unknown columns' };
     if (!Array.isArray(rows) || rows.length > 5000 || rows.some((r) => !Array.isArray(r) || r.length !== columns.length)) return { error: 'bad rows' };

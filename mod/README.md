@@ -40,6 +40,13 @@ sprint, switching hotbar slot, moving items in an inventory, chatting or running
 pistons, minecarts), a held-down key and clicking in place don't count. On Minecraft 1.21.1 and older the server
 isn't told which keys are down, so it goes by the camera, hotbar, inventory, sneaking, chat and commands. Nobody is
 kicked or told anything in game. `afk_detection=false` turns it off.
+**Game stats, performance and join addresses** (2.19.0 or newer), with that list too: `stats`, each player's totals
+from the game's own statistics (`mined`, every block's "Mined" added up; `placed`, every block item's "Used"; and
+`mob_kills`), every 5 minutes for the players whose numbers changed and once more for a player who just left; `perf`,
+how the server is running, measured every 15 seconds (`tps`, counted by the mod; `mspt`, the game's average tick
+time; `ram` and `ram_max` in MB; `entities`; `chunks`); and each player's `host`, the address they typed to connect
+(Paper keeps it; on Fabric and Forge a mixin reads it from the handshake). A player kill's death details also gain
+`item`, the id of what the killer held (`mace`, `air` for a bare hand).
 **Weapon tooltips** (1.5.0 or newer): the item named in a death message (the weapon) is sent with the tooltip the game
 shows for it (name, enchantments, attributes, lore), so the dashboard can show it on hover.
 
@@ -535,7 +542,7 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-fabric-2.18.0+mc<mc>.jar (Fabric)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-fabric-2.19.0+mc<mc>.jar (Fabric)
                                  #   paper/<mc>/build/libs/mcstats-paper-2.17.0+mc<mc>.jar (Paper)
                                  #   forge/<mc>/build/libs/mcstats-forge-2.17.0+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version

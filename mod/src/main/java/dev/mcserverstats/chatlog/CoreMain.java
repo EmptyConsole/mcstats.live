@@ -96,6 +96,11 @@ public final class CoreMain implements Core {
 	}
 
 	@Override
+	public void handshake(java.net.SocketAddress from, String host) {
+		JoinHosts.note(from, host);
+	}
+
+	@Override
 	public void joined(ServerPlayer player) {
 		mod.joined(player);
 	}

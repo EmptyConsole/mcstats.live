@@ -21,7 +21,7 @@ describe('layouts', () => {
   it('fills in what’s missing, drops what it doesn’t know, and keeps nothing for the default', () => {
     const l = cleanLayout({ home: [{ id: 'busiest', w: 'full', hide: true, title: '  Peak\u0007 hours ' }, { id: 'nope' }, { id: 'busiest' }], tiles: { home: [{ id: 'seen' }] } });
     expect(l.home[0]).toEqual({ id: 'busiest', w: 'full', hide: true, title: 'Peak hours' });
-    expect(l.home.map((s) => s.id)).toEqual(['busiest', 'about', 'now', 'timeline', 'daily', 'leaderboard', 'commands']);
+    expect(l.home.map((s) => s.id)).toEqual(['busiest', 'about', 'now', 'timeline', 'daily', 'weekly', 'leaderboard', 'growth', 'calendar', 'retention', 'regulars', 'joins', 'commands']);
     expect(l.tiles.home.map((t) => t.id)).toEqual(['seen', 'online', 'peak', 'played']);
     expect(l.player).toEqual(defaultLayout().player);
     // a board's bar color: one of the palette, or nothing
@@ -46,7 +46,7 @@ describe('layouts', () => {
     expect(cleanLayout('not json')).toBeNull();
     expect(layoutSetting(cleanLayout({}))).toBe('');
     // a row of tiles is never left empty
-    expect(cleanLayout({ tiles: { player: ['total', 'sessions', 'longest', 'chat'].map((id) => ({ id, hide: true })) } }).tiles.player[0].hide).toBeUndefined();
+    expect(cleanLayout({ tiles: { player: ['total', 'sessions', 'longest', 'chat', 'mined', 'placed'].map((id) => ({ id, hide: true })) } }).tiles.player[0].hide).toBeUndefined();
   });
 
   it('an admin saves one, and the page gets it', async () => {
@@ -56,7 +56,7 @@ describe('layouts', () => {
     const res = await settings(a, owner, { layout });
     expect(res.status).toBe(200);
     // (with the WysternCraft Combat extension's sections after, since the layout didn't place them)
-    expect((await res.json()).layout.combat).toEqual([...layout.combat, ...['pvpnow', 'bounties', 'streaks', 'bountyfeed', 'hunters'].map((id) => expect.objectContaining({ id }))]);
+    expect((await res.json()).layout.combat).toEqual([...layout.combat, ...['pvpnow', 'bounties', 'streaks', 'bountyfeed', 'hunters', 'trend', 'weapons'].map((id) => expect.objectContaining({ id }))]);
     const html = await (await call(`/${a.slug}`, { cookie: owner })).text();
     expect(html).toContain('"combat":[{"id":"leaderboard","w":"half"}');
     expect((await settings(a, owner, { layout: [1, 2] })).status).toBe(400);

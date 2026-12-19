@@ -24,7 +24,8 @@ describe('server schema', () => {
         expect(mine, `table ${t}`).toContain(t);
         const cols = shape(sql.exec(`PRAGMA table_info(${t})`).toArray());
         // user_perms gains a role and a chat_admin column here, and the checks, hours and the mod's list their AFK
-        // columns (src/afk.js), and what's recorded which of a network's servers it came from (src/backends.js);
+        // columns (src/afk.js), what's recorded which of a network's servers it came from (src/backends.js), and
+        // (mod 2.19.0) a session the address its player joined with and a death the item it was done with;
         // everything else is identical
         const added = {
           user_perms: [['role', 'TEXT', true, "'member'", 0], ['chat_admin', 'INTEGER', true, '0', 0]],
@@ -32,7 +33,8 @@ describe('server schema', () => {
           hourly: [['afk_sum', 'INTEGER', true, '0', 0], ['active_peak', 'INTEGER', false, null, 0]],
           server_online: [['afk_after', 'INTEGER', false, null, 0]],
           chat: [['backend', 'TEXT', true, "''", 0]],
-          deaths: [['backend', 'TEXT', true, "''", 0]],
+          deaths: [['backend', 'TEXT', true, "''", 0], ['weapon_item', 'TEXT', false, null, 0]],
+          sessions: [['host', 'TEXT', false, null, 0]],
           gear: [['backend', 'TEXT', true, "''", 0]],
           advancements: [['backend', 'TEXT', true, "''", 0]],
         };

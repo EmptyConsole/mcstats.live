@@ -556,6 +556,44 @@ export const MIGRATIONS = [
     v: 17,
     up(sql) { unmarkChat(sql); },
   },
+  {
+    // Mod 2.19.0: the game's own counts of blocks mined and placed and mobs killed (src/gamestats.js), kept as each
+    // player's latest totals and as what was added in each hour; the server's performance at each minute
+    // (src/perf.js); the address each session's player joined with (src/joins.js); and the item a player killed with.
+    v: 18,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS player_stats (
+        uuid       TEXT PRIMARY KEY,
+        mined      INTEGER NOT NULL,
+        placed     INTEGER NOT NULL,
+        mob_kills  INTEGER NOT NULL,
+        ts         INTEGER NOT NULL
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS stat_hours (
+        hour_ts    INTEGER NOT NULL,
+        uuid       TEXT NOT NULL,
+        mined      INTEGER NOT NULL DEFAULT 0,
+        placed     INTEGER NOT NULL DEFAULT 0,
+        mob_kills  INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (hour_ts, uuid)
+      )`);
+      sql.exec('CREATE INDEX IF NOT EXISTS stat_hours_uuid ON stat_hours (uuid, hour_ts)');
+      sql.exec(`CREATE TABLE IF NOT EXISTS perf (
+        backend   TEXT NOT NULL DEFAULT '',
+        ts        INTEGER NOT NULL,
+        tps       REAL,
+        mspt      REAL,
+        ram       INTEGER,
+        ram_max   INTEGER,
+        entities  INTEGER,
+        chunks    INTEGER,
+        PRIMARY KEY (backend, ts)
+      )`);
+      if (!hasColumn(sql, 'sessions', 'host')) sql.exec('ALTER TABLE sessions ADD COLUMN host TEXT');
+      // what a player killed another with: the item they held (its id), alongside the named item the message gives
+      if (!hasColumn(sql, 'deaths', 'weapon_item')) sql.exec('ALTER TABLE deaths ADD COLUMN weapon_item TEXT');
+    },
+  },
 ];
 
 // Puts InteractiveChat's markers in stored chat back to what was typed (unmark, src/util.js).

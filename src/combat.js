@@ -17,6 +17,7 @@ const NAME_RE = /^[A-Za-z0-9_.]{1,20}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY_RE = /^death\.[A-Za-z0-9_.]{1,80}$/;
 const MOB_RE = /^[a-z0-9_.:-]{1,64}$/;
+const ITEM_RE = /^(minecraft:)?[a-z0-9_.\/-]{1,64}$/;
 
 // The game's damage types (death.attack.<type>…), grouped into the causes the dashboard shows.
 const BY_TYPE = {
@@ -79,11 +80,12 @@ const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 // Who and how, for one death message.
 //   m: { name (the victim), text, rich?: [{ t, c?, p? }] (parsed), death?: the mod's { cause, killer?, killer_uuid?, mob?, weapon? } }
 //   names: every known player name, to find a killer in messages logged without styling (optional)
-// -> { killer, killer_uuid, mob, cause, weapon } (null where unknown; cause is always set)
+// -> { killer, killer_uuid, mob, cause, weapon, item } (null where unknown; cause is always set). item: what the killer
+// held (mod 2.19.0), an item id like "netherite_sword", or "air" for an empty hand
 export function describeDeath(m, names = null) {
   const d = m.death && typeof m.death === 'object' ? m.death : null;
   const text = String(m.text || '');
-  let killer = null, killerUuid = null, mob = null, weapon = null;
+  let killer = null, killerUuid = null, mob = null, weapon = null, item = null;
   let cause = d && typeof d.cause === 'string' && KEY_RE.test(d.cause) ? causeFromKey(d.cause) : causeFromText(text);
 
   if (d) {
@@ -91,6 +93,7 @@ export function describeDeath(m, names = null) {
     if (killer && typeof d.killer_uuid === 'string' && UUID_RE.test(d.killer_uuid)) killerUuid = d.killer_uuid.toLowerCase();
     if (!killer && typeof d.mob === 'string' && MOB_RE.test(d.mob)) mob = d.mob;
     if (typeof d.weapon === 'string') weapon = d.weapon.replace(/[\u0000-\u001f\u007f]|§./g, '').trim().slice(0, 60) || null;
+    if (killer && typeof d.item === 'string' && ITEM_RE.test(d.item)) item = d.item.replace(/^minecraft:/, '');
   } else {
     // every player a styled message names is marked; the first one who isn't the victim did it
     const named = Array.isArray(m.rich) ? m.rich.find((p) => p && typeof p.p === 'string' && NAME_RE.test(p.p) && !same(p.p, m.name)) : null;
@@ -106,20 +109,20 @@ export function describeDeath(m, names = null) {
       if (by && !same(by, m.name)) mob = by.toLowerCase().replace(/[^a-z]+/g, '_');
     }
   }
-  if (killer && same(killer, m.name)) { killer = null; killerUuid = null; } // their own arrow, their own TNT
-  return { killer, killer_uuid: killerUuid, mob, cause, weapon };
+  if (killer && same(killer, m.name)) { killer = null; killerUuid = null; item = null; } // their own arrow, their own TNT
+  return { killer, killer_uuid: killerUuid, mob, cause, weapon, item };
 }
 
 // The statement that records a just-logged death message (by its event id) in `deaths`.
 export function deathInsert(db, eventId, m) {
   const d = describeDeath(m);
   return db.prepare(
-    `INSERT OR IGNORE INTO deaths (id, ts_ms, victim, victim_uuid, killer, killer_uuid, mob, cause, weapon, backend)
+    `INSERT OR IGNORE INTO deaths (id, ts_ms, victim, victim_uuid, killer, killer_uuid, mob, cause, weapon, backend, weapon_item)
      SELECT id, ts_ms, name, uuid, ?2,
             COALESCE(?3, (SELECT uuid FROM players WHERE name = ?2 COLLATE NOCASE ORDER BY first_seen DESC LIMIT 1)),
-            ?4, ?5, ?6, backend
+            ?4, ?5, ?6, backend, ?7
      FROM chat WHERE event_id = ?1 AND kind = 'death' AND name IS NOT NULL`
-  ).bind(eventId, d.killer, d.killer_uuid, d.mob, d.cause, d.weapon);
+  ).bind(eventId, d.killer, d.killer_uuid, d.mob, d.cause, d.weapon, d.item);
 }
 
 // Deaths copied in from the chat log before this table existed still need their killer and cause.
@@ -150,7 +153,7 @@ async function describePending(db) {
 }
 
 // GET /api/combat[?after=ID] — every death in the season, oldest first, as compact rows
-// [id, ts (unix seconds), victim, killer or null, cause, mob or null], plus the uuid of each player
+// [id, ts (unix seconds), victim, killer or null, cause, mob or null, backend, weapon or null, item or null], plus the uuid of each player
 // named (by lowercased name) when it's known. after=ID gives only deaths logged since that id.
 export async function combatData(env, url, season) {
   const db = env.DB;
@@ -162,18 +165,19 @@ export async function combatData(env, url, season) {
   // on a network: one backend's deaths (?backend=), and each backend's own bounds where a season is for one (src/seasons.js)
   const { lo, hi } = readSpan(season);
   const rows = await db.prepare(
-    `SELECT id, ts_ms, ${canonName('victim')}, ${canonUuid('victim', 'victim_uuid')}, ${KILLER('')}, ${KILLER_UUID('')}, cause, mob, backend FROM deaths
+    `SELECT id, ts_ms, ${canonName('victim')}, ${canonUuid('victim', 'victim_uuid')}, ${KILLER('')}, ${KILLER_UUID('')}, cause, mob, backend, weapon, weapon_item FROM deaths
      WHERE ${T} >= ? AND ${T} < ? AND id > ? AND ${COUNTED} AND ${notHidden('victim')}${backendWhere(url, season)} ORDER BY ${T}, id LIMIT 50000`
   ).bind(lo * 1000, hi * 1000, after).raw();
   const uuids = {};
   let maxId = after;
-  const out = rows.map(([id, ts, victim, victimUuid, killer, killerUuid, cause, mob, backend]) => {
+  const out = rows.map(([id, ts, victim, victimUuid, killer, killerUuid, cause, mob, backend, weapon, item]) => {
     if (victimUuid) uuids[victim.toLowerCase()] = victimUuid;
     if (killer && killerUuid) uuids[killer.toLowerCase()] = killerUuid;
     if (id > maxId) maxId = id;
-    return [id, Math.floor(ts / 1000), victim, killer, cause || 'other', mob, backend];
+    // (the weapon, by name and by what was held, only for a kill by a player: the Combat page's Top PvP weapons)
+    return [id, Math.floor(ts / 1000), victim, killer, cause || 'other', mob, backend, killer ? weapon : null, killer ? item : null];
   });
-  return json({ cols: ['id', 'ts', 'victim', 'killer', 'cause', 'mob', 'backend'], rows: out, uuids, max_id: maxId });
+  return json({ cols: ['id', 'ts', 'victim', 'killer', 'cause', 'mob', 'backend', 'weapon', 'item'], rows: out, uuids, max_id: maxId });
 }
 
 // GET /api/combat/log — death messages, newest first, `limit` at a time, as the chat log gives them

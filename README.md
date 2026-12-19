@@ -33,12 +33,19 @@ It's free, with nothing to host yourself.
   right now and count only the time people were really playing. AFK farms don't top the leaderboard unless you want
   them to.
 - **Charts you can explore**: step back day by day, pick dates, pinch or scroll to zoom, and hover for who was on.
+- **How the server is growing**: this week against last week, new and returning players each day, how many
+  newcomers come back, how long each month's newcomers keep playing, a calendar of the past year, and the regulars
+  who stopped coming.
+- **Join addresses** (for admins): which address players typed to connect, so you can tell which ad or server list
+  brings people in.
+- **Server performance** (for admins): ticks per second, tick time, memory, entities and chunks, and every lag spike
+  with what was going on at the time.
 
 ### Player pages
 
 Every player gets a page of their own:
 
-- Playtime, sessions, when they usually play and how many messages they've sent.
+- Playtime, sessions, when they usually play, how many messages they've sent, and blocks mined and placed.
 - **Their character in 3D**, in their own skin, wearing the armor they last wore (trims, dyes and enchantment shimmer
   included) and holding their best weapon. Hover over an item to see its in-game tooltip.
 - **Custom items from your resource pack** look as they do in game.

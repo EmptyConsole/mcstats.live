@@ -176,6 +176,17 @@
         <div id="heatmap" class="chart chart-bars"></div>
       </section>
 
+      <!-- the last 7 days next to the 7 before (app.js renderWeekly, src/insights.js) -->
+      <section class="card" data-sec="weekly">
+        <div class="card-head">
+          <div class="card-title">
+            <h2>This week vs last week</h2>
+            <span class="card-sub">the last 7 days next to the 7 before</span>
+          </div>
+        </div>
+        <div class="wk-grid" id="wk-grid"></div>
+      </section>
+
         <section class="card" data-sec="leaderboard">
           <div class="card-head">
             <div class="card-title card-title-stacked">
@@ -216,6 +227,74 @@
             <div class="busy-hours-head"><h3>By hour of day</h3><span id="busy-hours-sub" class="card-sub"></span></div>
             <div id="busy-hours"></div>
           </div>
+        </section>
+
+        <!-- who played each day, and how many of them were new (app.js renderGrowth); beside it, how many new players came back -->
+        <section class="card" data-sec="growth">
+          <div class="card-head">
+            <div class="card-title">
+              <h2>New and returning players</h2>
+              <span id="gr-label" class="card-sub"></span>
+            </div>
+            <div class="seg" id="gr-range" role="group" aria-label="Time range">
+              <button type="button" data-v="30">30d</button><button type="button" data-v="90">90d</button><button type="button" data-v="365">1y</button>
+            </div>
+          </div>
+          <div class="gr-body">
+            <div class="gr-main">
+              <div class="legend"><span><span class="key key-sq gr-key-new"></span>New</span><span><span class="key key-sq gr-key-back"></span>Returning</span></div>
+              <div id="gr-chart" class="chart chart-bars"></div>
+            </div>
+            <div class="gr-side" id="gr-side"></div>
+          </div>
+        </section>
+
+        <!-- a year of days, each square as busy as that day was (app.js renderCalendar) -->
+        <section class="card" data-sec="calendar">
+          <div class="card-head">
+            <div class="card-title">
+              <h2>Calendar</h2>
+              <span id="cal-sub" class="card-sub"></span>
+            </div>
+          </div>
+          <div class="cal-wrap" id="calendar"></div>
+        </section>
+
+        <!-- how long the players who joined each month keep coming back (app.js renderRetention) -->
+        <section class="card" data-sec="retention">
+          <div class="card-head">
+            <div class="card-title card-title-stacked">
+              <h2>Retention</h2>
+              <span class="card-sub">share of each month’s new players still playing, week by week</span>
+            </div>
+          </div>
+          <div id="ret-legend" class="legend ret-legend"></div>
+          <div id="retention" class="chart"></div>
+        </section>
+
+        <!-- regulars who haven't been on lately (app.js renderRegulars) -->
+        <section class="card" data-sec="regulars">
+          <div class="card-head">
+            <div class="card-title card-title-stacked">
+              <h2>Regulars who stopped</h2>
+              <span id="reg-sub" class="card-sub"></span>
+            </div>
+          </div>
+          <div class="reg-scroll lb-scroll"><div id="regulars"></div><div class="lb-fade" aria-hidden="true"></div></div>
+        </section>
+
+        <!-- the addresses players joined with, for the server's admins only (app.js renderJoins, src/joins.js) -->
+        <section class="card" data-sec="joins" id="joins-card" hidden>
+          <div class="card-head">
+            <div class="card-title">
+              <h2>Join addresses</h2>
+              <span class="adm-only-tag">Only admins see this</span>
+            </div>
+            <div class="seg" id="jn-range" role="group" aria-label="Time range">
+              <button type="button" data-v="7">7d</button><button type="button" data-v="30">30d</button><button type="button" data-v="90">90d</button>
+            </div>
+          </div>
+          <div id="joins"></div>
         </section>
 
         <!-- what players can type in game (the mod's /mcstats and /liveview; app.js MC_COMMANDS) -->
@@ -262,6 +341,23 @@
                 </select>
               </div>
               <div class="tile-value" id="p-chat">–</div><div class="tile-sub" id="p-chat-sub"></div>
+            </div>
+            <!-- the game's own counts (mod 2.19.0; app.js renderPlayerBlockTiles) -->
+            <div class="tile" data-tile="mined">
+              <div class="tile-label">Blocks mined
+                <select id="p-mined-mode" class="tile-select" aria-label="Count">
+                  <option value="total">total</option><option value="today">today</option>
+                </select>
+              </div>
+              <div class="tile-value" id="p-mined">–</div><div class="tile-sub" id="p-mined-sub"></div>
+            </div>
+            <div class="tile" data-tile="placed">
+              <div class="tile-label">Blocks placed
+                <select id="p-placed-mode" class="tile-select" aria-label="Count">
+                  <option value="total">total</option><option value="today">today</option>
+                </select>
+              </div>
+              <div class="tile-value" id="p-placed">–</div><div class="tile-sub" id="p-placed-sub"></div>
             </div>
           </div>
           <!-- on a network: their time on each of its servers this season (app.js renderPlayerBackends) -->
@@ -356,11 +452,27 @@
             <div id="cb-chart" class="chart chart-bars"></div>
           </section>
 
+          <!-- player kills, mob kills and deaths in each day (or hour) of the range, each its own line (app.js renderCombatTrend) -->
+          <section class="card" data-sec="trend">
+            <div class="card-head">
+              <div class="card-title"><h2>Over time</h2><span id="cb-trend-label" class="card-sub"></span></div>
+            </div>
+            <div class="cb-trend" id="cb-trend"></div>
+          </section>
+
           <section class="card" data-sec="leaderboard">
             <div class="card-head">
               <div class="card-title"><h2>Leaderboard</h2><span id="cb-lb-note" class="card-sub"></span></div>
             </div>
             <div id="cb-leaderboard" class="cb-leaderboard"></div>
+          </section>
+
+          <!-- what players' kills of other players were made with (app.js renderWeapons) -->
+          <section class="card" data-sec="weapons">
+            <div class="card-head">
+              <div class="card-title"><h2>Top PvP weapons</h2><span id="cb-wp-sub" class="card-sub"></span></div>
+            </div>
+            <div id="cb-weapons" class="cb-weapons"></div>
           </section>
           </div>
         </div>
@@ -423,6 +535,7 @@
             <a href="#/admin/mod" id="adm-tab-mod">Mod and commands<i class="adm-rail-dot" id="adm-mod-dot" hidden></i></a>
             <a href="#/admin/data" id="adm-tab-data">Connection and data</a>
             <a href="#/admin/analytics" id="adm-tab-analytics">Analytics</a>
+            <a href="#/admin/performance" id="adm-tab-performance">Performance</a>
           </div>
         </nav>
         <div class="adm-main">
@@ -434,6 +547,7 @@
           <div id="roles" hidden></div>
           <div id="discord-admin" hidden></div>
           <div id="network-admin" hidden></div>
+          <div id="perf-admin" hidden></div>
           <div id="adm-bar"></div>
         </div>
       </div>

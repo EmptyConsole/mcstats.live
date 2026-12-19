@@ -24,6 +24,28 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
+## 2026-12-19 · mod 2.19.0
+
+### Website
+
+- The Activity page has six new sections: **This week vs last week** (players, newcomers, sessions, time played,
+  kills, deaths and mob kills, each with how it moved), **New and returning players** each day with how many
+  newcomers came back, a **Calendar** of the past year, **Retention** (how long each month's newcomers kept playing),
+  **Regulars who stopped**, and, for admins, **Join addresses** (needs mod 2.19.0).
+- Each player's page has two more tiles: **Blocks mined** and **Blocks placed**, today or in all (needs mod 2.19.0).
+- The Combat page charts player kills, mob kills and deaths **over time**, each as its own line (mob kills need mod
+  2.19.0), and lists the **top PvP weapons**, with the kills made with each (needs mod 2.19.0 for the item; older
+  kills are listed by their weapon's name).
+- **Admin → Performance**: ticks per second, milliseconds per tick, memory, entities and chunks over the last day,
+  week or month, and a list of lag spikes with what was going on at the time (needs mod 2.19.0).
+- A bar chart's last label ("Today") no longer runs off the right edge.
+
+### Mod 2.19.0
+
+Sends players' blocks mined and placed and mobs killed, how the server is running (TPS, MSPT, memory, entities,
+chunks), the address each player joined with, and the item each PvP kill was made with.
+[Details](mod/CHANGELOG.md#2190-2026-12-19)
+
 ## 2026-12-18
 
 ### Website

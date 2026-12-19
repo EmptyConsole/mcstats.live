@@ -11,6 +11,9 @@ import { tellPresence } from './presence.js';
 import { linkStatus } from './link.js';
 import { noteGroups, syncTeams } from './teamsync.js';
 import { AFK_AFTER_MAX, AFK_AFTER_MIN, AFK_SLACK, afkOn } from './afk.js';
+import { ingestStats } from './gamestats.js';
+import { ingestPerf } from './perf.js';
+import { cleanHost } from './joins.js';
 
 const MAX_PLAYERS = 500;
 const NAME_RE = /^[A-Za-z0-9_.]{1,20}$/; // Java names, and Bedrock ones through Floodgate's "." prefix
@@ -36,7 +39,8 @@ export async function ingestOnline(request, env) {
   if (denied) return denied;
 
   const raw = await request.text();
-  if (raw.length > 64 * 1024) return json({ error: 'too large' }, 413);
+  // (up to 500 players, each with their stats since mod 2.19.0)
+  if (raw.length > 256 * 1024) return json({ error: 'too large' }, 413);
   let body;
   try {
     body = JSON.parse(raw);
@@ -78,7 +82,9 @@ export async function ingestOnline(request, env) {
       const idle = Number.isFinite(p.idle) ? Math.min(Math.max(0, Math.floor(p.idle)), afkAfter + AFK_SLACK) : afkAfter;
       afk = stopped.get(uuid) ?? now - idle;
     }
-    players.push({ uuid, name: p.name, ...(group && { group }), ...(afk != null && { afk }) });
+    // the address they joined with (mod 2.19.0, src/joins.js)
+    const host = cleanHost(p.host);
+    players.push({ uuid, name: p.name, ...(group && { group }), ...(afk != null && { afk }), ...(host && { host }) });
   }
   const stopping = body.stopping === true;
   // (a list sent on the way down says nothing of AFK: what the last one said about afk_after stays)
@@ -88,6 +94,10 @@ export async function ingestOnline(request, env) {
      ON CONFLICT(backend) DO UPDATE SET ts = excluded.ts, players = excluded.players, stopping = excluded.stopping,
        afk_after = CASE WHEN excluded.stopping = 1 THEN afk_after ELSE excluded.afk_after END`
   ).bind(now, JSON.stringify(stopping ? [] : players), stopping ? 1 : 0, afkAfter, backend).run();
+  // the game's own counts (mod 2.19.0): blocks mined and placed and mobs killed, for whoever's changed (src/gamestats.js);
+  // and how the server is running (src/perf.js). Neither is worth refusing the list over.
+  if (Array.isArray(body.stats) && body.stats.length) await ingestStats(env.DB, body.stats, now).catch((err) => console.error('stats:', err.message));
+  if (!stopping && body.perf) await ingestPerf(env.DB, body.perf, backend, now).catch((err) => console.error('perf:', err.message));
   // the live badges (src/presence.js), for this backend's list
   await tellPresence(env, '/report', { backend, players: players.map(({ uuid, name, afk }) => ({ uuid, name, ...(afk != null && { afk }) })), stopping });
   // LuckPerms groups (mod 2.9.0, src/teamsync.js): players' groups and the server's, and teams from them when they're the

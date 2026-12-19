@@ -3,6 +3,6 @@
 	"minVersion": "0.8",
 	"package": "dev.mcserverstats.chatlog.mixin",
 	"compatibilityLevel": "${mixinJava}",
-	"server": ["CommandsMixin", "ServerPlayerMixin"],
+	"server": ["CommandsMixin", "ServerPlayerMixin", "HandshakeMixin"],
 	"injectors": { "defaultRequire": 0 }
 }

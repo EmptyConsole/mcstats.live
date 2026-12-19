@@ -816,7 +816,7 @@ public final class ChatLogMod {
 				name = plainName(who);
 				display = styled(who, 8);
 			}
-			if (kind.equals("death")) death = deathDetails(key, args);
+			if (kind.equals("death")) death = deathDetails(server, key, args);
 		}
 		if (forced != null && about != null && (!kind.equals(forced) || name == null)) {
 			kind = forced;
@@ -843,7 +843,9 @@ public final class ChatLogMod {
 	// (death.attack.player.item, death.fell.accident.generic, …). The second argument of a death
 	// message is who the game credits with it: a player (killer, killer_uuid) or another creature
 	// (mob, its entity type, like "zombie"). The third is the named item it was done with.
-	private static JsonObject deathDetails(String key, Object[] args) {
+	// From 2.19.0 a player's kill also has item: the id of what they did it with ("mace", "air" for a bare hand), for
+	// the dashboard's top weapons: the item in the message when there is one, otherwise what's in the killer's hand.
+	private static JsonObject deathDetails(MinecraftServer server, String key, Object[] args) {
 		JsonObject d = new JsonObject();
 		d.addProperty("cause", key);
 		if (args.length > 1 && args[1] instanceof Component by) {
@@ -854,7 +856,10 @@ public final class ChatLogMod {
 			//$$ if (info != null && info.type == EntityType.PLAYER) {
 			//#endif
 				d.addProperty("killer", plainName(by));
-				d.addProperty("killer_uuid", dev.mcserverstats.compat.Compat.uuid(info).toString());
+				UUID killer = dev.mcserverstats.compat.Compat.uuid(info);
+				d.addProperty("killer_uuid", killer.toString());
+				String item = killItem(server, killer, args.length > 2 && args[2] instanceof Component named ? named : null);
+				if (item != null) d.addProperty("item", item);
 			} else if (info != null) {
 				String type = BuiltInRegistries.ENTITY_TYPE.getKey(info.type).toString();
 				d.addProperty("mob", type.startsWith("minecraft:") ? type.substring(10) : type);
@@ -865,6 +870,26 @@ public final class ChatLogMod {
 			if (!weapon.isBlank()) d.addProperty("weapon", weapon.length() > 60 ? weapon.substring(0, 60) : weapon);
 		}
 		return d;
+	}
+
+	// What a player killed with, as an item id without "minecraft:" (another mod's keeps its own): the item the death
+	// message names (it carries the stack as its hover text), or else the one in the killer's main hand, "air" if
+	// it's empty. Null when neither can be told (the killer already gone).
+	private static String killItem(MinecraftServer server, UUID killer, Component named) {
+		try {
+			ItemStack stack = null;
+			if (named != null) stack = named.visit((style, text) -> Optional.ofNullable(dev.mcserverstats.compat.Compat.hoverItem(style)), Style.EMPTY).orElse(null);
+			if (stack == null) {
+				ServerPlayer p = server.getPlayerList().getPlayer(killer);
+				if (p == null) return null;
+				stack = p.getMainHandItem();
+			}
+			if (stack.isEmpty()) return "air";
+			String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+			return id.startsWith("minecraft:") ? id.substring(10) : id;
+		} catch (RuntimeException e) {
+			return null;
+		}
 	}
 
 	// The entity a name in a message stands for (names carry it as their hover text).

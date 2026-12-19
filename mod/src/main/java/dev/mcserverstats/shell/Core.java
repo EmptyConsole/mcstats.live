@@ -52,6 +52,10 @@ public interface Core {
 	// A player joined (after the game's own join handling).
 	default void joined(ServerPlayer player) {}
 
+	// Someone connecting said which address they typed to reach the server (the handshake, on a network thread;
+	// Fabric and Forge, 2.19.0). from is where they connect from, which their player's connection has too.
+	default void handshake(java.net.SocketAddress from, String host) {}
+
 	/* ---------- updating while the server runs (Shell.live) ---------- */
 
 	// Stop everything (threads, connections, open menus), keeping what's waiting to be sent for the next core, and

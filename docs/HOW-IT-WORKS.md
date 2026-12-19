@@ -585,6 +585,18 @@ visitors, page views, time on the site and the share on phones for the last 7, 3
 each day, the most viewed pages, and each visitor (by IGN where their login is on the roster) with their views, days,
 time and when they were last on. **Leave out admins** (on by default) hides this server's admins' own visits.
 
+### Performance
+
+`#/admin/performance` (**Performance**, admins only, `GET /api/admin/perf`, `src/perf.js`): how the Minecraft server
+itself is running, from mod 2.19.0. Every 15 seconds the mod counts the ticks since its last figures (ticks per second,
+at most 20; a stretch with nobody on that the server spent paused isn't counted as lag), reads the game's average
+tick time, memory in use and the most it may use, and counts the entities and loaded chunks; each report of who's
+online carries the latest. The Tenant keeps one row a minute per backend in `perf` (the lowest ticks per second and
+the slowest tick of the minute's reports win), for 90 days (dropped by the hourly clean-up). The page shows the last
+day, 7 days or 30 days (a minute, ten minutes or an hour a point), one server of a network at a time, with tiles for
+the latest figures, four charts and **Lag spikes**: the stretches below 15 ticks per second (minutes 3 or fewer
+apart join into one), with the players on, entities and chunks at the time.
+
 ## Liveview
 
 `#/live`, the **Liveview** tab, is only there for accounts with the **Liveview** permission (see
@@ -1203,7 +1215,21 @@ connections; the page reconnects by itself.
   tooltip lists who was online. Its y-axis always reaches at least the most players ever online at once,
   so every range is drawn on the same scale. On a server whose mod reports it, all of these tell AFK time apart
   ([AFK time](#afk-time)).
-- **Player pages**: the name as chat shows it, totals, chat messages sent (total or today), an activity chart (hourly bars
+- **Home, over weeks and months** (`src/insights.js`, `GET /api/insights`, cached 5 minutes): **This week vs last
+  week** (players, newcomers, sessions, time played, PvP kills, deaths and mob kills, the last 7 days against the 7
+  before); **New and returning players** each day (a newcomer is someone on for the first time that day, merged
+  accounts counted as one and hidden players left out), with how many of the last 7 and 30 days' newcomers came back
+  another day; a **Calendar** of the past year's players a day; **Retention**: for each of the last six months'
+  newcomers, the share still playing 1, 2 … 12 weeks on (a week is drawn only once everyone in that month has reached
+  it, so a line never rises for want of time); and **Regulars who stopped**: players who were on 8 or more of their
+  last 30 days on, but not in the last 14. Days are counted in the viewer's zone. **Join addresses** (admins only,
+  `GET /api/joins`, `src/joins.js`): each session keeps the address its player typed to connect (mod 2.19.0, kept
+  lower case without a port), and the card counts players, newcomers and sessions by address.
+- **Player pages**: the name as chat shows it, totals, chat messages sent (total or today), **blocks mined and
+  placed** (total or today; mod 2.19.0, `src/gamestats.js`: the mod sends each player's totals from the game's own
+  statistics every 5 minutes; `player_stats` keeps the latest and `stat_hours` what they grew by each hour, so
+  "today" is counted from the viewer's midnight; the first numbers only set the starting point, and a total that goes
+  down starts it again), an activity chart (hourly bars
   on a fixed 0–60 min scale for 24h, daily bars for longer ranges) with an Online strip and a Chat strip underneath, when they
   usually play, and recent sessions. The Chat strip has an orange line per message, a red diamond per death and a yellow star
   per advancement; clicking one previews it, with a button to open the chat log there. It opens on the last 24 hours. Player data is fetched when you
@@ -1221,6 +1247,12 @@ connections; the page reconnects by itself.
   - **Death log** (beside the page, foldable): every death message, newest at the bottom, as the game worded it, with a bar in
     the killer's faction color; All / PvP / Other filters it, a row's time opens the chat log at that moment, and new
     deaths slide in as they're logged.
+  - **Over time**: player kills, mob kills and deaths each day (or hour), each its own line. Mob kills come from the
+    game's statistics (mod 2.19.0, `GET /api/mobkills`, from `stat_hours`), so they start when the server first runs
+    that version; before then the chart is hatched.
+  - **Top PvP weapons**: kills grouped by the item the killer held (`deaths.weapon_item`, mod 2.19.0: the item a
+    death message names, else the killer's main hand, `air` for none, shown as Fists), with a weapon's custom names
+    listed under it. Older kills, without an item, are counted in a note under the list.
   A kill is a death the game credits to another player (being knocked off a cliff counts). Deaths logged before mod
   1.4.0 are worked out from the message itself.
 - **Player pages: egg and combat**: an **egg card** (servers with the Egg SMP extension only: what the player's egg does: passive, primary, secondary
