@@ -1282,9 +1282,15 @@ connections; the page reconnects by itself.
   whole range (stepping forward to now after scrolling back a little).
   The leaderboard defaults to 1d (today since midnight; ‹ › steps a day at a time), and the other
   charts to the smallest preset that covers all the data so far. Anything before tracking began is hatched out.
-- **Pinch to zoom**: on Players online, Daily activity and a player's Activity chart, a trackpad pinch (or Ctrl+scroll,
-  or two fingers on a phone) zooms the time range in or out around the point under the fingers, and scrolling
-  sideways moves it along.
+- **Pinch to zoom**: on Players online, Daily activity, a player's Activity chart and the Chat log's graph, a trackpad
+  pinch (or Ctrl+scroll, or two fingers on a phone) zooms the time range in or out around the point under the fingers,
+  and scrolling sideways moves it along (`pinchZoom` in app.js). A scroll keeps the direction its first movement took
+  until the wheel rests, so a sideways swipe that wobbles doesn't scroll the page and a page scroll passing over a
+  chart doesn't move it. While the pointer is on such a chart, the page has `overscroll-behavior-x: none`
+  (`html.no-swipe`), so a sideways swipe never turns into Chrome's or Firefox's Back/Forward gesture: Chrome lets
+  only the first event of a swipe be cancelled, so cancelling the chart's own events isn't enough. The Chat log's
+  graph zooms between half an hour and seven days; zoomed, it keeps its span as the chat scrolls past its edges,
+  moving to put the chat's time in the middle, instead of going back to whole days.
 - **Tooltips**: clicking what a tooltip is for (a bar, a cell, an item named in chat, an advancement) keeps it
   open where it is, so it can be read, scrolled and selected; a click anywhere else, or Escape, closes it.
 - **Leaderboard**: keeps the height of the most rows seen for the current range size, so paging doesn't

@@ -28,6 +28,10 @@ Nothing yet.
 
 ### Website
 
+- The Chat log's graph zooms and scrolls like Players online: pinch (or Ctrl+scroll) to zoom in or out, from half an
+  hour to seven days, and scroll sideways to move along. Zoomed in, it keeps that zoom as you read back through the chat.
+- Scrolling a chart sideways on a Mac in Chrome no longer goes Back or Forward a page now and then; and a sideways
+  scroll that wobbles no longer nudges the page up and down.
 - On servers with InteractiveChat, a chat line where someone showed their item ([i], [inv]) or mentioned
   someone (@Name) no longer appears as <chat=…:[i]:> in the Chat log; it says what they typed. Lines already
   logged are fixed too.

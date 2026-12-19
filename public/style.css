@@ -476,6 +476,8 @@ main {
 /* Charts */
 .chart { position: relative; height: 240px; }
 .chart svg { display: block; touch-action: pan-y; }
+/* while the pointer is on a chart that scrolls sideways, a sideways swipe moves the chart, never Back or Forward (swipeGuard in app.js) */
+html.no-swipe, html.no-swipe body { overscroll-behavior-x: none; }
 .legend { display: flex; gap: 16px; font-size: 13px; color: var(--ink-2); margin: -4px 0 8px; }
 .legend:empty { display: none; }
 .legend-row { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin: -4px 0 8px; }

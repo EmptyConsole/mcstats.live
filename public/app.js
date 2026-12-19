@@ -2571,7 +2571,6 @@ const state = {
   status: null,
   hourly: [], // [hour_ts, samples, up_samples, online_sum, peak, afk_sum, active_peak]
   hourlyFrom: 0, // state.hourly covers hourlyFrom..now
-  snaps: { since: 0, rows: [] }, // cached minute rows [ts, up, online, afk] from `since` to now
   dataStart: null, // first recorded check (unix seconds)
   rangesChosen: false,
 };
@@ -3877,18 +3876,6 @@ const preloadDaily = () => {
 async function getHourlyRange(from, to) {
   if (state.hourly.length && from >= state.hourlyFrom) return state.hourly.filter((r) => r[0] >= from && r[0] < to);
   return (await memoApi(`/api/hourly?from=${from}&to=${to - 1}`)).rows;
-}
-
-// Minute rows, fetching only what's newer than the cache unless the range grew.
-async function loadSnapshots(from) {
-  const s = state.snaps;
-  if (!s.rows.length || from < s.since) {
-    state.snaps = { since: from, rows: (await api(`/api/snapshots?from=${from}`)).rows };
-  } else {
-    const fresh = (await api(`/api/snapshots?from=${s.rows.at(-1)[0] + 1}`)).rows;
-    s.rows.push(...fresh);
-  }
-  return state.snaps.rows.filter((r) => r[0] >= from);
 }
 
 // Shows one of the views ('home', 'player', 'chat', 'combat', 'admin', 'live', or an extension's page) and marks its tab.
@@ -5839,13 +5826,25 @@ const liveDayWindow = () => presetWindow(presetByKey(TL_PRESETS, '24h'));
 
 // The window showing t: the current one if t is on it, else the live 24h or t's whole day.
 // The live window hands over to "yesterday" a little before t would slide off its left edge.
+// A graph zoomed in or out (pinchZoom) keeps its span, and moves to put t in the middle.
 function chatWindowFor(t, cur) {
   const r = resolveWindow(cur);
-  const margin = 600;
+  const margin = Math.min(600, (r.to - r.from) / 10);
   if (cur.end == null ? t >= r.from + margin : t >= r.from && t < r.to) return cur;
+  if (!cur.byDay) {
+    const span = r.to - r.from;
+    const to = Math.min(nowSec(), Math.round(t + span / 2));
+    const w = chatZoomWindow(to - span, to);
+    if (typeof w !== 'string') return w;
+  }
   if (t >= nowSec() - 86400 + margin) return liveDayWindow();
   return { unit: 'day', count: 1, end: hourInfo(t).date, preset: '24h', byDay: true };
 }
+const chatZoomWindow = pickSeconds(TL_PRESETS);
+
+// The graph's minute rows and who was on, kept as the Players online chart keeps its own (timeCache).
+const chatSnaps = snapshotCache();
+const chatSessions = sessionCache({ slack: 5 });
 
 function syncChatPager() {
   const r = resolveWindow(chat.win);
@@ -5872,12 +5871,16 @@ async function loadChatGraph(slide = 0) {
   const { from, to } = r;
   const req = ++chat.graphReq;
   syncChatPager();
-  const [rows, ses] = await Promise.all([
-    r.live ? loadSnapshots(from) : memoApi(`/api/snapshots?from=${from}&to=${to}`).then((x) => x.rows),
-    r.live ? api(`/api/sessions?from=${from}&to=${to}`) : memoApi(`/api/sessions?from=${from}&to=${to}`),
-  ]);
+  await Promise.all([chatSnaps.ensure(from, to), chatSessions.ensure(from, to)]);
   if (req !== chat.graphReq) return; // the window moved on meanwhile
-  chat.sessions = ses.rows.map(([uuid, name, a, b]) => ({ uuid, name, from: a, to: b + ses.poll_seconds }));
+  // Whatever is already here past each edge is drawn too, out of sight, so scrolling the graph along
+  // shows it at once (pinchZoom); lo..hi is that wider stretch.
+  const pad = timelinePad(from, to);
+  const got = [chatSnaps.span(), chatSessions.span()];
+  const lo = Math.min(from, Math.max(from - pad, ...got.map((c) => c?.from ?? from)));
+  const hi = Math.max(to, Math.min(to + pad, ...got.map((c) => c?.to ?? to)));
+  const rows = chatSnaps.rows(lo, hi);
+  chat.sessions = chatSessions.rows(lo, hi).map(([uuid, name, a, b]) => ({ uuid, name, from: a, to: b + POLL }));
   const whoAt = (t) => [...new Set(chat.sessions.filter((s) => s.from < t + 1 && s.to > t).map((s) => s.name))];
 
   // While the graph pages, the cursor glides with it.
@@ -5901,17 +5904,19 @@ async function loadChatGraph(slide = 0) {
 }
 
 // The cursor: a bold line at the chat's time, with a dot where it meets the players line.
-function placeCursor() {
+// While a pinch or a sideways scroll stretches (k) and moves (dx) the graph on screen, the cursor goes with it.
+function placeCursor(k = 1, dx = 0) {
   const c = $('#cg-cursor');
   const g = chat.geom;
   // The live graph is redrawn once a minute, so anything newer than its last drawing is "now".
   const t = g && chat.win?.end == null && chat.t > g.to && chat.t <= nowSec() + 60 ? g.to : chat.t;
-  if (!g || t == null || t < g.from || t > g.to) {
+  const x = g && t != null ? dx + k * g.x(t) : null;
+  if (x == null || x < g.x(g.from) - 0.5 || x > g.x(g.to) + 0.5) {
     c.classList.add('off');
     return;
   }
   c.classList.remove('off');
-  c.style.transform = `translateX(${g.x(t)}px)`;
+  c.style.transform = `translateX(${x}px)`;
   c.style.top = `${g.top}px`;
   c.style.height = `${g.height}px`;
   const y = g.yAt(t);
@@ -6953,13 +6958,16 @@ function drawCombatTotal(root, spec) {
     redraw();
   };
   const overScale = (e) => e.clientX - root.getBoundingClientRect().left < root.totalGeom.l;
+  root.dataset.noSwipe = ''; // (see swipeGuard)
+  const axisOf = wheelAxis();
   root.addEventListener('wheel', (e) => {
     if (!on()) return;
-    const sideways = !e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY);
-    if (!e.ctrlKey && !sideways) return; // an ordinary scroll of the page
+    const axis = axisOf(e);
+    if (axis === 'y') return; // an ordinary scroll of the page
     e.preventDefault();
+    if (!axis) return;
     hideTip();
-    if (sideways) return pan(e.deltaX);
+    if (axis === 'x') return pan(sidewaysDelta(e));
     const factor = Math.exp(Math.max(-50, Math.min(50, e.deltaY)) * 0.01);
     if (e.shiftKey || overScale(e)) zoomY(factor); else zoomX(factor, e.clientX);
   }, { passive: false });
@@ -12089,13 +12097,51 @@ function pageShift(prev, w, dir) {
   return Math.max(-1, Math.min(1, shift)) || dir;
 }
 
+// Charts that scroll sideways (pinchZoom, the combat running total) and Back/Forward. Chrome and Firefox
+// on a Mac turn a sideways two-finger swipe the page doesn't use into Back or Forward. Such a chart cancels
+// the wheel events it uses, but Chrome lets only the first event of a swipe be cancelled: if that one went
+// by (it can be mostly up-and-down, or not move at all), the rest can't be, and the swipe turns the page
+// while the chart moves. So while the pointer is over one (marked data-no-swipe), the page refuses to be
+// swiped away (html.no-swipe: overscroll-behavior-x, which those browsers go by for this).
+const swipeGuard = (e) => document.documentElement.classList.toggle('no-swipe', !!e.target.closest?.('[data-no-swipe]'));
+document.addEventListener('pointerover', swipeGuard, { passive: true });
+document.addEventListener('wheel', swipeGuard, { passive: true, capture: true });
+
+// Which way a scroll over a chart is going: decided by its first movement and kept until the wheel
+// rests, so a sideways swipe that wobbles doesn't scroll the page, and a scroll of the page that
+// passes over the chart doesn't start moving it. Returns 'zoom' (a pinch: Ctrl+wheel), 'x', 'y', or
+// null for an event that doesn't move yet (cancel it: the rest of a swipe can be cancelled only if
+// its first event was).
+function wheelAxis() {
+  let axis = null, timer = 0;
+  return (e) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { axis = null; }, 200);
+    if (e.ctrlKey) return 'zoom';
+    if (!axis) {
+      const dx = Math.abs(e.deltaX), dy = Math.abs(e.deltaY);
+      if (!dx && !dy) return null;
+      axis = dx > dy || (e.shiftKey && dy) ? 'x' : 'y';
+    }
+    return axis;
+  };
+}
+// How far a sideways wheel event moves things (Shift turns a mouse wheel sideways in some browsers).
+function sidewaysDelta(e) {
+  return e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+}
+
 // Pinch to zoom a chart's time range around the point under the fingers: a trackpad pinch
 // (Ctrl+wheel in most browsers, gesture events in Safari), Ctrl+scroll with a mouse, or two fingers.
 // Each step is worked out from where the gesture started, so ranges that snap to whole hours
 // or days don't drift. toWindow(from, to) gives the window for a span (or an error string).
 // preload(), when given, fetches the data either side of what's shown: it's called when the pointer
 // settles on the chart and as a gesture starts, so what scrolls into view is usually already here.
-function pinchZoom(root, { ctl, toWindow, render, min, max, preload }) {
+// onStretch(k, dx), when given, hears how the chart on screen is stretched (k) and moved (dx, in pixels)
+// while it waits to be redrawn, so things drawn over it can follow; (1, 0) when it's back as drawn.
+function pinchZoom(root, { ctl, toWindow, render, min, max, preload, onStretch }) {
+  root.dataset.noSwipe = '';
+  const axisOf = wheelAxis();
   let g = null;
   let idle = 0, timer = 0;
   if (preload) {
@@ -12106,7 +12152,7 @@ function pinchZoom(root, { ctl, toWindow, render, min, max, preload }) {
     root.addEventListener('pointerleave', () => clearTimeout(dwell));
   }
   const begin = (clientX) => {
-    if (g) return;
+    if (g || !ctl.get()) return;
     preload?.();
     const r = resolveWindow(ctl.get());
     const box = root.getBoundingClientRect();
@@ -12146,6 +12192,7 @@ function pinchZoom(root, { ctl, toWindow, render, min, max, preload }) {
       node.style.transformOrigin = '0 0';
       node.style.transform = same ? '' : `translateX(${dx}px) scaleX(${k})`;
     }
+    onStretch?.(same ? 1 : k, same ? 0 : dx);
   };
   // A chart that keeps its y-axis apart (.yaxis beside .slide-clip > .slide, as slideIn uses) has only
   // its plot moved, behind the plot's edges, so the axis and its numbers stay where they are. What the
@@ -12185,6 +12232,7 @@ function pinchZoom(root, { ctl, toWindow, render, min, max, preload }) {
       for (const o of body.querySelectorAll('.overscan')) o.setAttribute('visibility', 'hidden');
     }
     root.style.overflow = '';
+    onStretch?.(1, 0);
   };
   const shownSpan = () => {
     const r = resolveWindow(ctl.get()); // what the chart's x axis covers
@@ -12254,11 +12302,13 @@ function pinchZoom(root, { ctl, toWindow, render, min, max, preload }) {
   };
 
   root.addEventListener('wheel', (e) => {
-    const sideways = !e.ctrlKey && (Math.abs(e.deltaX) > Math.abs(e.deltaY) || (e.shiftKey && e.deltaY));
-    if (!e.ctrlKey && !sideways) return;
+    const axis = axisOf(e);
+    if (axis === 'y') return; // an ordinary scroll of the page
     e.preventDefault();
+    if (!axis) return;
     begin(e.clientX);
-    if (sideways) panBy(Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY);
+    if (!g) return; // nothing drawn yet
+    if (axis === 'x') panBy(sidewaysDelta(e));
     else zoomTo(g.scale * Math.exp(Math.max(-50, Math.min(50, e.deltaY)) * 0.01));
     clearTimeout(idle);
     idle = setTimeout(end, 300);
@@ -12348,6 +12398,14 @@ pinchZoom($('#heatmap'), {
   ctl: dailyCtl, min: 86400, max: 90 * 86400, preload: preloadDaily,
   toWindow: (from, to) => pickDays(DAILY_PRESETS)(hourInfo(from).date, hourInfo(to - 1).date),
   render: () => renderServerDaily().catch((e) => showError(e.message)),
+});
+// The chat log's graph zooms and scrolls the same way; the chat follows only a click on it.
+pinchZoom($('#chat-chart'), {
+  ctl: { get: () => chat.win, set: (w) => { chat.win = w; syncChatPager(); } },
+  toWindow: chatZoomWindow, min: 30 * 60, max: 7 * 86400,
+  preload: () => chat.win && preloadAround(resolveWindow(chat.win), [chatSnaps, chatSessions]),
+  render: () => loadChatGraph().catch((e) => showError(e.message)),
+  onStretch: placeCursor,
 });
 pinchZoom($('#p-heatmap'), {
   ctl: pCtl, min: 2 * 3600, max: 365 * 86400,
