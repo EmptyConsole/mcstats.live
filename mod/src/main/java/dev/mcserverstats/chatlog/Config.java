@@ -21,11 +21,13 @@ import dev.mcserverstats.liveview.LiveSettings;
 // long without any input makes a player AFK.
 // backend (2.18.0): on a network (several servers behind a proxy on one mcstats page), which of them this is, sent
 // with every upload and connection as X-MCS-Backend. "" on a single server, and when backend= isn't a good name.
+// noticeEvery15Minutes (2.20.0): false stops the "tracked by mcstats.live" message everyone on hears every 15 minutes
+// (TrackingNotice). The one each player hears a minute after joining is sent either way.
 record Config(String url, String token, boolean recordChat, boolean systemMessages, boolean webChat,
 		LiveSettings liveview, String resourcePack, boolean autoUpdate, boolean updateWithoutRestart, boolean autoRestart,
-		boolean afk, int afkAfterSeconds, String backend) {
+		boolean afk, int afkAfterSeconds, String backend, boolean noticeEvery15Minutes) {
 	static final int AFK_AFTER_MINUTES = 5;
-	static final Config EMPTY = new Config("", "", true, true, true, LiveSettings.DEFAULT, "", true, true, false, true, AFK_AFTER_MINUTES * 60, "");
+	static final Config EMPTY = new Config("", "", true, true, true, LiveSettings.DEFAULT, "", true, true, false, true, AFK_AFTER_MINUTES * 60, "", true);
 	// what backend= may be: lowercase letters, digits, _ and -, as the dashboard takes it
 	private static final java.util.regex.Pattern BACKEND = java.util.regex.Pattern.compile("[a-z0-9_-]{1,24}");
 	// Where uploads go when the file has no url= line (or a blank one).
@@ -66,6 +68,11 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 			# show as "[Web] Name: message". Who may send is set on the page's Admin tab, under Roles.
 			# true = on, false = off. Liveview works either way.
 			web_chat=true
+
+			# Players are told this server's stats are on mcstats.live, with a link to its page: each one a minute after
+			# joining, and everyone on every 15 minutes. false = no message every 15 minutes (2.20.0); the one after
+			# joining is still sent. A file without this line has it on.
+			notice_every_15_minutes=true
 
 			# Liveview: admins can watch the world in 3D from the page's Liveview tab.
 			# Nobody can watch until an operator runs /liveview key viewer in game and an admin
@@ -147,7 +154,8 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 				get(p, "auto_restart").equalsIgnoreCase("when_empty"),
 				!get(p, "afk_detection").equalsIgnoreCase("false"),
 				afkAfter(get(p, "afk_after_minutes")) * 60,
-				backend(get(p, "backend")));
+				backend(get(p, "backend")),
+				!get(p, "notice_every_15_minutes").equalsIgnoreCase("false"));
 	}
 
 	// backend= as written, lowercased: "" when it's blank or isn't a name the dashboard takes (said once in the log).

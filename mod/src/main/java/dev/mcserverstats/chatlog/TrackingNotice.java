@@ -5,6 +5,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 import net.minecraft.ChatFormatting;
@@ -13,61 +14,64 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
-// Lets players know this server's stats are tracked by mcstats, with a link to the server's page: everyone on
-// hears it every 15 minutes the server is up, and each player hears it shortly after they join. Only once the
-// dashboard has said where the server's page is: the web chat connection's hello, or any upload that got in
-// (2.7.1; before that a server with web_chat=false never sent it). Until then there's nothing to link to, and
-// nothing is being tracked. The one for everyone goes in the chat log as a server message (2.9.1), since everyone
-// on saw it, even with system_messages=false (2.9.2); the one after a join doesn't, since only the player who
-// joined saw it.
+// Lets players know this server's stats are tracked by mcstats, with a link to the server's page: each player hears
+// it a minute after they join (2.20.0; two seconds after before that), and
+// everyone on hears it every 15 minutes the server is up, unless notice_every_15_minutes=false (2.20.0). The one after
+// joining can't be turned off. Only once the dashboard has said where the server's page is: the web chat connection's
+// hello, or any upload that got in (2.7.1; before that a server with web_chat=false never sent it). Until then
+// there's nothing to link to, and nothing is being tracked. The one for everyone goes in the chat log as a server
+// message (2.9.1), since everyone on saw it, even with system_messages=false (2.9.2); the one after a join doesn't,
+// since only the player who joined saw it.
 final class TrackingNotice {
 	private static final long EVERY_NANOS = 15L * 60 * 1_000_000_000L;
-	// after a join, so it lands below the join message and whatever else greets them, not lost among it
-	private static final int JOIN_DELAY_TICKS = 40;
+	// after a join, once they've settled in, rather than among the join message and whatever else greets them
+	private static final long AFTER_JOIN_NANOS = 60L * 1_000_000_000L;
 
 	private final Supplier<String> page; // the server's dashboard page, ending in "/", or null
 	private final BiConsumer<Component, Runnable> unlogged;
 	private final BiConsumer<MinecraftServer, Component> logged; // into the chat log, as sent to everyone on
+	private final BooleanSupplier repeat; // notice_every_15_minutes in the config file
 	private long next; // System.nanoTime() of the next one for everyone
-	private long ticks;
 	private final List<Pending> joins = new ArrayList<>();
 
-	private record Pending(UUID player, long due) {}
+	private record Pending(UUID player, long due) {} // due: System.nanoTime()
 
-	TrackingNotice(Supplier<String> page, BiConsumer<Component, Runnable> unlogged, BiConsumer<MinecraftServer, Component> logged) {
+	TrackingNotice(Supplier<String> page, BiConsumer<Component, Runnable> unlogged, BiConsumer<MinecraftServer, Component> logged,
+			BooleanSupplier repeat) {
 		this.page = page;
 		this.unlogged = unlogged;
 		this.logged = logged;
+		this.repeat = repeat;
 	}
 
 	// Server thread: the server is up; the first one for everyone is 15 minutes from now.
 	void started() {
 		next = System.nanoTime() + EVERY_NANOS;
-		ticks = 0;
 		joins.clear();
 	}
 
-	// Server thread: a player joined.
+	// Server thread: a player joined. They hear it a minute from now, if they're still on.
 	void joined(ServerPlayer player) {
-		if (joins.size() < 500) joins.add(new Pending(player.getUUID(), ticks + JOIN_DELAY_TICKS));
+		if (joins.size() < 500) joins.add(new Pending(player.getUUID(), System.nanoTime() + AFTER_JOIN_NANOS));
 	}
 
 	// Server thread, the end of every tick.
 	void tick(MinecraftServer s) {
-		ticks++;
+		long now = System.nanoTime();
 		if (!joins.isEmpty()) {
 			for (Iterator<Pending> it = joins.iterator(); it.hasNext(); ) {
 				Pending j = it.next();
-				if (ticks < j.due()) continue;
+				if (now - j.due() < 0) continue;
 				it.remove();
 				ServerPlayer p = s.getPlayerList().getPlayer(j.player());
 				Component msg = message();
 				if (p != null && msg != null) unlogged.accept(msg, () -> p.sendSystemMessage(msg));
 			}
 		}
-		long now = System.nanoTime();
 		if (now - next >= 0) {
+			// the clock runs on with it off, so switching it back on doesn't send one at once
 			next = now + EVERY_NANOS;
+			if (!repeat.getAsBoolean()) return;
 			Component msg = message();
 			List<ServerPlayer> online = s.getPlayerList().getPlayers();
 			if (msg != null && !online.isEmpty()) {

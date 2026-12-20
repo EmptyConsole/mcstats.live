@@ -23,6 +23,20 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.20.0 (2026-12-20)
+
+### Added
+
+- **Turn off the message every 15 minutes.** A new line in `mcstats-chat.properties`, `notice_every_15_minutes=false`,
+  stops the "This server's stats are tracked by mcstats.live" message everyone on hears every 15 minutes. Your config
+  file isn't changed by the update: add the line yourself. A file without it keeps the message on.
+
+### Changed
+
+- **The message after joining comes a minute later.** Each player is told about the server's mcstats page one minute
+  after they join, instead of two seconds, so it isn't lost among the join messages. It's sent whatever
+  `notice_every_15_minutes` says.
+
 ## 2.19.0 (2026-12-19)
 
 ### Added

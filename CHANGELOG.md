@@ -24,7 +24,7 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-20
+## 2026-12-20 · mod 2.20.0
 
 ### Website
 
@@ -57,6 +57,12 @@ Nothing yet.
 - The Terms of Service now say the mod is all rights reserved instead of MIT-licensed: you may download it from
   mcstats.live and run it on your own servers, but not copy, change or redistribute it. Copies of versions released
   before today keep the MIT License.
+
+### Mod 2.20.0
+
+- `notice_every_15_minutes=false` in the mod's config file stops the "tracked by mcstats.live" message everyone on
+  hears every 15 minutes. Each player is still told once, now a minute after joining instead of two seconds.
+  [Details](mod/CHANGELOG.md#2200-2026-12-20)
 
 ## 2026-12-19 · mod 2.19.0
 

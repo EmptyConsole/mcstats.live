@@ -122,7 +122,9 @@ reached, messages wait and are retried with backoff. Anything still unsent at sh
 retried batch is never stored twice.
 
 **Telling players** (2.5.0 or newer): once the server is connected, everyone on hears "[mcstats.live] This server's stats
-are tracked by mcstats.live. See them at <its page>" every 15 minutes, and each player a couple of seconds after joining;
+are tracked by mcstats.live. See them at <its page>" every 15 minutes, and each player a minute after joining (a couple of
+seconds before 2.20.0). From 2.20.0, `notice_every_15_minutes=false` stops the one every 15 minutes; the one after joining
+is always sent;
 from 2.9.1 it has a second line inviting players to link a server of their own; from 2.9.3 that reads "Link your own server at
 mcstats.live", the name clickable.
 The one every 15 minutes goes in the chat log as a server message (2.9.1; before that neither did), since everyone on
@@ -521,6 +523,7 @@ or pass another file's path.
 | `afk_after_minutes` | Minutes without input before a player is AFK, 1 to 60 (2.17.0; default `5`) |
 | `system_messages` | `false` to send only chat, without joins, leaves, deaths and advancements (default `true`) |
 | `web_chat` | `false` to stop showing chat sent from the dashboard (default `true`) |
+| `notice_every_15_minutes` | `false` to stop telling everyone on, every 15 minutes, that the server's stats are on mcstats.live; each player is still told once, a minute after joining (2.20.0; default `true`) |
 | `liveview` | `false` to turn Liveview off (default `true`; nobody can watch until a viewer key is made) |
 | `liveview_control` | `false` to refuse commands and item moves from the dashboard, whatever keys exist (default `true`) |
 | `liveview_camera_chunks` | Chunks of terrain sent around a viewer's camera, 2 to 12 (default `8`) |
@@ -542,7 +545,7 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-fabric-2.19.0+mc<mc>.jar (Fabric)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-fabric-2.20.0+mc<mc>.jar (Fabric)
                                  #   paper/<mc>/build/libs/mcstats-paper-2.17.0+mc<mc>.jar (Paper)
                                  #   forge/<mc>/build/libs/mcstats-forge-2.17.0+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version
