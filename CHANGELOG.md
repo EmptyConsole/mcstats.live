@@ -52,6 +52,8 @@ Nothing yet.
 
 ### Website
 
+- The home page's Our partners section has a second banner, for PLEX SMP: a premium, cross-play (Java and Bedrock)
+  survival server. Click an address to copy it, or open its stats page.
 - **Admin → Import data** handles big Plan files. A file with a million or more rows stopped with "The server answered
   500": working out the preview took longer than a request may run. It now takes seconds, and the import itself a few
   minutes at most, for files of up to 10 million rows. Rows upload faster too, and if something does go wrong the

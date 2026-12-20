@@ -56,6 +56,7 @@ window.MCS_HOME_I18N = { lang: 'zh-CN', strings: {
   "More of what mcstats does": "mcstats 的更多功能",
   "Copy the Java address": "复制 Java 地址",
   "Copy the Eagler address": "复制 Eagler 地址",
+  "Copy the Bedrock address": "复制 Bedrock 地址",
   "Copy our Discord username": "复制我们的 Discord 用户名",
   "Email us (the address is copied too)": "给我们发邮件（地址也会被复制）",
   // the top bar, signed in (public/js/site/site.js)

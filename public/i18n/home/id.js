@@ -56,6 +56,7 @@ window.MCS_HOME_I18N = { lang: 'id', strings: {
   "More of what mcstats does": "Lebih banyak yang bisa dilakukan mcstats",
   "Copy the Java address": "Salin alamat Java",
   "Copy the Eagler address": "Salin alamat Eagler",
+  "Copy the Bedrock address": "Salin alamat Bedrock",
   "Copy our Discord username": "Salin nama pengguna Discord kami",
   "Email us (the address is copied too)": "Email kami (alamatnya juga disalin)",
   // the top bar, signed in (public/js/site/site.js)

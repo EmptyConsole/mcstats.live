@@ -3537,6 +3537,8 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
   overflow: hidden; color: #fff; text-decoration: none; background: #1a1030;
   --pc: #2a1a48; box-shadow: var(--pixel), var(--lift); transition: transform 0.16s steps(2, end), box-shadow 0.16s steps(2, end);
 }
+/* banners one under another */
+.home-partner + .home-partner { margin-top: 26px; }
 .home-partner-art {
   position: absolute; inset: 0; z-index: -1;
   background: linear-gradient(90deg, rgba(18, 8, 34, 0.94) 0%, rgba(18, 8, 34, 0.86) 52%, rgba(18, 8, 34, 0.3) 80%, rgba(18, 8, 34, 0.05)),
@@ -3553,6 +3555,10 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .home-partner-auth .auth-tag-btn:focus-visible { outline: 3px solid var(--series-1); outline-offset: 3px; }
 .home-partner-auth .auth-lock { width: 12px; height: 16px; background: #f0b429; }
 .home-partner-auth .auth-tag-btn:hover .auth-lock, .home-partner-auth.open .auth-lock { background: #ffd45c; }
+/* a premium server's tag: the same, in the dashboard's green for "premium" instead of the cracked gold */
+.home-partner-auth[data-kind="premium"] .auth-tag-btn:hover, .home-partner-auth[data-kind="premium"].open .auth-tag-btn { background: rgba(63, 191, 90, 0.28); }
+.home-partner-auth[data-kind="premium"] .auth-lock { background: #3fbf5a; }
+.home-partner-auth[data-kind="premium"] .auth-tag-btn:hover .auth-lock, .home-partner-auth[data-kind="premium"].open .auth-lock { background: #7ee08f; }
 .home-partner-auth .auth-tip { top: calc(100% + 12px); background: #120822; color: #ddd3f2; font-size: 14px;
   box-shadow: -2px 0 0 #fff, 2px 0 0 #fff, 0 -2px 0 #fff, 0 2px 0 #fff, 6px 6px 0 rgba(0, 0, 0, 0.45); }
 .home-partner-auth .auth-tip strong { color: #fff; font-size: 14.5px; }

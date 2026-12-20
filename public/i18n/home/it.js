@@ -56,6 +56,7 @@ window.MCS_HOME_I18N = { lang: 'it', strings: {
   "More of what mcstats does": "Altro di ciò che fa mcstats",
   "Copy the Java address": "Copia l’indirizzo Java",
   "Copy the Eagler address": "Copia l’indirizzo Eagler",
+  "Copy the Bedrock address": "Copia l’indirizzo Bedrock",
   "Copy our Discord username": "Copia il nostro nome utente Discord",
   "Email us (the address is copied too)": "Scrivici (l’indirizzo viene anche copiato)",
   // the top bar, signed in (public/js/site/site.js)
