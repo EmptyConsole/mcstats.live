@@ -1,5 +1,5 @@
 // Korean (한국어) for the landing page (/): its own words, keyed by the English they replace (public/home.js
-// "language"; src/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/ko.js,
+// "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/ko.js,
 // which is on the page too. The Liveview example stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'ko', strings: {
   "+{n} more": "외 {n}명",

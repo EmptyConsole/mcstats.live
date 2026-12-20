@@ -936,7 +936,7 @@ window.MCS_ADMIN_I18N = { lang: 'id', strings: {
   "Clear the search": "Hapus pencarian",
   "Clear (Esc)": "Hapus (Esc)",
   "Settings": "Pengaturan",
-  // Admin → Network and networks (src/backends.js)
+  // Admin → Network and networks (src/stats/backends.js)
   "Network": "Jaringan",
   "A season for one server starts that server afresh. The others carry on in Season {cur}.": "Season untuk satu server membuat server itu mulai dari awal. Yang lain tetap di Season {cur}.",
   "Which servers it applies to": "Server mana yang berlaku",

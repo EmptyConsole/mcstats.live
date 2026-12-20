@@ -1,12 +1,12 @@
 // GET /api/discord/head/<uuid>.png[?n=<name>]: a player's face (with the hat layer), 64×64, for webhook avatars and
 // embed thumbnails. Discord fetches these itself, so unlike the dashboard's skins they need no sign-in. It says
 // nothing about which servers that player plays on (skins are public at Mojang anyway). Made from the same cached
-// skin the dashboard's player pages use (src/mcassets.js).
+// skin the dashboard's player pages use (src/pages/mcassets.js).
 //
 // A Mojang uuid (version 4) is looked up by uuid only, and the name is ignored: when Mojang is busy it asks mirrors
 // by the same uuid. An offline-mode server's uuids (version 3, made from the name) mean nothing to Mojang, so then
 // the face is looked up by the name, as the dashboard does; without one it's the default face.
-import { serveSkin } from '../mcassets.js';
+import { serveSkin } from '../pages/mcassets.js';
 import { encodePng } from './png.js';
 
 const SIZE = 64;

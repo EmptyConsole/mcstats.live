@@ -1,5 +1,5 @@
 -- The directory: which servers exist, and nothing they record. Every server's stats, chat, members and
--- settings live in its own Durable Object (src/tenant.js); this only finds that object.
+-- settings live in its own Durable Object (src/core/tenant.js); this only finds that object.
 
 CREATE TABLE servers (
   id          TEXT PRIMARY KEY,          -- 16 hex characters, random; names the server's objects. Never changes.

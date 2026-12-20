@@ -1,5 +1,5 @@
 // Simplified Chinese (简体中文) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js
-// "language"; src/lang.js says when it's used). {name} is filled in; Chinese has one form for every count.
+// "language"; src/pages/lang.js says when it's used). {name} is filled in; Chinese has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'zh-CN', strings: {
   // cracked or premium: whether joining needs a paid Minecraft account (app.js "cracked or premium")
@@ -483,7 +483,7 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "This page is only for admins.": "此页面仅供管理员使用。",
   "The sample data has no server to change.": "示例数据没有可更改的服务器。",
   "The sample data has no Discord.": "示例数据没有 Discord。",
-  // networks: several servers on one page (src/backends.js)
+  // networks: several servers on one page (src/stats/backends.js)
   "All servers": "所有服务器",
   "Season {n} is for {server} only.": "第 {n} 赛季仅适用于 {server}。",
   "The other servers carry on in the season before.": "其他服务器继续留在上一个赛季。",

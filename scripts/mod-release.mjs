@@ -1,7 +1,7 @@
 // Puts the mod's jars where the site serves them: every mod/versions/<mc>/build/libs/mcstats-fabric-<version>+mc<mc>.jar
 // (Fabric), mod/paper/<mc>/build/libs/mcstats-paper-<version>+mc<mc>.jar (Paper) and
 // mod/forge/<mc>/build/libs/mcstats-forge-<version>+mc<mc>.jar (Forge) that `./gradlew build` made goes
-// to public/downloads/ (served at /downloads/), then src/modinfo.gen.js is
+// to public/downloads/ (served at /downloads/), then src/mod/modinfo.gen.js is
 // written again so the dashboard lists them (scripts/mod-info.mjs). Older versions' jars already there stay, so
 // admins can still pick them.
 //   npm run build:mod     build every Minecraft version, then this

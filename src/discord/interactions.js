@@ -10,8 +10,8 @@ import { verifiedBody } from './verify.js';
 import { serverForGuild } from './server.js';
 import { autocomplete, command, component } from './commands.js';
 import { NO_PINGS } from './render.js';
-import { limit } from '../limiter.js';
-import { json } from '../util.js';
+import { limit } from '../core/limiter.js';
+import { json } from '../core/util.js';
 
 const PING = 1, COMMAND = 2, COMPONENT = 3, AUTOCOMPLETE = 4;
 const PONG = 1, MESSAGE = 4, DEFERRED = 5, DEFERRED_UPDATE = 6, UPDATE = 7, CHOICES = 8;

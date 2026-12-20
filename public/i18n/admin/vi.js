@@ -936,7 +936,7 @@ window.MCS_ADMIN_I18N = { lang: 'vi', strings: {
   "Clear the search": "Xóa tìm kiếm",
   "Clear (Esc)": "Xóa (Esc)",
   "Settings": "Cài đặt",
-  // Admin → Network and networks (src/backends.js)
+  // Admin → Network and networks (src/stats/backends.js)
   "Network": "Mạng",
   "A season for one server starts that server afresh. The others carry on in Season {cur}.": "Một mùa cho riêng một máy chủ khiến máy chủ đó bắt đầu lại từ đầu. Các máy chủ khác tiếp tục ở Mùa {cur}.",
   "Which servers it applies to": "Áp dụng cho máy chủ nào",

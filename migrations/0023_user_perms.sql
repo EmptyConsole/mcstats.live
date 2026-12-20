@@ -1,4 +1,4 @@
--- What each sign-in may do, set by a super admin on Admin → Roles (src/roles.js). A row is only here for
+-- What each sign-in may do, set by a super admin on Admin → Roles (src/accounts/roles.js). A row is only here for
 -- someone whose permissions were changed: everyone else has the defaults (anyone let in can look and, if
 -- they're on the roster, chat; the ADMIN_EMAIL logins also get the admin page and Liveview).
 -- Super admins (the SUPER_ADMIN_EMAIL secret) can do everything, whatever is here.

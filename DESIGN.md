@@ -76,7 +76,7 @@ Always use the variable, never the hex. Dark follows the system unless the theme
 ### Accent and tab style
 
 Each server picks these on Admin → Layout & UI; the Worker puts the choice on `<html>` before the page is drawn
-([src/look.js](src/look.js)), and the stylesheet's "accent" block turns it into `--series-1` and `--lv1`…`--lv4`.
+([src/pages/look.js](src/pages/look.js)), and the stylesheet's "accent" block turns it into `--series-1` and `--lv1`…`--lv4`.
 
 | On `<html>` | Values | What it does |
 | --- | --- | --- |
@@ -305,7 +305,7 @@ lines up.
 The home page (`/`, [public/index.html](public/index.html), [public/home.js](public/home.js), [public/homesky.js](public/homesky.js),
 [public/home3d.js](public/home3d.js)) introduces mcstats with its own dashboard, not with paragraphs. Each server's
 stats stay at `/<server>`. Nothing on it calls a server; the only requests are the game textures its example
-players wear (`/api/mc/`, the few `src/mcassets.js` allows without a sign-in).
+players wear (`/api/mc/`, the few `src/pages/mcassets.js` allows without a sign-in).
 
 **The examples are the dashboard, not pictures of it.** Each one is built from the dashboard's own classes and
 markup, fed by one made-up server (Birchwood SMP, nine players) so every number agrees with every other. When the
@@ -383,7 +383,7 @@ uppercase section labels (12px/700, `--muted`). It wears the site's green, like 
 ## Extensions
 
 Features only some servers have (Egg SMP's eggs) are called extensions. They live in `public/extensions/<id>/` with their own stylesheet, loaded
-after the site's on those servers only ([src/extensions.js](src/extensions.js)). An extension's styles use the same tokens and
+after the site's on those servers only ([src/pages/extensions.js](src/pages/extensions.js)). An extension's styles use the same tokens and
 shapes as everything else, and its classes carry its own prefix (`.egg-…`). Where it copies the game (an egg's
 in-game tooltip), it follows the in-game tooltip exception above.
 

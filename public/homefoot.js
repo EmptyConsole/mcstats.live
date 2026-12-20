@@ -1,5 +1,5 @@
 // The bottom of the landing page: a slice straight down through a Minecraft world, drawn with the game's own
-// textures (the few the landing page may load: src/mcassets.js, FOOT_BLOCKS).
+// textures (the few the landing page may load: src/pages/mcassets.js, FOOT_BLOCKS).
 //
 // Left of the portal it's the overworld: an oak and spruce wood, a pond, a wheat patch, a cabin whose ladder goes down
 // into an old mineshaft, a dungeon, a dripstone cave with a lava pool (and the diamonds under it), a geode and a lush

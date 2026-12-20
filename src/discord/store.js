@@ -1,4 +1,4 @@
-// What a server keeps about Discord, in its own database (src/tenant/schema.js v7). Everything takes a
+// What a server keeps about Discord, in its own database (src/core/schema.js v7). Everything takes a
 // D1-shaped `db`, so it runs inside the server's Tenant (localDb) and from the Worker or the relay (remoteDb).
 //
 //   discord_link     the Discord server ("guild") this server is linked to: one at most
@@ -6,7 +6,7 @@
 //   discord_config   share (what may go to Discord at all), commands, bridge: JSON each
 //   discord_feeds    where each feed goes: its channel, its webhook, its options, how it's doing
 //   discord_players  Discord users linked to players here
-import { sha256Hex } from '../session.js';
+import { sha256Hex } from '../accounts/session.js';
 import { isSnowflake } from './api.js';
 
 export const FEEDS = ['status', 'events', 'chat', 'digest'];

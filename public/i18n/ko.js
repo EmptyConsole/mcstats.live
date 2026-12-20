@@ -1,5 +1,5 @@
 // Korean (한국어) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js "language";
-// src/lang.js says when it's used). {name} is filled in; Korean has one form for every count.
+// src/pages/lang.js says when it's used). {name} is filled in; Korean has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'ko', strings: {
   // cracked or premium: whether joining needs a paid Minecraft account (app.js "cracked or premium")
@@ -483,7 +483,7 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "This page is only for admins.": "이 페이지는 관리자 전용입니다.",
   "The sample data has no server to change.": "샘플 데이터에는 바꿀 서버가 없습니다.",
   "The sample data has no Discord.": "샘플 데이터에는 Discord가 없습니다.",
-  // networks: several servers on one page (src/backends.js)
+  // networks: several servers on one page (src/stats/backends.js)
   "All servers": "모든 서버",
   "Season {n} is for {server} only.": "시즌 {n}은(는) {server} 전용입니다.",
   "The other servers carry on in the season before.": "다른 서버는 이전 시즌에서 계속됩니다.",

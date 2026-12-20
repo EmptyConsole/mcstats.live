@@ -1,7 +1,7 @@
 // The landing page's 3D: a player with armor and held items (the profile example).
 //
 // The players are the dashboard's own model (public/player3d.js) in the game's real textures: default
-// skins, armor, trims and items, served at /api/mc/ even outside a server (src/mcassets.js, serveHomeAsset).
+// skins, armor, trims and items, served at /api/mc/ even outside a server (src/pages/mcassets.js, serveHomeAsset).
 // What each one wears and carries is written out in public/home.js. Loaded on demand by it.
 import { buildModel, mountPlayer as mountModel } from '/player3d.js';
 

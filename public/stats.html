@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <!-- Google tag, for GA4 (docs/HOW-IT-WORKS.md, "Analytics events"; the same lines are in src/gtag.js). Never loaded on a
+  <!-- Google tag, for GA4 (docs/HOW-IT-WORKS.md, "Analytics events"; the same lines are in src/pages/gtag.js). Never loaded on a
        developer's machine (AGENTS.md): mcsDev also turns off track.js and visit.js there. -->
   <script>
     window.mcsDev = /^(localhost|127(\.\d+){3}|\[::1\]|0\.0\.0\.0|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2})$|\.(localhost|test|local)$/.test(location.hostname);
@@ -56,7 +56,7 @@
           <span>mcstats</span>
         </a>
         <div id="live" class="live" aria-live="polite"><span class="dot"></span><span id="live-text">Loading…</span></div>
-        <!-- cracked or premium: whether players need a paid Minecraft account to join (src/cracked.js), with what that
+        <!-- cracked or premium: whether players need a paid Minecraft account to join (src/stats/cracked.js), with what that
              means a hover, a focus or a tap away (app.js "cracked or premium") -->
         <span class="auth-tag" id="auth-tag" hidden>
           <button type="button" class="auth-tag-btn" id="auth-tag-btn" aria-describedby="auth-tip"><span class="auth-lock" aria-hidden="true"></span><span class="auth-tag-text" id="auth-tag-text"></span></button>
@@ -89,7 +89,7 @@
           <ul class="pfind-list" id="pfind-list" role="listbox" aria-label="Players"></ul>
         </div>
       </div>
-      <!-- on a network (several Minecraft servers on one page, src/backends.js): show all of them, or one
+      <!-- on a network (several Minecraft servers on one page, src/stats/backends.js): show all of them, or one
            (app.js setupBackendPick fills it in) -->
       <label class="bk-pick-wrap"><span class="sr-only">Server</span><select id="bk-pick" class="bk-pick" hidden></select></label>
       <div class="seg name-toggle" id="name-toggle" role="group" aria-label="Show players by" hidden>
@@ -112,7 +112,7 @@
     <!-- Home -->
     <section id="view-home" hidden>
       <div id="sample-warning" class="notice" hidden></div>
-      <!-- the sections of each page are arranged by the server's layout (Admin → Layout, src/layout.js): data-sec
+      <!-- the sections of each page are arranged by the server's layout (Admin → Layout, src/pages/layout.js): data-sec
            names each one, data-tile each number tile -->
       <div class="lay" data-page="home">
       <section class="card about-card" data-sec="about" id="about-card" hidden>
@@ -176,7 +176,7 @@
         <div id="heatmap" class="chart chart-bars"></div>
       </section>
 
-      <!-- the last 7 days next to the 7 before, or the last 24 hours next to the 24 before (app.js renderWeekly, src/insights.js) -->
+      <!-- the last 7 days next to the 7 before, or the last 24 hours next to the 24 before (app.js renderWeekly, src/stats/insights.js) -->
       <section class="card" data-sec="weekly">
         <div class="card-head">
           <div class="card-title">
@@ -286,7 +286,7 @@
           <div class="reg-scroll lb-scroll"><div id="regulars"></div><div class="lb-fade" aria-hidden="true"></div></div>
         </section>
 
-        <!-- the addresses players joined with, for the server's admins only (app.js renderJoins, src/joins.js) -->
+        <!-- the addresses players joined with, for the server's admins only (app.js renderJoins, src/stats/joins.js) -->
         <section class="card" data-sec="joins" id="joins-card" hidden>
           <div class="card-head">
             <div class="card-title">

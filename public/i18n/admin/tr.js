@@ -936,7 +936,7 @@ window.MCS_ADMIN_I18N = { lang: 'tr', strings: {
   "Clear the search": "Aramayı temizle",
   "Clear (Esc)": "Temizle (Esc)",
   "Settings": "Ayarlar",
-  // Admin → Network and networks (src/backends.js)
+  // Admin → Network and networks (src/stats/backends.js)
   "Network": "Ağ",
   "A season for one server starts that server afresh. The others carry on in Season {cur}.": "Tek bir sunucu için sezon, o sunucuyu sıfırdan başlatır. Diğerleri Sezon {cur} içinde devam eder.",
   "Which servers it applies to": "Hangi sunuculara uygulanır",

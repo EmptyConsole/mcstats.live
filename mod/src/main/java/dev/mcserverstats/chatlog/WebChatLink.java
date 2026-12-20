@@ -299,7 +299,7 @@ final class WebChatLink {
 		return true;
 	}
 
-	// A player's mcstats account (2.3.0, the dashboard's src/connect.js): action "status", "connect" (with the
+	// A player's mcstats account (2.3.0, the dashboard's src/accounts/connect.js): action "status", "connect" (with the
 	// email they typed) or "disconnect". done gets the dashboard's answer, { ok, error?, email?, confirmed?,
 	// emailed?, page? }, on a background thread; if the website isn't connected or doesn't answer in time,
 	// { ok: false, error, offline: true }.

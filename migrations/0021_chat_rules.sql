@@ -1,4 +1,4 @@
--- Rules an admin sets for which chat log lines are left out (src/chatrules.js). A line is hidden when
+-- Rules an admin sets for which chat log lines are left out (src/stats/chatrules.js). A line is hidden when
 -- a "hide" rule matches it and no "show" rule does. Each rule can be limited to one kind of line, to
 -- text that is / starts with / contains / ends with something, and to a stretch of time.
 CREATE TABLE chat_rules (

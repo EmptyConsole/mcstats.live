@@ -5,9 +5,9 @@
 // what is the server's: srv.config.share says what it shares with Discord at all (src/discord/store.js), and
 // every number comes through its own API as a viewer (src/discord/server.js).
 import { P } from './api.js';
-import { signToken } from '../session.js';
-import { linkStatus, sendFromDiscord } from '../link.js';
-import { limit } from '../limiter.js';
+import { signToken } from '../accounts/session.js';
+import { linkStatus, sendFromDiscord } from '../live/link.js';
+import { limit } from '../core/limiter.js';
 import {
   advancementTotals, closest, combatTotals, isName, lastHours, leaderboard, onlineNow, PERIOD_WORDS, playerCard, recentDeaths, suggestNames, teamsOf,
 } from './data.js';
@@ -20,9 +20,9 @@ import { cleanCode, getFeeds, playerOf, PRESETS, setLink, unlinkPlayer, useCode 
 import { linkGuild, openServer } from './server.js';
 import { applyPreset, FEED_WORDS, guildInfo, suggestChannels, unlink } from './setup.js';
 import { relayOf } from './relay.js';
-import { serverBySlug, SLUG_RE } from '../directory.js';
+import { serverBySlug, SLUG_RE } from '../core/directory.js';
 import { ADMIN_SUBCOMMANDS } from './definitions.js';
-import { modUpdateNotice as modUpdateFor } from '../admin.js';
+import { modUpdateNotice as modUpdateFor } from '../admin/admin.js';
 
 const say = (content, extra = {}) => ({ content, ...extra });
 const private_ = (content, extra = {}) => ({ content, ephemeral: true, ...extra });
@@ -248,7 +248,7 @@ const MCSTATS = {
     lines.push(mod?.off ? `${em.status_down} The Minecraft server’s admin has turned web chat off (\`web_chat=false\` in the mod’s config): chat and deaths still come, but \`/say\` can’t reach the game.`
       : mod?.linked ? `${em.emerald} The Minecraft server’s mod is connected (${esc(mod.version || 'unknown version')}).`
       : srv.hasMod ? `${em.status_down} The Minecraft server’s mod isn’t connected right now: no chat, deaths or \`/say\` until it is.` : `${em.status_unknown} The Minecraft server doesn’t run the mcstats mod: commands work, but there’s no chat, deaths or advancements.`);
-    // a newer mod than the server runs: the dashboard's update notice (src/admin.js modUpdateNotice)
+    // a newer mod than the server runs: the dashboard's update notice (src/admin/admin.js modUpdateNotice)
     const update = srv.hasMod ? modUpdateNotice(srv, modUpdateFor(srv.env, mod)) : null;
     if (update) lines.push(...update.lines);
     lines.push('');

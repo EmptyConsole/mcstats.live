@@ -1,6 +1,6 @@
 // The site's own pages: the landing page (/), joining a server (/join), making one (/new) and the mcstats
-// account (/account), the account's own list of servers (/servers) and the mod's own page (/mod). Which one this is comes from <body data-page>. Talks to /api/site/* (src/site.js) and
-// /api/account/* (src/account.js).
+// account (/account), the account's own list of servers (/servers) and the mod's own page (/mod). Which one this is comes from <body data-page>. Talks to /api/site/* (src/site/site.js) and
+// /api/account/* (src/accounts/account.js).
 (() => {
   const page = document.body.dataset.page;
   const $ = (s, root = document) => root.querySelector(s);
@@ -44,7 +44,7 @@
     btn.disabled = true;
     try { return await fn(); } finally { btn.disabled = false; }
   }
-  // /new's steps (STEPS there, src/site.js STEPS): a server's saved step reaching the last one means setup is done
+  // /new's steps (STEPS there, src/site/site.js STEPS): a server's saved step reaching the last one means setup is done
   const SETUP_STEPS = 7;
 
   function copyButton(getText, label = 'Copy') {
@@ -89,7 +89,7 @@
   const meNow = () => (meP ||= api('/api/account/me').catch(() => ({ email: null, picture: null, google: false })));
   const meAgain = () => { meP = null; return meNow(); };
 
-  // An account's picture (src/picture.js): an image (a Minecraft head drawn pixel-sharp), or the first letter of its email.
+  // An account's picture (src/accounts/picture.js): an image (a Minecraft head drawn pixel-sharp), or the first letter of its email.
   function pictureEl(pic, email, cls = 'acct-pic') {
     if (pic?.url) {
       const img = h('img', { class: `${cls}${pic.kind === 'minecraft' ? ' mc' : ''}`, src: pic.url, alt: '', decoding: 'async' });
@@ -103,7 +103,7 @@
     return h('span', { class: `${cls} letter`, text: pic?.letter || (String(email || '').trim().charAt(0) || '?').toUpperCase() });
   }
 
-  // "Continue with Google" (src/google.js): a plain link to the Worker, which sends the browser on to Google.
+  // "Continue with Google" (src/accounts/google.js): a plain link to the Worker, which sends the browser on to Google.
   const GOOGLE_G = '<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.33-1.58-5.04-3.7H.96v2.33A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.96 10.72a5.4 5.4 0 0 1 0-3.44V4.95H.96a9 9 0 0 0 0 8.1z"/><path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 .96 4.95l3 2.33C4.67 5.16 6.66 3.58 9 3.58z"/></svg>';
   const KEY_SVG = '<svg viewBox="0 0 18 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M0 2h8v8H0zM2 4v4h4V4zM8 4h10v2H8zM12 6h2v2h-2zM16 6h2v4h-2z"/></svg>';
   const keyIcon = () => { const k = h('span', { class: 'acct-way-key', 'aria-hidden': 'true' }); k.innerHTML = KEY_SVG; return k; };
@@ -117,7 +117,7 @@
     return `/api/account/google/start${q.size ? `?${q}` : ''}`;
   };
 
-  // What came back from Google's screen (src/google.js puts it in ?google=), said in words. Taken off the address.
+  // What came back from Google's screen (src/accounts/google.js puts it in ?google=), said in words. Taken off the address.
   const GOOGLE_SAYS = {
     linked: ['ok', 'Google is linked. You can sign in with it from now on.'],
     expired: ['err', 'That Google sign-in took too long, or was started in another tab. Try again.'],
@@ -139,7 +139,7 @@
   })();
   const googleNote = () => (googleSaid ? h('p', { class: `${googleSaid[0] === 'ok' ? 'site-ok' : 'site-err'} auth-note`, role: googleSaid[0] === 'ok' ? 'status' : 'alert', text: googleSaid[1] }) : null);
 
-  // The link in a code email (src/email.js) leads to /account and ends in #email=…&code=…. Taken off the address at once, so
+  // The link in a code email (src/accounts/email.js) leads to /account and ends in #email=…&code=…. Taken off the address at once, so
   // it isn't left in the history or copied along with the page's address. -> { email, code } or null
   const emailed = (() => {
     const hash = new URLSearchParams(location.hash.slice(1));
@@ -151,8 +151,8 @@
 
   // ---------------- /join ----------------
   // One form: the server's name (or its address) and, for a private server, its password. With no password it's a
-  // public server, found by its name (no two public servers share one: src/directory.js publicNameTaken), or a private
-  // one the signed-in account is a member of; with a password, the private server it's the password of (src/site.js
+  // public server, found by its name (no two public servers share one: src/core/directory.js publicNameTaken), or a private
+  // one the signed-in account is a member of; with a password, the private server it's the password of (src/site/site.js
   // /join), a name before an address. If that finds nothing, the server at that address is asked whether this browser
   // may look already (joined with the password before: GET /<server>/api/can-view in src/index.js, as that cookie is
   // only sent there); if so it goes straight there. A private server and one that doesn't exist answer the same, so the form never says which private servers there are,
@@ -161,7 +161,7 @@
   function joinPage() {
     const slugOf = (v) => v.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9\s_-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 32);
 
-    // sent here by a join link that didn't let them in (src/joinlink.js): say so, once; the password still works
+    // sent here by a join link that didn't let them in (src/accounts/joinlink.js): say so, once; the password still works
     const linkNote = {
       gone: 'That join link doesn’t work any more. Ask whoever sent it for a new one, or join with the server’s name and password.',
       wait: 'That join link was opened too many times from here. Wait a few minutes and open it again, or join with the server’s name and password.',
@@ -259,7 +259,7 @@
   //   next   where the link in the code email should lead on to
   //   start  { email, code } from that link: opens on choosing a password
   //   fixed  an email that's signed in already (an account made with Google): only "set a password" for it
-  // Signing in and making an account also offer Google, when the site has it set up (src/google.js).
+  // Signing in and making an account also offer Google, when the site has it set up (src/accounts/google.js).
   const MISMATCH = 'The two passwords aren’t the same.';
   function authForms({ next, start, done, fixed }) {
     const err = errorLine();
@@ -399,7 +399,7 @@
       h('div', { class: 'site-row' }, out('/api/account/logout', 'Sign out'), out('/api/account/logout-all', 'Sign out everywhere'))));
   }
 
-  // The account's picture (src/picture.js): one tile per choice, Automatic first, then upload or remove one.
+  // The account's picture (src/accounts/picture.js): one tile per choice, Automatic first, then upload or remove one.
   // changed(picture) redraws the picture at the top of the page and in the bar.
   function pictureSection(me, first, changed) {
     const box = h('div', { class: 'pic-box' });
@@ -580,7 +580,7 @@
 
   // ---------------- /servers: the account's own list ----------------
   // Each row: the server (a link to it), your role there, who's on now, and Remove, the one you went into last
-  // first. Remove is leaving the server (src/closing.js): the last one on it is asked first, since that closes it
+  // first. Remove is leaving the server (src/accounts/closing.js): the last one on it is asked first, since that closes it
   // and it's deleted a week later; until then it's under "Closing", with Keep it. Who's on is asked for again
   // every minute.
   const ROLE = {
@@ -1273,7 +1273,7 @@
 
   // Import: optional, for an owner who ran Plan (Player Analytics) before mcstats. It opens on a plain question whose
   // biggest button skips it; saying yes shows the same importer as Admin → Import data (public/admin-data.js,
-  // src/imports/plan.js), loaded only then, talking to this server's API (/<server>/api/admin/import) as the owner
+  // src/admin/imports/plan.js), loaded only then, talking to this server's API (/<server>/api/admin/import) as the owner
   // signed in here. The file is read in the browser and nothing is added until the owner presses Import after the
   // preview. It can be done (or undone) later on the Admin page.
   let importer = null;
@@ -1330,7 +1330,7 @@
   }
 
   // Network: for an owner whose page will cover several Minecraft servers that players move between (a lobby,
-  // survival, creative…, behind Velocity or BungeeCord; src/backends.js). Most have one server, so it opens on a
+  // survival, creative…, behind Velocity or BungeeCord; src/stats/backends.js). Most have one server, so it opens on a
   // plain question whose biggest button skips it. Saying yes explains it in three lines, names the server connected
   // on the last step (it keeps its key, and shows as "Main" until named), and makes each other server a key of its
   // own with its name in it: one file to paste on that server, nothing to edit in it. It's the same API as
@@ -1610,7 +1610,7 @@
       h('div', { class: 'site-row' }, openButton('btn site-go')));
   }
 
-  // Opens the server's page (and marks setup finished, src/site.js /open).
+  // Opens the server's page (and marks setup finished, src/site/site.js /open).
   function openButton(cls = 'btn btn-primary site-go') {
     const open = h('button', { type: 'button', class: cls, text: 'Open my server' });
     open.addEventListener('click', () => busy(open, async () => {
@@ -1692,11 +1692,11 @@
     show(2);
   }
 
-  // The top bar says who's signed in, on every one of these pages: their picture (src/picture.js: a Minecraft head,
+  // The top bar says who's signed in, on every one of these pages: their picture (src/accounts/picture.js: a Minecraft head,
   // their Google picture, one they uploaded, or the first letter of their email) in a square (the whole address is
   // its tooltip), a link to /account. Beside it, "Your servers": a link to /servers that
   // opens a list of them when pointed at or focused, each one a link straight to that server.
-  // Its words are in the landing page's language when it's in one (src/lang.js; public/home.js puts the rest of the page
+  // Its words are in the landing page's language when it's in one (src/pages/lang.js; public/home.js puts the rest of the page
   // in place); the site's other pages are in English. scripts/i18n-check.mjs checks what TL says.
   const TL = (s, vars) => {
     const to = window.MCS_HOME_I18N?.strings[s] ?? window.MCS_I18N?.strings[s];

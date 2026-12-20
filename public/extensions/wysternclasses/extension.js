@@ -1,8 +1,8 @@
 // The WysternCraft Classes extension: each player's WysternClasses class under their name on their page.
 //
 // Switched on by itself the first time the server mod (2.12.0, the Paper plugin with PlaceholderAPI) reports the
-// plugin's classes, and off for good once an admin switches it off (src/extensions.js `auto`). The class comes with
-// the player's gear report (`gear.wysternclass`, src/gear.js), so there's nothing to fetch. It's plain text, always
+// plugin's classes, and off for good once an admin switches it off (src/pages/extensions.js `auto`). The class comes with
+// the player's gear report (`gear.wysternclass`, src/stats/gear.js), so there's nothing to fetch. It's plain text, always
 // in Minecraft's aqua (cyan), whatever colours the plugin gives it. A player with no class has no badge.
 //
 // While it's on, the MMOCore extension shows this class instead of its own (public/extensions/mmocore/extension.js):

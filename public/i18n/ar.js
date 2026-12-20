@@ -1,5 +1,5 @@
 // Arabic (العربية) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js
-// "language"; src/lang.js says when it's used, and puts dir="rtl" on the page). {name} is filled in; a count's
+// "language"; src/pages/lang.js says when it's used, and puts dir="rtl" on the page). {name} is filled in; a count's
 // entry has its forms by the language's plural rules (zero, one, two, few: 3–10, many: 11–99, other: 100…).
 // Numbers keep the digits 0–9 (locale): the number tiles roll them. node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
@@ -484,7 +484,7 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   "This page is only for admins.": "هذه الصفحة للمشرفين فقط.",
   "The sample data has no server to change.": "البيانات التجريبية لا تحتوي على خادم لتغييره.",
   "The sample data has no Discord.": "البيانات التجريبية لا تحتوي على Discord.",
-  // networks: several servers on one page (src/backends.js)
+  // networks: several servers on one page (src/stats/backends.js)
   "All servers": "كل الخوادم",
   "Season {n} is for {server} only.": "الموسم {n} مخصص لـ {server} فقط.",
   "The other servers carry on in the season before.": "تستمر الخوادم الأخرى في الموسم السابق.",

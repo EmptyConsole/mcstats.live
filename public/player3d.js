@@ -5,10 +5,10 @@
 //
 // Textures come from /api/mc/… (the game's own, for the server's version) and /api/skin/<name>. Custom items
 // and armor (an RPG server's swords, hats and sets) come from the server's own resource pack: an item's `look`
-// names pack files (/api/pack/<sha1>, src/pack.js) for its pictures, its 3D model or its armor textures, and a
+// names pack files (/api/pack/<sha1>, src/stats/pack.js) for its pictures, its 3D model or its armor textures, and a
 // player head's `skull` its skin (/api/skull/<id>).
 // Loaded on demand by app.js: mountPlayer(container, { name, uuid?, own?, armor, mainhand?, offhand?, aura?, auraAlways?, signal? })
-// -> { dispose() }. Items are as the server mod reports them (see src/gear.js).
+// -> { dispose() }. Items are as the server mod reports them (see src/stats/gear.js).
 
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 
@@ -420,7 +420,7 @@ function headMatrix(d, size) {
 
 /* ---------- custom 3D items, from the server's resource pack ---------- */
 
-// A model made of boxes, as the game reads them (src/pack.js has the shape): each box from..to in the
+// A model made of boxes, as the game reads them (src/stats/pack.js has the shape): each box from..to in the
 // model's 16-pixel cube, perhaps turned about one axis, each face a part of a picture. Built centred on the
 // cube's middle, y up and the model's south (+z) facing out, like itemGeometry. -> a group, or null.
 const models = new Map();

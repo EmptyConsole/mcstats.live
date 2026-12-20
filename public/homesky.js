@@ -7,7 +7,7 @@
 // sky and the game's sun. In the dark theme it's night: the moon, stars, darker and thinner clouds, and now and then a
 // spell of light rain over most of the sky. Switching themes turns the sky half way round: the sun sets as the moon
 // rises and the wind races. The pointer only tilts the view a little. Drawn only while the hero is on screen.
-// Its textures are the few src/mcassets.js lets the site's pages load without a sign-in.
+// Its textures are the few src/pages/mcassets.js lets the site's pages load without a sign-in.
 (() => {
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 

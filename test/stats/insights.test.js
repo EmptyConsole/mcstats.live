@@ -1,0 +1,163 @@
+// Mod 2.19.0's figures and what's read from them: the game's own counts for each player (blocks mined and placed,
+// mobs killed; src/stats/gamestats.js), how the server is running (Admin → Performance; src/stats/perf.js), the address each
+// player joined with (src/stats/joins.js), what a kill was made with (src/stats/combat.js), and the Activity page's weeks,
+// newcomers, retention and regulars (src/stats/insights.js). And who may read which: performance and join addresses are
+// for this server's admins only.
+import { env, runInDurableObject } from 'cloudflare:test';
+import { describe, expect, it } from 'vitest';
+import { call, chatEvent, idCookie, makeServer, newKey, upload, viewerCookie } from '../helpers.js';
+import { poll } from '../../src/stats/poll.js';
+
+const tenant = (s) => env.TENANT.get(env.TENANT.idFromName(s.id));
+const rows = (server, q, ...args) => runInDurableObject(tenant(server), (_o, s) => s.storage.sql.exec(q, ...args).toArray());
+const ALEX = '00000000-0000-4000-8000-0000000000b1';
+const STEVE = '00000000-0000-4000-8000-0000000000b2';
+const online = (key, body) => upload(key, null, { path: '/api/ingest/online', body });
+async function invite(server, email, role) {
+  expect((await call(`/api/site/servers/${server.slug}/invite`, { method: 'POST', cookie: server.cookie, body: { email, role } })).status).toBe(200);
+  return idCookie(server, email);
+}
+// One minute's check at `ts`, with the mod's list as it would be then.
+async function minute(server, ts, players) {
+  await runInDurableObject(tenant(server), async (obj, state) => {
+    state.storage.sql.exec(
+      `INSERT INTO backend_online (backend, ts, players, stopping) VALUES ('', ?1, ?2, 0)
+       ON CONFLICT(backend) DO UPDATE SET ts = excluded.ts, players = excluded.players, stopping = 0`,
+      ts, JSON.stringify(players));
+    await poll(obj.serverEnv(), ts);
+  });
+}
+
+describe('the game’s own counts', () => {
+  it('the first numbers only set where a player starts; what they grow by is counted for the hour', async () => {
+    const a = await makeServer('ins-stats');
+    const key = await newKey(a);
+    const view = await viewerCookie(a);
+    const players = [{ uuid: ALEX, name: 'Alex' }];
+    expect((await online(key, { players, stats: [{ uuid: ALEX, mined: 5000, placed: 3000, mob_kills: 40 }] })).status).toBe(200);
+    expect(await rows(a, 'SELECT mined, placed, mob_kills FROM player_stats')).toEqual([{ mined: 5000, placed: 3000, mob_kills: 40 }]);
+    expect(await rows(a, 'SELECT COUNT(*) AS n FROM stat_hours')).toEqual([{ n: 0 }]);
+    expect((await online(key, { players, stats: [{ uuid: ALEX, mined: 5120, placed: 3010, mob_kills: 43 }] })).status).toBe(200);
+    expect(await rows(a, 'SELECT mined, placed, mob_kills FROM stat_hours')).toEqual([{ mined: 120, placed: 10, mob_kills: 3 }]);
+    // a total that goes down (a new world) starts the player over, and isn't counted as play
+    expect((await online(key, { players, stats: [{ uuid: ALEX, mined: 10, placed: 0, mob_kills: 0 }] })).status).toBe(200);
+    expect(await rows(a, 'SELECT SUM(mined) AS m FROM stat_hours')).toEqual([{ m: 120 }]);
+    // bad entries are left out and don't refuse the report
+    expect((await online(key, { players, stats: [{ uuid: 'nope', mined: 1, placed: 1, mob_kills: 1 }, { uuid: STEVE, mined: -4, placed: 0, mob_kills: 0 }] })).status).toBe(200);
+    expect(await rows(a, 'SELECT COUNT(*) AS n FROM player_stats')).toEqual([{ n: 1 }]);
+    // the player page: totals, and today from the viewer's midnight
+    await minute(a, Math.floor(Date.now() / 1000) - 60, players);
+    const midnight = Math.floor(Date.now() / 1000) - 3 * 3600;
+    const page = await (await call(`/${a.slug}/api/player/${ALEX}?today=${midnight}`, { cookie: view })).json();
+    expect(page.blocks).toMatchObject({ mined: 10, placed: 0, mined_today: 120, placed_today: 10 });
+    // the Combat page's mob kills, by hour
+    const mobs = await call(`/${a.slug}/api/mobkills`, { cookie: view });
+    expect(mobs.status).toBe(200);
+    expect((await mobs.json()).rows.reduce((n, [, k]) => n + k, 0)).toBe(3);
+    // nobody without access reads them
+    expect((await call(`/${a.slug}/api/mobkills`)).status).not.toBe(200);
+  });
+});
+
+describe('server performance', () => {
+  it('a minute’s figures keep the slowest of its reports, and only this server’s admins see them', async () => {
+    const a = await makeServer('ins-perf');
+    const b = await makeServer('ins-perf-other');
+    const key = await newKey(a);
+    const perf = (tps, mspt) => ({ tps, mspt, ram: 3900, ram_max: 8192, entities: 1800, chunks: 1100 });
+    expect((await online(key, { players: [], perf: perf(19.9, 12) })).status).toBe(200);
+    expect((await online(key, { players: [], perf: perf(6.1, 160) })).status).toBe(200);
+    expect((await online(key, { players: [], perf: perf(19.5, 20) })).status).toBe(200);
+    expect(await rows(a, 'SELECT tps, mspt, ram, entities FROM perf')).toEqual([{ tps: 6.1, mspt: 160, ram: 3900, entities: 1800 }]);
+    // nonsense is left out without refusing the report
+    expect((await online(key, { players: [], perf: { tps: 'fast' } })).status).toBe(200);
+
+    const path = `/${a.slug}/api/admin/perf`;
+    const owner = await call(path, { cookie: a.cookie });
+    expect(owner.status).toBe(200);
+    const d = await owner.json();
+    expect(d.rows.length).toBe(1);
+    expect(d.spikes).toHaveLength(1);
+    expect(d.spikes[0].tps).toBe(6.1);
+    expect((await call(path, { cookie: await invite(a, 'perf-admin@example.org', 'admin') })).status).toBe(200);
+    // refused: a member, a viewer, a stranger, and another server's owner
+    expect((await call(path, { cookie: await invite(a, 'perf-member@example.org', 'member') })).status).toBe(403);
+    expect((await call(path, { cookie: await viewerCookie(a) })).status).toBe(403);
+    expect((await call(path)).status).not.toBe(200);
+    expect((await call(path, { cookie: b.cookie })).status).not.toBe(200);
+    // and another server's page never shows this one's figures
+    expect((await (await call(`/${b.slug}/api/admin/perf`, { cookie: b.cookie })).json()).rows).toEqual([]);
+  });
+});
+
+describe('join addresses', () => {
+  it('each session keeps the address its player joined with; only admins read the counts', async () => {
+    const a = await makeServer('ins-joins');
+    const now = Math.floor(Date.now() / 1000);
+    await minute(a, now - 600, [{ uuid: ALEX, name: 'Alex', host: 'play.example.net' }, { uuid: STEVE, name: 'Steve', host: 'ads.example.net' }]);
+    await minute(a, now - 540, [{ uuid: ALEX, name: 'Alex', host: 'play.example.net' }, { uuid: STEVE, name: 'Steve', host: 'ads.example.net' }]);
+    expect(await rows(a, 'SELECT uuid, host FROM sessions ORDER BY uuid')).toEqual([{ uuid: ALEX, host: 'play.example.net' }, { uuid: STEVE, host: 'ads.example.net' }]);
+
+    const path = `/${a.slug}/api/joins`;
+    const res = await call(path, { cookie: a.cookie });
+    expect(res.status).toBe(200);
+    expect((await res.json()).hosts.map((h) => h.host).sort()).toEqual(['ads.example.net', 'play.example.net']);
+    expect((await call(path, { cookie: await invite(a, 'joins-member@example.org', 'member') })).status).toBe(403);
+    expect((await call(path, { cookie: await viewerCookie(a) })).status).toBe(403);
+    expect((await call(path)).status).not.toBe(200);
+  });
+
+  it('the mod’s list keeps a clean address for each player', async () => {
+    const a = await makeServer('ins-hosts');
+    const key = await newKey(a);
+    expect((await online(key, { players: [{ uuid: ALEX, name: 'Alex', host: 'Play.Example.NET.:25565\u0000FML3\u0000' }, { uuid: STEVE, name: 'Steve', host: '<script>' }] })).status).toBe(200);
+    const kept = JSON.parse((await rows(a, 'SELECT players FROM backend_online'))[0].players);
+    expect(kept.find((p) => p.uuid === ALEX).host).toBe('play.example.net');
+    expect(kept.find((p) => p.uuid === STEVE).host).toBeUndefined();
+  });
+});
+
+describe('what a kill was made with', () => {
+  it('keeps the killer’s item, and the Combat page gives it with each kill', async () => {
+    const a = await makeServer('ins-weapon');
+    const key = await newKey(a);
+    const view = await viewerCookie(a);
+    const kill = chatEvent('Steve was slain by Alex', { kind: 'death', name: 'Steve', uuid: STEVE,
+      death: { cause: 'death.attack.player', killer: 'Alex', killer_uuid: ALEX, item: 'minecraft:mace' } });
+    const fall = chatEvent('Steve fell from a high place', { kind: 'death', name: 'Steve', uuid: STEVE,
+      death: { cause: 'death.fell.accident.generic', item: 'mace' } });
+    expect((await upload(key, [kill, fall])).status).toBe(200);
+    expect(await rows(a, 'SELECT weapon_item FROM deaths ORDER BY ts_ms')).toEqual([{ weapon_item: 'mace' }, { weapon_item: null }]);
+    const d = await (await call(`/${a.slug}/api/combat`, { cookie: view })).json();
+    const col = d.cols.indexOf('item');
+    expect(d.rows.map((r) => r[col]).sort()).toEqual(['mace', null].sort());
+  });
+});
+
+describe('the Activity page’s weeks and newcomers', () => {
+  it('counts this week against the last, newcomers and who came back', async () => {
+    const a = await makeServer('ins-weeks');
+    const view = await viewerCookie(a);
+    const now = Math.floor(Date.now() / 1000);
+    // Alex played ten days ago and today; Steve only today, his first time
+    await minute(a, now - 10 * 86400, [{ uuid: ALEX, name: 'Alex' }]);
+    await minute(a, now - 10 * 86400 + 60, [{ uuid: ALEX, name: 'Alex' }]);
+    await minute(a, now - 300, [{ uuid: ALEX, name: 'Alex' }, { uuid: STEVE, name: 'Steve' }]);
+    await minute(a, now - 240, [{ uuid: ALEX, name: 'Alex' }, { uuid: STEVE, name: 'Steve' }]);
+    const res = await call(`/${a.slug}/api/insights?tz=UTC`, { cookie: view });
+    expect(res.status).toBe(200);
+    const d = await res.json();
+    expect(d.week.now.players).toBe(2);
+    expect(d.week.now.new).toBe(1);
+    expect(d.week.before.players).toBe(1);
+    // the last 24 hours against the 24 before: both today, nobody the day before
+    expect(d.day.now.players).toBe(2);
+    expect(d.day.now.new).toBe(1);
+    expect(d.day.before.players).toBe(0);
+    expect(d.days.at(-1).players).toBe(2);
+    expect(d.days.at(-1).new).toBe(1);
+    expect(d.regulars).toBeTruthy();
+    // a stranger reads nothing
+    expect((await call(`/${a.slug}/api/insights`)).status).not.toBe(200);
+  });
+});

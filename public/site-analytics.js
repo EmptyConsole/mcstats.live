@@ -1,4 +1,4 @@
-// /site-analytics: the site's own numbers, for its operators (src/siteanalytics.js serves this file to nobody else).
+// /site-analytics: the site's own numbers, for its operators (src/site/siteanalytics.js serves this file to nobody else).
 // Everything comes from GET /api/site-analytics/data and is drawn here; the census of the servers is refreshed
 // a batch at a time with POST /api/site-analytics/census. Charts are drawn as SVG on the panel, as everywhere
 // on the site (DESIGN.md, "Charts"): the accent for the main series, blue for a second one, a dashed line in
@@ -366,7 +366,7 @@
 
   // The periods the People and Devices tiles can show. The last 7 and 30 days count each device once however many
   // of those days it visited, worked out from how long it had been away on each visit (gap:<a|s>:<days>,
-  // src/siteanalytics.js). Days are the site analytics' time zone's, so "Today" rather than "the last 24 hours".
+  // src/site/siteanalytics.js). Days are the site analytics' time zone's, so "Today" rather than "the last 24 hours".
   const WINDOWS = [
     ['1', 'Today'], ['7', 'Last 7 days'], ['30', 'Last 30 days'],
     ['w', 'This week'], ['m', 'This month'], ['lm', 'Last month'],

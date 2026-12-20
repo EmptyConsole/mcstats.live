@@ -1,19 +1,19 @@
 // Runs before app.js on a server's stats page (/<server>). The Worker puts window.MCS on the page:
 // { base: '/<server>', slug, name, season, email, account, public, picture }. email: who they are on this server (a
 // member); account: the mcstats account that's signed in, member here or not; picture: that account's picture
-// (src/picture.js: on its own, the head of the player it is on this server).
+// (src/accounts/picture.js: on its own, the head of the player it is on this server).
 //
 // 1. The page's code asks for /api/...; this sends those requests to /<server>/api/... instead, where
 //    this server's viewer cookie goes (it's Path=/<server>). fetch and WebSocket both.
 // 2. The top bar gets a sign-in: to an mcstats account (the site's /account page), which then becomes a
 //    member of this server (chat, and whatever the owner lets you do). Being a member here means nothing on
 //    any other server.
-// 3. And "Add to my servers": this server on the account's own list (/servers, src/myservers.js). M.saved says
+// 3. And "Add to my servers": this server on the account's own list (/servers, src/accounts/myservers.js). M.saved says
 //    whether it's on it (null: nobody's signed in, so the button leads to signing in first).
 (() => {
   const M = window.MCS;
   if (!M || !M.base) return;
-  // The top bar's own words in the server's language (src/lang.js): the dictionary, public/i18n/<code>.js, is
+  // The top bar's own words in the server's language (src/pages/lang.js): the dictionary, public/i18n/<code>.js, is
   // deferred, so it's there by the time mount runs (DOMContentLoaded). The sign-in box stays in English, like the
   // account pages it leads to.
   const T = (s, vars = {}) => {

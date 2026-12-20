@@ -1,5 +1,5 @@
 // Indonesian (Bahasa Indonesia) for a server's pages: what visitors see, keyed by the English it replaces
-// (public/app.js "language"; src/lang.js says when it's used). {name} is filled in; Indonesian has one form for every
+// (public/app.js "language"; src/pages/lang.js says when it's used). {name} is filled in; Indonesian has one form for every
 // count. node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'id', strings: {
   // cracked or premium: whether joining needs a paid Minecraft account (app.js "cracked or premium")
@@ -483,7 +483,7 @@ window.MCS_I18N = { lang: 'id', strings: {
   "This page is only for admins.": "Halaman ini hanya untuk admin.",
   "The sample data has no server to change.": "Data contoh tidak punya server untuk diubah.",
   "The sample data has no Discord.": "Data contoh tidak punya Discord.",
-  // networks: several servers on one page (src/backends.js)
+  // networks: several servers on one page (src/stats/backends.js)
   "All servers": "Semua server",
   "Season {n} is for {server} only.": "Season {n} hanya untuk {server}.",
   "The other servers carry on in the season before.": "Server lain tetap di season sebelumnya.",

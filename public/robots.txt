@@ -1,5 +1,5 @@
 # mcstats. A server's own pages (/<server>) say noindex themselves unless it's public and its owner let search
-# engines in (Admin → Server; src/seo.js). Their pages load their stats from /<server>/api/, so that stays open
+# engines in (Admin → Server; src/site/seo.js). Their pages load their stats from /<server>/api/, so that stays open
 # (a private server's answers 401 anyway); join links are never for crawlers.
 User-agent: *
 Disallow: /api/

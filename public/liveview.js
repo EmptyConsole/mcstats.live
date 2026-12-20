@@ -4,7 +4,7 @@
 // the page changes. The markup it paints into is the #view-live section of index.html; every id there
 // starts with "lv-".
 //
-// What the server mod sends arrives through the dashboard's relay (src/liveview.js): one WebSocket,
+// What the server mod sends arrives through the dashboard's relay (src/live/liveview.js): one WebSocket,
 // /api/liveview/ws, whose binary messages are batches of frames, each either a JSON message or a terrain
 // section. Nothing here talks to the Minecraft server directly.
 //
@@ -29,7 +29,7 @@ const root = document.getElementById('view-live');
 const $ = (id) => document.getElementById('lv-' + id);
 const app = $('app');
 
-// ---------- networks: which server's world (src/backends.js) ----------
+// ---------- networks: which server's world (src/stats/backends.js) ----------
 // On a network (several Minecraft servers on one page) each server has its own world and its own Liveview. This shows
 // one: the one picked in the Liveview bar (kept in this browser), else the one the page's top bar shows, else the
 // first. Every request to /api/liveview says which (?backend=); picking another opens the page again.

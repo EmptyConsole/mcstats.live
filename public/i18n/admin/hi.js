@@ -936,7 +936,7 @@ window.MCS_ADMIN_I18N = { lang: 'hi', strings: {
   "Clear the search": "खोज साफ़ करें",
   "Clear (Esc)": "साफ़ करें (Esc)",
   "Settings": "सेटिंग्स",
-  // Admin → Network and networks (src/backends.js)
+  // Admin → Network and networks (src/stats/backends.js)
   "Network": "नेटवर्क",
   "A season for one server starts that server afresh. The others carry on in Season {cur}.": "एक सर्वर के लिए सीज़न उस सर्वर को नए सिरे से शुरू करता है। बाकी सीज़न {cur} में चलते रहते हैं।",
   "Which servers it applies to": "यह किन सर्वरों पर लागू है",

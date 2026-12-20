@@ -2,60 +2,60 @@
 // own objects. It never takes a server from a request's body or query string.
 //
 //   /<slug>, /<slug>/... a server's pages and API; the server is the one the directory has for <slug>.
-//                        Cookies (src/session.js, src/account.js) are checked here and what they prove goes along as X-MCS-Who.
-//                        /<slug>/join/<token> is its join link (src/joinlink.js).
+//                        Cookies (src/accounts/session.js, src/accounts/account.js) are checked here and what they prove goes along as X-MCS-Who.
+//                        /<slug>/join/<token> is its join link (src/accounts/joinlink.js).
 //   /s/<slug>/...        where servers were before: sent on to /<slug>/..., taking the viewer cookie along
 //   /api/ingest/*        the mod's uploads; the server is the one its key names (mcs_<server id>_…), and that
 //                        server's object checks the key itself. The old shared CHAT_INGEST_TOKEN still works,
 //                        for the first server (LEGACY_SLUG) only.
-//   /api/site/*          joining and making servers, and each account's list of them (src/site.js, src/myservers.js)
-//                        /api/ops/*  the operator's (src/ops.js); /api/site/status and /api/site/skin/* the landing page's
-//                        server status lookup (src/status.js)
-//   /api/account/*       mcstats accounts: signing in and out, passwords (src/account.js)
+//   /api/site/*          joining and making servers, and each account's list of them (src/site/site.js, src/accounts/myservers.js)
+//                        /api/ops/*  the operator's (src/site/ops.js); /api/site/status and /api/site/skin/* the landing page's
+//                        server status lookup (src/site/status.js)
+//   /api/account/*       mcstats accounts: signing in and out, passwords (src/accounts/account.js)
 //   /api/discord/*       the Discord bot: Discord's interactions, adding it to a Discord server, player faces (src/discord/)
 //   /site-analytics, /api/site-analytics/*  numbers about the site itself, for its operators only; anyone else is
-//                        told they aren't authorized (src/siteanalytics.js). /api/site/visit counts devices
+//                        told they aren't authorized (src/site/siteanalytics.js). /api/site/visit counts devices
 //                        (public/visit.js) and /downloads/*.jar counts mod downloads for it
 //   /s1/                 the old season 1 archive address: now the first server's
 //   /api/mc/*            outside a server: just the game textures the landing page's example players wear
-//   everything else      the static pages in public/ (/, /join, /new, /account, …: SITE_PATHS in src/directory.js)
+//   everything else      the static pages in public/ (/, /join, /new, /account, …: SITE_PATHS in src/core/directory.js)
 // The workers.dev address the site had before its domain sends everything on to the domain, except what the
 // mod itself asks for (it doesn't follow redirects).
-import { handleApi } from './api.js';
-import { body, handleSite } from './site.js';
-import { noteServer, saveServer, unsaveServer } from './myservers.js';
-import { accountOf, handleAccount } from './account.js';
-import { pictureOf } from './picture.js';
-import { handleOps } from './ops.js';
-import { serverById, serverBySlug, SITE_PATHS, SLUG_RE } from './directory.js';
-import { canonicalOf, indexable, sitemap } from './seo.js';
-import { serverStatus, statusSkin } from './status.js';
-import { joinByLink } from './joinlink.js';
-import { tenantEnv, tenantStub } from './tenantenv.js';
-import { remoteDb } from './sql.js';
-import { cleanBackend } from './backends.js';
-import { clearCookie, cookie, keyServer, oldServerPath, parseCookies, passwordStamp, sameString, serverPath, verifyToken } from './session.js';
-import { currentSeason } from './seasons.js';
-import { json } from './util.js';
-import { serveHomeAsset } from './mcassets.js';
-import { EXTENSIONS, extensionList, extensionOptions } from './extensions.js';
-import { lookAttrs, lookOf } from './look.js';
-import { homeLangOf, langOf, LANGS, pickedLang, RTL, serverLangOf } from './lang.js';
-import { layoutOf } from './layout.js';
-import { commandsOf } from './commands.js';
+import { handleApi } from './core/api.js';
+import { body, handleSite } from './site/site.js';
+import { noteServer, saveServer, unsaveServer } from './accounts/myservers.js';
+import { accountOf, handleAccount } from './accounts/account.js';
+import { pictureOf } from './accounts/picture.js';
+import { handleOps } from './site/ops.js';
+import { serverById, serverBySlug, SITE_PATHS, SLUG_RE } from './core/directory.js';
+import { canonicalOf, indexable, sitemap } from './site/seo.js';
+import { serverStatus, statusSkin } from './site/status.js';
+import { joinByLink } from './accounts/joinlink.js';
+import { tenantEnv, tenantStub } from './core/tenantenv.js';
+import { remoteDb } from './core/sql.js';
+import { cleanBackend } from './stats/backends.js';
+import { clearCookie, cookie, keyServer, oldServerPath, parseCookies, passwordStamp, sameString, serverPath, verifyToken } from './accounts/session.js';
+import { currentSeason } from './stats/seasons.js';
+import { json } from './core/util.js';
+import { serveHomeAsset } from './pages/mcassets.js';
+import { EXTENSIONS, extensionList, extensionOptions } from './pages/extensions.js';
+import { lookAttrs, lookOf } from './pages/look.js';
+import { homeLangOf, langOf, LANGS, pickedLang, RTL, serverLangOf } from './pages/lang.js';
+import { layoutOf } from './pages/layout.js';
+import { commandsOf } from './mod/commands.js';
 import { handleDiscord } from './discord/index.js';
 import { discordAdmin } from './discord/admin.js';
-import { uploadOrigin } from './site.js';
-import { handleSiteAnalytics, isSitePage, recordVisit, serveDownload, sitePage } from './siteanalytics.js';
-import { hourlyCensus } from './census.js';
-import { purgeClosed } from './closing.js';
-import { teamUseOf } from './teamsync.js';
+import { uploadOrigin } from './site/site.js';
+import { handleSiteAnalytics, isSitePage, recordVisit, serveDownload, sitePage } from './site/siteanalytics.js';
+import { hourlyCensus } from './site/census.js';
+import { purgeClosed } from './accounts/closing.js';
+import { teamUseOf } from './stats/teamsync.js';
 
-export { ServerLink } from './link.js';
-export { Presence } from './presence.js';
-export { LiveRelay } from './liveview.js';
-export { Tenant } from './tenant.js';
-export { Limiter } from './limiter.js';
+export { ServerLink } from './live/link.js';
+export { Presence } from './live/presence.js';
+export { LiveRelay } from './live/liveview.js';
+export { Tenant } from './core/tenant.js';
+export { Limiter } from './core/limiter.js';
 export { DiscordRelay } from './discord/relay.js';
 
 const INGEST = /^\/api\/ingest\/(chat|gear|online|advancements|pack|link|liveview)$/;
@@ -65,9 +65,9 @@ const HERE = (p) => p === '/api/live' || p === '/api/liveview/ws' || p.startsWit
 
 // What the cookies on a request to server `row` prove. who: { viewer, email }, what goes to the server's
 // object. viewer: they joined with this server's password. email: the mcstats account that's signed in
-// (src/account.js); what it may do here, if anything, is the server's to say (src/tenant.js, access()).
+// (src/accounts/account.js); what it may do here, if anything, is the server's to say (src/core/tenant.js, access()).
 // account: that account ({ id, email }), and view: the viewer cookie's { stamp, until }, for the account's
-// list of servers (src/myservers.js).
+// list of servers (src/accounts/myservers.js).
 async function proof(request, env, row, url) {
   const account = await accountOf(request, env);
   if (env.DEV_NO_AUTH === '1' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1')) {
@@ -119,7 +119,7 @@ async function withPreviewTags(res, url) {
   return absoluteOgImage(new HTMLRewriter(), url).transform(res);
 }
 
-// The landing page (/), in the language its visitor picked with the menu in its top bar (src/lang.js; English unless
+// The landing page (/), in the language its visitor picked with the menu in its top bar (src/pages/lang.js; English unless
 // they did): that language's dashboard dictionary (the example dashboard on the page says the same words as the
 // real one) and the landing page's own (public/i18n/home/<code>.js) go on ahead of its scripts, which put them in
 // place (public/home.js). It's the same address in every language, so it isn't kept by caches as one: each request
@@ -194,7 +194,7 @@ async function ingest(request, env, url, ctx, kind) {
   }
   if (!row) return json({ error: 'unauthorized' }, 401);
   const stub = tenantStub(env, row.id);
-  // Which server of a network sent it (mod 2.18.0, backend= in its config; src/backends.js). None is the unnamed
+  // Which server of a network sent it (mod 2.18.0, backend= in its config; src/stats/backends.js). None is the unnamed
   // backend: every single server, and every older mod. A key made for one backend says which itself, and wins.
   const said = cleanBackend(request.headers.get('X-MCS-Backend'));
   if (said == null) {
@@ -208,7 +208,7 @@ async function ingest(request, env, url, ctx, kind) {
     const g = await stub.gate(null);
     return handleApi(request, tenantEnv(env, g.tenant, remoteDb(stub), g.settings, { INGEST_OK: true, BACKEND: backend }), url, ctx);
   }
-  // whether the mod's web chat is switched on (mod 2.7.0, src/tenant.js noteWebChat): forServer drops every
+  // whether the mod's web chat is switched on (mod 2.7.0, src/core/tenant.js noteWebChat): forServer drops every
   // X-MCS- header the request came with, so the one the mod sends is passed on here, as 'on' or 'off' only
   const webChat = request.headers.get('X-MCS-Web-Chat');
   const res = await stub.fetch(forServer(request, url, url.pathname, {
@@ -283,7 +283,7 @@ async function server(request, env, url, ctx, slug, rest) {
   const html = await env.ASSETS.fetch(new Request(new URL('/stats', url)));
   // What the page needs to know about its server, before app.js runs (public/tenant.js reads it).
   const look = lookOf(g.settings);
-  // the language it's shown in, for this viewer (src/lang.js): its dictionary goes on the page before app.js
+  // the language it's shown in, for this viewer (src/pages/lang.js): its dictionary goes on the page before app.js
   const lang = langOf(g.settings, request);
   // and for the footer's language menu: what they picked ('' nothing), what the server would show them instead, and
   // every language there is, [code, its own name]
@@ -297,9 +297,9 @@ async function server(request, env, url, ctx, slug, rest) {
     extension_options: extensionOptions(g.settings),
     // whether this server is on the signed-in account's list (/servers); null when nobody's signed in
     saved,
-    // the signed-in account's picture for the top bar (src/picture.js): on its own, the head of the player it is here
+    // the signed-in account's picture for the top bar (src/accounts/picture.js): on its own, the head of the player it is here
     picture: account ? await pictureOf(env, account.id, row.id) : null,
-    // how its pages are arranged, its description and its icon (Admin → Layout and Server; src/layout.js)
+    // how its pages are arranged, its description and its icon (Admin → Layout and Server; src/pages/layout.js)
     layout: layoutOf(g.settings), about: g.settings.ABOUT || '',
     icon: g.settings.ICON_AT ? `/${row.slug}/api/icon?v=${g.settings.ICON_AT}` : null,
     banner: g.settings.BANNER || '', banner_bg: g.settings.BANNER_BG || '',
@@ -308,17 +308,17 @@ async function server(request, env, url, ctx, slug, rest) {
     // whether a leaderboard range reaching back before the data says where it starts, rather than the season
     data_note: g.settings.DATA_NOTE !== '0',
     // where its teams come from: '' the roster, 'groups' LuckPerms groups, 'guilds' MMOCore guilds, 'classes' MMOCore
-    // classes, and what they're used for: { names, activity, combat } (src/teamsync.js)
+    // classes, and what they're used for: { names, activity, combat } (src/stats/teamsync.js)
     team_source: g.settings.TEAM_SOURCE || '',
     team_use: teamUseOf(g.settings),
-    // the /mcstats commands switched off, and whether the commands box on the Activity page starts closed (src/commands.js)
+    // the /mcstats commands switched off, and whether the commands box on the Activity page starts closed (src/mod/commands.js)
     commands: commandsOf(g.settings),
     // a network's backends, { id, name, color }, [] for a single server; and the seasons that apply to one backend
-    // only, { n: backend } (src/backends.js, src/seasons.js)
+    // only, { n: backend } (src/stats/backends.js, src/stats/seasons.js)
     backends: g.backends || [],
     season_backends: Object.fromEntries(Object.entries(g.settings).filter(([k, v]) => /^SEASON\d{1,2}_BACKEND$/.test(k) && v).map(([k, v]) => [k.match(/\d+/)[0], v])),
   };
-  // Only this server's extensions are put on its page (src/extensions.js), ahead of app.js so they're there when it starts.
+  // Only this server's extensions are put on its page (src/pages/extensions.js), ahead of app.js so they're there when it starts.
   const extras = [
     ...(lang === 'en' ? [] : [`<script src="/i18n/${lang}.js" defer></script>`]),
     // and the admin pages' own words, only for those who can open them
@@ -328,7 +328,7 @@ async function server(request, env, url, ctx, slug, rest) {
       ...EXTENSIONS[id].scripts.map((src) => `<script src="${src}" defer></script>`),
     ]),
   ].join('');
-  // A server that search engines may list (src/seo.js) is titled for the searches it should turn up in, on its
+  // A server that search engines may list (src/site/seo.js) is titled for the searches it should turn up in, on its
   // Activity page; app.js keeps it there (showHome). Every other server's tab is just its name.
   if (indexable(g.settings)) config.seo_title = `${row.name}: Minecraft Server Stats, Players & Playtime`;
   const script = `<script>window.MCS=${JSON.stringify(config).replace(/</g, '\\u003c')};</script><script src="/tenant.js"></script>`;
@@ -337,7 +337,7 @@ async function server(request, env, url, ctx, slug, rest) {
   const ogDesc = (config.about || `${row.name} Minecraft server stats: who’s online, the playtime leaderboard, the chat log, deaths and advancements, on mcstats.live.`).slice(0, 300);
   const ogImage = config.icon ? new URL(config.icon, url).href : null;
   const out = absoluteOgImage(new HTMLRewriter(), url)
-    // the server's accent color and tab style, on <html> before anything is drawn (src/look.js)
+    // the server's accent color and tab style, on <html> before anything is drawn (src/pages/look.js)
     .on('html', { element(e) {
       for (const [k, v] of Object.entries(lookAttrs(look))) e.setAttribute(k, v);
       e.setAttribute('lang', lang);
@@ -345,7 +345,7 @@ async function server(request, env, url, ctx, slug, rest) {
     } })
     .on('head', { element(e) { e.prepend(script, { html: true }); } })
     .on('title', { element(e) { e.setInnerContent(config.seo_title || row.name); } })
-    // search engines: only a public server whose owner said yes (src/seo.js); every other server page stays noindex
+    // search engines: only a public server whose owner said yes (src/site/seo.js); every other server page stays noindex
     .on('meta[name="robots"]', { element(e) {
       if (!indexable(g.settings)) return;
       e.setAttribute('content', 'index, follow');
@@ -366,8 +366,8 @@ async function server(request, env, url, ctx, slug, rest) {
 
 export default {
   // Once an hour: the site analytics' census of the servers whose numbers are oldest, and today's totals
-  // (src/census.js), and deleting the servers that closed a week ago (src/closing.js). Each server's own status
-  // checks don't use this: they run on its own alarm (src/tenant.js).
+  // (src/site/census.js), and deleting the servers that closed a week ago (src/accounts/closing.js). Each server's own status
+  // checks don't use this: they run on its own alarm (src/core/tenant.js).
   async scheduled(_event, env, ctx) {
     ctx.waitUntil(hourlyCensus(env).catch((err) => console.error('census:', err.message)));
     ctx.waitUntil(purgeClosed(env).catch((err) => console.error('closing:', err.message)));

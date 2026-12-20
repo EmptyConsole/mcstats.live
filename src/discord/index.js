@@ -8,8 +8,8 @@
 //   GET  /api/discord/head/<uuid>.png  a player's face, for webhook avatars and thumbnails (src/discord/head.js)
 //   GET  /api/discord/sprite/<name>.png  a Minecraft item texture, scaled up (src/discord/icons.js)
 //   GET  /api/discord/chart.png          a bar or hourly chart for an embed (src/discord/chart.js)
-import { json } from '../util.js';
-import { uploadOrigin } from '../site.js';
+import { json } from '../core/util.js';
+import { uploadOrigin } from '../site/site.js';
 import { handleInteraction } from './interactions.js';
 import { connect, install, oauth } from './install.js';
 import { serveHead } from './head.js';

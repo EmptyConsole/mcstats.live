@@ -1,10 +1,10 @@
--- mcstats accounts: one per email address, with a password. Signing in is site-wide (src/account.js); what an
+-- mcstats accounts: one per email address, with a password. Signing in is site-wide (src/accounts/account.js); what an
 -- account may do on a server is still that server's own business (its user_perms, by email).
 
 CREATE TABLE accounts (
   id             TEXT PRIMARY KEY,        -- 32 hex characters, random. Never changes.
   email          TEXT NOT NULL UNIQUE,    -- lowercased; proven with an emailed code before the account exists
-  pw_hash        TEXT,                    -- src/password.js: "v1$<rounds>$<salt>$<hash>". Never the password.
+  pw_hash        TEXT,                    -- src/accounts/password.js: "v1$<rounds>$<salt>$<hash>". Never the password.
                                           -- NULL is for an account with no password (signing in with Google or
                                           -- Discord, later): it can't be signed in to with one.
   created_at     INTEGER NOT NULL,        -- unix seconds

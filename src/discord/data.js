@@ -1,8 +1,8 @@
 // The numbers behind the bot's answers and posts, read from a server the way its dashboard reads them
 // (src/discord/server.js: as a viewer, through its own API). A few things the dashboard works out in the
 // browser (who's top for kills, each player's advancements) are worked out here instead.
-import { canonName } from '../aliases.js';
-import { notHidden } from '../hidden.js';
+import { canonName } from '../stats/aliases.js';
+import { notHidden } from '../stats/hidden.js';
 import { dayStart } from './text.js';
 
 const DAY = 86400;
@@ -65,7 +65,7 @@ export async function leaderboard(srv, period = 'season') {
   return (await srv.view(`/api/leaderboard?${periodQuery(srv, period)}`)).players || [];
 }
 
-// Every counted death in the season, as [id, ts, victim, killer, cause, mob] (src/combat.js).
+// Every counted death in the season, as [id, ts, victim, killer, cause, mob] (src/stats/combat.js).
 async function deaths(srv, period = 'season') {
   return (await srv.view(period === 'all' ? '/api/combat' : `/api/combat?season=${srv.season}`)).rows || [];
 }

@@ -2,18 +2,18 @@
 // kill streaks and PvP kills, deaths and K/D from the WysternKills plugin, kept and read back for the Combat page and
 // players' pages.
 //
-// It's bundled into the Worker through src/extensions.js (`server`), and kept out of the site's public files by
+// It's bundled into the Worker through src/pages/extensions.js (`server`), and kept out of the site's public files by
 // public/.assetsignore. The Worker asks it at three places:
 //   gear(db, reports)   every gear upload from the server mod, whether or not the extension is on (so switching it on
 //                       shows what was already reported): statements to keep the numbers in it
-//   wants(report)       whether an upload has what it's for: the first one switches it on (src/extensions.js `auto`)
-//   routes              its own API, answered only where the extension is switched on (src/api.js)
+//   wants(report)       whether an upload has what it's for: the first one switches it on (src/pages/extensions.js `auto`)
+//   routes              its own API, answered only where the extension is switched on (src/core/api.js)
 //
 // The server mod (2.10.0, the Paper plugin with PlaceholderAPI and WysternKills) sends `rpg.pvp` with each player's gear
 // report, at most once a minute and only when something changed: { bounty, bounty_text, bounty_short, rank, streak,
 // kills, deaths, kdr }, read from %wysternkills_bounty%, _bounty_formatted%, _bounty_short%, _rank%, _streak%,
 // _kills%, _deaths% and _kdr%. Only players who are online are read, so an offline player's numbers are as they were
-// when they were last on. Kept in the server's database (src/tenant/schema.js v12):
+// when they were last on. Kept in the server's database (src/core/schema.js v12):
 //   pvp_stats     each player's latest numbers (one row per name)
 //   pvp_history   a row whenever their bounty, streak, kills or deaths changed. Bounties being raised, claimed and
 //                 kill streaks are worked out from these: a bounty that went down while its owner's deaths went up was
@@ -22,9 +22,9 @@
 //   GET /api/pvp/summary              everyone at once, for the Combat page
 //   GET /api/pvp/player?name=<name>   one player's, for their page
 
-import { canonName, canonUuid, playerGroup } from '../../../src/aliases.js';
-import { notHidden } from '../../../src/hidden.js';
-import { json } from '../../../src/util.js';
+import { canonName, canonUuid, playerGroup } from '../../../src/stats/aliases.js';
+import { notHidden } from '../../../src/stats/hidden.js';
+import { json } from '../../../src/core/util.js';
 
 const NAME_RE = /^[A-Za-z0-9_.]{1,20}$/;
 const HISTORY_SCAN = 5000; // the newest history rows the feed and the bounty hunters are worked out from
@@ -104,7 +104,7 @@ function currencyOf(texts) {
 //     streak   { streak }                 they reached a kill streak milestone (3, 5, 10, …)
 //     ended    { streak, by? }            a streak of 3 or more ended with their death
 //   hunters: { killer name: { amount, count } }
-//   claims: the ids of the deaths (src/combat.js) that claimed a bounty, for the Combat chart's bounty kills
+//   claims: the ids of the deaths (src/stats/combat.js) that claimed a bounty, for the Combat chart's bounty kills
 async function feed(db, hiddenSet) {
   const { results } = await db.prepare(
     `SELECT h.name, ${canonName('h.name')} AS main, h.ts, h.bounty, h.streak, h.deaths,

@@ -1,5 +1,5 @@
 // Turkish (Türkçe) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js "language";
-// src/lang.js says when it's used). {name} is filled in; Turkish nouns stay singular after a number.
+// src/pages/lang.js says when it's used). {name} is filled in; Turkish nouns stay singular after a number.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'tr', strings: {
   // cracked or premium: whether joining needs a paid Minecraft account (app.js "cracked or premium")
@@ -483,7 +483,7 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "This page is only for admins.": "Bu sayfa yalnızca yöneticiler içindir.",
   "The sample data has no server to change.": "Örnek verilerde değiştirilecek bir sunucu yok.",
   "The sample data has no Discord.": "Örnek verilerde Discord yok.",
-  // networks: several servers on one page (src/backends.js)
+  // networks: several servers on one page (src/stats/backends.js)
   "All servers": "Tüm sunucular",
   "Season {n} is for {server} only.": "Sezon {n} yalnızca {server} için.",
   "The other servers carry on in the season before.": "Diğer sunucular önceki sezonda devam eder.",

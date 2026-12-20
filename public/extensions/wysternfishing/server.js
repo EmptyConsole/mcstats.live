@@ -2,28 +2,28 @@
 // player's catches, unique catches and sea creatures from the WysternFishing plugin, with where they rank and the
 // server's top fishers, kept and read back for players' pages.
 //
-// It's bundled into the Worker through src/extensions.js (`server`), and kept out of the site's public files by
+// It's bundled into the Worker through src/pages/extensions.js (`server`), and kept out of the site's public files by
 // public/.assetsignore. The Worker asks it at three places:
 //   gear(db, reports)   every gear upload from the server mod, whether or not the extension is on (so switching it on
 //                       shows what was already reported): statements to keep the numbers in it
-//   wants(report)       whether an upload has what it's for: the first one switches it on (src/extensions.js `auto`)
-//   routes              its own API, answered only where the extension is switched on (src/api.js)
+//   wants(report)       whether an upload has what it's for: the first one switches it on (src/pages/extensions.js `auto`)
+//   routes              its own API, answered only where the extension is switched on (src/core/api.js)
 //
 // The server mod (2.11.0, the Paper plugin with PlaceholderAPI and WysternFishing) sends `rpg.fishing` with each online
 // player's gear report, at most once a minute and only when something changed: { catches, unique, creatures, rank:
 // { catches?, unique?, creatures? }, top? }, read from %wysternfishing_catches%, _unique%, _creatures% and
 // _rank_<kind>% ("-", unranked, is left out). top is the plugin's own top ten of each kind ({ kind: [[name, value]] },
 // from %wysternfishing_top_<kind>_<n>_name% and _value%); it's the same for everyone, so it comes with one player's
-// report only. Kept in the server's database (src/tenant/schema.js v13):
+// report only. Kept in the server's database (src/core/schema.js v13):
 //   fishing_stats    each player's latest numbers (one row per name)
 //   fishing_history  a row whenever one of their counts changed, for their catches over time
 //   fishing_top      the plugin's top ten of each kind, as last sent
 //
 //   GET /api/fishing/player?name=<name>   one player's, with the top fishers of each kind
 
-import { canonName, canonUuid, playerGroup } from '../../../src/aliases.js';
-import { notHidden } from '../../../src/hidden.js';
-import { json } from '../../../src/util.js';
+import { canonName, canonUuid, playerGroup } from '../../../src/stats/aliases.js';
+import { notHidden } from '../../../src/stats/hidden.js';
+import { json } from '../../../src/core/util.js';
 
 const NAME_RE = /^[A-Za-z0-9_.]{1,20}$/;
 export const KINDS = ['catches', 'unique', 'creatures'];

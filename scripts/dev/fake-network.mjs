@@ -1,10 +1,10 @@
-// Makes a test server that is a network (src/backends.js), full of made-up players, and keeps it going: for the
+// Makes a test server that is a network (src/stats/backends.js), full of made-up players, and keeps it going: for the
 // site's operators, to try networks (Admin → Network, the server menu, the tags) on a real copy of the site.
 //
 //   OPS_TOKEN=… node scripts/dev/fake-network.mjs --url https://mcstats.live --slug test-network --name test \
 //     --password testingroom --owner you@example.org [--admin someone@example.org] [--days 21] [--live 120]
 //
-// 1. makes the server through the operator's routes (src/ops.js): private, with that join password, its owner and
+// 1. makes the server through the operator's routes (src/site/ops.js): private, with that join password, its owner and
 //    admins, and a mod key (a new one each run: the old one stops working);
 // 2. puts in its history: --days days of four backends (lobby, survival, creative, skyblock) with players moving
 //    between them, their sessions and time on each, each minute's counts, the chat log and deaths, and what mod
@@ -89,7 +89,7 @@ const LINES = {
   skyblock: ['my island is 20 levels now', 'cobble gen go brrr', 'anyone got a spare sapling', 'fell off again lol', 'trading melons for lava', 'just got a lava bucket'],
 };
 // InteractiveChat lines: [i] and [inv] show an item or inventory, @Name mentions someone. The mod sends them with the
-// plugin's markers in them; src/chat.js puts back what was typed. (The history's lines are stored as typed.)
+// plugin's markers in them; src/stats/chat.js puts back what was typed. (The history's lines are stored as typed.)
 const IC_LINES = [['look at my [i]', 'look at my <chat={u}:[i]:>'], ['[inv] full of diamonds', '<chat={u}:[inv]:> full of diamonds'],
   ['@{o} come to spawn', '<chat={u}:<IC^@{o}>:> come to spawn'], ['got this from the end [i]', 'got this from the end <chat={u}:[i]:>']];
 const DEATHS = {
@@ -122,7 +122,7 @@ async function importRows(table, columns, rows) {
   for (let i = 0; i < rows.length; i += 4000) await ops(`/servers/${SLUG}/import`, { table, columns, rows: rows.slice(i, i + 4000) });
   console.log(`  ${table}: ${rows.length}`);
 }
-// every row of one of the tables src/ops.js lets us read, a page at a time
+// every row of one of the tables src/site/ops.js lets us read, a page at a time
 async function readAll(table) {
   const out = [];
   for (let after = 0; ;) {
@@ -164,7 +164,7 @@ async function loadServer() {
 }
 
 // ---------- the minute counts, blocks and performance, from time on each backend ----------
-// stints: [uuid, backend, start, end] with end the last minute check they were seen at (as src/poll.js keeps them)
+// stints: [uuid, backend, start, end] with end the last minute check they were seen at (as src/stats/poll.js keeps them)
 function perMinuteOf(stints, from, to) {
   const per = new Map(); // ts -> Map(backend -> n)
   for (const [, b, a, z] of stints) {
@@ -317,7 +317,7 @@ async function history() {
   const players = PLAYERS.filter((p) => first.has(p.uuid)).map((p) => [p.uuid, p.name, Math.min(first.get(p.uuid), server?.known.get(p.uuid) ?? Infinity)]);
   const per = perMinuteOf(stints, start, now + POLL);
   const { snapshots, backendRows, hourly } = checksOf(per, start, now + POLL);
-  // (an hour the server already has checks in is counted again by the next minute check, src/poll.js)
+  // (an hour the server already has checks in is counted again by the next minute check, src/stats/poll.js)
   console.log(`history: ${new Date(start * 1000).toISOString()} to now, ${players.length} players, ${sessions.length} sessions`);
   await importRows('players', ['uuid', 'name', 'first_seen'], players);
   await importRows('sessions', ['uuid', 'start_ts', 'end_ts', 'host'], sessions);
@@ -435,7 +435,7 @@ async function extras() {
   await importRows('perf', PERF_COLS, perfOf(fullPer, Math.max(from, minute(Date.now() / 1000) - 30 * 86400), s.last_check + POLL));
 }
 
-// everyone's blocks and mob kills so far, which the live part counts on from (src/gamestats.js takes the mod's
+// everyone's blocks and mob kills so far, which the live part counts on from (src/stats/gamestats.js takes the mod's
 // running totals, so they must not go down)
 const totals = new Map();
 async function loadTotals() {

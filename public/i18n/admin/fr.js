@@ -936,7 +936,7 @@ window.MCS_ADMIN_I18N = { lang: 'fr', strings: {
   "Clear the search": "Effacer la recherche",
   "Clear (Esc)": "Effacer (Échap)",
   "Settings": "Paramètres",
-  // Admin → Network and networks (src/backends.js)
+  // Admin → Network and networks (src/stats/backends.js)
   "Network": "Réseau",
   "A season for one server starts that server afresh. The others carry on in Season {cur}.": "Une saison pour un seul serveur fait repartir ce serveur de zéro. Les autres continuent dans la saison {cur}.",
   "Which servers it applies to": "Les serveurs concernés",

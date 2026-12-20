@@ -4,7 +4,7 @@
 import { barChartUrl, lineChartUrl } from './chart.js';
 import { EM } from './emoji.js';
 import { clip, color, dur, esc, hours, nameMd, plural, stamp } from './text.js';
-import { compareVersions } from '../modupdate.js';
+import { compareVersions } from '../mod/modupdate.js';
 
 export const NO_PINGS = { parse: [] };
 export const LINK = 5; // button style: a link
@@ -333,7 +333,7 @@ export function deathsEmbed(srv, name, list, em = EM) {
 // One feed line for an event from the game (src/discord/relay.js).
 export function eventLine(e, em = EM) {
   const line = eventText(e, em);
-  // on a network, which of its servers it happened on (src/backends.js)
+  // on a network, which of its servers it happened on (src/stats/backends.js)
   return e.where && e.kind !== 'season' ? `${line} · ${esc(e.where)}` : line;
 }
 
@@ -421,7 +421,7 @@ export function helpEmbed(srv, em = EM) {
 }
 
 // A newer server mod, for /mcstats status: the dashboard's update notice (public/app.js renderModUpdate and Admin →
-// Mod and commands) in Discord's words. `u` is modUpdateNotice() from src/admin.js; its `auto` says how the mod's
+// Mod and commands) in Discord's words. `u` is modUpdateNotice() from src/admin/admin.js; its `auto` says how the mod's
 // update of itself is going: 'soon' (a mod from 2.15.0 is left a few minutes to do it), 'live', 'staged',
 // 'downloading', 'failed', 'manual' or 'off'. Returns { lines, buttons, act }: act is whether an admin has
 // something to do (download a jar or restart for an urgent one), which /mcstats help mentions.

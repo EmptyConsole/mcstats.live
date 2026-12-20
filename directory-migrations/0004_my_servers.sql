@@ -1,4 +1,4 @@
--- Each account's own list of servers ("Your servers", /servers; src/myservers.js): the ones it made, joined or
+-- Each account's own list of servers ("Your servers", /servers; src/accounts/myservers.js): the ones it made, joined or
 -- became a member of, and any it added from a server's page. In the order the account put them.
 --
 -- A server goes on the list by itself when it's made, joined with its password, or opened by a member; taking
@@ -11,7 +11,7 @@ CREATE TABLE account_servers (
   position    INTEGER NOT NULL,          -- 1, 2, 3… within the account; the list is shown in this order
   added_at    INTEGER NOT NULL,          -- unix seconds
   removed_at  INTEGER,                   -- taken off the list (NULL: on it)
-  -- Joined with the server's password while signed in: the password's stamp then (src/session.js passwordStamp)
+  -- Joined with the server's password while signed in: the password's stamp then (src/accounts/session.js passwordStamp)
   -- and when that viewer cookie runs out. The cookie itself is only sent to the server's own pages, so this is
   -- how the list knows the account may still look at a private server it isn't a member of.
   view_stamp  TEXT,

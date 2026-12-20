@@ -46,7 +46,7 @@ function headImg(name, size, attrs = {}) {
 
 /* ---------- language ---------- */
 
-// The language the page is in (src/lang.js): as its server's admins set it on Admin → Server, or each viewer's own.
+// The language the page is in (src/pages/lang.js): as its server's admins set it on Admin → Server, or each viewer's own.
 // The pages are written in English; for another language the Worker puts its dictionary (public/i18n/<code>.js) on
 // the page ahead of this script, as window.MCS_I18N = { lang, strings }. The dictionary is keyed by the English
 // text itself, so whatever it doesn't have yet stays in English rather than going blank.
@@ -293,7 +293,7 @@ function dbLimitMessage(resetsAt) {
   return L('The site hit its database’s free-plan daily limit, so nothing can load until about {at} today, when the limit resets. No data is lost; please check back then.', { at });
 }
 
-/* ---------- networks: several Minecraft servers on one page (src/backends.js) ---------- */
+/* ---------- networks: several Minecraft servers on one page (src/stats/backends.js) ---------- */
 
 // A network's servers ("backends"), as the Worker put them on the page: [{ id, name, color }], [] for a single
 // server, which then shows nothing of this. A visitor can pick one (the menu in the top bar): the charts, the
@@ -383,7 +383,7 @@ let nameMode = recall('nameMode') === 'real' ? 'real' : 'ign'; // what the IGN /
 // its color from a stylesheet written here (the page's own carries red and blue until this loads).
 let teams = [];
 const teamById = new Map();
-// What the server's teams are used for (Admin → Teams → Use teams for; src/teamsync.js teamUseOf): names in their
+// What the server's teams are used for (Admin → Teams → Use teams for; src/stats/teamsync.js teamUseOf): names in their
 // team's colour, the Activity page's by-team views, and the Combat page's scoreboard and kills chart. Each is
 // switched off apart, so a server can, say, colour names by LuckPerms group without splitting its charts by them.
 const teamUse = { names: true, activity: true, combat: true, ...(MCS.team_use || {}) };
@@ -571,7 +571,7 @@ $('#name-toggle').addEventListener('click', (e) => {
 
 /* ---------- extensions ---------- */
 
-// Features only some servers have live apart from this file, in public/extensions/<id>/ (src/extensions.js): the
+// Features only some servers have live apart from this file, in public/extensions/<id>/ (src/pages/extensions.js): the
 // Worker puts a server's extensions on its page ahead of this script, and each adds itself to
 // window.MCS_EXTENSIONS as { id, setup(api), …hooks }. setup gets the helpers below once. The hooks, all
 // optional, are asked at the places they name:
@@ -596,7 +596,7 @@ $('#name-toggle').addEventListener('click', (e) => {
 //   layoutNames            (not a hook: a property) { extension?: [name, note], extensionwide?: [name, note] }: what
 //                             its playerCard and playerDetails are called in Admin → Layout & UI, and what they show
 //   layout                 (not a hook: a property) the extension's places in the layout: { player: { after, sections },
-//                             <its page id>: { own: true, name, sections, tiles } } (see "layout" below; src/extensions.js
+//                             <its page id>: { own: true, name, sections, tiles } } (see "layout" below; src/pages/extensions.js
 //                             has the same for the Worker)
 //   nameTag(name, where)   -> { text, title?, color?, tint? }|null  a small tag after a player's name wherever it's drawn
 //                             (a badge on `color` when it has one): the MMOCore extension's guild tags. In the chat log
@@ -673,7 +673,7 @@ async function showExtensionPage(page, opts = {}) {
 
 /* ---------- layout: how each page's sections and number tiles are arranged (Admin → Layout) ---------- */
 
-// The same pages, sections and tiles as src/layout.js, as the admin page names them.
+// The same pages, sections and tiles as src/pages/layout.js, as the admin page names them.
 //   section: [id, name, glyph (the little drawing Admin → Layout shows), renamable, note?]
 const LAYOUT_PAGES = {
   home: {
@@ -695,7 +695,7 @@ const LAYOUT_PAGES = {
     ],
     tiles: [['online', LA('Online now')], ['peak', LA('Peak today')], ['played', LA('Total played')], ['seen', LA('Players seen')]],
     // who's online as name chips, or (names off) just their heads, with the name and time on hover; and, section by
-    // section, whether AFK time is told apart from time played (src/afk.js; only offered on a server that has it).
+    // section, whether AFK time is told apart from time played (src/stats/afk.js; only offered on a server that has it).
     // [key, name, shown at first, the name mid-sentence (else it's lower-cased)]
     toggles: {
       // (afkcount: the amber "1 AFK" under the Online now number, which servers switch on if they want it)
@@ -737,7 +737,7 @@ const LAYOUT_DEFAULT_W = {
 };
 const LAYOUT_SPAN = { full: 6, wide: 4, half: 3, narrow: 2 };
 
-// Extensions' places in the layout (each one's `layout`, as src/extensions.js has it for src/layout.js): sections they
+// Extensions' places in the layout (each one's `layout`, as src/pages/extensions.js has it for src/pages/layout.js): sections they
 // add to the site's pages, put in after one of the page's own, and pages of their own (the MMOCore extension's
 // Profiles page). Sections: [id, name, glyph, renamable, note, width, hidden by default?]; tiles: [id, name, hidden?].
 // A section an extension adds to a page here gets an empty card in it, for the extension to fill (playerSection).
@@ -777,7 +777,7 @@ for (const a of EXTENSIONS) {
 }
 const hiddenAtFirst = (page, id) => !!LAYOUT_DEFAULT_HIDE[page]?.has(id);
 // The colors a board's bars can be given in Admin → Layout & UI (the pages that list `accents`: the MMOCore
-// extension's boards), as src/layout.js ACCENTS; none is the board's own colors (a class's, a currency's, …).
+// extension's boards), as src/pages/layout.js ACCENTS; none is the board's own colors (a class's, a currency's, …).
 const LAYOUT_ACCENTS = [
   ['accent', LA('The site’s accent'), 'var(--series-1)'], ['red', LA('Red'), 'var(--rpg-red, var(--critical))'], ['orange', LA('Orange'), 'var(--series-2)'],
   ['amber', LA('Gold'), 'var(--series-3)'], ['green', LA('Green'), 'var(--good)'], ['teal', LA('Teal'), 'var(--rpg-teal, #14918c)'],
@@ -806,7 +806,7 @@ for (const [id, kind] of [['extension', LA('Extension card')], ['extensionwide',
   LAYOUT_KIND[`player:${id}`] = kind;
 }
 
-// Every page and tile, in a layout's order, filled in where it says nothing (as src/layout.js cleanLayout).
+// Every page and tile, in a layout's order, filled in where it says nothing (as src/pages/layout.js cleanLayout).
 function fullLayout(l) {
   const out = { tiles: {}, ...(Array.isArray(l?.tabs) && l.tabs.length && { tabs: [...l.tabs] }) };
   for (const [page, info] of Object.entries(LAYOUT_PAGES)) {
@@ -814,7 +814,7 @@ function fullLayout(l) {
     const given = (Array.isArray(l?.[page]) ? l[page] : []).filter((s) => ids.includes(s?.id));
     const rows = given.map((s) => ({ id: s.id, w: LAYOUT_SPAN[s.w] ? s.w : LAYOUT_DEFAULT_W[page][s.id], ...(s.hide && { hide: true }), ...(s.title && { title: s.title }), ...(accentOf(s.c) && { c: s.c }), ...(togglesOf(page, s.id, s.t) && { t: togglesOf(page, s.id, s.t) }) }));
     // a section that's new since the layout was saved goes between the two it sits between by default, when
-    // the layout has both in that order; otherwise at the end (as src/layout.js)
+    // the layout has both in that order; otherwise at the end (as src/pages/layout.js)
     // (the nearest ones it has on each side, so two new sections in a row both find their place)
     ids.forEach((id, i) => {
       if (rows.some((r) => r.id === id)) return;
@@ -945,7 +945,7 @@ applyLayout(layoutSaved, { redraw: false });
 // The top of the Activity page: the server's icon, name and description (Admin → Server), as saved, or as
 // they're being changed there.
 // Shown only when the owner switches it on; until they choose, it's on once there's an icon.
-// What can be behind it (BANNER_BGS in src/layout.js, and '' the plain card): [value, name, what it is].
+// What can be behind it (BANNER_BGS in src/pages/layout.js, and '' the plain card): [value, name, what it is].
 const BANNER_BGS = [
   ['', LA('Plain'), LA('The card as every other card on the page.')],
   ['art', LA('Icon art'), LA('The icon blown up behind it, pixels kept square, fading to dark under the words.')],
@@ -972,7 +972,7 @@ function renderAbout() {
 }
 
 // What players can type in game: the mod's /mcstats commands (mod McstatsCommands.HELP). Keep them in step with the mod.
-//   [command, what it does, id]: the id is what Admin → Mod and commands switches it off by (src/commands.js);
+//   [command, what it does, id]: the id is what Admin → Mod and commands switches it off by (src/mod/commands.js);
 //   help has none, and can't be switched off.
 const MC_COMMANDS = [
   ['/mcstats', 'Open the mcstats menu', 'view'],
@@ -1706,7 +1706,7 @@ function noDataBlock(svg, parent, id, x0, x1, top, height, { label = true, text 
   }
 }
 
-// Stretches nothing was recorded (src/silences.js: no check from mcstats or an import, and no word of the server
+// Stretches nothing was recorded (src/stats/silences.js: no check from mcstats or an import, and no word of the server
 // stopping), hatched the same way with their own words, so a chart doesn't show them as an empty or offline server.
 // x: the chart's time -> x; only the part within [from, to) and [minX, maxX] is drawn.
 function hatchUnrecorded(svg, parent, id, x, from, to, top, height, { minX = -Infinity, maxX = Infinity, label = true } = {}) {
@@ -2684,7 +2684,7 @@ function showError(msg) {
   e.hidden = !msg;
 }
 
-/* ---------- AFK: time on the server but away from the keyboard (src/afk.js) ---------- */
+/* ---------- AFK: time on the server but away from the keyboard (src/stats/afk.js) ---------- */
 
 // Whether this server has AFK time to show at all: its mod reports it (2.17.0) and its admins haven't turned it
 // off (Admin → Server). Everything AFK on the page asks this first, so a server without it looks as it always did.
@@ -2783,7 +2783,7 @@ function renderLive() {
       el('a', { class: 'foot-mark', href: SITE_LINK, 'aria-label': 'mcstats.live' }, el('span', { class: 'logo', 'aria-hidden': 'true' }), 'mcstats'),
       el('a', { class: 'foot-own', href: SITE_LINK, text: L('Track your own server at mcstats.live') })));
     // the time zone: a menu when viewers may pick their own (made once, like the season menu), else just its name
-    // with the language menu before it, for everyone: each visitor picks their own (src/lang.js)
+    // with the language menu before it, for everyone: each visitor picks their own (src/pages/lang.js)
     foot.append(el('span', { class: 'foot-info' }, langPicker(), canPickTz() ? tzPicker() : el('span', { id: 'foot-tz' }), el('span', { id: 'foot-info' })));
     const picker = seasonPicker();
     if (picker) foot.append(picker);
@@ -2801,7 +2801,7 @@ function renderLive() {
 
 /* ---------- cracked or premium ---------- */
 
-// Beside the status: whether players need a paid Minecraft account to join, as /api/status says (src/cracked.js
+// Beside the status: whether players need a paid Minecraft account to join, as /api/status says (src/stats/cracked.js
 // works it out from the accounts players joined with). Its tag says it in a word; what that means is in a card under
 // it, open while the pointer's on it or it has focus, and a tap opens or closes it (a phone has no hover).
 const AUTH_TAGS = {
@@ -2852,7 +2852,7 @@ function tzPicker() {
 
 // The footer's language menu, for every visitor: the server's own language for them (its admins' setting, Admin →
 // Server), or one they pick. The pick is theirs for every page of the site, kept in a cookie the Worker reads when it
-// serves a page (src/lang.js; mcstatsUI.setLang in public/ui.js), so the page loads again in it. Each language is
+// serves a page (src/pages/lang.js; mcstatsUI.setLang in public/ui.js), so the page loads again in it. Each language is
 // named in its own words, so it can be found whatever the page is in now; its button shows a globe and the name.
 function langPicker() {
   const menu = MCS.lang_menu;
@@ -3147,7 +3147,7 @@ async function renderServerDaily(animate = false, slide = 0) {
   const index = new Map(r.buckets.map((b, i) => [b.date, i]));
   const vals = r.buckets.map(() => 0);
   const peaks = r.buckets.map(() => 0);
-  // AFK (src/afk.js): how much of each day's time was spent away from the keyboard, the paler top of its bar
+  // AFK (src/stats/afk.js): how much of each day's time was spent away from the keyboard, the paler top of its bar
   const afkOk = afkIn('daily');
   $('#daily-legend').hidden = !afkOk;
   const away = r.buckets.map(() => 0);
@@ -3479,7 +3479,7 @@ async function loadTimeline(slide = 0) {
   let opts;
 
   const minuteData = to - from <= 8 * 86400;
-  // AFK (src/afk.js): the chart can count only the players who aren't (Hide AFK under its key, each viewer's own
+  // AFK (src/stats/afk.js): the chart can count only the players who aren't (Hide AFK under its key, each viewer's own
   // pick), and its tooltip lists the AFK ones apart either way
   const afkOk = afkIn('timeline');
   const hide = afkOk && hideAfk('tl');
@@ -3739,7 +3739,7 @@ async function loadLeaderboard() {
     reserveRows(root, reserve);
     return;
   }
-  // AFK (src/afk.js): Hide AFK (each viewer's own pick, on at first) ranks everyone by the time they were really
+  // AFK (src/stats/afk.js): Hide AFK (each viewer's own pick, on at first) ranks everyone by the time they were really
   // playing; without it each bar's paler end is the part of their time they were AFK for
   const afkOk = afkIn('leaderboard');
   const hide = afkOk && hideAfk('lb');
@@ -3974,13 +3974,13 @@ async function showHome() {
   renderTiles();
   renderOnlineChips();
   renderServerWeekGrid().catch((e) => showError(e.message));
-  // the playerbase's sections (src/insights.js), and the join addresses for admins; neither holds up the rest
+  // the playerbase's sections (src/stats/insights.js), and the join addresses for admins; neither holds up the rest
   renderInsights(live()).catch((e) => console.error('insights:', e));
   renderJoins().catch((e) => console.error('join addresses:', e));
   await Promise.all([loadTimeline(), renderServerDaily(live()), loadLeaderboard()]);
 }
 
-/* ---------- the playerbase: this week against last, new and returning players, the calendar, retention, regulars (src/insights.js) ---------- */
+/* ---------- the playerbase: this week against last, new and returning players, the calendar, retention, regulars (src/stats/insights.js) ---------- */
 
 // GET /api/insights, for the page's time zone: kept two minutes (the Worker keeps it five), and asked for again when the
 // zone changes. Every section below draws from the one answer.
@@ -4418,7 +4418,7 @@ async function showPlayer(uuid, { refresh = false } = {}) {
   const sessions = r.sessions.map(([s, e, source]) => (source ? [s, e + r.poll_seconds, source] : [s, e + r.poll_seconds]));
   const lastTs = state.status.last?.ts;
   const isOnline = !archived() && lastTs != null && r.sessions.length && r.sessions.at(-1)[1] === lastTs;
-  // the stretches of those sessions they were AFK for (src/afk.js), and whether they are right now: the live list
+  // the stretches of those sessions they were AFK for (src/stats/afk.js), and whether they are right now: the live list
   // knows at once, the last check within the minute
   const away = afkShown() ? (r.afk || []).map(([s, e]) => [s, e + r.poll_seconds]) : [];
   const awayTotal = away.reduce((n, [s, e]) => n + e - s, 0);
@@ -4444,7 +4444,7 @@ async function showPlayer(uuid, { refresh = false } = {}) {
   else if (r.sessions.length) status.append(L('Last seen {ago}', { ago: ago(r.sessions.at(-1)[1]) }));
   else status.append(L('Not seen this season'));
   if (player.first_seen) status.append(` · ${L('first seen {date}', { date: fmt(player.first_seen, { month: 'short', day: 'numeric', year: 'numeric' }) })}`);
-  // what of theirs came from an import (src/imports/plan.js), said quietly so it isn't taken for mcstats's own
+  // what of theirs came from an import (src/admin/imports/plan.js), said quietly so it isn't taken for mcstats's own
   const imp = player.imported;
   if (imp) {
     status.append(' ', el('span', { class: 'imp-tag', title: L('Imported history: Plan recorded it before mcstats was keeping track.'),
@@ -4789,7 +4789,7 @@ function modelWeapon(name, gear) {
   return pick ? pick.item : gear?.display?.mainhand || bestWeapon(gear);
 }
 
-// The particle effects a player can pick in game (src/gear.js PARTICLES), as the model's aura
+// The particle effects a player can pick in game (src/stats/gear.js PARTICLES), as the model's aura
 // (public/player3d.js): [r, g, b] for the dust around them, [r2, g2, b2] for the ring's other half, and
 // the particle that bursts out of it.
 const PARTICLE_AURAS = {
@@ -4976,7 +4976,7 @@ function renderPlayerChatTile(animate = false) {
   setCounter(node, num(n), n, animate);
   $('#p-chat-sub').textContent = c.data_start ? L('data starts {date}', { date: chatDataStartLabel(c.data_start) }) : L('no chat logged yet');
 }
-// Blocks mined and placed: the game's own counts (mod 2.19.0, src/gamestats.js), all time or since the viewer's midnight,
+// Blocks mined and placed: the game's own counts (mod 2.19.0, src/stats/gamestats.js), all time or since the viewer's midnight,
 // each switch remembered like Chat messages'. All time is the game's whole count, from before mcstats too; today counts
 // from when mcstats first heard their numbers.
 function renderPlayerBlockTiles(animate = false) {
@@ -5123,7 +5123,7 @@ const chat = {
   graphReq: 0,
   onlineKey: '',
   pendingJump: null, // { id, ts } to open the chat at, from a player's page
-  whispers: [], // yours, in time order: { id, ts (ms), sender, target, text, via } (src/whisper.js)
+  whispers: [], // yours, in time order: { id, ts (ms), sender, target, text, via } (src/stats/whisper.js)
 };
 const chatScroll = $('#chat-scroll');
 
@@ -5574,7 +5574,7 @@ function renderChatEdge() {
       el('div', { text: L('Messages show up here once the mcstats-chat mod is running on the server.') })));
   } else if (chat.loading === 'older') top.replaceChildren(el('div', { class: 'chat-note loading', text: L('Loading older messages…') }));
   else if (!chat.moreBefore) {
-    // history imported from elsewhere (src/imports/plan.js) reaches back further than the chat does: say the chat
+    // history imported from elsewhere (src/admin/imports/plan.js) reaches back further than the chat does: say the chat
     // from then wasn't recorded, rather than that nobody talked
     const imp = state.status?.imported;
     const first = chat.messages?.[0]?.ts ? chat.messages[0].ts / 1000 : state.dataStart;
@@ -5836,7 +5836,7 @@ function renderComposer() {
   // without the server, whispers can still reach people who have the dashboard open
   const can = !!(me.ign || me.admin);
   chatInput.disabled = !can;
-  // why this account can't send, when something stops it (src/link.js, chatRefusal)
+  // why this account can't send, when something stops it (src/live/link.js, chatRefusal)
   const refused = me.refused ?? (me.blocked ? 'blocked' : null);
   chatInput.placeholder = refused === 'signed_out' ? L('Sign in to send messages')
     : refused === 'not_member' ? L('{account} isn’t a member of this server, so it can’t send messages', { account: me.account })
@@ -5886,7 +5886,7 @@ function renderHowto() {
 }
 
 // A player asked in game (/mcstats connect) to connect this account: say yes or no here. Yes, and this
-// account sends chat from the website as them (src/connect.js).
+// account sends chat from the website as them (src/accounts/connect.js).
 function renderConnectAsk() {
   const box = $('#chat-connect');
   const ask = compose.me?.connect;
@@ -6065,7 +6065,7 @@ chatInput.addEventListener('input', () => {
 /* ---------- whispers: /w, /msg and /tell ---------- */
 
 // "/w Name message" whispers to a player: in game if they're on, otherwise on their page if they
-// have the dashboard open (src/whisper.js). Whispers to you, and the ones you send, show in the log
+// have the dashboard open (src/stats/whisper.js). Whispers to you, and the ones you send, show in the log
 // as the game shows them, and only to the two of you. While typing one the box is in italics, and
 // names are suggested the way the game does it, in their team colors.
 const WHISPER_CMDS = ['w', 'msg', 'tell'];
@@ -6093,7 +6093,7 @@ function suggestionsFor(v) {
   const cmd = v.match(/^\/(\S*)$/);
   if (cmd) {
     const typed = cmd[1].toLowerCase();
-    // (on a network, /to sends to one of its servers: src/whisper.js)
+    // (on a network, /to sends to one of its servers: src/stats/whisper.js)
     return [...WHISPER_CMDS, ...(BK.list.length > 1 ? ['to'] : [])].filter((c) => c.startsWith(typed) && c !== typed).map((c) => ({ from: 0, text: `/${c} `, cmd: c }));
   }
   const to = BK.list.length > 1 && v.match(/^\/to\s+(\S*)$/i);
@@ -7025,7 +7025,7 @@ function loadCombat() {
     const res = await api(combat.loaded ? `/api/combat?after=${combat.maxId}` : '/api/combat');
     for (const [name, uuid] of Object.entries(res.uuids || {})) combat.uuids.set(name, uuid);
     const have = new Set(combat.rows.map((d) => d.id));
-    // (imported: [source, span from, span to] for a death an import only knows the session of, src/imports/plan.js)
+    // (imported: [source, span from, span to] for a death an import only knows the session of, src/admin/imports/plan.js)
     const fresh = res.rows.filter((r) => !have.has(r[0])).map(([id, ts, victim, killer, cause, mob, , weapon, item, imported]) => ({ id, ts, victim, killer, cause, mob, weapon, item, imported }));
     for (const d of fresh) {
       for (const n of [d.victim, d.killer]) {
@@ -7727,7 +7727,7 @@ const deathLog = {
 const DEATH_PAGE = 40;
 
 // One death, as the game worded it: every name is a link in its own colors.
-// An imported death (src/imports/plan.js) has no message of its own: it's worded here, says where it came from, and
+// An imported death (src/admin/imports/plan.js) has no message of its own: it's worded here, says where it came from, and
 // where only the session it happened in is known, says that instead of a time.
 const importedName = (source) => (source === 'plan' ? 'Plan' : source);
 function spanText(a, b) {
@@ -7748,7 +7748,7 @@ function deathRow(m, { when = clock(m.ts / 1000) } = {}) {
   } else if (m.rich) text.append(...richText(m));
   else text.append(noTag(m.text));
   if (m.attr_note && m.killer) text.append(byNote(m.killer));
-  // whoever died was away from their keyboard at the time (src/afk.js): an easy kill, or a farm gone wrong
+  // whoever died was away from their keyboard at the time (src/stats/afk.js): an easy kill, or a farm gone wrong
   if (m.afk && afkShown()) text.append(' ', el('span', { class: 'dl-afk', text: L('AFK'), title: L('{name} was AFK at the time', { name: shownName(m.name || '') }) }));
   const where = bkTag(m.backend); // on a network, which server it happened on
   if (where) text.append(' ', where);
@@ -7934,7 +7934,7 @@ function renderCombat() {
 
 /* Over time: player kills, mob kills and deaths, each its own line over the range's days (or hours) */
 
-// Everyone's mob kills each hour, from the game's own counts (mod 2.19.0, src/gamestats.js), for the range on show:
+// Everyone's mob kills each hour, from the game's own counts (mod 2.19.0, src/stats/gamestats.js), for the range on show:
 // fetched again when the range changes, or after two minutes.
 async function loadMobKills(from, to) {
   const key = `${from}|${to}`;
@@ -8226,7 +8226,7 @@ syncNameToggle();
 /* ---------- admin: the admin page, and right-click on chat and deaths ---------- */
 
 // Whether the signed-in email is an admin (the ADMIN_EMAIL secret). /api/me needs no database.
-// What the signed-in email may do (src/roles.js): admin (the admin page), super (an owner or admin: it can also
+// What the signed-in email may do (src/accounts/roles.js): admin (the admin page), super (an owner or admin: it can also
 // set everyone's permissions, on Admin → Roles), owner (it can make owners) and perms (view, chat, admin,
 // liveview, liveview_op).
 // /api/me needs no database.
@@ -8281,10 +8281,10 @@ const modUpdatesItself = (v) => {
   return true;
 };
 
-// A newer version of the server's mod (src/modupdate.js), on every page for admins. An ordinary one can be
+// A newer version of the server's mod (src/mod/modupdate.js), on every page for admins. An ordinary one can be
 // put away with its × until the next version comes out (remembered in this browser only); an urgent one stays. The jar
-// offered is the one for the server's software (src/admin.js modEdition); when that isn't known, it asks.
-// Before either: the mod has gone quiet while the server is up (src/admin.js modQuiet), most often a jar for the
+// offered is the one for the server's software (src/admin/admin.js modEdition); when that isn't known, it asks.
+// Before either: the mod has gone quiet while the server is up (src/admin/admin.js modQuiet), most often a jar for the
 // wrong software, with the right one to download. That can be put away until it happens again.
 const MOD_SEEN_KEY = 'mcstats:mod-update-seen';
 const MOD_QUIET_KEY = 'mcstats:mod-quiet-seen';
@@ -8322,7 +8322,7 @@ function renderModUpdate() {
       el('a', { href: '#/admin/data', text: LA('Connection details') })], [MOD_QUIET_KEY, String(q.since)]);
     return;
   }
-  // a mod from 2.15.0 that's left a few minutes to update itself (src/admin.js updatingItself): nothing to ask yet
+  // a mod from 2.15.0 that's left a few minutes to update itself (src/admin/admin.js updatingItself): nothing to ask yet
   if (!u || u.auto?.state === 'soon' || (!u.urgent && seen === u.latest)) {
     box.hidden = true;
     return;
@@ -8765,10 +8765,10 @@ function adminResetAll() {
 
 // The server's name, its address, who can see it, its join password and how its pages look (accent
 // color, tab style), saved together with the bar at the bottom (POST /api/admin/server,
-// src/serveradmin.js). The look is tried on the page as it's picked, and put back if it isn't saved.
+// src/admin/serveradmin.js). The look is tried on the page as it's picked, and put back if it isn't saved.
 const srv = { data: null, draft: null, busy: false, errors: {}, custom: '#b4552d', seasons: null, seasonEdits: {}, seasonErrors: {} };
 const HEX6 = /^#[0-9a-f]{6}$/;
-// Text on a custom accent: white, unless the color is too light for white to be read on it (as src/look.js).
+// Text on a custom accent: white, unless the color is too light for white to be read on it (as src/pages/look.js).
 function inkOn(hex) {
   const [r, g, b] = [1, 3, 5].map((i) => {
     const c = parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -8833,7 +8833,7 @@ const srvDraftFrom = (d) => ({ name: d.name, slug: d.slug, public: d.public, ind
   min_on: d.min_playtime > 0, min_mins: String(d.min_playtime || 5),
   extension_opts: Object.fromEntries((d.extension_options || []).map((o) => [`${o.extension}.${o.key}`, o.value])),
   about: d.about || '', banner: d.banner || '', banner_bg: d.banner_bg || '', icon: undefined, layout: fullLayout(d.layout) });
-// The extensions' settings (src/extensions.js) that are set differently from what's saved, on extensions the server keeps.
+// The extensions' settings (src/pages/extensions.js) that are set differently from what's saved, on extensions the server keeps.
 // (Text is compared as it will be saved: spaces at the ends don't count.)
 const optDraft = (o) => { const v = srv.draft.extension_opts[`${o.extension}.${o.key}`]; return typeof v === 'string' ? v.trim() : v; };
 const srvOptChanges = () => (srv.data.extension_options || []).filter((o) => srv.draft.extensions.includes(o.extension) && optDraft(o) !== o.value);
@@ -9000,7 +9000,7 @@ async function srvSave() {
 
 /* ---------- Admin → Extensions: which extensions the server has, and each one's settings ---------- */
 
-// The extensions (src/extensions.js), switched on and off with the Save bar like the rest of the server's settings; then,
+// The extensions (src/pages/extensions.js), switched on and off with the Save bar like the rest of the server's settings; then,
 // for each one the server has (or is about to), a card of its own with its settings, under small headings where
 // the extension sorts them. Owners and admins switch them; one only the site's operators can is shown locked.
 function renderExtensionsAdmin(focusKey = document.activeElement?.dataset?.fk) {
@@ -9127,7 +9127,7 @@ const srvFolds = new Set();
 // whether an extension has settings, before the server has it (only the ones it has are listed with theirs)
 const EXTENSION_HAS_SETTINGS = (id) => srv.data?.known_extensions?.find((a) => a.id === id)?.settings === true;
 
-/* ---------- Admin → Server: seasons (src/seasonadmin.js) ---------- */
+/* ---------- Admin → Server: seasons (src/admin/seasonadmin.js) ---------- */
 
 // A season is a stretch of time, so everything here can be put back: making one, moving a start, removing
 // the newest. Each is its own action with its own confirmation, apart from the Save bar below.
@@ -9297,7 +9297,7 @@ function renderSeasons(card, redraw) {
       return el('label', { class: 'sea-field' }, el('span', { class: 'site-label', text: label }), input);
     };
     const changed = () => edit.start !== saved.start || edit.opens !== saved.opens || edit.backend !== saved.backend;
-    // on a network: the season can be for one of its servers only (src/seasons.js); the others carry on in the one before
+    // on a network: the season can be for one of its servers only (src/stats/seasons.js); the others carry on in the one before
     const where = seasonBackendPick(edit.backend, (v) => { edit.backend = v; save.disabled = !changed(); }, `sea:${n}:backend`);
     const save = el('button', { type: 'button', class: 'btn', text: LA('Save'), 'data-fk': `sea:${n}:save` });
     save.disabled = !changed();
@@ -9397,7 +9397,7 @@ function renderServerAdmin(focusKey) {
   const tzPickField = field(LA('Choosing a zone'), check('tz_pick', LA('Let viewers pick their own time zone')),
     LA('The footer then has a Time zone menu: the server’s zone, their own (found from their browser) or any place. Their pick is kept in their browser.'), 'tz_pick');
 
-  /* ---- the language its pages are in (src/lang.js) ---- */
+  /* ---- the language its pages are in (src/pages/lang.js) ---- */
   const langBox = select('srv:lang', LA('Language'), [['', 'English'], ...(d.langs || []), ['auto', LA('Each viewer’s own language')]], f.lang, (v) => {
     f.lang = v;
     redraw('srv:lang');
@@ -9405,7 +9405,7 @@ function renderServerAdmin(focusKey) {
   const langField = field(LA('Language'), langBox,
     LA('What visitors read the pages in, the admin pages included, with dates and numbers written their way, unless they pick their own with the language menu at the bottom of the page. “Each viewer’s own” follows their browser, and English when it’s none of these. Liveview stays in English; chat and death messages are as the game sends them.'), 'lang');
 
-  /* ---- AFK time (src/afk.js) ---- */
+  /* ---- AFK time (src/stats/afk.js) ---- */
   // what the server's mod last said makes a player AFK (seconds without input); none from a mod that doesn't report it
   const afkAfter = d.afk_after ?? state.status?.afk?.after;
   const afkField = field(LA('AFK time'), check('afk', LA('Tell AFK time apart from time played')),
@@ -9413,7 +9413,7 @@ function renderServerAdmin(focusKey) {
       afkAfter ? LA('This server’s mod calls a player AFK after {time} without input (afk_after_minutes in its config).', { time: LAn(Math.round(afkAfter / 60), '{n} minute', '{n} minutes') })
         : LA('It needs the server mod 2.17.0 or newer, with afk_detection left on in its config.')].join(' '), 'afk');
 
-  /* ---- players with little playtime, left out of the lists of players (src/hidden.js) ---- */
+  /* ---- players with little playtime, left out of the lists of players (src/stats/hidden.js) ---- */
   const minBox = el('input', { type: 'checkbox', 'data-fk': 'srv:min_on' });
   minBox.checked = f.min_on;
   minBox.addEventListener('change', () => { f.min_on = minBox.checked; redraw('srv:min_on'); });
@@ -9471,7 +9471,7 @@ function renderServerAdmin(focusKey) {
   const vis = (pub, title, about) => {
     const radio = el('input', { type: 'radio', name: 'srv-vis', class: 'wiz-vis-radio', 'data-fk': `srv:vis:${pub}`, disabled: owner ? null : '' });
     radio.checked = f.public === pub;
-    // a private server can't be in search results, so making it private turns that off too (src/serveradmin.js)
+    // a private server can't be in search results, so making it private turns that off too (src/admin/serveradmin.js)
     radio.addEventListener('change', () => { f.public = pub; if (!pub) f.indexable = false; redraw(`srv:vis:${pub}`); });
     return el('label', { class: 'wiz-vis-opt' }, radio, el('span', { class: 'wiz-vis-title', text: title }), el('span', { class: 'wiz-vis-text', text: about }));
   };
@@ -9502,7 +9502,7 @@ function renderServerAdmin(focusKey) {
   renderAdminBar();
 }
 
-// Admin → Server → Who can see it: whether search engines may list a public server's pages (src/seo.js). Off unless
+// Admin → Server → Who can see it: whether search engines may list a public server's pages (src/site/seo.js). Off unless
 // the owner turns it on, and only while the server is public; turning it on asks first, since it can't quickly be undone.
 const SEARCH_WARNING = LA('Show this server in search engines?') + '\n\n'
   + LA('Google, Bing and other search engines will be allowed to crawl its pages and list them in search results. Anyone could then find it by searching for its name or its players, without being given the address. What they’d see is what anyone with the address already can: its name and description, the players’ names, playtimes, deaths and advancements, and the chat if it’s shown.') + '\n\n'
@@ -9524,7 +9524,7 @@ function searchField(f, owner, ownerOnly, field, redraw) {
 }
 
 // Admin → Server → Who can see it: the join link, one address that lets players in without typing the server's
-// name and password (src/joinlink.js). Made, replaced and turned off at once, apart from the Save bar: none of
+// name and password (src/accounts/joinlink.js). Made, replaced and turned off at once, apart from the Save bar: none of
 // it waits on the other fields. Any admin can.
 async function joinLinkSet(action) {
   try {
@@ -9631,7 +9631,7 @@ async function makeIcon(file) {
   return url;
 }
 
-/* ---------- Admin → Layout: how each page is arranged (src/layout.js) ---------- */
+/* ---------- Admin → Layout: how each page is arranged (src/pages/layout.js) ---------- */
 
 // The page as a plan: its sections as blocks in the page's own 6-column grid, in its order and widths, each with a
 // small drawing of what it shows. Blocks are dragged to move them (or moved with the arrow buttons), sized with ⅓ ½ ⅔
@@ -9799,7 +9799,7 @@ function lookCards(redraw) {
       tabs('frame', LA('Frame'), LA('The current tab is set in, with a frame around it and no color.'))), null, 'tab_style'),
     bannerField, bgField);
 
-  // the top bar's tabs: their order (Admin stays last), and the names of extensions' tabs (src/extensions.js tabName).
+  // the top bar's tabs: their order (Admin stays last), and the names of extensions' tabs (src/pages/extensions.js tabName).
   // f.layout is already filled in by renderLayoutAdmin, and its buttons hold on to its rows, so it's never replaced
   // here: a fresh copy would leave Hide, the widths and the arrows changing rows nobody reads.
   f.layout ??= fullLayout(f.layout);
@@ -10087,7 +10087,7 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
 
 /* ---------- website analytics ---------- */
 
-// Each page view, and each minute a page is open and visible, goes to /api/hit (src/analytics.js).
+// Each page view, and each minute a page is open and visible, goes to /api/hit (src/admin/analytics.js).
 // Only the route is sent (home, chat, combat, admin, player:<uuid>); the server knows who's signed in.
 const analyticsPage = () => {
   const m = location.hash.match(/^#\/player\/([0-9a-fA-F-]{36})$/);
@@ -10116,7 +10116,7 @@ const stats = { days: 30, data: null, noAdmins: true };
 /* ---------- roles: what each sign-in may do (super admins only) ---------- */
 
 // One row per person the site knows about, one checkbox per permission; a change is saved at once
-// (POST /api/admin/roles, src/roles.js). The two Liveview permissions are only the dashboard's half:
+// (POST /api/admin/roles, src/accounts/roles.js). The two Liveview permissions are only the dashboard's half:
 // the Minecraft server keeps its own list of who it lets in, shown in the last column.
 const ROLE_PERMS = [
   ['view', LA('View'), LA('See the dashboard: Activity, Combat, the Chat log and player pages')],
@@ -10139,7 +10139,7 @@ async function rolesPost(body) {
 }
 
 // Making someone an owner: says what it gives and that this page can't take it back, and asks for the
-// account password of whoever is doing it (checked by the server, src/roles.js). cancelled: puts the
+// account password of whoever is doing it (checked by the server, src/accounts/roles.js). cancelled: puts the
 // dropdown back when it's closed without doing it.
 function ownerDialog(email, cancelled) {
   const me = MCS.account || MCS.email || '';
@@ -10251,7 +10251,7 @@ function renderRoles() {
     return pick;
   };
   const fixed = (u) => u.super || u.role === 'owner';
-  // Who they send chat as (src/roles.js chat_as), so a Chat tick never promises more than it gives: a dropdown
+  // Who they send chat as (src/accounts/roles.js chat_as), so a Chat tick never promises more than it gives: a dropdown
   // between their player (the one their email is linked to on Players) and Admin, wherever there's a choice.
   const chatCell = (u) => {
     const member = !!(u.role || u.super);
@@ -10531,7 +10531,7 @@ const IGN_OK = /^[A-Za-z0-9_]{1,32}$/;
 const EMAIL_OK = /^[^\s@"'<>,;]{1,64}@[^\s@"'<>,;]{1,180}\.[^\s@"'<>,;]{2,}$/;
 const playerHref = (name) => `#/admin/players/${encodeURIComponent(name)}`;
 
-// Admin → Mod and commands: a switch was clicked. Saved at once (POST /api/admin/server, src/serveradmin.js);
+// Admin → Mod and commands: a switch was clicked. Saved at once (POST /api/admin/server, src/admin/serveradmin.js);
 // the mod hears straight away if it's connected, and the Activity page's box follows on this page.
 async function commandsSave(body, fk, done, game = false) {
   if (admin.cmdBusy || !admin.data?.commands) return;
@@ -10718,7 +10718,7 @@ function renderAdmin() {
     el('div', { class: 'adm-form adm-team-add' }, newTeamColor, newTeamName, button(LA('Add team'), addTeam, 'btn-primary')),
     el('p', { class: 'muted adm-note', text: LA('Combat scoreboard: with two teams shown it’s the tug-of-war bar; with one, or three or more, each gets a block. A team “in the middle” sits between the two sides of the bar. Activity charts: “Group with” leaves the team out of the by-team charts and counts its players’ time as the other team’s. A team left out of a chart still has its players, in their color, everywhere else.') }));
 
-  // Where the teams come from (src/teamsync.js): the roster kept here, or the game's LuckPerms groups or MMOCore guilds
+  // Where the teams come from (src/stats/teamsync.js): the roster kept here, or the game's LuckPerms groups or MMOCore guilds
   // (mod 2.9.0), which then decide who's on which team. Changed at once, after asking, since it moves players.
   const sourceCard = () => {
     const now = MCS.team_source || '';
@@ -10756,7 +10756,7 @@ function renderAdmin() {
       })));
   };
 
-  // What the teams are used for (TEAM_USE, src/teamsync.js): each part of the dashboard switched apart, saved at once.
+  // What the teams are used for (TEAM_USE, src/stats/teamsync.js): each part of the dashboard switched apart, saved at once.
   // Off, that part acts as if there were no teams; the teams and who's on them stay, for the parts still on.
   const useCard = () => {
     const use = { names: true, activity: true, combat: true, ...(MCS.team_use || {}) };
@@ -11183,7 +11183,7 @@ function renderAdmin() {
       button(LA('Restore'), () => adminDo({ action: 'chat.restore', event_id: m.event_id }, LA('Restored')), 'btn-quiet'))))
       : empty(LA('Nothing deleted.')));
 
-  /* ---- chat log rules: which lines are left out (src/chatrules.js) ---- */
+  /* ---- chat log rules: which lines are left out (src/stats/chatrules.js) ---- */
   const rulesCard = () => {
     const cr = d.chat_rules || { rules: [], hidden: 0 };
     const rf = (admin.ruleForm ??= { action: 'hide', kind: 'system', match: 'starts', text: '', from: '', to: '' });
@@ -11355,7 +11355,7 @@ function renderAdmin() {
   };
 
   // whether the mod may update itself (mod 2.14.0): off unless the server's owners switch it on, since it puts new
-  // code on their Minecraft server (src/link.js offers the jar only then). The config file can still refuse it.
+  // code on their Minecraft server (src/live/link.js offers the jar only then). The config file can still refuse it.
   const autoCard = () => {
     const owner = !!site.super;
     const box = el('input', { type: 'checkbox', 'data-fk': 'mod:auto', disabled: !owner || admin.autoBusy ? '' : null });
@@ -11371,7 +11371,7 @@ function renderAdmin() {
       owner ? null : el('p', { class: 'adm-note', text: LA('Only the server’s owners and admins can change this.') }));
   };
 
-  // the mod's /mcstats commands, each with a switch: one that's off is gone in game for everyone (src/commands.js).
+  // the mod's /mcstats commands, each with a switch: one that's off is gone in game for everyone (src/mod/commands.js).
   // And whether the In-game commands box on the Activity page starts closed. Both are saved as they're clicked.
   const commandsCard = () => {
     const c = d.commands;
@@ -11421,9 +11421,9 @@ function renderAdmin() {
       el('h3', { class: 'adm-cmds-cap', text: LA('Operators') }), list(LIVEVIEW_COMMANDS.filter((r) => r[2])));
   };
 
-  // How to update: the jar for the server's software (src/admin.js modEdition) with the others a click away in case
+  // How to update: the jar for the server's software (src/admin/admin.js modEdition) with the others a click away in case
   // that's wrong, or, when it isn't known, each one and where it goes. The wrong one doesn't load at all.
-  // Before that, how the mod's update of itself is going (mod 2.14.0, src/admin.js autoState): once the new jar is in
+  // Before that, how the mod's update of itself is going (mod 2.14.0, src/admin/admin.js autoState): once the new jar is in
   // place there's nothing to do but restart; otherwise why it hasn't, above the steps to do it by hand.
   const updateHow = (mu) => {
     const a = mu.auto;
@@ -11465,7 +11465,7 @@ function renderAdmin() {
       '. ' + LA('Paper’s (for Paper, Purpur and Spigot) goes in the plugins folder; Fabric’s and Forge’s go in the mods folder. Put it in place of the old mcstats jar and restart the server; the config file stays as it is. A jar for other software won’t load.'));
   };
 
-  // a newer mod than the server runs (src/modupdate.js): what changed in each release since, and how to update
+  // a newer mod than the server runs (src/mod/modupdate.js): what changed in each release since, and how to update
   const updateCard = () => {
     const mu = d.mod_update;
     if (!mu) return null;
@@ -11522,7 +11522,7 @@ function renderAdmin() {
   renderAdminBar();
 }
 
-// Chat log rules (src/chatrules.js): the kinds of line and ways to match, as the admin page names them.
+// Chat log rules (src/stats/chatrules.js): the kinds of line and ways to match, as the admin page names them.
 const RULE_KINDS = [['system', LA('info messages')], ['server', LA('server messages')], ['chat', LA('chat messages')], ['say', LA('/say messages')], ['emote', LA('/me messages')],
   ['join', LA('join messages')], ['leave', LA('leave messages')], ['death', LA('death messages')], ['advancement', LA('advancement messages')]];
 const RULE_MATCHES = [['any', LA('all of them')], ['exact', LA('that say exactly')], ['starts', LA('that start with')], ['contains', LA('that contain')], ['ends', LA('that end with')]];
@@ -11969,7 +11969,7 @@ function renderDiscordAdmin() {
   root.replaceChildren(...cards);
 }
 
-/* ---------- Admin → Network (src/backends.js; GET/POST /api/admin/network) ---------- */
+/* ---------- Admin → Network (src/stats/backends.js; GET/POST /api/admin/network) ---------- */
 
 // One mcstats server for several Minecraft servers behind a proxy (Velocity, BungeeCord): each is a "backend",
 // named by backend=<name> in its mod's config, or by a key of its own made here. This page lists them, sets how
@@ -12156,7 +12156,7 @@ function renderNetworkAdmin() {
   root.replaceChildren(...cards);
 }
 
-/* ---------- Admin → Performance: how the Minecraft server itself runs (mod 2.19.0; GET /api/admin/perf, src/perf.js) ---------- */
+/* ---------- Admin → Performance: how the Minecraft server itself runs (mod 2.19.0; GET /api/admin/perf, src/stats/perf.js) ---------- */
 
 const perf = {
   data: null,
@@ -13427,7 +13427,7 @@ document.addEventListener('keydown', (e) => {
 
 /* ---------- live online list ---------- */
 
-// Who's online is pushed over a WebSocket the moment someone joins or leaves (src/presence.js): the
+// Who's online is pushed over a WebSocket the moment someone joins or leaves (src/live/presence.js): the
 // server mod sends the join/leave lines and its tab list within a second or two. The badges, the
 // online count and the live pill show it; the charts still come from the once-a-minute check. The
 // list comes at least every 20 seconds while the server is up; without one for PRESENCE_STALE_MS (the

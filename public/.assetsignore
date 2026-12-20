@@ -1,3 +1,3 @@
 # Not served as files: an extension's part in the Worker sits beside its page scripts (public/extensions/<id>/server.js),
-# and is bundled into the Worker instead (src/extensions.js).
+# and is bundled into the Worker instead (src/pages/extensions.js).
 extensions/*/server.js

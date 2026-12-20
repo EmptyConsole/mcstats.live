@@ -9,12 +9,12 @@
 //        and the browser goes back to Admin → Discord.
 //   GET  /api/discord/connect?t=<token>                     from /mcstats connect: "link Discord user X to Steve?"
 //   POST /api/discord/connect                               { t }: yes
-import { accountOf } from '../account.js';
-import { GTAG } from '../gtag.js';
-import { serverById, serverBySlug, SLUG_RE } from '../directory.js';
-import { canManage, loadPerms } from '../roles.js';
-import { playerFor } from '../link.js';
-import { signToken, unb64url, verifyToken } from '../session.js';
+import { accountOf } from '../accounts/account.js';
+import { GTAG } from '../pages/gtag.js';
+import { serverById, serverBySlug, SLUG_RE } from '../core/directory.js';
+import { canManage, loadPerms } from '../accounts/roles.js';
+import { playerFor } from '../live/link.js';
+import { signToken, unb64url, verifyToken } from '../accounts/session.js';
 import { API, INSTALL_PERMISSIONS, isSnowflake, P } from './api.js';
 import { linkGuild, openServer } from './server.js';
 import { linkPlayer, playerOf, setLink } from './store.js';
@@ -34,7 +34,7 @@ function peek(token) {
   }
 }
 
-// Whether the account signed in on this request is an owner or admin of the server (src/roles.js canManage): its { email } or null.
+// Whether the account signed in on this request is an owner or admin of the server (src/accounts/roles.js canManage): its { email } or null.
 async function ownerOf(request, env, srv) {
   const account = await accountOf(request, env);
   if (!account) return null;

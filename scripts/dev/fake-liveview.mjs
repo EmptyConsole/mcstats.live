@@ -7,8 +7,8 @@
 //   creative   a flat world of builds: a castle, a glass dome, a tower, pixel art, a street of houses
 //   skyblock   islands in the void: the starting island, a cobblestone generator, and four players' islands
 //
-// What it does, as the mod does: says over each server's web chat link (src/link.js) that Liveview is on, checks the keys
-// typed on the dashboard, and opens the Liveview socket (/api/ingest/liveview, src/liveview.js) when someone wants to
+// What it does, as the mod does: says over each server's web chat link (src/live/link.js) that Liveview is on, checks the keys
+// typed on the dashboard, and opens the Liveview socket (/api/ingest/liveview, src/live/liveview.js) when someone wants to
 // watch. Over that socket it sends each page what the mod would: the texture atlas (the game's own textures, out of the
 // client jar for MC_VERSION, downloaded once into node_modules/.cache), the terrain a section at a time around the
 // page's camera (lit, greedy-meshed), the players (the simulator's, walking about on the server they're on), animals,

@@ -30,46 +30,68 @@ served as they are; the Worker is bundled by wrangler.
 ## Layout
 
 ```
-src/index.js            the Worker's entry: decides which server a request is for, checks cookies, routes
-src/tenant.js           Tenant, the Durable Object holding ONE server's data (its own SQLite); fetch, alarm, RPC
-src/tenant/schema.js    the Tenant's migrations (MIGRATIONS, append-only)
-src/tenantenv.js        builds the per-server `env` (DB, settings, scoped DO namespaces) that handlers get
-src/api.js              a server's API (/<slug>/api/...), run inside its Tenant
-src/site.js             /api/site/*: joining, making servers (/new wizard), keys, discard (Start over)
-src/account.js, password.js, session.js, auth.js    mcstats accounts, cookies, signed tokens
-src/roles.js            per-server roles and permissions (owner/admin/member, user_perms)
-src/admin.js, serveradmin.js, seasonadmin.js        Admin page actions
-src/link.js             ServerLink DO: the mod's WebSocket, web chat into the game (chatRefusal, sendWebChat)
-src/presence.js         Presence DO: live online list pushed to open pages
-src/liveview.js         LiveRelay DO: Liveview between mod and admins
-src/limiter.js          Limiter DO: rate limits
+src/index.js            the Worker's entry: decides which server a request is for, checks cookies, routes.
+                        The only file at the top of src/: everything else is in the folder for its part of the site
+
+src/core/               what every server's request runs on
+  tenant.js             Tenant, the Durable Object holding ONE server's data (its own SQLite); fetch, alarm, RPC
+  schema.js             the Tenant's migrations (MIGRATIONS, append-only)
+  tenantenv.js          builds the per-server `env` (DB, settings, scoped DO namespaces) that handlers get
+  api.js                a server's API (/<slug>/api/...), run inside its Tenant
+  directory.js          the DIRECTORY lookups, SLUG_RE, SITE_PATHS (the site's own top-level paths)
+  limiter.js            Limiter DO: rate limits
+  sql.js, cache.js, util.js   a D1-shaped wrapper over a DO's SQLite; cached slow figures; small shared helpers
+
+src/accounts/           who someone is and what they may do
+  account.js, password.js, session.js, auth.js    mcstats accounts, cookies, signed tokens
+  roles.js              per-server roles and permissions (owner/admin/member, user_perms)
+  google.js, email.js, picture.js   Sign in with Google; email through Resend; account pictures
+  joinlink.js, myservers.js, closing.js   join links; "Your servers"; leaving a server and what happens when nobody's left
+  connect.js            connecting an account from in game (/mcstats connect)
+
+src/site/               the site's own API and pages, not any one server's
+  site.js               /api/site/*: joining, making servers (/new wizard), keys, discard (Start over)
+  status.js             the landing page's server status lookup
+  seo.js                search engines: sitemap, robots, which server pages may be indexed (INDEXABLE)
+  siteanalytics.js, sitecounts.js, census.js      the site's own analytics (operators only), hourly cron
+  ops.js                operator-only routes (OPS_TOKEN) for scripts/legacy/copy-tenant.mjs and scripts/dev/fake-*.mjs
+
+src/stats/              what a server records and reads back: ingest + reads per feature
+  poll.js, gapfill.js   the per-server minute check (Tenant alarm) and hourly gap fill
+  chat.js, combat.js, gear.js, advancements.js, online.js, pack.js, whisper.js   the chat log, kills and deaths, gear, …
+  afk.js, joins.js, gamestats.js, perf.js, insights.js   AFK time, join addresses, the game's own counts, performance, growth
+  backends.js, cracked.js   networks (several Minecraft servers on one mcstats server); cracked or premium
+  teams.js, teamsync.js   the season's teams; teams from the game (LuckPerms groups, MMOCore guilds/classes)
+  seasons.js            seasons (SEASONn_START settings split the data by time; nothing is copied)
+  aliases.js, hidden.js   merging a player's accounts; hidden players (taken out of the numbers when read)
+  chatrules.js          the chat log's hide and show rules
+  silences.js           when nothing was recorded (hatched on charts) and when the server was known to be off
+
+src/live/               the Durable Objects that hold WebSockets
+  link.js               ServerLink DO: the mod's WebSocket, web chat into the game (chatRefusal, sendWebChat)
+  presence.js           Presence DO: live online list pushed to open pages
+  liveview.js           LiveRelay DO: Liveview between mod and admins
+
+src/admin/              the Admin page's own routes
+  admin.js, serveradmin.js, seasonadmin.js        Admin page actions
+  analytics.js          a server's own page-view analytics (Admin → Analytics); not the site's
+  imports/plan.js       Admin → Import data: Plan's rows staged, previewed, cut against mcstats's own time, imported, removed
+  export.js             Admin → Export data: row counts and paged reads of everything a server holds (never secrets or emails)
+
+src/pages/              what the Worker puts on a page before it's drawn
+  layout.js, look.js    a server's page layout (LAYOUT) and look (ACCENT, TAB_STYLE), put on the page by index.js
+  lang.js               the languages a server's pages can be in (LANG), and picking one from Accept-Language
+  extensions.js         the extension registry (EXTENSIONS)
+  mcassets.js           game textures/items served from Mojang's jar (allowlists for the landing page)
+  gtag.js               the dev-safe Google tag snippet for Worker-rendered pages
+
+src/mod/                what the Worker knows about the mod (the mod itself is mod/, at the top)
+  modinfo.gen.js        GENERATED by scripts/mod-info.mjs from mod/ (never edit by hand)
+  modupdate.js          is a server's mod out of date (from modinfo.gen.js and mod/CHANGELOG.md, "Urgent:")
+  changelog.js          mod/CHANGELOG.md as data, for mod-info.mjs and the dashboard
+  commands.js           the mod's /mcstats commands (COMMANDS_OFF)
+
 src/discord/            the Discord bot (relay.js is the DiscordRelay DO)
-src/poll.js, gapfill.js the per-server minute check (Tenant alarm) and hourly gap fill
-src/chat.js, combat.js, gear.js, advancements.js, online.js, pack.js, whisper.js   ingest + reads per feature
-src/teams.js, teamsync.js   the season's teams; teams from the game (LuckPerms groups, MMOCore guilds/classes)
-src/seasons.js          seasons (SEASONn_START settings split the data by time; nothing is copied)
-src/aliases.js, hidden.js   merging a player's accounts; hidden players (taken out of the numbers when read)
-src/chatrules.js        the chat log's hide and show rules
-src/layout.js, look.js  a server's page layout (LAYOUT) and look (ACCENT, TAB_STYLE), put on the page by index.js
-src/commands.js, connect.js   the mod's /mcstats commands (COMMANDS_OFF); connecting an account from in game
-src/modupdate.js        is a server's mod out of date (from modinfo.gen.js and mod/CHANGELOG.md, "Urgent:")
-src/changelog.js        mod/CHANGELOG.md as data, for mod-info.mjs and the dashboard
-src/google.js, email.js, picture.js   Sign in with Google; email through Resend; account pictures
-src/joinlink.js, myservers.js, closing.js   join links; "Your servers"; leaving a server and what happens when nobody's left
-src/seo.js              search engines: sitemap, robots, which server pages may be indexed (INDEXABLE)
-src/analytics.js        a server's own page-view analytics (Admin → Analytics); not the site's
-src/imports/plan.js     Admin → Import data: Plan's rows staged, previewed, cut against mcstats's own time, imported, removed
-src/export.js           Admin → Export data: row counts and paged reads of everything a server holds (never secrets or emails)
-src/silences.js         when nothing was recorded (hatched on charts) and when the server was known to be off
-src/ops.js              operator-only routes (OPS_TOKEN) for scripts/legacy/copy-tenant.mjs
-src/sql.js, cache.js, util.js   a D1-shaped wrapper over a DO's SQLite; cached slow figures; small shared helpers
-src/extensions.js           the extension registry (EXTENSIONS)
-src/lang.js             the languages a server's pages can be in (LANG), and picking one from Accept-Language
-src/directory.js        the DIRECTORY lookups, SLUG_RE, SITE_PATHS (the site's own top-level paths)
-src/siteanalytics.js, sitecounts.js, census.js      the site's own analytics (operators only), hourly cron
-src/mcassets.js         game textures/items served from Mojang's jar (allowlists for the landing page)
-src/modinfo.gen.js      GENERATED by scripts/mod-info.mjs from mod/ (never edit by hand)
-src/gtag.js             the dev-safe Google tag snippet for Worker-rendered pages
 
 public/app.js           the whole server dashboard (~10k lines), one file, sections marked /* ---------- x ---------- */
 public/admin-data.js    Admin → Import data and Export data (sql.js, fflate), loaded only when an admin opens them
@@ -104,7 +126,9 @@ scripts/dev/            for trying things on a dev or test server: fake-network 
 scripts/discord/        setting the Discord app up: commands, emojis, setup (npm run discord:*)
 scripts/legacy/         the old single-server database's tools: copy-tenant, roster-sql (+ roster.example.json),
                         seed-fake, backfill-presence. Kept for the record; nothing new goes here
-test/                   vitest inside the Workers runtime (helpers.js makes servers, cookies, keys)
+test/                   vitest inside the Workers runtime; helpers.js (makes servers, cookies, keys) and setup.js at
+                        its top, the tests in folders named like src/'s (core, accounts, site, stats, live, admin,
+                        mod, discord) plus extensions/ for the extensions' own
 ```
 
 ## How a request flows
@@ -113,8 +137,8 @@ test/                   vitest inside the Workers runtime (helpers.js makes serv
    (`mcs_<server id>_…`) for `/api/ingest/*`. A server named in a body or query string is always ignored.
 2. It checks cookies (`proof()`): the viewer cookie (joined with the server password, `Path=/<slug>`) and the
    site-wide account cookie `__Host-mcs`. What they prove goes to the Tenant as the `X-MCS-Who` header.
-3. The Tenant (`src/tenant.js`) works out access (`access()`: an account is nobody on a server until it's a member),
-   builds `env` with `tenantEnv`, and calls `handleApi` (src/api.js) with the `/<slug>` stripped.
+3. The Tenant (`src/core/tenant.js`) works out access (`access()`: an account is nobody on a server until it's a member),
+   builds `env` with `tenantEnv`, and calls `handleApi` (src/core/api.js) with the `/<slug>` stripped.
 4. WebSockets and game textures are handled in the Worker (`HERE` in index.js), passed straight to that server's
    Presence/LiveRelay/ServerLink object.
 5. Everything else falls through to `public/` (wrangler `assets`). `run_worker_first` lists the static files that
@@ -122,14 +146,14 @@ test/                   vitest inside the Workers runtime (helpers.js makes serv
 
 Isolation is the core rule: every per-server DO is named by the server's id (`scoped()` in tenantenv.js turns
 `idFromName('server')` into that id). Never add a code path that lets one server reach another's object or data.
-test/isolation.test.js guards this.
+test/core/isolation.test.js guards this.
 
 ## Data and migrations
 
 Three different stores; know which one you're touching.
 
 - **Tenant SQLite** (per server): stats, chat, deaths, gear, roster, members, settings. Schema in
-  `src/tenant/schema.js`: add `{ v: next, up(sql) {...} }` at the end of MIGRATIONS, written to be harmless if
+  `src/core/schema.js`: add `{ v: next, up(sql) {...} }` at the end of MIGRATIONS, written to be harmless if
   re-run (IF NOT EXISTS, `hasColumn` checks). Never edit a migration that has shipped. They run when the object
   starts, so a deploy migrates each server lazily.
 - **DIRECTORY D1**: which servers exist, accounts, sessions, Discord guilds, site analytics counters,
@@ -138,22 +162,22 @@ Three different stores; know which one you're touching.
 - **DB (old D1, `migrations/`)**: legacy single-server data. Don't add to it.
 
 Server settings (`MC_SERVER`, `TZ_NAME`, `EXTENSIONS`, `EXTENSION_OPTS`, `LAYOUT`, `ACCENT`, …) live in the Tenant and are
-whitelisted by `SETTING_RE` in src/tenantenv.js; a new setting must be added there. `PUBLIC_SETTINGS` in tenant.js
+whitelisted by `SETTING_RE` in src/core/tenantenv.js; a new setting must be added there. `PUBLIC_SETTINGS` in tenant.js
 are the ones anyone with access sees.
 
 Site-wide settings (e.g. `analytics_tz`) live in DIRECTORY `site_settings`. Site analytics days are counted in
-that zone (`siteDay(env, ts)` in src/sitecounts.js, cached ~60 s; call `forgetSiteTz()` after changing it).
+that zone (`siteDay(env, ts)` in src/site/sitecounts.js, cached ~60 s; call `forgetSiteTz()` after changing it).
 
 Real player names (rosters) never go in the repo: `roster-*.json` is gitignored and loaded with
 `npm run roster:remote`.
 
 ## Who may do what
 
-- Per-server roles: `owner`, `admin`, `member`, each a starting set of permissions (src/roles.js). Admin checks
+- Per-server roles: `owner`, `admin`, `member`, each a starting set of permissions (src/accounts/roles.js). Admin checks
   always ask "admin *of this server*".
 - Super admins (site operators) are `SUPER_ADMIN_EMAIL`. They alone see `/site-analytics`, switch `superOnly`
   extensions, and change owners.
-- Chat from the dashboard: `chatRefusal()` in src/link.js distinguishes `signed_out`, `not_member` and `blocked`;
+- Chat from the dashboard: `chatRefusal()` in src/live/link.js distinguishes `signed_out`, `not_member` and `blocked`;
   the composer shows a different message for each.
 
 ## Front end conventions
@@ -164,7 +188,7 @@ Real player names (rosters) never go in the repo: `roster-*.json` is gitignored 
 - Times show in the server's zone (`TZ_NAME`), via the time helpers at the top of app.js. The place-based time zone
   picker (region, then place, "Use mine", the time there now) is in "Admin → Server: the time zone"; the site
   analytics page has a copy.
-- Languages (src/lang.js, docs/HOW-IT-WORKS.md → Languages): visitor-facing words in app.js go through `L('English text', { vars })`,
+- Languages (src/pages/lang.js, docs/HOW-IT-WORKS.md → Languages): visitor-facing words in app.js go through `L('English text', { vars })`,
   counts through `Ln(n, 'one form', 'other form')`, and stats.html's words are translated at startup. A new or
   changed string needs an entry in every `public/i18n/*.js`; `npm test` runs `scripts/i18n-check.mjs`, which lists
   what's missing, unused or has the wrong `{placeholders}`. Don't wrap user content (names, chat, server text) in
@@ -177,7 +201,7 @@ Real player names (rosters) never go in the repo: `roster-*.json` is gitignored 
 - The landing page (`/`) is all made up: one fictional server (Birchwood SMP) defined in home.js, and every
   number, chart, chat line, fight and Liveview event is derived from that one dataset so they agree. Change the
   data there, not in individual widgets. It reuses app.js's classes and builds pieces the way app.js does.
-  Its game textures come only through the allowlists in src/mcassets.js (`TEXTURE_RE`, `FOOT_BLOCKS`, the home
+  Its game textures come only through the allowlists in src/pages/mcassets.js (`TEXTURE_RE`, `FOOT_BLOCKS`, the home
   list); a new texture 404s until it's allowed there.
 - three.js is loaded from jsDelivr at a pinned version (`three@0.170.0`). Keep versions pinned.
 - Browsers cache JS/CSS hard. When checking a change in the preview, reload with
@@ -193,10 +217,10 @@ new code that uses the old names, and don't drop those compatibility paths. To a
 
 1. Make `public/extensions/<id>/` with `extension.js` (pushes `{ id, setup(api), …hooks }` onto `window.MCS_EXTENSIONS`;
    the hooks are documented in app.js under "extensions") and usually `extension.css`.
-2. List it in `EXTENSIONS` in src/extensions.js (`name`, `about`, `scripts`, `styles`, optional `options`, `superOnly`,
-   `server`, `layout`). `layout` gives its sections on the site's pages and any page of its own to src/layout.js; its
+2. List it in `EXTENSIONS` in src/pages/extensions.js (`name`, `about`, `scripts`, `styles`, optional `options`, `superOnly`,
+   `server`, `layout`). `layout` gives its sections on the site's pages and any page of its own to src/pages/layout.js; its
    extension.js gives the same, with names, as a `layout` property, so Admin → Layout & UI can arrange them.
-3. Worker-side routes go in `public/extensions/<id>/server.js`, imported in src/extensions.js. It's bundled, never served
+3. Worker-side routes go in `public/extensions/<id>/server.js`, imported in src/pages/extensions.js. It's bundled, never served
    (public/.assetsignore). Routes answer only where `hasExtension()` is true.
 
 The Worker injects only the extensions a server has switched on, so other servers never load them.
@@ -214,13 +238,13 @@ The Worker injects only the extensions a server has switched on, so other server
   Changing the shell package means bumping `Shell.API` if the core depends on it, then
   `node scripts/mod-info.mjs --accept-shell`; `npm test` fails until then.
 - `npm run build:mod` builds every edition and Minecraft version (Forge through `forgeBuild` in mod/build.gradle) and
-  copies the jars into `public/downloads/`, then regenerates src/modinfo.gen.js. Build folders are gitignored; the jars
+  copies the jars into `public/downloads/`, then regenerates src/mod/modinfo.gen.js. Build folders are gitignored; the jars
   in `public/downloads/` are kept in git, every version's, so admins can still pick an older one.
 - It needs JDK 25. If `java` isn't found, Gradle's own toolchain cache may have one:
   `JAVA_HOME=$(ls -d ~/.gradle/jdks/*25*/jdk-*/Contents/Home | head -1) PATH=$JAVA_HOME/bin:$PATH npm run build:mod`.
 - The mod is versioned with semver; the website isn't (see Versions and the changelog). A mod release bumps
   `version` in mod/gradle.properties, adds an entry to mod/CHANGELOG.md, and adds a summary to CHANGELOG.md. Then
-  `node scripts/mod-info.mjs` regenerates src/modinfo.gen.js. `npm test` fails if that file is stale
+  `node scripts/mod-info.mjs` regenerates src/mod/modinfo.gen.js. `npm test` fails if that file is stale
   (`mod-info.mjs --check`).
 - The mod doesn't follow redirects, so `/api/ingest/*` and `/downloads/*` are never redirected.
 
@@ -282,7 +306,7 @@ How to keep CHANGELOG.md:
 - A mod release: the day's heading gains ` · mod X.Y.Z` (`## 2026-11-29 · mod 2.5.0`), and its `### Mod X.Y.Z`
   section has a line or two of summary and a link to its entry in mod/CHANGELOG.md
   (`[Details](mod/CHANGELOG.md#250-2026-11-29)`). The full entry goes in mod/CHANGELOG.md, written for server
-  admins: src/changelog.js parses it and the dashboard and the mod show it to them, so keep its format (`- `
+  admins: src/mod/changelog.js parses it and the dashboard and the mod show it to them, so keep its format (`- `
   bullets under `###` headings, `**Urgent:**` for urgent releases). The entry's heading is `## X.Y.Z (YYYY-MM-DD)`:
   scripts/github-release.mjs finds the notes by it. The whole release, in order, is under Shipping → Releasing the mod.
 
@@ -303,11 +327,11 @@ How to keep CHANGELOG.md:
 Nothing reaches mcstats.live until `npm run deploy`; pushing to GitHub doesn't deploy. So deploy, without waiting to be
 asked, after pushing any change to:
 
-- `src/` (the Worker, the Durable Objects, the Discord bot), including `src/modinfo.gen.js`
+- `src/` (the Worker, the Durable Objects, the Discord bot), including `src/mod/modinfo.gen.js`
 - `public/` (pages, app.js, CSS, i18n, extensions and their server.js, `public/downloads/` jars)
-- `directory-migrations/` (`npm run deploy` applies them), `src/tenant/schema.js` (servers migrate as they start)
+- `directory-migrations/` (`npm run deploy` applies them), `src/core/schema.js` (servers migrate as they start)
 - `wrangler.jsonc` (bindings, vars, routes, Durable Object migrations)
-- a mod release: new jars in `public/downloads/` and the regenerated src/modinfo.gen.js are what servers and the
+- a mod release: new jars in `public/downloads/` and the regenerated src/mod/modinfo.gen.js are what servers and the
   dashboard see. Until it's deployed, no server is told about the new version, and servers that update themselves
   can't download it.
 
@@ -344,7 +368,7 @@ A new mod version is six steps, all of them every time. Fabric, Paper and Forge 
    a major), a `## X.Y.Z (YYYY-MM-DD)` entry at the top of mod/CHANGELOG.md, and the summary in CHANGELOG.md (the
    day's heading gains ` · mod X.Y.Z`). Commit: "Mod X.Y.Z: what it does for server owners".
 2. **Jars commit.** `npm run build:mod` (every edition, every Minecraft version; check its output for versions that
-   didn't build), then `npm test`. Commit `public/downloads/` and src/modinfo.gen.js as "Mod X.Y.Z jars".
+   didn't build), then `npm test`. Commit `public/downloads/` and src/mod/modinfo.gen.js as "Mod X.Y.Z jars".
 3. **Push** (fetch and rebase first), then **tag the jars commit** and push the tag:
    `git tag vX.Y.Z && git push origin vX.Y.Z`.
 4. **GitHub release.** `node scripts/github-release.mjs` publishes the version in mod/gradle.properties on
@@ -361,7 +385,7 @@ GitHub). `--all` fills every missing one.
 ## Writing style in the code
 
 - Comments are full plain-English sentences explaining what something is for and why, in the voice already in
-  the files (see the headers of src/index.js, src/tenant.js, src/extensions.js). Put a header comment at the top of
+  the files (see the headers of src/index.js, src/core/tenant.js, src/pages/extensions.js). Put a header comment at the top of
   a new file saying what it is and how it connects.
 - User-facing text is plain and specific: say what happened and what to do, not error codes.
 - The service is called "mcstats.live" where the name stands alone, "mcstats" for short where it describes something
@@ -378,7 +402,7 @@ GitHub). `--all` fills every missing one.
   `wrangler dev`, anything on localhost, a `.localhost`/`.test`/`.local` name or a private LAN address) must not load
   the Google tag, send GA4 events, or count visits and downloads.
 - How that's kept: each page's `<head>` sets `window.mcsDev` from the hostname and only then loads the Google tag
-  (the same snippet is in every `public/*.html` and in `src/gtag.js`; change them together). `public/track.js` and
+  (the same snippet is in every `public/*.html` and in `src/pages/gtag.js`; change them together). `public/track.js` and
   `public/visit.js` send nothing while `mcsDev` is true, and the Worker ignores `/api/site/visit` and doesn't count
-  `/downloads/*.jar` when the request is for localhost (`src/siteanalytics.js`).
+  `/downloads/*.jar` when the request is for localhost (`src/site/siteanalytics.js`).
 - A new page gets the same `<head>` snippet. Don't add another analytics or tracking script without the same check.

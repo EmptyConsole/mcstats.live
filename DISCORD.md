@@ -11,7 +11,7 @@ It's one app for the whole site, added to many Discord servers. This doc calls a
 a Minecraft server on mcstats a **server**. Each guild is linked to one server and can only ever see that one,
 the same way everything else on the site is kept apart.
 
-Status: phases 1 and 2 are built (code in `src/discord/`, tests in `test/discord.test.js`), apart from the
+Status: phases 1 and 2 are built (code in `src/discord/`, tests in `test/discord/discord.test.js`), apart from the
 pieces listed here. Phase 3 (a whole bridged channel) isn't built.
 
 | Not built yet | Instead, for now |
@@ -98,9 +98,9 @@ https://discord.com/oauth2/authorize
 Discord sends the browser back to `/api/discord/oauth?code&state&guild_id&permissions`. The Worker:
 
 1. reads `s` from the state's body, then checks the signature and expiry with
-   `verifyToken(env, state, 'discord', s)` (`src/session.js`);
+   `verifyToken(env, state, 'discord', s)` (`src/accounts/session.js`);
 2. checks that the mcstats account signed in now (the site-wide account cookie) is the one in `e`, and that
-   it's still an owner or admin of server `s` (`canManage` in `src/roles.js`);
+   it's still an owner or admin of server `s` (`canManage` in `src/accounts/roles.js`);
 3. exchanges `code` at `POST https://discord.com/api/oauth2/token` (with `DISCORD_CLIENT_SECRET`). The answer
    includes the guild the app was added to. That proves the install really happened, so it isn't taken from the
    query string alone;
@@ -122,7 +122,7 @@ changed."
 4. The bot answers with the **setup wizard**: an ephemeral message with a preset picker and a channel picker for
    each feed (Discord's own channel select menus). Submitting saves it the same as the dashboard does.
 
-Wrong codes are rate limited with the existing `Limiter` (`src/limiter.js`): 5 tries in 15 minutes per guild, and
+Wrong codes are rate limited with the existing `Limiter` (`src/core/limiter.js`): 5 tries in 15 minutes per guild, and
 per server. A wrong code and an unknown server give the same answer.
 
 ### Way 3: while making the server
@@ -237,7 +237,7 @@ CREATE INDEX discord_guilds_server ON discord_guilds (server_id);
 `linked_by` is shown to that server's owners only. It's in DIRECTORY so that unlinking a deleted server can still
 find its guilds.
 
-### The server's Tenant (`src/tenant/schema.js`, the next version)
+### The server's Tenant (`src/core/schema.js`, the next version)
 
 ```sql
 -- the guild this server is linked to (a copy of the directory row, so the Tenant can answer without D1)
@@ -453,7 +453,7 @@ in a big guild isn't left sitting in the channel.
 | Command | Does |
 | --- | --- |
 | `/mcstats setup server: code:` | Link this guild (Way 2), then open the wizard. When already linked, it just opens the wizard. |
-| `/mcstats status` | The link, each feed and its channel, whether the bot can post there (missing permissions named), the queue, last post, last error, whether the mod is connected and its version. A **Send test** button posts a test to each feed. When a newer mod is out it has the dashboard's update notice (`modUpdateNotice` in src/admin.js, worded in src/discord/render.js): the server updating itself, the new version waiting for a restart, or what to download (a **Download** button for the server's software) and why the server couldn't do it itself, with **What changed**. |
+| `/mcstats status` | The link, each feed and its channel, whether the bot can post there (missing permissions named), the queue, last post, last error, whether the mod is connected and its version. A **Send test** button posts a test to each feed. When a newer mod is out it has the dashboard's update notice (`modUpdateNotice` in src/admin/admin.js, worded in src/discord/render.js): the server updating itself, the new version waiting for a restart, or what to download (a **Download** button for the server's software) and why the server couldn't do it itself, with **What changed**. |
 | `/mcstats help` | For everyone; people with Manage Server also get a line about a mod update while there's something for them to do. |
 | `/mcstats unlink` | Asks first (a confirm button), then unlinks. |
 
@@ -544,7 +544,7 @@ New         ★ 12 advancements · 2 new players: jeb_, Dinnerbone
 
 ### Deletes follow the dashboard
 
-When an admin deletes a chat line, or marks a death "Don't count in combat", on the dashboard (`src/admin.js`),
+When an admin deletes a chat line, or marks a death "Don't count in combat", on the dashboard (`src/admin/admin.js`),
 the relay looks the event up in `posts` and deletes or edits the Discord message:
 
 - `DELETE /webhooks/{id}/{token}/messages/{message_id}` for a message of its own;
@@ -583,7 +583,7 @@ Webhook avatars and embed thumbnails must be public URLs that Discord fetches it
 behind the server's password, so there's a small public route:
 
 - `GET /api/discord/head/<uuid>.png` (the uuid without dashes) returns the 64×64 face (with the hat layer) cut from the Mojang
-  skin (`src/discord/head.js`). The cache that `src/mcassets.js` already uses for skins is shared and keyed by name/uuid, as docs/HOW-IT-WORKS.md
+  skin (`src/discord/head.js`). The cache that `src/pages/mcassets.js` already uses for skins is shared and keyed by name/uuid, as docs/HOW-IT-WORKS.md
   says.
 - It takes a UUID only, never a name, and says nothing about which servers that player plays on. Skins are public
   at Mojang anyway. It's cached at the edge for a day, so a new skin shows within a day.
@@ -609,7 +609,7 @@ Chat log (dashboard): Steve (Discord) anyone at spawn?
 
 1. The Worker checks `bridge.say`. The sender is the linked player, or, if `anyone` is allowed, the Discord
    display name (cleaned with the same `IGN_RE` and shown as `[Discord] name*` so it can't pass as a player).
-2. It cleans the text as `cleanWebText` (`src/link.js`) does, with the same 256-character limit. Admin → Chat
+2. It cleans the text as `cleanWebText` (`src/live/link.js`) does, with the same 256-character limit. Admin → Chat
    rules apply.
 3. It applies the web chat limits for each sender (1.5 s apart, 8 in 30 s), keyed by Discord user.
 4. It goes to that server's `ServerLink` as `{ type: 'chat', via: 'discord', name, text }`. If the mod isn't
@@ -657,7 +657,7 @@ There are two ways, and both prove both sides.
    opens `/api/discord/connect?t=<token>`. The token is signed and lasts 10 minutes:
    `{ k: 'discordme', s: server id, d: discord user id }`.
 2. On the site, signed in: "Link Discord user @steve to Steve?" → **Link**. It uses the player the account is
-   connected to (`connectedPlayer`, `src/connect.js`). An account with no player is told to run
+   connected to (`connectedPlayer`, `src/accounts/connect.js`). An account with no player is told to run
    `/mcstats connect` in game first.
 
 Either side can undo it: `/mcstats disconnect` in Discord, `/mcstats discord off` in game, or an admin on
@@ -699,7 +699,7 @@ Discord straight away.
   channel makes its webhook ("mcstats · Egg SMP") when Save is pressed.
 - Health is the relay's per-feed last success and last error, in plain words ("Missing Manage Webhooks in
   #mc-chat", "Discord rate limited us; caught up 2 min ago").
-- Owners and admins (`canManage` in `src/roles.js`) can do everything here: add the bot, make a code, change
+- Owners and admins (`canManage` in `src/accounts/roles.js`) can do everything here: add the bot, make a code, change
   what's shared, `/say`, feeds, channels and commands, and unlink. A member with the admin permission switched
   on but neither role can change feeds, channels and commands only.
 
@@ -711,7 +711,7 @@ Discord straight away.
   It never reaches admin actions, Liveview, whispers, emails or real names. Real names stay off unless
   `share.names` (not built: real names are never shared). Gear isn't shared in v1.
 - **Which server is never up to the request.** It comes from `guild_id` → DIRECTORY, the same rule as for page
-  addresses and mod keys. `test/isolation.test.js` gets Discord cases.
+  addresses and mod keys. `test/core/isolation.test.js` gets Discord cases.
 - **Linking needs both sides.** An mcstats owner (the signed state or the code) and a Discord user with Manage
   Server (Discord's own install screen or `member.permissions`). Neither one can link alone.
 - **Signatures** are checked on every interaction before anything is parsed, with a 5-minute timestamp window.
@@ -782,7 +782,7 @@ second Discord app ("mcstats dev") pointed at the tunnel, so the real bot is nev
 
 ## Testing
 
-`test/discord.test.js`, Vitest in the Workers runtime like the rest. Discord's API is faked with `fetchMock`, and a
+`test/discord/discord.test.js`, Vitest in the Workers runtime like the rest. Discord's API is faked with `fetchMock`, and a
 test Ed25519 key pair stands in for Discord's.
 
 - **Signatures**: a good one passes; a bad one, a missing header, an old timestamp or a changed body gets 401;

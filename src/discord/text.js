@@ -83,7 +83,7 @@ export function color(accent) {
   return ACCENTS[accent] ?? ACCENTS.green;
 }
 
-// Death causes (src/combat.js CAUSES), in words.
+// Death causes (src/stats/combat.js CAUSES), in words.
 export const CAUSE_WORDS = {
   melee: 'by players and mobs', shot: 'shot', explosion: 'explosions', fall: 'falling', fire: 'fire', lava: 'lava', drown: 'drowning',
   void: 'the void', border: 'the border', magic: 'magic', wither: 'wither', sonic: 'the warden', lightning: 'lightning', crush: 'crushed',

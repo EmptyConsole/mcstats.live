@@ -49,7 +49,7 @@ final class McstatsCommands {
 	private static McstatsMenus menus;
 
 	// Also listed on the dashboard's Activity page and README. The third column is the id the dashboard
-	// switches the command off by (src/commands.js there); help has none, and stays.
+	// switches the command off by (src/mod/commands.js there); help has none, and stays.
 	static final String[][] HELP = {
 			{"/mcstats view", "Open the mcstats menu", "view"},
 			{"/mcstats profile", "Choose what you hold and your particles on the website", "profile"},

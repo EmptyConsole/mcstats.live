@@ -116,8 +116,8 @@ into the first server (`LEGACY_SLUG`, `eggsmp`) without stopping the mod:
 ## How servers are kept apart
 
 - **One object per server.** Every server's data (stats, chat, deaths, gear, roster, members, settings, its mod key)
-  lives only in its own Durable Object's SQLite (`src/tenant.js`), named by a random id. Its migrations
-  (`src/tenant/schema.js`) run inside it when it starts; a stored version number says which have run. Its web chat,
+  lives only in its own Durable Object's SQLite (`src/core/tenant.js`), named by a random id. Its migrations
+  (`src/core/schema.js`) run inside it when it starts; a stored version number says which have run. Its web chat,
   live updates and Liveview objects are named by the same id, so they can't reach another server's either.
 - **The directory** (`DIRECTORY`, a D1 database: `directory-migrations/`) says which servers exist (slug, name,
   hashed join password, hashed mod key, owner, created date) and holds the mcstats accounts (email, hashed password,
@@ -126,7 +126,7 @@ into the first server (`LEGACY_SLUG`, `eggsmp`) without stopping the mod:
 - **Which server** a request is for is decided once, in the Worker (`src/index.js`): from the address (`/<server>`)
   for pages, and only from the key (`mcs_<server id>_…`) for the mod. A server named in a body or query string is ignored.
 - **Addresses**: servers sit at the top of the site (`/<server>`), beside its own pages (`/join`, `/new`, …:
-  `SITE_PATHS` in `src/directory.js`, which always win). They used to be at `/s/<server>/`: those addresses redirect
+  `SITE_PATHS` in `src/core/directory.js`, which always win). They used to be at `/s/<server>/`: those addresses redirect
   for good (301, or 308 for a request with a body), keeping the rest of the address, and a viewer cookie made at the
   old address is moved to the new one on the way. The site's old `mcstats.<account>.workers.dev` address redirects to
   `SITE_ORIGIN` the same way, except `/api/ingest/*` and `/downloads/*`: mods set up before the domain still upload
@@ -135,7 +135,7 @@ into the first server (`LEGACY_SLUG`, `eggsmp`) without stopping the mod:
   the server's id, and sent only to that server's pages (`Path=/<server>`, HttpOnly, Secure, SameSite=Lax). Joining A
   gives nothing on B. An mcstats **account** is signed in site-wide, but it's nobody on a server until it's a member
   there: being a member of A makes you nobody on B.
-- **Roles** are per server: `owner`, `admin`, `member` (src/roles.js), each a starting set of the five permissions.
+- **Roles** are per server: `owner`, `admin`, `member` (src/accounts/roles.js), each a starting set of the five permissions.
   Owners and admins can do the same things (the Roles tab, the address, password and visibility, Discord linking),
   except that only an owner makes owners, and no one but a super admin changes or removes an owner.
   Every admin check asks "is this email an admin *of this server*".
@@ -152,7 +152,7 @@ and season `n` from its start to the start of season `n+1`. Nothing is copied or
 just counts towards whichever season it falls in. A new server is in season 1 and stays there until its admins say
 otherwise.
 
-Admins manage them on **Admin → Server → Seasons** (`src/seasonadmin.js`, `/api/admin/seasons`):
+Admins manage them on **Admin → Server → Seasons** (`src/admin/seasonadmin.js`, `/api/admin/seasons`):
 
 - **Start a new season**: now, or at a set time. The main page becomes the new season at once; if it starts later, the
   page says when and the season before keeps recording until then. It asks for the season's name to be typed
@@ -211,7 +211,7 @@ Unsaved changes stay while you look at other pages, and the browser warns before
 
 ### Server (the server's own details)
 
-Admin → **Server** (`src/serveradmin.js`, `GET`/`POST /api/admin/server`) changes the server itself. Like the rest of
+Admin → **Server** (`src/admin/serveradmin.js`, `GET`/`POST /api/admin/server`) changes the server itself. Like the rest of
 Admin it is a draft on the Save bar; nothing changes until Save.
 
 | What | Who | Notes |
@@ -220,9 +220,9 @@ Admin it is a draft on the Save bar; nothing changes until Save.
 | **Icon** | admins | A square picture, dropped on the box or picked with the button, cropped to a 128px PNG. The game's own 64×64 `server-icon.png` stays sharp. It sits beside the name in the About header on Activity, and it becomes the browser tab's icon. |
 | **Description** | admins | Up to 280 characters under the name in that header. A line break starts a new line. The header stays hidden until there is an icon or a description, and Admin → Layout & UI can switch it off altogether. |
 | **AFK time** | admins | On unless switched off. Off, nothing is recorded as AFK and the pages show none of it; what was recorded before comes back when it's switched on again. The note says after how long the server's mod calls a player AFK (its `afk_after_minutes`). See [AFK time](#afk-time). |
-| **Little playtime** | admins | Off unless switched on (`MIN_PLAYTIME`, in minutes; 5 when first ticked, up to 600). On, anyone whose time on the server in all, across every season and under their main account, is less than that is left out of the leaderboard, the player search (which reads the leaderboard) and the "Players seen" count. Nothing is deleted and nothing else changes: their time still counts in the charts and totals, they show in Who's online while they're on, and their page still opens. Unlike hidden players it's worked out when read (`shortPlayers` in `src/hidden.js`, cached 5 minutes), so a player shows up once they've played long enough. |
-| **Search engines** | owners and admins | On for a server made public on /new, off otherwise. Only a public server can turn it on, after a warning: its pages then say `index, follow` with a canonical address, its Activity page is titled "<name>: Minecraft Server Stats, Players & Playtime" (`seo_title`, kept by app.js), and it's listed in `/sitemap.xml` (src/seo.js). Making the server private turns it off, and it stays off if it's made public again. Every other server page says `noindex`. |
-| **Address** (`/<address>`) | owners and admins | Moves the server: the old address stops existing (its join link too) and everyone joins again at the new one (cookies are per address). It can't be a name the site uses or may come to use (`RESERVED` in `src/directory.js`). Whoever moves it is let in at the new address straight away. The first server can't be moved while the old shared `CHAT_INGEST_TOKEN` is still set, because that token finds it by its address. At most 5 moves a day. |
+| **Little playtime** | admins | Off unless switched on (`MIN_PLAYTIME`, in minutes; 5 when first ticked, up to 600). On, anyone whose time on the server in all, across every season and under their main account, is less than that is left out of the leaderboard, the player search (which reads the leaderboard) and the "Players seen" count. Nothing is deleted and nothing else changes: their time still counts in the charts and totals, they show in Who's online while they're on, and their page still opens. Unlike hidden players it's worked out when read (`shortPlayers` in `src/stats/hidden.js`, cached 5 minutes), so a player shows up once they've played long enough. |
+| **Search engines** | owners and admins | On for a server made public on /new, off otherwise. Only a public server can turn it on, after a warning: its pages then say `index, follow` with a canonical address, its Activity page is titled "<name>: Minecraft Server Stats, Players & Playtime" (`seo_title`, kept by app.js), and it's listed in `/sitemap.xml` (src/site/seo.js). Making the server private turns it off, and it stays off if it's made public again. Every other server page says `noindex`. |
+| **Address** (`/<address>`) | owners and admins | Moves the server: the old address stops existing (its join link too) and everyone joins again at the new one (cookies are per address). It can't be a name the site uses or may come to use (`RESERVED` in `src/core/directory.js`). Whoever moves it is let in at the new address straight away. The first server can't be moved while the old shared `CHAT_INGEST_TOKEN` is still set, because that token finds it by its address. At most 5 moves a day. |
 | **Private or public** | owners and admins | New servers start public (the owner can pick private on /new). A public server can only be made private once it has a join password. |
 | **Join password** | owners and admins | 8 characters or more. A new one makes everyone who joined with the old one join again. |
 | **Join link** | admins | One address (`/<server>/join/<token>`) that lets in whoever opens it, with no name or password to type: made, copied, replaced and turned off here, at once (not with the Save bar). A new link stops the old one working; people it already let in stay in until the join password changes. Not offered while the server is public. |
@@ -240,7 +240,7 @@ server's own setting on its pages, and over English on the landing page. Picking
 English on the landing page) forgets it. The footer's menu is told what was picked and what the server would show
 instead (`MCS.lang_menu`).
 
-The `LANG` setting (`src/lang.js`) is what a server's pages are in for a visitor who hasn't picked: `''` English, `auto` each viewer's own, or one of the codes in `LANGS`: Arabic,
+The `LANG` setting (`src/pages/lang.js`) is what a server's pages are in for a visitor who hasn't picked: `''` English, `auto` each viewer's own, or one of the codes in `LANGS`: Arabic,
 Chinese (Simplified), French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese (Brazil),
 Russian, Spanish, Turkish, Ukrainian and Vietnamese. When the page is served, the Worker picks the language (for
 `auto`, the first one in the browser's `Accept-Language` the site has; Traditional Chinese isn't matched to
@@ -272,13 +272,13 @@ no-cache` and `Vary: Cookie`. `scripts/i18n-check.mjs` checks the landing page's
 index.html lists `LANGS`.
 
 The look (on Layout & UI) is tried on the page as you pick, and put back if you leave without saving. Once saved, the Worker writes it
-on the page's `<html>` before anything is drawn (`data-accent`, `data-tabs`; `src/look.js`), so there's no flash of
+on the page's `<html>` before anything is drawn (`data-accent`, `data-tabs`; `src/pages/look.js`), so there's no flash of
 another color. DESIGN.md has the tokens.
 
 ### Extensions
 
 Features only some servers have are kept out of the dashboard every server gets. They're called **extensions**,
-in the code too (`src/extensions.js`, `public/extensions/`, the `EXTENSIONS` and `EXTENSION_OPTS` settings,
+in the code too (`src/pages/extensions.js`, `public/extensions/`, the `EXTENSIONS` and `EXTENSION_OPTS` settings,
 `extensions`/`extension_options` in the API, `window.MCS_EXTENSIONS`). They used to be called add-ons, and everything
 from then still works: a server's old `ADDONS`, `ADDON_OPTS` and `ADDONS_AUTO` settings become the new ones when its
 Tenant starts (schema v11), a saved layout's `addon` and `addonwide` sections are read as `extension` and
@@ -290,7 +290,7 @@ and `#/admin/addons` opens Admin → Extensions.
   data, and, if it has a part in the Worker, `server.js` (its own API routes, answered only where it's on, and what
   it keeps from each gear upload), which is bundled into the Worker and kept out of the site's files by
   `public/.assetsignore`.
-- `src/extensions.js` lists the extensions the site has.
+- `src/pages/extensions.js` lists the extensions the site has.
 - A server's `EXTENSIONS` setting names the ones it has. The Worker puts only those on its page (`src/index.js`), ahead
   of `app.js`, which asks them at a handful of named places (search `app.js` for "extensions" for the list of hooks:
   a tag beside a player's team, a line under their name, a line under their 3D model, what the model holds in its
@@ -300,10 +300,10 @@ and `#/admin/addons` opens Admin → Extensions.
 - **Admin → Extensions** (`#/admin/extensions`): the extensions, switched on and off with the Save bar like the rest of the
   server's settings; then a card for each extension the server has, headed by its name, with its settings sorted under
   small headings. A setting is on/off, a line of text (with a placeholder for what it is when left empty, and for
-  some a list of ids) or a choice of a few (`options` in `src/extensions.js`; checked in `cleanOption`), kept in the
+  some a list of ids) or a choice of a few (`options` in `src/pages/extensions.js`; checked in `cleanOption`), kept in the
   server's `EXTENSION_OPTS` and given to the page as `MCS.extension_options`. Saving extensions or their settings reloads the
   page, since they change what it draws.
-- **Who switches them**: a server's owners and admins. An extension marked `superOnly` in `src/extensions.js` (Egg SMP,
+- **Who switches them**: a server's owners and admins. An extension marked `superOnly` in `src/pages/extensions.js` (Egg SMP,
   made for one server's own datapack) only the site's operators can switch; owners and admins see it there only
   while it's on, greyed out with a padlock, and can't change it. The settings of the extensions a server has are its
   admins' too.
@@ -315,8 +315,8 @@ field are still stored for every server (they're simply empty elsewhere), so swi
 
 **Advancements tab** (`public/extensions/advancements/`): a page for all-advancements runs (see the extension's file).
 
-**LuckPerms groups** (`public/extensions/luckperms/`, `src/teamsync.js`): switched on by itself (`auto` in `src/extensions.js`,
-`autoExtension` in `src/tenant.js`) the first time the mod (2.9.0, any edition) reports players' groups, and never again
+**LuckPerms groups** (`public/extensions/luckperms/`, `src/stats/teamsync.js`): switched on by itself (`auto` in `src/pages/extensions.js`,
+`autoExtension` in `src/core/tenant.js`) the first time the mod (2.9.0, any edition) reports players' groups, and never again
 once an admin switches it off (`EXTENSIONS_AUTO` remembers). Each player's group shows on their page in its colour (unless
 the groups are already the teams). On a server with no teams that season, switching on makes the groups its teams.
 
@@ -325,7 +325,7 @@ for the Worker): for servers with the WysternKills plugin. The Paper plugin (2.1
 online player's bounty (as a number and as the plugin writes it), board rank, kill streak and PvP kills, deaths and K/D
 with their gear (`rpg.pvp`; [mod/README.md](../mod/README.md)). It's kept for every server (`pvp_stats`, the latest per
 player, and `pvp_history`, a row whenever one of the numbers changed; schema v12), and the extension switches itself on
-with the first upload that has it (`auto`, through the extension's `wants` hook in `src/gear.js`). With it on:
+with the first upload that has it (`auto`, through the extension's `wants` hook in `src/stats/gear.js`). With it on:
 
 - **The Combat page** gets five sections between Teams and the chart (each one Admin → Layout & UI can move, size or
   hide): **Bounties now** (tiles: the total on everyone's heads, the hottest streak, the most kills, PvP kills in all),
@@ -364,7 +364,7 @@ are left out.
 
 **WysternCraft Classes** (`public/extensions/wysternclasses/`): for servers with the WysternClasses plugin. The Paper
 plugin (2.12.0, with PlaceholderAPI) sends each online player's class (`rpg.wysternclass`, `""` for none). It's kept
-with their gear report (`gear.wysternclass`, src/gear.js), so there's no table or route of its own, and the extension
+with their gear report (`gear.wysternclass`, src/stats/gear.js), so there's no table or route of its own, and the extension
 switches itself on with the first upload from a server with the plugin. With it on, a player's page shows their class
 under their name, plain text in the game's aqua, first on that line; a player with no class has none. The MMOCore RPG
 extension then shows this class instead of its own: no MMOCore class badge under the name, and on its Character card
@@ -373,7 +373,7 @@ there, and its RPG tab and teams from classes still use MMOCore's.
 
 **Teams from the game** (Admin → Teams → **Teams come from**, `TEAM_SOURCE`): the roster (as always), **LuckPerms
 groups**, **MMOCore guilds** or **MMOCore classes** (named and coloured as MMOCore has them, read from the `rpg`
-table). With any of the last three, `src/teamsync.js` keeps the current season's roster and
+table). With any of the last three, `src/stats/teamsync.js` keeps the current season's roster and
 teams in step with what the mod last said (`player_groups`, `group_catalog`; schema v10): a team for each group or
 guild (named after it; a group's coloured by its prefix, heaviest first), everyone on theirs, a `team_history` row when
 someone moves (so what they did before stays with the old team), and no team for a player in no guild or class. New ones start
@@ -423,7 +423,7 @@ and any placeholders of the server owner's own (`plugins/mcstats/mcstats-rpg.pro
   the first row of Professions on a player's page); **Collections** (the top 10 for any collection, or the most tiers); the latest level-ups; guilds by
   members. Every board is a block on Layout & UI's page for it: moved, sized, renamed or hidden, so two can sit side
   by side (the boards for one currency start hidden), and a board with bars can have them in a color of its own
-  (the layout's `c`, one of `ACCENTS` in src/layout.js; Auto keeps its own: a class's, a currency's, …).
+  (the layout's `c`, one of `ACCENTS` in src/pages/layout.js; Auto keeps its own: a class's, a currency's, …).
 - **Settings** (Admin → Extensions → MMOCore RPG): *RPG tab*: no tab at all, or its name ("Classes", the RPG's own
   name). *Player pages*: whether the RPG profile opens short or with everything (each visitor's own pick wins), and
   leaving out equipment, quests, or guilds and parties (quests and guilds are left out of what the Worker sends too).
@@ -441,10 +441,10 @@ and any placeholders of the server owner's own (`plugins/mcstats/mcstats-rpg.pro
 - **Weapons**: an MMOItems weapon (the plugin sends its type) counts before any of the game's own for the model's
   hand, whatever item it's made from (sticks, hoes, bows), so a mage holds their staff (the extension's `weaponRank` hook).
 - **Where it is**: all of it is in `public/extensions/mmocore/`: `extension.js` and `extension.css` for the page, `server.js`
-  for the Worker (bundled in through `src/extensions.js`, never served: `public/.assetsignore`). What's outside is what
-  any extension or server can use: the page's hooks (`public/app.js`), extensions' routes and gear hook (`src/api.js`,
-  `src/gear.js`), the tables (`src/tenant/schema.js` v8, v9), extensions' places in the layout (`src/layout.js`,
-  `LAYOUT_PAGES` in `public/app.js`), and custom items (`src/pack.js`, `public/player3d.js`).
+  for the Worker (bundled in through `src/pages/extensions.js`, never served: `public/.assetsignore`). What's outside is what
+  any extension or server can use: the page's hooks (`public/app.js`), extensions' routes and gear hook (`src/core/api.js`,
+  `src/stats/gear.js`), the tables (`src/core/schema.js` v8, v9), extensions' places in the layout (`src/pages/layout.js`,
+  `LAYOUT_PAGES` in `public/app.js`), and custom items (`src/stats/pack.js`, `public/player3d.js`).
 
 ### Players
 
@@ -461,9 +461,9 @@ not seen yet offers to add that player. On a phone, picking a player hides the l
 Admin → **Layout & UI** arranges the Activity, Player and Combat pages, and any page an extension brings (the
 MMOCore extension's tab). It also has the **Look** (the accent color, the tab style, and whether the Activity page's
 header shows) and **Tabs**: the top bar's tabs in any order (Admin stays last; `tabs` in the layout), with extensions'
-tabs renamed there too (an extension setting marked `tabName` in `src/extensions.js`).
+tabs renamed there too (an extension setting marked `tabName` in `src/pages/extensions.js`).
 
-Extensions can add sections to the site's pages (`layout` in `src/extensions.js` for the Worker, the same with names on
+Extensions can add sections to the site's pages (`layout` in `src/pages/extensions.js` for the Worker, the same with names on
 the extension's registration in its extension.js): a section put in after one of the page's own, which the extension
 fills (the `playerSection` hook), and a page of its own whose sections and tiles it builds with `data-sec` and
 `data-tile` and arranges with `arrangeLayout`. A section or tile can start hidden. A section new since a layout was
@@ -479,7 +479,7 @@ an admin ticks it: how many of the players on are AFK, in amber under the Online
 Widths are a row of six columns, and the last block in a row stretches so a hidden section leaves no gap. On a
 phone every section is full width whatever width it was given. The real pages show the draft as you edit, with a
 note that it is not saved yet; everyone else still sees the saved layout. It is one server setting (`LAYOUT`,
-`src/layout.js`) and the Worker puts it on the page before the dashboard draws, so the pages are already arranged.
+`src/pages/layout.js`) and the Worker puts it on the page before the dashboard draws, so the pages are already arranged.
 
 ### Chat and deaths
 
@@ -508,7 +508,7 @@ everywhere. Three settings per team say how much of the dashboard it's part of:
 A team left out of a chart still has its players, in their color, everywhere else. A team can be removed once
 nobody's on it.
 
-**Use teams for** (`TEAM_USE`, `teamUseOf` in src/teamsync.js) switches whole parts of the dashboard apart from the
+**Use teams for** (`TEAM_USE`, `teamUseOf` in src/stats/teamsync.js) switches whole parts of the dashboard apart from the
 teams themselves, for every team at once, saved as soon as it's ticked: **Colour names by team** (names everywhere;
 off, they keep the game's colour), **Split Activity by team** (the By team and Share views; off, the charts count
 everyone together), and **Teams in Combat** (the scoreboard and the kills chart's team colours). So a server can colour
@@ -522,16 +522,16 @@ they were on in it, add a stretch, or remove one. Removing the earlier team make
 The Mod connection card shows both halves of the server mod's connection: its uploads (chat, stats, and who's online,
 sent every 20 seconds whatever web chat is set to) and its live link (web chat and Liveview's handshake). **Test
 connection** checks all of it with nothing shown in game: it waits up to 30 seconds for the mod's next upload (the
-Tenant notes each one in memory, `modHeard()` in src/tenant.js), sends a round trip over the live link when it's open,
+Tenant notes each one in memory, `modHeard()` in src/core/tenant.js), sends a round trip over the live link when it's open,
 and says whether the status check finds the server up; with the server up and the mod silent it offers the jar for
 the server's software, since a jar for the wrong edition is the usual cause. So a server with web chat off can still
 be tested. With web chat off and the live link closed on a mod from 2.8.0, Liveview is off in its config too
 (`liveview=false`), and the card and the Liveview tab say that, with the steps to turn it on (`lv_off` in
-src/liveview.js), rather than that the mod is too old. When the server's admin has switched web chat
+src/live/liveview.js), rather than that the mod is too old. When the server's admin has switched web chat
 off in the mod's config (`web_chat=false`), mods from 2.8.0 still open that link for Liveview and say so when they
 connect (`X-MCS-Web-Chat: off`; the card shows "Connected, web chat off", and ServerLink refuses chat with reason
 `off`). Older mods never open it, but from 2.7.0 say so with each upload (`X-MCS-Web-Chat: off`). The card, the Chat log's message box, Liveview and the Discord bot's status then say web chat
-was turned off on the server, rather than that the server isn't connected (`webChatOff()` in src/link.js; it lapses
+was turned off on the server, rather than that the server isn't connected (`webChatOff()` in src/live/link.js; it lapses
 5 minutes after the last upload that said so). Every upload that gets in is answered with the server's page
 (`X-MCS-Page`, src/index.js `ingest()`), as the link's hello is: mod 2.7.1 and newer link to it in their "stats are
 tracked by mcstats" notice and `/mcstats` menus, so those work with web chat off too.
@@ -540,7 +540,7 @@ tracked by mcstats" notice and `/mcstats` menus, so those work with web chat off
 
 `#/admin/roles` (**Roles**, super admins only) is a table of everyone the site knows about (whoever has
 opened it, is on the roster, or was added there by email) with five permissions each, ticked independently and
-saved at once (table `user_perms`, `src/roles.js`):
+saved at once (table `user_perms`, `src/accounts/roles.js`):
 
 | Permission | Lets them |
 | --- | --- |
@@ -582,7 +582,7 @@ replaced the next time `npm run roster:remote` runs, so copy lasting ones into t
 ### Analytics
 
 `#/admin/analytics` (**Analytics**) is website analytics kept in our own database
-(table `site_visits`, `src/analytics.js`), with no outside service. The page sends `POST /api/hit` with only its
+(table `site_visits`, `src/admin/analytics.js`), with no outside service. The page sends `POST /api/hit` with only its
 route (home, chat, combat, admin, or `player:<uuid>`) on each page view, and once a minute while a page is open and
 visible. Rows are per visitor (their Cloudflare Access login), page and UTC day, so storage stays small. The tab shows
 visitors, page views, time on the site and the share on phones for the last 7, 30 or 90 days or year, a chart of
@@ -591,7 +591,7 @@ time and when they were last on. **Leave out admins** (on by default) hides this
 
 ### Import data
 
-`#/admin/import` (**Import data**, this server's owners and admins only; `src/imports/plan.js`, the page in
+`#/admin/import` (**Import data**, this server's owners and admins only; `src/admin/imports/plan.js`, the page in
 `public/admin-data.js`, which is loaded only when an admin opens it) brings in history another plugin recorded before
 mcstats came. Each source is a card; Plan (Player Analytics) is the first.
 
@@ -634,7 +634,7 @@ mcstats came. Each source is a card; Plan (Player Analytics) is the first.
   - nicknames: `import_nicknames`, shown on the player's page.
 - **Again, and away.** A new import replaces the last one in the same transaction, so nothing counts twice.
   **Remove imported Plan data** deletes every `source = 'plan'` row, puts `first_seen` back, and rebuilds the hours.
-  A minute check from the mod that lands on an imported minute replaces it. The gap fill (`src/gapfill.js`) ignores
+  A minute check from the mod that lands on an imported minute replaces it. The gap fill (`src/stats/gapfill.js`) ignores
   imported minutes.
 - **What Plan doesn't know.** The dashboard says "Unknown" (never 0 or blank) for what Plan never records: the chat
   log says where its recorded chat begins, a player known only from Plan has Unknown gear, advancements, chat and blocks, an export writes Unknown for a
@@ -643,7 +643,7 @@ mcstats came. Each source is a card; Plan (Player Analytics) is the first.
 
 ### Export data
 
-`#/admin/export` (**Export data**, owners and admins only; `src/export.js`) downloads what mcstats holds for the
+`#/admin/export` (**Export data**, owners and admins only; `src/admin/export.js`) downloads what mcstats holds for the
 server, imported history included: players, playtime (totals, per day in the server's zone, sessions, time on each
 backend), deaths and kills, mob kills, the chat log (with lines moderators hid), advancements, gear, teams and roster,
 and every minute's count of who was online. `GET /api/admin/export/counts` gives roughly how many rows each holds;
@@ -658,7 +658,7 @@ read. File names are `<slug>-mcstats-export-<date>.<ext>`.
 
 ### Performance
 
-`#/admin/performance` (**Performance**, admins only, `GET /api/admin/perf`, `src/perf.js`): how the Minecraft server
+`#/admin/performance` (**Performance**, admins only, `GET /api/admin/perf`, `src/stats/perf.js`): how the Minecraft server
 itself is running, from mod 2.19.0. Every 15 seconds the mod counts the ticks since its last figures (ticks per second,
 at most 20; a stretch with nobody on that the server spent paused isn't counted as lag), reads the game's average
 tick time, memory in use and the most it may use, and counts the entities and loaded chunks; each report of who's
@@ -727,7 +727,7 @@ the Worker and the mod both refuse.
 **How the view gets here.** The mod can't be reached from the internet, so, as with web chat, it dials out: one
 WebSocket to `/api/ingest/liveview` (same token as chat), opened only while someone watches; the Worker asks for it
 over the web chat connection (which mods from 2.8.0 open for Liveview even with `web_chat=false`). It lands in a Durable Object, `LiveRelay`, with the pages' own WebSockets
-(`/api/liveview/ws`), which passes frames between them (`src/liveview.js`). The game's textures and models (the mod
+(`/api/liveview/ws`), which passes frames between them (`src/live/liveview.js`). The game's textures and models (the mod
 packs them from Mojang's client jar the first time someone watches) come through the same socket once and are
 kept in Cloudflare's cache and the browser after that.
 
@@ -742,7 +742,7 @@ at once.
 
 The charts and totals come from the once-a-minute check (mcstatus.io plus the server mod's list, below). What's online
 *right now* is live instead: the online badges, the **Online now** count and the pill at the top (on the Activity page,
-and the Chat log's online bar) change within a second or two of someone joining or leaving (`src/presence.js`).
+and the Chat log's online bar) change within a second or two of someone joining or leaving (`src/live/presence.js`).
 
 - The server mod sends each join, leave and server start/stop line with the chat log, and its full tab list whenever it
   changes (and every 20 seconds regardless). The Worker hands both to a Durable Object, `Presence`, which pushes the
@@ -762,7 +762,7 @@ and the Chat log's online bar) change within a second or two of someone joining 
 ## AFK time
 
 The site tells the time players were really playing from the time they were on the server but away from their
-keyboard, and shows who's AFK now (`src/afk.js`; mod 2.17.0).
+keyboard, and shows who's AFK now (`src/stats/afk.js`; mod 2.17.0).
 
 - **Who decides.** The server mod (`AfkTracker`), once a second for everyone online. A player is AFK after
   `afk_after_minutes` (5 unless the config says otherwise, 1 to 60) with no input of their own: the camera turning, a
@@ -772,10 +772,10 @@ keyboard, and shows who's AFK now (`src/afk.js`; mod 2.17.0).
   minecarts, a weighted key and an auto-clicker all leave a player AFK. (The game's own idle timer resets on movement
   and on every swing, which is why it isn't used.) Nobody is kicked or told anything in game.
 - **How it reaches the site.** With the mod's list of who's online (`/api/ingest/online`): `afk_after` (seconds), and
-  on each AFK player `afk: true` and `idle`, the seconds since their last input. `src/online.js` turns that into the
+  on each AFK player `afk: true` and `idle`, the seconds since their last input. `src/stats/online.js` turns that into the
   moment they stopped and keeps the same moment for as long as the mod goes on saying they're AFK. The Presence object
   passes it to open pages, so a badge turns to AFK, and back, within a second or two.
-- **How it's recorded.** The minute check (`src/poll.js`) writes each AFK player's stretch to the Tenant's `afk` table,
+- **How it's recorded.** The minute check (`src/stats/poll.js`) writes each AFK player's stretch to the Tenant's `afk` table,
   shaped like `sessions` (`uuid, start_ts, end_ts`, both checks), and counts the AFK players in `snapshots.afk`,
   `hourly.afk_sum` (AFK player-minutes) and `hourly.active_peak` (the most on and not AFK at once). A stretch starts at
   the first check after the player's last input, not when the mod noticed five minutes later, so the checks already
@@ -807,7 +807,7 @@ keyboard, and shows who's AFK now (`src/afk.js`; mod 2.17.0).
 Beside the status at the top of a server's pages is a tag saying whether players need a paid Minecraft account to join:
 **Cracked** (anyone can, with an open padlock) or **Premium** (only paid Java Edition accounts, a shut one). Hovering,
 focusing or tapping it opens a card that says what that means. `/api/status` gives it as `accounts` (`'cracked'`,
-`'premium'` or `null`), from `src/cracked.js`, kept 10 minutes in the cache table.
+`'premium'` or `null`), from `src/stats/cracked.js`, kept 10 minutes in the cache table.
 
 It's read from the players' UUIDs, not from the server's `online-mode` setting, so no mod change is needed and it's
 right behind a proxy (where every backend says offline while Velocity or BungeeCord checks accounts). A server in
@@ -819,7 +819,7 @@ days it goes by everyone it has seen, and with nobody at all there's no tag. Hid
 ## Networks
 
 A network is several Minecraft servers behind a proxy (Velocity, BungeeCord) on one mcstats server; each of them is a
-**backend** (`src/backends.js`). Every backend runs the mod (2.18.0 or newer) with the server's key and names itself
+**backend** (`src/stats/backends.js`). Every backend runs the mod (2.18.0 or newer) with the server's key and names itself
 with `backend=<name>` in `mcstats-chat.properties` (lowercase letters, digits, `_` and `-`, at most 24), which the mod
 sends as the `X-MCS-Backend` header on every upload and connection. A server that never names one is the unnamed
 backend `''` ("Main" on the page): every single server, and every mod before 2.18.0. More than one backend that
@@ -832,7 +832,7 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   the shared key (`backend IS NULL`), never the locked ones. A key still names its server (`mcs_<server id>_…`), so
   the Worker finds the server the same way; `Tenant.verifyKey` says which backend.
 - **What's kept per backend.** Who's on (`backend_online`, one row per backend; the merged list is what the minute
-  check and the pages read, `modOnline` in `src/online.js`); time on each (`stints`, alongside network-wide `sessions`,
+  check and the pages read, `modOnline` in `src/stats/online.js`); time on each (`stints`, alongside network-wide `sessions`,
   so moving from the lobby to survival doesn't end a session, and lobby time is playtime); each minute's count
   (`snapshot_backends`); and which backend each chat line, death, gear upload and advancement came from (a `backend`
   column on each). The table `backends` has each one's name and colour on the page, whether it's hidden, when it was
@@ -850,7 +850,7 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   one name keep replacing each other's link; `ServerLink` counts those swaps, and Admin → Network warns.
 - **Seasons.** A season applies to every backend unless Admin → Server → Seasons sets "Applies to" one
   (`SEASONn_BACKEND`): that backend starts afresh in it, and the others carry on in the season before
-  (`scopeSql`/`scopeBounds` in `src/seasons.js` bound each backend's rows by its own season).
+  (`scopeSql`/`scopeBounds` in `src/stats/seasons.js` bound each backend's rows by its own season).
 - **Discord.** On a network, relayed chat and event lines say which server they came from.
 - **Admin → Network** (`#/admin/network`, `GET/POST /api/admin/network`): every backend with whether it's up, how
   many are on, its mod version and key; rename, colour, hide (still counted, not listed), forget (its data stays, and
@@ -861,7 +861,7 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
 
 The front page has a lookup anyone can use, like mcstatus.io's: type a Java or Bedrock server's address and see whether
 it's up, its message of the day, players, version, software, mods and plugins. `GET /api/site/status?address=…&edition=java|bedrock`
-(`src/status.js`) asks api.mcstatus.io, as each server's minute check does (`src/poll.js`), keeps only what the page shows,
+(`src/site/status.js`) asks api.mcstatus.io, as each server's minute check does (`src/stats/poll.js`), keeps only what the page shows,
 caches it a minute per address and allows 30 lookups a minute per visitor. The page (`public/home.js` "server status")
 shows it in the dashboard's own parts: the Activity page's header (`.about-card` with the server's icon blown up behind it,
 the message of the day in the game's § colors), tiles, who's on as head chips (faces cut from `GET /api/site/skin/<name>`,
@@ -874,17 +874,17 @@ server looked up.
 It also says whether the server has a public page here. The directory keeps a copy of each server's game address
 (`MC_SERVER`, lowercased, without the default port: `cleanAddress`) in `servers.address` (directory migration 0015),
 beside `servers.public` (0014, for /join). The server's object writes the address whenever it changes, when the server
-is made, and once the first time it starts after the column was added (`syncDirectory` in `src/tenant.js`, which then
+is made, and once the first time it starts after the column was added (`syncDirectory` in `src/core/tenant.js`, which then
 sets `DIR_SYNC`). A public, open server with that address is named outright; with none, public servers whose page address
 or name holds the address's own name ("wysterncraft" in play.wysterncraft.xyz, `nameOf`) are offered as maybes. A
-private or closed server is never named. test/status.test.js covers both, and the refusals.
+private or closed server is never named. test/site/status.test.js covers both, and the refusals.
 
 ## Whispers
 
 Players typing in the Chat log can whisper with `/w <player> <message>` (or `/msg`, `/tell`, as in game); the box turns to
 italics while typing one, and `/` then Tab suggests the command, then the names (in their team colors), the way the game
 does. Whispers to you and the ones you send show in your log as the game shows them ("You whisper to …", "… whispers to
-you: …"), and only to the two people in each (`src/whisper.js`, table `whispers`).
+you: …"), and only to the two people in each (`src/stats/whisper.js`, table `whispers`).
 
 - To a player in game: through the server mod (1.8.0 or newer), shown to them as `[Web] Name whispers to you: text`.
 - To someone not in game who has the dashboard open: straight to their page (this works even when the server is off).
@@ -899,13 +899,13 @@ you: …"), and only to the two people in each (`src/whisper.js`, table `whisper
 If a minute's check can't be recorded (the database refusing queries, or the status API and the server mod both
 unreachable), that minute is lost: nothing else keeps it. The server mod keeps the chat it couldn't send and sends it
 later, though, so once an hour (at :07) the Worker fills such gaps in from the chat log's joins, leaves and server
-starts/stops (`src/gapfill.js`): a check for each missing minute with whoever was on, sessions carried across the gap,
+starts/stops (`src/stats/gapfill.js`): a check for each missing minute with whoever was on, sessions carried across the gap,
 and the hourly figures recomputed. It waits until the chat log has caught up past the gap and the gap ended at least
 15 minutes before, and looks back 2 days. The admin page's **Fill gaps now** runs it at once.
 
 ## Time nothing was recorded
 
-`/api/status` carries `unrecorded` and `offline`, lists of `[from, to]` (`src/silences.js`, cached for 5 minutes). A
+`/api/status` carries `unrecorded` and `offline`, lists of `[from, to]` (`src/stats/silences.js`, cached for 5 minutes). A
 *silence* is 10 minutes or more with no minute check from either mcstats or an import, from the earliest record on,
 including the time since the last check. Part of a silence is **known offline** when every backend's latest `server`
 line in the chat log at the start of it said the server was stopping, within 5 minutes of the last check: it stays
@@ -953,7 +953,7 @@ npx wrangler d1 execute mcstats --remote --command "DELETE FROM player_aliases W
 ```
 
 **Mod and commands** has the mod's download (every jar, starting on the one for the Minecraft version the server
-runs), what changed when a newer one is out, and the mod's in-game commands (`src/commands.js`). Each `/mcstats`
+runs), what changed when a newer one is out, and the mod's in-game commands (`src/mod/commands.js`). Each `/mcstats`
 command has a switch, saved as it's clicked: one that's off is gone in game for everyone (it doesn't run, and
 leaves tab completion, `/mcstats help`, the menus and the list on the Activity page). `/mcstats help` always stays,
 and the `/liveview` commands are listed to read. The mod hears at once over its connection, and again every time it
@@ -968,23 +968,23 @@ Fabric mod (`mcstats-chat-*.jar` up to 2.17.0, when it was renamed so the names 
 the browser), then that edition's download, what
 the server needs (read from the mod itself) and where the key comes from. /new asks the same question on its install step but
 lists only the download and where it goes, with the config file's path for the edition picked. On **Admin → Mod and commands** the edition starts on the one the
-server needs (`modEdition` in `src/admin.js`): what its mod says while connected (the WebSocket's User-Agent ends in
+server needs (`modEdition` in `src/admin/admin.js`): what its mod says while connected (the WebSocket's User-Agent ends in
 `Paper` or `Forge`; the uploads' names no edition and is never read as one), else what the status ping says the server
-runs ("Paper 1.21.4", kept by `src/poll.js softwareFrom`), else what the mod said when it last connected. Update notices
+runs ("Paper 1.21.4", kept by `src/stats/poll.js softwareFrom`), else what the mod said when it last connected. Update notices
 (on the page and in game) offer that edition's jar, with the other two a click away; when nothing says, the notice asks
 which software the server runs. A jar for the wrong software doesn't load at all, so when the ping finds the server up
 but nothing has come from the mod for 15 minutes (`modQuiet`), admins get a notice on every page saying so, with the jar
 for each software. From mod 2.14.0 the mod can update itself, on a server whose owners or admins switched that on
 (**Admin → Mod and commands → Updates**, the `MOD_AUTO_UPDATE` setting; off unless switched on, since it puts new code on
 their server, and switching it either way re-sends the update message to a connected mod at once, `tellSelfUpdate` in
-`src/link.js`). Only then does the update message it's sent on connecting name the jar for exactly its Minecraft
-version and edition, with its SHA-256 (`autoJar` in `src/modupdate.js`, hashes from
+`src/live/link.js`). Only then does the update message it's sent on connecting name the jar for exactly its Minecraft
+version and edition, with its SHA-256 (`autoJar` in `src/mod/modupdate.js`, hashes from
 `scripts/mod-info.mjs`), the mod downloads it and puts it in place of its own jar to start at the next restart, and
 says how that went (`update_state`, kept by the link object), which the Admin page and the notice show instead of the
 download steps (mod/README.md → Updating itself). From mod 2.15.0 it starts the new version at once, without a
 restart, unless the release changes the mod's shell; then it waits for a restart, which `auto_restart=when_empty` lets
 it do itself once nobody's on (the `note` and `restart` it reports say so). So a mod from 2.15.0 isn't shown the
-update at all at first (`updatingItself` in `src/admin.js`, the update's `auto.state` is then `soon`): for 15 minutes
+update at all at first (`updatingItself` in `src/admin/admin.js`, the update's `auto.state` is then `soon`): for 15 minutes
 from when the link object offered it the jar, or first knew of the release, or the connection last closed, or for as
 long as the server is off, provided the version it runs has opened the web chat connection, a jar is built for its
 game and software, and it hasn't said it can't. Switched off, the update is shown with the download steps, and
@@ -997,10 +997,10 @@ The Worker serves `/downloads/` itself so it can count jar downloads for the [si
 
 Two things, separately:
 
-- **Looking**: the server's join password, on `/join`, or its **join link** (`src/joinlink.js`). Either gives a
+- **Looking**: the server's join password, on `/join`, or its **join link** (`src/accounts/joinlink.js`). Either gives a
   cookie for that server's pages, good for 30 days or until the owner changes the password. An owner can make a
   server public instead. No account needed. `/join` is one form: the server's name (or its address) and a password,
-  which is left empty for a public server (src/site.js `/join`, `serversForJoin` in src/directory.js, names before
+  which is left empty for a public server (src/site/site.js `/join`, `serversForJoin` in src/core/directory.js, names before
   addresses, case and spaces at the ends aside). With no password it goes to the public server of that name (no two
   public servers may share a name: `publicNameTaken`, checked when a server is made, renamed or made public; the
   directory keeps a copy of each server's `PUBLIC` in `servers.public`, kept in step by the census), or to a private
@@ -1020,7 +1020,7 @@ Two things, separately:
   owner can see its members' emails. People an owner added by email get in by signing in to an account with that
   address, without the join password.
 
-**Your servers** (`/servers`, `src/myservers.js`): every account has its own list of servers, linked from the top of
+**Your servers** (`/servers`, `src/accounts/myservers.js`): every account has its own list of servers, linked from the top of
 the site's pages and from the account menu on a server's page. A server goes on it by itself when you make it, join it
 with its password while signed in, or open it as a member; any server you can see can be added with **Add to my
 servers** at the top of its page. Each row shows your role there and who's on now (asked of the server's own object,
@@ -1029,7 +1029,7 @@ at the top. The list is kept in the directory (`account_servers`); members from 
 time they open their server. **Saved** on a server's own page only takes it off the list, and it isn't put back by
 itself afterwards.
 
-**Removing** a server on `/servers` is leaving it (`src/closing.js`): your role there goes (owner, admin or member)
+**Removing** a server on `/servers` is leaving it (`src/accounts/closing.js`): your role there goes (owner, admin or member)
 and it comes off your list. A server you only joined with its password, or a public one you added, just comes off the
 list. Its only owner can't leave while other people are on it: they make someone else an owner first (Admin →
 Roles). If the original owner leaves, the directory's `owner_email` moves to another owner. **The last person on a
@@ -1046,7 +1046,7 @@ a note above the message box saying how to connect one: join the server and type
 game (copyable), then click Connect when it shows up (or, when the server has that command switched off, ask an admin to
 link them on Admin → Players). **Hide** puts it away for that server, in that browser. Making servers (`/new`) needs an account too.
 
-### Accounts (`src/account.js`, `src/password.js`)
+### Accounts (`src/accounts/account.js`, `src/accounts/password.js`)
 
 - **Making one** needs a 6-digit code emailed to the address (through Resend; it works once, for 10 minutes, and allows
   5 tries), with a link that carries the same code after the `#` of `/account`, which is never sent to a server. The
@@ -1076,7 +1076,7 @@ link them on Admin → Players). **Hide** puts it away for that server, in that 
   (`pw_hash` is NULL) until it sets one on `/account`, with an emailed code like "Forgot password"; a wrong password
   for it gets the same answer as any wrong password.
 
-### Sign in with Google (`src/google.js`)
+### Sign in with Google (`src/accounts/google.js`)
 
 **Continue with Google** is on `/account` (signing in and making an account) and on the first step of `/new`. It's
 OpenID Connect's authorization code flow, done by the Worker: no Google script is loaded on the pages.
@@ -1119,7 +1119,7 @@ on Google's screen is **mcstats.live** ("Sign in to continue to mcstats.live"):
 
 Locally, add `GOOGLE_CLIENT_ID=…` and `GOOGLE_CLIENT_SECRET=…` to `.dev.vars`.
 
-### Account pictures (`src/picture.js`)
+### Account pictures (`src/accounts/picture.js`)
 
 The account's square in the top bar (and the top of `/account`) shows its picture instead of the first letter of its
 email, when it has one. **Automatic** is the head of its Minecraft player (on a server's page, the player it is on that
@@ -1140,7 +1140,7 @@ Cloudflare Access isn't used any more, and the mod no longer reads `access_clien
 
 ## Site analytics
 
-`/site-analytics` (`src/siteanalytics.js`, `src/census.js`, `public/site-analytics.html` and `.js`) is mcstats' own
+`/site-analytics` (`src/site/siteanalytics.js`, `src/site/census.js`, `public/site-analytics.html` and `.js`) is mcstats' own
 dashboard about itself, for the site's operators: the numbers a page-view tool like Google Analytics can't see,
 because they live behind sign-in or inside each server's own objects. Nothing on the site links to it.
 
@@ -1148,7 +1148,7 @@ because they live behind sign-in or inside each server's own objects. Nothing on
 they add on the page itself (**Who can see this page**, table `site_viewers`). Viewers can look and press Refresh;
 only super admins set baselines or change who's let in. Anyone else gets a plain **Not authorized** page (403, with
 a link to sign in when nobody is), its script isn't served and its API says `not authorized`. No server can be called
-`site-analytics` (or `siteanalytics`): both are reserved names (`src/directory.js`). With `DEV_NO_AUTH=1` on localhost, `DEV_EMAIL` counts as
+`site-analytics` (or `siteanalytics`): both are reserved names (`src/core/directory.js`). With `DEV_NO_AUTH=1` on localhost, `DEV_EMAIL` counts as
 signed in, as everywhere else.
 
 **What it shows**, over 30 days, 90 days, a year or all time:
@@ -1179,7 +1179,7 @@ on the page asks every server now; the page asks the stale ones by itself when i
 **Privacy**, which is the point of doing it this way:
 
 - **Google Analytics** runs alongside this, on every page (the Google tag `GTM-P48FXVKN`, right after `<head>` in
-  `public/*.html` and from `src/gtag.js` on the pages the Worker writes; see [Analytics events](#analytics-events)). That's Google's tracking, not mcstats's: it sets Google's
+  `public/*.html` and from `src/pages/gtag.js` on the pages the Worker writes; see [Analytics events](#analytics-events)). That's Google's tracking, not mcstats's: it sets Google's
   cookies, sends page views to Google and ignores Do Not Track and Global Privacy Control. Everything below is
   mcstats's own counting, which keeps none of that.
 
@@ -1196,7 +1196,7 @@ on the page asks every server now; the page asks the stale ones by itself when i
 - **People, estimated** = active accounts + devices never signed in ÷ devices per account (signed-in devices ÷ active
   accounts, at least 1). Private windows and cleared storage count as new devices; Do Not Track browsers don't count.
 - **Active accounts**: the last UTC day each account used the site (`accounts.seen_day`, a day and not a time),
-  updated on the first signed-in request of the day (`src/sitecounts.js`). The days before that were filled in once from the sign-ins
+  updated on the first signed-in request of the day (`src/site/sitecounts.js`). The days before that were filled in once from the sign-ins
   still on record and the days accounts were made (`directory-migrations/0007_backfill_active_accounts.sql`), so active
   accounts reach back about 30 days further than devices, which can only be counted from the deploy on. The page marks
   periods where device counting began partway through with *, and its tiles say which period each number covers
@@ -1210,7 +1210,7 @@ on the page asks every server now; the page asks the stale ones by itself when i
   days before are filled in from the biggest day, week and month counters that fit, added up, and the tile says
   it's an estimate (a device seen in two of those is counted twice).
 - **The census** has no names (of servers, players or members) and no emails: members come as keyed hashes of their
-  emails (`emailTag` in `src/session.js`, keyed with `SESSION_SECRET`), matched against the accounts' own when the
+  emails (`emailTag` in `src/accounts/session.js`, keyed with `SESSION_SECRET`), matched against the accounts' own when the
   page is drawn and then forgotten.
 - **Downloads** of `/downloads/*.jar` count once per address and jar a day (browsers apart from curl, wget and the
   like); the address is only ever a hashed rate-limit key, never stored. Crawlers and resumed downloads aren't counted.
@@ -1220,7 +1220,7 @@ fills in from then on.
 
 ## Analytics events
 
-Every page loads the Google tag (`GTM-P48FXVKN`, first thing in `<head>`; `src/gtag.js` for the pages the Worker
+Every page loads the Google tag (`GTM-P48FXVKN`, first thing in `<head>`; `src/pages/gtag.js` for the pages the Worker
 writes), except on a developer's machine: localhost, `.localhost`/`.test`/`.local` names and private LAN addresses
 set `window.mcsDev`, which keeps the tag, `track.js` and `visit.js` quiet there (AGENTS.md). It's the tag Google Analytics made for the GA4 property `G-1J0SWWSYH3`, not a Tag Manager workspace, so
 there's no Tag Manager account to set up: it sends page views, scrolls and outbound clicks by itself. `public/track.js`
@@ -1299,7 +1299,7 @@ connections; the page reconnects by itself.
   tooltip lists who was online. Its y-axis always reaches at least the most players ever online at once,
   so every range is drawn on the same scale. On a server whose mod reports it, all of these tell AFK time apart
   ([AFK time](#afk-time)).
-- **Home, over weeks and months** (`src/insights.js`, `GET /api/insights`, cached 5 minutes): **This week vs last
+- **Home, over weeks and months** (`src/stats/insights.js`, `GET /api/insights`, cached 5 minutes): **This week vs last
   week** (players, newcomers, sessions, time played, PvP kills, deaths and mob kills, the last 7 days against the 7
   before, or with Day picked, kept in the browser, the last 24 hours against the 24 before); **New and returning players** each day (a newcomer is someone on for the first time that day, merged
   accounts counted as one and hidden players left out), with how many of the last 7 and 30 days' newcomers came back
@@ -1307,10 +1307,10 @@ connections; the page reconnects by itself.
   newcomers, the share still playing 1, 2 … 12 weeks on (a week is drawn only once everyone in that month has reached
   it, so a line never rises for want of time); and **Regulars who stopped**: players who were on 8 or more of their
   last 30 days on, but not in the last 14. Days are counted in the viewer's zone. **Join addresses** (admins only,
-  `GET /api/joins`, `src/joins.js`): each session keeps the address its player typed to connect (mod 2.19.0, kept
+  `GET /api/joins`, `src/stats/joins.js`): each session keeps the address its player typed to connect (mod 2.19.0, kept
   lower case without a port), and the card counts players, newcomers and sessions by address.
 - **Player pages**: the name as chat shows it, totals, chat messages sent (total or today), **blocks mined and
-  placed** (total or today; mod 2.19.0, `src/gamestats.js`: the mod sends each player's totals from the game's own
+  placed** (total or today; mod 2.19.0, `src/stats/gamestats.js`: the mod sends each player's totals from the game's own
   statistics every 5 minutes; `player_stats` keeps the latest and `stat_hours` what they grew by each hour, so
   "today" is counted from the viewer's midnight; the first numbers only set the starting point, and a total that goes
   down starts it again), an activity chart (hourly bars
@@ -1353,7 +1353,7 @@ connections; the page reconnects by itself.
   game's own pictures) are drawn as players see them: the mod works out each one's look from the pack (the
   server.properties pack, Nexo, Oraxen or ItemsAdder's output, or `resource_pack=` in its config) and uploads just
   the pictures and models it needs, once each, when the dashboard asks (`POST /api/ingest/pack`, kept by SHA-1 in
-  the server's own `pack_assets`, served at `/api/pack/<sha1>`: `src/pack.js`). On the 3D model that means custom
+  the server's own `pack_assets`, served at `/api/pack/<sha1>`: `src/stats/pack.js`). On the 3D model that means custom
   armor sets (including higher-resolution ones and dyeable layers), flat custom weapons and tools held as the pack
   holds them, full 3D item models (boxes, as the game reads them) in the hand or worn as hats, and player heads and
   mob heads on the head (a head's skin through `/api/skull/<id>`). Armor and named or MMOItems items also come with

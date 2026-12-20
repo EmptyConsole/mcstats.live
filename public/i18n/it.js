@@ -1,5 +1,5 @@
 // Italian (Italiano) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js
-// "language"; src/lang.js says when it's used). {name} is filled in; counts have a one and an other form.
+// "language"; src/pages/lang.js says when it's used). {name} is filled in; counts have a one and an other form.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'it', strings: {
   // cracked or premium: whether joining needs a paid Minecraft account (app.js "cracked or premium")
@@ -483,7 +483,7 @@ window.MCS_I18N = { lang: 'it', strings: {
   "This page is only for admins.": "Questa pagina è solo per gli admin.",
   "The sample data has no server to change.": "I dati di esempio non hanno un server da modificare.",
   "The sample data has no Discord.": "I dati di esempio non hanno Discord.",
-  // networks: several servers on one page (src/backends.js)
+  // networks: several servers on one page (src/stats/backends.js)
   "All servers": "Tutti i server",
   "Season {n} is for {server} only.": "La Stagione {n} è solo per {server}.",
   "The other servers carry on in the season before.": "Gli altri server continuano nella stagione precedente.",

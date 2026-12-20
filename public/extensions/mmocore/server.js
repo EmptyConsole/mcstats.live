@@ -1,16 +1,16 @@
 // The MMOCore extension's part in the Worker (the rest of the extension is extension.js and extension.css here): each player's
 // level, class, professions, attributes, stats and skills, kept and read back for the dashboard.
 //
-// It's bundled into the Worker through src/extensions.js (`server`), and kept out of the site's public files by
+// It's bundled into the Worker through src/pages/extensions.js (`server`), and kept out of the site's public files by
 // public/.assetsignore. The Worker asks it at two places:
 //   gear(db, reports)  every gear upload from the server mod, whether or not the extension is on (so switching it on
 //                      shows what was already reported): statements to keep the RPG profiles in it
-//   routes             its own API, answered only where the extension is switched on (src/api.js)
+//   routes             its own API, answered only where the extension is switched on (src/core/api.js)
 //
 // The server mod (2.5.0, the Paper plugin with PlaceholderAPI) sends an `rpg` profile with each player's gear
 // report, read from MMOCore's placeholders (%mmocore_level%, %mmocore_class%, %mmocore_profession_<id>% …) and
 // any of the server owner's own (mcstats-rpg.properties). It's kept apart from the gear, in the server's database
-// (the tables are made with the rest, src/tenant/schema.js v8):
+// (the tables are made with the rest, src/core/schema.js v8):
 //   rpg          each player's latest profile (one row per name)
 //   rpg_history  a row whenever their level, class or one of their profession levels changed: their level over
 //                time, and the RPG tab's recent level-ups
@@ -20,10 +20,10 @@
 //   GET /api/rpg/player?name=<name>   { rpg: { ts, …profile } | null, history: [[ts, level, class, { prof: level }]] }
 //   GET /api/rpg/summary              everyone's at once, for the RPG tab (not with the "No RPG tab" option)
 
-import { canonName, canonUuid, playerGroup } from '../../../src/aliases.js';
-import { notHidden } from '../../../src/hidden.js';
-import { json } from '../../../src/util.js';
-import { noteGuilds } from '../../../src/teamsync.js';
+import { canonName, canonUuid, playerGroup } from '../../../src/stats/aliases.js';
+import { notHidden } from '../../../src/stats/hidden.js';
+import { json } from '../../../src/core/util.js';
+import { noteGuilds } from '../../../src/stats/teamsync.js';
 
 const ID_RE = /^[A-Za-z0-9_.:+-]{1,48}$/;
 const ITEM_RE = /^[a-z0-9_.:/-]{1,64}$/;
@@ -356,7 +356,7 @@ async function rpgSummary(env, url, { opts }) {
 
 // Every gear upload: [{ name, uuid, ts (seconds), report (as the mod sent it) }] -> statements keeping the RPG
 // profiles in it.
-// Their guilds go to player_groups too, for teams from guilds (src/teamsync.js; src/gear.js syncs after).
+// Their guilds go to player_groups too, for teams from guilds (src/stats/teamsync.js; src/stats/gear.js syncs after).
 export async function gear(db, reports) {
   const profiles = reports.map(({ name, uuid, ts, report }) => ({ name, uuid, ts, rpg: cleanRpg(report.rpg) })).filter((r) => r.rpg);
   const out = await storeRpg(db, profiles);

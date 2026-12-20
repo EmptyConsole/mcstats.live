@@ -1,7 +1,7 @@
 // The bot's custom emoji, taken from Minecraft's own item and block textures (the same client jar the
-// dashboard already reads, src/mcassets.js). Scaled up with nearest-neighbour so the pixels stay the
+// dashboard already reads, src/pages/mcassets.js). Scaled up with nearest-neighbour so the pixels stay the
 // game's pixels. Nothing here is drawn by hand.
-import { readFromJar } from '../mcassets.js';
+import { readFromJar } from '../pages/mcassets.js';
 import { decodePng } from './head.js';
 import { encodePng } from './png.js';
 

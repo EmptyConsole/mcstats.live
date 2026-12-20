@@ -1,7 +1,7 @@
 // The Egg SMP extension: everything about eggs on a server's dashboard.
 //
 // On Egg SMP every player has an egg (from the egg datapack) that gives them abilities. With this extension
-// switched on for a server (src/extensions.js, Admin → Server), its dashboard shows:
+// switched on for a server (src/pages/extensions.js, Admin → Server), its dashboard shows:
 //   - the egg's name beside a player's team, and under their 3D model
 //   - the egg in the model's off hand, with its particles
 //   - an egg card beside Combat on the player's page: passive, primary, secondary, level and energy,

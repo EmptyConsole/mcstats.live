@@ -1,9 +1,9 @@
--- Signing in with Google, and account pictures (src/google.js, src/picture.js).
+-- Signing in with Google, and account pictures (src/accounts/google.js, src/accounts/picture.js).
 
 -- Other ways into an account than its password: one row per (provider, that provider's id for the person). Only
 -- 'google' so far. An account has at most one of each provider, and a Google account opens at most one mcstats
 -- account. The email is the one the provider had when it was linked (shown on /account, "Signed in with Google
--- as …"); it can differ from the account's own email, which is still what roles go by (src/roles.js).
+-- as …"); it can differ from the account's own email, which is still what roles go by (src/accounts/roles.js).
 CREATE TABLE account_logins (
   provider    TEXT NOT NULL,             -- 'google'
   subject     TEXT NOT NULL,             -- Google's "sub": a stable id for the Google account, never reused

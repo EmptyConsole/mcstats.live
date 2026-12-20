@@ -1,5 +1,5 @@
 // Chinese, Simplified (简体中文) for the landing page (/): its own words, keyed by the English they replace (public/home.js
-// "language"; src/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/zh-CN.js,
+// "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/zh-CN.js,
 // which is on the page too. The Liveview example stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'zh-CN', strings: {
   "+{n} more": "另外 {n} 人",

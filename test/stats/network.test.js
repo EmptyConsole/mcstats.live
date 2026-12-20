@@ -1,0 +1,244 @@
+// Networks (src/stats/backends.js): several Minecraft servers on one mcstats server, each a "backend" named by the mod's
+// backend= line (X-MCS-Backend) or by a key of its own. What's recorded says which backend it came from, the pages
+// can show one backend, and Admin → Network is for the server's admins, with keys for its owners only.
+import { describe, expect, it } from 'vitest';
+import { env, SELF } from 'cloudflare:test';
+import { accountCookie, call, chatEvent, makeServer, newKey, ORIGIN, viewerCookie } from '../helpers.js';
+import { parseCommand } from '../../src/stats/whisper.js';
+import { backendConfig, cleanBackend } from '../../src/stats/backends.js';
+
+const send = (token, path, body, backend) => SELF.fetch(`${ORIGIN}${path}`, {
+  method: 'POST',
+  headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(backend != null && { 'X-MCS-Backend': backend }) },
+  body: JSON.stringify(body),
+});
+const chat = (token, text, backend, extra) => send(token, '/api/ingest/chat', { events: [chatEvent(text, extra)] }, backend);
+const online = (token, players, backend) => send(token, '/api/ingest/online', { players }, backend);
+const network = (s, cookie = s.cookie) => call(`/${s.slug}/api/admin/network`, { cookie });
+const act = (s, body, cookie = s.cookie) => call(`/${s.slug}/api/admin/network`, { method: 'POST', cookie, body });
+const addMember = (s, email, role) => call(`/${s.slug}/api/admin/roles`, { method: 'POST', cookie: s.cookie, body: { email, role } });
+const STEVE = { uuid: '00000000-0000-4000-8000-000000000001', name: 'Steve' };
+const ALEX = { uuid: '00000000-0000-4000-8000-000000000002', name: 'Alex' };
+
+describe('backends', () => {
+  it('a single server shows nothing of networks', async () => {
+    const s = await makeServer('net-single');
+    const key = await newKey(s);
+    expect((await chat(key, 'hello')).status).toBe(200);
+    const status = await (await call(`/${s.slug}/api/status`, { cookie: s.cookie })).json();
+    expect(status.backends).toEqual([]);
+    const n = await (await network(s)).json();
+    expect(n.network).toBe(false);
+    expect(n.backends.map((b) => b.id)).toEqual(['']);
+  });
+
+  it('records which backend sent what, with one shared key', async () => {
+    const s = await makeServer('net-shared');
+    const key = await newKey(s);
+    expect((await online(key, [STEVE], 'lobby')).status).toBe(200);
+    expect((await online(key, [ALEX], 'survival')).status).toBe(200);
+    expect((await chat(key, 'from the lobby', 'lobby')).status).toBe(200);
+    expect((await chat(key, 'from survival', 'survival', { name: 'Alex', uuid: ALEX.uuid })).status).toBe(200);
+
+    const n = await (await network(s)).json();
+    expect(n.network).toBe(true);
+    expect(n.backends.map((b) => b.id).sort()).toEqual(['lobby', 'survival']);
+    expect(n.backends.find((b) => b.id === 'lobby')).toMatchObject({ name: 'Lobby', up: true, online: 1, keyed: 'shared' });
+
+    // the chat log says where each line came from, and shows one backend's lines when asked
+    const all = await (await call(`/${s.slug}/api/chat`, { cookie: s.cookie })).json();
+    expect(Object.fromEntries(all.messages.map((m) => [m.text, m.backend]))).toMatchObject({ 'from the lobby': 'lobby', 'from survival': 'survival' });
+    const one = await (await call(`/${s.slug}/api/chat?backend=survival`, { cookie: s.cookie })).json();
+    expect(one.messages.map((m) => m.text)).toEqual(['from survival']);
+
+    // the page knows the backends, with how many are on each
+    const status = await (await call(`/${s.slug}/api/status`, { cookie: s.cookie })).json();
+    expect(status.backends.map((b) => [b.id, b.online]).sort()).toEqual([['lobby', 1], ['survival', 1]]);
+  });
+
+  it('refuses a backend name it can’t use', async () => {
+    const s = await makeServer('net-badname');
+    const key = await newKey(s);
+    const res = await chat(key, 'hi', 'Not A Name!');
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ reason: 'backend' });
+    expect(cleanBackend('Survival')).toBe('survival');
+    expect(cleanBackend('lobby 1')).toBe(null);
+    expect(cleanBackend('')).toBe('');
+  });
+
+  it('a locked key sends as its own backend, whatever the config says, and can be the only kind allowed', async () => {
+    const s = await makeServer('net-locked');
+    const shared = await newKey(s);
+    // can't require locked keys before there are any
+    expect((await act(s, { action: 'locked_only', on: true })).status).toBe(409);
+
+    const made = await act(s, { action: 'key', id: 'creative' });
+    expect(made.status, await made.clone().text()).toBe(200);
+    const { key, config } = await made.json();
+    expect(key).toMatch(/^mcs_/);
+    expect(config).toContain(`token=${key}`);
+    expect(config).toMatch(/^backend=creative$/m);
+
+    // a wrong backend= line doesn't matter with a locked key
+    expect((await chat(key, 'built a house', 'lobby')).status).toBe(200);
+    const lines = await (await call(`/${s.slug}/api/chat`, { cookie: s.cookie })).json();
+    expect(lines.messages.find((m) => m.text === 'built a house').backend).toBe('creative');
+    const n = await (await network(s)).json();
+    expect(n.backends.find((b) => b.id === 'creative')).toMatchObject({ keyed: 'locked', key: { created_at: expect.any(Number) } });
+
+    // the shared key still works until only locked keys are allowed
+    expect((await chat(shared, 'still here', 'lobby')).status).toBe(200);
+    expect((await act(s, { action: 'locked_only', on: true })).status).toBe(200);
+    expect((await chat(shared, 'shut out', 'lobby')).status).toBeGreaterThanOrEqual(400);
+    expect((await chat(key, 'still in')).status).toBe(200);
+
+    // a new key stops the old one; removing it stops that one too
+    const again = await (await act(s, { action: 'key', id: 'creative' })).json();
+    expect((await chat(key, 'old key')).status).toBeGreaterThanOrEqual(400);
+    expect((await chat(again.key, 'new key')).status).toBe(200);
+    expect((await act(s, { action: 'revoke', id: 'creative' })).status).toBe(200);
+    expect((await chat(again.key, 'gone')).status).toBeGreaterThanOrEqual(400);
+
+    // making a key for the whole server (setup) leaves the backends' keys alone
+    const third = await (await act(s, { action: 'key', id: 'creative' })).json();
+    expect((await act(s, { action: 'locked_only', on: false })).status).toBe(200);
+    await newKey(s);
+    expect((await chat(third.key, 'kept')).status).toBe(200);
+  });
+
+  it('names, colours, hiding and forgetting', async () => {
+    const s = await makeServer('net-names');
+    const key = await newKey(s);
+    await online(key, [STEVE], 'lobby');
+    await online(key, [ALEX], 'survival');
+    expect((await act(s, { action: 'rename', id: 'survival', name: 'Survival SMP' })).status).toBe(200);
+    expect((await act(s, { action: 'color', id: 'survival', color: '#123456' })).status).toBe(200);
+    expect((await act(s, { action: 'color', id: 'survival', color: 'red' })).status).toBe(400);
+    let n = await (await network(s)).json();
+    expect(n.backends.find((b) => b.id === 'survival')).toMatchObject({ name: 'Survival SMP', color: '#123456' });
+
+    // a hidden backend isn't one of the network's on the pages: with one left, it's a single server again
+    expect((await act(s, { action: 'hide', id: 'lobby', hidden: true })).status).toBe(200);
+    n = await (await network(s)).json();
+    expect(n.network).toBe(false);
+    const status = await (await call(`/${s.slug}/api/status`, { cookie: s.cookie })).json();
+    expect(status.backends).toEqual([]);
+
+    // added by hand (to make its key first), then forgotten
+    expect((await act(s, { action: 'add', id: 'Bad Name' })).status).toBe(400);
+    expect((await act(s, { action: 'add', id: 'skyblock', name: 'Skyblock' })).status).toBe(200);
+    expect((await act(s, { action: 'add', id: 'skyblock' })).status).toBe(409);
+    expect((await act(s, { action: 'forget', id: 'skyblock' })).status).toBe(200);
+    n = await (await network(s)).json();
+    expect(n.backends.some((b) => b.id === 'skyblock')).toBe(false);
+  });
+
+  it('is for the server’s admins, and keys for its owners', async () => {
+    const s = await makeServer('net-who');
+    const key = await newKey(s);
+    await online(key, [STEVE], 'lobby');
+    // in with the password only, a stranger's account, a member: no
+    expect((await network(s, await viewerCookie(s))).status).toBe(403);
+    expect([401, 403]).toContain((await network(s, await accountCookie('stranger@example.org'))).status);
+    expect((await addMember(s, 'member@example.org', 'member')).status).toBe(200);
+    const member = await accountCookie('member@example.org');
+    expect((await network(s, member)).status).toBe(403);
+    expect((await act(s, { action: 'rename', id: 'lobby', name: 'x' }, member)).status).toBe(403);
+    // an admin sees it and names things, but doesn't make or remove keys or change which keys work
+    expect((await addMember(s, 'admin@example.org', 'admin')).status).toBe(200);
+    const admin = await accountCookie('admin@example.org');
+    const seen = await (await network(s, admin)).json();
+    expect(seen.can_keys).toBe(false);
+    expect((await act(s, { action: 'rename', id: 'lobby', name: 'Hub' }, admin)).status).toBe(200);
+    expect((await act(s, { action: 'key', id: 'lobby' }, admin)).status).toBe(403);
+    expect((await act(s, { action: 'revoke', id: 'lobby' }, admin)).status).toBe(403);
+    expect((await act(s, { action: 'locked_only', on: false }, admin)).status).toBe(403);
+    // and nobody sets LOCKED_KEYS through the server's settings
+    await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { LOCKED_KEYS: '1', settings: { LOCKED_KEYS: '1' } } });
+    expect((await (await network(s)).json()).locked_only).toBe(false);
+  });
+
+  it('another server’s key can’t send as this one’s backend', async () => {
+    const a = await makeServer('net-iso-a');
+    const b = await makeServer('net-iso-b');
+    await newKey(a);
+    const bKey = await newKey(b);
+    const made = await (await act(a, { action: 'key', id: 'survival' })).json();
+    // B's key with A's backend's name only ever reaches B
+    expect((await chat(bKey, 'from b', 'survival')).status).toBe(200);
+    const aLines = await (await call(`/${a.slug}/api/chat`, { cookie: a.cookie })).json();
+    expect(aLines.messages.some((m) => m.text === 'from b')).toBe(false);
+    // and A's locked key never reaches B
+    expect((await chat(made.key, 'from a')).status).toBe(200);
+    const bLines = await (await call(`/${b.slug}/api/chat`, { cookie: b.cookie })).json();
+    expect(bLines.messages.some((m) => m.text === 'from a')).toBe(false);
+  });
+});
+
+describe('the Network step of /new (public/site.js stepNetwork)', () => {
+  it('names the server set up first before it has sent anything, and gives each other server its own file', async () => {
+    const s = await makeServer('net-wizard');
+    // nothing sent yet: naming the unnamed backend makes it
+    let st = await (await act(s, { action: 'rename', id: '', name: 'Lobby' })).json();
+    expect(st.backends.find((b) => b.id === '')).toMatchObject({ name: 'Lobby', unnamed: true });
+    // an empty name for a backend that isn't there yet is still refused
+    expect((await act(s, { action: 'rename', id: 'nope', name: '' })).status).toBe(404);
+    const made = await (await act(s, { action: 'key', id: 'survival' })).json();
+    expect(made.config).toMatch(/^backend=survival$/m);
+    st = await (await act(s, { action: 'rename', id: 'survival', name: 'Survival' })).json();
+    expect(st.network).toBe(true);
+    expect(st.backends.map((b) => [b.id, b.name])).toEqual([['', 'Lobby'], ['survival', 'Survival']]);
+  });
+
+  it('counts seven setup steps: a server past its key is on the Import step, and opening it finishes setup', async () => {
+    const s = await makeServer('net-steps');
+    await newKey(s);
+    const state = async () => (await call(`/api/site/servers/${s.slug}`, { cookie: s.cookie })).json();
+    expect((await state()).step).toBe(5);
+    await call(`/api/site/servers/${s.slug}/open`, { method: 'POST', cookie: s.cookie, body: {} });
+    expect((await state()).step).toBe(7);
+  });
+});
+
+describe('a test network made by the site’s operator (src/site/ops.js)', () => {
+  const ops = (path, body, token = env.OPS_TOKEN) => call(`/api/ops${path}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body });
+  it('makes the server with its admins, a mod key, and takes a network’s history', async () => {
+    // without the operator's token there's nothing here
+    expect((await ops('/servers', { slug: 'net-ops', owner: 'o@example.org', password: 'a-long-password' }, 'wrong-token-0123456789abcdefghijklmnop')).status).toBe(404);
+    const made = await ops('/servers', { slug: 'net-ops', name: 'test', owner: 'o@example.org', password: 'a-long-password', admins: ['helper@example.org'] });
+    expect(made.status, await made.clone().text()).toBe(200);
+    const s = { slug: 'net-ops' };
+    const helper = await accountCookie('helper@example.org');
+    expect((await call('/net-ops/api/admin/network', { cookie: helper })).status).toBe(200);
+    expect((await (await call('/net-ops/api/admin/network', { cookie: helper })).json()).can_keys).toBe(false);
+    const owner = await accountCookie('o@example.org');
+    expect((await (await call('/net-ops/api/admin/network', { cookie: owner })).json()).can_keys).toBe(true);
+
+    const k = await ops('/servers/net-ops/key', {});
+    expect(k.status).toBe(200);
+    const { key } = await k.json();
+    expect((await online(key, [STEVE], 'survival')).status).toBe(200);
+    const imp = await ops('/servers/net-ops/import', { table: 'stints', columns: ['uuid', 'backend', 'start_ts', 'end_ts'], rows: [[STEVE.uuid, 'lobby', 1, 2]] });
+    expect(imp.status, await imp.clone().text()).toBe(200);
+    expect((await ops('/servers/net-ops/import', { table: 'api_keys', columns: ['key_hash'], rows: [['x']] })).status).toBe(400);
+    expect(s.slug).toBe('net-ops');
+  });
+});
+
+describe('web chat on a network', () => {
+  it('/to sends to one server', () => {
+    const net = ['lobby', 'survival'];
+    expect(parseCommand('/to survival hello there', net)).toMatchObject({ to: 'survival', text: 'hello there' });
+    expect(parseCommand('/to Survival hi', net)).toMatchObject({ to: 'survival', text: 'hi' });
+    expect(parseCommand('/to nowhere hi', net).error).toMatch(/nowhere/);
+    expect(parseCommand('/to survival', net).error).toBeTruthy();
+    // on a single server /to isn't a command
+    expect(parseCommand('/to survival hi', []).to).toBeUndefined();
+  });
+
+  it('a backend’s config file has its name filled in', () => {
+    expect(backendConfig('token=x\nbackend=\nweb_chat=true\n', 'lobby')).toBe('token=x\nbackend=lobby\nweb_chat=true\n');
+    expect(backendConfig('token=x\n', 'lobby')).toMatch(/\nbackend=lobby\n$/);
+  });
+});

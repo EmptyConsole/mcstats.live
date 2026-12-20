@@ -1,5 +1,5 @@
 // Japanese (日本語) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js "language";
-// src/lang.js says when it's used). {name} is filled in; Japanese has one form for every count.
+// src/pages/lang.js says when it's used). {name} is filled in; Japanese has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'ja', strings: {
   // cracked or premium: whether joining needs a paid Minecraft account (app.js "cracked or premium")
@@ -483,7 +483,7 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "This page is only for admins.": "このページは管理者専用です。",
   "The sample data has no server to change.": "サンプルデータには変更できるサーバーがありません。",
   "The sample data has no Discord.": "サンプルデータには Discord がありません。",
-  // networks: several servers on one page (src/backends.js)
+  // networks: several servers on one page (src/stats/backends.js)
   "All servers": "すべてのサーバー",
   "Season {n} is for {server} only.": "シーズン {n} は {server} のみです。",
   "The other servers carry on in the season before.": "ほかのサーバーは前のシーズンのまま続きます。",

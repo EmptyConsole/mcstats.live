@@ -1,7 +1,7 @@
 -- One-time repair of brief false "nobody online" readings.
 -- A check that came back empty (or offline) while players' sessions continued across it
 -- (they were seen again within the session gap) gets the number of players bridged across it.
--- Same rule as repairBlips() in src/poll.js.
+-- Same rule as repairBlips() in src/stats/poll.js.
 CREATE TABLE _repair AS
 SELECT ts FROM snapshots
 WHERE (online = 0 OR up = 0)

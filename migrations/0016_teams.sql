@@ -1,4 +1,4 @@
--- Each season's teams, edited on the admin page (src/admin.js): what they're called, their color, the
+-- Each season's teams, edited on the admin page (src/admin/admin.js): what they're called, their color, the
 -- order they're listed and stacked in, and how much of the dashboard each one is part of. The roster
 -- table says which team a player is on (roster.team = teams.id).
 CREATE TABLE teams (

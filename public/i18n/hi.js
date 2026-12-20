@@ -1,5 +1,5 @@
 // Hindi (हिन्दी) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js
-// "language"; src/lang.js says when it's used). {name} is filled in; a count's entry has its forms by the
+// "language"; src/pages/lang.js says when it's used). {name} is filled in; a count's entry has its forms by the
 // language's plural rules (one: 0 and 1). node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'hi', strings: {
   // cracked or premium: whether joining needs a paid Minecraft account (app.js "cracked or premium")
@@ -483,7 +483,7 @@ window.MCS_I18N = { lang: 'hi', strings: {
   "This page is only for admins.": "यह पेज सिर्फ़ एडमिन के लिए है।",
   "The sample data has no server to change.": "नमूना डेटा में बदलने के लिए कोई सर्वर नहीं है।",
   "The sample data has no Discord.": "नमूना डेटा में Discord नहीं है।",
-  // networks: several servers on one page (src/backends.js)
+  // networks: several servers on one page (src/stats/backends.js)
   "All servers": "सभी सर्वर",
   "Season {n} is for {server} only.": "सीज़न {n} सिर्फ़ {server} के लिए है।",
   "The other servers carry on in the season before.": "बाकी सर्वर पिछले सीज़न में चलते रहते हैं।",

@@ -938,7 +938,7 @@ window.MCS_ADMIN_I18N = { lang: 'zh-CN', strings: {
   "Settings": "设置",
   "Save": "保存", // the dashboard's is a bookmark
   "Saved": "已保存", // the dashboard's is a bookmark,
-  // Admin → Network and networks (src/backends.js)
+  // Admin → Network and networks (src/stats/backends.js)
   "Network": "网络",
   "A season for one server starts that server afresh. The others carry on in Season {cur}.": "只针对一个服务器的赛季会让该服务器从头开始。其他服务器继续留在第 {cur} 赛季。",
   "Which servers it applies to": "适用于哪些服务器",

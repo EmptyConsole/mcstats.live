@@ -1,6 +1,6 @@
 // Making servers, keys and cookies the way the site does, for the tests.
 import { env, SELF } from 'cloudflare:test';
-import { b64url, sha256Hex } from '../src/session.js';
+import { b64url, sha256Hex } from '../src/accounts/session.js';
 
 export const ORIGIN = 'https://mcstats.test';
 const now = () => Math.floor(Date.now() / 1000);

@@ -9,10 +9,10 @@
 // headers from every request that comes in). Hidden players, aliases, seasons, chat resets and deleted chat
 // apply to Discord exactly as they do on the page. On top of that, what the server's owner doesn't share with
 // Discord (discord_config.share) is never read at all.
-import { serverById } from '../directory.js';
-import { remoteDb } from '../sql.js';
-import { tenantEnv, tenantStub } from '../tenantenv.js';
-import { currentSeason } from '../seasons.js';
+import { serverById } from '../core/directory.js';
+import { remoteDb } from '../core/sql.js';
+import { tenantEnv, tenantStub } from '../core/tenantenv.js';
+import { currentSeason } from '../stats/seasons.js';
 import { getConfig, getLink } from './store.js';
 
 const VIEWER = JSON.stringify({ viewer: true, email: null });

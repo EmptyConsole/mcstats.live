@@ -8,7 +8,7 @@
 //              A select with data-search has a search box at the top of its list, for long lists (time zones): what's
 //              typed narrows the list to the options whose label has every word typed, in any order.
 //   Language   mcstatsUI.setLang(code): keeps the visitor's own language (the menus in a server's footer and the
-//              landing page's top bar) in the site-wide cookie the Worker reads (src/lang.js), or forgets it (null).
+//              landing page's top bar) in the site-wide cookie the Worker reads (src/pages/lang.js), or forgets it (null).
 //   Mod jars   mcstatsUI.modDownload(downloads, { suggested, latest, edition }): the mod's download, as on /mod,
 //              with a Minecraft version and a mod version to pick (used by /mod, /new and the admin pages).
 //              mcstatsUI.editionChoice(initial, onChange): Fabric, Paper or Forge, the three editions of the mod, as

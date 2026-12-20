@@ -136,7 +136,7 @@
 }
 
 /* ---------- accent ----------
-   Green unless the page says otherwise. A server's pages carry its choice on <html> (src/look.js):
+   Green unless the page says otherwise. A server's pages carry its choice on <html> (src/pages/look.js):
    data-accent="blue", or "custom" with its colour in --accent-custom (and --accent-ink to read on it).
    A custom colour is used as given by day and lightened a little by night, like the two built in; its
    heatmap steps are mixed from it. */
@@ -856,7 +856,7 @@ tr.link:hover td { background: var(--hover); }
 .icon-btn:hover:not(:disabled) { --pc: var(--grid); color: var(--ink); background: var(--grid); }
 .icon-btn:disabled { opacity: 0.35; cursor: default; }
 .seg[hidden], .seg button[hidden] { display: none; }
-/* Right-to-left pages (Arabic, src/lang.js RTL): the page mirrors, but time still runs left to right, so the charts
+/* Right-to-left pages (Arabic, src/pages/lang.js RTL): the page mirrors, but time still runs left to right, so the charts
    and the controls that step through time keep their own order. Text inside them still reads right to left. */
 [dir="rtl"] svg, [dir="rtl"] .range-ctl { direction: ltr; }
 [dir="rtl"] .range-ctl { margin-left: 0; margin-right: auto; }
@@ -964,7 +964,7 @@ tr.link:hover td { background: var(--hover); }
 .tabs a:hover { color: var(--ink); background: var(--hover); }
 .tabs a[aria-current="page"] { color: var(--ink); background: var(--surface-2); box-shadow: var(--frame); }
 /* How the current tab and a pressed segment are marked, which a server picks on Admin → Server
-   (data-tabs on <html>, src/look.js). "line", the default: greyer with a line in the accent under it.
+   (data-tabs on <html>, src/pages/look.js). "line", the default: greyer with a line in the accent under it.
    "frame": the rules as written everywhere else in this file (set in, or raised, with a frame). */
 :root:not([data-tabs="frame"]) .tabs a[aria-current="page"],
 :root:not([data-tabs="frame"]) .seg button[aria-pressed="true"],
@@ -2951,7 +2951,7 @@ a.acct-me { text-decoration: none; }
 .acct-page .site-form { max-width: 380px; }
 .acct-page .site-row { margin-top: 10px; }
 
-/* the account's picture (src/picture.js) in the 28px account square: a Minecraft head at 24px (3× its 8px face),
+/* the account's picture (src/accounts/picture.js) in the 28px account square: a Minecraft head at 24px (3× its 8px face),
    anything else fills the square. The letter stays the pixel face. */
 .acct-me.has-pic { padding: 0; overflow: hidden; }
 .acct-pic { display: block; }
@@ -2959,7 +2959,7 @@ img.acct-pic { width: 28px; height: 28px; object-fit: cover; }
 img.acct-pic.mc { width: 24px; height: 24px; image-rendering: pixelated; }
 .acct-pic.letter { font: inherit; line-height: 1; }
 
-/* "Continue with Google" (src/google.js): an ordinary raised button with Google's own four-colour G */
+/* "Continue with Google" (src/accounts/google.js): an ordinary raised button with Google's own four-colour G */
 .btn.g-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 8px 16px; font-size: 14px; text-decoration: none; color: var(--ink); }
 .auth > .auth-google .g-btn { width: 100%; box-sizing: border-box; }
 .g-logo { display: inline-flex; flex: none; width: 18px; height: 18px; }
@@ -3804,7 +3804,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 /* switching themes cross-fades the whole page (public/site.js) */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.8s; animation-timing-function: ease-in-out; }
 
-/* ---------- page layouts (Admin → Layout, src/layout.js): sections in a 6-column grid ---------- */
+/* ---------- page layouts (Admin → Layout, src/pages/layout.js): sections in a 6-column grid ---------- */
 .lay { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; margin: 14px 0; align-items: stretch; }
 .lay > * { grid-column: span var(--span, 6); margin: 0; min-width: 0; }
 .lay > .lay-off, .tiles > .lay-off { display: none !important; }
@@ -4390,7 +4390,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
   .st-hero .about-name { font-size: 30px; }
 }
 
-/* ---------- the playerbase (app.js "the playerbase", src/insights.js) ---------- */
+/* ---------- the playerbase (app.js "the playerbase", src/stats/insights.js) ---------- */
 
 /* This week vs last week: one row of cells running to the card's edges, a hairline above them and between them, so
    each label lines up with the card's title and the card's own edge closes the row. Each cell draws its lines right and

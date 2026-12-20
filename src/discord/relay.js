@@ -17,16 +17,16 @@
 // a 401/403/404 stops that feed and says why on the admin page. Chat older than 10 minutes and events older
 // than an hour are dropped rather than posted late, and the outbox never holds more than 2,000 rows.
 import { DurableObject } from 'cloudflare:workers';
-import { scoped, siblingEnv } from '../tenantenv.js';
-import { serverById } from '../directory.js';
-import { describeDeath } from '../combat.js';
+import { scoped, siblingEnv } from '../core/tenantenv.js';
+import { serverById } from '../core/directory.js';
+import { describeDeath } from '../stats/combat.js';
 import { discord, problem } from './api.js';
 import { loadEmojis } from './emoji.js';
 import { getConfig, getFeeds, getLink, noteFeed, setBroken } from './store.js';
 import { openServer } from './server.js';
 import { daySummary, lastHours, onlineNow, teamsOf } from './data.js';
 import { digestEmbeds, eventLine, faceUrl, NO_PINGS, onlineEmbed } from './render.js';
-import { shownBackends } from '../backends.js';
+import { shownBackends } from '../stats/backends.js';
 import { clip, dayStart, esc, hourIn } from './text.js';
 
 const SECOND = 1000;
@@ -49,7 +49,7 @@ export const relayOf = (env, serverId) => {
 };
 const nullRelay = new Proxy({}, { get: () => async () => null });
 
-// Called by the uploads, inside the server's Tenant: rows the chat ingest just stored (src/chat.js), already
+// Called by the uploads, inside the server's Tenant: rows the chat ingest just stored (src/stats/chat.js), already
 // cleaned. Never throws: a Discord problem mustn't fail an upload. Costs one local read when the server isn't
 // linked to Discord.
 export async function tellRelay(env, rows) {
@@ -62,7 +62,7 @@ export async function tellRelay(env, rows) {
       if (r.hidden) continue; // hidden by Admin → Chat rules
       if (r.via === 'discord') continue; // it came from Discord: no echo
       if (r.kind === 'death' && r.name) {
-        // the same deaths Combat counts: not a border death nobody caused (src/combat.js)
+        // the same deaths Combat counts: not a border death nobody caused (src/stats/combat.js)
         const d = describeDeath({ name: r.name, text: r.text, rich: r.rich ? safeJson(r.rich) : null, death: r.death });
         if (d.cause === 'border' && !d.killer) continue;
       }
@@ -74,7 +74,7 @@ export async function tellRelay(env, rows) {
   }
 }
 
-// A season started (src/seasonadmin.js).
+// A season started (src/admin/seasonadmin.js).
 export async function tellSeason(env, n) {
   try {
     if (!env.TENANT?.id || !env.RAW?.DISCORD_RELAY) return;
@@ -84,7 +84,7 @@ export async function tellSeason(env, n) {
   }
 }
 
-// Chat lines deleted on the dashboard (src/admin.js).
+// Chat lines deleted on the dashboard (src/admin/admin.js).
 export async function tellDeleted(env, eventIds) {
   try {
     if (!eventIds?.length || !env.TENANT?.id || !env.RAW?.DISCORD_RELAY) return;
@@ -145,13 +145,13 @@ export class DiscordRelay extends DurableObject {
     if (!linkRow || linkRow.broken) return { queued: 0 };
     const config = await getConfig(db).catch(() => null);
     const share = config?.share || {};
-    // hidden players and other accounts, as the dashboard shows them (src/hidden.js, src/aliases.js)
+    // hidden players and other accounts, as the dashboard shows them (src/stats/hidden.js, src/stats/aliases.js)
     const [hidden, aliases] = await db.batch([
       db.prepare('SELECT name FROM hidden_players'),
       db.prepare('SELECT alias, name FROM player_aliases'),
     ]).then(([h, a]) => [new Set(h.results.map((r) => r.name.toLowerCase())), new Map(a.results.map((r) => [r.alias.toLowerCase(), r.name]))]);
     const now = Date.now();
-    // on a network, each line says which of its servers it came from (src/backends.js)
+    // on a network, each line says which of its servers it came from (src/stats/backends.js)
     const where = new Map((await shownBackends(db).catch(() => [])).map((b) => [b.id, b.name]));
     let queued = 0, status = false;
     for (const e of items) {

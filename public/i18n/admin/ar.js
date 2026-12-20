@@ -936,7 +936,7 @@ window.MCS_ADMIN_I18N = { lang: 'ar', strings: {
   "Clear the search": "امسح البحث",
   "Clear (Esc)": "امسح (Esc)",
   "Settings": "الإعدادات",
-  // Admin → Network and networks (src/backends.js)
+  // Admin → Network and networks (src/stats/backends.js)
   "Network": "الشبكة",
   "A season for one server starts that server afresh. The others carry on in Season {cur}.": "الموسم المخصص لخادم واحد يبدأ ذلك الخادم من جديد. أما البقية فتستمر في الموسم {cur}.",
   "Which servers it applies to": "الخوادم التي ينطبق عليها",

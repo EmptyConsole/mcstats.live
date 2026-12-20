@@ -44,7 +44,7 @@ import com.google.gson.JsonObject;
 // the dashboard and operators are told to swap them while the server is stopped.
 //
 // auto_update=false in the config file turns it off. What happens is told to the dashboard
-// ({"type":"update_state","state","version","error"?,"note"?,"restart"?}, src/link.js) so Admin → Mod and commands
+// ({"type":"update_state","state","version","error"?,"note"?,"restart"?}, src/live/link.js) so Admin → Mod and commands
 // can say it.
 //
 // From 2.15.0, once the jar is in place, `ready` (ChatLogMod.updateReady) has its core take over at once (Shell.live)
@@ -64,7 +64,7 @@ final class AutoUpdater {
 	private static final long RETRY_MS = 60L * 60 * 1000;
 
 	// What the dashboard is told: { state, version, error, note, restart }. state is one of "off", "downloading",
-	// "staged" (in place, waiting for a restart), "live" (taking over now), "failed", "manual" (src/link.js
+	// "staged" (in place, waiting for a restart), "live" (taking over now), "failed", "manual" (src/live/link.js
 	// AUTO_STATES). note: why a staged one waits for a restart; restart: "when_empty" when it restarts by itself.
 	record State(String state, String version, String error, String note, String restart) {
 		State(String state, String version, String error) {

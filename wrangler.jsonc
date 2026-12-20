@@ -24,18 +24,18 @@
       "!/app.js", "!/admin-data.js", "!/dummy.js", "!/home.js", "!/homefoot.js", "!/homesky.js", "!/home3d.js", "!/liveview.js", "!/mcfont.js", "!/mcicons.js", "!/player3d.js", "!/site.js", "!/tenant.js", "!/ui.js", "!/visit.js", "!/track.js"]
   },
 
-  // The mod versions shown on /new, read from mod/ (scripts/mod-info.mjs writes src/modinfo.gen.js).
+  // The mod versions shown on /new, read from mod/ (scripts/mod-info.mjs writes src/mod/modinfo.gen.js).
   "build": { "command": "node scripts/mod-info.mjs" },
 
-  // Each server checks itself on its own alarm (src/tenant.js), not on a cron. The one cron is the site analytics'
-  // hourly census of the servers (src/census.js). Said out loud, because leaving "triggers" out keeps whatever
+  // Each server checks itself on its own alarm (src/core/tenant.js), not on a cron. The one cron is the site analytics'
+  // hourly census of the servers (src/site/census.js). Said out loud, because leaving "triggers" out keeps whatever
   // cron an earlier deploy set up.
   "triggers": { "crons": ["17 * * * *"] },
 
   "d1_databases": [
     {
       // Which servers exist: slug, name, hashed join password, hashed mod keys, owner. And the mcstats
-      // accounts: email, hashed password, hashed session tokens (src/account.js). No stats.
+      // accounts: email, hashed password, hashed session tokens (src/accounts/account.js). No stats.
       // Create it with `npx wrangler d1 create mcstats-directory` and put its id here.
       "binding": "DIRECTORY",
       "database_name": "mcstats-directory",
@@ -53,11 +53,11 @@
   ],
 
   // TENANT is one per server, named by its id, and holds all of that server's data in its own SQLite
-  // (src/tenant.js). LINK, PRESENCE and LIVEVIEW are one per server too, named by the same id:
+  // (src/core/tenant.js). LINK, PRESENCE and LIVEVIEW are one per server too, named by the same id:
   // LINK holds the server mod's WebSocket, which carries chat sent from the dashboard into the game
-  // (src/link.js). PRESENCE pushes who's online to open pages as players join and leave (src/presence.js).
-  // LIVEVIEW passes the live view between the server mod and the admins watching it (src/liveview.js).
-  // LIMITER counts join, sign-in and code attempts (src/limiter.js).
+  // (src/live/link.js). PRESENCE pushes who's online to open pages as players join and leave (src/live/presence.js).
+  // LIVEVIEW passes the live view between the server mod and the admins watching it (src/live/liveview.js).
+  // LIMITER counts join, sign-in and code attempts (src/core/limiter.js).
   "durable_objects": {
     "bindings": [
       { "name": "TENANT", "class_name": "Tenant" },
@@ -103,7 +103,7 @@
     // Portal. Both are public. Left empty, the bot is off and Admin → Discord says so.
     "DISCORD_APP_ID": "1575764612098428962",
     "DISCORD_PUBLIC_KEY": "e845b71165b44d44b5c77ceff269dca09c6a59c36aac944c286e9c315a18dc7c",
-    // Signing in with Google (src/google.js): the OAuth client's Client ID from Google Cloud Console. It's public.
+    // Signing in with Google (src/accounts/google.js): the OAuth client's Client ID from Google Cloud Console. It's public.
     // Left empty (or without the GOOGLE_CLIENT_SECRET secret), the Google button isn't shown.
     "GOOGLE_CLIENT_ID": "542238994880-bv4eg7ut8cft7a1lhuh9b6c5i38vm6qa.apps.googleusercontent.com"
   },

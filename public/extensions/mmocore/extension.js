@@ -2,7 +2,7 @@
 //
 // Made for servers built on MMOCore (and MMOItems), but it reads whatever the server's placeholders give, so it
 // works with any classes, professions, attributes and stats a server has made. With it switched on for a server
-// (src/extensions.js, Admin → Server), the dashboard shows:
+// (src/pages/extensions.js, Admin → Server), the dashboard shows:
 //   - on a player's page, under their name: their class and level (and guild); not the class while the WysternCraft
 //     Classes extension is on, which shows its own there, and in place of MMOCore's on the Character card
 //   - beside Combat, their character: level and how far to the next, class, health and mana (or whatever the
@@ -18,7 +18,7 @@
 // Files here:
 //   extension.js     this: registers the hooks with the dashboard (public/app.js, "extensions")
 //   extension.css    its styles
-//   server.js    its part in the Worker: keeps the profiles the mod sends, and answers its routes (src/extensions.js)
+//   server.js    its part in the Worker: keeps the profiles the mod sends, and answers its routes (src/pages/extensions.js)
 //
 // No other server's page loads any of this.
 (() => {
@@ -27,7 +27,7 @@
   let el, icon, recall, remember, ago, BASE, api, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip,
     setItemIcon, itemGlint, gearItemLook, itemTip, mcRuns, sv, nowSec;
 
-  // How the server's admins set the extension up (Admin → Extensions, src/extensions.js): the tab's name, how the RPG profile
+  // How the server's admins set the extension up (Admin → Extensions, src/pages/extensions.js): the tab's name, how the RPG profile
   // opens, what's left out, which stats are key or hidden, and what stamina and stellium are called.
   const opts = () => window.MCS?.extension_options?.mmocore || {};
   const idList = (v) => String(v || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
@@ -1193,7 +1193,7 @@
       extensionwide: ['RPG profile', 'Their professions, attributes, stats by kind and bound skills, and their level (or any profession’s) over time. From the MMOCore RPG extension.'],
     },
     playerSection: (id, name) => (id === 'money' ? moneySection(name) : id === 'collections' ? collectionsSection(name) : null),
-    // its places in Admin → Layout & UI (src/extensions.js has the same for the Worker): [id, name, glyph, renamable, note,
+    // its places in Admin → Layout & UI (src/pages/extensions.js has the same for the Worker): [id, name, glyph, renamable, note,
     // width, hidden at first]; tiles [id, name, hidden at first]
     layout: {
       player: { after: 'extension', sections: [['money', 'Money', 'tiles', false, 'Their balance, bank and other money, where they rank, and their money over time. Shows once the plugin sends money (mod 2.9.0).', 'wide']] },

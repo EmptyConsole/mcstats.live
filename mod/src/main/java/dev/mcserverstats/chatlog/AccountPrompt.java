@@ -37,7 +37,7 @@ import static dev.mcserverstats.chatlog.ChestGui.text;
 // ContainerLevelAccess.NULL, ItemCombinerMenu.removed hands nothing back (it runs through the access), and
 // removed below empties the slots anyway.
 final class AccountPrompt extends AnvilMenu {
-	// like the dashboard's EMAIL_RE (src/session.js), within the anvil's 50 characters
+	// like the dashboard's EMAIL_RE (src/accounts/session.js), within the anvil's 50 characters
 	private static final Pattern EMAIL = Pattern.compile("[^\\s@\"'<>,;]{1,64}@[^\\s@\"'<>,;]{1,180}\\.[^\\s@\"'<>,;]{2,}");
 	private static final int RESULT = 2;
 

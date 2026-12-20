@@ -938,7 +938,7 @@ window.MCS_ADMIN_I18N = { lang: 'de', strings: {
   "Settings": "Einstellungen",
   "Save": "Speichern", // the dashboard's is a bookmark
   "Saved": "Gespeichert", // the dashboard's is a bookmark,
-  // Admin → Network and networks (src/backends.js)
+  // Admin → Network and networks (src/stats/backends.js)
   "Network": "Netzwerk",
   "A season for one server starts that server afresh. The others carry on in Season {cur}.": "Eine Season für einen Server lässt diesen Server neu beginnen. Die anderen laufen in Season {cur} weiter.",
   "Which servers it applies to": "Für welche Server sie gilt",

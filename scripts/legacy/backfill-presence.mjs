@@ -35,7 +35,7 @@ import { writeFileSync } from 'node:fs';
 const args = process.argv.slice(2);
 const where = args.includes('--local') ? '--local' : '--remote';
 const apply = args.includes('--apply');
-const SESSION_GAP = 210; // as in src/poll.js
+const SESSION_GAP = 210; // as in src/stats/poll.js
 const SETTLE = 600;
 
 function query(sql) {

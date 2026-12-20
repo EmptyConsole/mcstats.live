@@ -1,5 +1,5 @@
 // Vietnamese (Tiếng Việt) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js
-// "language"; src/lang.js says when it's used). {name} is filled in; Vietnamese has one form for every count.
+// "language"; src/pages/lang.js says when it's used). {name} is filled in; Vietnamese has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'vi', strings: {
   // cracked or premium: whether joining needs a paid Minecraft account (app.js "cracked or premium")
@@ -483,7 +483,7 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "This page is only for admins.": "Trang này chỉ dành cho admin.",
   "The sample data has no server to change.": "Dữ liệu mẫu không có máy chủ nào để thay đổi.",
   "The sample data has no Discord.": "Dữ liệu mẫu không có Discord.",
-  // networks: several servers on one page (src/backends.js)
+  // networks: several servers on one page (src/stats/backends.js)
   "All servers": "Mọi máy chủ",
   "Season {n} is for {server} only.": "Mùa {n} chỉ dành cho {server}.",
   "The other servers carry on in the season before.": "Các máy chủ khác tiếp tục ở mùa trước.",

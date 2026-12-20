@@ -1,5 +1,5 @@
 // German (Deutsch) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js
-// "language"; src/lang.js says when it's used). {name} is filled in; a count's entry has its forms by the
+// "language"; src/pages/lang.js says when it's used). {name} is filled in; a count's entry has its forms by the
 // language's plural rules. node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'de', strings: {
   // cracked or premium: whether joining needs a paid Minecraft account (app.js "cracked or premium")
@@ -483,7 +483,7 @@ window.MCS_I18N = { lang: 'de', strings: {
   "This page is only for admins.": "Diese Seite ist nur für Admins.",
   "The sample data has no server to change.": "Die Beispieldaten haben keinen Server, den man ändern könnte.",
   "The sample data has no Discord.": "Die Beispieldaten haben kein Discord.",
-  // networks: several servers on one page (src/backends.js)
+  // networks: several servers on one page (src/stats/backends.js)
   "All servers": "Alle Server",
   "Season {n} is for {server} only.": "Season {n} gilt nur für {server}.",
   "The other servers carry on in the season before.": "Die anderen Server laufen in der Season davor weiter.",

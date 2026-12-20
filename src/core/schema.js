@@ -1,0 +1,727 @@
+// Each server's own database: the migrations every Tenant object runs on its SQLite when it starts.
+//
+// The version reached is kept in _meta (schema_version). A migration runs in one transaction together with
+// raising that number, so it either happens completely or not at all, and each is also written to be
+// harmless if it ran again (IF NOT EXISTS, and columns added only when missing).
+//
+// Version 1 is the D1 database's tables as migrations/0001-0023 left them, in one step. Two of those
+// migrations also put rows in for the first server (a hidden player, an alias); those are that server's data,
+// so they aren't here: its rows arrive with the rest of its data (scripts/legacy/copy-tenant.mjs). The data repairs
+// (0002, 0010, 0022) have nothing to repair in a new database and aren't here either.
+// test/core/schema.test.js checks that version 1 gives every table the same columns as the D1 migrations do.
+//
+// To change the schema later: add { v: next number, up(sql) { ... } } at the end. Never edit one that's out.
+
+import { unmark } from './util.js';
+
+const V1 = `
+CREATE TABLE IF NOT EXISTS snapshots (
+  ts      INTEGER PRIMARY KEY,
+  up      INTEGER NOT NULL,
+  online  INTEGER NOT NULL,
+  max     INTEGER,
+  listed  INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS hourly (
+  hour_ts     INTEGER PRIMARY KEY,
+  samples     INTEGER NOT NULL,
+  up_samples  INTEGER NOT NULL,
+  online_sum  INTEGER NOT NULL,
+  peak        INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS players (
+  uuid        TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  first_seen  INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  id        INTEGER PRIMARY KEY,
+  uuid      TEXT NOT NULL,
+  start_ts  INTEGER NOT NULL,
+  end_ts    INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sessions_end ON sessions(end_ts);
+CREATE INDEX IF NOT EXISTS sessions_uuid ON sessions(uuid, start_ts);
+
+CREATE TABLE IF NOT EXISTS chat (
+  id        INTEGER PRIMARY KEY,
+  event_id  TEXT NOT NULL UNIQUE,
+  ts_ms     INTEGER NOT NULL,
+  kind      TEXT NOT NULL,
+  uuid      TEXT,
+  name      TEXT,
+  display   TEXT,
+  text      TEXT NOT NULL,
+  rich      TEXT,
+  via       TEXT,
+  hidden    INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS chat_ts ON chat(ts_ms, id);
+CREATE INDEX IF NOT EXISTS chat_uuid ON chat(uuid, ts_ms);
+CREATE INDEX IF NOT EXISTS chat_kind ON chat(kind, ts_ms);
+
+CREATE TABLE IF NOT EXISTS roster (
+  season INTEGER NOT NULL,
+  ign TEXT NOT NULL COLLATE NOCASE,
+  name TEXT NOT NULL,
+  team TEXT NOT NULL,
+  egg TEXT,
+  PRIMARY KEY (season, ign)
+);
+CREATE TABLE IF NOT EXISTS gear (
+  name TEXT PRIMARY KEY COLLATE NOCASE,
+  uuid TEXT,
+  ts INTEGER NOT NULL,
+  data TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS roster_email (
+  season INTEGER NOT NULL,
+  email TEXT NOT NULL COLLATE NOCASE,
+  ign TEXT NOT NULL COLLATE NOCASE,
+  PRIMARY KEY (season, email)
+);
+
+CREATE TABLE IF NOT EXISTS deaths (
+  id          INTEGER PRIMARY KEY,
+  ts_ms       INTEGER NOT NULL,
+  victim      TEXT NOT NULL COLLATE NOCASE,
+  victim_uuid TEXT,
+  killer      TEXT COLLATE NOCASE,
+  killer_uuid TEXT,
+  mob         TEXT,
+  cause       TEXT,
+  weapon      TEXT,
+  uncounted   INTEGER NOT NULL DEFAULT 0,
+  attr_note   INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS deaths_ts ON deaths(ts_ms);
+CREATE INDEX IF NOT EXISTS deaths_todo ON deaths(id) WHERE cause IS NULL;
+
+CREATE TABLE IF NOT EXISTS advancement_tree (
+  id   INTEGER PRIMARY KEY CHECK (id = 1),
+  ts   INTEGER NOT NULL,
+  data TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS advancements (
+  name TEXT PRIMARY KEY COLLATE NOCASE,
+  uuid TEXT,
+  ts   INTEGER NOT NULL,
+  data TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS hidden_players (
+  name TEXT PRIMARY KEY COLLATE NOCASE,
+  note TEXT
+);
+CREATE TABLE IF NOT EXISTS player_aliases (
+  alias TEXT PRIMARY KEY COLLATE NOCASE,
+  name  TEXT NOT NULL COLLATE NOCASE
+);
+CREATE TABLE IF NOT EXISTS server_online (
+  id       INTEGER PRIMARY KEY CHECK (id = 1),
+  ts       INTEGER NOT NULL,
+  players  TEXT NOT NULL,
+  stopping INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS deleted_chat (
+  event_id   TEXT PRIMARY KEY,
+  id         INTEGER NOT NULL,
+  ts_ms      INTEGER NOT NULL,
+  deleted_at INTEGER NOT NULL,
+  chat       TEXT NOT NULL,
+  death      TEXT
+);
+CREATE TABLE IF NOT EXISTS cache (
+  key   TEXT PRIMARY KEY,
+  ts    INTEGER NOT NULL,
+  value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS whispers (
+  id      INTEGER PRIMARY KEY,
+  ts_ms   INTEGER NOT NULL,
+  sender  TEXT NOT NULL COLLATE NOCASE,
+  target  TEXT NOT NULL COLLATE NOCASE,
+  text    TEXT NOT NULL,
+  via     TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS whispers_sender ON whispers (sender, ts_ms);
+CREATE INDEX IF NOT EXISTS whispers_target ON whispers (target, ts_ms);
+
+CREATE TABLE IF NOT EXISTS teams (
+  season        INTEGER NOT NULL,
+  id            TEXT NOT NULL,
+  name          TEXT NOT NULL,
+  short         TEXT NOT NULL,
+  color         TEXT NOT NULL,
+  color_dark    TEXT,
+  sort          INTEGER NOT NULL DEFAULT 0,
+  show_bar      INTEGER NOT NULL DEFAULT 1,
+  show_chart    INTEGER NOT NULL DEFAULT 1,
+  show_activity INTEGER NOT NULL DEFAULT 1,
+  activity_with TEXT,
+  PRIMARY KEY (season, id)
+);
+CREATE TABLE IF NOT EXISTS team_history (
+  season INTEGER NOT NULL,
+  ign    TEXT NOT NULL COLLATE NOCASE,
+  until  INTEGER NOT NULL,
+  team   TEXT NOT NULL,
+  PRIMARY KEY (season, ign, until)
+);
+
+CREATE TABLE IF NOT EXISTS site_visits (
+  day     TEXT    NOT NULL,
+  visitor TEXT    NOT NULL,
+  page    TEXT    NOT NULL,
+  views   INTEGER NOT NULL DEFAULT 0,
+  minutes INTEGER NOT NULL DEFAULT 0,
+  mobile  INTEGER NOT NULL DEFAULT 0,
+  last_ts INTEGER NOT NULL,
+  PRIMARY KEY (day, visitor, page)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS site_visits_visitor ON site_visits (visitor, day);
+
+CREATE TABLE IF NOT EXISTS chat_rules (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  action     TEXT NOT NULL,
+  kind       TEXT,
+  match      TEXT NOT NULL,
+  text       TEXT NOT NULL DEFAULT '',
+  from_ms    INTEGER,
+  to_ms      INTEGER,
+  enabled    INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS user_perms (
+  email       TEXT PRIMARY KEY,
+  view        INTEGER NOT NULL DEFAULT 1,
+  chat        INTEGER NOT NULL DEFAULT 1,
+  admin       INTEGER NOT NULL DEFAULT 0,
+  liveview    INTEGER NOT NULL DEFAULT 0,
+  liveview_op INTEGER NOT NULL DEFAULT 0,
+  updated_at  INTEGER NOT NULL,
+  updated_by  TEXT
+);
+`;
+
+// What only a server of its own needs: who belongs to it (user_perms gains a role: owner, admin, member),
+// its settings (what used to be the Worker's vars and secrets), its mod keys, and sign-in codes.
+const V2 = `
+CREATE TABLE IF NOT EXISTS settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+-- The mod's key, as a SHA-256 hash. Making a new one deletes the old row in the same transaction.
+CREATE TABLE IF NOT EXISTS api_keys (
+  key_hash   TEXT PRIMARY KEY,
+  created_at INTEGER NOT NULL
+);
+-- Sign-in codes sent by email, hashed; one waiting code per address.
+CREATE TABLE IF NOT EXISTS login_codes (
+  email      TEXT PRIMARY KEY,
+  code_hash  TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  tries      INTEGER NOT NULL DEFAULT 0
+);
+`;
+
+const hasColumn = (sql, table, column) => sql.exec(`PRAGMA table_info(${table})`).toArray().some((c) => c.name === column);
+
+export const MIGRATIONS = [
+  { v: 1, up(sql) { sql.exec(V1); } },
+  {
+    v: 2,
+    up(sql) {
+      sql.exec(V2);
+      if (!hasColumn(sql, 'user_perms', 'role')) sql.exec("ALTER TABLE user_perms ADD COLUMN role TEXT NOT NULL DEFAULT 'member'");
+    },
+  },
+  {
+    // Eggs became an add-on (src/addons.js). The first server (the one copied in from before servers had
+    // their own) is Egg SMP, which had them all along: it keeps them. Any other server starts without.
+    v: 3,
+    up(sql) {
+      sql.exec("INSERT OR IGNORE INTO settings (key, value) SELECT 'ADDONS', 'eggsmp' FROM settings WHERE key = 'LEGACY' AND value = '1'");
+    },
+  },
+  {
+    // The server's icon, uploaded on Admin → Server (src/pages/layout.js): one square PNG, served at /api/icon.
+    v: 4,
+    up(sql) {
+      sql.exec('CREATE TABLE IF NOT EXISTS server_icon (id INTEGER PRIMARY KEY CHECK (id = 1), png BLOB NOT NULL, updated_at INTEGER NOT NULL)');
+    },
+  },
+  {
+    // Players connecting their mcstats account from in game (/mcstats connect, src/accounts/connect.js): one row per
+    // player, with the email they typed. It counts once someone signed in with that email says yes on the
+    // website (confirmed_at); until then it's only a request. tries/tries_day: requests made today.
+    v: 5,
+    up(sql) {
+      playerAccounts(sql);
+    },
+  },
+  {
+    // Who chats from the dashboard as Admin is picked on Admin → Roles (src/accounts/roles.js): 1 here means this
+    // member sends as Admin whatever player their email is linked to.
+    // Both this and player_accounts were first written as version 5, on two branches: a database that ran
+    // either one as its 5 gets the other here (each only adds what's missing).
+    v: 6,
+    up(sql) {
+      playerAccounts(sql);
+      if (!hasColumn(sql, 'user_perms', 'chat_admin')) sql.exec('ALTER TABLE user_perms ADD COLUMN chat_admin INTEGER NOT NULL DEFAULT 0');
+    },
+  },
+  {
+    // The Discord bot (DISCORD.md, src/discord/): the Discord server this server is linked to, the codes that
+    // link one from Discord's side, what may be shared and where each feed goes, and Discord users linked to
+    // players. Webhook tokens are secrets: they're only ever read inside the site, never sent to a page.
+    v: 7,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS discord_link (
+        id          INTEGER PRIMARY KEY CHECK (id = 1),
+        guild_id    TEXT NOT NULL,
+        guild_name  TEXT,
+        guild_icon  TEXT,
+        linked_at   INTEGER NOT NULL,
+        linked_by   TEXT NOT NULL,
+        broken      TEXT
+      )`);
+      sql.exec('CREATE TABLE IF NOT EXISTS discord_codes (hash TEXT PRIMARY KEY, made_by TEXT NOT NULL, expires_at INTEGER NOT NULL)');
+      sql.exec('CREATE TABLE IF NOT EXISTS discord_config (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+      sql.exec(`CREATE TABLE IF NOT EXISTS discord_feeds (
+        feed           TEXT PRIMARY KEY,
+        channel_id     TEXT NOT NULL,
+        webhook_id     TEXT,
+        webhook_token  TEXT,
+        options        TEXT NOT NULL DEFAULT '{}',
+        last_ok        INTEGER,
+        last_error     TEXT,
+        last_error_at  INTEGER
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS discord_players (
+        discord_id  TEXT PRIMARY KEY,
+        uuid        TEXT NOT NULL,
+        name        TEXT NOT NULL,
+        how         TEXT NOT NULL,
+        at          INTEGER NOT NULL
+      )`);
+      sql.exec('CREATE INDEX IF NOT EXISTS discord_players_uuid ON discord_players (uuid)');
+    },
+  },
+  {
+    // RPG servers (the MMOCore add-on, public/addons/mmocore/server.js): each player's latest RPG profile from the server mod
+    // (2.5.0, Paper with PlaceholderAPI), and a row each time their level, class or a profession level changed,
+    // for their level over time and the recent level-ups. Kept for every server, whether or not it has the add-on,
+    // as gear is, so switching it on shows what was already reported.
+    // pack_assets: textures and models from the server's resource pack, for custom items and armor (src/stats/pack.js),
+    // keyed by their SHA-1.
+    v: 8,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS rpg (
+        name   TEXT PRIMARY KEY,
+        uuid   TEXT,
+        ts     INTEGER NOT NULL,
+        level  INTEGER,
+        class  TEXT,
+        data   TEXT NOT NULL
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS rpg_history (
+        name   TEXT NOT NULL,
+        ts     INTEGER NOT NULL,
+        level  INTEGER,
+        class  TEXT,
+        profs  TEXT
+      )`);
+      sql.exec('CREATE INDEX IF NOT EXISTS rpg_history_name ON rpg_history (name, ts)');
+      sql.exec('CREATE INDEX IF NOT EXISTS rpg_history_ts ON rpg_history (ts)');
+      sql.exec(`CREATE TABLE IF NOT EXISTS pack_assets (
+        key   TEXT PRIMARY KEY,
+        kind  TEXT NOT NULL,
+        data  BLOB NOT NULL,
+        ts    INTEGER NOT NULL
+      )`);
+    },
+  },
+  {
+    // Money on RPG servers (the MMOCore extension, mod 2.9.0): each player's money as it stood at the end of each hour
+    // they were on, { currency id: amount }, for their money over time. One row per player and hour, rewritten while
+    // the hour lasts.
+    v: 9,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS rpg_money (
+        name   TEXT NOT NULL,
+        hour   INTEGER NOT NULL,
+        data   TEXT NOT NULL,
+        PRIMARY KEY (name, hour)
+      )`);
+    },
+  },
+  {
+    // Teams from the game (src/stats/teamsync.js, mod 2.9.0): each player's LuckPerms group and MMOCore guild as the mod last
+    // said, and the server's LuckPerms groups (display name, weight, prefix colour) as JSON.
+    v: 10,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS player_groups (
+        name   TEXT PRIMARY KEY,
+        uuid   TEXT,
+        grp    TEXT,
+        guild  TEXT,
+        ts     INTEGER NOT NULL
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS group_catalog (
+        id    INTEGER PRIMARY KEY CHECK (id = 1),
+        data  TEXT NOT NULL,
+        ts    INTEGER NOT NULL
+      )`);
+    },
+  },
+  {
+    // Add-ons became extensions in the code too (src/pages/extensions.js): the settings that kept them move to their new names
+    // (a server that somehow has both keeps the new one), and a saved layout's player sections "addon" and "addonwide"
+    // become "extension" and "extensionwide" (src/pages/layout.js also reads the old ids, for a layout sent by an old page).
+    v: 11,
+    up(sql) {
+      for (const [from, to] of [['ADDONS', 'EXTENSIONS'], ['ADDON_OPTS', 'EXTENSION_OPTS'], ['ADDONS_AUTO', 'EXTENSIONS_AUTO']]) {
+        sql.exec('INSERT OR IGNORE INTO settings (key, value) SELECT ?, value FROM settings WHERE key = ?', to, from);
+        sql.exec('DELETE FROM settings WHERE key = ?', from);
+      }
+      const row = sql.exec("SELECT value FROM settings WHERE key = 'LAYOUT'").toArray()[0];
+      if (row?.value) {
+        try {
+          const layout = JSON.parse(row.value);
+          const ids = { addon: 'extension', addonwide: 'extensionwide' };
+          if (Array.isArray(layout?.player)) {
+            for (const s of layout.player) if (s && ids[s.id]) s.id = ids[s.id];
+            sql.exec("UPDATE settings SET value = ? WHERE key = 'LAYOUT'", JSON.stringify(layout));
+          }
+        } catch { /* unreadable: src/pages/layout.js treats it as the default anyway */ }
+      }
+    },
+  },
+  {
+    // Bounties and PvP (the WysternCraft Combat extension, public/extensions/wysterncombat/server.js; mod 2.10.0, Paper with
+    // WysternKills): each player's latest bounty, kill streak and PvP kills, deaths and K/D, and a row whenever one of
+    // them changed, for bounties over time, the bounty feed, claimed bounties and best streaks. Kept for every server,
+    // whether or not it has the extension, as the RPG profiles are.
+    v: 12,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS pvp_stats (
+        name    TEXT PRIMARY KEY,
+        uuid    TEXT,
+        ts      INTEGER NOT NULL,
+        bounty  REAL,
+        streak  INTEGER,
+        kills   INTEGER,
+        deaths  INTEGER,
+        data    TEXT NOT NULL
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS pvp_history (
+        name    TEXT NOT NULL,
+        ts      INTEGER NOT NULL,
+        bounty  REAL,
+        streak  INTEGER,
+        kills   INTEGER,
+        deaths  INTEGER
+      )`);
+      sql.exec('CREATE INDEX IF NOT EXISTS pvp_history_name ON pvp_history (name, ts)');
+      sql.exec('CREATE INDEX IF NOT EXISTS pvp_history_ts ON pvp_history (ts)');
+    },
+  },
+  {
+    // Fishing (the WysternCraft Fishing extension, public/extensions/wysternfishing/server.js; mod 2.11.0, Paper with
+    // WysternFishing): each player's latest catches, unique catches and sea creatures (with their ranks), a row whenever
+    // one of the counts changed, for their catches over time, and the plugin's own top ten of each (one row per kind,
+    // as the mod last sent it). Kept for every server, whether or not it has the extension.
+    v: 13,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS fishing_stats (
+        name       TEXT PRIMARY KEY,
+        uuid       TEXT,
+        ts         INTEGER NOT NULL,
+        catches    INTEGER,
+        uniq       INTEGER,
+        creatures  INTEGER,
+        data       TEXT NOT NULL
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS fishing_history (
+        name       TEXT NOT NULL,
+        ts         INTEGER NOT NULL,
+        catches    INTEGER,
+        uniq       INTEGER,
+        creatures  INTEGER
+      )`);
+      sql.exec('CREATE INDEX IF NOT EXISTS fishing_history_name ON fishing_history (name, ts)');
+      sql.exec(`CREATE TABLE IF NOT EXISTS fishing_top (
+        kind  TEXT PRIMARY KEY,
+        ts    INTEGER NOT NULL,
+        data  TEXT NOT NULL
+      )`);
+    },
+  },
+  {
+    // AFK time (src/stats/afk.js; mod 2.17.0). `afk` has a row for each stretch a player was on but away from their
+    // keyboard, shaped like a session: start_ts and end_ts are checks (whole minutes), the first and the last one the
+    // stretch covers, and it always lies inside one of that player's sessions. Each check also keeps how many of the
+    // players it counted were AFK (snapshots.afk), and each hour the AFK player-minutes in it and the most players
+    // who were on and not AFK at once (hourly.afk_sum, active_peak; active_peak stays NULL for hours from before
+    // this, where it's simply the peak). server_online.afk_after is the mod's own setting as its last list had it:
+    // the seconds without input that make a player AFK, NULL from a mod that doesn't say.
+    v: 14,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS afk (
+        id        INTEGER PRIMARY KEY,
+        uuid      TEXT NOT NULL,
+        start_ts  INTEGER NOT NULL,
+        end_ts    INTEGER NOT NULL
+      )`);
+      sql.exec('CREATE UNIQUE INDEX IF NOT EXISTS afk_span ON afk (uuid, start_ts)');
+      sql.exec('CREATE INDEX IF NOT EXISTS afk_end ON afk (end_ts)');
+      if (!hasColumn(sql, 'snapshots', 'afk')) sql.exec('ALTER TABLE snapshots ADD COLUMN afk INTEGER NOT NULL DEFAULT 0');
+      if (!hasColumn(sql, 'hourly', 'afk_sum')) sql.exec('ALTER TABLE hourly ADD COLUMN afk_sum INTEGER NOT NULL DEFAULT 0');
+      if (!hasColumn(sql, 'hourly', 'active_peak')) sql.exec('ALTER TABLE hourly ADD COLUMN active_peak INTEGER');
+      if (!hasColumn(sql, 'server_online', 'afk_after')) sql.exec('ALTER TABLE server_online ADD COLUMN afk_after INTEGER');
+    },
+  },
+  {
+    // Networks (src/stats/backends.js; mod 2.18.0): one server for several Minecraft servers behind a proxy, each a
+    // "backend". The unnamed backend '' is what every server had before, so everything already recorded is its.
+    //   backends           each backend seen (or made on Admin → Network for its key): its name and colour on the
+    //                      page, hidden, and which key it last uploaded with (keyed: 'shared' or 'locked')
+    //   backend_online     each backend's own list of who's on, as server_online was for the whole server (that
+    //                      table stays, unused, for a rollback); the minute check takes them all together
+    //   stints             time on each backend, shaped like sessions: a session can span several stints as a
+    //                      player moves between backends. Filled from sessions for what came before, as ''
+    //   snapshot_backends  each check's count on each backend
+    //   chat.backend, deaths.backend, gear.backend, advancements.backend   where each came from
+    //   api_keys.backend   a locked key: it uploads as that backend only (NULL: the server's own key, any backend)
+    v: 15,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS backends (
+        id         TEXT PRIMARY KEY,
+        name       TEXT,
+        color      TEXT,
+        hidden     INTEGER NOT NULL DEFAULT 0,
+        first_seen INTEGER,
+        last_seen  INTEGER,
+        keyed      TEXT
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS backend_online (
+        backend   TEXT PRIMARY KEY,
+        ts        INTEGER NOT NULL,
+        players   TEXT NOT NULL,
+        stopping  INTEGER NOT NULL DEFAULT 0,
+        afk_after INTEGER
+      )`);
+      sql.exec(`INSERT OR IGNORE INTO backend_online (backend, ts, players, stopping, afk_after)
+        SELECT '', ts, players, stopping, afk_after FROM server_online WHERE id = 1`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS stints (
+        id        INTEGER PRIMARY KEY,
+        uuid      TEXT NOT NULL,
+        backend   TEXT NOT NULL,
+        start_ts  INTEGER NOT NULL,
+        end_ts    INTEGER NOT NULL
+      )`);
+      sql.exec('CREATE INDEX IF NOT EXISTS stints_end ON stints (end_ts)');
+      sql.exec('CREATE INDEX IF NOT EXISTS stints_uuid ON stints (uuid, start_ts)');
+      if (!sql.exec('SELECT 1 FROM stints LIMIT 1').toArray().length) {
+        sql.exec("INSERT INTO stints (uuid, backend, start_ts, end_ts) SELECT uuid, '', start_ts, end_ts FROM sessions");
+      }
+      sql.exec(`CREATE TABLE IF NOT EXISTS snapshot_backends (
+        ts       INTEGER NOT NULL,
+        backend  TEXT NOT NULL,
+        online   INTEGER NOT NULL,
+        PRIMARY KEY (ts, backend)
+      )`);
+      for (const t of ['chat', 'deaths', 'gear', 'advancements']) {
+        if (!hasColumn(sql, t, 'backend')) sql.exec(`ALTER TABLE ${t} ADD COLUMN backend TEXT NOT NULL DEFAULT ''`);
+      }
+      sql.exec('CREATE INDEX IF NOT EXISTS chat_backend ON chat (backend, ts_ms)');
+      if (!hasColumn(sql, 'api_keys', 'backend')) sql.exec('ALTER TABLE api_keys ADD COLUMN backend TEXT');
+      // a server that has uploaded already has its unnamed backend
+      sql.exec(`INSERT OR IGNORE INTO backends (id, first_seen, last_seen, keyed)
+        SELECT '', CAST(value AS INTEGER), CAST(value AS INTEGER), 'shared' FROM settings WHERE key = 'FIRST_UPLOAD_AT'`);
+    },
+  },
+  {
+    // Chat lines stored with InteractiveChat's <chat=<uuid>:[i]:> markers (unmark, src/core/util.js) get back
+    // what the player typed. Ingest does this for new lines; this does it once for the ones already kept.
+    v: 16,
+    up(sql) { unmarkChat(sql); },
+  },
+  {
+    // and the mentions (<chat=<uuid>:<IC^@Name>:>), which 16 didn't know of yet
+    v: 17,
+    up(sql) { unmarkChat(sql); },
+  },
+  {
+    // Mod 2.19.0: the game's own counts of blocks mined and placed and mobs killed (src/stats/gamestats.js), kept as each
+    // player's latest totals and as what was added in each hour; the server's performance at each minute
+    // (src/stats/perf.js); the address each session's player joined with (src/stats/joins.js); and the item a player killed with.
+    v: 18,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS player_stats (
+        uuid       TEXT PRIMARY KEY,
+        mined      INTEGER NOT NULL,
+        placed     INTEGER NOT NULL,
+        mob_kills  INTEGER NOT NULL,
+        ts         INTEGER NOT NULL
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS stat_hours (
+        hour_ts    INTEGER NOT NULL,
+        uuid       TEXT NOT NULL,
+        mined      INTEGER NOT NULL DEFAULT 0,
+        placed     INTEGER NOT NULL DEFAULT 0,
+        mob_kills  INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (hour_ts, uuid)
+      )`);
+      sql.exec('CREATE INDEX IF NOT EXISTS stat_hours_uuid ON stat_hours (uuid, hour_ts)');
+      sql.exec(`CREATE TABLE IF NOT EXISTS perf (
+        backend   TEXT NOT NULL DEFAULT '',
+        ts        INTEGER NOT NULL,
+        tps       REAL,
+        mspt      REAL,
+        ram       INTEGER,
+        ram_max   INTEGER,
+        entities  INTEGER,
+        chunks    INTEGER,
+        PRIMARY KEY (backend, ts)
+      )`);
+      if (!hasColumn(sql, 'sessions', 'host')) sql.exec('ALTER TABLE sessions ADD COLUMN host TEXT');
+      // what a player killed another with: the item they held (its id), alongside the named item the message gives
+      if (!hasColumn(sql, 'deaths', 'weapon_item')) sql.exec('ALTER TABLE deaths ADD COLUMN weapon_item TEXT');
+    },
+  },
+  {
+    // Imported history (src/admin/imports/plan.js: Admin → Import data). Every row an import adds says where it came from
+    // (source = 'plan'; NULL is mcstats's own), so it can be taken out again and exported as Plan's. What Plan only
+    // counted per session is kept that way: deaths with no exact time (time_unknown, and the stretch they happened in,
+    // span_from/span_to in ms) and mob kills (import_mob_kills). imports and import_players say what an import did, so
+    // removing it puts everything back; the import_stage_* tables hold an upload while its admin looks at the preview.
+    v: 19,
+    up(sql) {
+      for (const t of ['players', 'sessions', 'stints', 'deaths', 'snapshots', 'snapshot_backends', 'perf']) {
+        if (!hasColumn(sql, t, 'source')) sql.exec(`ALTER TABLE ${t} ADD COLUMN source TEXT`);
+        sql.exec(`CREATE INDEX IF NOT EXISTS ${t}_source ON ${t} (source) WHERE source IS NOT NULL`);
+      }
+      if (!hasColumn(sql, 'sessions', 'afk_secs')) sql.exec('ALTER TABLE sessions ADD COLUMN afk_secs INTEGER');
+      if (!hasColumn(sql, 'deaths', 'time_unknown')) sql.exec('ALTER TABLE deaths ADD COLUMN time_unknown INTEGER NOT NULL DEFAULT 0');
+      if (!hasColumn(sql, 'deaths', 'span_from')) sql.exec('ALTER TABLE deaths ADD COLUMN span_from INTEGER');
+      if (!hasColumn(sql, 'deaths', 'span_to')) sql.exec('ALTER TABLE deaths ADD COLUMN span_to INTEGER');
+      sql.exec(`CREATE TABLE IF NOT EXISTS import_mob_kills (
+        id         INTEGER PRIMARY KEY,
+        uuid       TEXT NOT NULL,
+        backend    TEXT NOT NULL DEFAULT '',
+        hour_ts    INTEGER NOT NULL,
+        n          INTEGER NOT NULL,
+        span_from  INTEGER NOT NULL,
+        span_to    INTEGER NOT NULL,
+        source     TEXT NOT NULL
+      )`);
+      sql.exec('CREATE INDEX IF NOT EXISTS import_mob_kills_hour ON import_mob_kills (hour_ts)');
+      sql.exec(`CREATE TABLE IF NOT EXISTS import_nicknames (
+        uuid       TEXT NOT NULL,
+        nickname   TEXT NOT NULL,
+        last_used  INTEGER,
+        source     TEXT NOT NULL,
+        PRIMARY KEY (uuid, nickname)
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS imports (
+        source  TEXT PRIMARY KEY,
+        at      INTEGER NOT NULL,
+        by      TEXT,
+        info    TEXT NOT NULL
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS import_players (
+        uuid        TEXT NOT NULL,
+        source      TEXT NOT NULL,
+        added       INTEGER NOT NULL,
+        first_seen  INTEGER,
+        PRIMARY KEY (source, uuid)
+      )`);
+      stageTables(sql);
+    },
+  },
+];
+
+// An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the
+// mcstats backend it goes to ('' on a single server); proxy: 1 for a network's proxy, whose figures are the network's.
+export function stageTables(sql) {
+  sql.exec('CREATE TABLE IF NOT EXISTS import_stage_info (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  sql.exec(`CREATE TABLE IF NOT EXISTS import_stage_users (
+    uuid TEXT PRIMARY KEY, name TEXT NOT NULL, registered INTEGER NOT NULL
+  )`);
+  sql.exec(`CREATE TABLE IF NOT EXISTS import_stage_sessions (
+    id INTEGER PRIMARY KEY, uuid TEXT NOT NULL, backend TEXT NOT NULL, proxy INTEGER NOT NULL,
+    start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL, deaths INTEGER NOT NULL, mob_kills INTEGER NOT NULL,
+    afk_ms INTEGER NOT NULL, host TEXT
+  )`);
+  sql.exec('CREATE INDEX IF NOT EXISTS import_stage_sessions_uuid ON import_stage_sessions (uuid, start_ms)');
+  sql.exec(`CREATE TABLE IF NOT EXISTS import_stage_kills (
+    id INTEGER PRIMARY KEY, killer_uuid TEXT NOT NULL, victim_uuid TEXT NOT NULL, backend TEXT NOT NULL,
+    ts_ms INTEGER NOT NULL, weapon TEXT, cause TEXT
+  )`);
+  sql.exec('CREATE INDEX IF NOT EXISTS import_stage_kills_victim ON import_stage_kills (victim_uuid, ts_ms)');
+  sql.exec(`CREATE TABLE IF NOT EXISTS import_stage_tps (
+    id INTEGER PRIMARY KEY, backend TEXT NOT NULL, proxy INTEGER NOT NULL, ts_ms INTEGER NOT NULL, online INTEGER NOT NULL,
+    tps REAL, mspt REAL, ram INTEGER, entities INTEGER, chunks INTEGER
+  )`);
+  sql.exec('CREATE INDEX IF NOT EXISTS import_stage_tps_ts ON import_stage_tps (proxy, ts_ms)');
+  sql.exec(`CREATE TABLE IF NOT EXISTS import_stage_nicks (
+    uuid TEXT NOT NULL, nickname TEXT NOT NULL, last_used INTEGER, PRIMARY KEY (uuid, nickname)
+  )`);
+}
+
+// Puts InteractiveChat's markers in stored chat back to what was typed (unmark, src/core/util.js).
+function unmarkChat(sql) {
+  const rows = sql.exec("SELECT id, text, rich FROM chat WHERE instr(text, '<chat=') > 0 OR instr(rich, '<chat=') > 0").toArray();
+  for (const r of rows) {
+    let rich = r.rich;
+    try {
+      if (rich) rich = JSON.stringify(JSON.parse(rich).map((p) => ({ ...p, t: unmark(p.t) })).filter((p) => p.t));
+    } catch { /* leave it */ }
+    sql.exec('UPDATE chat SET text = ?, rich = ? WHERE id = ?', unmark(r.text), rich, r.id);
+  }
+}
+
+// The table behind /mcstats connect (src/accounts/connect.js). Only adds what is missing.
+function playerAccounts(sql) {
+  sql.exec(`CREATE TABLE IF NOT EXISTS player_accounts (
+    uuid          TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    email         TEXT NOT NULL COLLATE NOCASE,
+    requested_at  INTEGER NOT NULL,
+    confirmed_at  INTEGER,
+    tries         INTEGER NOT NULL DEFAULT 0,
+    tries_day     INTEGER NOT NULL DEFAULT 0
+  )`);
+  sql.exec('CREATE INDEX IF NOT EXISTS player_accounts_email ON player_accounts (email)');
+}
+
+export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].v;
+
+// Brings this object's database up to date. Returns the version it was at before.
+export function migrate(storage) {
+  const sql = storage.sql;
+  sql.exec('CREATE TABLE IF NOT EXISTS _meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  const row = sql.exec("SELECT value FROM _meta WHERE key = 'schema_version'").toArray()[0];
+  const from = row ? Number(row.value) : 0;
+  for (const m of MIGRATIONS) {
+    if (m.v <= from) continue;
+    storage.transactionSync(() => {
+      m.up(sql);
+      sql.exec("INSERT INTO _meta (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", String(m.v));
+    });
+  }
+  return from;
+}
+
+// Every table that holds the server's data (for copying it in and counting it), in an order where nothing
+// refers to a table that comes later.
+export const DATA_TABLES = [
+  'snapshots', 'hourly', 'players', 'sessions', 'chat', 'roster', 'gear', 'roster_email', 'deaths',
+  'advancement_tree', 'advancements', 'hidden_players', 'player_aliases', 'server_online', 'deleted_chat',
+  'whispers', 'teams', 'team_history', 'site_visits', 'chat_rules', 'user_perms',
+];

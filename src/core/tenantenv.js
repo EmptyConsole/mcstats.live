@@ -1,0 +1,90 @@
+// The `env` every request handler gets is one server's own: built here from the Worker's real env, that
+// server's settings and its database. The code written for one server (api.js, chat.js, …) reads
+// env.DB, env.MC_SERVER, env.LINK and so on as before, and gets this server's.
+//
+//   DB                      this server's SQLite (sql.js: local inside its Tenant object, remote elsewhere)
+//   LINK, PRESENCE, LIVEVIEW the Durable Object namespaces, scoped: idFromName('server') is this server's
+//                           instance (named by the server's id), never another's
+//   MC_SERVER, TZ_NAME, CURRENT_SEASON, SEASONn_START, SEASONn_OPENS, CHAT_RESETS, PUBLIC, INDEXABLE, ACCENT, TAB_STYLE, LAYOUT, ABOUT, BANNER, BANNER_BG
+//                           this server's settings (ACCENT and TAB_STYLE are how its pages look: src/pages/look.js;
+//                           LAYOUT how they're arranged and ABOUT its description: src/pages/layout.js)
+//   LANG                    the language its pages are in: '' English, 'auto' each viewer's own, or a code (src/pages/lang.js)
+//   COMMANDS_OFF, COMMANDS_FOLD  which /mcstats commands are switched off, and whether the Activity page's
+//                           commands box starts closed (src/mod/commands.js)
+//   MOD_AUTO_UPDATE         '1' when its owners let the mod update itself (src/live/link.js offers it the jar); off otherwise
+//   EXTENSIONS, EXTENSION_OPTS      which extensions it has switched on, and their options (src/pages/extensions.js)
+//   TEAM_SOURCE             where its teams come from: '' the roster, 'groups' LuckPerms groups, 'guilds' MMOCore
+//                           guilds, 'classes' MMOCore classes (src/stats/teamsync.js)
+//   TEAM_USE                what its teams are used for: names, activity, combat (src/stats/teamsync.js teamUseOf)
+//   TZ_VIEWER               '0' when every viewer sees times in TZ_NAME rather than their own browser's zone (the default)
+//   TZ_PICK                 '0' when viewers can't pick their own zone in the footer (on unless switched off)
+//   DATA_NOTE               '0' when the leaderboard says the season rather than where the data starts (a server
+//                           new to the world when it was linked: /new's "This is a new server"); else, by default,
+//                           a range reaching back before the data says “Data starts …”
+//   AFK                     '0' when its admins turned AFK time off: none is recorded or shown (src/stats/afk.js); on otherwise
+//   ADMIN_EMAIL             not used: who's an admin is in this server's user_perms (roles)
+//   CHAT_INGEST_TOKEN       not passed on: the mod's key is checked before a request gets here,
+//                           and INGEST_OK says it was
+//   WEB_CHAT_OFF            when an upload from the mod last said its web chat is switched off (src/core/tenant.js
+//                           noteWebChat; read by src/live/link.js webChatOff). Not a setting anyone can change
+//   PING_SOFTWARE           the server software the status ping last named, { edition, name } as JSON (src/core/tenant.js
+//                           noteSoftware; read by src/admin/admin.js modEdition). Not a setting anyone can change
+//   LAST_UPLOAD_AT          when the mod last uploaded anything (unix seconds), for telling admins it has gone quiet
+//   SEASONn_BACKEND         the one backend season n applies to on a network ('' or unset: every backend; src/stats/seasons.js)
+//   LOCKED_KEYS             '1' when only backends' own keys may upload, not the server's shared one (src/stats/backends.js)
+//   BACKEND                 for the mod's uploads and connections: which backend of a network sent it ('' for the
+//                           unnamed one: every single server). For a backend's own ServerLink and LiveRelay, theirs
+//   TENANT                  { id, slug, name }
+import { remoteDb } from './sql.js';
+
+export const SETTING_RE = /^(MC_SERVER|TZ_NAME|MIN_PLAYTIME|TZ_VIEWER|TZ_PICK|LANG|CURRENT_SEASON|CHAT_RESETS|PUBLIC|INDEXABLE|ACCENT|TAB_STYLE|LAYOUT|ABOUT|BANNER|BANNER_BG|EXTENSIONS|EXTENSION_OPTS|COMMANDS_OFF|COMMANDS_FOLD|MOD_AUTO_UPDATE|DATA_NOTE|AFK|TEAM_SOURCE|TEAM_USE|SEASON\d{1,2}_(START|OPENS|BACKEND)|LOCKED_KEYS)$/;
+
+// The site-wide values every server shares.
+const SHARED = ['ASSETS', 'MC_VERSION', 'SUPER_ADMIN_EMAIL', 'SESSION_SECRET', 'RESEND_API_KEY', 'EMAIL_FROM', 'EMAIL_DEV_LOG', 'LIMITER', 'DEV_NO_AUTH', 'DEV_EMAIL'];
+
+// A namespace whose instances all belong to one server. The code names instances 'server' (one per
+// server); that becomes the server's id, so two servers can never reach the same instance.
+export function scoped(ns, serverId) {
+  if (!ns) return ns;
+  return {
+    idFromName: (name) => ns.idFromName(name === 'server' ? serverId : `${serverId}:${name}`),
+    get: (id) => ns.get(id),
+  };
+}
+
+export const tenantStub = (env, serverId) => env.TENANT.get(env.TENANT.idFromName(serverId));
+
+export function tenantEnv(raw, tenant, db, settings = {}, extra = {}) {
+  const out = {};
+  for (const k of SHARED) if (raw[k] !== undefined) out[k] = raw[k];
+  for (const [k, v] of Object.entries(settings)) if (SETTING_RE.test(k)) out[k] = v;
+  if (settings.WEB_CHAT_OFF) out.WEB_CHAT_OFF = settings.WEB_CHAT_OFF;
+  if (settings.PING_SOFTWARE) out.PING_SOFTWARE = settings.PING_SOFTWARE;
+  if (settings.LAST_UPLOAD_AT) out.LAST_UPLOAD_AT = settings.LAST_UPLOAD_AT;
+  out.TZ_NAME ||= 'UTC';
+  out.CURRENT_SEASON ||= '1';
+  return {
+    ...out,
+    DB: db,
+    LINK: scoped(raw.LINK, tenant.id),
+    PRESENCE: scoped(raw.PRESENCE, tenant.id),
+    LIVEVIEW: scoped(raw.LIVEVIEW, tenant.id),
+    TENANT_NS: raw.TENANT,
+    RAW: raw,
+    TENANT: tenant,
+    ...extra,
+  };
+}
+
+// For a server's other objects (ServerLink, Presence, LiveRelay), which are named by the server's id: its
+// env, with the database reached through its Tenant object. They don't need its settings.
+// A network's backends each have their own ServerLink and LiveRelay, named '<server id>:link:<backend>' and
+// '<server id>:live:<backend>' (src/stats/backends.js linkName); BACKEND says which, '' for the server's own.
+export function siblingEnv(raw, ctx) {
+  const m = /^([0-9a-f]{16})(?::(?:link|live):([a-z0-9_-]{1,24}))?$/.exec(ctx.id.name || '');
+  if (!m) {
+    // an instance from before servers had their own (named 'server'): nothing to reach
+    return { ...raw, DB: null, LINK: null, PRESENCE: null, LIVEVIEW: null, TENANT: null };
+  }
+  return tenantEnv(raw, { id: m[1] }, remoteDb(tenantStub(raw, m[1])), {}, { BACKEND: m[2] || '' });
+}

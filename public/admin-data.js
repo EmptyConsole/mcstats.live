@@ -5,10 +5,10 @@
 //
 // Import: the admin picks Plan's database file and it's read here, in the browser, with sql.js (SQLite compiled to
 // WebAssembly). The file never leaves the computer: the rows mcstats can use are taken out of it and sent in chunks to
-// /api/admin/import/plan/stage, then the server previews and imports them (src/imports/plan.js). Plan's tables changed
+// /api/admin/import/plan/stage, then the server previews and imports them (src/admin/imports/plan.js). Plan's tables changed
 // over its versions, so the file's own schema is read and the rows are taken out by whichever columns it has.
 //
-// Export: each thing chosen is read a page at a time from /api/admin/export/<item> (src/export.js) and written into
+// Export: each thing chosen is read a page at a time from /api/admin/export/<item> (src/admin/export.js) and written into
 // the file as it comes, with fflate's streaming ZIP for CSV and Excel, so a server with years of chat never has to be
 // held in memory at once. Where the browser can save straight to disk (showSaveFilePicker) it does.
 

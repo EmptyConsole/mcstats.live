@@ -11,9 +11,9 @@
 //   POST { action: 'feeds', feeds: { status: { channel_id, options } | null, … } }   admins: feeds one by one
 //   POST { action: 'test' }               admins: a test post in each feed
 //   POST { action: 'player.unlink', discord_id }   admins: a Discord user no longer counts as their player
-import { json } from '../util.js';
-import { canManage, loadPerms } from '../roles.js';
-import { linkStatus } from '../link.js';
+import { json } from '../core/util.js';
+import { canManage, loadPerms } from '../accounts/roles.js';
+import { linkStatus } from '../live/link.js';
 import { discordReady, isSnowflake } from './api.js';
 import { openServer } from './server.js';
 import { DEFAULT_OPTIONS, FEEDS, getFeeds, newCode, playersLinked, PRESETS, setConfig, unlinkPlayer, CODE_MINUTES } from './store.js';
@@ -29,7 +29,7 @@ export async function discordAdmin(request, env, url, row, stub, who, origin) {
   const srv = await openServer(env, row, origin);
   const perms = await loadPerms(srv.env, { email: g.who.email });
   if (!perms.admin && !perms.super) return json({ error: 'forbidden' }, 403);
-  const owner = canManage(perms); // owners and admins (src/roles.js)
+  const owner = canManage(perms); // owners and admins (src/accounts/roles.js)
 
   if (request.method === 'GET') return json(await state(env, srv, owner));
   if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);

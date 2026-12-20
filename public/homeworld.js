@@ -3,7 +3,7 @@
 // meshes that draw them. Nothing here is a real server's: every block is placed by the code below, the same way
 // each time.
 //
-// Textures are the game's own (/api/mc/textures/block/…, the ones src/mcassets.js serves to the landing page),
+// Textures are the game's own (/api/mc/textures/block/…, the ones src/pages/mcassets.js serves to the landing page),
 // packed into one sheet the way Liveview packs its atlas: unpremultiplied pixels, nearest filtering, no colour
 // conversion. A texture that doesn't load is a flat colour instead, so the world still draws. Blocks are drawn
 // the way the game draws them: its face shading, smooth lighting and ambient occlusion, the biome colours of

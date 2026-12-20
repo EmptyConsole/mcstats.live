@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <!-- Google tag, for GA4 (docs/HOW-IT-WORKS.md, "Analytics events"; the same lines are in src/gtag.js). Never loaded on a
+  <!-- Google tag, for GA4 (docs/HOW-IT-WORKS.md, "Analytics events"; the same lines are in src/pages/gtag.js). Never loaded on a
        developer's machine (AGENTS.md): mcsDev also turns off track.js and visit.js there. -->
   <script>
     window.mcsDev = /^(localhost|127(\.\d+){3}|\[::1\]|0\.0\.0\.0|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2})$|\.(localhost|test|local)$/.test(location.hostname);
@@ -79,8 +79,8 @@
         <svg class="icon-sun" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9"/></svg>
         <svg class="icon-moon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M13.2 10.1A5.6 5.6 0 0 1 5.9 2.8a5.6 5.6 0 1 0 7.3 7.3z"/></svg>
       </button>
-      <!-- the visitor's own language, for the whole site (src/lang.js; public/home.js switches it): each named in its own
-           words, the button showing its short name. The list is src/lang.js's LANGS (scripts/i18n-check.mjs checks it). -->
+      <!-- the visitor's own language, for the whole site (src/pages/lang.js; public/home.js switches it): each named in its own
+           words, the button showing its short name. The list is src/pages/lang.js's LANGS (scripts/i18n-check.mjs checks it). -->
       <select id="lang-pick" class="lang-pick" aria-label="Language" translate="no" data-l10n-skip><option value="en" lang="en" data-short="EN">English</option><option value="ar" lang="ar" data-short="AR">العربية</option><option value="de" lang="de" data-short="DE">Deutsch</option><option value="es" lang="es" data-short="ES">Español</option><option value="fr" lang="fr" data-short="FR">Français</option><option value="hi" lang="hi" data-short="HI">हिन्दी</option><option value="id" lang="id" data-short="ID">Bahasa Indonesia</option><option value="it" lang="it" data-short="IT">Italiano</option><option value="ja" lang="ja" data-short="JA">日本語</option><option value="ko" lang="ko" data-short="KO">한국어</option><option value="pl" lang="pl" data-short="PL">Polski</option><option value="pt-BR" lang="pt-BR" data-short="PT">Português (Brasil)</option><option value="ru" lang="ru" data-short="RU">Русский</option><option value="tr" lang="tr" data-short="TR">Türkçe</option><option value="uk" lang="uk" data-short="UK">Українська</option><option value="vi" lang="vi" data-short="VI">Tiếng Việt</option><option value="zh-CN" lang="zh-CN" data-short="ZH">简体中文</option></select>
       </span>
     </div>
@@ -138,7 +138,7 @@
       </div>
     </div>
 
-    <!-- any Minecraft server's status, looked up live (public/home.js "server status", src/status.js): the answer drawn
+    <!-- any Minecraft server's status, looked up live (public/home.js "server status", src/site/status.js): the answer drawn
          as the game's own server list entry, then whether it has a public page here, then the details -->
     <section class="home-status" id="status" aria-labelledby="st-title">
       <div class="st-head">

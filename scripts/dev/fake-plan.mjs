@@ -1,11 +1,11 @@
-// Makes a made-up Plan (Player Analytics) database file, for trying Admin → Import data (src/imports/plan.js,
+// Makes a made-up Plan (Player Analytics) database file, for trying Admin → Import data (src/admin/imports/plan.js,
 // public/admin-data.js) on a test server: what Plan on a network's proxy would have recorded before mcstats came.
 //
 //   OPS_TOKEN=… node scripts/dev/fake-plan.mjs --url https://mcstats.live --slug test [--days 21] [--gap 3] \
 //     [--out ~/Downloads/test-plan-database.db]
 //   node scripts/dev/fake-plan.mjs --end 2026-12-01T12:00:00Z [--out …]          (no server: made-up players)
 //
-// With --slug it reads the test server's players and when its own records begin (src/ops.js, the operator's token),
+// With --slug it reads the test server's players and when its own records begin (src/site/ops.js, the operator's token),
 // so the file has the same players with the same UUIDs, plus a few who stopped playing before mcstats came. Plan's
 // history ends exactly --gap hours (3) before mcstats's earliest record: no session, kill or sample of who was online
 // falls in those hours or after them, and no session runs into them. That stretch is one neither recorded.

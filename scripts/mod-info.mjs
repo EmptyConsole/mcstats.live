@@ -1,17 +1,17 @@
 // Reads the mod's versions and dependencies from mod/gradle.properties, mod/build.gradle and
-// mod/src/fabric/resources/fabric.mod.json, and writes src/modinfo.gen.js, which /new's "Install the mods"
-// step shows. Run by wrangler before every build (wrangler.jsonc "build"); test/modinfo.test.js checks the
+// mod/src/fabric/resources/fabric.mod.json, and writes src/mod/modinfo.gen.js, which /new's "Install the mods"
+// step shows. Run by wrangler before every build (wrangler.jsonc "build"); test/mod/modinfo.test.js checks the
 // file is up to date.
 //   node scripts/mod-info.mjs           write it
 //   node scripts/mod-info.mjs --print   print what it would write
-//   node scripts/mod-info.mjs --check   fail if src/modinfo.gen.js isn't what it would write (npm test runs this)
+//   node scripts/mod-info.mjs --check   fail if src/mod/modinfo.gen.js isn't what it would write (npm test runs this)
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { parseChangelog } from '../src/changelog.js';
-import { compareGame, gameLabel, rangeLow } from '../src/modupdate.js';
+import { parseChangelog } from '../src/mod/changelog.js';
+import { compareGame, gameLabel, rangeLow } from '../src/mod/modupdate.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(root, p), 'utf8');
@@ -70,7 +70,7 @@ export function downloads(dir = join(root, 'public/downloads')) {
 }
 
 // The SHA-256 and size of each jar of `version`, by file name: the mod checks a jar it downloads to update itself
-// against these before putting it in place (src/modupdate.js modUpdateMessage, the mod's AutoUpdater). Only the
+// against these before putting it in place (src/mod/modupdate.js modUpdateMessage, the mod's AutoUpdater). Only the
 // newest version's, as that's the only one a mod is ever sent to.
 export function hashes(version, list = downloads(), dir = join(root, 'public/downloads')) {
   return Object.fromEntries(list.filter((d) => d.version === version).map((d) => {
@@ -134,9 +134,9 @@ export function modInfo() {
     loader: `>=${target.loader_min}`,
     loader_built: props.loader_version,
     java: `>=${target.java_version}`,
-    // every jar the site has, for picking one by Minecraft version and mod version (src/modupdate.js modJar)
+    // every jar the site has, for picking one by Minecraft version and mod version (src/mod/modupdate.js modJar)
     downloads: files,
-    // the newest version's jars' SHA-256 and size, for the mod updating itself (src/modupdate.js modUpdateMessage)
+    // the newest version's jars' SHA-256 and size, for the mod updating itself (src/mod/modupdate.js modUpdateMessage)
     hashes: hashes(props.version, files),
     // Fabric API: only the pieces the mod uses, built into its own jar (build.gradle `include`), so the
     // server needn't install Fabric API. Listed in case the owner has it already.
@@ -163,7 +163,7 @@ export function modInfo() {
     config_template: configTemplate(),
     // Where it uploads without a url= line, so the site only writes one into a config for another address.
     default_url: defaultUrl(),
-    // mod/CHANGELOG.md, for telling admins what a newer version brings (src/modupdate.js)
+    // mod/CHANGELOG.md, for telling admins what a newer version brings (src/mod/modupdate.js)
     releases: parseChangelog(read('mod/CHANGELOG.md')),
   };
 }
@@ -209,8 +209,8 @@ else if (process.argv.includes('--accept-shell')) {
   console.log(`mod/shell-api.txt: Shell.API ${api}`);
 }
 else if (process.argv.includes('--check')) {
-  if (readFileSync(join(root, 'src/modinfo.gen.js'), 'utf8') !== text) {
-    console.error('src/modinfo.gen.js is out of date: run node scripts/mod-info.mjs');
+  if (readFileSync(join(root, 'src/mod/modinfo.gen.js'), 'utf8') !== text) {
+    console.error('src/mod/modinfo.gen.js is out of date: run node scripts/mod-info.mjs');
     process.exit(1);
   }
   const reach = shellReachesCore();
@@ -230,7 +230,7 @@ else if (process.argv.includes('--check')) {
 // only when it changed: `wrangler dev` runs this on every build and rebuilds when the file is touched
 else if (import.meta.url === `file://${process.argv[1]}`) {
   let old = null;
-  try { old = readFileSync(join(root, 'src/modinfo.gen.js'), 'utf8'); } catch {}
-  if (old !== text) writeFileSync(join(root, 'src/modinfo.gen.js'), text);
+  try { old = readFileSync(join(root, 'src/mod/modinfo.gen.js'), 'utf8'); } catch {}
+  if (old !== text) writeFileSync(join(root, 'src/mod/modinfo.gen.js'), text);
 }
 export { text as MOD_INFO_TEXT };

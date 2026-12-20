@@ -3,7 +3,7 @@
 // It keeps, in its own localStorage ("mcs_seen"), the day, week and month it was last counted in, for any visit (a),
 // a visit signed in (s) and a visit to a server's dashboard (b), and sends those back the first time each day
 // (by this browser's clock). The Worker adds 1 to each period they're behind on and says which to remember now
-// (src/siteanalytics.js, recordVisit). Nothing it sends can tell this browser from another one.
+// (src/site/siteanalytics.js, recordVisit). Nothing it sends can tell this browser from another one.
 // With the any-visit counts it also says which theme the page is showing (t: dark or light, dark unless the switch
 // picked light) and what the device's own setting is (o: dark, light, or null when it has none), so the site
 // analytics can count devices on each.

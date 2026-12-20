@@ -69,7 +69,7 @@
   };
 
   // Back from signing in with Google: the Worker can't send the event itself, so it leaves a cookie for one page
-  // (src/google.js, mcs_signed: 'google' or 'google-new'), which is read once and cleared.
+  // (src/accounts/google.js, mcs_signed: 'google' or 'google-new'), which is read once and cleared.
   const signed = /(?:^|;\s*)mcs_signed=(google(?:-new)?)(?:;|$)/.exec(document.cookie)?.[1];
   if (signed) {
     document.cookie = 'mcs_signed=; Path=/; Max-Age=0; Secure; SameSite=Lax';

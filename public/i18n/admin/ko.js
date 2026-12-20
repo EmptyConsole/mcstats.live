@@ -936,7 +936,7 @@ window.MCS_ADMIN_I18N = { lang: 'ko', strings: {
   "Clear the search": "검색 지우기",
   "Clear (Esc)": "지우기(Esc)",
   "Settings": "설정",
-  // Admin → Network and networks (src/backends.js)
+  // Admin → Network and networks (src/stats/backends.js)
   "Network": "네트워크",
   "A season for one server starts that server afresh. The others carry on in Season {cur}.": "한 서버만을 위한 시즌은 그 서버를 처음부터 다시 시작합니다. 다른 서버는 시즌 {cur}에서 계속됩니다.",
   "Which servers it applies to": "적용할 서버",

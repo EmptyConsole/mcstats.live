@@ -1,4 +1,4 @@
-// Checks the dashboard's dictionaries (public/i18n/<code>.js, src/lang.js): every English text the page asks for
+// Checks the dashboard's dictionaries (public/i18n/<code>.js, src/pages/lang.js): every English text the page asks for
 // in a language — L() and Ln() in public/app.js, T() in public/tenant.js, the few it says through L() from its own lists (presets, chart
 // series, death causes, the in-game commands) and the words in public/stats.html outside the admin pages and
 // Liveview — is in each one, nothing is left there that's no longer asked for, and the {placeholders} match.
@@ -7,7 +7,7 @@
 // Run by npm test; exits 1 and lists what's wrong.
 //   node scripts/i18n-check.mjs
 import fs from 'fs';
-import { LANGS } from '../src/lang.js';
+import { LANGS } from '../src/pages/lang.js';
 // (and public/admin-data.js, the Import and Export data pages, which say theirs the same way)
 const app = fs.readFileSync('public/app.js', 'utf8') + fs.readFileSync('public/admin-data.js', 'utf8');
 const unq = (s) => s.replace(/\\'/g, "'").replace(/\\\\/g, '\\');
@@ -50,13 +50,13 @@ const out = [...keys].map(([k, p]) => (p ? { k, one: p[0] } : { k }));
 // every dictionary: what it's missing, what it has that nothing asks for any more, and {placeholders} that don't match
 let bad = 0;
 // every language Admin → Server offers has its dictionary, and each says which language it is
-for (const code of Object.keys(LANGS).filter((c) => c !== 'en')) if (!fs.existsSync(`public/i18n/${code}.js`)) { bad++; console.log(`${code}: offered in src/lang.js but public/i18n/${code}.js is missing`); }
+for (const code of Object.keys(LANGS).filter((c) => c !== 'en')) if (!fs.existsSync(`public/i18n/${code}.js`)) { bad++; console.log(`${code}: offered in src/pages/lang.js but public/i18n/${code}.js is missing`); }
 const holes = (s) => [...String(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
 for (const file of fs.readdirSync('public/i18n').filter((f) => f.endsWith('.js'))) {
   const window = {};
   new Function('window', fs.readFileSync(`public/i18n/${file}`, 'utf8'))(window);
   const dict = window.MCS_I18N.strings;
-  if (`${window.MCS_I18N.lang}.js` !== file || !LANGS[window.MCS_I18N.lang]) { bad++; console.log(`${file}: says it's '${window.MCS_I18N.lang}', which isn't its name or isn't in src/lang.js`); }
+  if (`${window.MCS_I18N.lang}.js` !== file || !LANGS[window.MCS_I18N.lang]) { bad++; console.log(`${file}: says it's '${window.MCS_I18N.lang}', which isn't its name or isn't in src/pages/lang.js`); }
   const missing = out.filter((x) => !(x.k in dict)).map((x) => x.k);
   const extra = Object.keys(dict).filter((k) => !keys.has(k));
   const wrong = out.filter((x) => x.k in dict).flatMap((x) => { const v = dict[x.k]; const forms = typeof v === 'string' ? [v] : x.one ? Object.values(v) : [null]; return forms.filter((f) => f == null || holes(f).split(',').some((h) => h && !holes(x.k).split(',').includes(h))).map(() => x.k); });
@@ -73,10 +73,10 @@ for (const m of homeJs.matchAll(/\bLn\([^,]+,\s*'((?:[^'\\]|\\.)*)',\s*'((?:[^'\
 // and the top bar's words public/site.js says through TL (signed in or not), in the landing page's language
 for (const m of fs.readFileSync('public/site.js', 'utf8').matchAll(/\bTL\('((?:[^'\\]|\\.)*)'/g)) homeKeys.set(unq(m[1]), null);
 let page = fs.readFileSync('public/index.html', 'utf8');
-// the language menu lists every language src/lang.js has, each by its own name
+// the language menu lists every language src/pages/lang.js has, each by its own name
 const menu = /<select id="lang-pick"[^>]*>([\s\S]*?)<\/select>/.exec(page)?.[1] ?? '';
 const listed = [...menu.matchAll(/<option value="([^"]+)"[^>]*>([^<]*)<\/option>/g)].map((m) => `${m[1]}=${m[2]}`).join('|');
-if (listed !== Object.entries(LANGS).map(([c, n]) => `${c}=${n}`).join('|')) { bad++; console.log('public/index.html: the language menu (#lang-pick) doesn\'t list src/lang.js\'s LANGS, in order, by their own names'); }
+if (listed !== Object.entries(LANGS).map(([c, n]) => `${c}=${n}`).join('|')) { bad++; console.log('public/index.html: the language menu (#lang-pick) doesn\'t list src/pages/lang.js\'s LANGS, in order, by their own names'); }
 page = page.slice(page.indexOf('<body')).replace(/<!--[\s\S]*?-->/g, '').replace(/<script[\s\S]*?<\/script>/g, '').replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<code>[\s\S]*?<\/code>/g, '');
 for (let m; (m = /<(\w+)\b[^>]*\sdata-l10n-skip\b[^>]*>/.exec(page));) {
   const re = new RegExp(`<(/?)${m[1]}\\b[^>]*>`, 'g');
@@ -90,7 +90,7 @@ for (const m of page.matchAll(/\s(title|aria-label|placeholder|alt)="([^"]*)"/g)
 const homeOut = [...homeKeys].map(([k, p]) => (p ? { k, one: p[0] } : { k }));
 for (const code of Object.keys(LANGS).filter((c) => c !== 'en')) {
   const file = `public/i18n/home/${code}.js`;
-  if (!fs.existsSync(file)) { bad++; console.log(`${code}: offered in src/lang.js but ${file} is missing`); continue; }
+  if (!fs.existsSync(file)) { bad++; console.log(`${code}: offered in src/pages/lang.js but ${file} is missing`); continue; }
   const window = {};
   new Function('window', fs.readFileSync(`public/i18n/${code}.js`, 'utf8'))(window);
   new Function('window', fs.readFileSync(file, 'utf8'))(window);
@@ -119,7 +119,7 @@ for (const k of ['Discord', 'Liveview']) adminKeys.delete(k);
 const adminOut = [...adminKeys].map(([k, p]) => (p ? { k, one: p[0] } : { k }));
 for (const code of Object.keys(LANGS).filter((c) => c !== 'en')) {
   const file = `public/i18n/admin/${code}.js`;
-  if (!fs.existsSync(file)) { bad++; console.log(`${code}: offered in src/lang.js but ${file} is missing`); continue; }
+  if (!fs.existsSync(file)) { bad++; console.log(`${code}: offered in src/pages/lang.js but ${file} is missing`); continue; }
   const window = {};
   new Function('window', fs.readFileSync(`public/i18n/${code}.js`, 'utf8'))(window);
   new Function('window', fs.readFileSync(file, 'utf8'))(window);

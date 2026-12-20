@@ -1,4 +1,4 @@
--- The admin page (src/admin.js).
+-- The admin page (src/admin/admin.js).
 
 -- Chat lines an admin deleted: the whole row (and its death, if it was one) kept as JSON so it can be
 -- put back. The mod may resend a line it isn't sure was received; its event_id here keeps it out.
@@ -15,7 +15,7 @@ CREATE TABLE deleted_chat (
 ALTER TABLE deaths ADD COLUMN uncounted INTEGER NOT NULL DEFAULT 0;
 
 -- Season totals that are slow to work out (every session and hour of the season) but change slowly,
--- kept for a few minutes so each page refresh reads one row instead (src/cache.js).
+-- kept for a few minutes so each page refresh reads one row instead (src/core/cache.js).
 CREATE TABLE cache (
   key   TEXT PRIMARY KEY,
   ts    INTEGER NOT NULL,

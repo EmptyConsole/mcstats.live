@@ -1,5 +1,5 @@
 -- Death lines stored as a bare translation key ("death.attack.generic.item": the server had no English
--- wording for them) get the wording new ones now get on arrival (src/chat.js wordDeath):
+-- wording for them) get the wording new ones now get on arrival (src/stats/chat.js wordDeath):
 -- "<victim> was killed [by <killer>] [using [<weapon>]]".
 UPDATE chat SET
   text = name || ' was killed'

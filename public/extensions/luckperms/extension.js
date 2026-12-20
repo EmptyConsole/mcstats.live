@@ -1,10 +1,10 @@
 // The LuckPerms extension: players' LuckPerms groups on the dashboard.
 //
 // Switched on by itself the first time the server mod (2.9.0, any edition) reports players' groups, and off for good
-// once an admin switches it off (src/extensions.js `auto`). With it, a player's page shows their group in its colour
+// once an admin switches it off (src/pages/extensions.js `auto`). With it, a player's page shows their group in its colour
 // under their name (when the groups aren't already the server's teams), and Admin → Teams can make the groups the
 // teams, so names are coloured by group everywhere and the by-team charts and leaderboards follow them
-// (src/teamsync.js; their Combat scoreboard stays hidden until an admin shows it).
+// (src/stats/teamsync.js; their Combat scoreboard stays hidden until an admin shows it).
 //
 // Files here:
 //   extension.js     this: registers its hooks with the dashboard (public/app.js, "extensions")

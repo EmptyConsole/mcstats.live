@@ -1,4 +1,4 @@
--- Site analytics (/site-analytics, src/siteanalytics.js): numbers about mcstats itself, for the site's operators
+-- Site analytics (/site-analytics, src/site/siteanalytics.js): numbers about mcstats itself, for the site's operators
 -- (SUPER_ADMIN_EMAIL) and the accounts they let in. Nothing here names a visitor: devices are counted, never
 -- identified, and the census of each server keeps hashes of its members' emails rather than the emails.
 
@@ -27,7 +27,7 @@ CREATE INDEX site_baselines_metric ON site_baselines (metric, from_day);
 --   dev:<a|s|b>:<d|w|m>  devices seen that day/week/month (a: any page, s: signed in, b: a server's dashboard),
 --                        each counted once per period by the browser itself (public/visit.js)
 --   dev:new              browsers seen for the first time
---   acct:<d|w|m>         accounts active that day/week/month (accounts.seen_day, src/account.js)
+--   acct:<d|w|m>         accounts active that day/week/month (accounts.seen_day, src/accounts/account.js)
 --   dl:<web|cli>:<file>  mod jar downloads from /downloads/ (one per address and file a day)
 --   discord:guilds       Discord servers the bot is in, as Discord last said that day (set, not added to)
 CREATE TABLE site_counts (
@@ -37,7 +37,7 @@ CREATE TABLE site_counts (
   PRIMARY KEY (day, metric)
 ) WITHOUT ROWID;
 
--- The latest census of each server (src/census.js): counts and versions, as JSON, asked of its own objects.
+-- The latest census of each server (src/site/census.js): counts and versions, as JSON, asked of its own objects.
 CREATE TABLE server_census (
   server_id  TEXT PRIMARY KEY,
   data       TEXT NOT NULL,

@@ -1,6 +1,6 @@
 // The WysternCraft Fishing extension: the WysternFishing plugin's catches on players' pages.
 //
-// With it switched on for a server (src/extensions.js; it switches itself on the first time the mod reports fishing), a
+// With it switched on for a server (src/pages/extensions.js; it switches itself on the first time the mod reports fishing), a
 // player's page gets a Fishing card after Combat (Admin → Layout & UI can move, size or hide it):
 //   - their catches, unique catches and sea creatures, each with their place on the server and how far they are from
 //     #1 (a bar, and how many behind). Each is a button that picks what the rest of the card follows
@@ -207,7 +207,7 @@
       if (KINDS[recall('wfKind')]) kind = recall('wfKind');
     },
     playerSection,
-    // its section, with its name, for Admin → Layout & UI (src/extensions.js has the same for the Worker)
+    // its section, with its name, for Admin → Layout & UI (src/pages/extensions.js has the same for the Worker)
     //   [id, name, glyph, renamable, note, width]
     layout: {
       player: {

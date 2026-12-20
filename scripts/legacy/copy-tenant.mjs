@@ -25,7 +25,7 @@
 //      allowed), the old ADMIN_EMAIL logins are admins, and the owner is the owner.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { DATA_TABLES } from '../../src/tenant/schema.js';
+import { DATA_TABLES } from '../../src/core/schema.js';
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => {

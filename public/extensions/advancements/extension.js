@@ -2,7 +2,7 @@
 //
 // Made for all-advancements runs, where a server (or each of its teams) is trying to earn every
 // advancement in the game between them: an advancement counts as earned once anyone has it. With this
-// extension switched on for a server (src/extensions.js, Admin → Server), its dashboard gets an Advancements tab:
+// extension switched on for a server (src/pages/extensions.js, Admin → Server), its dashboard gets an Advancements tab:
 //   - how far along the run is: earned out of all of them, how many are left, the latest one
 //   - the game's advancements screen for everyone at once: an advancement lights up once anyone has it,
 //     with a bar under it for how many of the players do
@@ -18,7 +18,7 @@
 // then leaves players out: no names, no first-to-earn, no bars for how many have it, no Players list.
 //
 // The data is what the server mod already reports for the tree on each player's page
-// (GET /api/advancements/summary, src/advancements.js); the counting is done here.
+// (GET /api/advancements/summary, src/stats/advancements.js); the counting is done here.
 //
 // Files here:
 //   extension.js     this: registers the page with the dashboard (public/app.js, "extensions")

@@ -1,7 +1,7 @@
 // The WysternCraft Combat extension: bounties, kill streaks and the WysternKills plugin's own PvP numbers on the
 // dashboard.
 //
-// With it switched on for a server (src/extensions.js; it switches itself on the first time the mod reports bounties),
+// With it switched on for a server (src/pages/extensions.js; it switches itself on the first time the mod reports bounties),
 //   - the Combat page gets, between Teams and the chart:
 //       Bounties now      tiles: what's on everyone's heads, the hottest streak, the most kills, PvP kills in all
 //       Bounty board      everyone with a bounty, the most wanted first and largest
@@ -345,7 +345,7 @@
     combatBoard,
     combatSeries,
     playerSection,
-    // the sections it adds, with their names, for Admin → Layout & UI (src/extensions.js has the same for the Worker)
+    // the sections it adds, with their names, for Admin → Layout & UI (src/pages/extensions.js has the same for the Worker)
     //   [id, name, glyph, renamable, note, width, hidden at first?]
     layout: {
       combat: {

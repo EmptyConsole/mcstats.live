@@ -47,7 +47,7 @@
   const any = (list) => list[Math.floor(Math.random() * list.length)];
 
   /* ---------------- language ----------------
-     The page is written in English. In another language (picked with the menu in the top bar, src/lang.js) the
+     The page is written in English. In another language (picked with the menu in the top bar, src/pages/lang.js) the
      Worker puts two dictionaries on the page ahead of this script: the dashboard's (public/i18n/<code>.js,
      window.MCS_I18N), for the words the example dashboard shares with the real one, and the landing page's own
      (public/i18n/home/<code>.js, window.MCS_HOME_I18N). Both are keyed by the English they replace, the landing
@@ -94,7 +94,7 @@
       }
     }
   }
-  // The language menu in the top bar: the visitor's own, for every page of the site (src/lang.js). English is the
+  // The language menu in the top bar: the visitor's own, for every page of the site (src/pages/lang.js). English is the
   // landing page's own, so picking it forgets the pick, and each server's page is in its own language again.
   {
     const pickLang = $('lang-pick');
@@ -1845,7 +1845,7 @@
   }
 
   /* ---------------- server status ----------------
-     Any Minecraft server, looked up live (GET /api/site/status, src/status.js, which asks api.mcstatus.io), shown
+     Any Minecraft server, looked up live (GET /api/site/status, src/site/status.js, which asks api.mcstatus.io), shown
      with the dashboard's own parts: the Activity page's header (the server's icon, its name and description, here its
      address and message of the day in the game's colors, on the icon blown up behind it, as Admin → Layout & UI's
      "art" backdrop), its tiles, who's on as head chips, and the details. When the server has a public page on mcstats,

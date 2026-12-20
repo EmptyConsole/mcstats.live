@@ -14,7 +14,7 @@ import net.minecraft.server.level.ServerPlayer;
 // Players connecting their mcstats account (2.3.0): /mcstats connect, or Connect Account in the /mcstats menu,
 // opens an anvil (AccountPrompt) to type an email in. The dashboard keeps it as a request and emails the
 // address; once someone signed in to mcstats with that email says yes above the Chat log's message box, they
-// chat from the website as this player. The dashboard decides all of it (src/connect.js); this side asks and
+// chat from the website as this player. The dashboard decides all of it (src/accounts/connect.js); this side asks and
 // passes the answers on in chat. Everything goes over the web chat connection (WebChatLink.account).
 final class Accounts {
 	// What the dashboard last said a player has: their email (null: none) and whether it's been confirmed.
