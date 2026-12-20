@@ -14,7 +14,8 @@
 
 const SQLJS = 'https://cdn.jsdelivr.net/npm/sql.js@1.17.0/dist/';
 const FFLATE = 'https://cdn.jsdelivr.net/npm/fflate@0.8.4/esm/browser.js';
-const CHUNK = 2000;
+const CHUNK = 5000; // rows per request: the most /api/admin/import/plan/stage takes (MAX_CHUNK in src/admin/imports/plan.js)
+const IN_FLIGHT = 3; // requests sent at once, so a big file's millions of rows aren't waiting on one round trip at a time
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const card = (title, sub, ...kids) => el('section', { class: 'card adm-card' },
@@ -447,25 +448,32 @@ async function stagePlan(root) {
       file: p.file, plan_version: p.version, layout: p.sessKey,
       servers: p.servers.map((sv) => ({ name: sv.name, uuid: sv.uuid, proxy: sv.proxy, backend: imp.mapping.get(sv.uuid) === '*' ? '' : imp.mapping.get(sv.uuid) ?? null })),
     } });
+    // Chunks go a few at a time (the server takes them in any order); the first that fails stops the rest.
+    const inFlight = new Set();
+    let failed = null;
+    const send = async (kind, rows) => {
+      const req = postJson('/api/admin/import/plan/stage', { step: 'rows', kind, rows })
+        .then(() => { sent += rows.length; say(); }, (e) => { failed ??= e; });
+      inFlight.add(req);
+      req.finally(() => inFlight.delete(req));
+      while (inFlight.size >= IN_FLIGHT) await Promise.race(inFlight);
+      // (the others are let finish first, so none lands after a retry has started the upload again)
+      if (failed) { await Promise.all(inFlight); throw failed; }
+    };
     for (const [kind, , q, shape] of qs) {
       const stmt = p.db.prepare(q);
       let batch = [];
-      const flush = async () => {
-        if (!batch.length) return;
-        await postJson('/api/admin/import/plan/stage', { step: 'rows', kind, rows: batch });
-        sent += batch.length;
-        batch = [];
-        say();
-      };
       try {
         while (stmt.step()) {
           const row = shape(stmt.get());
           if (row) batch.push(row);
-          if (batch.length >= CHUNK) await flush();
+          if (batch.length >= CHUNK) { await send(kind, batch); batch = []; }
         }
-        await flush();
+        if (batch.length) await send(kind, batch);
       } finally { stmt.free(); }
     }
+    await Promise.all(inFlight);
+    if (failed) throw failed;
     imp.step.set(total, total, LA('Working out what would be imported…'));
     imp.preview = await postJson('/api/admin/import/plan/preview');
   } catch (e) {
@@ -481,7 +489,7 @@ async function stagePlan(root) {
 async function commitPlan(root) {
   imp.busy = true;
   imp.step = progress();
-  imp.step.set(1, 3, LA('Importing… this can take a minute for a big file.'));
+  imp.step.set(1, 3, LA('Importing… this can take a few minutes for a big file.'));
   renderImport(root);
   try {
     const r = await postJson('/api/admin/import/plan/commit');

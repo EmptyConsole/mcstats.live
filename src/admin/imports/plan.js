@@ -47,8 +47,11 @@ const TRACK_GAP = 180; // seconds: mcstats's checks this close together are one 
 const MERGE_GAP = 120_000; // ms: a player's stints this close together are one session (moving between backends)
 const STAGE_TTL = 86400; // staged rows are forgotten after a day
 const MAX_CHUNK = 5000;
-const MAX_STAGED = 5_000_000;
+// The most rows one upload may stage. Ten million (two million sessions, seven and a half million samples) took about
+// 20 s to preview and 2 minutes to import in a local test; wrangler.jsonc gives a request 5 minutes of CPU.
+const MAX_STAGED = 10_000_000;
 const PAGE = 5000;
+const BULK_SESSIONS = 50_000; // staged sessions from which an import's writes take the indexes off first (run())
 const EARLIEST = Date.UTC(2009, 4, 1); // before Minecraft, so nothing real
 const NAME_RE = /^[A-Za-z0-9_.*-]{1,32}$/;
 const ITEM_RE = /^[a-z0-9_.\/-]{1,64}$/;
@@ -270,8 +273,23 @@ export function itemOf(v) {
 // Colour codes out of a nickname (§a, &a, and Plan's HTML-escaped ones).
 const plainNick = (s) => s.replace(/[§&][0-9a-fk-orx]/gi, '').replace(/<[^>]*>/g, '').trim().slice(0, 48);
 
+// Takes off the indexes of these tables (not those a PRIMARY KEY or UNIQUE makes, which have no SQL) and returns the
+// statements that make them again, exactly as they were.
+function dropIndexes(sql, tables) {
+  const list = sql.exec(`SELECT name, sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL
+    AND tbl_name IN (${tables.map(() => '?').join(', ')})`, ...tables).toArray();
+  for (const i of list) sql.exec(`DROP INDEX "${i.name}"`);
+  return list.map((i) => i.sql);
+}
+
 // Works out (and with write, does) an import from the staged rows. Returns what it adds and what it leaves out.
 // Runs inside one transaction when writing.
+//
+// A big Plan file is millions of rows (a year of one server's samples alone is half a million), and all of this runs
+// in one request inside the server's Durable Object, with its CPU time and 128 MB of memory. So every table is read
+// once, a page at a time, in an order an index gives, and nothing grows with the number of rows held in memory:
+// players' names come from the database with each page rather than from a map of everyone, and who has something kept
+// is one byte per Plan player (by the row's rowid in import_stage_users).
 function run(sql, { write, now = Date.now(), network }) {
   const s = stageInfo(sql);
   const tracked = tracking(sql);
@@ -289,19 +307,20 @@ function run(sql, { write, now = Date.now(), network }) {
     if (out.to == null || b > out.to) out.to = b;
   };
 
-  // who's who: names of everyone mcstats knows and everyone Plan does
-  const names = new Map();
-  const known = new Set();
-  for (const [u, n] of sql.exec('SELECT uuid, name FROM players WHERE source IS NULL').raw()) { names.set(u, n); known.add(u); }
-  const users = sql.exec('SELECT uuid, name, registered FROM import_stage_users').toArray();
-  for (const u of users) if (!names.has(u.uuid)) names.set(u.uuid, u.name);
+  // who's who: a player's name is mcstats's if it knows them, else Plan's (NAME_SQL, for a uuid column); a player Plan
+  // doesn't name and mcstats doesn't know has none, and their rows are left out
+  const NAME_SQL = (col) => `COALESCE((SELECT name FROM players WHERE uuid = ${col} AND source IS NULL),
+                                      (SELECT name FROM import_stage_users WHERE uuid = ${col}))`;
+  const USER_SQL = (col) => `(SELECT rowid FROM import_stage_users WHERE uuid = ${col})`;
+  // Plan's players with something kept (by rowid, which the players' pass at the end reads in order)
+  const used = new Uint8Array((sql.exec('SELECT MAX(rowid) AS m FROM import_stage_users').one().m ?? 0) + 1);
+  const use = (rowid) => { if (rowid != null) used[rowid] = 1; };
 
   let nextId = -1;
   if (write) {
     nextId = Math.min(-1, (sql.exec('SELECT MIN(id) AS m FROM deaths').one().m ?? 0) - 1);
   }
   const hours = new Set();
-  const usedPlayers = new Set();
 
   // sessions, cut at mcstats's stretches; a network's from its backends' (or, if Plan has none, its proxy's)
   const proxyOnly = network && !sql.exec('SELECT 1 FROM import_stage_sessions WHERE proxy = 0 LIMIT 1').toArray().length;
@@ -322,15 +341,22 @@ function run(sql, { write, now = Date.now(), network }) {
     }
     open = null;
   };
+  // A big import's sessions are written with the indexes of the tables they go into taken off, and made again after in
+  // one sorted pass (in this transaction, so a failure puts them back as they were). They're read a player at a time,
+  // so every index on time would otherwise be written at random places: a million sessions took most of a minute that way.
+  // Nothing in this pass reads those tables.
+  const remake = write && sql.exec('SELECT COUNT(*) AS n FROM import_stage_sessions').one().n >= BULK_SESSIONS
+    ? dropIndexes(sql, ['sessions', 'stints', 'deaths', 'import_mob_kills']) : [];
   let after = ['', -1, -1];
   for (;;) {
     const page = sql.exec(
-      `SELECT id, uuid, backend, start_ms, end_ms, deaths, mob_kills, afk_ms, host FROM import_stage_sessions
+      `SELECT id, uuid, backend, start_ms, end_ms, deaths, mob_kills, afk_ms, host, ${NAME_SQL('s.uuid')} AS name, ${USER_SQL('s.uuid')} AS user
+       FROM import_stage_sessions s
        WHERE proxy = ? AND (uuid, start_ms, id) > (?, ?, ?) ORDER BY uuid, start_ms, id LIMIT ${PAGE}`, wantProxy, ...after
     ).toArray();
     if (!page.length) break;
     for (const r of page) {
-      if (!names.has(r.uuid)) { out.skipped.sessions_dropped++; continue; } // (a player Plan's file doesn't name)
+      if (r.name == null) { out.skipped.sessions_dropped++; continue; } // (a player Plan's file doesn't name)
       const full = r.end_ms - r.start_ms;
       const parts = cutSpan(r.start_ms, r.end_ms, tracked);
       const kept = parts.reduce((n, [a, b]) => n + (b - a), 0);
@@ -341,7 +367,7 @@ function run(sql, { write, now = Date.now(), network }) {
       for (const [a, b] of parts) {
         const frac = full > 0 ? (b - a) / full : 1;
         span(a, b);
-        usedPlayers.add(r.uuid);
+        use(r.user);
         if (!wantProxy && write) {
           const st = Math.floor(a / 1000);
           sql.exec('INSERT INTO stints (uuid, backend, start_ts, end_ts, source) VALUES (?, ?, ?, ?, ?)',
@@ -358,10 +384,9 @@ function run(sql, { write, now = Date.now(), network }) {
         out.deaths += nDeaths;
         out.mob_kills += nMobs;
         if (write) {
-          const victim = names.get(r.uuid);
-          for (let k = 0; k < nDeaths && victim; k++) {
+          for (let k = 0; k < nDeaths; k++) {
             sql.exec(`INSERT INTO deaths (id, ts_ms, victim, victim_uuid, cause, backend, time_unknown, span_from, span_to, source)
-                      VALUES (?, ?, ?, ?, 'unknown', ?, 1, ?, ?, ?)`, nextId--, mid, victim, r.uuid, r.backend, a, b, SOURCE);
+                      VALUES (?, ?, ?, ?, 'unknown', ?, 1, ?, ?, ?)`, nextId--, mid, r.name, r.uuid, r.backend, a, b, SOURCE);
           }
           if (nMobs) {
             sql.exec('INSERT INTO import_mob_kills (uuid, backend, hour_ts, n, span_from, span_to, source) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -376,21 +401,26 @@ function run(sql, { write, now = Date.now(), network }) {
     after = [last.uuid, last.start_ms, last.id];
   }
   flush();
+  for (const q of remake) sql.exec(q);
 
   // player kills, kept or dropped by their own time (and dropped where mcstats has the same death, give or take 10 s)
   let afterId = 0;
   for (;;) {
-    const page = sql.exec(`SELECT id, killer_uuid, victim_uuid, backend, ts_ms, weapon, cause FROM import_stage_kills WHERE id > ? ORDER BY id LIMIT ${PAGE}`, afterId).toArray();
+    const page = sql.exec(`SELECT id, killer_uuid, victim_uuid, backend, ts_ms, weapon, cause,
+        ${NAME_SQL('k.killer_uuid')} AS killer, ${USER_SQL('k.killer_uuid')} AS killer_user,
+        ${NAME_SQL('k.victim_uuid')} AS victim, ${USER_SQL('k.victim_uuid')} AS victim_user
+      FROM import_stage_kills k WHERE id > ? ORDER BY id LIMIT ${PAGE}`, afterId).toArray();
     if (!page.length) break;
     for (const k of page) {
-      const killer = names.get(k.killer_uuid), victim = names.get(k.victim_uuid);
+      const { killer, victim } = k;
       const dup = !isTracked(tracked, k.ts_ms) && sql.exec(
         'SELECT 1 FROM deaths WHERE source IS NULL AND victim_uuid = ? AND ts_ms BETWEEN ? AND ? LIMIT 1', k.victim_uuid, k.ts_ms - 10_000, k.ts_ms + 10_000
       ).toArray().length;
       if (isTracked(tracked, k.ts_ms) || dup || !killer || !victim) { out.skipped.kills_dropped++; continue; }
       out.kills++;
       span(k.ts_ms, k.ts_ms);
-      usedPlayers.add(k.killer_uuid).add(k.victim_uuid);
+      use(k.killer_user);
+      use(k.victim_user);
       if (write) {
         const item = itemOf(k.weapon);
         sql.exec(`INSERT INTO deaths (id, ts_ms, victim, victim_uuid, killer, killer_uuid, cause, weapon, weapon_item, backend, source)
@@ -403,26 +433,40 @@ function run(sql, { write, now = Date.now(), network }) {
   out.deaths += out.kills;
 
   // who was online: each minute Plan sampled that mcstats didn't check. The network's count is its proxy's samples,
-  // or its backends' added up; a single server's, its own.
+  // or its backends' added up (each backend's highest in the minute); a single server's, its own. One pass over the
+  // samples in time order (the (proxy, ts_ms) index), a minute's added up as it ends: a GROUP BY with a LIMIT here
+  // would group every sample left for each page, which took a minute for two years of one server.
   const proxySamples = network && sql.exec('SELECT 1 FROM import_stage_tps WHERE proxy = 1 LIMIT 1').toArray().length > 0;
-  let afterMin = -1;
-  for (;;) {
-    const page = sql.exec(proxySamples
-      ? `SELECT (ts_ms / 60000) * 60 AS m, MAX(online) AS n FROM import_stage_tps WHERE proxy = 1 AND ts_ms >= ? GROUP BY m ORDER BY m LIMIT ${PAGE}`
-      : `SELECT m, SUM(n) AS n FROM (SELECT (ts_ms / 60000) * 60 AS m, backend, MAX(online) AS n FROM import_stage_tps
-           WHERE proxy = 0 AND ts_ms >= ? GROUP BY m, backend) GROUP BY m ORDER BY m LIMIT ${PAGE}`, (afterMin + 60) * 1000).toArray();
-    if (!page.length) break;
-    for (const { m, n } of page) {
-      if (isTracked(tracked, m * 1000) || isTracked(tracked, m * 1000 + 59_999)) { out.skipped.samples_dropped++; continue; }
-      out.samples++;
-      span(m * 1000, m * 1000 + 60_000);
-      if (write) {
-        sql.exec('INSERT OR IGNORE INTO snapshots (ts, up, online, max, listed, afk, source) VALUES (?, 1, ?, NULL, ?, 0, ?)', m, n, n, SOURCE);
-        hours.add(m - (m % 3600));
-      }
+  let minute = null;
+  const inMinute = new Map(); // backend -> its highest count in this minute
+  const endMinute = () => {
+    if (minute == null) return;
+    let n = 0;
+    for (const v of inMinute.values()) n += v;
+    inMinute.clear();
+    const m = minute;
+    if (isTracked(tracked, m * 1000) || isTracked(tracked, m * 1000 + 59_999)) { out.skipped.samples_dropped++; return; }
+    out.samples++;
+    span(m * 1000, m * 1000 + 60_000);
+    if (write) {
+      sql.exec('INSERT OR IGNORE INTO snapshots (ts, up, online, max, listed, afk, source) VALUES (?, 1, ?, NULL, ?, 0, ?)', m, n, n, SOURCE);
+      hours.add(m - (m % 3600));
     }
-    afterMin = page[page.length - 1].m;
+  };
+  let afterSample = [-1, -1];
+  for (;;) {
+    const page = sql.exec(`SELECT id, backend, ts_ms, online FROM import_stage_tps WHERE proxy = ? AND (ts_ms, id) > (?, ?)
+      ORDER BY ts_ms, id LIMIT ${PAGE}`, proxySamples ? 1 : 0, ...afterSample).raw().toArray();
+    if (!page.length) break;
+    for (const [, backend, ts, online] of page) {
+      const m = Math.floor(ts / 60000) * 60;
+      if (m !== minute) { endMinute(); minute = m; }
+      inMinute.set(backend, Math.max(inMinute.get(backend) ?? 0, online));
+    }
+    const last = page[page.length - 1];
+    afterSample = [last[2], last[0]];
   }
+  endMinute();
   // and each backend's own count and how it ran (performance only for the days Admin → Performance keeps)
   if (write) {
     const perfFrom = Math.floor(now / 1000) - PERF_KEEP_DAYS * 86400;
@@ -443,36 +487,48 @@ function run(sql, { write, now = Date.now(), network }) {
     }
   }
 
-  // the players: everyone with something kept, or who Plan saw join a chosen server
-  for (const u of users) {
-    if (!usedPlayers.has(u.uuid) && isTracked(tracked, u.registered)) continue;
-    out.players++;
-    if (known.has(u.uuid)) {
-      out.players_known++;
-      if (write) {
-        const had = sql.exec('SELECT first_seen FROM players WHERE uuid = ?', u.uuid).one().first_seen;
+  // the players: everyone with something kept, or who Plan saw join a chosen server. A known player is one mcstats
+  // has itself (source IS NULL: players this import adds have source 'plan', so the pass never meets its own)
+  let afterUser = 0;
+  for (;;) {
+    const page = sql.exec(`SELECT u.rowid AS r, u.uuid, u.name, u.registered, p.first_seen AS had, p.uuid IS NOT NULL AS known
+      FROM import_stage_users u LEFT JOIN players p ON p.uuid = u.uuid AND p.source IS NULL
+      WHERE u.rowid > ? ORDER BY u.rowid LIMIT ${PAGE}`, afterUser).toArray();
+    if (!page.length) break;
+    for (const u of page) {
+      if (!used[u.r] && isTracked(tracked, u.registered)) continue;
+      out.players++;
+      if (u.known) {
+        out.players_known++;
         const at = Math.floor(u.registered / 1000);
-        if (at < had) {
-          sql.exec('INSERT OR IGNORE INTO import_players (uuid, source, added, first_seen) VALUES (?, ?, 0, ?)', u.uuid, SOURCE, had);
+        if (write && at < u.had) {
+          sql.exec('INSERT OR IGNORE INTO import_players (uuid, source, added, first_seen) VALUES (?, ?, 0, ?)', u.uuid, SOURCE, u.had);
           sql.exec('UPDATE players SET first_seen = ? WHERE uuid = ?', at, u.uuid);
         }
-      }
-    } else {
-      out.players_new++;
-      if (write) {
-        sql.exec('INSERT INTO players (uuid, name, first_seen, source) VALUES (?, ?, ?, ?)', u.uuid, u.name, Math.floor(u.registered / 1000), SOURCE);
-        sql.exec('INSERT OR IGNORE INTO import_players (uuid, source, added, first_seen) VALUES (?, ?, 1, NULL)', u.uuid, SOURCE);
+      } else {
+        out.players_new++;
+        if (write) {
+          sql.exec('INSERT INTO players (uuid, name, first_seen, source) VALUES (?, ?, ?, ?)', u.uuid, u.name, Math.floor(u.registered / 1000), SOURCE);
+          sql.exec('INSERT OR IGNORE INTO import_players (uuid, source, added, first_seen) VALUES (?, ?, 1, NULL)', u.uuid, SOURCE);
+        }
       }
     }
+    afterUser = page[page.length - 1].r;
   }
 
   if (write) {
-    for (const n of sql.exec('SELECT uuid, nickname, last_used FROM import_stage_nicks').toArray()) {
-      const nick = plainNick(n.nickname);
-      if (!nick || nick.toLowerCase() === String(names.get(n.uuid) || '').toLowerCase()) continue;
-      if (!names.has(n.uuid)) continue;
-      sql.exec('INSERT OR IGNORE INTO import_nicknames (uuid, nickname, last_used, source) VALUES (?, ?, ?, ?)', n.uuid, nick,
-        n.last_used == null ? null : Math.floor(n.last_used / 1000), SOURCE);
+    let afterNick = 0;
+    for (;;) {
+      const page = sql.exec(`SELECT n.rowid AS r, n.uuid, n.nickname, n.last_used, ${NAME_SQL('n.uuid')} AS name
+        FROM import_stage_nicks n WHERE n.rowid > ? ORDER BY n.rowid LIMIT ${PAGE}`, afterNick).toArray();
+      if (!page.length) break;
+      for (const n of page) {
+        const nick = plainNick(n.nickname);
+        if (!nick || n.name == null || nick.toLowerCase() === n.name.toLowerCase()) continue;
+        sql.exec('INSERT OR IGNORE INTO import_nicknames (uuid, nickname, last_used, source) VALUES (?, ?, ?, ?)', n.uuid, nick,
+          n.last_used == null ? null : Math.floor(n.last_used / 1000), SOURCE);
+      }
+      afterNick = page[page.length - 1].r;
     }
     for (const h of hours) sql.exec(REBUILD_HOUR_SQL, h);
   }
@@ -485,16 +541,17 @@ function removeImport(sql) {
   for (const t of ['deaths', 'sessions', 'stints', 'snapshots', 'snapshot_backends', 'perf', 'import_mob_kills', 'import_nicknames']) {
     sql.exec(`DELETE FROM ${t} WHERE source = ?`, SOURCE);
   }
-  for (const p of sql.exec('SELECT uuid, added, first_seen FROM import_players WHERE source = ?', SOURCE).toArray()) {
-    if (p.added) {
-      // a player Plan brought in, unless mcstats has seen them since (src/stats/poll.js takes the mark off): then their first
-      // session with mcstats is when it first saw them
-      sql.exec('DELETE FROM players WHERE uuid = ? AND source = ?', p.uuid, SOURCE);
-      sql.exec('UPDATE players SET first_seen = COALESCE((SELECT MIN(start_ts) FROM sessions WHERE uuid = ?1), first_seen) WHERE uuid = ?1', p.uuid);
-    } else {
-      sql.exec('UPDATE players SET first_seen = MAX(first_seen, ?) WHERE uuid = ?', p.first_seen, p.uuid);
-    }
-  }
+  // (each as one statement over every player it touched, so a big import's players are never all held in memory)
+  // a player Plan brought in, unless mcstats has seen them since (src/stats/poll.js takes the mark off): then their first
+  // session with mcstats is when it first saw them
+  const added = `SELECT uuid FROM import_players WHERE source = '${SOURCE}' AND added = 1`;
+  sql.exec(`DELETE FROM players WHERE source = ? AND uuid IN (${added})`, SOURCE);
+  sql.exec(`UPDATE players SET first_seen = COALESCE((SELECT MIN(start_ts) FROM sessions s WHERE s.uuid = players.uuid), first_seen)
+            WHERE uuid IN (${added})`);
+  // a player mcstats knew, whose first join Plan moved back: back to what it was
+  sql.exec(`UPDATE players SET first_seen = MAX(first_seen, (SELECT i.first_seen FROM import_players i
+              WHERE i.uuid = players.uuid AND i.source = ?1 AND i.added = 0))
+            WHERE uuid IN (SELECT uuid FROM import_players WHERE source = ?1 AND added = 0)`, SOURCE);
   sql.exec('DELETE FROM import_players WHERE source = ?', SOURCE);
   for (const h of hours) {
     sql.exec(REBUILD_HOUR_SQL, h);
@@ -514,7 +571,19 @@ export function currentImport(sql) {
 
 // ---------- routes ----------
 
+// Anything that goes wrong comes back as a sentence the page can show, not a bare 500: the transactions roll back, so
+// nothing was changed. (Running out of CPU time can't be caught here; wrangler.jsonc's limits.cpu_ms is set so a big
+// file has room.)
 export async function handleImport(request, env, url, who) {
+  try {
+    return await importRoute(request, env, url, who);
+  } catch (err) {
+    console.error('import:', url.pathname, err?.stack || err);
+    return json({ error: 'failed', message: 'Something went wrong working through this file, and nothing was changed. Try again, and if it happens again tell us at the link at the bottom of the page.' }, 500);
+  }
+}
+
+async function importRoute(request, env, url, who) {
   const sql = env.STORAGE.sql;
   stageTables(sql);
   expireStage(sql);

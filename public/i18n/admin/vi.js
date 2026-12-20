@@ -1109,7 +1109,7 @@ window.MCS_ADMIN_I18N = { lang: 'vi', strings: {
   "Working out what would be imported…": "Đang tính những gì sẽ được nhập…",
   "That didn’t finish.": "Việc đó chưa hoàn tất.",
   "{why} Nothing was imported. Try again.": "{why} Chưa có gì được nhập. Hãy thử lại.",
-  "Importing… this can take a minute for a big file.": "Đang nhập… với tệp lớn có thể mất một phút.",
+  "Importing… this can take a few minutes for a big file.": "Đang nhập… với tệp lớn có thể mất vài phút.",
   "Plan’s history is imported.": "Đã nhập lịch sử từ Plan.",
   "The import didn’t finish.": "Việc nhập chưa hoàn tất.",
   "{why} Nothing was changed. Try again.": "{why} Không có gì thay đổi. Hãy thử lại.",

@@ -1109,7 +1109,7 @@ window.MCS_ADMIN_I18N = { lang: 'ja', strings: {
   "Working out what would be imported…": "インポートされる内容を計算中…",
   "That didn’t finish.": "完了しませんでした。",
   "{why} Nothing was imported. Try again.": "{why} 何もインポートされていません。もう一度お試しください。",
-  "Importing… this can take a minute for a big file.": "インポート中… 大きなファイルでは 1 分ほどかかることがあります。",
+  "Importing… this can take a few minutes for a big file.": "インポート中… 大きなファイルでは数分かかることがあります。",
   "Plan’s history is imported.": "Plan の履歴をインポートしました。",
   "The import didn’t finish.": "インポートが完了しませんでした。",
   "{why} Nothing was changed. Try again.": "{why} 何も変更されていません。もう一度お試しください。",

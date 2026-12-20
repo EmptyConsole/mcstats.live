@@ -139,6 +139,79 @@ describe('Import data', () => {
     expect((await post(a, 'remove')).status).toBe(409);
   });
 
+  it('adds up a network’s backends a minute at a time, across pages, and prefers the proxy’s own count', async () => {
+    const a = await makeServer('imp-net');
+    await runInDurableObject(tenant(a), (_o, s) => {
+      for (const id of ['lobby', 'survival']) s.storage.sql.exec('INSERT INTO backends (id, name, first_seen) VALUES (?, ?, 1)', id, id);
+    });
+    const start = (T - 30 * 86400) * 1000;
+    const MINUTES = 6000; // more minutes than run() reads in a page, with samples of a minute on both sides of a page's end
+    const stage = async (withProxy) => {
+      expect((await post(a, 'stage', { step: 'begin', info: { file: 'net.db', servers: [] } })).status).toBe(200);
+      const all = [];
+      for (let i = 0; i < MINUTES; i++) {
+        const t = start + i * 60_000;
+        // each backend sampled three times a minute (so a page of 5,000 ends inside a minute): its highest counts are
+        // i % 7 + 1 and i % 5 + 1
+        all.push(['lobby', 0, t + 1000, i % 7, null], ['lobby', 0, t + 31_000, i % 7 + 1, null], ['lobby', 0, t + 50_000, 0, null],
+          ['survival', 0, t + 2000, i % 5 + 1, null], ['survival', 0, t + 40_000, i % 5, null], ['survival', 0, t + 55_000, 0, null]);
+        if (withProxy) all.push(['', 1, t + 5000, 50, null], ['', 1, t + 45_000, 60, null], ['', 1, t + 50_000, 55, null]);
+      }
+      for (let i = 0; i < all.length; i += 5000) {
+        const res = await post(a, 'stage', { step: 'rows', kind: 'tps', rows: all.slice(i, i + 5000) });
+        expect((await res.json()).skipped).toBe(0);
+      }
+    };
+    const expected = Array.from({ length: MINUTES }, (_, i) => (i % 7 + 1) + (i % 5 + 1));
+    await stage(false);
+    const pre = await (await post(a, 'preview')).json();
+    expect(pre.preview).toMatchObject({ samples: MINUTES, skipped: { samples_dropped: 0 } });
+    expect((await post(a, 'commit')).status).toBe(200);
+    const got = await rows(a, "SELECT ts, online FROM snapshots WHERE source = 'plan' ORDER BY ts");
+    expect(got.map((r) => r.online)).toEqual(expected);
+    expect(got[0].ts).toBe(start / 1000);
+    expect(await rows(a, "SELECT COUNT(*) AS n FROM snapshot_backends WHERE source = 'plan'")).toEqual([{ n: 2 * MINUTES }]);
+    // with the proxy's samples, the network's count is the proxy's (its highest in the minute)
+    await stage(true);
+    expect((await post(a, 'commit')).status).toBe(200);
+    expect(await rows(a, "SELECT COUNT(*) AS n, MIN(online) AS lo, MAX(online) AS hi FROM snapshots WHERE source = 'plan'"))
+      .toEqual([{ n: MINUTES, lo: 60, hi: 60 }]);
+  });
+  it('imports a big file with the indexes off, and puts them back exactly as they were', async () => {
+    const a = await makeServer('imp-big');
+    await tracked(a);
+    expect((await post(a, 'stage', { step: 'begin', info: { file: 'big.db', servers: [] } })).status).toBe(200);
+    const N = 50_000; // BULK_SESSIONS in src/admin/imports/plan.js
+    const indexes = () => rows(a, `SELECT name, sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL
+      AND tbl_name IN ('sessions', 'stints', 'deaths', 'import_mob_kills') ORDER BY name`);
+    const before = await indexes();
+    expect(before.map((i) => i.name)).toEqual(expect.arrayContaining(['sessions_end', 'sessions_uuid', 'stints_end', 'deaths_ts', 'import_mob_kills_hour']));
+    // 500 players (one of them Alex, …0c1, whom mcstats knows), each with 100 sessions an hour apart, each with one death
+    // and two mob kills, all before mcstats came
+    await runInDurableObject(tenant(a), (_o, s) => {
+      const sql = s.storage.sql;
+      const uuid = (e) => `printf('00000000-0000-4000-8000-%012x', ${e})`;
+      sql.exec(`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 499)
+        INSERT INTO import_stage_users (uuid, name, registered) SELECT ${uuid('i')}, 'p' || i, ? FROM n`, (T - 200 * 86400) * 1000);
+      sql.exec(`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ? - 1)
+        INSERT INTO import_stage_sessions (uuid, backend, proxy, start_ms, end_ms, deaths, mob_kills, afk_ms, host)
+        SELECT ${uuid('i % 500')}, '', 0, ? + (i / 500) * 3600000, ? + (i / 500) * 3600000 + 1800000, 1, 2, 0, NULL FROM n`,
+      N, (T - 100 * 86400) * 1000, (T - 100 * 86400) * 1000);
+      sql.exec("INSERT OR REPLACE INTO import_stage_info (key, value) VALUES ('rows', ?)", String(N + 500));
+    });
+    const pre = await (await post(a, 'preview')).json();
+    expect(pre.preview).toMatchObject({ players: 500, players_known: 1, players_new: 499, sessions: N, deaths: N, mob_kills: 2 * N });
+    expect((await post(a, 'commit')).status).toBe(200);
+    expect(await indexes()).toEqual(before);
+    expect(await rows(a, "SELECT COUNT(*) AS n FROM sessions WHERE source = 'plan'")).toEqual([{ n: N }]);
+    expect(await rows(a, "SELECT COUNT(*) AS n FROM deaths WHERE source = 'plan' AND time_unknown = 1")).toEqual([{ n: N }]);
+    expect(await rows(a, "SELECT COUNT(*) AS n FROM stints WHERE source = 'plan'")).toEqual([{ n: N }]);
+    // and the dashboard's reads still find them through the indexes
+    const plan = await rows(a, "EXPLAIN QUERY PLAN SELECT * FROM sessions WHERE uuid = '00000000-0000-4000-8000-000000000001' ORDER BY start_ts");
+    expect(plan.map((r) => r.detail).join(' ')).toContain('sessions_uuid');
+    expect((await post(a, 'remove')).status).toBe(200);
+    expect(await rows(a, 'SELECT COUNT(*) AS n FROM sessions')).toEqual([{ n: 1 }]);
+  });
   it('cancels, and refuses rows it can’t use', async () => {
     const a = await makeServer('imp-b');
     expect((await post(a, 'preview')).status).toBe(409);

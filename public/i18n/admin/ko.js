@@ -1109,7 +1109,7 @@ window.MCS_ADMIN_I18N = { lang: 'ko', strings: {
   "Working out what would be imported…": "가져올 내용을 계산하는 중…",
   "That didn’t finish.": "완료되지 않았습니다.",
   "{why} Nothing was imported. Try again.": "{why} 아무것도 가져오지 않았습니다. 다시 시도하세요.",
-  "Importing… this can take a minute for a big file.": "가져오는 중… 큰 파일은 1분 정도 걸릴 수 있습니다.",
+  "Importing… this can take a few minutes for a big file.": "가져오는 중… 큰 파일은 몇 분 정도 걸릴 수 있습니다.",
   "Plan’s history is imported.": "Plan의 기록을 가져왔습니다.",
   "The import didn’t finish.": "가져오기가 완료되지 않았습니다.",
   "{why} Nothing was changed. Try again.": "{why} 아무것도 바뀌지 않았습니다. 다시 시도하세요.",

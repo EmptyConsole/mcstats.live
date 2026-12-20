@@ -1109,7 +1109,7 @@ window.MCS_ADMIN_I18N = { lang: 'tr', strings: {
   "Working out what would be imported…": "Neyin içe aktarılacağı hesaplanıyor…",
   "That didn’t finish.": "Bu tamamlanmadı.",
   "{why} Nothing was imported. Try again.": "{why} Hiçbir şey içe aktarılmadı. Yeniden deneyin.",
-  "Importing… this can take a minute for a big file.": "İçe aktarılıyor… büyük bir dosyada bu bir dakika sürebilir.",
+  "Importing… this can take a few minutes for a big file.": "İçe aktarılıyor… büyük bir dosyada bu birkaç dakika sürebilir.",
   "Plan’s history is imported.": "Plan'ın geçmişi içe aktarıldı.",
   "The import didn’t finish.": "İçe aktarma tamamlanmadı.",
   "{why} Nothing was changed. Try again.": "{why} Hiçbir şey değişmedi. Yeniden deneyin.",

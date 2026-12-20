@@ -28,6 +28,10 @@ Nothing yet.
 
 ### Website
 
+- **Admin → Import data** handles big Plan files. A file with a million or more rows stopped with "The server answered
+  500": working out the preview took longer than a request may run. It now takes seconds, and the import itself a few
+  minutes at most, for files of up to 10 million rows. Rows upload faster too, and if something does go wrong the
+  page says so in words and nothing is changed.
 - Liveview opens for someone the Minecraft server let in by email (`/liveview access viewer <email>`), even if no
   viewer key was ever made. Before, they were stopped at "No viewer key yet".
 - **Admin → Analytics** has a **Server / Page** switch at its top right. **Server** is new: how the Minecraft server's

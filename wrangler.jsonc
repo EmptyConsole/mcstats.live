@@ -110,5 +110,10 @@
     "GOOGLE_CLIENT_ID": "542238994880-bv4eg7ut8cft7a1lhuh9b6c5i38vm6qa.apps.googleusercontent.com"
   },
 
+  // CPU time a request may use: the most Workers Paid allows (the default is 30 s). It's for Durable Objects too, and is
+  // there for Admin → Import data, whose preview and import of a big Plan file run in one request in the server's
+  // Tenant (src/admin/imports/plan.js). Only CPU actually used is billed, so other requests cost what they did.
+  "limits": { "cpu_ms": 300000 },
+
   "observability": { "enabled": true }
 }

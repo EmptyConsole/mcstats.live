@@ -656,9 +656,18 @@ mcstats came. Each source is a card; Plan (Player Analytics) is the first.
   A single server picks one of Plan's servers. Sessions Plan recorded on the proxy are used only when no backend has
   any, since they would count the backends' time twice.
 - **Staged preview.** The rows taken out of the file (never IPs, geolocation or ping) go to
-  `POST /api/admin/import/plan/stage` in chunks of 2,000, with a progress bar. The Tenant checks each one and keeps
-  them in `import_stage_*` tables nothing else reads (cleared by Cancel, by the import, and after 24 hours by the
-  hourly alarm). `preview` runs the same code as `commit` without writing, so the numbers shown are the numbers added.
+  `POST /api/admin/import/plan/stage` in chunks of 5,000, three requests at a time, with a progress bar. The Tenant
+  checks each one and keeps them in `import_stage_*` tables nothing else reads (cleared by Cancel, by the import, and
+  after 24 hours by the hourly alarm). `preview` runs the same code as `commit` without writing, so the numbers shown
+  are the numbers added.
+- **Big files.** One upload may stage up to 10 million rows (`MAX_STAGED`). The preview and the import each run in
+  one request in the Tenant, so `run()` reads every table once, a page at a time in index order, and holds nothing in
+  memory that grows with the file (names come from the database with each page; who has something kept is a byte per
+  Plan player). From 50,000 sessions on, the import takes the indexes of `sessions`, `stints`, `deaths` and
+  `import_mob_kills` off while it writes them and makes them again afterwards in the same transaction (the sessions
+  are read a player at a time, so the indexes on time would otherwise be written at random). wrangler.jsonc's
+  `limits.cpu_ms` gives a request 5 minutes of CPU, the most Workers Paid allows. In a local test 10 million rows took
+  about 20 s to preview and 2 minutes to import. A failure comes back as a sentence the page shows; nothing is changed.
 - **mcstats wins.** mcstats was tracking wherever it has its own minute checks (`snapshots` with `source IS NULL`):
   checks 180 seconds apart or less join into one stretch, and a stretch runs to its last check plus a minute. Plan's
   sessions are cut at those edges to the second (a Plan session from 2:10 to 4:00 with mcstats from 3:00 imports as

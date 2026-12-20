@@ -1109,7 +1109,7 @@ window.MCS_ADMIN_I18N = { lang: 'uk', strings: {
   "Working out what would be imported…": "Рахуємо, що буде імпортовано…",
   "That didn’t finish.": "Це не завершилося.",
   "{why} Nothing was imported. Try again.": "{why} Нічого не імпортовано. Спробуйте знову.",
-  "Importing… this can take a minute for a big file.": "Імпорт… з великим файлом це може зайняти хвилину.",
+  "Importing… this can take a few minutes for a big file.": "Імпорт… з великим файлом це може зайняти кілька хвилин.",
   "Plan’s history is imported.": "Історію Plan імпортовано.",
   "The import didn’t finish.": "Імпорт не завершився.",
   "{why} Nothing was changed. Try again.": "{why} Нічого не змінилося. Спробуйте знову.",

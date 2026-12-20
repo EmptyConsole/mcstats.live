@@ -1109,7 +1109,7 @@ window.MCS_ADMIN_I18N = { lang: 'hi', strings: {
   "Working out what would be imported…": "हिसाब लगाया जा रहा है कि क्या आयात होगा…",
   "That didn’t finish.": "यह पूरा नहीं हुआ।",
   "{why} Nothing was imported. Try again.": "{why} कुछ आयात नहीं हुआ। फिर कोशिश करें।",
-  "Importing… this can take a minute for a big file.": "आयात हो रहा है… बड़ी फ़ाइल में एक मिनट लग सकता है।",
+  "Importing… this can take a few minutes for a big file.": "आयात हो रहा है… बड़ी फ़ाइल में कुछ मिनट लग सकते हैं।",
   "Plan’s history is imported.": "Plan का इतिहास आयात हो गया।",
   "The import didn’t finish.": "आयात पूरा नहीं हुआ।",
   "{why} Nothing was changed. Try again.": "{why} कुछ नहीं बदला। फिर कोशिश करें।",

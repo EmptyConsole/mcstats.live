@@ -1109,7 +1109,7 @@ window.MCS_ADMIN_I18N = { lang: 'ar', strings: {
   "Working out what would be imported…": "جارٍ حساب ما سيُستورد…",
   "That didn’t finish.": "لم يكتمل ذلك.",
   "{why} Nothing was imported. Try again.": "{why} لم يُستورد شيء. حاول مرة أخرى.",
-  "Importing… this can take a minute for a big file.": "جارٍ الاستيراد… قد يستغرق دقيقة لملف كبير.",
+  "Importing… this can take a few minutes for a big file.": "جارٍ الاستيراد… قد يستغرق بضع دقائق لملف كبير.",
   "Plan’s history is imported.": "استُورد سجل Plan.",
   "The import didn’t finish.": "لم يكتمل الاستيراد.",
   "{why} Nothing was changed. Try again.": "{why} لم يتغير شيء. حاول مرة أخرى.",

@@ -1111,7 +1111,7 @@ window.MCS_ADMIN_I18N = { lang: 'zh-CN', strings: {
   "Working out what would be imported…": "正在计算将要导入的内容…",
   "That didn’t finish.": "未能完成。",
   "{why} Nothing was imported. Try again.": "{why} 没有导入任何内容。请重试。",
-  "Importing… this can take a minute for a big file.": "正在导入… 文件较大时可能需要一分钟。",
+  "Importing… this can take a few minutes for a big file.": "正在导入… 文件较大时可能需要几分钟。",
   "Plan’s history is imported.": "Plan 的历史已导入。",
   "The import didn’t finish.": "导入未能完成。",
   "{why} Nothing was changed. Try again.": "{why} 没有任何更改。请重试。",

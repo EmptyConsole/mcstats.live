@@ -1109,7 +1109,7 @@ window.MCS_ADMIN_I18N = { lang: 'id', strings: {
   "Working out what would be imported…": "Menghitung apa yang akan diimpor…",
   "That didn’t finish.": "Itu tidak selesai.",
   "{why} Nothing was imported. Try again.": "{why} Tidak ada yang diimpor. Coba lagi.",
-  "Importing… this can take a minute for a big file.": "Mengimpor… untuk berkas besar ini bisa memakan satu menit.",
+  "Importing… this can take a few minutes for a big file.": "Mengimpor… untuk berkas besar ini bisa memakan beberapa menit.",
   "Plan’s history is imported.": "Riwayat Plan sudah diimpor.",
   "The import didn’t finish.": "Impor tidak selesai.",
   "{why} Nothing was changed. Try again.": "{why} Tidak ada yang berubah. Coba lagi.",

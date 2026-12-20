@@ -1109,7 +1109,7 @@ window.MCS_ADMIN_I18N = { lang: 'it', strings: {
   "Working out what would be imported…": "Calcolo di cosa verrebbe importato…",
   "That didn’t finish.": "Non è andato a termine.",
   "{why} Nothing was imported. Try again.": "{why} Non è stato importato nulla. Riprova.",
-  "Importing… this can take a minute for a big file.": "Importazione… con un file grande può volerci un minuto.",
+  "Importing… this can take a few minutes for a big file.": "Importazione… con un file grande possono volerci alcuni minuti.",
   "Plan’s history is imported.": "La cronologia di Plan è importata.",
   "The import didn’t finish.": "L’importazione non è andata a termine.",
   "{why} Nothing was changed. Try again.": "{why} Non è cambiato nulla. Riprova.",
