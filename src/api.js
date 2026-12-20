@@ -16,7 +16,7 @@ import { answerConnect } from './connect.js';
 import { notePlayer, playerOfEmail } from './picture.js';
 import { ADMIN_SENDER, readWhispers } from './whisper.js';
 import { canonName, canonUuid, marks, playerGroup } from './aliases.js';
-import { hiddenAfk, hiddenSessions, hourlyWithoutHidden, notHidden, withoutHidden } from './hidden.js';
+import { hiddenAfk, hiddenSessions, hourlyWithoutHidden, minPlaytime, notHidden, shortPlayers, withoutHidden } from './hidden.js';
 import { afkAt, afkFor, afkOn, afkRows, afkState, afkTotals } from './afk.js';
 import { json, UUID_RE } from './util.js';
 import { adminAction, adminState, isAdmin, me } from './admin.js';
@@ -215,13 +215,16 @@ export async function handleApi(request, env, url, ctx) {
     // a few minutes (src/cache.js); the current hour's peak is always read fresh. From the start of
     // tracking, "seen" is everyone first seen before it ended; later seasons count who has a session in them.
     const hourNow = Math.floor(Date.now() / 3600_000) * 3600;
-    const slow = await cached(db, `status2:${season.n ?? 'all'}:${hourNow}`, 300, async () => {
-      const totals = lo === 0
-        ? await db.prepare(`SELECT COUNT(DISTINCT lower(${canonName('p.name')})) AS players FROM players p WHERE first_seen < ? AND ${notHidden('p.name')}`).bind(hi).first()
+    // (players with little playtime, when that's switched on, aren't counted: src/hidden.js)
+    const slow = await cached(db, `status2:${season.n ?? 'all'}:${hourNow}:${minPlaytime(env)}`, 300, async () => {
+      const short = await shortPlayers(env, POLL_SECONDS);
+      const seen = lo === 0
+        ? await db.prepare(`SELECT DISTINCT lower(${canonName('p.name')}) AS n FROM players p WHERE first_seen < ? AND ${notHidden('p.name')}`).bind(hi).raw()
         : await db.prepare(
-          `SELECT COUNT(DISTINCT lower(${canonName('p.name')})) AS players FROM sessions s JOIN players p ON p.uuid = s.uuid
+          `SELECT DISTINCT lower(${canonName('p.name')}) AS n FROM sessions s JOIN players p ON p.uuid = s.uuid
            WHERE s.end_ts >= ? AND s.start_ts < ? AND ${notHidden('p.name')}`
-        ).bind(lo, hi).first();
+        ).bind(lo, hi).raw();
+      const totals = { players: short.size ? seen.filter(([n]) => !short.has(n)).length : seen.length };
       const done = await hourlyWithoutHidden(db, await db.prepare(
         'SELECT hour_ts, samples, up_samples, online_sum, peak FROM hourly WHERE hour_ts > ? AND hour_ts < ? ORDER BY hour_ts'
       ).bind(lo - 3600, Math.min(hi, hourNow)).raw());
@@ -283,7 +286,7 @@ export async function handleApi(request, env, url, ctx) {
     // how much of each one's time was AFK (src/afk.js), for the leaderboard's active time and its split bars
     const away = afkOn(env) ? await afkTotals(db, from, to, POLL_SECONDS) : new Map();
     for (const p of results) p.afk = Math.min(p.secs, away.get(String(p.name).toLowerCase()) || 0);
-    return json({ from, to, players: results });
+    return json({ from, to, players: await withoutShort(env, results) });
   }
 
   if (path === '/api/snapshots' && backendParam(url) != null) {
@@ -463,5 +466,12 @@ async function stintBoard(env, url, season, only) {
      GROUP BY lower(${canonName('p.name')}) HAVING secs > 0 ORDER BY secs DESC`
   ).bind(from, to, POLL_SECONDS).all();
   for (const p of results) p.afk = 0;
-  return json({ from, to, players: results, ...(only != null && { backend: only }) });
+  return json({ from, to, players: await withoutShort(env, results), ...(only != null && { backend: only }) });
+}
+
+// A leaderboard's rows without the players who have too little playtime to be listed, when the server's
+// admins have switched that on (src/hidden.js). It goes by their time on the server in all, not in this range.
+async function withoutShort(env, players) {
+  const short = await shortPlayers(env, POLL_SECONDS);
+  return short.size ? players.filter((p) => !short.has(String(p.name).toLowerCase())) : players;
 }

@@ -31,6 +31,10 @@
 //                            and { afk: bool }                                  admins: whether AFK time is recorded
 //                                                                               and shown (src/afk.js; on unless
 //                                                                               switched off)
+//                            and { min_playtime: minutes | 0 }                  admins: leave players with less time on
+//                                                                               the server than that out of the lists of
+//                                                                               players (src/hidden.js; 0 is off, as it
+//                                                                               starts)
 //                            and { extensions: [ids] }                              owners (src/extensions.js: an extension
 //                                                                               marked superOnly only the site's
 //                                                                               operators switch)
@@ -43,6 +47,9 @@
 // Path=/<old>), so everyone joins again at the new one. Whoever changed it gets cookies for the new address
 // with the answer. A new password ends every viewer session made with the old one; the same goes for them.
 import { afkState } from './afk.js';
+import { minPlaytime } from './hidden.js';
+
+const MAX_MIN_PLAYTIME = 600; // ten hours: past that it would hide nearly everyone
 import { cleanTz, json } from './util.js';
 import { canManage, loadPerms } from './roles.js';
 import { forgetSlug, publicNameTaken, serverById, setPublicFlag, slugProblem } from './directory.js';
@@ -105,6 +112,8 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     // without input; null from a mod that doesn't report it)
     afk: t.settings.AFK !== '0',
     afk_after: afkAfter,
+    // players with less time on the server than this many minutes are left out of its lists of players; 0 when that's off (src/hidden.js)
+    min_playtime: minPlaytime(t.settings) / 60,
     // which /mcstats commands are switched off, and whether the Activity page's commands box starts closed
     commands: commandsOf(t.settings),
     // whether the mod may update itself (off unless its owners switched it on)
@@ -189,6 +198,11 @@ export async function handleServerAdmin(t, request, url, who) {
   if (has('tz_viewer')) patch.TZ_VIEWER = b.tz_viewer === false || b.tz_viewer === '0' ? '0' : '';
   if (has('tz_pick')) patch.TZ_PICK = b.tz_pick === false || b.tz_pick === '0' ? '0' : '';
   if (has('data_note')) patch.DATA_NOTE = b.data_note === false || b.data_note === '0' ? '0' : '';
+  if (has('min_playtime')) {
+    const m = b.min_playtime === false ? 0 : Number(b.min_playtime);
+    if (!Number.isInteger(m) || m < 0 || m > MAX_MIN_PLAYTIME) return bad(`The least playtime to be listed is a whole number of minutes, up to ${MAX_MIN_PLAYTIME}.`, 'min_playtime');
+    patch.MIN_PLAYTIME = m ? String(m) : '';
+  }
   if (has('afk')) patch.AFK = b.afk === false || b.afk === '0' ? '0' : '';
   if (has('banner')) patch.BANNER = b.banner === true || b.banner === '1' ? '1' : '0';
   if (has('banner_bg')) {

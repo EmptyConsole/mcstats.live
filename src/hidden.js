@@ -2,6 +2,9 @@
 // had never been on. poll.js stops recording them; this takes what was already recorded for them
 // back out of the numbers when they're read. The chat log is not affected.
 
+import { canonName } from './aliases.js';
+import { cached } from './cache.js';
+
 // SQL condition: the player named by `col` isn't hidden. (hp.name comes first so its NOCASE applies.)
 export const notHidden = (col) => `NOT EXISTS (SELECT 1 FROM hidden_players hp WHERE hp.name = ${col})`;
 
@@ -83,4 +86,29 @@ export async function hourlyWithoutHidden(db, rows) {
     return minutes ? [r[0], r[1], r[2], Math.max(0, Math.round(r[3] - minutes)), peak,
       Math.max(0, Math.round((r[5] ?? 0) - idle)), r[6] == null ? null : Math.min(peak, r[6])] : r;
   });
+}
+
+// Players with little time on the server (Admin → Server: "Hide players with little playtime", the MIN_PLAYTIME
+// setting, in minutes; off unless set). Unlike hidden players, nothing about them is taken out of the numbers:
+// they're only left out of the lists of players (the leaderboard, the player search, "Players seen"), so someone
+// who joined once for a minute doesn't crowd the page. Their own page still opens, and they're still shown while
+// they're online. It goes by each person's time across every season, under their main account.
+export const MIN_PLAYTIME_DEFAULT = 5;
+
+// The threshold in seconds, or 0 when it's off.
+export function minPlaytime(env) {
+  const m = Number(env.MIN_PLAYTIME);
+  return Number.isFinite(m) && m > 0 ? Math.round(m * 60) : 0;
+}
+
+// The lowercased (main account) names of everyone below the threshold, kept for a few minutes (src/cache.js; a
+// change to merged accounts or hidden players clears it). An empty Set when the setting is off.
+export async function shortPlayers(env, pollSeconds) {
+  const secs = minPlaytime(env);
+  if (!secs) return new Set();
+  const names = await cached(env.DB, `short:${secs}`, 300, async () => (await env.DB.prepare(
+    `SELECT lower(${canonName('p.name')}) AS n, COALESCE(SUM(s.end_ts - s.start_ts + ?1), 0) AS secs
+     FROM players p LEFT JOIN sessions s ON s.uuid = p.uuid GROUP BY n HAVING secs < ?2`
+  ).bind(pollSeconds, secs).all()).results.map((r) => r.n));
+  return new Set(names);
 }

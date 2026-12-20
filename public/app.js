@@ -8690,9 +8690,18 @@ function tzNow(tz) {
 }
 const browserTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; } };
 
+// Admin → Server → Little playtime: the minutes it's set to, or 0 while it's off (what /api/admin/server takes).
+// What can't be read as minutes goes as it is, for the server to refuse with a message.
+const minPlaytimeDraft = (f) => {
+  if (!f.min_on) return 0;
+  const n = Number(f.min_mins.trim());
+  return f.min_mins.trim() && Number.isFinite(n) ? n : f.min_mins;
+};
+
 // icon: undefined while it isn't changed, '' to remove it, or the new one as a data: URL (makeIcon)
 const srvDraftFrom = (d) => ({ name: d.name, slug: d.slug, public: d.public, indexable: !!d.indexable, password: '', confirm: '', accent: d.accent, tab_style: d.tab_style, extensions: [...d.extensions],
   tz: d.tz || 'UTC', tz_viewer: !!d.tz_viewer, tz_pick: d.tz_pick !== false, data_note: d.data_note !== false, lang: d.lang || '', afk: d.afk !== false,
+  min_on: d.min_playtime > 0, min_mins: String(d.min_playtime || 5),
   extension_opts: Object.fromEntries((d.extension_options || []).map((o) => [`${o.extension}.${o.key}`, o.value])),
   about: d.about || '', banner: d.banner || '', banner_bg: d.banner_bg || '', icon: undefined, layout: fullLayout(d.layout) });
 // The extensions' settings (src/extensions.js) that are set differently from what's saved, on extensions the server keeps.
@@ -8744,6 +8753,9 @@ function srvChanges() {
   if (f.tz_pick !== (d.tz_pick !== false)) out.push(f.tz_pick ? LA('Viewers can pick their own time zone') : LA('Viewers can’t pick their own time zone'));
   if (f.lang !== (d.lang || '')) out.push(LA('Language: {old} → {new}', { old: langName(d, d.lang), new: langName(d, f.lang) }));
   if (f.afk !== (d.afk !== false)) out.push(f.afk ? LA('AFK time: recorded, and shown apart from time played') : LA('AFK time: not recorded or shown'));
+  if (minPlaytimeDraft(f) !== (d.min_playtime || 0)) out.push(minPlaytimeDraft(f)
+    ? LA('Players with under {time} played: left out of the leaderboard and the player search', { time: LAn(minPlaytimeDraft(f), '{n} minute', '{n} minutes') })
+    : LA('Players with little playtime: listed like everyone else'));
   if (f.data_note !== (d.data_note !== false)) out.push(f.data_note ? LA('Leaderboard: says where the data starts when a range reaches back before it') : LA('Leaderboard: names the season, as for a new server'));
   if (f.about.trim() !== (d.about || '')) out.push(f.about.trim() ? (d.about ? LA('A new description') : LA('A description')) : LA('No description'));
   if (f.icon !== undefined) out.push(f.icon ? (d.icon ? LA('A new icon') : LA('An icon')) : LA('Remove the icon'));
@@ -8801,6 +8813,7 @@ async function srvSave() {
   if (f.lang !== (d.lang || '')) body.lang = f.lang;
   if (f.data_note !== (d.data_note !== false)) body.data_note = f.data_note;
   if (f.afk !== (d.afk !== false)) body.afk = f.afk;
+  if (minPlaytimeDraft(f) !== (d.min_playtime || 0)) body.min_playtime = minPlaytimeDraft(f);
   if (f.accent !== d.accent) body.accent = f.accent;
   if (f.tab_style !== d.tab_style) body.tab_style = f.tab_style;
   if (d.known_extensions && f.extensions.join() !== d.extensions.join()) body.extensions = f.extensions;
@@ -9271,6 +9284,20 @@ function renderServerAdmin(focusKey) {
       afkAfter ? LA('This server’s mod calls a player AFK after {time} without input (afk_after_minutes in its config).', { time: LAn(Math.round(afkAfter / 60), '{n} minute', '{n} minutes') })
         : LA('It needs the server mod 2.17.0 or newer, with afk_detection left on in its config.')].join(' '), 'afk');
 
+  /* ---- players with little playtime, left out of the lists of players (src/hidden.js) ---- */
+  const minBox = el('input', { type: 'checkbox', 'data-fk': 'srv:min_on' });
+  minBox.checked = f.min_on;
+  minBox.addEventListener('change', () => { f.min_on = minBox.checked; redraw('srv:min_on'); });
+  const minMins = el('input', { type: 'number', class: 'adm-input srv-input srv-minutes', min: '1', max: '600', step: '1', inputmode: 'numeric',
+    'aria-label': LA('Minutes'), 'data-fk': 'srv:min_mins', disabled: f.min_on ? null : '' });
+  minMins.value = f.min_mins;
+  minMins.addEventListener('input', () => { f.min_mins = minMins.value; renderAdminBar(); });
+  const minField = field(LA('Little playtime'),
+    el('div', { class: 'srv-row srv-min-row' },
+      el('label', { class: 'srv-check' }, minBox, el('span', { text: LA('Hide players who have played less than') })),
+      minMins, el('span', { text: LA('minutes') })),
+    LA('Someone who joined once for a minute is left out of the leaderboard, the player search and the count of players seen. They’re only hidden: their time still counts in the charts, they show while they’re online, and they come back once they’ve played long enough or this is turned off.'), 'min_playtime');
+
   /* ---- name and address ---- */
   const slugBox = text('slug', { type: 'text', maxlength: '32', spellcheck: 'false', autocapitalize: 'none', autocomplete: 'off', 'aria-label': LA('Address'),
     disabled: owner && !d.slug_locked ? null : '' });
@@ -9307,7 +9334,7 @@ function renderServerAdmin(focusKey) {
     field(LA('Name'), text('name', { type: 'text', maxlength: '60', autocomplete: 'off', 'aria-label': LA('Name') }), LA('Shown at the top of its pages and in emails.'), 'name'),
     iconField,
     field(LA('Description'), el('div', { class: 'srv-about-wrap' }, aboutBox, aboutCount), LA('Shown under the name at the top of the Activity page (whether that header shows is on Layout & UI). Plain text; a line break starts a new line.'), 'about'),
-    tzField, tzViewerField, tzPickField, langField, afkField,
+    tzField, tzViewerField, tzPickField, langField, afkField, minField,
     field(LA('Address'), el('div', { class: 'wiz-url srv-url' }, el('span', { class: 'wiz-url-host', text: `${location.host}/` }), slugBox),
       d.slug_locked || ownerOnly || LA('3 to 32 lowercase letters, digits and dashes. Changing it moves the server: old links stop working, and everyone joins again at the new address.'), 'slug'));
 
@@ -12166,6 +12193,7 @@ const AFIND_ITEMS = [
   ['server', LA('Server'), LA('Viewers’ time'), 'local time own time zone viewer timezone'],
   ['server', LA('Server'), LA('Choosing a zone'), 'time zone menu footer pick timezone viewers'],
   ['server', LA('Server'), LA('AFK time'), 'afk away idle inactive active playtime detection'],
+  ['server', LA('Server'), LA('Little playtime'), 'hide players minimum playtime short new joined once threshold leaderboard'],
   ['server', LA('Server'), LA('Address'), 'url slug link web address domain path'],
   ['server', LA('Server'), LA('Language'), 'translate translation english spanish french german chinese japanese locale'],
   ['server', LA('Who can see it'), null, 'visibility privacy access'],

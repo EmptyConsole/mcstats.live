@@ -2281,6 +2281,8 @@ a.pcb-who:hover { text-decoration: underline; }
 /* the join link: the whole address in view where there's room, in the code face like the mod's key */
 .srv-link-row { align-items: center; }
 .srv-row .srv-input.srv-link { flex: 1 1 320px; max-width: 460px; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.srv-min-row { align-items: center; }
+.srv-row .srv-input.srv-minutes { flex: 0 0 72px; width: 72px; }
 .wiz-panel .site-label.wiz-or { margin-top: 22px; }
 .srv-vis { max-width: 560px; }
 .wiz-vis-opt:has(.wiz-vis-radio:disabled) { cursor: not-allowed; opacity: 0.6; }

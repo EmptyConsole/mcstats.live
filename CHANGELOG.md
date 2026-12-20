@@ -39,6 +39,10 @@ Nothing yet.
 - **Admin → Performance**: ticks per second, milliseconds per tick, memory, entities and chunks over the last day,
   week or month, and a list of lag spikes with what was going on at the time (needs mod 2.19.0).
 - A bar chart's last label ("Today") no longer runs off the right edge.
+- Admin → Server can hide players with little playtime: switched on, anyone who has played less than 5 minutes (or
+  however many you pick) is left out of the leaderboard, the player search and the count of players seen. They're
+  only hidden: their time still counts in the charts, they show while they're online, and switching it off brings
+  them back.
 
 ### Mod 2.19.0
 

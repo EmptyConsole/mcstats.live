@@ -32,6 +32,8 @@ It's free, with nothing to host yourself.
 - **Active or AFK**: the mod notices when a player has stepped away from their keyboard, so you can see who's AFK
   right now and count only the time people were really playing. AFK farms don't top the leaderboard unless you want
   them to.
+- **Keep passers-by off the lists**: admins can hide players who have played less than a few minutes from the
+  leaderboard, so someone who joined once for a minute doesn't crowd it. They're only hidden, never deleted.
 - **Charts you can explore**: step back day by day, pick dates, pinch or scroll to zoom, and hover for who was on.
 - **How the server is growing**: this week against last week, new and returning players each day, how many
   newcomers come back, how long each month's newcomers keep playing, a calendar of the past year, and the regulars
