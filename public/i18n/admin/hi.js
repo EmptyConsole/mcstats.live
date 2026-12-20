@@ -1232,4 +1232,15 @@ window.MCS_ADMIN_I18N = { lang: 'hi', strings: {
   "{n} on average": "औसतन {n}",
   "{n} weeks after": { one: "अगले हफ़्ते", other: "{n} हफ़्ते बाद" },
   "{n} months after": { one: "अगले महीने", other: "{n} महीने बाद" },
+  // Admin → Teams → Call them, and Busiest times’ switch in Layout & UI
+  "A button for each": "हर एक के लिए एक बटन",
+  "Only All and Mix": "केवल सभी और मिक्स",
+  "All, a menu, Mix": "सभी, एक मेनू, मिक्स",
+  "{name}: {what}": "{name}: {what}",
+  "groups": "समूह",
+  "teams": "टीमें",
+  "Call them": "इन्हें कहें",
+  "As they come ({word})": "जैसे आते हैं ({word})",
+  "what the server’s pages call its teams": "सर्वर के पेज उसकी टीमों को क्या कहते हैं",
+  "As they come: groups when they’re LuckPerms groups, teams otherwise. Visitors see the new word when they next load a page.": "जैसे आते हैं: LuckPerms समूह हों तो समूह, नहीं तो टीमें। आगंतुक अगली बार पेज लोड करने पर नया शब्द देखेंगे।",
 } };

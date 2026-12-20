@@ -575,4 +575,18 @@ window.MCS_I18N = { lang: 'ru', strings: {
   "Unknown time (during a session, {span})": "Время неизвестно (во время сессии, {span})",
   "Unknown time": "Время неизвестно",
   "During a session, {span}": "Во время сессии, {span}",
+  // groups instead of teams (Admin → Teams → Call them), and the online list with no live data
+  "By group": "По группам",
+  "Each group's share of who's on, out of 100%": "Доля каждой группы среди тех, кто онлайн, из 100%",
+  "Which group": "Какая группа",
+  "Groups": "Группы",
+  "each group's kills and deaths": "убийства и смерти каждой группы",
+  "no live data since {time}": "нет живых данных с {time}",
+  "The groups, blended by their share": "Группы, смешанные по их доле",
+  "Group": "Группа",
+  "Team": "Команда",
+  "No live data since {time}": "Нет живых данных с {time}",
+  "{team} players killed by their own group": "Игроки {team}, убитые своей же группой",
+  "Killed by their own group": "Убиты своей же группой",
+  "killed by their own group": "убиты своей же группой",
 } };

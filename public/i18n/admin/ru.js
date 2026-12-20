@@ -1232,4 +1232,15 @@ window.MCS_ADMIN_I18N = { lang: 'ru', strings: {
   "{n} on average": "в среднем {n}",
   "{n} weeks after": { one: "через {n} неделю", few: "через {n} недели", many: "через {n} недель", other: "через {n} недели" },
   "{n} months after": { one: "через {n} месяц", few: "через {n} месяца", many: "через {n} месяцев", other: "через {n} месяца" },
+  // Admin → Teams → Call them, and Busiest times’ switch in Layout & UI
+  "A button for each": "Кнопка для каждой",
+  "Only All and Mix": "Только Все и Микс",
+  "All, a menu, Mix": "Все, меню, Микс",
+  "{name}: {what}": "{name}: {what}",
+  "groups": "группы",
+  "teams": "команды",
+  "Call them": "Называть их",
+  "As they come ({word})": "Как есть ({word})",
+  "what the server’s pages call its teams": "как страницы сервера называют его команды",
+  "As they come: groups when they’re LuckPerms groups, teams otherwise. Visitors see the new word when they next load a page.": "Как есть: группы, если это группы LuckPerms, иначе команды. Посетители увидят новое слово при следующей загрузке страницы.",
 } };

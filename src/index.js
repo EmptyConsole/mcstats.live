@@ -49,7 +49,7 @@ import { uploadOrigin } from './site/site.js';
 import { handleSiteAnalytics, isSitePage, recordVisit, serveDownload, sitePage } from './site/siteanalytics.js';
 import { hourlyCensus } from './site/census.js';
 import { purgeClosed } from './accounts/closing.js';
-import { teamUseOf } from './stats/teamsync.js';
+import { teamUseOf, teamWordOf } from './stats/teamsync.js';
 
 export { ServerLink } from './live/link.js';
 export { Presence } from './live/presence.js';
@@ -327,6 +327,8 @@ async function server(request, env, url, ctx, slug, rest) {
     // classes, and what they're used for: { names, activity, combat } (src/stats/teamsync.js)
     team_source: g.settings.TEAM_SOURCE || '',
     team_use: teamUseOf(g.settings),
+    // what its pages call the teams: 'teams' or 'groups' (src/stats/teamsync.js teamWordOf)
+    team_word: teamWordOf(g.settings),
     // the /mcstats commands switched off, and whether the commands box on the Activity page starts closed (src/mod/commands.js)
     commands: commandsOf(g.settings),
     // a network's backends, { id, name, color }, [] for a single server; and the seasons that apply to one backend

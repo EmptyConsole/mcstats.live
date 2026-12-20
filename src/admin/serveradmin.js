@@ -21,6 +21,8 @@
 //                                                                               has (src/pages/extensions.js)
 //                            and { team_source: '' | 'groups' | 'guilds' }      admins: where its teams come from
 //                                                                               (src/stats/teamsync.js)
+//                            and { team_word: '' | 'teams' | 'groups' }        admins: what the pages call them ('' as
+//                                                                               their source suggests)
 //                            and { tz_viewer: bool, tz_pick: bool }             admins: times in each viewer's own
 //                                                                               zone, and whether viewers may pick one
 //                            and { lang: '' | 'auto' | code }                    admins: the language its pages are in
@@ -64,7 +66,7 @@ import { MOD } from '../mod/modinfo.gen.js';
 import { BANNER_BGS, iconFromDataUrl, layoutOf } from '../pages/layout.js';
 import { cleanCommandsOff, commandsOf } from '../mod/commands.js';
 import { tellCommands, tellSelfUpdate } from '../live/link.js';
-import { cleanTeamUse, syncTeams, TEAM_SOURCES, teamSourcesSeen, teamUseOf } from '../stats/teamsync.js';
+import { cleanTeamUse, syncTeams, TEAM_SOURCES, TEAM_WORDS, teamSourcesSeen, teamUseOf } from '../stats/teamsync.js';
 
 // Why the address can't be changed, or null. The old shared mod token finds the first server by its address
 // (LEGACY_SLUG), so that server stays put until it has a key of its own and the shared token is gone.
@@ -80,6 +82,8 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     team_sources: seen,
     // what the teams are used for: { names, activity, combat }
     team_use: teamUseOf(t.settings),
+    // what the pages call them: '' as their source suggests, 'teams' or 'groups'
+    team_word: t.settings.TEAM_WORD || '',
     name: row.name,
     slug: row.slug,
     public: t.settings.PUBLIC === '1',
@@ -189,6 +193,10 @@ export async function handleServerAdmin(t, request, url, who) {
   if (has('team_source')) {
     if (!TEAM_SOURCES.includes(b.team_source)) return bad('Teams come from the roster, LuckPerms groups, MMOCore guilds or MMOCore classes.', 'team_source');
     if (b.team_source !== (t.settings.TEAM_SOURCE || '')) patch.TEAM_SOURCE = b.team_source;
+  }
+  if (has('team_word')) {
+    if (!TEAM_WORDS.includes(b.team_word)) return bad('Call them teams or groups.', 'team_word');
+    if (b.team_word !== (t.settings.TEAM_WORD || '')) patch.TEAM_WORD = b.team_word;
   }
   if (has('team_use')) {
     const use = cleanTeamUse(b.team_use);

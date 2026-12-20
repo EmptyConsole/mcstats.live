@@ -1232,4 +1232,15 @@ window.MCS_ADMIN_I18N = { lang: 'it', strings: {
   "{n} on average": "{n} in media",
   "{n} weeks after": { one: "la settimana dopo", many: "{n} settimane dopo", other: "{n} settimane dopo" },
   "{n} months after": { one: "il mese dopo", many: "{n} mesi dopo", other: "{n} mesi dopo" },
+  // Admin → Teams → Call them, and Busiest times’ switch in Layout & UI
+  "A button for each": "Un pulsante per ciascuno",
+  "Only All and Mix": "Solo Tutti e Mix",
+  "All, a menu, Mix": "Tutti, un menu, Mix",
+  "{name}: {what}": "{name}: {what}",
+  "groups": "gruppi",
+  "teams": "squadre",
+  "Call them": "Chiamali",
+  "As they come ({word})": "Come arrivano ({word})",
+  "what the server’s pages call its teams": "come le pagine del server chiamano le sue squadre",
+  "As they come: groups when they’re LuckPerms groups, teams otherwise. Visitors see the new word when they next load a page.": "Come arrivano: gruppi se sono gruppi LuckPerms, squadre altrimenti. I visitatori vedranno la nuova parola al prossimo caricamento di una pagina.",
 } };

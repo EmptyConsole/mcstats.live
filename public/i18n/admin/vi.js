@@ -1232,4 +1232,15 @@ window.MCS_ADMIN_I18N = { lang: 'vi', strings: {
   "{n} on average": "trung bình {n} người",
   "{n} weeks after": { other: "{n} tuần sau" },
   "{n} months after": { other: "{n} tháng sau" },
+  // Admin → Teams → Call them, and Busiest times’ switch in Layout & UI
+  "A button for each": "Một nút cho mỗi nhóm",
+  "Only All and Mix": "Chỉ Tất cả và Trộn",
+  "All, a menu, Mix": "Tất cả, một menu, Trộn",
+  "{name}: {what}": "{name}: {what}",
+  "groups": "nhóm",
+  "teams": "đội",
+  "Call them": "Gọi là",
+  "As they come ({word})": "Theo nguồn ({word})",
+  "what the server’s pages call its teams": "cách các trang của máy chủ gọi các đội",
+  "As they come: groups when they’re LuckPerms groups, teams otherwise. Visitors see the new word when they next load a page.": "Theo nguồn: nhóm khi đó là nhóm LuckPerms, còn lại là đội. Người xem thấy từ mới khi tải lại trang.",
 } };

@@ -1232,4 +1232,15 @@ window.MCS_ADMIN_I18N = { lang: 'ko', strings: {
   "{n} on average": "평균 {n}명",
   "{n} weeks after": { other: "{n}주 뒤" },
   "{n} months after": { other: "{n}개월 뒤" },
+  // Admin → Teams → Call them, and Busiest times’ switch in Layout & UI
+  "A button for each": "각각 버튼",
+  "Only All and Mix": "전체와 믹스만",
+  "All, a menu, Mix": "전체, 메뉴, 믹스",
+  "{name}: {what}": "{name}: {what}",
+  "groups": "그룹",
+  "teams": "팀",
+  "Call them": "부르는 이름",
+  "As they come ({word})": "출처대로 ({word})",
+  "what the server’s pages call its teams": "서버 페이지에서 팀을 부르는 이름",
+  "As they come: groups when they’re LuckPerms groups, teams otherwise. Visitors see the new word when they next load a page.": "출처대로: LuckPerms 그룹이면 그룹, 아니면 팀. 방문자는 다음에 페이지를 불러올 때 새 이름을 봅니다.",
 } };

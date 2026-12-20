@@ -1234,4 +1234,15 @@ window.MCS_ADMIN_I18N = { lang: 'zh-CN', strings: {
   "{n} on average": "平均 {n} 人",
   "{n} weeks after": { other: "{n} 周后" },
   "{n} months after": { other: "{n} 个月后" },
+  // Admin → Teams → Call them, and Busiest times’ switch in Layout & UI
+  "A button for each": "每个一个按钮",
+  "Only All and Mix": "仅全部和混合",
+  "All, a menu, Mix": "全部、菜单、混合",
+  "{name}: {what}": "{name}：{what}",
+  "groups": "组",
+  "teams": "队伍",
+  "Call them": "称呼",
+  "As they come ({word})": "按来源（{word}）",
+  "what the server’s pages call its teams": "服务器页面对队伍的称呼",
+  "As they come: groups when they’re LuckPerms groups, teams otherwise. Visitors see the new word when they next load a page.": "按来源：LuckPerms 组时称为组，否则称为队伍。访客下次加载页面时会看到新的称呼。",
 } };

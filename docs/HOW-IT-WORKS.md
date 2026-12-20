@@ -541,6 +541,11 @@ off, they keep the game's colour), **Split Activity by team** (the By team and S
 everyone together), and **Teams in Combat** (the scoreboard and the kills chart's team colours). So a server can colour
 names by LuckPerms group without its charts being split by group. All are on until changed.
 
+**Call them** (`TEAM_WORD`, `teamWordOf` in src/stats/teamsync.js) is what visitors' pages call the teams: *As they come*
+(the default: groups when they're LuckPerms groups, teams otherwise), *Teams* or *Groups*. The page is told as
+`MCS.team_word` ('teams' or 'groups'), and app.js's `groupWords()` picks between the two forms of each string that names
+them (By team / By group, the Combat scoreboard's heading, "killed by their own team"). The admin pages still say teams.
+
 **Teams over time** (table `team_history`): changing a player's team counts from now on. What they did before stays
 with the team they were on then: their playtime in the by-team charts and their kills and deaths in Combat (names
 show the team they're on now). Each player's row opens an editor of their earlier teams, oldest first, with a bar of
@@ -1342,7 +1347,10 @@ connections; the page reconnects by itself.
 
 - **Home**: an About header (the server's icon, name and description, once an admin has set one), live status and online players, stat tiles, players online over time, daily activity bars,
   leaderboard (bars in each player's team color; beside Busiest times it ends where that card does and scrolls in place past that, the next row fading out), and busiest hours as a week calendar (days across, hours down)
-  that can show everyone, one team in its color, or both teams blended by their share, with everyone's average by hour of day as bars under it. The players online chart adds a 1-hour moving-average trend line
+  that can show everyone, one team in its color, or both teams blended by their share, with everyone's average by hour of day as bars under it. How its switch offers the teams is
+  Admin → Layout & UI's (the section's `v`, src/pages/layout.js `VIEWS`): a button for each (the default), only All and
+  Mix, All and Mix with the teams in one menu between them, or no switch (everyone together). In Heads, a player on a team
+  has their head's shadow in its colour. The players online chart adds a 1-hour moving-average trend line
   for ranges over 6 hours, switches to hourly average/peak for longer ranges, and its
   tooltip lists who was online. Its y-axis always reaches at least the most players ever online at once,
   so every range is drawn on the same scale. On a server whose mod reports it, all of these tell AFK time apart

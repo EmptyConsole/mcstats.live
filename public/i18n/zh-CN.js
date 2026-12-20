@@ -575,4 +575,18 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "Unknown time (during a session, {span})": "时间未知（在一次会话中，{span}）",
   "Unknown time": "时间未知",
   "During a session, {span}": "在一次会话中，{span}",
+  // groups instead of teams (Admin → Teams → Call them), and the online list with no live data
+  "By group": "按组",
+  "Each group's share of who's on, out of 100%": "各组在在线玩家中的占比（总计 100%）",
+  "Which group": "哪个组",
+  "Groups": "组",
+  "each group's kills and deaths": "各组的击杀和死亡",
+  "no live data since {time}": "自 {time} 起无实时数据",
+  "The groups, blended by their share": "各组按占比混合",
+  "Group": "组",
+  "Team": "队伍",
+  "No live data since {time}": "自 {time} 起无实时数据",
+  "{team} players killed by their own group": "被本组击杀的{team}玩家",
+  "Killed by their own group": "被本组击杀",
+  "killed by their own group": "被本组击杀",
 } };

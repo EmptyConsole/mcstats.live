@@ -418,6 +418,8 @@ main {
 .chips.heads .chip { padding: 0; gap: 0; background: none; box-shadow: none; transition: transform 0.12s steps(2, end); }
 .chips.heads .chip:hover, .chips.heads .chip:focus-visible { background: none; transform: translateY(-2px); }
 .chips.heads .chip img { width: 28px; height: 28px; box-shadow: var(--drop-sm); }
+/* someone on a team (or group): the head's shadow in its colour (app.js markChip) */
+.chips.heads .chip.shade img { --pit: var(--shade); }
 .chips.heads .chip :is(.chip-name, .since) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .chips.heads .chip.collapsed { margin-right: -14px; }
 /* as just a head, an AFK player's is washed out towards the card behind it */
@@ -564,6 +566,12 @@ html.no-swipe, html.no-swipe body { overscroll-behavior-x: none; }
   --lv4: var(--team-blue);
 }
 .heat-team button { padding: 3px 8px; font-size: 12px; }
+/* Busiest times' teams in one menu (Admin → Layout & UI), between All and Mix: a button of the switch until it's picked */
+.heat-team .heat-pick { -webkit-appearance: none; appearance: none; font: inherit; font-size: 12px; height: 26px; padding: 0 18px 0 8px; border: 0; color: var(--ink-2); cursor: pointer;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='6' viewBox='0 0 8 6'%3E%3Cpath d='M0 0h8L4 6z' fill='%238a8f96'/%3E%3C/svg%3E") no-repeat right 6px center; }
+.heat-team .heat-pick:hover { color: var(--ink); }
+.heat-team .heat-pick.on { background-color: var(--raise); color: var(--ink); font-weight: 600; box-shadow: var(--frame); }
+.heat-team .heat-pick option { background: var(--raise); color: var(--ink); font-weight: 400; }
 
 /* a wide card beside the narrow busiest-times calendar */
 .grid2.grid-side { grid-template-columns: minmax(0, 1fr) 330px; }
@@ -1317,6 +1325,8 @@ a.msg-name:hover { text-decoration: underline; }
 .chat-chips .chip { flex: none; }
 .chat-chips .since { display: none; }
 .chat-online-empty { flex: 1; font-size: 13px; }
+/* beside the last-known chips, how old they are */
+.chat-chips:not(:empty) + .chat-online-empty { flex: none; white-space: nowrap; }
 .chat-online-close { flex: none; width: 28px; height: 28px; margin-left: auto; }
 .chat-online.collapsed { display: contents; }
 /* folded, the count floats over the log's corner and takes no room of its own */

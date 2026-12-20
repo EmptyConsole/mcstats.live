@@ -1232,4 +1232,15 @@ window.MCS_ADMIN_I18N = { lang: 'ar', strings: {
   "{n} on average": "{n} في المتوسط",
   "{n} weeks after": { zero: "بعد {n} أسبوع", one: "في الأسبوع التالي", two: "بعد أسبوعين", few: "بعد {n} أسابيع", many: "بعد {n} أسبوعًا", other: "بعد {n} أسبوع" },
   "{n} months after": { zero: "بعد {n} شهر", one: "في الشهر التالي", two: "بعد شهرين", few: "بعد {n} أشهر", many: "بعد {n} شهرًا", other: "بعد {n} شهر" },
+  // Admin → Teams → Call them, and Busiest times’ switch in Layout & UI
+  "A button for each": "زر لكل واحدة",
+  "Only All and Mix": "الكل والمزيج فقط",
+  "All, a menu, Mix": "الكل، قائمة، المزيج",
+  "{name}: {what}": "{name}: {what}",
+  "groups": "مجموعات",
+  "teams": "فرق",
+  "Call them": "سمّها",
+  "As they come ({word})": "كما تأتي ({word})",
+  "what the server’s pages call its teams": "ما تسمي به صفحات الخادم فرقه",
+  "As they come: groups when they’re LuckPerms groups, teams otherwise. Visitors see the new word when they next load a page.": "كما تأتي: مجموعات حين تكون مجموعات LuckPerms، وفرق غير ذلك. يرى الزوار الكلمة الجديدة عند تحميل صفحة في المرة القادمة.",
 } };

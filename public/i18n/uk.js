@@ -575,4 +575,18 @@ window.MCS_I18N = { lang: 'uk', strings: {
   "Unknown time (during a session, {span})": "Час невідомий (під час сесії, {span})",
   "Unknown time": "Час невідомий",
   "During a session, {span}": "Під час сесії, {span}",
+  // groups instead of teams (Admin → Teams → Call them), and the online list with no live data
+  "By group": "За групами",
+  "Each group's share of who's on, out of 100%": "Частка кожної групи серед тих, хто онлайн, зі 100%",
+  "Which group": "Яка група",
+  "Groups": "Групи",
+  "each group's kills and deaths": "вбивства й смерті кожної групи",
+  "no live data since {time}": "немає живих даних з {time}",
+  "The groups, blended by their share": "Групи, змішані за їхньою часткою",
+  "Group": "Група",
+  "Team": "Команда",
+  "No live data since {time}": "Немає живих даних з {time}",
+  "{team} players killed by their own group": "Гравці {team}, убиті власною групою",
+  "Killed by their own group": "Убиті власною групою",
+  "killed by their own group": "убиті власною групою",
 } };

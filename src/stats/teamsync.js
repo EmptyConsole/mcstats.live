@@ -41,6 +41,11 @@ export function cleanTeamUse(v) {
   return TEAM_USES.filter((k) => v[k] === true).join(',') || '-';
 }
 
+// What a server's pages call its teams (Admin → Teams → "Call them"), kept in TEAM_WORD: '' as their source suggests
+// (groups when they're LuckPerms groups, else teams), or 'teams' or 'groups' whatever they come from.
+export const TEAM_WORDS = ['', 'teams', 'groups'];
+export const teamWordOf = (settings) => (TEAM_WORDS.includes(settings.TEAM_WORD) && settings.TEAM_WORD) || (settings.TEAM_SOURCE === 'groups' ? 'groups' : 'teams');
+
 // A team id from a group's or guild's name: lowercase letters, digits and dashes (roster.team's rule).
 export const teamSlug = (v) => String(v || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, SLUG_MAX) || null;
 

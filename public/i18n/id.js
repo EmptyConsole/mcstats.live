@@ -575,4 +575,18 @@ window.MCS_I18N = { lang: 'id', strings: {
   "Unknown time (during a session, {span})": "Waktu tidak diketahui (selama sesi, {span})",
   "Unknown time": "Waktu tidak diketahui",
   "During a session, {span}": "Selama sesi, {span}",
+  // groups instead of teams (Admin → Teams → Call them), and the online list with no live data
+  "By group": "Per grup",
+  "Each group's share of who's on, out of 100%": "Bagian tiap grup dari yang sedang online, dari 100%",
+  "Which group": "Grup mana",
+  "Groups": "Grup",
+  "each group's kills and deaths": "kill dan kematian tiap grup",
+  "no live data since {time}": "tidak ada data langsung sejak {time}",
+  "The groups, blended by their share": "Grup-grup, dicampur menurut bagiannya",
+  "Group": "Grup",
+  "Team": "Tim",
+  "No live data since {time}": "Tidak ada data langsung sejak {time}",
+  "{team} players killed by their own group": "Pemain {team} yang dibunuh grupnya sendiri",
+  "Killed by their own group": "Dibunuh grupnya sendiri",
+  "killed by their own group": "dibunuh grupnya sendiri",
 } };

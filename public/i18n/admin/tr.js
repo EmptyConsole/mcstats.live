@@ -1232,4 +1232,15 @@ window.MCS_ADMIN_I18N = { lang: 'tr', strings: {
   "{n} on average": "ortalama {n}",
   "{n} weeks after": { one: "sonraki hafta", other: "{n} hafta sonra" },
   "{n} months after": { one: "sonraki ay", other: "{n} ay sonra" },
+  // Admin → Teams → Call them, and Busiest times’ switch in Layout & UI
+  "A button for each": "Her biri için bir düğme",
+  "Only All and Mix": "Yalnızca Tümü ve Karışım",
+  "All, a menu, Mix": "Tümü, bir menü, Karışım",
+  "{name}: {what}": "{name}: {what}",
+  "groups": "gruplar",
+  "teams": "takımlar",
+  "Call them": "Adlandır",
+  "As they come ({word})": "Geldiği gibi ({word})",
+  "what the server’s pages call its teams": "sunucunun sayfalarının takımlarına ne dediği",
+  "As they come: groups when they’re LuckPerms groups, teams otherwise. Visitors see the new word when they next load a page.": "Geldiği gibi: LuckPerms grupları ise gruplar, değilse takımlar. Ziyaretçiler yeni kelimeyi bir sayfayı yeniden yüklediklerinde görür.",
 } };

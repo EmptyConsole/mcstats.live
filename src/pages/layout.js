@@ -8,7 +8,8 @@
 //                                             is what it shows or leaves out, { key: true|false } (an extension's
 //                                             `toggles`, like the profession boards' highest and lowest); admin is
 //                                             whether only the server's admins see it, on the sections that can be
-//                                             (ADMIN_ONLY), and always there on those
+//                                             (ADMIN_ONLY), and always there on those; v is how it
+//                                             shows something, one of VIEWS (absent: the first, the default)
 //     player: [...], combat: [...],
 //     tiles:  { home: [{ id, hide? }], player: [...] },
 //     tabs?:  ['activity', 'combat', 'rpg', 'chat', 'live'] }   the top bar's tabs in order (Admin stays last); ones
@@ -28,6 +29,11 @@ import { EXTENSIONS } from './extensions.js';
 export const WIDTHS = ['full', 'wide', 'half', 'narrow'];
 // the colors a section's bars can be given (public/js/dashboard/app.js LAYOUT_ACCENTS has them with their names and colors)
 export const ACCENTS = ['accent', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'purple', 'pink'];
+
+// A section's ways of showing something, chosen in Admin → Layout & UI (the row's v); the first is the default. Busiest
+// times' switch between the teams: 'each' a button for every team (and All and Mix), 'mix' only All and Mix, 'pick'
+// All, one menu of the teams, and Mix, 'all' no switch at all (everyone together).
+export const VIEWS = { home: { busiest: ['each', 'mix', 'pick', 'all'] } };
 
 // [id, default width, hidden by default?]
 const BASE_SECTIONS = {
@@ -123,6 +129,8 @@ export function cleanLayout(raw) {
       if (ACCENTS.includes(s.c)) row.c = s.c;
       const t = cleanToggles(s.t);
       if (t) row.t = t;
+      const views = VIEWS[page]?.[s.id];
+      if (views && views.includes(s.v) && s.v !== views[0]) row.v = s.v;
       // (a layout saved before a section could be admin-only takes its default)
       if (adminDefault(page, s.id) != null) row.admin = typeof s.admin === 'boolean' ? s.admin : adminDefault(page, s.id);
       rows.push(row);

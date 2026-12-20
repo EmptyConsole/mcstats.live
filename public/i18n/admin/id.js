@@ -1232,4 +1232,15 @@ window.MCS_ADMIN_I18N = { lang: 'id', strings: {
   "{n} on average": "rata-rata {n}",
   "{n} weeks after": { other: "{n} minggu kemudian" },
   "{n} months after": { other: "{n} bulan kemudian" },
+  // Admin → Teams → Call them, and Busiest times’ switch in Layout & UI
+  "A button for each": "Satu tombol untuk masing-masing",
+  "Only All and Mix": "Hanya Semua dan Campur",
+  "All, a menu, Mix": "Semua, menu, Campur",
+  "{name}: {what}": "{name}: {what}",
+  "groups": "grup",
+  "teams": "tim",
+  "Call them": "Sebut sebagai",
+  "As they come ({word})": "Sesuai asalnya ({word})",
+  "what the server’s pages call its teams": "sebutan halaman server untuk timnya",
+  "As they come: groups when they’re LuckPerms groups, teams otherwise. Visitors see the new word when they next load a page.": "Sesuai asalnya: grup bila itu grup LuckPerms, selain itu tim. Pengunjung melihat kata baru saat memuat halaman berikutnya.",
 } };

@@ -575,4 +575,18 @@ window.MCS_I18N = { lang: 'hi', strings: {
   "Unknown time (during a session, {span})": "समय अज्ञात (एक सत्र के दौरान, {span})",
   "Unknown time": "समय अज्ञात",
   "During a session, {span}": "एक सत्र के दौरान, {span}",
+  // groups instead of teams (Admin → Teams → Call them), and the online list with no live data
+  "By group": "समूह के अनुसार",
+  "Each group's share of who's on, out of 100%": "ऑनलाइन लोगों में हर समूह का हिस्सा, 100% में से",
+  "Which group": "कौन सा समूह",
+  "Groups": "समूह",
+  "each group's kills and deaths": "हर समूह के किल और मौतें",
+  "no live data since {time}": "{time} से कोई लाइव डेटा नहीं",
+  "The groups, blended by their share": "समूह, उनके हिस्से के अनुसार मिलाए गए",
+  "Group": "समूह",
+  "Team": "टीम",
+  "No live data since {time}": "{time} से कोई लाइव डेटा नहीं",
+  "{team} players killed by their own group": "अपने ही समूह द्वारा मारे गए {team} खिलाड़ी",
+  "Killed by their own group": "अपने ही समूह द्वारा मारे गए",
+  "killed by their own group": "अपने ही समूह द्वारा मारे गए",
 } };

@@ -575,4 +575,18 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "Unknown time (during a session, {span})": "Zaman bilinmiyor (bir oturum sırasında, {span})",
   "Unknown time": "Zaman bilinmiyor",
   "During a session, {span}": "Bir oturum sırasında, {span}",
+  // groups instead of teams (Admin → Teams → Call them), and the online list with no live data
+  "By group": "Gruba göre",
+  "Each group's share of who's on, out of 100%": "Her grubun çevrimiçi olanlardaki payı, 100 üzerinden",
+  "Which group": "Hangi grup",
+  "Groups": "Gruplar",
+  "each group's kills and deaths": "her grubun öldürmeleri ve ölümleri",
+  "no live data since {time}": "{time} beri canlı veri yok",
+  "The groups, blended by their share": "Gruplar, paylarına göre karıştırılmış",
+  "Group": "Grup",
+  "Team": "Takım",
+  "No live data since {time}": "{time} beri canlı veri yok",
+  "{team} players killed by their own group": "Kendi grubu tarafından öldürülen {team} oyuncuları",
+  "Killed by their own group": "Kendi grubu tarafından öldürülenler",
+  "killed by their own group": "kendi grubu tarafından öldürülenler",
 } };

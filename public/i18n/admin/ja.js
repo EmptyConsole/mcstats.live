@@ -1232,4 +1232,15 @@ window.MCS_ADMIN_I18N = { lang: 'ja', strings: {
   "{n} on average": "平均 {n} 人",
   "{n} weeks after": { other: "{n} 週間後" },
   "{n} months after": { other: "{n} か月後" },
+  // Admin → Teams → Call them, and Busiest times’ switch in Layout & UI
+  "A button for each": "それぞれにボタン",
+  "Only All and Mix": "全員とミックスのみ",
+  "All, a menu, Mix": "全員、メニュー、ミックス",
+  "{name}: {what}": "{name}: {what}",
+  "groups": "グループ",
+  "teams": "チーム",
+  "Call them": "呼び方",
+  "As they come ({word})": "元に合わせる（{word}）",
+  "what the server’s pages call its teams": "サーバーのページでのチームの呼び方",
+  "As they come: groups when they’re LuckPerms groups, teams otherwise. Visitors see the new word when they next load a page.": "元に合わせる：LuckPermsのグループならグループ、それ以外はチーム。訪問者には次にページを読み込んだときに新しい呼び方が表示されます。",
 } };

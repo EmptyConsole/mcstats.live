@@ -575,4 +575,18 @@ window.MCS_I18N = { lang: 'fr', strings: {
   "Unknown time (during a session, {span})": "Heure inconnue (pendant une session, {span})",
   "Unknown time": "Heure inconnue",
   "During a session, {span}": "Pendant une session, {span}",
+  // groups instead of teams (Admin → Teams → Call them), and the online list with no live data
+  "By group": "Par groupe",
+  "Each group's share of who's on, out of 100%": "La part de chaque groupe parmi les connectés, sur 100 %",
+  "Which group": "Quel groupe",
+  "Groups": "Groupes",
+  "each group's kills and deaths": "éliminations et morts de chaque groupe",
+  "no live data since {time}": "pas de données en direct depuis {time}",
+  "The groups, blended by their share": "Les groupes, mélangés selon leur part",
+  "Group": "Groupe",
+  "Team": "Équipe",
+  "No live data since {time}": "Pas de données en direct depuis {time}",
+  "{team} players killed by their own group": "Joueurs {team} tués par leur propre groupe",
+  "Killed by their own group": "Tués par leur propre groupe",
+  "killed by their own group": "tués par leur propre groupe",
 } };

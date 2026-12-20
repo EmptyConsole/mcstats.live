@@ -100,3 +100,25 @@ describe('what teams are used for', () => {
     expect((await (await admin(s)).json()).team_use).toEqual({ names: false, activity: false, combat: false });
   });
 });
+
+describe('what the teams are called', () => {
+  it('groups with LuckPerms groups, teams otherwise, unless an admin says; only admins can change it', async () => {
+    const s = await makeServer('word-a');
+    const viewer = await viewerCookie(s);
+    const page = async () => (await (await call(`/${s.slug}`, { cookie: viewer })).text()).match(/"team_word":"(\w+)"/)?.[1];
+    expect([(await (await admin(s)).json()).team_word, await page()]).toEqual(['', 'teams']);
+    // (groups as the source: they're groups)
+    await admin(s, { team_source: 'groups' });
+    expect(await page()).toBe('groups');
+    expect((await (await admin(s, { team_word: 'teams' })).json()).team_word).toBe('teams');
+    expect(await page()).toBe('teams');
+    await admin(s, { team_word: '' });
+    expect(await page()).toBe('groups');
+
+    expect((await admin(s, { team_word: 'clans' })).status).toBe(400);
+    expect((await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: viewer, body: { team_word: 'teams' } })).status).toBe(403);
+    const stranger = await call(`/${s.slug}/api/admin/server`, { method: 'POST', body: { team_word: 'teams' } });
+    expect([401, 403]).toContain(stranger.status);
+    expect((await (await admin(s)).json()).team_word).toBe('');
+  });
+});

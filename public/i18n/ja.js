@@ -575,4 +575,18 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "Unknown time (during a session, {span})": "時刻不明（セッション中、{span}）",
   "Unknown time": "時刻不明",
   "During a session, {span}": "セッション中、{span}",
+  // groups instead of teams (Admin → Teams → Call them), and the online list with no live data
+  "By group": "グループ別",
+  "Each group's share of who's on, out of 100%": "オンライン中の各グループの割合（100%中）",
+  "Which group": "どのグループ",
+  "Groups": "グループ",
+  "each group's kills and deaths": "各グループのキルとデス",
+  "no live data since {time}": "{time}からライブデータなし",
+  "The groups, blended by their share": "グループを割合で混ぜたもの",
+  "Group": "グループ",
+  "Team": "チーム",
+  "No live data since {time}": "{time}からライブデータなし",
+  "{team} players killed by their own group": "自分のグループに倒された{team}のプレイヤー",
+  "Killed by their own group": "自分のグループに倒された",
+  "killed by their own group": "自分のグループに倒された",
 } };

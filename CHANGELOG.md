@@ -24,6 +24,18 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
+## 2026-12-21
+
+### Website
+
+- **Online now** in Heads: a player on a team or group has their head's shadow in its colour.
+- **Busiest times** has a choice in **Admin → Layout & UI**: a button for each team (as before), only All and Mix, All
+  and Mix with the teams in one menu, or no switch at all (everyone together).
+- Teams are called **groups** when they come from LuckPerms groups: "By group", the Combat page's Groups scoreboard and
+  so on. **Admin → Teams → Call them** picks teams or groups whatever they come from.
+- The chat log's online list keeps showing who was on last when nothing new has come in for a while, saying "No live
+  data since …" instead of a bare "No recent data", as the Activity page does. The Online now tile says the same.
+
 ## 2026-12-20 · mod 2.20.0
 
 ### Website

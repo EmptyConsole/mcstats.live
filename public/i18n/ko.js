@@ -575,4 +575,18 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "Unknown time (during a session, {span})": "시간 알 수 없음(세션 중, {span})",
   "Unknown time": "시간 알 수 없음",
   "During a session, {span}": "세션 중, {span}",
+  // groups instead of teams (Admin → Teams → Call them), and the online list with no live data
+  "By group": "그룹별",
+  "Each group's share of who's on, out of 100%": "접속 중인 사람 중 각 그룹의 비율(100% 기준)",
+  "Which group": "어느 그룹",
+  "Groups": "그룹",
+  "each group's kills and deaths": "각 그룹의 킬과 데스",
+  "no live data since {time}": "{time} 이후 실시간 데이터 없음",
+  "The groups, blended by their share": "비율대로 섞은 그룹들",
+  "Group": "그룹",
+  "Team": "팀",
+  "No live data since {time}": "{time} 이후 실시간 데이터 없음",
+  "{team} players killed by their own group": "자기 그룹에게 죽은 {team} 플레이어",
+  "Killed by their own group": "자기 그룹에게 죽음",
+  "killed by their own group": "자기 그룹에게 죽음",
 } };

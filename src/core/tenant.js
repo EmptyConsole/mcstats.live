@@ -34,7 +34,7 @@ import { handleServerAdmin } from '../admin/serveradmin.js';
 import { handleSeasons } from '../admin/seasonadmin.js';
 import { modOnline } from '../stats/online.js';
 import { cleanCommandsOff } from '../mod/commands.js';
-import { TEAM_SOURCES, TEAM_USES } from '../stats/teamsync.js';
+import { TEAM_SOURCES, TEAM_USES, TEAM_WORDS } from '../stats/teamsync.js';
 import { cleanBackend, handleNetwork, linkName, shownBackends } from '../stats/backends.js';
 import { configFor, uploadOrigin } from '../site/site.js';
 import { cleanAddress } from '../site/status.js';
@@ -43,7 +43,7 @@ const ADDRESS_RE = /^[A-Za-z0-9.-]+(:\d{1,5})?$/;
 const MINUTE = 60_000;
 
 // Settings anyone with access may see (the page and /new show them). The rest stay inside.
-const PUBLIC_SETTINGS = ['TZ_NAME', 'TZ_VIEWER', 'TZ_PICK', 'CURRENT_SEASON', 'CHAT_RESETS', 'PUBLIC', 'INDEXABLE', 'ACCENT', 'TAB_STYLE', 'DATA_NOTE', 'TEAM_SOURCE', 'TEAM_USE'];
+const PUBLIC_SETTINGS = ['TZ_NAME', 'TZ_VIEWER', 'TZ_PICK', 'CURRENT_SEASON', 'CHAT_RESETS', 'PUBLIC', 'INDEXABLE', 'ACCENT', 'TAB_STYLE', 'DATA_NOTE', 'TEAM_SOURCE', 'TEAM_USE', 'TEAM_WORD'];
 
 export class Tenant extends DurableObject {
   constructor(ctx, env) {
@@ -482,6 +482,10 @@ export class Tenant extends DurableObject {
       } else if (k === 'TEAM_SOURCE') {
         // where the teams come from (src/stats/teamsync.js): '' the roster, 'groups', 'guilds', 'classes'
         if (!TEAM_SOURCES.includes(v)) return { error: 'Teams come from the roster, LuckPerms groups, MMOCore guilds or MMOCore classes.' };
+        clean[k] = v;
+      } else if (k === 'TEAM_WORD') {
+        // what the pages call the teams (src/stats/teamsync.js teamWordOf): '' as their source suggests, 'teams', 'groups'
+        if (!TEAM_WORDS.includes(v)) return { error: 'The teams are called teams or groups.' };
         clean[k] = v;
       } else if (k === 'TEAM_USE') {
         // what the teams are used for (src/stats/teamsync.js teamUseOf): some of names, activity, combat, or '-'

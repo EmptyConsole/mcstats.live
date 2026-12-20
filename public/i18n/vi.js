@@ -575,4 +575,18 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "Unknown time (during a session, {span})": "Không rõ thời gian (trong một phiên, {span})",
   "Unknown time": "Không rõ thời gian",
   "During a session, {span}": "Trong một phiên, {span}",
+  // groups instead of teams (Admin → Teams → Call them), and the online list with no live data
+  "By group": "Theo nhóm",
+  "Each group's share of who's on, out of 100%": "Phần của mỗi nhóm trong số người đang online, trên 100%",
+  "Which group": "Nhóm nào",
+  "Groups": "Nhóm",
+  "each group's kills and deaths": "số hạ gục và số chết của mỗi nhóm",
+  "no live data since {time}": "không có dữ liệu trực tiếp từ {time}",
+  "The groups, blended by their share": "Các nhóm, trộn theo phần của mình",
+  "Group": "Nhóm",
+  "Team": "Đội",
+  "No live data since {time}": "Không có dữ liệu trực tiếp từ {time}",
+  "{team} players killed by their own group": "Người chơi {team} bị chính nhóm mình hạ",
+  "Killed by their own group": "Bị chính nhóm mình hạ",
+  "killed by their own group": "bị chính nhóm mình hạ",
 } };

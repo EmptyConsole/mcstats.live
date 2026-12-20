@@ -1232,4 +1232,15 @@ window.MCS_ADMIN_I18N = { lang: 'uk', strings: {
   "{n} on average": "у середньому {n}",
   "{n} weeks after": { one: "через {n} тиждень", few: "через {n} тижні", many: "через {n} тижнів", other: "через {n} тижня" },
   "{n} months after": { one: "через {n} місяць", few: "через {n} місяці", many: "через {n} місяців", other: "через {n} місяця" },
+  // Admin → Teams → Call them, and Busiest times’ switch in Layout & UI
+  "A button for each": "Кнопка для кожної",
+  "Only All and Mix": "Лише Усі та Мікс",
+  "All, a menu, Mix": "Усі, меню, Мікс",
+  "{name}: {what}": "{name}: {what}",
+  "groups": "групи",
+  "teams": "команди",
+  "Call them": "Називати їх",
+  "As they come ({word})": "Як є ({word})",
+  "what the server’s pages call its teams": "як сторінки сервера називають його команди",
+  "As they come: groups when they’re LuckPerms groups, teams otherwise. Visitors see the new word when they next load a page.": "Як є: групи, якщо це групи LuckPerms, інакше команди. Відвідувачі побачать нове слово під час наступного завантаження сторінки.",
 } };

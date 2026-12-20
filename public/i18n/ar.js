@@ -576,4 +576,18 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   "Unknown time (during a session, {span})": "الوقت غير معروف (خلال جلسة، {span})",
   "Unknown time": "الوقت غير معروف",
   "During a session, {span}": "خلال جلسة، {span}",
+  // groups instead of teams (Admin → Teams → Call them), and the online list with no live data
+  "By group": "حسب المجموعة",
+  "Each group's share of who's on, out of 100%": "حصة كل مجموعة من المتصلين، من 100%",
+  "Which group": "أي مجموعة",
+  "Groups": "المجموعات",
+  "each group's kills and deaths": "قتلات ووفيات كل مجموعة",
+  "no live data since {time}": "لا بيانات مباشرة منذ {time}",
+  "The groups, blended by their share": "المجموعات، ممزوجة حسب حصتها",
+  "Group": "مجموعة",
+  "Team": "فريق",
+  "No live data since {time}": "لا بيانات مباشرة منذ {time}",
+  "{team} players killed by their own group": "لاعبو {team} الذين قتلتهم مجموعتهم",
+  "Killed by their own group": "قتلتهم مجموعتهم",
+  "killed by their own group": "قتلتهم مجموعتهم",
 } };

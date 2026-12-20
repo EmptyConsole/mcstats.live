@@ -36,6 +36,11 @@ describe('layouts', () => {
     // what a board shows or leaves out: short keys with true or false, nothing else
     const t = cleanLayout({ rpg: [{ id: 'profavg', w: 'half', t: { best: false, low: true, 'Bad Key': true, x: 'yes' } }, { id: 'profsum', w: 'half', t: ['low'] }] });
     expect(t.rpg.slice(0, 2)).toEqual([{ id: 'profavg', w: 'half', t: { best: false, low: true } }, { id: 'profsum', w: 'half' }]);
+    // how a section shows something: one of its VIEWS, and nothing kept for the first (the default) or a section with none
+    const v = cleanLayout({ home: [{ id: 'busiest', w: 'narrow', v: 'pick' }, { id: 'timeline', w: 'full', v: 'pick' }, { id: 'daily', w: 'full' }] });
+    expect(v.home.slice(0, 2)).toEqual([{ id: 'busiest', w: 'narrow', v: 'pick' }, { id: 'timeline', w: 'full' }]);
+    expect(cleanLayout({ home: [{ id: 'busiest', w: 'narrow', v: 'each' }] }).home[0]).toEqual({ id: 'busiest', w: 'narrow' });
+    expect(cleanLayout({ home: [{ id: 'busiest', w: 'narrow', v: 'nope' }] }).home[0]).toEqual({ id: 'busiest', w: 'narrow' });
     // a section added since a layout was saved goes where it is by default, between the two it sits between
     const saved = cleanLayout({ player: ['advancements', 'recent', 'when', 'activity', 'combat', 'extension'].map((id) => ({ id, w: 'full' })).reverse() });
     expect(saved.player.map((x) => x.id)).toEqual(['extension', 'money', 'combat', 'wanted', 'fishing', 'extensionwide', 'collections', 'activity', 'when', 'recent', 'advancements']);
