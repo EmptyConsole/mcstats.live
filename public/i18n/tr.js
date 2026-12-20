@@ -557,6 +557,7 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "Gear: Unknown. Their history is from {source}, which doesn’t record gear.": "Ekipman: bilinmiyor. Geçmişi, ekipmanı kaydetmeyen {source} kaynaklı.",
   "Unknown": "Bilinmiyor",
   "{source} doesn’t record chat": "{source} sohbeti kaydetmez",
+  "{source} doesn’t record blocks": "{source} blokları kaydetmez",
   "Chat before {date} wasn’t recorded (history imported from {source}).": "{date} öncesindeki sohbet kaydedilmedi (geçmiş {source} kaynağından içe aktarıldı).",
   "from {source}": "{source} kaynaklı",
   "{victim} was killed by {killer}": "{victim}, {killer} tarafından öldürüldü",

@@ -637,7 +637,8 @@ mcstats came. Each source is a card; Plan (Player Analytics) is the first.
   A minute check from the mod that lands on an imported minute replaces it. The gap fill (`src/gapfill.js`) ignores
   imported minutes.
 - **What Plan doesn't know.** The dashboard says "Unknown" (never 0 or blank) for what Plan never records: the chat
-  log says where its recorded chat begins, a player known only from Plan has Unknown gear, advancements and chat, and
+  log says where its recorded chat begins, a player known only from Plan has Unknown gear, advancements, chat and blocks, an export writes Unknown for a
+  per-session death's time, killer, cause and weapon, and
   imported rows carry a quiet "from Plan" tag on the player page, sessions and deaths.
 
 ### Export data

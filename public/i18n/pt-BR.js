@@ -557,6 +557,7 @@ window.MCS_I18N = { lang: 'pt-BR', strings: {
   "Gear: Unknown. Their history is from {source}, which doesn’t record gear.": "Equipamento: desconhecido. O histórico vem do {source}, que não registra equipamento.",
   "Unknown": "Desconhecido",
   "{source} doesn’t record chat": "O {source} não registra o chat",
+  "{source} doesn’t record blocks": "O {source} não registra blocos",
   "Chat before {date} wasn’t recorded (history imported from {source}).": "O chat antes de {date} não foi registrado (histórico importado do {source}).",
   "from {source}": "do {source}",
   "{victim} was killed by {killer}": "{victim} foi morto por {killer}",

@@ -557,6 +557,7 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "Gear: Unknown. Their history is from {source}, which doesn’t record gear.": "装备：未知。其历史来自 {source}，它不记录装备。",
   "Unknown": "未知",
   "{source} doesn’t record chat": "{source} 不记录聊天",
+  "{source} doesn’t record blocks": "{source} 不记录方块",
   "Chat before {date} wasn’t recorded (history imported from {source}).": "{date} 之前的聊天未被记录（历史从 {source} 导入）。",
   "from {source}": "来自 {source}",
   "{victim} was killed by {killer}": "{victim} 被 {killer} 击杀",

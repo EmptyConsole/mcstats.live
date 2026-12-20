@@ -557,6 +557,7 @@ window.MCS_I18N = { lang: 'id', strings: {
   "Gear: Unknown. Their history is from {source}, which doesn’t record gear.": "Perlengkapan: tidak diketahui. Riwayatnya dari {source}, yang tidak mencatat perlengkapan.",
   "Unknown": "Tidak diketahui",
   "{source} doesn’t record chat": "{source} tidak mencatat obrolan",
+  "{source} doesn’t record blocks": "{source} tidak mencatat blok",
   "Chat before {date} wasn’t recorded (history imported from {source}).": "Obrolan sebelum {date} tidak tercatat (riwayat diimpor dari {source}).",
   "from {source}": "dari {source}",
   "{victim} was killed by {killer}": "{victim} dibunuh oleh {killer}",

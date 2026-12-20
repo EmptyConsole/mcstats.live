@@ -557,6 +557,7 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "Gear: Unknown. Their history is from {source}, which doesn’t record gear.": "Trang bị: không rõ. Lịch sử của họ từ {source}, vốn không ghi lại trang bị.",
   "Unknown": "Không rõ",
   "{source} doesn’t record chat": "{source} không ghi lại trò chuyện",
+  "{source} doesn’t record blocks": "{source} không ghi lại khối",
   "Chat before {date} wasn’t recorded (history imported from {source}).": "Trò chuyện trước {date} không được ghi lại (lịch sử nhập từ {source}).",
   "from {source}": "từ {source}",
   "{victim} was killed by {killer}": "{victim} bị {killer} hạ gục",

@@ -557,6 +557,7 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "Gear: Unknown. Their history is from {source}, which doesn’t record gear.": "장비: 알 수 없음. 이 기록은 장비를 기록하지 않는 {source}에서 왔습니다.",
   "Unknown": "알 수 없음",
   "{source} doesn’t record chat": "{source}은(는) 채팅을 기록하지 않습니다",
+  "{source} doesn’t record blocks": "{source}은(는) 블록을 기록하지 않습니다",
   "Chat before {date} wasn’t recorded (history imported from {source}).": "{date} 이전 채팅은 기록되지 않았습니다({source}에서 가져온 기록).",
   "from {source}": "{source}에서",
   "{victim} was killed by {killer}": "{victim}이(가) {killer}에게 처치됨",

@@ -165,14 +165,14 @@ function planSteps() {
   return el('ol', { class: 'net-steps imp-steps' },
     step(LA('Find out which database Plan uses.'), ...LAparts('Open {file} on your server and look under {section}: {type} is the default, or it says MySQL.', { file: code('plugins/Plan/config.yml'), section: code('Database'), type: code('Type: SQLite') }),
       more(LA('On a network'), el('p', { text: LA('Plan on a proxy (Velocity or BungeeCord) always uses MySQL, and its file holds every server behind it. Make the copy there: it’s the one with the most history.') }))),
-    step(LA('Make a safe copy with Plan’s backup command.'), ...LAparts('In the server console type {command} (or {slash} in game, as an operator). Plan writes a copy into the {folder} folder, with a name that starts {name} and ends {ext}.', {
-      command: code('plan db backup'), slash: code('/plan db backup'), folder: code('plugins/Plan'), name: code('sqlite-backup-'), ext: code('.db'),
+    step(LA('Make a safe copy with Plan’s backup command.'), ...LAparts('In the server console type {command} (or {slash} in game, as an operator). Plan writes a copy into the {folder} folder, with a name that starts {name} or {mysql} and ends {ext}.', {
+      command: code('plan db backup'), slash: code('/plan db backup'), folder: code('plugins/Plan'), name: code('sqlite-backup-'), mysql: code('mysql-backup-'), ext: code('.db'),
     }),
     more(LA('More about the copy'),
+      el('p', { text: LA('If you’ve removed Plan, put it back on long enough to run the backup.') }),
       el('p', { text: LA('Don’t download database.db itself while the server is running: a copy taken while Plan is writing to it can be broken. If the backup command isn’t there, stop the server first, then download database.db.') }),
       el('p', {}, ...LAparts('On a proxy the command starts with {velocity} on Plan 5.1 and newer ({old} on older versions).', { velocity: code('planproxy'), old: code('planbungee, planvelocity') }), ' ', code('planproxy db backup')),
       el('p', { text: LA('The copy is made in the background and can take a few minutes on a big server. Wait until Plan says it’s done before downloading it.') }))),
-    step(LA('If Plan uses MySQL, the same command does it.'), ...LAparts('{command} copies the MySQL database into one SQLite file, with a name that starts {name}, so there’s only one kind of file to upload.', { command: code('plan db backup'), name: code('mysql-backup-') })),
     step(LA('Download the file.'), ...LAparts('Use your host’s file manager, or an FTP program such as FileZilla, to download it from the {folder} folder to your computer.', { folder: code('plugins/Plan') })),
     step(LA('Drop it below.'), LA('It’s read here, in your browser. Only the stats taken out of it are sent to mcstats; the file itself never leaves your computer.')));
 }

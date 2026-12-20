@@ -557,6 +557,7 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "Gear: Unknown. Their history is from {source}, which doesn’t record gear.": "装備：不明。この履歴は装備を記録しない {source} からのものです。",
   "Unknown": "不明",
   "{source} doesn’t record chat": "{source} はチャットを記録しません",
+  "{source} doesn’t record blocks": "{source} はブロックを記録しません",
   "Chat before {date} wasn’t recorded (history imported from {source}).": "{date} より前のチャットは記録されていません（履歴は {source} からインポート）。",
   "from {source}": "{source} から",
   "{victim} was killed by {killer}": "{victim} は {killer} に倒された",

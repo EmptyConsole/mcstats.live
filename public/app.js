@@ -4964,6 +4964,15 @@ function renderPlayerBlockTiles(animate = false) {
     pick.hidden = archived();
     const mode = archived() ? 'total' : pick.value;
     const node = $(`#p-${kind}`), sub = $(`#p-${kind}-sub`);
+    // someone known only from an import (Plan doesn't count blocks): not "not counted here", unknown
+    const imp = state.playerData?.imported;
+    if (!b && imp?.only && mode !== 'today') {
+      delete node.dataset.text;
+      delete node.dataset.value;
+      node.textContent = L('Unknown');
+      sub.textContent = L('{source} doesn’t record blocks', { source: importedName(imp.source) });
+      continue;
+    }
     if (!b) {
       delete node.dataset.text;
       delete node.dataset.value;

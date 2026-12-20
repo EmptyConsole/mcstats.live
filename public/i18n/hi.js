@@ -557,6 +557,7 @@ window.MCS_I18N = { lang: 'hi', strings: {
   "Gear: Unknown. Their history is from {source}, which doesn’t record gear.": "गियर: अज्ञात। इनका इतिहास {source} से है, जो गियर दर्ज नहीं करता।",
   "Unknown": "अज्ञात",
   "{source} doesn’t record chat": "{source} चैट दर्ज नहीं करता",
+  "{source} doesn’t record blocks": "{source} ब्लॉक दर्ज नहीं करता",
   "Chat before {date} wasn’t recorded (history imported from {source}).": "{date} से पहले की चैट दर्ज नहीं हुई ({source} से आयात किया गया इतिहास)।",
   "from {source}": "{source} से",
   "{victim} was killed by {killer}": "{victim} को {killer} ने मारा",

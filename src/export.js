@@ -200,7 +200,7 @@ const ITEMS = {
           return [
             unknown ? UNKNOWN : r.ts_ms, unknown ? fmtSpan(r.span_from, r.span_to) : null, r.victim, r.victim_uuid,
             unknown ? UNKNOWN : r.killer, unknown ? UNKNOWN : r.killer_uuid, unknown ? UNKNOWN : r.mob,
-            r.cause === 'unknown' || !r.cause ? UNKNOWN : r.cause, r.weapon, r.weapon_item, r.backend || null,
+            r.cause === 'unknown' || !r.cause ? UNKNOWN : r.cause, unknown ? UNKNOWN : r.weapon, unknown ? UNKNOWN : r.weapon_item, r.backend || null,
             r.uncounted ? 'no' : 'yes', src(r.source),
           ];
         }),

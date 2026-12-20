@@ -558,6 +558,7 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   "Gear: Unknown. Their history is from {source}, which doesn’t record gear.": "العتاد: غير معروف. سجلّه من {source}، الذي لا يسجّل العتاد.",
   "Unknown": "غير معروف",
   "{source} doesn’t record chat": "لا يسجّل {source} الدردشة",
+  "{source} doesn’t record blocks": "لا يسجّل {source} الكتل",
   "Chat before {date} wasn’t recorded (history imported from {source}).": "لم تُسجَّل الدردشة قبل {date} (السجل مستورد من {source}).",
   "from {source}": "من {source}",
   "{victim} was killed by {killer}": "قتل {killer} اللاعب {victim}",
