@@ -36,6 +36,9 @@ describe('the mod’s list', () => {
     const key = await newKey(a);
     const send = (players, extra = { afk_after: 300 }) => upload(key, null, { path: '/api/ingest/online', body: { players, ...extra } });
     const kept = async () => (await rows(a, 'SELECT players, afk_after FROM backend_online'))[0];
+    // before the mod has sent anything the page hears nothing from it (and says it isn't connected); after, it has
+    const view = await viewerCookie(a);
+    expect((await get(a, '/api/status', view)).mod_ago).toBe(null);
 
     expect((await send([{ uuid: ALEX, name: 'Alex', afk: true, idle: 320 }, { uuid: STEVE, name: 'Steve' }])).status).toBe(200);
     const first = await kept();
@@ -43,6 +46,7 @@ describe('the mod’s list', () => {
     expect(first.afk_after).toBe(300);
     expect(Math.abs(Date.now() / 1000 - 320 - since)).toBeLessThan(5);
     expect(JSON.parse(first.players)[1].afk).toBeUndefined();
+    expect((await get(a, '/api/status', view)).mod_ago).toBeLessThan(5);
     // twenty seconds on, still AFK: the same moment, whatever "idle" has grown to
     expect((await send([{ uuid: ALEX, name: 'Alex', afk: true, idle: 900 }, { uuid: STEVE, name: 'Steve' }])).status).toBe(200);
     expect(JSON.parse((await kept()).players)[0].afk).toBe(since);

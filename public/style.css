@@ -4392,19 +4392,29 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 
 /* ---------- the playerbase (app.js "the playerbase", src/insights.js) ---------- */
 
-/* This week vs last week: cells joined by 1px edge lines, like the number tiles, inside the card */
-/* hairlines between the cells drawn by each cell (right and below) and cut off at the grid's edge, so a short last row
-   leaves no grey gap */
-.wk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin: 2px 0 0; overflow: hidden; }
-.wk-cell { padding: 8px 12px 9px; min-width: 0; box-shadow: 1px 0 0 var(--grid), 0 1px 0 var(--grid); }
+/* This week vs last week: one row of cells running to the card's edges, a hairline above them and between them, so
+   each label lines up with the card's title and the card's own edge closes the row. Each cell draws its lines right and
+   below, cut off at the grid's edge, so a short last row leaves no grey gap. */
+.wk-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  margin: 0 -16px -16px; border-top: 1px solid var(--grid); overflow: hidden;
+}
+.wk-grid > .empty { padding: 12px 16px; }
+.wk-cell { padding: 10px 16px 12px; min-width: 0; box-shadow: 1px 0 0 var(--grid), 0 1px 0 var(--grid); }
 .wk-label { font-size: 12.5px; font-weight: 500; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wk-value { font: 400 30px/1.15 var(--px-30); margin-top: 1px; white-space: nowrap; overflow: hidden; }
-.wk-sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 12px; color: var(--muted); }
+/* the change, and under it what it was: always two lines, so every cell reads the same */
+.wk-sub { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; font-size: 12px; color: var(--muted); }
 .wk-delta { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-2); }
 .wk-tone.wk-up { color: var(--good); }
 .wk-tone.wk-down { color: var(--critical); }
 .wk-flat { color: var(--muted); font-weight: 500; }
-.wk-was { white-space: nowrap; }
+.wk-was { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 600px) {
+  /* (cards have 12px of padding there) */
+  .wk-grid { margin: 0 -12px -12px; }
+  .wk-cell, .wk-grid > .empty { padding-left: 12px; padding-right: 12px; }
+}
 
 /* New and returning players: the bars, and beside them how many newcomers came back */
 .dbar.dnew { fill: var(--series-2); }

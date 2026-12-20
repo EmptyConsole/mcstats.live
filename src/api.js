@@ -281,6 +281,9 @@ export async function handleApi(request, env, url, ctx) {
       ...(await cached(db, `silences:${season.n ?? 'all'}:${Math.floor(Date.now() / 300_000)}`, 300, () => silences(db, lo, hi, Math.floor(Date.now() / 1000)))),
       // history brought in from elsewhere (src/imports/plan.js): { source, from, to } (unix seconds), or null
       imported: importedSpan(env),
+      // seconds since the mod last uploaded anything (it sends who's online every 20 seconds), null if it never has:
+      // the page says the mod isn't connected when the server is up and this is old or missing
+      mod_ago: Number(env.LAST_UPLOAD_AT) ? Math.max(0, Math.floor(Date.now() / 1000) - Number(env.LAST_UPLOAD_AT)) : null,
     });
   }
 

@@ -150,6 +150,10 @@ describe('the Activity page’s weeks and newcomers', () => {
     expect(d.week.now.players).toBe(2);
     expect(d.week.now.new).toBe(1);
     expect(d.week.before.players).toBe(1);
+    // the last 24 hours against the 24 before: both today, nobody the day before
+    expect(d.day.now.players).toBe(2);
+    expect(d.day.now.new).toBe(1);
+    expect(d.day.before.players).toBe(0);
     expect(d.days.at(-1).players).toBe(2);
     expect(d.days.at(-1).new).toBe(1);
     expect(d.regulars).toBeTruthy();

@@ -1301,7 +1301,7 @@ connections; the page reconnects by itself.
   ([AFK time](#afk-time)).
 - **Home, over weeks and months** (`src/insights.js`, `GET /api/insights`, cached 5 minutes): **This week vs last
   week** (players, newcomers, sessions, time played, PvP kills, deaths and mob kills, the last 7 days against the 7
-  before); **New and returning players** each day (a newcomer is someone on for the first time that day, merged
+  before, or with Day picked, kept in the browser, the last 24 hours against the 24 before); **New and returning players** each day (a newcomer is someone on for the first time that day, merged
   accounts counted as one and hidden players left out), with how many of the last 7 and 30 days' newcomers came back
   another day; a **Calendar** of the past year's players a day; **Retention**: for each of the last six months'
   newcomers, the share still playing 1, 2 … 12 weeks on (a week is drawn only once everyone in that month has reached
@@ -1445,8 +1445,9 @@ connections; the page reconnects by itself.
   can leave players out: it names at most a sample, and players who turned off "Allow Server Listings" show as
   "Anonymous Player". Each check counts everyone either one names, once. While the mod's list is recent (75 seconds),
   the player count is that union and the server counts as up even if the ping fails; a mod shutdown report marks it
-  down. Without a recent list it's the ping alone, as before, and if the server reports more players than it names,
-  the dashboard shows a warning.
+  down. Without a recent list it's the ping alone, as before, and while the server is up with nothing from the mod for
+  3 minutes (`mod_ago` in `/api/status`, from `LAST_UPLOAD_AT`), the dashboard says the mod isn't connected and links
+  to it.
 - Minutes from before mod 1.7.0 where the server counted more players than it named can be filled in from the chat
   log's joins and leaves: `node scripts/backfill-presence.mjs` (a dry run that shows what it would do), then with
   `--apply`. It never names more players at a minute than the server counted then, pairs joins and leaves by name

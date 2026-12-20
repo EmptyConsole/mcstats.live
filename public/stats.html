@@ -176,12 +176,15 @@
         <div id="heatmap" class="chart chart-bars"></div>
       </section>
 
-      <!-- the last 7 days next to the 7 before (app.js renderWeekly, src/insights.js) -->
+      <!-- the last 7 days next to the 7 before, or the last 24 hours next to the 24 before (app.js renderWeekly, src/insights.js) -->
       <section class="card" data-sec="weekly">
         <div class="card-head">
           <div class="card-title">
-            <h2>This week vs last week</h2>
-            <span class="card-sub">the last 7 days next to the 7 before</span>
+            <h2 id="wk-title">This week vs last week</h2>
+            <span class="card-sub" id="wk-label">the last 7 days next to the 7 before</span>
+          </div>
+          <div class="seg" id="wk-range" role="group" aria-label="Compare">
+            <button type="button" data-v="day">Day</button><button type="button" data-v="week">Week</button>
           </div>
         </div>
         <div class="wk-grid" id="wk-grid"></div>

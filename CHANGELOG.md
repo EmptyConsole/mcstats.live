@@ -28,6 +28,10 @@ Nothing yet.
 
 ### Website
 
+- This week vs last week: a Day / Week picker, to compare the last 24 hours with the 24 before. The numbers run to the
+  card's edges, lined up with its title, and each one's change sits above what it was, always on two lines.
+- The warning about uncounted players now says plainly that the mcstats.live mod isn't connected, and shows whenever
+  the server is up without it, with a link to install it.
 - The Terms of Service now say the mod is all rights reserved instead of MIT-licensed: you may download it from
   mcstats.live and run it on your own servers, but not copy, change or redistribute it. Copies of versions released
   before today keep the MIT License.

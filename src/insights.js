@@ -4,6 +4,7 @@
 //              (first seen that day). "New and returning players" draws them as bars and the Calendar as a year of squares.
 //   week       the last 7 days next to the 7 before: players, new players, sessions, time played, PvP kills, deaths
 //              and mob kills (from the game's own counts, src/gamestats.js, mod 2.19.0), for "This week vs last week".
+//   day        the same for the last 24 hours next to the 24 before, for that card's Day picker.
 //   retention  of the new players in the last 7 and 30 days, how many came back on a later day.
 //   cohorts    the players who joined in each of the last six months, and the share of them still playing after each
 //              week since they joined (anyone who played on or after that week), for the Retention chart.
@@ -165,6 +166,7 @@ export async function compute(db, { tz, lo, hi, now }) {
     return { players: who.size, new: fresh, sessions: count, secs, ...(await fights(db, a, b)) };
   };
   const week = { now: await weekOf(end - 7 * DAY, end), before: await weekOf(end - 14 * DAY, end - 7 * DAY) };
+  const day = { now: await weekOf(end - DAY, end), before: await weekOf(end - 2 * DAY, end - DAY) };
 
   // new players who came back on a later day (ones who joined today can't have yet, so they're left out)
   const today = days.length - 1;
@@ -231,7 +233,7 @@ export async function compute(db, { tz, lo, hi, now }) {
   }
   stopped.sort((a, b) => b.last_seen - a.last_seen);
   return {
-    tz, days: out, week, retention, cohorts,
+    tz, days: out, week, day, retention, cohorts,
     regulars: { now: regularNow, quiet, list: stopped.slice(0, 30), min_days: REGULAR_DAYS, gone_days: GONE_DAYS },
   };
 }
@@ -241,7 +243,7 @@ export async function insights(env, url, season) {
   const tz = cleanTz(url.searchParams.get('tz')) || cleanTz(env.TZ_NAME) || 'UTC';
   const now = Math.floor(Date.now() / 1000);
   // (kept five minutes, per zone and season)
-  const key = `insights1:${season.n ?? 'all'}:${tz}`;
+  const key = `insights2:${season.n ?? 'all'}:${tz}`;
   const data = await cached(env.DB, key, 300, () => compute(env.DB, { tz, lo: season.lo, hi: season.hi, now }));
-  return json(data ?? { tz, days: [], week: null, retention: null, cohorts: [], regulars: null });
+  return json(data ?? { tz, days: [], week: null, day: null, retention: null, cohorts: [], regulars: null });
 }

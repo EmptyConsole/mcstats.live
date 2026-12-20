@@ -3045,12 +3045,16 @@ function renderOnlineChips() {
   syncChips($('#online-list'), afkIn('now') ? list : list.map(({ afk, ...p }) => p));
   applyHeads();
   const warn = $('#sample-warning');
-  const last = state.status.last;
-  // (with the live list working, the mod is installed and its list is complete)
-  if (!archived() && !now.live && last && last.up && last.online > last.listed) {
+  const st = state.status;
+  const last = st.last;
+  // The mod sends who's online every 20 seconds (and keeps LAST_UPLOAD_AT within a minute), so a server that's up
+  // with no live list and nothing from the mod for 3 minutes hasn't got it connected: without it, playtime counts
+  // only the names a server ping happens to list.
+  const modQuiet = st.mod_ago == null || st.mod_ago > 180;
+  if (!archived() && !now.live && last && last.up && modQuiet) {
     warn.replaceChildren(
-      `${L('The server reports {n} players but only lists {listed} by name, so some playtime isn’t being counted.', { n: last.online, listed: last.listed })} `,
-      el('a', { href: '/mod', text: L('Installing the mcstats mod') }), ` ${L('(1.7.0 or newer) on the server gives the full list: the mod reports everyone in the tab list.')}`
+      `${L('The mcstats.live mod isn’t connected, so playtime and who’s online may be incomplete.')} `,
+      el('a', { href: '/mod', text: L('Install it on the server') }), '.'
     );
     warn.hidden = false;
   } else {
@@ -3983,6 +3987,8 @@ async function showHome() {
 const ins = {
   data: null, at: 0, tz: null, pending: null,
   grDays: [30, 90, 365].includes(Number(recall('growthDays'))) ? Number(recall('growthDays')) : 90,
+  // "This week vs last week" or "Today vs yesterday" (kept in this browser)
+  wkSpan: recall('compareSpan') === 'day' ? 'day' : 'week',
   jnDays: [7, 30, 90].includes(Number(recall('joinDays'))) ? Number(recall('joinDays')) : 30,
   joins: null, joinsKey: null,
 };
@@ -4006,19 +4012,27 @@ async function renderInsights(animate = false) {
   renderRegulars(d);
 }
 
-// "▲ 12%": how much a figure moved from the week before, and which way. tone: whether up is good news (players,
-// time played) or just a change (kills, deaths).
-function weekDelta(now, before, tone) {
+// "▲ 12%": how much a figure moved from the week (or day) before, and which way. tone: whether up is good news
+// (players, time played) or just a change (kills, deaths).
+function weekDelta(now, before, tone, span) {
   const dir = now > before ? 'up' : now < before ? 'down' : 'flat';
   const pct = before > 0 ? Math.round((Math.abs(now - before) / before) * 100) : null;
-  const text = dir === 'flat' ? L('no change') : pct == null ? L('new this week') : `${dir === 'up' ? '▲' : '▼'} ${num(pct)}%`;
+  const text = dir === 'flat' ? L('no change') : pct == null ? (span === 'day' ? L('new today') : L('new this week')) : `${dir === 'up' ? '▲' : '▼'} ${num(pct)}%`;
   return el('span', { class: `wk-delta wk-${dir}${tone ? ' wk-tone' : ''}`, text });
 }
 
+// The last 7 days next to the 7 before, or (Day) the last 24 hours next to the 24 before.
 function renderWeekly(d, animate) {
   const root = $('#wk-grid');
-  const w = d?.week;
-  if (!w) return root.replaceChildren(el('div', { class: 'empty', text: L('No data yet') }));
+  const span = ins.wkSpan;
+  for (const b of $('#wk-range').children) b.setAttribute('aria-pressed', String(b.dataset.v === span));
+  $('#wk-title').textContent = span === 'day' ? L('Today vs yesterday') : L('This week vs last week');
+  $('#wk-label').textContent = span === 'day' ? L('the last 24 hours next to the 24 before') : L('the last 7 days next to the 7 before');
+  const w = d?.[span];
+  if (!w) {
+    delete root.dataset.keys;
+    return root.replaceChildren(el('div', { class: 'empty', text: L('No data yet') }));
+  }
   const cells = [
     ['players', L('Players'), num, true],
     ['new', L('New players'), num, true],
@@ -4039,9 +4053,17 @@ function renderWeekly(d, animate) {
     const cell = root.querySelector(`[data-k="${key}"]`);
     const now = w.now[key] ?? 0, before = w.before[key] ?? 0;
     setCounter(cell.querySelector('.wk-value'), show(now), now, animate);
-    cell.querySelector('.wk-sub').replaceChildren(weekDelta(now, before, tone), el('span', { class: 'wk-was', text: L('{n} the week before', { n: show(before) }) }));
+    const was = span === 'day' ? L('{n} the day before', { n: show(before) }) : L('{n} the week before', { n: show(before) });
+    cell.querySelector('.wk-sub').replaceChildren(weekDelta(now, before, tone, span), el('span', { class: 'wk-was', text: was }));
   }
 }
+$('#wk-range').addEventListener('click', (e) => {
+  const v = e.target.closest('button')?.dataset.v;
+  if (!v || v === ins.wkSpan) return;
+  ins.wkSpan = v;
+  remember('compareSpan', v);
+  if (ins.data) renderWeekly(ins.data, true);
+});
 
 // The days as bars: the ones who'd played before at the bottom, in the accent, and the new ones on top.
 function renderGrowth(d, animate) {
