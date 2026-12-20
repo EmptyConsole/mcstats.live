@@ -45,7 +45,8 @@ Nothing yet.
 ### Mod 2.21.0
 
 - A config file without the AFK lines gets them (`afk_detection=true`), so AFK detection, on by default, is there to
-  see and change. The mod is now all rights reserved. [Details](mod/CHANGELOG.md#2210-2026-12-21)
+  see and change. It doesn't override AFK time turned off on the website (Admin → Server) or `afk_detection=false`
+  already in the file. The mod is now all rights reserved. [Details](mod/CHANGELOG.md#2210-2026-12-21)
 
 ## 2026-12-20 · mod 2.20.0
 

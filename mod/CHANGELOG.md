@@ -31,7 +31,8 @@ lost), put this line straight under the version's heading, and the notice says s
   files made before then never got its lines, so there was nothing to see or change. Now, when
   `mcstats-chat.properties` has no `afk_detection` line, the mod adds the AFK section at the end of the file once:
   `afk_detection=true` and `afk_after_minutes=5` (or keeps your own `afk_after_minutes`). It's on either way; set it
-  to `false` to turn it off. A file that already says `afk_detection=false` is left as it is.
+  to `false` to turn it off. A file that already says `afk_detection=false` is left as it is, and AFK time turned off on the website (Admin →
+  Server → AFK time) stays off: the new line doesn't override it.
 - **License.** The mod is now all rights reserved, no longer MIT (see the Terms of Service on mcstats.live). Copies of
   2.20.0 and older keep the license they came with.
 
