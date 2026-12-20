@@ -5,6 +5,7 @@
 //
 // 1. The page's code asks for /api/...; this sends those requests to /<server>/api/... instead, where
 //    this server's viewer cookie goes (it's Path=/<server>). fetch and WebSocket both.
+//    The site's own API (/api/site/, /api/account/) is left where it is.
 // 2. The top bar gets a sign-in: to an mcstats account (the site's /account page), which then becomes a
 //    member of this server (chat, and whatever the owner lets you do). Being a member here means nothing on
 //    any other server.
@@ -21,11 +22,14 @@
     return (typeof to === 'string' ? to : s).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
   };
 
-  const scoped = (path) => (typeof path === 'string' && path.startsWith('/api/') ? M.base + path : path);
+  // Not the site's own API, though (/api/site/..., /api/account/...): that isn't any one server's, and under
+  // /<server> nothing answers it. The site analytics' count of this visit (visit.js) is asked of it from here.
+  const ofServer = (path) => path.startsWith('/api/') && !path.startsWith('/api/site/') && !path.startsWith('/api/account/');
+  const scoped = (path) => (typeof path === 'string' && ofServer(path) ? M.base + path : path);
   const scopedUrl = (u) => {
     try {
       const url = new URL(u, location.href);
-      if (url.host === location.host && url.pathname.startsWith('/api/')) {
+      if (url.host === location.host && ofServer(url.pathname)) {
         url.pathname = M.base + url.pathname;
         return url.href;
       }

@@ -774,7 +774,7 @@ step 6, and checks the redirect from step 4. After the secrets and a deploy (ste
    `applications.commands` and permissions `536955904` (this is Way 2's "Add App").
 6. `npm run discord:commands` (`node scripts/discord/commands.mjs`) registers the commands. Run it again whenever
    `src/discord/definitions.js` changes. `-- --guild <id>` registers them in one Discord server only, where they show up at once. Global commands show up within a minute or so.
-7. Deploy (`npm run deploy`, which runs the directory migration first, as always).
+7. Deploy: apply the directory migration (`npm run dir:migrate:remote`), then push to `main`, which deploys (or `npm run deploy` by hand, which does both).
 
 For local development: `wrangler dev` with a tunnel (`cloudflared tunnel --url http://localhost:8787`), and a
 second Discord app ("mcstats dev") pointed at the tunnel, so the real bot is never pointed at a laptop.

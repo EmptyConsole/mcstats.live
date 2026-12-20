@@ -28,6 +28,8 @@ Nothing yet.
 
 ### Website
 
+- Site analytics: a visit to a server's dashboard is counted. The page was asking the server for it instead of the
+  site, and was refused, so "opened a dashboard" ran low.
 - This week vs last week: a Day / Week picker, to compare the last 24 hours with the 24 before. The numbers run to the
   card's edges, lined up with its title, and each one's change sits above what it was, always on two lines.
 - The warning about uncounted players now says plainly that the mcstats.live mod isn't connected, and shows whenever

@@ -16,7 +16,7 @@ It runs on Cloudflare (Workers, Durable Objects, D1), so nothing needs to stay o
 - **Chat log, combat, gear and advancements** (optional): a server mod in `mod/`, as a Fabric mod, a Paper plugin and a
   Forge mod built from the same source, for every Minecraft version from 1.20.1, posts public chat, every death
   (who died, who or what did it, and how), what each player wears and carries, and their advancements, to the Worker,
-  which stores them in D1. It also shows chat typed on the dashboard in game (web chat).
+  which stores them in that server's own database. It also shows chat typed on the dashboard in game (web chat).
   See [mod/README.md](../mod/README.md) for setup, and [mod/CHANGELOG.md](../mod/CHANGELOG.md) for what each of its
   versions added.
 - **Liveview** (admins only, optional): a fourth tab that shows the world as it is right now, in 3D, straight from
@@ -96,10 +96,13 @@ link** (the last step offers to make one: a single address that lets in whoever 
 server's name and password; a public server's stats are simply at its address. A public server can be made private
 later once it has a password.
 
-Updating an existing deployment: `npm run deploy` brings the directory database up to date first (it runs
-`wrangler d1 migrations apply mcstats-directory --remote`, then deploys), so new code never meets an old database.
-Deploying with `wrangler deploy` directly skips that: run `npm run dir:migrate:remote` yourself first, or every
-request that looks a server up fails with HTTP 500 (`no such column`).
+Updating an existing deployment: mcstats.live is connected to Cloudflare Workers Builds, so every push to `main` is
+built and deployed by itself, usually within two minutes (the commit's "Workers Builds: mcstats" check on GitHub says
+how it went). A new file in `directory-migrations/` is applied first, with `npm run dir:migrate:remote`, so new code
+never meets an old database: without it every request that looks a server up fails with HTTP 500 (`no such column`).
+Each server's own database needs nothing: its migrations run when its object next starts. By hand, `npm run deploy`
+does both (it runs `wrangler d1 migrations apply mcstats-directory --remote`, then `wrangler deploy`); a copy of the
+site without Workers Builds is updated that way.
 
 Nothing else is set per deployment: each server's address, time zone, seasons and chat resets are its own settings
 (the **Optional setup** step on `/new`, or `POST /api/site/servers/<server>/settings` with `MC_SERVER`, `TZ_NAME`,
@@ -110,8 +113,9 @@ look are changed from its own dashboard (Admin → Server, below).
 
 ### Moving from the single-server version
 
-The single-server version kept everything in the `mcstats` D1 database and was behind Cloudflare Access. To move it
-into the first server (`LEGACY_SLUG`, `eggsmp`) without stopping the mod:
+This has been done for mcstats.live, and is kept for the record. The single-server version kept everything in the
+`mcstats` D1 database and was behind Cloudflare Access. It was moved into the first server (`LEGACY_SLUG`, `eggsmp`)
+without stopping the mod like this:
 
 1. Do the [Deploy](#deploy) steps above, and also `openssl rand -base64 48 | npx wrangler secret put OPS_TOKEN`.
    Keep the `CHAT_INGEST_TOKEN`, `MC_SERVER` and `ADMIN_EMAIL` secrets: the old shared token keeps working for the
@@ -200,7 +204,7 @@ total, the leaderboard opens on All, and it stops refreshing.
 **Chat resets**: `CHAT_RESETS` (a server setting) is a list of times, separated by commas, like
 `"2026-11-15T18:00:00-08:00"`. At each one the chat log starts over: messages from before the latest reset that has
 passed are no longer shown, searched or counted (the unread badge and each player's message count included). Nothing is
-deleted: they stay in the database, and removing the time (and deploying) brings them back. A time in the future takes
+deleted: they stay in the database, and removing the time brings them back. A time in the future takes
 effect by itself when it arrives. Deaths on the Combat page are not affected.
 
 **Teams**: each season's teams, players' real names, their eggs and their login emails live in the server's own
@@ -600,7 +604,7 @@ server. Players, teams, real names, chat emails and eggs are changed on the page
 `#/admin/analytics` (**Analytics**) is website analytics kept in our own database
 (table `site_visits`, `src/admin/analytics.js`), with no outside service. The page sends `POST /api/hit` with only its
 route (home, chat, combat, admin, or `player:<uuid>`) on each page view, and once a minute while a page is open and
-visible. Rows are per visitor (their Cloudflare Access login), page and UTC day, so storage stays small. The tab shows
+visible. Rows are per visitor (the mcstats account they're signed in to), page and UTC day, so storage stays small. The tab shows
 visitors, page views, time on the site and the share on phones for the last 7, 30 or 90 days or year, a chart of
 each day, the most viewed pages, and each visitor (by IGN where their login is on the roster) with their views, days,
 time and when they were last on. **Leave out admins** (on by default) hides this server's admins' own visits.
@@ -694,10 +698,9 @@ It used to be a separate mod with its own web page and passwords, and is now par
 
 **Turning it on**:
 
-1. Update the dashboard: `npm run db:migrate:remote` (adds the `user_perms` table), `npx wrangler secret put
-   SUPER_ADMIN_EMAIL`, then `npm run deploy` (adds the `LiveRelay` Durable Object).
-2. Put `mcstats-chat-2.0.0.jar` in the server's `mods` folder in place of the older jar, and restart the server. If
-   the standalone Liveview mod was installed, remove it (see [mod/CHANGELOG.md](../mod/CHANGELOG.md)).
+1. The dashboard needs nothing: Liveview is part of every server's page, shown to its admins.
+2. The server runs the mod, 2.0.0 or newer ([Getting the mod](#getting-the-mod)). If the standalone Liveview mod
+   from before was installed, remove it (see [mod/CHANGELOG.md](../mod/CHANGELOG.md)).
 3. In game, as an operator, run `/liveview key viewer`, open the Liveview tab and enter the key. For controls,
    do the same with `/liveview key control` when the page asks.
 
@@ -934,8 +937,8 @@ the data starts; known-offline time is drawn as offline.
 
 ## Database reads
 
-Cloudflare's free D1 plan allows 5 million rows read a day; past that every query is refused until midnight UTC (the
-page then says so). Each open dashboard tab refreshes once a minute, so those queries must read only what changed:
+Each server's data is in its own object's SQLite, where Cloudflare counts every row read (and bills for them past
+the plan's allowance). Each open dashboard tab refreshes once a minute, so those queries must read only what changed:
 sessions by the `end_ts` index, combat updates by row number, the latest server start/stop by `chat_kind`, and the
 season's player total and peak kept for 5 minutes in the `cache` table. A refresh reads under ~100 rows, however long
 the season gets.
@@ -947,26 +950,17 @@ server: its playtime, its place in player counts, peaks and lists, its player pa
 already recorded, and nothing more is recorded for it while it's listed. The chat log still shows its messages.
 Nothing is deleted, so taking the name off brings back what was recorded before it was added.
 
-The admin page does this, or:
-
-```bash
-npx wrangler d1 execute mcstats --remote --command "INSERT OR IGNORE INTO hidden_players (name, note) VALUES ('Name', 'why')"
-npx wrangler d1 execute mcstats --remote --command "DELETE FROM hidden_players WHERE name = 'Name'"
-```
+Admins do this on Admin → Players (a player's **hidden** tick and its note). There's no command for it: the table is
+in the server's own object, which only the dashboard reaches.
 
 ## Merging a player's accounts
 
-The server runs in offline mode, so a player who changes their name gets a new account (a new UUID). A row in
+On a server in offline mode a player who changes their name gets a new account (a new UUID). A row in
 `player_aliases` merges the other account into the main one everywhere: playtime, player counts and lists, the player
 page (both accounts' sessions, chat, gear and advancements), Combat and team colors. Like hidden players it applies to
 everything already recorded and nothing is rewritten; delete the row and the accounts show apart again. Chat log
-messages still show the name they were sent under (with the main account's team color). Put the main name in the
-roster file. The admin page does this, or:
-
-```bash
-npx wrangler d1 execute mcstats --remote --command "INSERT OR REPLACE INTO player_aliases (alias, name) VALUES ('OldName', 'MainName')"
-npx wrangler d1 execute mcstats --remote --command "DELETE FROM player_aliases WHERE alias = 'OldName'"
-```
+messages still show the name they were sent under (with the main account's team color). Admins do this on
+Admin → Players, where a player's row lists the accounts that merge into it.
 
 **Mod and commands** has the mod's download (every jar, starting on the one for the Minecraft version the server
 runs), what changed when a newer one is out, and the mod's in-game commands (`src/mod/commands.js`). Each `/mcstats`
@@ -1131,7 +1125,7 @@ on Google's screen is **mcstats.live** ("Sign in to continue to mcstats.live"):
    `https://mcstats.live/api/account/google/callback` (and `http://localhost:8787/api/account/google/callback` to try it
    locally). No JavaScript origins are needed. Copy the client secret straight away: Google only shows it once.
 5. Put the Client ID in `wrangler.jsonc` (`GOOGLE_CLIENT_ID`, it's public), and the secret in a secret:
-   `npx wrangler secret put GOOGLE_CLIENT_SECRET`. Then `npm run deploy`.
+   `npx wrangler secret put GOOGLE_CLIENT_SECRET`. Then push the `wrangler.jsonc` change, which deploys it.
 
 Locally, add `GOOGLE_CLIENT_ID=…` and `GOOGLE_CLIENT_SECRET=…` to `.dev.vars`.
 
@@ -1473,7 +1467,7 @@ connections; the page reconnects by itself.
 - Occasionally a check wrongly reports nobody online for a minute. When the same players are seen again within
   3.5 minutes, that empty (or offline) reading is replaced by the number of players whose sessions span it.
   Smaller dips are left alone, since someone may really have relogged.
-- Usage on Cloudflare's free tier: about 1,440 Cron runs per day, plus a few D1 rows written per check (1 per player).
+- Usage on Cloudflare: each server's object wakes for its own alarm 1,440 times a day and writes a few rows per check (1 per player).
   The chat mod adds at most one request every 3 seconds while people are talking (one row per message), and an open
   Chat log page checks for new messages every 10 seconds while it's visible. The Combat page loads the season's deaths
   once, then only what's new each minute. Web chat uses one Durable Object holding

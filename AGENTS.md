@@ -8,9 +8,10 @@ mod and Liveview's wire format. This file is the map: where things are, how they
 
 Two rules that are easy to forget at the end of a task (the steps are under Shipping, below):
 
-- **Deploy when it's needed.** A change people would notice isn't done when it's committed, or even when it's pushed: it's done
-  when it's live on mcstats.live. If your work changed anything the Worker serves or runs (see "When to deploy"), commit,
-  push, run `npm run deploy` and check the live site before you call it finished. Don't leave it for someone else to remember.
+- **A push to `main` is the deploy; check it landed.** Cloudflare builds and deploys every push by itself (see
+  "Deploying"). A change people would notice isn't done when it's committed, or even when it's pushed: it's done when
+  it's live on mcstats.live. If your work changed anything the Worker serves or runs, commit, push, wait for the build
+  and check the live site before you call it finished. Don't leave it for someone else to remember.
 - **Every new mod version goes on GitHub Releases.** A mod release isn't finished until its tag `vX.Y.Z` is pushed and
   `node scripts/github-release.mjs` has published it, with its notes and all its jars, at
   https://github.com/EmptyConsole/mcstats.live/releases (see "Releasing the mod"). Every version in mod/CHANGELOG.md
@@ -191,8 +192,9 @@ Three different stores; know which one you're touching.
   re-run (IF NOT EXISTS, `hasColumn` checks). Never edit a migration that has shipped. They run when the object
   starts, so a deploy migrates each server lazily.
 - **DIRECTORY D1**: which servers exist, accounts, sessions, Discord guilds, site analytics counters,
-  `site_settings`. Add a new numbered file in `directory-migrations/`. `npm run deploy` applies them remotely;
-  tests apply them in test/setup.js. Locally: `npm run dir:migrate:local`.
+  `site_settings`. Add a new numbered file in `directory-migrations/`. Apply it to the live database with
+  `npm run dir:migrate:remote` before pushing the code that needs it ("Deploying"); tests apply them in
+  test/setup.js. Locally: `npm run dir:migrate:local`.
 - **DB (old D1, `migrations/`)**: legacy single-server data. Don't add to it.
 
 Server settings (`MC_SERVER`, `TZ_NAME`, `EXTENSIONS`, `EXTENSION_OPTS`, `LAYOUT`, `ACCENT`, …) live in the Tenant and are
@@ -334,7 +336,7 @@ How to keep CHANGELOG.md:
   local date; make it if it isn't there) and under `### Website`, `### Mod X.Y.Z` or `### Discord bot`. Write
   for the people who use the site, in the commit-message voice. Internal changes (tests, refactors, docs for
   developers like this file) need no entry.
-- A change committed but not deployed that day goes under `## Unreleased` instead; when it's deployed, move it under
+- A change committed but not pushed that day goes under `## Unreleased` instead; when it's pushed (and so live), move it under
   that day's heading and leave `## Unreleased` saying "Nothing yet."
 - A website feature that needs a newer mod says "(needs mod X.Y.Z)".
 - Something that stops working the old way, so server owners or members must act (a removed feature, addresses
@@ -352,50 +354,45 @@ How to keep CHANGELOG.md:
 - Work on `main`. A collaborator pushes too: `git fetch` and rebase before pushing.
 - Only commit your own changes. If the tree has someone else's uncommitted work, stage your hunks only
   (`git add -p` or `git apply --cached`); don't stash, autostash, commit or discard theirs.
-- Order: commit (with its CHANGELOG.md bullet) → `git fetch` and rebase → `npm test` → push → deploy, if needed (below)
+- Order: commit (with its CHANGELOG.md bullet) → `git fetch` and rebase → `npm test` → push (which deploys, below)
   → check the live site. A mod release adds steps; see "Releasing the mod".
 - CHANGELOG.md often conflicts on rebase, since both of you add to today's heading: keep both sets of bullets. If
   a collaborator released the mod meanwhile, take the next version after theirs.
 - Commit messages are a short summary of what changed for the user ("Site analytics: pick the time zone days are
   counted in, by place"), not of the code.
 
-### When to deploy
-
-Nothing reaches mcstats.live until `npm run deploy`; pushing to GitHub doesn't deploy. So deploy, without waiting to be
-asked, after pushing any change to:
-
-- `src/` (the Worker, the Durable Objects, the Discord bot), including `src/mod/modinfo.gen.js`
-- `public/` (pages, app.js, CSS, i18n, extensions and their server.js, `public/downloads/` jars)
-- `directory-migrations/` (`npm run deploy` applies them), `src/core/schema.js` (servers migrate as they start)
-- `wrangler.jsonc` (bindings, vars, routes, Durable Object migrations)
-- a mod release: new jars in `public/downloads/` and the regenerated src/mod/modinfo.gen.js are what servers and the
-  dashboard see. Until it's deployed, no server is told about the new version, and servers that update themselves
-  can't download it.
-
-No deploy is needed for changes only to docs (README.md, docs/, AGENTS.md, DESIGN.md, DISCORD.md, CHANGELOG.md),
-`test/`, `scripts/`, `brand/`, mod source that hasn't been released yet, or comments alone (they go out with the next
-deploy). When you're unsure, deploy: it's cheap, and the
-site has only one version.
-
-If a change was committed in an earlier session and never deployed (CHANGELOG.md has bullets under
-`## Unreleased`, or `git log` shows commits since the last deploy), deploy it along with yours, and say so.
-
 ### Deploying
 
-- `npm run deploy` applies DIRECTORY migrations remotely, then runs `wrangler deploy`. Never run `wrangler deploy` on
-  its own after adding a file in directory-migrations/: the new code would meet the old database and 500.
-- wrangler.jsonc has no `account_id`, and the wrangler login can reach more than one Cloudflare account. If the deploy
-  says the D1 database "could not be found [code: 7404]", name the account:
-  `CLOUDFLARE_ACCOUNT_ID=468e40df654459d3e5223bfca9e48673 npm run deploy`.
-- If wrangler says it isn't signed in, ask the user to run `npx wrangler login` (it needs a browser); don't try to
-  get around it.
-- Run `npm test` first and don't deploy a failing build. Never deploy a mod version bump without its jars in
-  `public/downloads/` (the download links would 404; `npm test` fails too).
-- Afterwards, check the live site: open or `curl -sI` https://mcstats.live/ and a page or endpoint your change touched
+**Pushing to `main` deploys.** The repository is connected to Cloudflare Workers Builds: every push to `main` is built
+and put live on mcstats.live by itself, usually within two minutes. So don't push what isn't ready to be live, run
+`npm test` first, and never push a mod version bump without its jars in `public/downloads/` (the download links would
+404; `npm test` fails too).
+
+- **What a push changes on the site**: anything in `src/` (the Worker, the Durable Objects, the Discord bot, including
+  `src/mod/modinfo.gen.js`), `public/` (pages, scripts, CSS, i18n, extensions and their server.js, the jars in
+  `public/downloads/`), `src/core/schema.js` (servers migrate as they start) and `wrangler.jsonc` (bindings, vars,
+  routes, Durable Object migrations). A push of only docs, `test/`, `scripts/`, `brand/` or unreleased mod source is
+  built too, and changes nothing anyone sees.
+- **A new file in `directory-migrations/` is applied before the push**: `npm run dir:migrate:remote`. Don't count on
+  the build to do it: code that reaches the site before its migration meets the old database and 500s. Applying a
+  migration that's already applied does nothing, so when unsure, run it.
+- **See that it landed.** The commit gets a check on GitHub, "Workers Builds: mcstats":
+  `gh api repos/EmptyConsole/mcstats.live/commits/<sha>/check-runs --jq '.check_runs[]|"\(.status) \(.conclusion)"'`
+  (or `npx wrangler deployments list`, newest last). A failed build leaves the old version live: read its log from the
+  check's link, fix it and push again.
+- **Then check the live site**: open or `curl -sI` https://mcstats.live/ and a page or endpoint your change touched
   (for a mod release, `curl -sI https://mcstats.live/downloads/<a new jar>` answers 200). Right after a deploy a
   request can briefly 500 while the new version rolls out; check `npx wrangler tail` before assuming a bug.
-- Then move that day's bullets in CHANGELOG.md from `## Unreleased` to the day's heading (leave "Nothing yet."), commit
-  and push it.
+- **By hand**, when the build is broken or something must go out without a commit: `npm run deploy` applies the
+  DIRECTORY migrations remotely, then runs `wrangler deploy`. Never run `wrangler deploy` on its own after adding a
+  file in directory-migrations/. The next push deploys over it, so commit and push what you deployed.
+- wrangler.jsonc has no `account_id`, and the wrangler login can reach more than one Cloudflare account. If a wrangler
+  command says the D1 database "could not be found [code: 7404]", name the account:
+  `CLOUDFLARE_ACCOUNT_ID=468e40df654459d3e5223bfca9e48673 npm run dir:migrate:remote` (or `npm run deploy`).
+- If wrangler says it isn't signed in, ask the user to run `npx wrangler login` (it needs a browser); don't try to
+  get around it.
+- CHANGELOG.md's `## Unreleased` is for a change committed and deliberately not pushed yet. When it's pushed, move
+  its bullets under that day's heading (leave "Nothing yet.") in the same push.
 
 ### Releasing the mod
 
@@ -413,7 +410,8 @@ A new mod version is six steps, all of them every time. Fabric, Paper and Forge 
    version attached, marked Latest. It needs `gh` signed in with write access (`gh auth status`); `--dry-run` shows
    what it would publish. It's safe to run again: it only adds what's missing. Check the release has all its jars
    (`gh release view vX.Y.Z --json assets --jq '.assets|length'`, one per edition per Minecraft version).
-5. **Deploy** (`npm run deploy`), so the site serves the jars and tells servers about the new version.
+5. **Deployed by the push** in step 3: wait for its build ("Deploying"), since until it's live no server is told
+   about the new version and servers that update themselves can't download it.
 6. **Check** that a new jar downloads from https://mcstats.live/downloads/ and that the release is on GitHub.
 
 If a release was missed, publish it afterwards with `node scripts/github-release.mjs X.Y.Z` (its tag must be on
