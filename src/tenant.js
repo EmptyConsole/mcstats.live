@@ -19,6 +19,7 @@ import { handleApi } from './api.js';
 import { poll, softwareFrom } from './poll.js';
 import { fillGaps } from './gapfill.js';
 import { prunePerf } from './perf.js';
+import { expireStage } from './imports/plan.js';
 import { forgetPerms, loadPerms, ROLES, setRoleStmt } from './roles.js';
 import { clearCache } from './cache.js';
 import { cleanEmail, EMAIL_RE, emailTag, newJoinToken, sameString, sha256Hex } from './session.js';
@@ -88,7 +89,8 @@ export class Tenant extends DurableObject {
   }
 
   serverEnv(extra = {}) {
-    return tenantEnv(this.env, this.tenant, this.db, this.settings, { MOD_HEARD: (wait) => this.modHeard(wait), ...extra });
+    // (STORAGE: the object's own storage, for work too big for one batch: an import, src/imports/plan.js)
+    return tenantEnv(this.env, this.tenant, this.db, this.settings, { MOD_HEARD: (wait) => this.modHeard(wait), STORAGE: this.ctx.storage, ...extra });
   }
 
   // When the mod last got an upload in (any of /api/ingest/*), kept in memory only: { at (ms), path }, or null since
@@ -141,6 +143,7 @@ export class Tenant extends DurableObject {
         if (Math.floor(now / 60) % 60 === 7) {
           await fillGaps(env, now);
           await prunePerf(env.DB, now); // and drop performance figures past their time (src/perf.js)
+          expireStage(this.ctx.storage.sql); // and an import nobody finished (src/imports/plan.js)
         }
       }
     } finally {
@@ -728,6 +731,28 @@ export class Tenant extends DurableObject {
 
   async counts() {
     return Object.fromEntries(DATA_TABLES.map((t) => [t, this.ctx.storage.sql.exec(`SELECT COUNT(*) AS n FROM ${t}`).one().n]));
+  }
+
+  // The players and when mcstats's own checks begin and end (src/ops.js: for scripts/fake-plan.mjs). Nothing private.
+  async playerSummary() {
+    const sql = this.ctx.storage.sql;
+    return {
+      players: sql.exec('SELECT uuid, name, first_seen, source FROM players ORDER BY first_seen').toArray(),
+      first_check: sql.exec('SELECT MIN(ts) AS ts FROM snapshots WHERE source IS NULL').one().ts,
+      last_check: sql.exec('SELECT MAX(ts) AS ts FROM snapshots WHERE source IS NULL').one().ts,
+      // the earliest of anything mcstats recorded itself (seconds; chat and deaths to the ms)
+      first_session: sql.exec('SELECT MIN(start_ts) AS ts FROM sessions WHERE source IS NULL').one().ts,
+      first_chat_ms: sql.exec('SELECT MIN(ts_ms) AS ts FROM chat').one().ts,
+      first_death_ms: sql.exec('SELECT MIN(ts_ms) AS ts FROM deaths WHERE source IS NULL').one().ts,
+      backends: sql.exec('SELECT id, name FROM backends ORDER BY first_seen').toArray(),
+    };
+  }
+
+  // A page of a few tables' rows, by id (src/ops.js), for adding to a test server's made-up history.
+  async readRows(table, after = 0) {
+    if (!['sessions', 'stints', 'deaths'].includes(table)) return { error: `can't read ${table}` };
+    const rows = this.ctx.storage.sql.exec(`SELECT * FROM ${table} WHERE id > ? ORDER BY id LIMIT 5000`, after).toArray();
+    return { rows, next: rows.length === 5000 ? rows.at(-1).id : null };
   }
 
   // rows: [[...values]] in the order of `columns`; replaces rows with the same key, so a chunk can be sent twice.

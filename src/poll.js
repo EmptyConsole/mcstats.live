@@ -60,13 +60,15 @@ export async function poll(env, nowSeconds, onPing = null) {
   let { online } = merged;
 
   const [dup, open, hidden, afkOpen, stintsOpen] = await db.batch([
-    db.prepare('SELECT 1 FROM snapshots WHERE ts = ?').bind(ts),
-    db.prepare('SELECT id, uuid, start_ts FROM sessions WHERE end_ts >= ?').bind(ts - SESSION_GAP),
+    db.prepare('SELECT source FROM snapshots WHERE ts = ?').bind(ts),
+    db.prepare('SELECT id, uuid, start_ts FROM sessions WHERE end_ts >= ? AND source IS NULL').bind(ts - SESSION_GAP),
     db.prepare('SELECT name FROM hidden_players'),
     db.prepare('SELECT uuid, start_ts FROM afk WHERE end_ts >= ?').bind(ts - SESSION_GAP),
-    db.prepare('SELECT id, uuid, backend FROM stints WHERE end_ts >= ?').bind(ts - SESSION_GAP),
+    db.prepare('SELECT id, uuid, backend FROM stints WHERE end_ts >= ? AND source IS NULL').bind(ts - SESSION_GAP),
   ]);
-  if (dup.results.length) return; // this minute was already recorded
+  // this minute was already recorded (unless only by an import: mcstats's own check takes its place, src/imports/plan.js)
+  if (dup.results.some((r) => r.source == null)) return;
+  const imported = dup.results.length > 0;
 
   // Hidden players (the hidden_players table) aren't recorded or counted at all.
   const skip = new Set(hidden.results.map((r) => r.name.toLowerCase()));
@@ -91,6 +93,7 @@ export async function poll(env, nowSeconds, onPing = null) {
   const afkNow = Math.min(afk.count, online);
 
   const stmts = [
+    ...(imported ? [db.prepare('DELETE FROM snapshots WHERE ts = ?').bind(ts), db.prepare('DELETE FROM snapshot_backends WHERE ts = ?').bind(ts)] : []),
     db.prepare('INSERT INTO snapshots (ts, up, online, max, listed, afk) VALUES (?, ?, ?, ?, ?, ?)')
       .bind(ts, up ? 1 : 0, online, max, seen.size, afkNow),
     db.prepare(
@@ -119,7 +122,7 @@ export async function poll(env, nowSeconds, onPing = null) {
         db.prepare('INSERT INTO sessions (uuid, start_ts, end_ts, host) VALUES (?, ?, ?, ?)').bind(uuid, ts, ts, host),
         db.prepare(
           `INSERT INTO players (uuid, name, first_seen) VALUES (?, ?, ?)
-           ON CONFLICT(uuid) DO UPDATE SET name = excluded.name`
+           ON CONFLICT(uuid) DO UPDATE SET name = excluded.name, source = NULL`
         ).bind(uuid, name, ts)
       );
     }
@@ -146,7 +149,7 @@ export async function poll(env, nowSeconds, onPing = null) {
   }
 
   // (after the check's own row: a stretch counted back from before this check adds itself to the checks since)
-  stmts.push(...afk.stmts, ...[...afk.hours].map((h) => rebuildHour(db, h)));
+  stmts.push(...afk.stmts, ...[...afk.hours, ...(imported ? [hourTs] : [])].map((h) => rebuildHour(db, h)));
 
   await db.batch(stmts);
   if (seen.size) await repairBlips(db, ts);
@@ -154,15 +157,14 @@ export async function poll(env, nowSeconds, onPing = null) {
 
 // An hour's figures worked out again from its checks (after some of them changed). An hour with no checks kept
 // is left as it is.
-export const rebuildHour = (db, h) => db.prepare(
-  `INSERT INTO hourly (hour_ts, samples, up_samples, online_sum, peak, afk_sum, active_peak)
+export const REBUILD_HOUR_SQL = `INSERT INTO hourly (hour_ts, samples, up_samples, online_sum, peak, afk_sum, active_peak)
    SELECT ?1, COUNT(*), SUM(up), SUM(online), MAX(online), SUM(afk), MAX(online - afk) FROM snapshots WHERE ts >= ?1 AND ts < ?1 + 3600
    HAVING COUNT(*) > 0
    ON CONFLICT(hour_ts) DO UPDATE SET
      samples = excluded.samples, up_samples = excluded.up_samples,
      online_sum = excluded.online_sum, peak = excluded.peak,
-     afk_sum = excluded.afk_sum, active_peak = excluded.active_peak`
-).bind(h);
+     afk_sum = excluded.afk_sum, active_peak = excluded.active_peak`;
+export const rebuildHour = (db, h) => db.prepare(REBUILD_HOUR_SQL).bind(h);
 
 // What a check records, from the server-list ping (mcstatus.io's answer, or null if it failed) and the
 // server mod's recent list of who's online (src/online.js, or null without a recent one):

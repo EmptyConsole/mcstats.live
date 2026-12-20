@@ -238,6 +238,48 @@ describe('caches', () => {
   });
 });
 
+describe('importing and exporting', () => {
+  // Admin → Import data and Export data act on the server in the path, and only for its own owners and admins.
+  const UUID = '00000000-0000-4000-8000-0000000000d1';
+  const stage = (server, body, cookie) => call(`/${server.slug}/api/admin/import/plan/stage`, { method: 'POST', cookie, body });
+  const begin = { step: 'begin', info: { file: 'database.db', plan_version: '5.6', servers: [{ name: 'Survival', uuid: 'x', backend: '' }] } };
+  const ms = Date.now() - 30 * 86_400_000;
+
+  it('A’s owner can’t stage, preview, import, remove or export on B, and A’s import never shows on B', async () => {
+    const a = await makeServer('imp-iso-a');
+    const b = await makeServer('imp-iso-b');
+    // A's owner, with A's cookie, aiming at B: refused everywhere
+    for (const step of ['preview', 'commit', 'cancel', 'remove']) {
+      expect([401, 403]).toContain((await call(`/${b.slug}/api/admin/import/plan/${step}`, { method: 'POST', cookie: a.cookie, body: {} })).status);
+    }
+    expect([401, 403]).toContain((await stage(b, begin, a.cookie)).status);
+    for (const path of ['/api/admin/import', '/api/admin/export/counts', '/api/admin/export/players', '/api/admin/export/chat']) {
+      expect([401, 403]).toContain((await call(`/${b.slug}${path}`, { cookie: a.cookie })).status);
+    }
+
+    // A imports a player and a session into A; a server named in the body is ignored
+    expect((await stage(a, { ...begin, server: b.id, slug: b.slug }, a.cookie)).status).toBe(200);
+    const rows = (kind, list) => stage(a, { step: 'rows', kind, rows: list, server: b.id, slug: b.slug }, a.cookie);
+    expect((await rows('users', [[UUID, 'OnlyOnA', ms]])).status).toBe(200);
+    expect((await rows('sessions', [[UUID, '', 0, ms, ms + 3_600_000, 0, 0, 0, null]])).status).toBe(200);
+    expect((await call(`/${a.slug}/api/admin/import/plan/commit`, { method: 'POST', cookie: a.cookie, body: { server: b.id } })).status).toBe(200);
+
+    const has = (server) => runInDurableObject(tenant(server), (_o, s) => s.storage.sql.exec('SELECT COUNT(*) AS n FROM players WHERE uuid = ?', UUID).one().n);
+    expect(await has(a)).toBe(1);
+    expect(await has(b)).toBe(0);
+    // B's own pages know nothing of it: no import, no rows in its export
+    const bImport = await (await call(`/${b.slug}/api/admin/import`, { cookie: b.cookie })).json();
+    expect(bImport.plan).toBeFalsy();
+    const bPlayers = await (await call(`/${b.slug}/api/admin/export/players`, { cookie: b.cookie })).json();
+    expect(JSON.stringify(bPlayers)).not.toContain('OnlyOnA');
+    const aPlayers = await (await call(`/${a.slug}/api/admin/export/players`, { cookie: a.cookie })).json();
+    expect(JSON.stringify(aPlayers)).toContain('OnlyOnA');
+    // and B's owner can't remove A's import from B's side
+    expect((await call(`/${b.slug}/api/admin/import/plan/remove`, { method: 'POST', cookie: b.cookie, body: {} })).status).toBe(409);
+    expect(await has(a)).toBe(1);
+  });
+});
+
 describe('joining', () => {
   it('a wrong password and a server that doesn’t exist get the same answer', async () => {
     const a = await makeServer('same-a');

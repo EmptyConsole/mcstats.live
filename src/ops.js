@@ -7,6 +7,10 @@
 //   POST /api/ops/servers/<slug>/key       a new mod key for it (the shared one, as setup makes it), shown once
 //   POST /api/ops/servers/<slug>/import    { table, columns, rows }   rows into that server's own database
 //   GET  /api/ops/servers/<slug>/counts    rows in each of its tables
+//   GET  /api/ops/servers/<slug>/players   its players (uuid, name, first seen) and its first and last minute check of
+//                                          its own: for a test server's made-up history (scripts/fake-plan.mjs)
+//   GET  /api/ops/servers/<slug>/rows?table=sessions|stints|deaths&after=<id>   its rows, 5000 at a time, by id:
+//                                          for adding to a test server's made-up history (scripts/fake-network.mjs)
 //   POST /api/ops/servers/<slug>/finish    copying is done: take uploads and check the server again
 import { sameString, hashPassword, MIN_PASSWORD, cleanEmail, EMAIL_RE, newApiKey, sha256Hex } from './session.js';
 import { forgetSlug, newServerId, serverBySlug, setPublicFlag, slugProblem } from './directory.js';
@@ -64,12 +68,14 @@ export async function handleOps(request, env, url) {
     return json({ ok: true, id: row.id, info });
   }
 
-  const m = /^\/servers\/([a-z0-9-]{1,32})\/(import|counts|finish|key)$/.exec(path);
+  const m = /^\/servers\/([a-z0-9-]{1,32})\/(import|counts|finish|key|players|rows)$/.exec(path);
   if (!m) return json({ error: 'not found' }, 404);
   const row = await serverBySlug(env, m[1], { fresh: true });
   if (!row) return json({ error: 'no such server' }, 404);
   const stub = tenantStub(env, row.id);
   if (m[2] === 'counts') return json(await stub.counts());
+  if (m[2] === 'players') return json(await stub.playerSummary());
+  if (m[2] === 'rows') return json(await stub.readRows(url.searchParams.get('table'), Number(url.searchParams.get('after')) || 0));
   if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
   if (m[2] === 'key') {
     const key = newApiKey(row.id);

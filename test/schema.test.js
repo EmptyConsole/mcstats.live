@@ -25,16 +25,19 @@ describe('server schema', () => {
         const cols = shape(sql.exec(`PRAGMA table_info(${t})`).toArray());
         // user_perms gains a role and a chat_admin column here, and the checks, hours and the mod's list their AFK
         // columns (src/afk.js), what's recorded which of a network's servers it came from (src/backends.js), and
-        // (mod 2.19.0) a session the address its player joined with and a death the item it was done with;
+        // (mod 2.19.0) a session the address its player joined with and a death the item it was done with, and
+        // (imports, src/imports/plan.js) where a row came from, a session's AFK time and a death's unknown time;
         // everything else is identical
         const added = {
           user_perms: [['role', 'TEXT', true, "'member'", 0], ['chat_admin', 'INTEGER', true, '0', 0]],
-          snapshots: [['afk', 'INTEGER', true, '0', 0]],
+          snapshots: [['afk', 'INTEGER', true, '0', 0], ['source', 'TEXT', false, null, 0]],
+          players: [['source', 'TEXT', false, null, 0]],
           hourly: [['afk_sum', 'INTEGER', true, '0', 0], ['active_peak', 'INTEGER', false, null, 0]],
           server_online: [['afk_after', 'INTEGER', false, null, 0]],
           chat: [['backend', 'TEXT', true, "''", 0]],
-          deaths: [['backend', 'TEXT', true, "''", 0], ['weapon_item', 'TEXT', false, null, 0]],
-          sessions: [['host', 'TEXT', false, null, 0]],
+          deaths: [['backend', 'TEXT', true, "''", 0], ['weapon_item', 'TEXT', false, null, 0], ['source', 'TEXT', false, null, 0],
+            ['time_unknown', 'INTEGER', true, '0', 0], ['span_from', 'INTEGER', false, null, 0], ['span_to', 'INTEGER', false, null, 0]],
+          sessions: [['host', 'TEXT', false, null, 0], ['source', 'TEXT', false, null, 0], ['afk_secs', 'INTEGER', false, null, 0]],
           gear: [['backend', 'TEXT', true, "''", 0]],
           advancements: [['backend', 'TEXT', true, "''", 0]],
         };

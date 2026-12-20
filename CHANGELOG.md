@@ -38,6 +38,17 @@ Nothing yet.
   kills are listed by their weapon's name).
 - **Admin → Performance**: ticks per second, milliseconds per tick, memory, entities and chunks over the last day,
   week or month, and a list of lag spikes with what was going on at the time (needs mod 2.19.0).
+- **Admin → Import data**: bring in the history Plan (Player Analytics) recorded before mcstats came, from a copy of
+  its database. The file is read in your browser; you see what would be added before anything is, and wherever
+  mcstats was already keeping track, its own records win, to the minute. Plan's players, playtime, PvP kills, deaths
+  and who was online then show across the dashboard, marked "from Plan", with "Unknown" where Plan didn't record a
+  detail. "Remove imported Plan data" takes it all out again.
+- **Admin → Export data**: download everything mcstats holds for your server (players, playtime, sessions, deaths and
+  kills, the chat log, advancements, gear, teams and who was online), imported history included, as CSV, Excel or
+  JSON, for all time, a season or dates you pick. Keys, passwords and email addresses are never in it.
+- Charts hatch the time when nothing was recorded (mcstats was cut off, or a gap in imported history) as "Nothing
+  recorded" instead of drawing an empty server. Time after the mod said the server stopped is still drawn as
+  offline.
 - A bar chart's last label ("Today") no longer runs off the right edge.
 - Admin → Server can hide players with little playtime: switched on, anyone who has played less than 5 minutes (or
   however many you pick) is left out of the leaderboard, the player search and the count of players seen. They're

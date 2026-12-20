@@ -153,31 +153,36 @@ async function describePending(db) {
 }
 
 // GET /api/combat[?after=ID] — every death in the season, oldest first, as compact rows
-// [id, ts (unix seconds), victim, killer or null, cause, mob or null, backend, weapon or null, item or null], plus the uuid of each player
-// named (by lowercased name) when it's known. after=ID gives only deaths logged since that id.
+// [id, ts (unix seconds), victim, killer or null, cause, mob or null, backend, weapon or null, item or null, imported], plus the
+// uuid of each player named (by lowercased name) when it's known. after=ID gives only deaths logged since that id.
+// imported: null for mcstats's own; for an import's (src/imports/plan.js; their ids are below zero, so they're never
+// "since" anything), [source, span_from, span_to] where only the session it happened in is known (seconds), else [source].
 export async function combatData(env, url, season) {
   const db = env.DB;
   await describePending(db);
   const after = Math.max(0, Math.floor(Number(url.searchParams.get('after'))) || 0);
+  const since = url.searchParams.has('after') ? after : -(2 ** 52);
   // A live update (after=ID) reads only newer deaths by row number; the + keeps SQLite from reading the
   // whole season through the time index instead. A first load reads the season through that index.
   const T = after ? '+ts_ms' : 'ts_ms';
   // on a network: one backend's deaths (?backend=), and each backend's own bounds where a season is for one (src/seasons.js)
   const { lo, hi } = readSpan(season);
   const rows = await db.prepare(
-    `SELECT id, ts_ms, ${canonName('victim')}, ${canonUuid('victim', 'victim_uuid')}, ${KILLER('')}, ${KILLER_UUID('')}, cause, mob, backend, weapon, weapon_item FROM deaths
+    `SELECT id, ts_ms, ${canonName('victim')}, ${canonUuid('victim', 'victim_uuid')}, ${KILLER('')}, ${KILLER_UUID('')}, cause, mob, backend, weapon, weapon_item,
+            source, time_unknown, span_from, span_to FROM deaths
      WHERE ${T} >= ? AND ${T} < ? AND id > ? AND ${COUNTED} AND ${notHidden('victim')}${backendWhere(url, season)} ORDER BY ${T}, id LIMIT 50000`
-  ).bind(lo * 1000, hi * 1000, after).raw();
+  ).bind(lo * 1000, hi * 1000, since).raw();
   const uuids = {};
   let maxId = after;
-  const out = rows.map(([id, ts, victim, victimUuid, killer, killerUuid, cause, mob, backend, weapon, item]) => {
+  const out = rows.map(([id, ts, victim, victimUuid, killer, killerUuid, cause, mob, backend, weapon, item, source, unknown, spanFrom, spanTo]) => {
     if (victimUuid) uuids[victim.toLowerCase()] = victimUuid;
     if (killer && killerUuid) uuids[killer.toLowerCase()] = killerUuid;
     if (id > maxId) maxId = id;
     // (the weapon, by name and by what was held, only for a kill by a player: the Combat page's Top PvP weapons)
-    return [id, Math.floor(ts / 1000), victim, killer, cause || 'other', mob, backend, killer ? weapon : null, killer ? item : null];
+    const imported = source ? (unknown ? [source, Math.floor(spanFrom / 1000), Math.floor(spanTo / 1000)] : [source]) : null;
+    return [id, Math.floor(ts / 1000), victim, killer, cause || 'other', mob, backend, killer ? weapon : null, killer ? item : null, imported];
   });
-  return json({ cols: ['id', 'ts', 'victim', 'killer', 'cause', 'mob', 'backend', 'weapon', 'item'], rows: out, uuids, max_id: maxId });
+  return json({ cols: ['id', 'ts', 'victim', 'killer', 'cause', 'mob', 'backend', 'weapon', 'item', 'imported'], rows: out, uuids, max_id: maxId });
 }
 
 // GET /api/combat/log — death messages, newest first, `limit` at a time, as the chat log gives them
@@ -203,15 +208,17 @@ export async function combatLog(env, url, season) {
   else if (q.get('type') === 'other') where.push(`${KILLER('d.')} IS NULL`);
   for (const [key, cmp] of [['before', '<'], ['after', '>']]) {
     if (!q.has(key)) continue;
-    const c = /^(\d+):(\d+)$/.exec(q.get(key));
+    const c = /^(\d+):(-?\d+)$/.exec(q.get(key));
     if (!c) return json({ error: 'bad cursor' }, 400);
     where.push(`(d.ts_ms ${cmp} ? OR (d.ts_ms = ? AND d.id ${cmp} ?))`);
     args.push(Number(c[1]), Number(c[1]), Number(c[2]));
   }
   const { results } = await env.DB.prepare(
-    `SELECT c.id, c.ts_ms AS ts, c.kind, c.uuid, c.name, c.text, c.display, c.rich, c.backend, ${KILLER('d.')} AS killer, d.cause, d.mob, d.attr_note,
+    `SELECT d.id, d.ts_ms AS ts, 'death' AS kind, COALESCE(c.uuid, d.victim_uuid) AS uuid, COALESCE(c.name, d.victim) AS name, c.text, c.display, c.rich,
+            d.backend, ${KILLER('d.')} AS killer, d.cause, d.mob, d.attr_note, d.weapon, d.weapon_item,
+            d.source AS imported, d.time_unknown, d.span_from, d.span_to,
             ${afkOn(env) ? diedAfk('d') : '0'} AS afk
-     FROM deaths d JOIN chat c ON c.id = d.id
+     FROM deaths d LEFT JOIN chat c ON c.id = d.id AND d.source IS NULL
      WHERE ${where.join(' AND ')} ORDER BY d.ts_ms DESC, d.id DESC LIMIT ?`
   ).bind(...args, limit + 1).all();
   const parse = (s) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };

@@ -100,6 +100,11 @@ summary, and share chat both ways, with players talking into the game through `/
   mcstats.live), or you pick one for everyone. Times show in your server's time zone or each viewer's.
 - **Extensions** for servers that need more, such as LuckPerms groups, all-advancements runs, and bounties, fishing and
   classes for servers with those plugins.
+- **Bring your history with you**: used Plan (Player Analytics) before? Import its database and your charts,
+  leaderboards and player pages reach back to before mcstats came. It's read in your browser, and wherever mcstats
+  was already keeping track, mcstats's own numbers are kept.
+- **Take your data anywhere**: download everything mcstats holds for your server, imported history included, as CSV,
+  Excel or JSON.
 - **Updates**: the dashboard tells you when a new mod version is out. If you let it, the mod updates itself.
 
 ### Check any server

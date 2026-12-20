@@ -89,13 +89,17 @@ export async function playerBlocks(db, uuids, today) {
 }
 
 // Everyone's mob kills in each hour of [from, to): [[hour_ts, kills]], hidden players left out. Also when the
-// numbers begin (the first hour anything was counted), so a chart can hatch what came before.
+// numbers begin (the first hour anything was counted), so a chart can hatch what came before. An import's mob kills
+// (src/imports/plan.js), only known per session, count at the hour in the middle of the part of the session kept.
 export async function mobKillHours(db, from, to) {
   const rows = await db.prepare(
-    `SELECT s.hour_ts, SUM(s.mob_kills) FROM stat_hours s LEFT JOIN players p ON p.uuid = s.uuid
-     WHERE s.hour_ts >= ? AND s.hour_ts < ? AND (p.name IS NULL OR ${notHidden('p.name')})
-     GROUP BY s.hour_ts ORDER BY s.hour_ts`
+    `SELECT hour_ts, SUM(n) FROM (
+       SELECT s.hour_ts, s.mob_kills AS n, p.name FROM stat_hours s LEFT JOIN players p ON p.uuid = s.uuid WHERE s.hour_ts >= ?1 AND s.hour_ts < ?2
+       UNION ALL
+       SELECT m.hour_ts, m.n, p.name FROM import_mob_kills m LEFT JOIN players p ON p.uuid = m.uuid WHERE m.hour_ts >= ?1 AND m.hour_ts < ?2
+     ) WHERE name IS NULL OR ${notHidden('name')}
+     GROUP BY hour_ts ORDER BY hour_ts`
   ).bind(from, to).raw();
-  const first = await db.prepare('SELECT MIN(hour_ts) AS ts FROM stat_hours').first();
+  const first = await db.prepare('SELECT MIN(ts) AS ts FROM (SELECT MIN(hour_ts) AS ts FROM stat_hours UNION ALL SELECT MIN(hour_ts) FROM import_mob_kills)').first();
   return { rows, since: first?.ts ?? null };
 }

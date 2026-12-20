@@ -99,7 +99,10 @@ async function fights(db, a, b) {
   ).bind(a * 1000, b * 1000).first();
   let mob = null;
   try {
-    const m = await db.prepare('SELECT SUM(mob_kills) AS n, COUNT(*) AS rows FROM stat_hours WHERE hour_ts >= ? AND hour_ts < ?').bind(a, b).first();
+    const m = await db.prepare(
+      `SELECT SUM(n) AS n, COUNT(*) AS rows FROM (SELECT mob_kills AS n FROM stat_hours WHERE hour_ts >= ?1 AND hour_ts < ?2
+         UNION ALL SELECT n FROM import_mob_kills WHERE hour_ts >= ?1 AND hour_ts < ?2)`
+    ).bind(a, b).first();
     mob = m?.rows ? m.n : null;
   } catch { /* not there yet */ }
   return { kills: row?.kills ?? 0, deaths: row?.deaths ?? 0, mob_kills: mob };

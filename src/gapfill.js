@@ -22,7 +22,9 @@ const ROWS_PER_INSERT = 20; // D1 allows 100 bound values per statement
 
 export async function fillGaps(env, nowSeconds, { lookback = LOOKBACK } = {}) {
   const db = env.DB;
-  const snaps = await db.prepare('SELECT ts, up, max FROM snapshots WHERE ts > ? ORDER BY ts').bind(nowSeconds - lookback).raw();
+  // (mcstats's own checks: an import's (src/imports/plan.js) don't count as recorded here, but a gap an import covers
+  // is left as the import has it)
+  const snaps = await db.prepare('SELECT ts, up, max FROM snapshots WHERE ts > ? AND source IS NULL ORDER BY ts').bind(nowSeconds - lookback).raw();
   const gaps = [];
   for (let i = 1; i < snaps.length; i++) {
     if (snaps[i][0] - snaps[i - 1][0] >= GAP_MIN) gaps.push([snaps[i - 1], snaps[i]]);
@@ -30,6 +32,8 @@ export async function fillGaps(env, nowSeconds, { lookback = LOOKBACK } = {}) {
   const report = [];
   for (const [[a, upA, maxA], [b]] of gaps) {
     if (nowSeconds - b < SETTLE) { report.push({ from: a, to: b, filled: false, why: 'too recent' }); continue; }
+    const imported = await db.prepare('SELECT 1 FROM snapshots WHERE ts > ? AND ts < ? AND source IS NOT NULL LIMIT 1').bind(a, b).first();
+    if (imported) { report.push({ from: a, to: b, filled: false, why: 'imported' }); continue; }
     const caughtUp = await db.prepare('SELECT 1 FROM chat WHERE ts_ms > ? LIMIT 1').bind(b * 1000).first();
     if (!caughtUp) { report.push({ from: a, to: b, filled: false, why: 'chat not caught up yet' }); continue; }
     report.push({ from: a, to: b, filled: true, ...(await fillGap(db, a, b, upA, maxA)) });
@@ -45,8 +49,8 @@ async function fillGap(db, a, b, upA, maxA) {
     db.prepare('SELECT uuid, name FROM players'),
     db.prepare('SELECT name FROM hidden_players'),
     db.prepare(`SELECT s.id, s.uuid, p.name, (SELECT st.backend FROM stints st WHERE st.uuid = s.uuid AND st.end_ts = ?1 LIMIT 1) AS backend
-      FROM sessions s JOIN players p ON p.uuid = s.uuid WHERE s.end_ts = ?1 AND s.start_ts <= ?1`).bind(a),
-    db.prepare('SELECT id, uuid, end_ts FROM sessions WHERE start_ts = ?').bind(b),
+      FROM sessions s JOIN players p ON p.uuid = s.uuid WHERE s.end_ts = ?1 AND s.start_ts <= ?1 AND s.source IS NULL`).bind(a),
+    db.prepare('SELECT id, uuid, end_ts FROM sessions WHERE start_ts = ? AND source IS NULL').bind(b),
     db.prepare(
       `SELECT ts_ms, kind, uuid, name, text, backend FROM chat
        WHERE kind IN ('join', 'leave', 'server') AND ts_ms > ? AND ts_ms <= ? ORDER BY ts_ms, id`

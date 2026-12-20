@@ -250,6 +250,13 @@ gold `#a8782a` when earned, green `#55ff55` description) copy the game's own col
   before the server's data starts are hatched, like any chart's time before its data.
 - Several small line charts side by side (Combat's Over time) each have their own key above them; three to a row
   while each still gets about 200px (a container query), one under another below that.
+- Time nobody recorded (a silence mcstats can't explain, or a gap around imported history) is hatched the same way
+  as the time before the data starts and labelled "Nothing recorded", in the chart and its tooltip: never drawn as an
+  empty or offline server. Time after the server said it stopped is drawn as offline, as before.
+- Imported data is marked quietly, never loudly: a small `.imp-tag` ("from Plan") in `--ink-2` on a `--surface-2`
+  chip with a 1px `--edge` inset, beside a player's name, a session or a death. What an import couldn't know says
+  "Unknown" (never 0 or a blank); a death with no exact time shows "Unknown time" where its time would be, and the
+  session it happened in underneath.
 - On a right-to-left page (Arabic) the page mirrors, but time still runs left to right: charts and the range
   controls that step through time (`.range-ctl`) keep `direction: ltr`.
 

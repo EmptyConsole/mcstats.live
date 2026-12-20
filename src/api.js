@@ -31,8 +31,17 @@ import { mobKillHours, playerBlocks } from './gamestats.js';
 import { insights } from './insights.js';
 import { readJoins } from './joins.js';
 import { readPerf } from './perf.js';
+import { currentImport, handleImport } from './imports/plan.js';
+import { handleExport } from './export.js';
+import { silences } from './silences.js';
 
 const DAY = 86400;
+
+// What the dashboard needs to know of an import: where from, and the time it covers (unix seconds), or null.
+function importedSpan(env) {
+  const i = env.STORAGE ? currentImport(env.STORAGE.sql) : null;
+  return i && i.from != null ? { source: 'plan', from: Math.floor(i.from / 1000), to: Math.ceil(i.to / 1000) } : null;
+}
 
 function range(url, defaultDays, maxDays) {
   const now = Math.floor(Date.now() / 1000);
@@ -151,6 +160,16 @@ export async function handleApi(request, env, url, ctx) {
     if (request.method === 'GET') return adminState(env, season);
     return json({ error: 'method not allowed' }, 405);
   }
+  // Admin → Import data and Export data (src/imports/plan.js, src/export.js): this server's admins only.
+  if (url.pathname === '/api/admin/import' || url.pathname.startsWith('/api/admin/import/')) {
+    if (!isAdmin(env, who)) return json({ error: 'forbidden' }, 403);
+    return handleImport(request, env, url, who);
+  }
+  if (url.pathname.startsWith('/api/admin/export/')) {
+    if (!isAdmin(env, who)) return json({ error: 'forbidden' }, 403);
+    if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
+    return handleExport(env, url);
+  }
   if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
   // How the server itself runs (mod 2.19.0, src/perf.js): Admin → Performance, this server's admins only.
   if (url.pathname === '/api/admin/perf') return isAdmin(env, who) ? readPerf(env, url) : json({ error: 'forbidden' }, 403);
@@ -258,6 +277,10 @@ export async function handleApi(request, env, url, ctx) {
       accounts: await accountMode(db),
       // a network's backends, each with whether it's up and how many are on it now (src/backends.js); [] otherwise
       backends: backends.length ? await backendsNow(db, backends) : [],
+      // stretches nothing was recorded, and stretches the server is known to have been off (src/silences.js)
+      ...(await cached(db, `silences:${season.n ?? 'all'}:${Math.floor(Date.now() / 300_000)}`, 300, () => silences(db, lo, hi, Math.floor(Date.now() / 1000)))),
+      // history brought in from elsewhere (src/imports/plan.js): { source, from, to } (unix seconds), or null
+      imported: importedSpan(env),
     });
   }
 
@@ -278,14 +301,19 @@ export async function handleApi(request, env, url, ctx) {
       `SELECT ${canonUuid('p.name', 'p.uuid')} AS uuid, ${canonName('p.name')} AS name, MIN(p.first_seen) AS first_seen,
               SUM(MIN(s.end_ts + ?3, ?2) - MAX(s.start_ts, ?1)) AS secs,
               COUNT(*) AS sessions,
-              MIN(MAX(s.end_ts), ?2 - ?3) AS last_seen
+              MIN(MAX(s.end_ts), ?2 - ?3) AS last_seen,
+              SUM(COALESCE(s.afk_secs, 0)) AS imported_afk
        FROM sessions s JOIN players p ON p.uuid = s.uuid
        WHERE s.end_ts > ?1 - ?3 AND s.start_ts < ?2 AND ${notHidden('p.name')}
        GROUP BY lower(${canonName('p.name')}) ORDER BY secs DESC`
     ).bind(from, to, POLL_SECONDS).all();
-    // how much of each one's time was AFK (src/afk.js), for the leaderboard's active time and its split bars
+    // how much of each one's time was AFK (src/afk.js), for the leaderboard's active time and its split bars; an
+    // import's AFK time is only known per session (src/imports/plan.js), so it's added in whole
     const away = afkOn(env) ? await afkTotals(db, from, to, POLL_SECONDS) : new Map();
-    for (const p of results) p.afk = Math.min(p.secs, away.get(String(p.name).toLowerCase()) || 0);
+    for (const p of results) {
+      p.afk = afkOn(env) ? Math.min(p.secs, (away.get(String(p.name).toLowerCase()) || 0) + p.imported_afk) : 0;
+      delete p.imported_afk;
+    }
     return json({ from, to, players: await withoutShort(env, results) });
   }
 
@@ -406,10 +434,22 @@ export async function handleApi(request, env, url, ctx) {
     const hidden = group && await db.prepare('SELECT 1 FROM hidden_players WHERE name = ?').bind(group.name).first();
     if (!group || hidden) return json({ error: 'not found' }, 404);
     const player = { uuid: group.uuid, name: group.name, first_seen: group.first_seen };
+    // ([start, end, source]: source is null for mcstats's own, 'plan' for an imported one, src/imports/plan.js)
     const sessions = await db.prepare(
-      `SELECT MAX(start_ts, ?1), MIN(end_ts, ?2 - ?3) FROM sessions
+      `SELECT MAX(start_ts, ?1), MIN(end_ts, ?2 - ?3), source FROM sessions
        WHERE uuid IN (${marks(group.uuids)}) AND end_ts > ?1 - ?3 AND start_ts < ?2 ORDER BY start_ts`
     ).bind(lo, hi, POLL_SECONDS, ...group.uuids).raw();
+    // what of theirs was imported, so the page can say so: { source, from, to, secs, only (nothing of mcstats's own) },
+    // and the nicknames Plan saw them use
+    const imp = await db.prepare(`SELECT COUNT(*) AS own FROM sessions WHERE uuid IN (${marks(group.uuids)}) AND source IS NULL`)
+      .bind(...group.uuids).first();
+    const fromPlan = await db.prepare(
+      `SELECT COUNT(*) AS n, MIN(start_ts) AS a, MAX(end_ts) AS b FROM sessions WHERE uuid IN (${marks(group.uuids)}) AND source IS NOT NULL`
+    ).bind(...group.uuids).first();
+    if (fromPlan?.n) player.imported = { source: 'plan', from: fromPlan.a, to: fromPlan.b + POLL_SECONDS, only: !imp.own };
+    const nicks = await db.prepare(`SELECT DISTINCT nickname FROM import_nicknames WHERE uuid IN (${marks(group.uuids)}) ORDER BY last_used DESC`)
+      .bind(...group.uuids).raw().catch(() => []);
+    if (nicks.length) player.nicknames = nicks.map((r) => r[0]);
     // first seen this season (null if they haven't played in it)
     player.first_seen = season.n ? (sessions[0]?.[0] ?? null) : player.first_seen;
     // what they last wore and carried (not limited to the season: it's their latest)

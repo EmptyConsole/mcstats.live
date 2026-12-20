@@ -594,7 +594,85 @@ export const MIGRATIONS = [
       if (!hasColumn(sql, 'deaths', 'weapon_item')) sql.exec('ALTER TABLE deaths ADD COLUMN weapon_item TEXT');
     },
   },
+  {
+    // Imported history (src/imports/plan.js: Admin → Import data). Every row an import adds says where it came from
+    // (source = 'plan'; NULL is mcstats's own), so it can be taken out again and exported as Plan's. What Plan only
+    // counted per session is kept that way: deaths with no exact time (time_unknown, and the stretch they happened in,
+    // span_from/span_to in ms) and mob kills (import_mob_kills). imports and import_players say what an import did, so
+    // removing it puts everything back; the import_stage_* tables hold an upload while its admin looks at the preview.
+    v: 19,
+    up(sql) {
+      for (const t of ['players', 'sessions', 'stints', 'deaths', 'snapshots', 'snapshot_backends', 'perf']) {
+        if (!hasColumn(sql, t, 'source')) sql.exec(`ALTER TABLE ${t} ADD COLUMN source TEXT`);
+        sql.exec(`CREATE INDEX IF NOT EXISTS ${t}_source ON ${t} (source) WHERE source IS NOT NULL`);
+      }
+      if (!hasColumn(sql, 'sessions', 'afk_secs')) sql.exec('ALTER TABLE sessions ADD COLUMN afk_secs INTEGER');
+      if (!hasColumn(sql, 'deaths', 'time_unknown')) sql.exec('ALTER TABLE deaths ADD COLUMN time_unknown INTEGER NOT NULL DEFAULT 0');
+      if (!hasColumn(sql, 'deaths', 'span_from')) sql.exec('ALTER TABLE deaths ADD COLUMN span_from INTEGER');
+      if (!hasColumn(sql, 'deaths', 'span_to')) sql.exec('ALTER TABLE deaths ADD COLUMN span_to INTEGER');
+      sql.exec(`CREATE TABLE IF NOT EXISTS import_mob_kills (
+        id         INTEGER PRIMARY KEY,
+        uuid       TEXT NOT NULL,
+        backend    TEXT NOT NULL DEFAULT '',
+        hour_ts    INTEGER NOT NULL,
+        n          INTEGER NOT NULL,
+        span_from  INTEGER NOT NULL,
+        span_to    INTEGER NOT NULL,
+        source     TEXT NOT NULL
+      )`);
+      sql.exec('CREATE INDEX IF NOT EXISTS import_mob_kills_hour ON import_mob_kills (hour_ts)');
+      sql.exec(`CREATE TABLE IF NOT EXISTS import_nicknames (
+        uuid       TEXT NOT NULL,
+        nickname   TEXT NOT NULL,
+        last_used  INTEGER,
+        source     TEXT NOT NULL,
+        PRIMARY KEY (uuid, nickname)
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS imports (
+        source  TEXT PRIMARY KEY,
+        at      INTEGER NOT NULL,
+        by      TEXT,
+        info    TEXT NOT NULL
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS import_players (
+        uuid        TEXT NOT NULL,
+        source      TEXT NOT NULL,
+        added       INTEGER NOT NULL,
+        first_seen  INTEGER,
+        PRIMARY KEY (source, uuid)
+      )`);
+      stageTables(sql);
+    },
+  },
 ];
+
+// An upload being looked at before it's imported (src/imports/plan.js). Times are Plan's, in ms. backend: the
+// mcstats backend it goes to ('' on a single server); proxy: 1 for a network's proxy, whose figures are the network's.
+export function stageTables(sql) {
+  sql.exec('CREATE TABLE IF NOT EXISTS import_stage_info (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  sql.exec(`CREATE TABLE IF NOT EXISTS import_stage_users (
+    uuid TEXT PRIMARY KEY, name TEXT NOT NULL, registered INTEGER NOT NULL
+  )`);
+  sql.exec(`CREATE TABLE IF NOT EXISTS import_stage_sessions (
+    id INTEGER PRIMARY KEY, uuid TEXT NOT NULL, backend TEXT NOT NULL, proxy INTEGER NOT NULL,
+    start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL, deaths INTEGER NOT NULL, mob_kills INTEGER NOT NULL,
+    afk_ms INTEGER NOT NULL, host TEXT
+  )`);
+  sql.exec('CREATE INDEX IF NOT EXISTS import_stage_sessions_uuid ON import_stage_sessions (uuid, start_ms)');
+  sql.exec(`CREATE TABLE IF NOT EXISTS import_stage_kills (
+    id INTEGER PRIMARY KEY, killer_uuid TEXT NOT NULL, victim_uuid TEXT NOT NULL, backend TEXT NOT NULL,
+    ts_ms INTEGER NOT NULL, weapon TEXT, cause TEXT
+  )`);
+  sql.exec('CREATE INDEX IF NOT EXISTS import_stage_kills_victim ON import_stage_kills (victim_uuid, ts_ms)');
+  sql.exec(`CREATE TABLE IF NOT EXISTS import_stage_tps (
+    id INTEGER PRIMARY KEY, backend TEXT NOT NULL, proxy INTEGER NOT NULL, ts_ms INTEGER NOT NULL, online INTEGER NOT NULL,
+    tps REAL, mspt REAL, ram INTEGER, entities INTEGER, chunks INTEGER
+  )`);
+  sql.exec('CREATE INDEX IF NOT EXISTS import_stage_tps_ts ON import_stage_tps (proxy, ts_ms)');
+  sql.exec(`CREATE TABLE IF NOT EXISTS import_stage_nicks (
+    uuid TEXT NOT NULL, nickname TEXT NOT NULL, last_used INTEGER, PRIMARY KEY (uuid, nickname)
+  )`);
+}
 
 // Puts InteractiveChat's markers in stored chat back to what was typed (unmark, src/util.js).
 function unmarkChat(sql) {

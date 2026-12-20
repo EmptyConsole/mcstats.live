@@ -586,6 +586,72 @@ visitors, page views, time on the site and the share on phones for the last 7, 3
 each day, the most viewed pages, and each visitor (by IGN where their login is on the roster) with their views, days,
 time and when they were last on. **Leave out admins** (on by default) hides this server's admins' own visits.
 
+### Import data
+
+`#/admin/import` (**Import data**, this server's owners and admins only; `src/imports/plan.js`, the page in
+`public/admin-data.js`, which is loaded only when an admin opens it) brings in history another plugin recorded before
+mcstats came. Each source is a card; Plan (Player Analytics) is the first.
+
+- **The file.** The owner makes a copy with Plan's `plan db backup` (`planproxy db backup` on a proxy since Plan 5.1;
+  it copies MySQL into a SQLite file too, so there is one kind of file) and drops it on the page. sql.js
+  (`sql.js@1.17.0` from jsDelivr, pinned like three.js) opens it **in the browser**; the file never goes to the Worker.
+  The page reads Plan's real schema (`sqlite_master`, `PRAGMA table_info`): sessions keyed by `user_id`/`server_id`
+  or, before Plan's sessions patch, by `uuid`/`server_uuid`; kills by `killer_uuid` (or the old `killer_id`), and
+  optional columns such as `death_cause`, `mspt_*`, `is_proxy` and `join_address_id`. A file with none of Plan's tables,
+  or a layout it can't read, is refused in plain words.
+- **Servers.** On a network each of Plan's servers is matched to a backend by name (case, `-` and `_` ignored) and the
+  admin can change it, or choose "Don't import"; the proxy's samples of who was online stand for the whole network.
+  A single server picks one of Plan's servers. Sessions Plan recorded on the proxy are used only when no backend has
+  any, since they would count the backends' time twice.
+- **Staged preview.** The rows taken out of the file (never IPs, geolocation or ping) go to
+  `POST /api/admin/import/plan/stage` in chunks of 2,000, with a progress bar. The Tenant checks each one and keeps
+  them in `import_stage_*` tables nothing else reads (cleared by Cancel, by the import, and after 24 hours by the
+  hourly alarm). `preview` runs the same code as `commit` without writing, so the numbers shown are the numbers added.
+- **mcstats wins.** mcstats was tracking wherever it has its own minute checks (`snapshots` with `source IS NULL`):
+  checks 180 seconds apart or less join into one stretch, and a stretch runs to its last check plus a minute. Plan's
+  sessions are cut at those edges to the second (a Plan session from 2:10 to 4:00 with mcstats from 3:00 imports as
+  2:10 to 3:00); kills and samples of who was online are kept or dropped by their own time, and a kill is also dropped
+  when mcstats has a death of the same player within 10 seconds of it. **When a session is cut, the deaths and mob
+  kills Plan counted for it are cut in proportion to the part kept, rounded** (and its PvP deaths, which Plan also
+  logged as kills, are taken out of its death count first, so nothing counts twice).
+- **What it becomes.** Every imported row has `source = 'plan'`, in the same tables mcstats uses, so hidden players,
+  merged accounts, seasons (by time), teams and backends treat it like any other data:
+  - players: new ones with Plan's name and first join; for players mcstats knew, `first_seen` moves earlier and
+    `import_players` keeps the old value to put back;
+  - sessions: each backend's as `stints`, a player's stints 2 minutes apart or less merged into `sessions`, with the
+    join address (`host`) and Plan's AFK total (`afk_secs`);
+  - PvP kills: `deaths` rows with killer, victim, time, the weapon as an item and the cause (negative ids, so they
+    never meet the mod's);
+  - deaths Plan only counted per session: `deaths` rows with cause `unknown`, `time_unknown = 1` and the session's
+    span (`span_from`, `span_to`); they count on the middle of it and show as "Unknown time (during a session, …)";
+  - mob kills Plan only counted per session: `import_mob_kills` (mob "Unknown"), read by the mob-kill charts and the
+    week comparison;
+  - samples of who was online: `snapshots` and `snapshot_backends`, with `hourly` rebuilt for every hour touched;
+    TPS and the rest go to `perf` for the 90 days it keeps;
+  - nicknames: `import_nicknames`, shown on the player's page.
+- **Again, and away.** A new import replaces the last one in the same transaction, so nothing counts twice.
+  **Remove imported Plan data** deletes every `source = 'plan'` row, puts `first_seen` back, and rebuilds the hours.
+  A minute check from the mod that lands on an imported minute replaces it. The gap fill (`src/gapfill.js`) ignores
+  imported minutes.
+- **What Plan doesn't know.** The dashboard says "Unknown" (never 0 or blank) for what Plan never records: the chat
+  log says where its recorded chat begins, a player known only from Plan has Unknown gear, advancements and chat, and
+  imported rows carry a quiet "from Plan" tag on the player page, sessions and deaths.
+
+### Export data
+
+`#/admin/export` (**Export data**, owners and admins only; `src/export.js`) downloads what mcstats holds for the
+server, imported history included: players, playtime (totals, per day in the server's zone, sessions, time on each
+backend), deaths and kills, mob kills, the chat log (with lines moderators hid), advancements, gear, teams and roster,
+and every minute's count of who was online. `GET /api/admin/export/counts` gives roughly how many rows each holds;
+`GET /api/admin/export/<item>?cursor=…` returns a page of rows (5,000; 300 players at a time for per-player items),
+read with a cursor, never all at once. Filters: all time, a season or dates; hidden players left out unless asked;
+merged accounts combined unless asked. Every row has a `source` column (`mcstats`, `Plan`, or both for a player), and
+what an import couldn't know is written `Unknown`. The browser writes the file as the pages arrive, with fflate
+(`fflate@0.8.4`, pinned): CSV in a ZIP (the default), Excel (a sheet per item, continued on a second sheet past
+1,048,576 rows) or one JSON file, streamed to disk where the browser can (`showSaveFilePicker`), else gathered in
+`Blob` parts. Keys, password hashes, sessions, tokens, permissions, Discord settings and email addresses are never
+read. File names are `<slug>-mcstats-export-<date>.<ext>`.
+
 ### Performance
 
 `#/admin/performance` (**Performance**, admins only, `GET /api/admin/perf`, `src/perf.js`): how the Minecraft server
@@ -832,6 +898,19 @@ later, though, so once an hour (at :07) the Worker fills such gaps in from the c
 starts/stops (`src/gapfill.js`): a check for each missing minute with whoever was on, sessions carried across the gap,
 and the hourly figures recomputed. It waits until the chat log has caught up past the gap and the gap ended at least
 15 minutes before, and looks back 2 days. The admin page's **Fill gaps now** runs it at once.
+
+## Time nothing was recorded
+
+`/api/status` carries `unrecorded` and `offline`, lists of `[from, to]` (`src/silences.js`, cached for 5 minutes). A
+*silence* is 10 minutes or more with no minute check from either mcstats or an import, from the earliest record on,
+including the time since the last check. Part of a silence is **known offline** when every backend's latest `server`
+line in the chat log at the start of it said the server was stopping, within 5 minutes of the last check: it stays
+offline until a line says it started again, or until checks come back. (The mod sends "Server stopped" when the server
+shuts down cleanly and keeps it on disk if it can't be sent, so a clean stop is reliable; a crash sends nothing.)
+Everything else is **unrecorded**: a crash, the mod losing its connection, mcstats itself being down, the time after
+a start while mcstats is still silent, and the gaps around and inside imported history (Plan never says when a
+server stopped). Charts hatch unrecorded time and label it "Nothing recorded", the way they hatch the time before
+the data starts; known-offline time is drawn as offline.
 
 ## Database reads
 

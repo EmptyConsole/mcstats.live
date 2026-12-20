@@ -8,10 +8,11 @@
 //   node scripts/i18n-check.mjs
 import fs from 'fs';
 import { LANGS } from '../src/lang.js';
-const app = fs.readFileSync('public/app.js', 'utf8');
+// (and public/admin-data.js, the Import and Export data pages, which say theirs the same way)
+const app = fs.readFileSync('public/app.js', 'utf8') + fs.readFileSync('public/admin-data.js', 'utf8');
 const unq = (s) => s.replace(/\\'/g, "'").replace(/\\\\/g, '\\');
 const keys = new Map(); // English text -> null, or [one, other] for a count (Ln)
-for (const m of app.matchAll(/\bL\('((?:[^'\\]|\\.)*)'/g)) keys.set(unq(m[1]), null);
+for (const m of app.matchAll(/\bL(?:parts)?\('((?:[^'\\]|\\.)*)'/g)) keys.set(unq(m[1]), null);
 // the top bar's Save and Sign in (public/tenant.js), through its own T()
 for (const m of fs.readFileSync('public/tenant.js', 'utf8').matchAll(/\bT\('((?:[^'\\]|\\.)*)'/g)) keys.set(unq(m[1]), null);
 for (const m of app.matchAll(/\bLn\([^,]+,\s*'((?:[^'\\]|\\.)*)',\s*'((?:[^'\\]|\\.)*)'/g)) keys.set(unq(m[2]), [unq(m[1]), unq(m[2])]);
@@ -106,7 +107,7 @@ for (const code of Object.keys(LANGS).filter((c) => c !== 'en')) {
 // src/discord/store.js), and the admin page's HTML in public/stats.html. Each language has them in its admin
 // dictionary or, for the words it shares with the dashboard, in the dashboard's.
 const adminKeys = new Map();
-for (const m of app.matchAll(/\bLA\('((?:[^'\\]|\\.)*)'/g)) adminKeys.set(unq(m[1]), null);
+for (const m of app.matchAll(/\bLA(?:parts)?\('((?:[^'\\]|\\.)*)'/g)) adminKeys.set(unq(m[1]), null);
 for (const m of app.matchAll(/\bLAn\([^,]+,\s*'((?:[^'\\]|\\.)*)',\s*'((?:[^'\\]|\\.)*)'/g)) adminKeys.set(unq(m[2]), [unq(m[1]), unq(m[2])]);
 for (const m of fs.readFileSync('src/discord/store.js', 'utf8').matchAll(/^\s+\w+: \{ label: '([^']+)'/gm)) adminKeys.set(m[1], null);
 {

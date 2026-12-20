@@ -85,6 +85,18 @@ function LAn(n, one, other, vars) {
   const s = typeof to === 'string' ? to : to ? (to[pluralRules.select(n)] ?? to.other) : n === 1 ? one : other;
   return fillIn(s, { n: num(n), ...vars });
 }
+// LA() with elements in some of its {placeholders} (a command as code): [text, node, text, …], to append
+function LAparts(s, vars) {
+  const to = adminWord(s);
+  const t = typeof to === 'string' ? to : to?.other ?? s;
+  return t.split(/(\{\w+\})/).map((part) => { const k = /^\{(\w+)\}$/.exec(part)?.[1]; return k && k in vars ? vars[k] : part; }).filter((x) => x !== '');
+}
+// L() with elements in some of its {placeholders} (a player's name in bold): [text, node, text, …], to append
+function Lparts(s, vars) {
+  const to = I18N?.strings[s];
+  const t = typeof to === 'string' ? to : to?.other ?? s;
+  return t.split(/(\{\w+\})/).map((part) => { const k = /^\{(\w+)\}$/.exec(part)?.[1]; return k && k in vars ? vars[k] : part; }).filter((x) => x !== '');
+}
 
 // The page's own HTML (stats.html) is in English: at the start, each piece of text in it, and each title, label and
 // placeholder, that the dictionary has is put in its place. It runs before anything is drawn, so only the page's
@@ -1694,6 +1706,19 @@ function noDataBlock(svg, parent, id, x0, x1, top, height, { label = true, text 
   }
 }
 
+// Stretches nothing was recorded (src/silences.js: no check from mcstats or an import, and no word of the server
+// stopping), hatched the same way with their own words, so a chart doesn't show them as an empty or offline server.
+// x: the chart's time -> x; only the part within [from, to) and [minX, maxX] is drawn.
+function hatchUnrecorded(svg, parent, id, x, from, to, top, height, { minX = -Infinity, maxX = Infinity, label = true } = {}) {
+  for (const [a, b] of state.status?.unrecorded || []) {
+    if (b <= from || a >= to) continue;
+    const x0 = Math.max(minX, x(Math.max(a, from))), x1 = Math.min(maxX, x(Math.min(b, to)));
+    noDataBlock(svg, parent, id, x0, x1, top, height, { label, text: L('Nothing recorded') });
+  }
+}
+// Whether nothing was recorded at time t (for a chart's tooltip).
+const unrecordedAt = (t) => (state.status?.unrecorded || []).some(([a, b]) => t >= a && t < b);
+
 /* ---------- line chart with crosshair ---------- */
 
 // The players-online scale: the smallest of 0-10, 0-15, 0-20, 0-30, 0-40, 0-60, 0-80, 0-100, 0-150 …
@@ -1863,6 +1888,8 @@ function drawLineChart(root, opts, f) {
   if (opts.dataStart && x(opts.dataStart) > m.l - pw) {
     noDataBlock(svg, plot, `${root.id}-hatch`, m.l - pw, Math.min(m.l, x(opts.dataStart)), m.t, ph, { label: false });
   }
+  // and where nothing was recorded later on (also half a width either side, for scrolling into view)
+  if (!opts.noGaps) hatchUnrecorded(svg, plot, `${root.id}-hatch`, x, from - (to - from) / 2, to + (to - from) / 2, m.t, ph);
 
   // the shading between a stacked line and the one under it (the same points), broken at gaps as the lines are
   const bandPath = (pts, upper, lower) => {
@@ -1933,6 +1960,15 @@ function drawLineChart(root, opts, f) {
     const t = from + ((e.clientX - rect.left - m.l) / pw) * (to - from);
     const i = nearest(t);
     const p = pts0[i];
+    // in a stretch nothing was recorded, the tooltip says so rather than showing the nearest reading
+    if (!opts.noGaps && unrecordedAt(t) && Math.abs(p.t - t) > step) {
+      cross.setAttribute('x1', x(t));
+      cross.setAttribute('x2', x(t));
+      cross.setAttribute('visibility', 'visible');
+      markers.forEach((mk) => mk.setAttribute('visibility', 'hidden'));
+      showTip(e.clientX, e.clientY, [{ value: L('Nothing recorded') }, { label: opts.fmtTime(Math.round(t / 60) * 60) }]);
+      return;
+    }
     const px = x(p.t);
     cross.setAttribute('x1', px);
     cross.setAttribute('x2', px);
@@ -2087,6 +2123,7 @@ function drawBars(root, spec, f) {
   // a bar stands for its whole bucket, so the hatch stops at the start of the one the data (or season) begins in
   const firstBar = spec.dataStart && (buckets.find((bk) => spec.dataStart < bk.end)?.start ?? spec.dataStart);
   if (spec.dataStart && firstBar > from) noDataBlock(root_svg, svg, hatchId, m.l, xAt(firstBar), m.t, ph);
+  hatchUnrecorded(root_svg, svg, hatchId, xAt, from, to, m.t, ph);
 
   const gap = slot >= 8 ? 2 * Math.max(2, slot * 0.15) : slot * 0.3;
   const bw = Math.min(40, slot - gap);
@@ -2149,6 +2186,7 @@ function drawBars(root, spec, f) {
     const sy = m.t + ph + 8, sh = 14;
     svg.append(sv('rect', { x: m.l, y: sy, width: pw, height: sh, rx: 3, class: 'strip-bg' }));
     if (spec.dataStart && spec.dataStart > from) noDataBlock(root_svg, svg, hatchId, m.l, xAt(spec.dataStart), sy, sh, { label: false });
+    hatchUnrecorded(root_svg, svg, hatchId, xAt, from, to, sy, sh, { label: false });
     for (const [a, e] of strip.intervals) {
       const x0 = xAt(Math.max(a, from));
       svg.append(sv('rect', { x: x0, y: sy, width: Math.max(1.5, xAt(Math.min(e, to)) - x0), height: sh, class: 'strip-on' }));
@@ -2173,6 +2211,7 @@ function drawBars(root, spec, f) {
       }
       svg.append(sv('rect', { x: m.l, y: cy, width: pw, height: ch, rx: 3, class: 'strip-bg' }));
       if (chatStrip.dataStart && chatStrip.dataStart > from) noDataBlock(root_svg, svg, hatchId, m.l, xAt(chatStrip.dataStart), cy, ch, { label: false });
+      hatchUnrecorded(root_svg, svg, hatchId, xAt, from, to, cy, ch, { label: false });
       const talk = [], marks = [];
       for (const ev of chatStrip.events) {
         const x = xAt(ev[1] / 1000);
@@ -4354,7 +4393,7 @@ async function showPlayer(uuid, { refresh = false } = {}) {
   renderPlayerBackends(r.backends || []);
   setHead($('#p-head'), player.name);
 
-  const sessions = r.sessions.map(([s, e]) => [s, e + r.poll_seconds]);
+  const sessions = r.sessions.map(([s, e, source]) => (source ? [s, e + r.poll_seconds, source] : [s, e + r.poll_seconds]));
   const lastTs = state.status.last?.ts;
   const isOnline = !archived() && lastTs != null && r.sessions.length && r.sessions.at(-1)[1] === lastTs;
   // the stretches of those sessions they were AFK for (src/afk.js), and whether they are right now: the live list
@@ -4383,6 +4422,14 @@ async function showPlayer(uuid, { refresh = false } = {}) {
   else if (r.sessions.length) status.append(L('Last seen {ago}', { ago: ago(r.sessions.at(-1)[1]) }));
   else status.append(L('Not seen this season'));
   if (player.first_seen) status.append(` · ${L('first seen {date}', { date: fmt(player.first_seen, { month: 'short', day: 'numeric', year: 'numeric' }) })}`);
+  // what of theirs came from an import (src/imports/plan.js), said quietly so it isn't taken for mcstats's own
+  const imp = player.imported;
+  if (imp) {
+    status.append(' ', el('span', { class: 'imp-tag', title: L('Imported history: Plan recorded it before mcstats was keeping track.'),
+      text: imp.only ? L('All from {source}', { source: importedName(imp.source) })
+        : L('Playtime before {date} from {source}', { source: importedName(imp.source), date: fmt(imp.to, { month: 'short', day: 'numeric', year: 'numeric' }) }) }));
+  }
+  if (player.nicknames?.length) status.append(` · ${L('Nicknames (from {source}): {names}', { source: 'Plan', names: player.nicknames.slice(0, 5).join(', ') })}`);
 
   const weekAgo = nowSec() - 7 * 86400;
   let week = 0;
@@ -4391,7 +4438,7 @@ async function showPlayer(uuid, { refresh = false } = {}) {
   const animate = live() && state.playerShown === player.uuid;
   if (state.playerShown !== player.uuid) pCtl.set(playerDefaultWindow());
   state.playerShown = player.uuid;
-  state.playerData = { name: player.name, sessions, away, liveSession: isOnline ? sessions.at(-1) : null, chat: chatInfo, gear: r.gear, blocks: r.blocks ?? null };
+  state.playerData = { name: player.name, sessions, away, liveSession: isOnline ? sessions.at(-1) : null, chat: chatInfo, gear: r.gear, blocks: r.blocks ?? null, imported: player.imported ?? null };
   renderPlayerName();
   renderPlayerModel(player.name, r.gear);
   renderPlayerExtensions(player.name, r.gear);
@@ -4437,13 +4484,13 @@ async function showPlayer(uuid, { refresh = false } = {}) {
     return;
   }
   const tbody = el('tbody');
-  recent.forEach(([s, e], i) => {
+  recent.forEach(([s, e, source], i) => {
     const live = i === 0 && isOnline;
     const timeOpts = { hour: 'numeric', minute: '2-digit' };
     // how much of the session they were AFK for, in grey before its length
     const idle = away.reduce((n, [a, b]) => n + Math.max(0, Math.min(b, e) - Math.max(a, s)), 0);
     tbody.append(el('tr', {},
-      el('td', { text: fmt(s, { weekday: 'short', month: 'short', day: 'numeric' }) }),
+      el('td', {}, fmt(s, { weekday: 'short', month: 'short', day: 'numeric' }), source ? ' ' : null, source ? fromTag(source) : null),
       el('td', { class: 'muted' }, `${fmt(s, timeOpts)} – `, live ? el('span', { class: 'badge', text: L('now') }) : fmt(e, timeOpts)),
       el('td', { class: 'num' }, idle >= 60 ? el('span', { class: 'sess-afk', text: L('{n} AFK', { n: dur(idle) }) }) : null, dur(e - s))
     ));
@@ -4530,7 +4577,9 @@ async function renderPlayerAdvancements(name) {
   if (mine !== state.playerAdvReq || state.playerData?.name !== name) return;
   if (!data?.tree?.length) { card.hidden = true; adv.key = null; return; }
   const key = JSON.stringify([name, data.ts, data.tree.length, data.done, data.part]);
-  $('#adv-sub').textContent = advSummary(data);
+  const only = state.playerData?.imported?.only ? state.playerData.imported : null;
+  $('#adv-sub').textContent = only && !Object.keys(data.done || {}).length
+    ? L('Unknown: their history is from {source}, which doesn’t record advancements.', { source: importedName(only.source) }) : advSummary(data);
   if (key === adv.key) return; // nothing new: leave the tab and the scroll position alone
   adv.key = key;
   adv.data = data;
@@ -4811,7 +4860,9 @@ function renderModelNote(name, gear, mainhand) {
     rows.push(line);
   }
   rows.push(...extensions('modelLines', name, gear).flat());
-  const when = gear?.ts ? L('Gear updated {ago}', { ago: ago(gear.ts) }) : L('No gear reported yet');
+  const only = state.playerData?.imported?.only ? state.playerData.imported : null;
+  const when = gear?.ts ? L('Gear updated {ago}', { ago: ago(gear.ts) })
+    : only ? L('Gear: Unknown. Their history is from {source}, which doesn’t record gear.', { source: importedName(only.source) }) : L('No gear reported yet');
   note.replaceChildren(...rows, el('div', { class: 'muted p-model-when', text: when }));
 }
 
@@ -4893,6 +4944,13 @@ function renderPlayerChatTile(animate = false) {
     return;
   }
   const n = mode === 'today' ? c.today : c.total;
+  // someone known only from an import (Plan doesn't record chat) and never seen by mcstats: not 0, unknown
+  const imp = state.playerData?.imported;
+  if (imp?.only && mode !== 'today' && !n) {
+    node.textContent = L('Unknown');
+    $('#p-chat-sub').textContent = L('{source} doesn’t record chat', { source: importedName(imp.source) });
+    return;
+  }
   setCounter(node, num(n), n, animate);
   $('#p-chat-sub').textContent = c.data_start ? L('data starts {date}', { date: chatDataStartLabel(c.data_start) }) : L('no chat logged yet');
 }
@@ -4985,6 +5043,7 @@ function renderPlayerActivity(animate = false, slide = 0, grow = false) {
       describe: (t, iv) => {
         const when = fmt(t, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
         if (state.dataStart && t < state.dataStart) return [{ value: L('No data') }, { label: when }];
+        if (!iv && unrecordedAt(t)) return [{ value: L('Nothing recorded') }, { label: when }];
         if (!iv) return [{ value: L('Offline') }, { label: when }];
         const end = iv === d.liveSession ? L('now') : fmt(iv[1], hm);
         const idleAt = awayIn.find(([a, b]) => t >= a && t < b);
@@ -5483,7 +5542,18 @@ function renderChatEdge() {
       el('strong', { text: L('No chat yet') }),
       el('div', { text: L('Messages show up here once the mcstats-chat mod is running on the server.') })));
   } else if (chat.loading === 'older') top.replaceChildren(el('div', { class: 'chat-note loading', text: L('Loading older messages…') }));
-  else if (!chat.moreBefore) top.replaceChildren(el('div', { class: 'chat-note', text: L('This is the start of the chat log.') }));
+  else if (!chat.moreBefore) {
+    // history imported from elsewhere (src/imports/plan.js) reaches back further than the chat does: say the chat
+    // from then wasn't recorded, rather than that nobody talked
+    const imp = state.status?.imported;
+    const first = chat.messages?.[0]?.ts ? chat.messages[0].ts / 1000 : state.dataStart;
+    // when mcstats itself began: the end of the silence that follows the imported history, if there is one
+    const began = imp ? Math.min(first ?? Infinity, (state.status?.unrecorded || []).find(([, b]) => b >= imp.to)?.[1] ?? imp.to) : null;
+    top.replaceChildren(imp && imp.from < (first ?? Infinity)
+      ? el('div', { class: 'chat-note chat-unrecorded' }, L('This is the start of the chat log.'), ' ',
+        L('Chat before {date} wasn’t recorded (history imported from {source}).', { date: fmt(began, { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }), source: importedName(imp.source) }))
+      : el('div', { class: 'chat-note', text: L('This is the start of the chat log.') }));
+  }
   else top.replaceChildren();
 }
 
@@ -6292,7 +6362,7 @@ function renderOnlineThen(force = false) {
   $('#cg-count').textContent = before ? '' : L('{n} online', { n: num(people.length) });
   const list = $('#cg-online-list');
   if (!people.length) {
-    list.replaceChildren(el('div', { class: 'cg-online-none', text: before ? L('No data yet') : L('Nobody') }));
+    list.replaceChildren(el('div', { class: 'cg-online-none', text: before ? L('No data yet') : unrecordedAt(t) ? L('Nothing recorded') : L('Nobody') }));
     return;
   }
   const heads = onlineView() === 'heads';
@@ -6889,7 +6959,7 @@ document.addEventListener('keydown', (e) => {
 const CAUSE_LABELS = {
   melee: 'Slain', shot: 'Shot', explosion: 'Explosion', fall: 'Fall', fire: 'Fire', lava: 'Lava', drown: 'Drowning',
   void: 'The void', border: 'World border', magic: 'Magic', wither: 'Wither', sonic: 'Sonic boom', lightning: 'Lightning', crush: 'Crushed',
-  suffocation: 'Suffocation', starve: 'Starvation', thorns: 'Thorns', freeze: 'Freezing', other: 'Other',
+  suffocation: 'Suffocation', starve: 'Starvation', thorns: 'Thorns', freeze: 'Freezing', other: 'Other', unknown: 'Unknown',
 };
 const mobLabel = (mob) => mob.replace(/^.*:/, '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 // What ended a death no player caused: the creature if there was one, else how.
@@ -6924,7 +6994,8 @@ function loadCombat() {
     const res = await api(combat.loaded ? `/api/combat?after=${combat.maxId}` : '/api/combat');
     for (const [name, uuid] of Object.entries(res.uuids || {})) combat.uuids.set(name, uuid);
     const have = new Set(combat.rows.map((d) => d.id));
-    const fresh = res.rows.filter((r) => !have.has(r[0])).map(([id, ts, victim, killer, cause, mob, , weapon, item]) => ({ id, ts, victim, killer, cause, mob, weapon, item }));
+    // (imported: [source, span from, span to] for a death an import only knows the session of, src/imports/plan.js)
+    const fresh = res.rows.filter((r) => !have.has(r[0])).map(([id, ts, victim, killer, cause, mob, , weapon, item, imported]) => ({ id, ts, victim, killer, cause, mob, weapon, item, imported }));
     for (const d of fresh) {
       for (const n of [d.victim, d.killer]) {
         const uuid = n && combat.uuids.get(n.toLowerCase());
@@ -7215,6 +7286,7 @@ function drawCombatTotal(root, spec) {
   const plot = sv('g', { 'clip-path': `url(#${clipId})` });
   svg.append(clip, plot);
   if (spec.start && spec.start > x0) noDataBlock(svg, plot, `${root.id}-hatch`, m.l, Math.min(m.l + pw, x(spec.start)), m.t, ph);
+  hatchUnrecorded(svg, plot, `${root.id}-hatch`, x, x0, x1, m.t, ph);
 
   // time labels: the widest-spaced round hours (or days) that still leave each about 80px
   const span = x1 - x0;
@@ -7389,6 +7461,7 @@ function drawCombatChart(root, spec) {
   }
   const firstBar = spec.start && (buckets.find((bk) => spec.start < bk.end)?.start ?? spec.start);
   if (spec.start && firstBar > from) noDataBlock(svg, svg, `${root.id}-hatch`, m.l, xAt(firstBar), m.t, ph);
+  hatchUnrecorded(svg, svg, `${root.id}-hatch`, xAt, from, to, m.t, ph);
 
   const labelEvery = hourly
     ? (slot >= 36 ? 1 : slot >= 18 ? 2 : slot >= 12 ? 3 : 6)
@@ -7623,23 +7696,47 @@ const deathLog = {
 const DEATH_PAGE = 40;
 
 // One death, as the game worded it: every name is a link in its own colors.
+// An imported death (src/imports/plan.js) has no message of its own: it's worded here, says where it came from, and
+// where only the session it happened in is known, says that instead of a time.
+const importedName = (source) => (source === 'plan' ? 'Plan' : source);
+function spanText(a, b) {
+  const t = (x) => fmt(x, { hour: 'numeric', minute: '2-digit' });
+  const sameDay = hourInfo(a).date === hourInfo(b).date;
+  return sameDay ? `${fmt(a, { month: 'short', day: 'numeric' })}, ${t(a)}–${t(b)}` : `${fmt(a, { month: 'short', day: 'numeric' })} ${t(a)} – ${fmt(b, { month: 'short', day: 'numeric' })} ${t(b)}`;
+}
+const fromTag = (source) => el('span', { class: 'imp-tag', text: L('from {source}', { source: importedName(source) }) });
 function deathRow(m, { when = clock(m.ts / 1000) } = {}) {
   const team = m.killer ? teamAt(m.killer, m.ts / 1000) : null;
   const text = el('div', { class: 'dl-text' });
-  if (m.rich) text.append(...richText(m));
+  if (m.imported) {
+    const victim = el('b', { text: shownName(m.name || '') });
+    if (m.killer) text.append(...Lparts('{victim} was killed by {killer}', { victim, killer: el('b', { text: shownName(m.killer) }) }),
+      m.weapon_item ? ` · ${mobLabel(m.weapon_item)}` : '');
+    else text.append(...Lparts('{victim} died (cause unknown)', { victim }));
+    text.append(' ', fromTag(m.imported));
+  } else if (m.rich) text.append(...richText(m));
   else text.append(noTag(m.text));
   if (m.attr_note && m.killer) text.append(byNote(m.killer));
   // whoever died was away from their keyboard at the time (src/afk.js): an easy kill, or a farm gone wrong
   if (m.afk && afkShown()) text.append(' ', el('span', { class: 'dl-afk', text: L('AFK'), title: L('{name} was AFK at the time', { name: shownName(m.name || '') }) }));
   const where = bkTag(m.backend); // on a network, which server it happened on
   if (where) text.append(' ', where);
-  const time = el('button', { type: 'button', class: 'dl-time', text: when,
-    title: `${fmt(m.ts / 1000, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${L('open the chat log here')}` });
-  time.addEventListener('click', () => {
-    chat.pendingJump = { id: m.id, ts: m.ts };
-    location.hash = '#/chat';
-  });
-  return el('div', { class: `dl-row${m.killer ? ' pvp' : ''}${team ? ` by-${team}` : ''}`, 'data-chat-id': m.id, 'data-death': '1' },
+  let time;
+  if (m.imported) {
+    // nothing in the chat log to open; and for a death only counted per session, the session instead of a time
+    const span = m.time_unknown ? L('Unknown time (during a session, {span})', { span: spanText(m.span_from / 1000, m.span_to / 1000) }) : null;
+    time = el('span', { class: 'dl-time dl-time-unknown', text: m.time_unknown ? L('Unknown time') : when,
+      title: span || fmt(m.ts / 1000, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) });
+    if (span) text.append(el('span', { class: 'dl-span', text: L('During a session, {span}', { span: spanText(m.span_from / 1000, m.span_to / 1000) }) }));
+  } else {
+    time = el('button', { type: 'button', class: 'dl-time', text: when,
+      title: `${fmt(m.ts / 1000, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${L('open the chat log here')}` });
+    time.addEventListener('click', () => {
+      chat.pendingJump = { id: m.id, ts: m.ts };
+      location.hash = '#/chat';
+    });
+  }
+  return el('div', { class: `dl-row${m.killer ? ' pvp' : ''}${team ? ` by-${team}` : ''}${m.imported ? ' dl-imported' : ''}`, 'data-chat-id': m.id, 'data-death': '1' },
     el('span', { class: 'dl-icon', title: m.killer ? L('Killed by a player') : naturalCause(m) }, icon(m.killer ? SWORD_ICON : SYS_ICONS.death, 14)),
     text, time);
 }
@@ -8436,6 +8533,7 @@ const ADMIN_SECTIONS = {
   players: ['admin', LA('Players')], teams: ['admin', LA('Teams')], layout: ['layout-admin', LA('Layout & UI')], server: ['server-admin', LA('Server')], extensions: ['extensions-admin', LA('Extensions')],
   roles: ['roles', LA('Roles')], moderation: ['admin', LA('Chat and deaths')], mod: ['admin', LA('Mod and commands')], data: ['admin', LA('Connection and data')], analytics: ['analytics', LA('Analytics')],
   discord: ['discord-admin', 'Discord'], network: ['network-admin', LA('Network')], performance: ['perf-admin', LA('Performance')],
+  import: ['import-admin', LA('Import data')], export: ['export-admin', LA('Export data')],
 };
 function adminTab(name) {
   admin.tab = name;
@@ -12148,6 +12246,39 @@ function renderPerfAdmin() {
   }
 }
 
+/* ---------- Admin → Import data and Export data (public/admin-data.js, loaded the first time either is opened) ---------- */
+
+let dataAdminLoad = null;
+let dataChanged = false; // an import added or removed history: the other pages load again when next shown
+window.addEventListener('mcs-data-changed', () => { dataChanged = true; });
+async function showDataAdmin(which) {
+  showView('admin');
+  adminTab(which);
+  const root = $(`#${which}-admin`);
+  if (!site.perms) {
+    const r = DUMMY ? null : await api('/api/me').catch(() => null);
+    if (r) setMe(r);
+  }
+  if (!site.admin || DUMMY) {
+    root.replaceChildren(el('div', { class: 'card empty', text: DUMMY ? LA('The sample data can’t be imported into or exported.') : L('This page is only for admins.') }));
+    return;
+  }
+  if (!root.childElementCount) root.replaceChildren(el('div', { class: 'card empty', text: L('Loading…') }));
+  dataAdminLoad ??= import('/admin-data.js');
+  let mod;
+  try {
+    mod = await dataAdminLoad;
+  } catch (err) {
+    console.error(err);
+    dataAdminLoad = null;
+    root.replaceChildren(el('div', { class: 'card empty', text: LA('This page’s code couldn’t be fetched. Check the connection and open it again.') }));
+    return;
+  }
+  if (location.hash !== `#/admin/${which}`) return;
+  await (which === 'import' ? mod.showImport(root) : mod.showExport(root));
+  admToc.refresh();
+}
+
 /* ---------- admin search: every setting on the admin page, found by name (⌘F / Ctrl+F on the admin page) ---------- */
 
 // The box at the top of the admin rail. What it searches is put together each time it opens, from four places:
@@ -12207,6 +12338,9 @@ const AFIND_ITEMS = [
   ['extensions', LA('Extensions'), null, 'extension extensions add-on addon addons plugins features'],
   ['performance', LA('Performance'), null, 'tps mspt lag spikes ram memory entities chunks cpu performance slow ticks'],
   ['performance', LA('Lag spikes'), null, 'lag spike tps drop slow freeze'],
+  ['import', LA('Plan (Player Analytics)'), null, 'import plan player analytics history database backup sqlite mysql bring in'],
+  ['export', LA('What to download'), null, 'export download backup csv excel xlsx json zip spreadsheet copy data'],
+  ['export', LA('Format'), null, 'csv excel xlsx json zip file type'],
   ['discord', LA('Discord'), null, 'bot add to discord link discord guild invite bot'],
   ['discord', LA('Shared with Discord'), null, 'privacy what discord sees share'],
   ['discord', LA('Setup'), null, 'preset channels posts'],
@@ -12667,6 +12801,8 @@ document.addEventListener('keydown', (e) => {
 /* ---------- routing & refresh ---------- */
 
 async function route() {
+  // after an import (Admin → Import data), the other pages start again from what's there now
+  if (dataChanged && !location.hash.startsWith('#/admin')) { location.reload(); return; }
   closeTip();
   closeGearMenu();
   showError('');
@@ -12689,6 +12825,8 @@ async function route() {
     else if (location.hash === '#/admin/discord') await showDiscordAdmin();
     else if (location.hash === '#/admin/network') await showNetworkAdmin();
     else if (location.hash === '#/admin/performance') await showPerfAdmin();
+    else if (location.hash === '#/admin/import') await showDataAdmin('import');
+    else if (location.hash === '#/admin/export') await showDataAdmin('export');
     else if (onLive()) await showLive();
     else if (extensionPageAt()) await showExtensionPage(extensionPageAt());
     else await showHome();

@@ -21,7 +21,7 @@
     "binding": "ASSETS",
     "run_worker_first": ["/*",
       "!/extensions/*", "!/i18n/*", "!/partners/*", "!/trims/*", "!/og.png", "!/style.css",
-      "!/app.js", "!/dummy.js", "!/home.js", "!/homefoot.js", "!/homesky.js", "!/home3d.js", "!/liveview.js", "!/mcfont.js", "!/mcicons.js", "!/player3d.js", "!/site.js", "!/tenant.js", "!/ui.js", "!/visit.js", "!/track.js"]
+      "!/app.js", "!/admin-data.js", "!/dummy.js", "!/home.js", "!/homefoot.js", "!/homesky.js", "!/home3d.js", "!/liveview.js", "!/mcfont.js", "!/mcicons.js", "!/player3d.js", "!/site.js", "!/tenant.js", "!/ui.js", "!/visit.js", "!/track.js"]
   },
 
   // The mod versions shown on /new, read from mod/ (scripts/mod-info.mjs writes src/modinfo.gen.js).
