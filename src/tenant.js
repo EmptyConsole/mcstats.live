@@ -727,13 +727,13 @@ export class Tenant extends DurableObject {
     };
   }
 
-  // ---------- RPC: copying the old database in (scripts/copy-tenant.mjs) ----------
+  // ---------- RPC: copying the old database in (scripts/legacy/copy-tenant.mjs) ----------
 
   async counts() {
     return Object.fromEntries(DATA_TABLES.map((t) => [t, this.ctx.storage.sql.exec(`SELECT COUNT(*) AS n FROM ${t}`).one().n]));
   }
 
-  // The players and when mcstats's own checks begin and end (src/ops.js: for scripts/fake-plan.mjs). Nothing private.
+  // The players and when mcstats's own checks begin and end (src/ops.js: for scripts/dev/fake-plan.mjs). Nothing private.
   async playerSummary() {
     const sql = this.ctx.storage.sql;
     return {

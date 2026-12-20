@@ -186,7 +186,7 @@ effect by itself when it arrives. Deaths on the Combat page are not affected.
 
 **Teams**: each season's teams, players' real names, their eggs and their login emails live in the database (the
 `roster` and `roster_email` tables), so they stay out of this public repository. Keep them in `roster-s2.json` (git
-ignores `roster-*.json`; see `roster.example.json` for the format:
+ignores `roster-*.json`; see `scripts/legacy/roster.example.json` for the format:
 `"IGN": { "name": "Real name", "egg": "gravity", "email": "them@example.org" }`, egg ids as in the Egg SMP datapack;
 `email` can be a list) and run `npm run roster:remote` after each change; it replaces the season's roster, takes effect
 at once and needs no deploy. `npm run roster:local` does the same for local development.
@@ -575,7 +575,7 @@ npx wrangler secret put SUPER_ADMIN_EMAIL
 
 For local development, add `SUPER_ADMIN_EMAIL=` with your `DEV_EMAIL` to `.dev.vars`.
 
-The old `ADMIN_EMAIL` secret only matters once: `scripts/copy-tenant.mjs` makes those emails admins of the first
+The old `ADMIN_EMAIL` secret only matters once: `scripts/legacy/copy-tenant.mjs` makes those emails admins of the first
 server. Players, teams, real names, chat emails and eggs changed on the page are
 replaced the next time `npm run roster:remote` runs, so copy lasting ones into the roster file.
 
@@ -1449,7 +1449,7 @@ connections; the page reconnects by itself.
   3 minutes (`mod_ago` in `/api/status`, from `LAST_UPLOAD_AT`), the dashboard says the mod isn't connected and links
   to it.
 - Minutes from before mod 1.7.0 where the server counted more players than it named can be filled in from the chat
-  log's joins and leaves: `node scripts/backfill-presence.mjs` (a dry run that shows what it would do), then with
+  log's joins and leaves: `node scripts/legacy/backfill-presence.mjs` (a dry run that shows what it would do), then with
   `--apply`. It never names more players at a minute than the server counted then, pairs joins and leaves by name
   (ignoring case), skips hidden players, saves an undo file (`presence-undo-…-backup.sql`) first, and changes nothing
   on a second run.

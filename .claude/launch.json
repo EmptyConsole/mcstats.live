@@ -30,7 +30,7 @@
       "name": "wizard-preview",
       "runtimeExecutable": "node",
       "runtimeArgs": [
-        "scripts/wizard-preview.mjs"
+        "scripts/dev/wizard-preview.mjs"
       ],
       "port": 8789
     }

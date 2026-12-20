@@ -61,7 +61,7 @@ src/analytics.js        a server's own page-view analytics (Admin → Analytics)
 src/imports/plan.js     Admin → Import data: Plan's rows staged, previewed, cut against mcstats's own time, imported, removed
 src/export.js           Admin → Export data: row counts and paged reads of everything a server holds (never secrets or emails)
 src/silences.js         when nothing was recorded (hatched on charts) and when the server was known to be off
-src/ops.js              operator-only routes (OPS_TOKEN) for scripts/copy-tenant.mjs
+src/ops.js              operator-only routes (OPS_TOKEN) for scripts/legacy/copy-tenant.mjs
 src/sql.js, cache.js, util.js   a D1-shaped wrapper over a DO's SQLite; cached slow figures; small shared helpers
 src/extensions.js           the extension registry (EXTENSIONS)
 src/lang.js             the languages a server's pages can be in (LANG), and picking one from Accept-Language
@@ -90,12 +90,20 @@ public/extensions/<id>/     extensions: extension.js/.css for the page, optional
 public/downloads/       released mod jars (counted by the Worker, so not in run_worker_first's exclusions)
 
 docs/HOW-IT-WORKS.md    how the site works underneath (was the README): deploy, isolation, every feature in detail
-brand/                  logo images for outside services (the 120×120 Google sign-in logo); not served
+brand/                  images for outside services, not served: the logos (the 120×120 Google sign-in logo),
+                        discord/ (the bot's banner, and emojis/ that scripts/discord/emojis.mjs writes),
+                        modrinth/ (the mod page's screenshots)
 directory-migrations/   D1 DIRECTORY migrations (servers, accounts, sessions, site analytics, site_settings)
 migrations/             the OLD single-server D1 database's migrations. Frozen: nothing reads it at runtime
 mod/                    the Fabric mod (mod/versions/<mc>/), Paper plugin (mod/paper/<mc>/) and Forge mod
                         (mod/forge/<mc>/, a Gradle build of its own), Java, Gradle
-scripts/                one-off and build scripts (mod-info, mod-release, copy-tenant, discord setup, seeds)
+scripts/                what builds, checks and releases, at its top: mod-info, mod-release, github-release,
+                        i18n-check, egg-tooltips.py (their names are in the mod's source and every dictionary)
+scripts/dev/            for trying things on a dev or test server: fake-network (+ fake-liveview), fake-plan,
+                        wizard-preview, test-chat-ingest
+scripts/discord/        setting the Discord app up: commands, emojis, setup (npm run discord:*)
+scripts/legacy/         the old single-server database's tools: copy-tenant, roster-sql (+ roster.example.json),
+                        seed-fake, backfill-presence. Kept for the record; nothing new goes here
 test/                   vitest inside the Workers runtime (helpers.js makes servers, cookies, keys)
 ```
 

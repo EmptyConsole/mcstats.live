@@ -1,4 +1,4 @@
-// Liveview for scripts/fake-network.mjs: plays the part of the mod's Liveview (mod/PROTOCOL.md) for each made-up
+// Liveview for scripts/dev/fake-network.mjs: plays the part of the mod's Liveview (mod/PROTOCOL.md) for each made-up
 // server of the test network, with a world of its own to watch. Nothing here is a real server's: every block is placed
 // by the code below, the same way each run, like the landing page's example (public/homeworld.js), and about its size.
 //
@@ -25,7 +25,7 @@ import zlib from 'node:zlib';
 import sharp from 'sharp';
 
 export const MC_VERSION = '26.2';
-const CACHE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'node_modules', '.cache', 'mcstats-fake');
+const CACHE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'node_modules', '.cache', 'mcstats-fake');
 const DIM = 'minecraft:overworld';
 const CAMERA_CHUNKS = 8;
 

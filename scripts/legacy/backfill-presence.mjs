@@ -25,8 +25,8 @@
 // It only changes playtime records (sessions, players, snapshots.listed); the per-hour player counts the
 // charts' totals use are already right. Running it again changes nothing more.
 //
-//   node scripts/backfill-presence.mjs                   dry run on the live database: what it would do
-//   node scripts/backfill-presence.mjs --apply           do it (first saves an undo file, *-backup.sql)
+//   node scripts/legacy/backfill-presence.mjs                   dry run on the live database: what it would do
+//   node scripts/legacy/backfill-presence.mjs --apply           do it (first saves an undo file, *-backup.sql)
 //   add --local to use the local development database instead
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

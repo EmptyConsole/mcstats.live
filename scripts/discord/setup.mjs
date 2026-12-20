@@ -14,11 +14,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { COMMANDS } from '../src/discord/definitions.js';
+import { COMMANDS } from '../../src/discord/definitions.js';
 
 const API = 'https://discord.com/api/v10';
 const PERMISSIONS = String((1n << 10n) | (1n << 11n) | (1n << 14n) | (1n << 16n) | (1n << 29n)); // 536955904
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = process.argv.slice(2);
 const at = args.indexOf('--endpoint');
 const endpointOrigin = at < 0 ? null : (args[at + 1] && !args[at + 1].startsWith('--') ? args[at + 1] : null);

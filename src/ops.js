@@ -1,5 +1,5 @@
 // For the site's operator only (Authorization: Bearer <OPS_TOKEN secret>): bringing the single-server
-// database from before into its own server, with scripts/copy-tenant.mjs.
+// database from before into its own server, with scripts/legacy/copy-tenant.mjs.
 //
 //   POST /api/ops/servers                  { slug, name, owner, password, settings, legacy, paused, admins? }
 //                                          make (or update) a server in the directory and set up its object;
@@ -8,9 +8,9 @@
 //   POST /api/ops/servers/<slug>/import    { table, columns, rows }   rows into that server's own database
 //   GET  /api/ops/servers/<slug>/counts    rows in each of its tables
 //   GET  /api/ops/servers/<slug>/players   its players (uuid, name, first seen) and its first and last minute check of
-//                                          its own: for a test server's made-up history (scripts/fake-plan.mjs)
+//                                          its own: for a test server's made-up history (scripts/dev/fake-plan.mjs)
 //   GET  /api/ops/servers/<slug>/rows?table=sessions|stints|deaths&after=<id>   its rows, 5000 at a time, by id:
-//                                          for adding to a test server's made-up history (scripts/fake-network.mjs)
+//                                          for adding to a test server's made-up history (scripts/dev/fake-network.mjs)
 //   POST /api/ops/servers/<slug>/finish    copying is done: take uploads and check the server again
 import { sameString, hashPassword, MIN_PASSWORD, cleanEmail, EMAIL_RE, newApiKey, sha256Hex } from './session.js';
 import { forgetSlug, newServerId, serverBySlug, setPublicFlag, slugProblem } from './directory.js';

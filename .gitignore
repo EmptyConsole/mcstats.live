@@ -10,8 +10,8 @@ mod/.gradle
 roster-*.json
 *-backup.sql
 
-# Minecraft's own textures, generated for Discord upload (node scripts/discord-emojis.mjs). Not ours to commit.
-discord-emojis/*.png
+# Minecraft's own textures, generated for Discord upload (node scripts/discord/emojis.mjs). Not ours to commit.
+brand/discord/emojis/*.png
 
 # the Fabric mod builds, one per Minecraft version (mod/versions/<mc>/, mod/target.gradle); the released jars are
 # copied to public/downloads/ by npm run build:mod

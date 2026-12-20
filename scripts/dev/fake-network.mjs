@@ -1,7 +1,7 @@
 // Makes a test server that is a network (src/backends.js), full of made-up players, and keeps it going: for the
 // site's operators, to try networks (Admin → Network, the server menu, the tags) on a real copy of the site.
 //
-//   OPS_TOKEN=… node scripts/fake-network.mjs --url https://mcstats.live --slug test-network --name test \
+//   OPS_TOKEN=… node scripts/dev/fake-network.mjs --url https://mcstats.live --slug test-network --name test \
 //     --password testingroom --owner you@example.org [--admin someone@example.org] [--days 21] [--live 120]
 //
 // 1. makes the server through the operator's routes (src/ops.js): private, with that join password, its owner and
@@ -20,7 +20,7 @@
 //    everyone's blocks and mob kills, players joining, moving, chatting (now and then showing an item with
 //    InteractiveChat's [i] or mentioning someone) and dying, PvP kills with the item used, and each one's web chat
 //    link, so messages sent from the page (to all of them, or one with /to) show up as sent;
-// 5. and Liveview on all four (scripts/fake-liveview.mjs): a small made-up world each, built from the real game's
+// 5. and Liveview on all four (scripts/dev/fake-liveview.mjs): a small made-up world each, built from the real game's
 //    textures, with the players walking about in it and animals. The owner and --admin accounts may watch and use
 //    the controls; anyone else on the server's dashboard with Liveview may watch with the viewer key it prints.
 //    --no-liveview leaves it out; --viewer-key and --control-key pick the keys (else made up each run).

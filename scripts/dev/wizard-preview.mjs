@@ -1,6 +1,6 @@
 // A preview of the /new wizard on a developer's machine: any of its five steps, without signing in or filling in the
 // steps before it. Run it with the launch config "wizard-preview" (.claude/launch.json) or
-// `node scripts/wizard-preview.mjs`, then open http://localhost:8789/.
+// `node scripts/dev/wizard-preview.mjs`, then open http://localhost:8789/.
 //
 // It is dev-only and changes nothing the site serves: scripts/ is never deployed. It sits in front of the local
 // `wrangler dev` (port 8787, started here if it isn't running) and passes every request through, adding the session
@@ -20,7 +20,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const PORT = 8789;
 const UPSTREAM = 'http://localhost:8787';
 const EMAIL = 'wizard-preview@example.org';

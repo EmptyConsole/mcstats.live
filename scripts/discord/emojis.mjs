@@ -1,8 +1,8 @@
-// Writes discord-emojis/<name>.png from Minecraft's own textures (src/discord/icons.js).
+// Writes brand/discord/emojis/<name>.png from Minecraft's own textures (src/discord/icons.js).
 // Upload each file in the Discord Developer Portal → your application → Emoji, named exactly the
 // file name without .png.
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
-import { iconNames, renderIcon } from '../src/discord/icons.js';
+import { iconNames, renderIcon } from '../../src/discord/icons.js';
 
 const store = new Map();
 globalThis.caches = {
@@ -12,7 +12,7 @@ globalThis.caches = {
   },
 };
 
-const dir = new URL('../discord-emojis/', import.meta.url);
+const dir = new URL('../../brand/discord/emojis/', import.meta.url);
 await mkdir(dir, { recursive: true });
 const names = iconNames();
 const keep = new Set([...names.map((n) => `${n}.png`), 'UPLOAD.txt']);
@@ -32,4 +32,4 @@ const list = [
   '',
 ].join('\n');
 await writeFile(new URL('UPLOAD.txt', dir), list);
-console.log(`Wrote ${names.length} Minecraft icons to discord-emojis/.`);
+console.log(`Wrote ${names.length} Minecraft icons to brand/discord/emojis/.`);

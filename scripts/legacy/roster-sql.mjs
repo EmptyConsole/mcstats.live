@@ -1,6 +1,6 @@
 // Turns roster-s<n>.json ({ "red": { "IGN": { "name": "Real name", "egg": "gravity", "email": "…" }, … }, "blue": { … } };
 // a plain "Real name" works too, for a player without an egg yet) into SQL that replaces
-// that season's roster: node scripts/roster-sql.mjs 2 > .wrangler/roster.sql
+// that season's roster: node scripts/legacy/roster-sql.mjs 2 > .wrangler/roster.sql
 // "email" (one, or a list) is who may send chat from the dashboard as that player: the email they
 // sign in with. Emails are never shown on the dashboard.
 // "admins": ["email", …] (beside the teams) may send chat too, shown with a yellow Admin tag instead of a name.
@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 
 const season = Number(process.argv[2] || 2);
 if (!Number.isInteger(season) || season < 1) throw new Error('usage: roster-sql.mjs <season>');
-const teams = JSON.parse(readFileSync(new URL(`../roster-s${season}.json`, import.meta.url), 'utf8'));
+const teams = JSON.parse(readFileSync(new URL(`../../roster-s${season}.json`, import.meta.url), 'utf8'));
 
 const IGN_RE = /^[A-Za-z0-9_]{1,32}$/;
 const TEAM_RE = /^[a-z][a-z0-9-]{0,19}$/;

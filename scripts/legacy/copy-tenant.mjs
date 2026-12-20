@@ -2,7 +2,7 @@
 // server's Durable Object, then checks that every table has the same number of rows in both. Run it once,
 // after deploying the multi-server Worker:
 //
-//   OPS_TOKEN=… JOIN_PASSWORD=… node scripts/copy-tenant.mjs --url https://<your worker> --owner you@example.org
+//   OPS_TOKEN=… JOIN_PASSWORD=… node scripts/legacy/copy-tenant.mjs --url https://<your worker> --owner you@example.org
 //
 // Options:
 //   --url URL          the deployed Worker (required)
@@ -15,7 +15,7 @@
 // least 8 characters; only used the first time, when the server is made).
 //
 // What it does:
-//   1. makes the server (or finds it) with its old settings (scripts/eggsmp.settings.json, and the Worker's
+//   1. makes the server (or finds it) with its old settings (scripts/legacy/eggsmp.settings.json, and the Worker's
 //      MC_SERVER secret), marked as the one the old shared CHAT_INGEST_TOKEN belongs to, and paused: while
 //      paused it refuses uploads with 503 (the mod keeps them and sends them again) and doesn't check the
 //      server, so nothing new lands while old rows are copied in;
@@ -25,7 +25,7 @@
 //      allowed), the old ADMIN_EMAIL logins are admins, and the owner is the owner.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { DATA_TABLES } from '../src/tenant/schema.js';
+import { DATA_TABLES } from '../../src/tenant/schema.js';
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => {
@@ -36,12 +36,12 @@ const local = args.includes('--local');
 const base = (opt('url') || '').replace(/\/$/, '');
 const owner = opt('owner');
 const chunk = Number(opt('chunk', 1000));
-const wranglerConfig = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
+const wranglerConfig = readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8');
 const slug = opt('slug', /"LEGACY_SLUG":\s*"([^"]+)"/.exec(wranglerConfig)?.[1] || 'eggsmp');
 const name = opt('name', 'eggSMP');
 const token = process.env.OPS_TOKEN || '';
 if (!base || !owner || token.length < 32) {
-  console.error('usage: OPS_TOKEN=… JOIN_PASSWORD=… node scripts/copy-tenant.mjs --url https://… --owner you@example.org [--local]');
+  console.error('usage: OPS_TOKEN=… JOIN_PASSWORD=… node scripts/legacy/copy-tenant.mjs --url https://… --owner you@example.org [--local]');
   process.exit(2);
 }
 

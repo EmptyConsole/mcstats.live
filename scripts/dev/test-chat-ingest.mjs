@@ -1,9 +1,9 @@
 // Sends one test message to the dashboard exactly the way the server mod does, using a
 // mcstats-chat.properties file, and says what went wrong if it doesn't get through.
 //
-//   node scripts/test-chat-ingest.mjs                 # reads ./mcstats-chat.properties
-//   node scripts/test-chat-ingest.mjs path/to/file    # or another copy (e.g. the server's)
-//   node scripts/test-chat-ingest.mjs --check         # checks the keys without storing anything
+//   node scripts/dev/test-chat-ingest.mjs                 # reads ./mcstats-chat.properties
+//   node scripts/dev/test-chat-ingest.mjs path/to/file    # or another copy (e.g. the server's)
+//   node scripts/dev/test-chat-ingest.mjs --check         # checks the keys without storing anything
 //
 // Secrets are never printed; only their length and first/last characters.
 
@@ -71,7 +71,7 @@ const events = check ? [] : [{
   id: `test-${randomBytes(6).toString('hex')}`,
   ts: Date.now(),
   kind: 'server',
-  text: 'Test message from scripts/test-chat-ingest.mjs',
+  text: 'Test message from scripts/dev/test-chat-ingest.mjs',
 }];
 const headers = {
   'Content-Type': 'application/json',

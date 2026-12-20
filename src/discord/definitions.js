@@ -1,4 +1,4 @@
-// The bot's slash commands as Discord is told about them (scripts/discord-commands.mjs registers them, and
+// The bot's slash commands as Discord is told about them (scripts/discord/commands.mjs registers them, and
 // src/discord/commands.js answers them). Kept free of imports so the script can read it outside the Worker.
 //
 // Option types: 1 subcommand, 3 string, 4 integer. contexts [0]: in Discord servers only (not DMs).

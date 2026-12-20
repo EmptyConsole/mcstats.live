@@ -1,9 +1,9 @@
 // Makes a made-up Plan (Player Analytics) database file, for trying Admin → Import data (src/imports/plan.js,
 // public/admin-data.js) on a test server: what Plan on a network's proxy would have recorded before mcstats came.
 //
-//   OPS_TOKEN=… node scripts/fake-plan.mjs --url https://mcstats.live --slug test [--days 21] [--gap 3] \
+//   OPS_TOKEN=… node scripts/dev/fake-plan.mjs --url https://mcstats.live --slug test [--days 21] [--gap 3] \
 //     [--out ~/Downloads/test-plan-database.db]
-//   node scripts/fake-plan.mjs --end 2026-12-01T12:00:00Z [--out …]          (no server: made-up players)
+//   node scripts/dev/fake-plan.mjs --end 2026-12-01T12:00:00Z [--out …]          (no server: made-up players)
 //
 // With --slug it reads the test server's players and when its own records begin (src/ops.js, the operator's token),
 // so the file has the same players with the same UUIDs, plus a few who stopped playing before mcstats came. Plan's
@@ -43,7 +43,7 @@ if (SLUG) {
   const s = await res.json();
   const firsts = [s.first_check * 1000, s.first_session * 1000, s.first_chat_ms, s.first_death_ms].filter((v) => Number.isFinite(v) && v > 0);
   mcstatsFrom = Math.min(...firsts);
-  // each name once, under the UUID it has the most sessions with (scripts/fake-network.mjs once made some players
+  // each name once, under the UUID it has the most sessions with (scripts/dev/fake-network.mjs once made some players
   // again under new UUIDs); and not the three fake-network.mjs makes to look in only once, for a minute or two
   const count = new Map();
   for (let after = 0; ;) {

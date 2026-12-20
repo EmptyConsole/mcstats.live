@@ -6,7 +6,7 @@
 //
 // Version 1 is the D1 database's tables as migrations/0001-0023 left them, in one step. Two of those
 // migrations also put rows in for the first server (a hidden player, an alias); those are that server's data,
-// so they aren't here: its rows arrive with the rest of its data (scripts/copy-tenant.mjs). The data repairs
+// so they aren't here: its rows arrive with the rest of its data (scripts/legacy/copy-tenant.mjs). The data repairs
 // (0002, 0010, 0022) have nothing to repair in a new database and aren't here either.
 // test/schema.test.js checks that version 1 gives every table the same columns as the D1 migrations do.
 //

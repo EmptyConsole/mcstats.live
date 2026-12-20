@@ -44,7 +44,7 @@
     },
     {
       // The single-server database from before. Nothing reads it at runtime any more; it stays bound
-      // until scripts/copy-tenant.mjs has copied it into the first server and you've checked the counts.
+      // until scripts/legacy/copy-tenant.mjs has copied it into the first server and you've checked the counts.
       "binding": "DB",
       "database_name": "mcstats",
       "database_id": "b45c9980-b769-42cf-94e2-421c6a20931b",
@@ -82,7 +82,7 @@
   //   SESSION_SECRET     signs the viewer cookies and is part of every account password's hash (at least 32
   //                      characters; `openssl rand -base64 48`). Changing it makes everyone reset their password.
   //   RESEND_API_KEY     sends the account codes
-  //   OPS_TOKEN          for scripts/copy-tenant.mjs (at least 32 characters)
+  //   OPS_TOKEN          for scripts/legacy/copy-tenant.mjs (at least 32 characters)
   //   SUPER_ADMIN_EMAIL  site operators: can do everything on any server they sign in to
   //   CHAT_INGEST_TOKEN  the old shared mod token; still accepted for the first server (LEGACY_SLUG)
   //   MC_SERVER          the old server address; copied into the first server's settings once

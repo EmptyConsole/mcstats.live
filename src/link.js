@@ -223,7 +223,7 @@ export async function connectLink(request, env) {
   return link(env).fetch(new Request(`https://link/connect?page=${encodeURIComponent(page)}&off=${encodeURIComponent(off)}${auto}`, request));
 }
 
-const ADMIN = '@admin'; // roster_email's stand-in IGN for an admin (scripts/roster-sql.mjs)
+const ADMIN = '@admin'; // roster_email's stand-in IGN for an admin (scripts/legacy/roster-sql.mjs)
 
 // Who a login email sends as this season, by what the admin page says:
 //   { ign, team }    the player Admin → Players gave this email to (team is null when they have none yet), or

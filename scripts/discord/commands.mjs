@@ -6,7 +6,7 @@
 //   … npm run discord:commands -- --print        print what would be sent, and send nothing
 //
 // It replaces the whole list, so a command taken out of definitions.js disappears from Discord too.
-import { COMMANDS } from '../src/discord/definitions.js';
+import { COMMANDS } from '../../src/discord/definitions.js';
 
 const args = process.argv.slice(2);
 const flag = (name) => {

@@ -214,7 +214,7 @@ phase 3 only:  DiscordGateway (one for the app) ── Gateway WebSocket ── 
 | `DiscordRelay` | `src/discord/relay.js` | A new DO class, one per server, named by the server id like LINK and PRESENCE. It holds the outbox, the status message, the daily summary, and post ↔ event ids for deletes. |
 | `DiscordGateway` | `src/discord/gateway.js` | Phase 3 only: one DO for the app, holding the Gateway WebSocket. |
 | Admin → Discord | `src/discord/admin.js` and a section of the admin page | Link, presets, feeds and channels, what may be shared, health. |
-| Command registration | `scripts/discord-commands.mjs` | Puts the command definitions to Discord. |
+| Command registration | `scripts/discord/commands.mjs` | Puts the command definitions to Discord. |
 | Mod | `McstatsCommands.java`, `WebChatLink.java` | Phase 2: `/mcstats discord` (link code), and showing `via: 'discord'` chat with its own tag. |
 
 ## Data
@@ -368,7 +368,7 @@ Each handler checks that the guild is still linked, and the setup ones check Man
 
 ## Commands
 
-The definitions live in `src/discord/definitions.js` and `scripts/discord-commands.mjs` registers them (global
+The definitions live in `src/discord/definitions.js` and `scripts/discord/commands.mjs` registers them (global
 commands, `contexts: [0]`, `integration_types: [0]`). Every player option has autocomplete from the server's
 known players, without hidden ones: the 25 best matches, preferring people online now, then recent players.
 
@@ -756,7 +756,7 @@ Discord straight away.
 ## Operator setup (once, for the site)
 
 The quick way: do steps 1, 3 (the token) and 4 on the Developer Portal, then run
-`DISCORD_BOT_TOKEN=… npm run discord:setup` (`scripts/discord-setup.mjs`). It fills in step 2, sets step 5, runs
+`DISCORD_BOT_TOKEN=… npm run discord:setup` (`scripts/discord/setup.mjs`). It fills in step 2, sets step 5, runs
 step 6, and checks the redirect from step 4. After the secrets and a deploy (step 7),
 `DISCORD_BOT_TOKEN=… npm run discord:setup -- --endpoint` sets the Interactions Endpoint URL. The steps by hand:
 
@@ -772,7 +772,7 @@ step 6, and checks the redirect from step 4. After the secrets and a deploy (ste
    `https://mcstats.live/api/discord/oauth`.
 5. **Installation**: Guild Install only. Install link "Discord Provided Link" with scopes `bot` and
    `applications.commands` and permissions `536955904` (this is Way 2's "Add App").
-6. `npm run discord:commands` (`node scripts/discord-commands.mjs`) registers the commands. Run it again whenever
+6. `npm run discord:commands` (`node scripts/discord/commands.mjs`) registers the commands. Run it again whenever
    `src/discord/definitions.js` changes. `-- --guild <id>` registers them in one Discord server only, where they show up at once. Global commands show up within a minute or so.
 7. Deploy (`npm run deploy`, which runs the directory migration first, as always).
 
@@ -813,7 +813,7 @@ test Ed25519 key pair stands in for Discord's.
 - [ ] `/new`'s optional step (Way 3)
 - [x] `/api/discord/head/<uuid>.png`
 - [x] Admin → Discord: link, sharing, commands
-- [x] `scripts/discord-commands.mjs` (`npm run discord:commands`), tests
+- [x] `scripts/discord/commands.mjs` (`npm run discord:commands`), tests
 
 ### Phase 2: feeds, `/say`, linking from the game
 
