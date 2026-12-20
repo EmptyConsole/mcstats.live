@@ -607,13 +607,36 @@ server. Players, teams, real names, chat emails and eggs are changed on the page
 
 ### Analytics
 
-`#/admin/analytics` (**Analytics**) is website analytics kept in our own database
-(table `site_visits`, `src/admin/analytics.js`), with no outside service. The page sends `POST /api/hit` with only its
-route (home, chat, combat, admin, or `player:<uuid>`) on each page view, and once a minute while a page is open and
-visible. Rows are per visitor (the mcstats account they're signed in to), page and UTC day, so storage stays small. The tab shows
-visitors, page views, time on the site and the share on phones for the last 7, 30 or 90 days or year, a chart of
-each day, the most viewed pages, and each visitor (by IGN where their login is on the roster) with their views, days,
-time and when they were last on. **Leave out admins** (on by default) hides this server's admins' own visits.
+`#/admin/analytics` (**Analytics**, this server's admins only) has two views, picked with the **Server / Page** switch at
+its top right (kept in the browser, `analyticsMode`); the range (7, 30 or 90 days or a year) is the same for both.
+
+**Server** (`GET /api/admin/analytics/server?days=&tz=`, `src/admin/serveranalytics.js`) is how the Minecraft server's
+players are doing, worked out from `sessions` and `players` the way the Activity page's playerbase sections are
+(`src/stats/insights.js`, whose day and player helpers it uses): other accounts merged into their player, hidden players
+left out, days in the page's time zone, and kept five minutes in the `cache` table. It reads the range and enough before
+it for the 30-day active count, the range before (up to 90 days) and the cohort table's twelve whole weeks or months.
+
+- Tiles: players, new players, players on a typical day (with the most on at once), and time played (with the sessions
+  and the median session), each with ▲/▼ against the same length of time before, for ranges up to 90 days.
+- **Players each day**: returning at the bottom, new on top, as on Activity. **Active players**: each day's players and
+  how many played in the 7 and 30 days up to it (daily, weekly, monthly), with the average daily share of the
+  monthly count. **Online at once**: the most on together each day (a sweep over everyone's sessions) and the average.
+- **Coming back**: of new players, the share who played again on a later day, on their 7th day or later and on their
+  30th or later. Each follows those who joined over a stretch as long as the range, ending that many days ago, so all
+  of them have had the chance. Beside them, of those who played in the range before, how many played in this one.
+- **Session lengths** in seven bands, and the median. **Retention by week joined** (by month for a year): each of the
+  last twelve weeks' (months') new players and the share who played in each of the 8 weeks (6 months) after the one
+  they joined in; the period still going is marked "so far". **When players are on**: the average number on at each
+  hour of the day. **Join addresses** comes from `/api/joins`, as on Activity.
+
+**Page** (`GET /api/admin/analytics`, `src/admin/analytics.js`) is website analytics kept in our own database
+(table `site_visits`), with no outside service. The page sends `POST /api/hit` with only its route (home, chat, combat,
+admin, or `player:<uuid>`) on each page view, and once a minute while a page is open and visible. Rows are per visitor
+(the mcstats account they're signed in to), page and UTC day, so storage stays small. The view shows visitors, page
+views, time on the site and the share on phones, a chart of each day and the most viewed pages. Who visited is never
+sent to the page: each visitor is only a number in the answer, with the day they first came and whether they're one of
+this server's admins, so **Leave out admins** (on by default) can hide the admins' own visits. (Until 2026-12-20 it
+also listed each visitor by their account or IGN.)
 
 ### Import data
 

@@ -28,6 +28,13 @@ Nothing yet.
 
 ### Website
 
+- **Admin → Analytics** has a **Server / Page** switch at its top right. **Server** is new: how the Minecraft server's
+  players are doing over 7, 30 or 90 days or a year: players, new players, a typical day and time played (each with
+  how it moved from the range before), players each day (new and returning), daily, weekly and monthly active players,
+  the most on at once, how many new players come back (another day, a week on, a month on), session lengths, a
+  retention table of each week's (or month's) new players, the busiest hours and join addresses. **Page** is the
+  website visits it showed before, without the Visitors list: it named each visitor's account, and the page no longer
+  sends who visited at all, only how many.
 - **Admin only** sections: on Admin → Layout & UI, New and returning players, Retention and Regulars who stopped each
   have an Admin only box, ticked to start with. While it's ticked, only the server's admins see the section (its title
   turns gold in the layout, and on the Activity page it says "Only admins see this"); everyone else doesn't get its

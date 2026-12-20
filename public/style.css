@@ -2370,6 +2370,25 @@ a.pcb-who:hover { text-decoration: underline; }
 .an-table thead th { border-top: 0; font-size: 12.5px; font-weight: 600; color: var(--ink-2); position: sticky; top: 0; background: var(--surface); }
 .an-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .an-tag { display: inline-block; margin-left: 6px; padding: 0 5px; font-size: 11px; color: var(--ink-2); background: var(--surface-2); vertical-align: 1px; }
+/* Admin → Analytics: the Server/Page switch at the top right, and the Server view's own parts */
+.an-mode { margin-left: auto; }
+.an-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; }
+.an-hbars { display: grid; grid-template-columns: max-content minmax(60px, 1fr) max-content max-content; gap: 7px 12px; align-items: center; font-size: 13px; }
+.an-hbar { display: contents; }
+.an-hbar-name { color: var(--ink-2); white-space: nowrap; }
+.an-hbar-track { display: block; height: 8px; background: var(--surface-2); }
+.an-hbar-track i { display: block; height: 100%; background: var(--series-1); }
+.an-scroll:has(> .an-cohorts) { max-height: none; }
+.an-cohorts th[scope="row"] { font-weight: 600; white-space: nowrap; }
+.an-cohorts .an-coh { min-width: 52px; text-align: right; font-variant-numeric: tabular-nums; border-top: 2px solid var(--surface); }
+.an-cohorts td.an-coh + td.an-coh { border-left: 2px solid var(--surface); }
+.an-lv0 { background: var(--lv0); color: var(--muted); }
+.an-lv1 { background: var(--lv1); }
+.an-lv2 { background: var(--lv2); }
+.an-lv3 { background: var(--lv3); color: var(--accent-ink); }
+.an-lv4 { background: var(--lv4); color: var(--accent-ink); font-weight: 650; }
+.an-coh-now { outline: 1px dashed var(--ink-2); outline-offset: -3px; }
+@media (max-width: 640px) { .an-stats { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- home: who's on, in one slab ---------- */
 

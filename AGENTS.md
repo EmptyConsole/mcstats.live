@@ -75,7 +75,8 @@ src/live/               the Durable Objects that hold WebSockets
 
 src/admin/              the Admin page's own routes
   admin.js, serveradmin.js, seasonadmin.js        Admin page actions
-  analytics.js          a server's own page-view analytics (Admin → Analytics); not the site's
+  analytics.js          a server's own page-view analytics (Admin → Analytics, Page); not the site's
+  serveranalytics.js    its players over time (Admin → Analytics, Server): active players, retention, cohorts
   imports/plan.js       Admin → Import data: Plan's rows staged, previewed, cut against mcstats's own time, imported, removed
   export.js             Admin → Export data: row counts and paged reads of everything a server holds (never secrets or emails)
 

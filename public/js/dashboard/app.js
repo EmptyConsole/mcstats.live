@@ -4297,11 +4297,11 @@ async function renderJoins() {
     ins.joins = await api(`/api/joins?from=${from}&to=${nowSec()}`);
     ins.joinsKey = key;
   }
-  const d = ins.joins;
-  if (!d.hosts.length) {
-    root.replaceChildren(el('div', { class: 'empty', text: d.since ? L('Nobody joined in this range.') : L('No addresses yet. The mod records them from version 2.19.0.') }));
-    return;
-  }
+  root.replaceChildren(...joinsTable(ins.joins));
+}
+// The join addresses' table (or what to say when there are none), for Activity and Admin → Analytics.
+function joinsTable(d) {
+  if (!d.hosts.length) return [el('div', { class: 'empty', text: d.since ? L('Nobody joined in this range.') : L('No addresses yet. The mod records them from version 2.19.0.') })];
   const top = Math.max(...d.hosts.map((h) => h.players));
   const body = d.hosts.map((h) => el('tr', {},
     el('td', { class: 'jn-host' }, el('span', { class: 'jn-name', text: h.host }),
@@ -4309,10 +4309,10 @@ async function renderJoins() {
     el('td', { class: 'num', text: num(h.players) }),
     el('td', { class: 'num', text: num(h.new_players) }),
     el('td', { class: 'num muted', text: num(h.sessions) })));
-  root.replaceChildren(el('div', { class: 'an-scroll' }, el('table', { class: 'an-table jn-table' },
+  return [el('div', { class: 'an-scroll' }, el('table', { class: 'an-table jn-table' },
     el('thead', {}, el('tr', {}, el('th', { text: L('Address') }), el('th', { class: 'num', text: L('Players') }), el('th', { class: 'num', text: L('New') }), el('th', { class: 'num', text: L('Sessions') }))),
     el('tbody', {}, ...body))),
-  ...(d.unknown ? [el('p', { class: 'reg-note', text: Ln(d.unknown, '{n} session from before the mod sent addresses isn’t counted.', '{n} sessions from before the mod sent addresses aren’t counted.') })] : []));
+  ...(d.unknown ? [el('p', { class: 'reg-note', text: Ln(d.unknown, '{n} session from before the mod sent addresses isn’t counted.', '{n} sessions from before the mod sent addresses aren’t counted.') })] : [])];
 }
 $('#jn-range').addEventListener('click', (e) => {
   const v = Number(e.target.closest('button')?.dataset.v);
@@ -10345,7 +10345,15 @@ function countView() {
 }
 setInterval(() => { if (document.visibilityState === 'visible' && lastView) sendHit(true); }, 60_000);
 
-const stats = { days: 30, data: null, noAdmins: true };
+// Admin → Analytics has two views, picked at its top right (and kept in this browser): Server, how the Minecraft
+// server's players are doing (GET /api/admin/analytics/server, src/admin/serveranalytics.js), and Page, the visits to
+// these web pages (GET /api/admin/analytics, src/admin/analytics.js). The range is the same for both.
+const AN_RANGES = [7, 30, 90, 365];
+const stats = {
+  days: AN_RANGES.includes(Number(recall('analyticsDays'))) ? Number(recall('analyticsDays')) : 30,
+  mode: recall('analyticsMode') === 'page' ? 'page' : 'server',
+  data: null, server: null, joins: null, noAdmins: true, req: 0,
+};
 
 /* ---------- roles: what each sign-in may do (super admins only) ---------- */
 
@@ -10568,7 +10576,7 @@ function renderRoles() {
       add));
 }
 
-async function showAnalytics({ refresh = false } = {}) {
+async function showAnalytics() {
   showView('admin');
   adminTab('analytics');
   document.title = `${LA('Analytics')} · ${SITE}`;
@@ -10581,17 +10589,80 @@ async function showAnalytics({ refresh = false } = {}) {
     root.replaceChildren(el('div', { class: 'card empty', text: L('This page is only for admins.') }));
     return;
   }
-  if (!stats.data && !refresh) root.replaceChildren(el('div', { class: 'card empty', text: L('Loading…') }));
-  stats.data = await api(`/api/admin/analytics?days=${stats.days}`);
+  const { mode, days } = stats;
+  const req = ++stats.req;
+  const have = mode === 'page' ? stats.data : stats.server;
+  // what's known already shows at once (and is brought up to date); otherwise the switches stay up while it loads,
+  // so another pick needn't wait for it
+  if (have && have.days === days) { if (root.dataset.mode !== mode) renderAnalytics(); }
+  else root.replaceChildren(analyticsControls(), el('div', { class: 'card empty', text: L('Loading…') }));
+  if (mode === 'page') {
+    const d = await api(`/api/admin/analytics?days=${days}`);
+    if (req !== stats.req) return; // something else was picked meanwhile
+    stats.data = d;
+  } else {
+    const to = nowSec();
+    const [d, joins] = await Promise.all([
+      api(`/api/admin/analytics/server?days=${days}&tz=${encodeURIComponent(TZ)}`),
+      DUMMY ? null : api(`/api/joins?from=${to - days * 86400}&to=${to}`).catch(() => null),
+    ]);
+    if (req !== stats.req) return;
+    stats.server = d;
+    stats.joins = joins;
+  }
   renderAnalytics();
 }
 
+// The range (both views), Leave out admins (Page only), and at the right the Server/Page switch.
+function analyticsControls() {
+  const seg = el('div', { class: 'seg', role: 'group', 'aria-label': LA('Range') }, ...AN_RANGES.map((n) => {
+    const b = el('button', { type: 'button', text: n === 365 ? LA('Year') : LAn(n, '{n} day', '{n} days'), 'aria-pressed': String(stats.days === n) });
+    b.addEventListener('click', () => {
+      if (stats.days === n) return;
+      stats.days = n;
+      remember('analyticsDays', String(n));
+      showAnalytics().catch((e) => showError(e.message));
+    });
+    return b;
+  }));
+  const mode = el('div', { class: 'seg an-mode', role: 'group', 'aria-label': LA('Analytics of') }, ...[
+    ['server', LA('Server'), LA('The players on the Minecraft server')],
+    ['page', LA('Page'), LA('Visits to this server’s pages on mcstats')],
+  ].map(([m, text, title]) => {
+    const b = el('button', { type: 'button', text, title, 'aria-pressed': String(stats.mode === m) });
+    b.addEventListener('click', () => setAnalyticsMode(m));
+    return b;
+  }));
+  let check = null;
+  if (stats.mode === 'page') {
+    const box = el('input', { type: 'checkbox' });
+    box.checked = stats.noAdmins;
+    box.addEventListener('change', () => { stats.noAdmins = box.checked; renderAnalytics(); });
+    check = el('label', { class: 'an-check' }, box, ' ' + LA('Leave out admins'));
+  }
+  return el('div', { class: 'an-controls' }, seg, check, mode);
+}
+function setAnalyticsMode(m) {
+  if (stats.mode === m) return;
+  stats.mode = m;
+  remember('analyticsMode', m);
+  showAnalytics().catch((e) => showError(e.message));
+}
+
+const anTile = (label, value, ...sub) => el('div', { class: 'tile' }, el('div', { class: 'tile-label', text: label }), el('div', { class: 'tile-value', text: value }), el('div', { class: 'tile-sub' }, ...sub));
+const anRange = () => (stats.days === 365 ? LA('last year') : LA('last {n} days', { n: stats.days }));
+const anKey = (color, text) => el('span', {}, el('span', { class: 'key', style: `background:${color}` }), text);
+// 0.4, 3.2, 12: a figure that's often under ten, to one decimal while it is
+const anAvg = (v) => num(Number(v.toFixed(v < 10 ? 1 : 0)));
+
 function renderAnalytics() {
+  $('#analytics').dataset.mode = stats.mode;
+  if (stats.mode === 'server') return renderServerAnalytics();
   const d = stats.data;
   if (!d) return;
   const root = $('#analytics');
-  const rows = d.rows.filter((r) => !(stats.noAdmins && d.visitors[r.visitor]?.admin));
-  const who = (v) => d.visitors[v]?.name || v;
+  // Each visitor is only a number here: the page never gets their email or name (src/admin/analytics.js).
+  const rows = d.rows.filter((r) => !(stats.noAdmins && d.visitors[r.v]?.admin));
   const pageName = (p) => (p.startsWith('player:') ? `${LA('Player')} · ${d.players[p.slice(7)] || LA('unknown')}` : { home: LA('Activity'), chat: LA('Chat log'), combat: LA('Combat'), admin: LA('Admin'), live: 'Liveview', advancements: LA('Advancements') }[p] || p);
   const time = (min) => (min < 60 ? LA('{n} min', { n: num(min) }) : LA('{n} h', { n: fmtHours(min / 60) }));
   const dayTs = (day) => Date.parse(`${day}T00:00:00Z`) / 1000;
@@ -10603,58 +10674,41 @@ function renderAnalytics() {
   const pages = new Map(), people = new Map();
   for (const r of rows) {
     const b = byDay.get(r.day);
-    if (b) { b.visitors.add(r.visitor); b.views += r.views; b.minutes += r.minutes; }
+    if (b) { b.visitors.add(r.v); b.views += r.views; b.minutes += r.minutes; }
     const p = pages.get(r.page) || pages.set(r.page, { views: 0, minutes: 0, visitors: new Set() }).get(r.page);
-    p.views += r.views; p.minutes += r.minutes; p.visitors.add(r.visitor);
-    const v = people.get(r.visitor) || people.set(r.visitor, { views: 0, minutes: 0, days: new Set(), last: 0, mobile: false }).get(r.visitor);
-    v.views += r.views; v.minutes += r.minutes; v.days.add(r.day); v.last = Math.max(v.last, r.last_ts); v.mobile ||= !!r.mobile;
+    p.views += r.views; p.minutes += r.minutes; p.visitors.add(r.v);
+    people.set(r.v, people.get(r.v) || !!r.mobile);
   }
   const total = { views: 0, minutes: 0 };
   for (const r of rows) { total.views += r.views; total.minutes += r.minutes; }
   const newCount = [...people.keys()].filter((v) => d.visitors[v]?.first >= d.from).length;
-  const phones = [...people.values()].filter((v) => v.mobile).length;
+  const phones = [...people.values()].filter(Boolean).length;
 
-  const seg = el('div', { class: 'seg', role: 'group', 'aria-label': LA('Range') }, ...[[7, LAn(7, '{n} day', '{n} days')], [30, LAn(30, '{n} day', '{n} days')], [90, LAn(90, '{n} day', '{n} days')], [365, LA('Year')]].map(([n, text]) => {
-    const b = el('button', { type: 'button', text, 'aria-pressed': String(stats.days === n) });
-    b.addEventListener('click', () => { if (stats.days !== n) { stats.days = n; showAnalytics({ refresh: true }).catch((e) => showError(e.message)); } });
-    return b;
-  }));
-  const box = el('input', { type: 'checkbox' });
-  box.checked = stats.noAdmins;
-  box.addEventListener('change', () => { stats.noAdmins = box.checked; renderAnalytics(); });
-  const controls = el('div', { class: 'an-controls' }, seg, el('label', { class: 'an-check' }, box, ' ' + LA('Leave out admins')));
-
-  const tile = (label, value, sub) => el('div', { class: 'tile' }, el('div', { class: 'tile-label', text: label }), el('div', { class: 'tile-value', text: value }), el('div', { class: 'tile-sub', text: sub }));
-  const range = stats.days === 365 ? LA('last year') : LA('last {n} days', { n: stats.days });
+  const range = anRange();
   const tiles = el('div', { class: 'tiles' },
-    tile(LA('Visitors'), num(people.size), newCount ? `${LA('{n} new', { n: num(newCount) })} · ${range}` : range),
-    tile(LA('Page views'), num(total.views), range),
-    tile(LA('Time on the site'), time(total.minutes), people.size ? LA('{time} per visitor', { time: time(Math.round(total.minutes / people.size)) }) : LA('with the page open')),
-    tile(LA('On a phone'), people.size ? `${num(Math.round((phones / people.size) * 100))}%` : '–', LA('{n} of {total} visitors', { n: num(phones), total: num(people.size) })));
+    anTile(LA('Visitors'), num(people.size), newCount ? `${LA('{n} new', { n: num(newCount) })} · ${range}` : range),
+    anTile(LA('Page views'), num(total.views), range),
+    anTile(LA('Time on the site'), time(total.minutes), people.size ? LA('{time} per visitor', { time: time(Math.round(total.minutes / people.size)) }) : LA('with the page open')),
+    anTile(LA('On a phone'), people.size ? `${num(Math.round((phones / people.size) * 100))}%` : '–', LA('{n} of {total} visitors', { n: num(phones), total: num(people.size) })));
 
-  const chart = el('div', { class: 'chart an-chart' });
-  const key = (color, text) => el('span', {}, el('span', { class: 'key', style: `background:${color}` }), text);
-  const legend = el('div', { class: 'legend' }, key('var(--series-1)', LA('Visitors')), key('var(--series-2)', LA('Page views')));
+  const chart = el('div', { class: 'chart an-chart', id: 'an-page-chart' });
+  const legend = el('div', { class: 'legend' }, anKey('var(--series-1)', LA('Visitors')), anKey('var(--series-2)', LA('Page views')));
   const chartCard = el('section', { class: 'card' },
     el('div', { class: 'card-head' }, el('h2', { text: LA('Each day') }), el('span', { class: 'card-sub', text: LA('days in UTC') })), legend, chart);
 
-  const table = (head, body) => body.length
-    ? el('div', { class: 'an-scroll' }, el('table', { class: 'an-table' }, el('thead', {}, el('tr', {}, ...head.map((h, i) => el('th', { class: i ? 'num' : '', text: h })))), el('tbody', {}, ...body)))
-    : el('div', { class: 'muted adm-empty', text: LA('No visits in this range yet.') });
   const pageRows = [...pages].sort((a, b) => b[1].views - a[1].views || b[1].minutes - a[1].minutes).map(([p, x]) => {
     const name = p.startsWith('player:') ? el('a', { href: `#/player/${p.slice(7)}`, text: pageName(p) }) : pageName(p);
     return el('tr', {}, el('td', {}, name), el('td', { class: 'num', text: num(x.views) }), el('td', { class: 'num', text: num(x.visitors.size) }), el('td', { class: 'num', text: time(x.minutes) }));
   });
-  const ago = (ts) => { const s = nowSec() - ts; return s < 120 ? L('just now') : s < 3600 ? LA('{n} min ago', { n: Math.round(s / 60) }) : s < 86400 ? LA('{n} h ago', { n: Math.round(s / 3600) }) : fmt(ts, { month: 'short', day: 'numeric' }); };
-  const personRows = [...people].sort((a, b) => b[1].last - a[1].last).map(([v, x]) => el('tr', {},
-    el('td', {}, who(v), d.visitors[v]?.first >= d.from ? el('span', { class: 'an-tag', text: LA('new') }) : null, x.mobile ? el('span', { class: 'an-tag', text: LA('phone'), title: LA('Visited on a phone') }) : null),
-    el('td', { class: 'num', text: num(x.views) }), el('td', { class: 'num', text: num(x.days.size) }), el('td', { class: 'num', text: time(x.minutes) }), el('td', { class: 'num muted', text: ago(x.last) })));
+  const table = pageRows.length
+    ? el('div', { class: 'an-scroll' }, el('table', { class: 'an-table' },
+      el('thead', {}, el('tr', {}, ...[LA('Page'), LA('Views'), LA('Visitors'), LA('Time')].map((h, i) => el('th', { class: i ? 'num' : '', text: h })))),
+      el('tbody', {}, ...pageRows)))
+    : el('div', { class: 'muted adm-empty', text: LA('No visits in this range yet.') });
 
-  root.replaceChildren(controls, tiles, chartCard,
-    el('div', { class: 'grid2' },
-      el('section', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', { text: LA('Pages') })), table([LA('Page'), LA('Views'), LA('Visitors'), LA('Time')], pageRows)),
-      el('section', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', { text: LA('Visitors') }), el('span', { class: 'card-sub', text: LA('by login') })), table([LA('Who'), LA('Views'), LA('Days'), LA('Time'), LA('Last seen')], personRows))),
-    el('p', { class: 'adm-intro', text: LA('Counted by the site itself: a view each time someone opens a page, and a minute for each minute a page is open and visible. Only signed-in visitors can reach the site, so each one is counted by their login.') }));
+  root.replaceChildren(analyticsControls(), tiles, chartCard,
+    el('section', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', { text: LA('Pages') })), table),
+    el('p', { class: 'adm-intro', text: LA('Counted by the site itself: a view each time someone opens a page, and a minute for each minute a page is open and visible. Only signed-in visitors are counted, each one once however many pages they open; who they are isn’t shown.') }));
 
   const pts = (f) => days.map((x) => ({ t: dayTs(x), v: f(byDay.get(x)) }));
   renderLineChart(chart, {
@@ -10663,12 +10717,232 @@ function renderAnalytics() {
       return { ymax: Math.max(10, Math.ceil(vmax / ystep) * ystep), ystep };
     },
     series: [
-      { name: 'visitors', cls: '1', color: 'var(--series-1)', area: true, pts: pts((b) => b.visitors.size) },
-      { name: 'views', cls: '2', color: 'var(--series-2)', pts: pts((b) => b.views) },
+      { name: LA('Visitors'), cls: '1', color: 'var(--series-1)', area: true, pts: pts((b) => b.visitors.size) },
+      { name: LA('Page views'), cls: '2', color: 'var(--series-2)', pts: pts((b) => b.views) },
     ],
     fmtValue: (v) => num(Math.round(v)),
     fmtTime: (t) => fmtDay(new Date(t * 1000).toISOString().slice(0, 10), { weekday: 'short', month: 'short', day: 'numeric' }),
   });
+}
+
+// The Server view: who plays, how many come back, and when.
+function renderServerAnalytics() {
+  const d = stats.server;
+  if (!d) return;
+  const root = $('#analytics');
+  const t = d.totals;
+  const b = t.before; // the same length of time before the range (up to 90 days), or null
+  const days = d.days;
+  const range = anRange();
+  const pctOf = (a, n) => (n ? Math.round((a / n) * 100) : null);
+  // ▲ 12%: how a figure moved from the range before
+  const moved = (now, before, show = num) => {
+    if (before == null) return null;
+    const dir = now > before ? 'up' : now < before ? 'down' : 'flat';
+    const text = dir === 'flat' ? L('no change') : before ? `${dir === 'up' ? '▲' : '▼'} ${num(Math.round((Math.abs(now - before) / before) * 100))}%` : LA('none before');
+    return el('span', { class: `wk-delta wk-${dir} wk-tone`, title: LA('{n} in the {days} days before', { n: show(before), days: stats.days }) }, text, ' ');
+  };
+  const avgDay = days.length ? days.reduce((n, x) => n + x.players, 0) / days.length : 0;
+  const newShare = pctOf(t.new, t.players);
+  const tiles = el('div', { class: 'tiles' },
+    anTile(L('Players'), num(t.players), moved(t.players, b?.players), range),
+    anTile(L('New players'), num(t.new), moved(t.new, b?.new), newShare == null ? range : LA('{n}% of players', { n: num(newShare) })),
+    anTile(LA('On a typical day'), anAvg(avgDay), LA('at most {n} on at once', { n: num(t.peak) })),
+    anTile(L('Time played'), LA('{n} h', { n: fmtHours(t.secs / 3600) }), moved(Math.round(t.secs / 3600), b && Math.round(b.secs / 3600), (h) => LA('{n} h', { n: num(h) })),
+      t.median_session ? LA('{n} sessions, usually {time}', { n: num(t.sessions), time: dur(t.median_session) }) : range));
+
+  const card = (title, sub, ...kids) => el('section', { class: 'card' },
+    el('div', { class: 'card-head' }, el('h2', { text: title }), sub ? el('span', { class: 'card-sub', text: sub }) : null), ...kids);
+  const dayTime = (x) => fmtDay(x.date, { weekday: 'short', month: 'short', day: 'numeric' });
+  const dayAt = new Map(days.map((x) => [x.start, x]));
+
+  // who played each day: returning players at the bottom, new ones on top (as on Activity)
+  const perDay = el('div', { class: 'chart chart-bars', id: 'an-srv-days' });
+  const playersCard = card(LA('Players each day'), `${LA('{n} new', { n: num(t.new) })} · ${range}`,
+    el('div', { class: 'legend' }, anKey('var(--series-1)', LA('Returning')), anKey('var(--series-2)', L('New'))), perDay);
+
+  // weekly and monthly active players beside the daily count
+  const active = el('div', { class: 'chart an-chart', id: 'an-srv-active' });
+  const sticky = (() => {
+    const r = days.filter((x) => x.mau).map((x) => x.players / x.mau);
+    return r.length ? Math.round((r.reduce((n, v) => n + v, 0) / r.length) * 100) : null;
+  })();
+  const activeCard = card(LA('Active players'), sticky == null ? null : LA('{n}% of a month’s players play on a typical day', { n: num(sticky) }),
+    el('div', { class: 'legend' }, anKey('var(--series-1)', LA('Daily')), anKey('var(--series-2)', LA('Weekly')), anKey('var(--series-3)', LA('Monthly'))), active);
+
+  // the most on at once each day, and how many on average
+  const online = el('div', { class: 'chart an-chart', id: 'an-srv-online' });
+  const onlineCard = card(LA('Online at once'), LA('at most {n} · {range}', { n: num(t.peak), range }),
+    el('div', { class: 'legend' }, anKey('var(--series-1)', LA('Most at once')), anKey('var(--series-2)', LA('On average'))), online);
+
+  // new players who came back
+  const r = d.retention;
+  const stat = (x, label, of) => {
+    const pct = x?.n ? pctOf(x.back, x.n) : null;
+    return el('div', { class: 'gr-stat' },
+      el('div', { class: 'gr-stat-value', text: pct == null ? '–' : `${num(pct)}%` }),
+      el('div', { class: 'gr-stat-label', text: label }),
+      el('div', { class: 'gr-stat-sub', text: x?.n ? of(num(x.back), num(x.n)) : LA('Nobody to count yet') }),
+      el('div', { class: 'gr-meter', role: 'presentation' }, el('i', { style: `width:${pct ?? 0}%` })));
+  };
+  const newbies = (back, n) => LA('{back} of {n} new players', { back, n });
+  const backCard = card(LA('Coming back'), null,
+    el('div', { class: 'an-stats' },
+      stat(r.d1, LA('came back another day'), newbies),
+      stat(r.d7, LA('still played a week on'), newbies),
+      stat(r.d30, LA('still played a month on'), newbies),
+      r.carried ? stat(r.carried, LA('back from the {n} days before', { n: stats.days }), (back, n) => LA('{back} of {n} who played then', { back, n })) : null),
+    el('p', { class: 'reg-note', text: LA('Each new-player figure follows those who joined over {n} days, ending far enough back for all of them to have had the chance.', { n: stats.days }) }));
+
+  // how long sessions last
+  const bandNames = [LA('Under 5 min'), LA('5–15 min'), LA('15–30 min'), LA('30 min – 1 h'), LA('1–2 h'), LA('2–4 h'), LA('4 h or more')];
+  const counts = d.lengths.counts;
+  const most = Math.max(1, ...counts);
+  const all = counts.reduce((n, v) => n + v, 0);
+  const lengthsCard = card(LA('Session lengths'), t.median_session ? LA('half are shorter than {time}', { time: dur(t.median_session) }) : null,
+    all ? el('div', { class: 'an-hbars' }, ...counts.map((n, i) => el('div', { class: 'an-hbar' },
+      el('span', { class: 'an-hbar-name', text: bandNames[i] }),
+      el('span', { class: 'an-hbar-track', role: 'presentation' }, el('i', { style: `width:${n ? Math.max(1, (n / most) * 100) : 0}%` })),
+      el('span', { class: 'num', text: num(n) }),
+      el('span', { class: 'num muted', text: `${num(Math.round((n / all) * 100))}%` }))))
+      : el('div', { class: 'empty', text: LA('No sessions in this range yet.') }));
+
+  // the retention table: each week's (or month's) new players, and the share who played in each one after
+  const co = d.cohorts;
+  const weekly = co.unit === 'week';
+  const level = (v) => (v <= 0 ? 0 : v < 10 ? 1 : v < 25 ? 2 : v < 50 ? 3 : 4);
+  const cohortRows = co.list.map((c) => el('tr', {},
+    el('th', { scope: 'row', text: weekly ? fmtDay(c.start, { month: 'short', day: 'numeric' }) : fmtDay(`${c.start}-15`, { month: 'short', year: 'numeric' }) }),
+    el('td', { class: 'num', text: num(c.n) }),
+    ...Array.from({ length: co.after }, (_, i) => {
+      const v = c.shares[i];
+      if (v === undefined) return el('td', { class: 'an-coh' });
+      if (v === null) return el('td', { class: 'an-coh num muted', text: '–' });
+      const soFar = i + 1 === c.now;
+      return el('td', {
+        class: `an-coh an-lv${level(v)}${soFar ? ' an-coh-now' : ''}`,
+        title: `${LA('{pct}% of the {n} who joined played in {when}', { pct: num(v), n: num(c.n), when: weekly ? LAn(i + 1, 'the week after', '{n} weeks after') : LAn(i + 1, 'the month after', '{n} months after') })}${soFar ? ` (${LA('so far')})` : ''}`,
+        text: `${num(Math.round(v))}%`,
+      });
+    })));
+  const cohortCard = card(weekly ? LA('Retention by week joined') : LA('Retention by month joined'),
+    weekly ? LA('the share of each week’s new players who played in each week after') : LA('the share of each month’s new players who played in each month after'),
+    co.list.length ? el('div', { class: 'an-scroll' }, el('table', { class: 'an-table an-cohorts' },
+      el('thead', {}, el('tr', {},
+        el('th', { text: weekly ? LA('Week of') : LA('Month') }), el('th', { class: 'num', text: L('New') }),
+        ...Array.from({ length: co.after }, (_, i) => el('th', { class: 'num', text: weekly ? LA('Week {n}', { n: i + 1 }) : LA('Month {n}', { n: i + 1 }) })))),
+      el('tbody', {}, ...cohortRows)))
+      : el('div', { class: 'empty', text: LA('Nobody has joined in this time yet.') }),
+    co.list.length ? el('p', { class: 'reg-note', text: weekly ? LA('Weeks start on Monday. The newest figure in each row is for the week still going, so it can still rise.') : LA('The newest figure in each row is for the month still going, so it can still rise.') }) : null);
+
+  // when they're on: how many on average at each hour of the day
+  const hours = el('div', { class: 'chart chart-bars', id: 'an-srv-hours' });
+  const busiest = d.hours.reduce((m, v, h) => (v > d.hours[m] ? h : m), 0);
+  const hoursCard = card(LA('When players are on'), d.hours[busiest] ? LA('busiest around {hour}', { hour: hourName(busiest, false) }) : null, hours);
+
+  // the addresses they came in by (as on Activity, for admins)
+  const joinsBox = el('div', {});
+  const joinsCard = card(L('Join addresses'), range, joinsBox);
+  if (stats.joins) joinsBox.replaceChildren(...joinsTable(stats.joins));
+  else joinsBox.replaceChildren(el('div', { class: 'empty', text: LA('These couldn’t be loaded.') }));
+
+  root.replaceChildren(analyticsControls(), tiles, playersCard,
+    el('div', { class: 'grid2' }, activeCard, onlineCard),
+    el('div', { class: 'grid2' }, backCard, lengthsCard),
+    cohortCard,
+    el('div', { class: 'grid2' }, hoursCard, joinsCard),
+    el('p', { class: 'adm-intro', text: LA('From the sessions the mod records, in the server’s time zone, with each player’s other accounts counted as them and hidden players left out. A player is new on the day they were first seen.') }));
+
+  if (!days.length) return;
+  const buckets = days.map((x, i) => ({ key: x.date, date: x.date, start: x.start, end: days[i + 1]?.start ?? x.start + 86400 }));
+  renderBars(perDay, {
+    buckets, vals: days.map((x) => x.players), windowKey: `an-days:${stats.days}`, labels: 'day', dataStart: chartStart(), fmtTick: (v) => num(v),
+    split: days.map((x) => (x.players ? [['', (x.players - x.new) / x.players], ['dnew', x.new / x.players]] : null)),
+    describe: (i) => {
+      const x = days[i];
+      return [
+        { value: x.players ? Ln(x.players, '{n} player', '{n} players') : L('Nobody played') },
+        ...(x.players ? [
+          { value: num(x.players - x.new), label: L('returning'), color: 'var(--series-1)' },
+          { value: num(x.new), label: L('new'), color: 'var(--series-2)' },
+          { label: `${LA('{n} h played', { n: fmtHours(x.secs / 3600) })} · ${LA('at most {n} on at once', { n: num(x.peak) })}` },
+        ] : []),
+        { label: fmtDay(x.date) },
+      ];
+    },
+  });
+  const from = days[0].start, to = days[days.length - 1].start;
+  const pts = (f) => days.map((x, i) => ({ t: x.start, v: f(x, i) }));
+  const fit = (vmax) => {
+    const ystep = niceStep(Math.max(1, vmax) / 4);
+    return { ymax: Math.max(ystep * 2, Math.ceil(vmax / ystep) * ystep), ystep };
+  };
+  const when = (ts) => (dayAt.get(ts) ? dayTime(dayAt.get(ts)) : fmt(ts, { weekday: 'short', month: 'short', day: 'numeric' }));
+  renderLineChart(active, {
+    key: `an-active:${stats.days}`, from, to, step: 86400, yScale: fit,
+    series: [
+      { name: LA('played that day'), cls: '1', color: 'var(--series-1)', area: true, pts: pts((x) => x.players) },
+      { name: LA('in the 7 days to then'), cls: '2', color: 'var(--series-2)', pts: pts((x) => x.wau) },
+      { name: LA('in the 30 days to then'), cls: '3', color: 'var(--series-3)', pts: pts((x) => x.mau) },
+    ],
+    fmtValue: (v) => num(Math.round(v)), fmtTime: when,
+  });
+  renderLineChart(online, {
+    key: `an-online:${stats.days}`, from, to, step: 86400, yScale: fit,
+    series: [
+      { name: LA('Most at once'), cls: '1', color: 'var(--series-1)', area: true, pts: pts((x) => x.peak) },
+      { name: LA('On average'), cls: '2', color: 'var(--series-2)', pts: pts((x, i) => x.secs / (buckets[i].end - x.start)) },
+    ],
+    fmtValue: anAvg, fmtTime: when,
+  });
+  drawHourBars(hours, d.hours);
+}
+
+// Average players on at each hour of the day, as 24 bars (the hours in the server's time zone).
+function drawHourBars(root, vals) {
+  const draw = () => {
+    root.replaceChildren();
+    const W = Math.max(260, root.clientWidth), H = root.clientHeight || 200;
+    const m = { l: 34, r: 4, t: 10, b: 24 };
+    const pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const top = Math.max(0, ...vals);
+    const ystep = top > 0 ? niceStep(top / 4) : 1;
+    const ymax = top > 0 ? Math.ceil(top / ystep) * ystep : 4;
+    const y = (v) => m.t + ph - (v / ymax) * ph;
+    const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': LA('Players on at each hour of the day, on average') });
+    for (let v = 0; v <= ymax + 1e-9; v += ystep) {
+      if (v) svg.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: 'gridline' }));
+      const tx = sv('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'axis-text' });
+      tx.textContent = anAvg(v);
+      svg.append(tx);
+    }
+    svg.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: 'baseline' }));
+    const slot = pw / 24;
+    const bw = Math.min(28, slot - Math.max(2, slot * 0.25));
+    const every = slot >= 30 ? 1 : slot >= 16 ? 3 : 6;
+    vals.forEach((v, h) => {
+      const cx = m.l + slot * (h + 0.5);
+      const top = y(v), base = y(0);
+      if (base - top > 0.5) {
+        const x0 = cx - bw / 2, x1 = cx + bw / 2, rr = Math.min(4, base - top, bw / 2);
+        svg.append(sv('path', { d: `M${x0},${base}V${top + rr}Q${x0},${top} ${x0 + rr},${top}H${x1 - rr}Q${x1},${top} ${x1},${top + rr}V${base}Z`, class: 'dbar' }));
+      }
+      if (h % every === 0) {
+        const tx = sv('text', { x: cx, y: H - 6, 'text-anchor': 'middle', class: 'axis-text' });
+        tx.textContent = hourName(h, true);
+        svg.append(tx);
+      }
+      const hit = sv('rect', { x: m.l + slot * h, y: m.t, width: slot, height: ph, fill: 'transparent' });
+      const show = (e) => showTip(e.clientX, e.clientY, [{ value: LA('{n} on average', { n: anAvg(v) }) }, { label: `${hourName(h, false)} – ${hourName((h + 1) % 24, false)}` }]);
+      hit.addEventListener('pointermove', show);
+      hit.addEventListener('pointerdown', show);
+      hit.addEventListener('pointerleave', hideTip);
+      svg.append(hit);
+    });
+    root.append(svg);
+  };
+  redraws.set(root, draw);
+  draw();
 }
 
 // Runs one of the things that happen at once, then reloads the lists. Unsaved changes stay as they are.
@@ -12634,10 +12908,24 @@ const AFIND_ITEMS = [
   ['data', LA('Missed checks'), null, 'gaps fill gaps missing data backfill'],
   ['network', LA('Servers'), null, 'network proxy velocity bungeecord backend backends lobby servers'],
   ['network', LA('Keys'), null, 'network key keys locked own key shared key'],
-  ['analytics', LA('Each day'), null, 'visits views traffic'],
-  ['analytics', LA('Pages'), null, 'page views'],
-  ['analytics', LA('Visitors'), null, 'logins who visited'],
+  ['analytics', LA('Players each day'), null, 'server analytics new returning players per day growth', { find: anFind('server', LA('Players each day')) }],
+  ['analytics', LA('Active players'), null, 'daily weekly monthly active players dau wau mau stickiness', { find: anFind('server', LA('Active players')) }],
+  ['analytics', LA('Online at once'), null, 'peak concurrent most online average online', { find: anFind('server', LA('Online at once')) }],
+  ['analytics', LA('Coming back'), null, 'retention churn returning came back new players', { find: anFind('server', LA('Coming back')) }],
+  ['analytics', LA('Session lengths'), null, 'session duration how long sessions last', { find: anFind('server', LA('Session lengths')) }],
+  ['analytics', LA('Retention by week joined'), null, 'cohort cohorts retention table', { find: anFind('server', LA('Retention by week joined'), LA('Retention by month joined')) }],
+  ['analytics', LA('When players are on'), null, 'busy hours time of day peak hours', { find: anFind('server', LA('When players are on')) }],
+  ['analytics', LA('Each day'), null, 'website page visits views traffic', { find: anFind('page', LA('Each day')) }],
+  ['analytics', LA('Pages'), null, 'page views website', { find: anFind('page', LA('Pages')) }],
 ];
+// An Analytics card is in one of its two views (Server or Page): the search switches to that view first.
+function anFind(mode, ...titles) {
+  return (box) => {
+    if (stats.mode !== mode) { setAnalyticsMode(mode); return null; }
+    for (const t of titles) { const c = afindCard(box, t); if (c) return c; }
+    return null;
+  };
+}
 
 // The list goes to the end of the page: inside the rail (sticky, so a layer of its own) the admin cards beside it
 // would be drawn over it.
@@ -13485,7 +13773,7 @@ async function refresh() {
     if (m) await showPlayer(m[1], { refresh: true });
     else if (location.hash === '#/chat') await showChat({ refresh: true });
     else if (location.hash === '#/combat') await showCombat({ refresh: true });
-    else if (location.hash === '#/admin/analytics') await showAnalytics({ refresh: true });
+    else if (location.hash === '#/admin/analytics') await showAnalytics();
     else if (location.hash === '#/admin/performance') await showPerfAdmin({ refresh: true });
     else if (location.hash.startsWith('#/admin')) { /* the admin page reloads only on a change */ }
     else if (onLive()) { /* Liveview keeps itself up to date over its own connection */ }

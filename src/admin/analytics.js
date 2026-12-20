@@ -1,11 +1,10 @@
 // Website analytics, kept in our own database (no outside service). The page reports each view
 // and, once a minute while it's open and visible, a minute on the page it shows:
 //   POST /api/hit              { page, beat?, mobile? }  (any signed-in visitor)
-//   GET  /api/admin/analytics  ?days=N  the Analytics tab's numbers (admins only)
+//   GET  /api/admin/analytics  ?days=N  the Analytics tab's Page view (admins only; who visited is never in it)
 // Rows are per visitor, page and UTC day, so a busy day is still only a few hundred rows.
 import { json, UUID_RE } from '../core/util.js';
 import { isAdmin } from './admin.js';
-import { currentSeason } from '../stats/seasons.js';
 
 const PAGES = new Set(['home', 'chat', 'combat', 'admin', 'live', 'advancements']);
 const MAX_DAYS = 365;
@@ -40,29 +39,34 @@ export async function recordHit(request, env, who) {
   return json({ ok: true });
 }
 
+// The Page view of Admin → Analytics. Each visitor is a number in the answer, never their email or name: admins see how
+// many came and what they looked at, not who. (rows: { day, v, page, views, minutes, mobile }; visitors[v]: { first, admin },
+// the day they first visited and whether they're one of this server's admins, for "Leave out admins".)
 export async function analytics(env, url, who) {
   if (!isAdmin(env, who)) return json({ error: 'forbidden' }, 403);
   const days = Math.min(MAX_DAYS, Math.max(1, Number(url.searchParams.get('days')) || 30));
   const now = Math.floor(Date.now() / 1000);
   const from = day(now - (days - 1) * 86400);
   const db = env.DB;
-  const [rows, firsts, names, players, admins] = await db.batch([
-    db.prepare('SELECT day, visitor, page, views, minutes, mobile, last_ts FROM site_visits WHERE day >= ?').bind(from),
-    db.prepare('SELECT visitor, MIN(day) AS first FROM site_visits GROUP BY visitor'),
-    db.prepare('SELECT email, ign FROM roster_email WHERE season = ?').bind(currentSeason(env)),
+  const [rows, firsts, players, admins] = await db.batch([
+    db.prepare('SELECT day, visitor, page, views, minutes, mobile FROM site_visits WHERE day >= ?').bind(from),
+    db.prepare('SELECT visitor, MIN(day) AS first FROM site_visits WHERE visitor IN (SELECT DISTINCT visitor FROM site_visits WHERE day >= ?) GROUP BY visitor').bind(from),
     db.prepare(`SELECT DISTINCT p.uuid, p.name FROM players p
                 WHERE p.uuid IN (SELECT DISTINCT substr(page, 8) FROM site_visits WHERE day >= ? AND page LIKE 'player:%')`).bind(from),
     // this server's admins (and owners), for "Leave out admins"
     db.prepare('SELECT email FROM user_perms WHERE admin = 1'),
   ]);
   const adminSet = new Set([...admins.results.map((r) => r.email.toLowerCase()), ...String(env.SUPER_ADMIN_EMAIL || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)]);
-  const ign = Object.fromEntries(names.results.map((r) => [r.email.toLowerCase(), r.ign]));
-  const visitors = {};
-  for (const r of firsts.results) visitors[r.visitor] = { name: ign[r.visitor] || null, first: r.first, admin: adminSet.has(String(r.visitor).toLowerCase()) };
+  const index = new Map();
+  const visitors = [];
+  for (const r of firsts.results) {
+    index.set(r.visitor, visitors.length);
+    visitors.push({ first: r.first, admin: adminSet.has(String(r.visitor).toLowerCase()) });
+  }
   return json({
     days, from, today: day(now),
-    rows: rows.results,
-    visitors: Object.fromEntries(Object.entries(visitors).filter(([v]) => rows.results.some((r) => r.visitor === v))),
+    rows: rows.results.map((r) => ({ day: r.day, v: index.get(r.visitor), page: r.page, views: r.views, minutes: r.minutes, mobile: r.mobile })),
+    visitors,
     players: Object.fromEntries(players.results.map((r) => [r.uuid, r.name])),
   });
 }

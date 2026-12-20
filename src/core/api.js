@@ -25,6 +25,7 @@ import { accountMode } from '../stats/cracked.js';
 import { presence } from '../live/presence.js';
 import { teamRows } from '../stats/teams.js';
 import { analytics, recordHit } from '../admin/analytics.js';
+import { serverAnalytics } from '../admin/serveranalytics.js';
 import { connectLiveview, handleLiveview, serverAccess } from '../live/liveview.js';
 import { handleRoles, loadPerms } from '../accounts/roles.js';
 import { mobKillHours, playerBlocks } from '../stats/gamestats.js';
@@ -141,9 +142,11 @@ export async function handleApi(request, env, url, ctx) {
   }
   // Liveview: admins watching the world live, behind the server's own keys (src/live/liveview.js).
   if (url.pathname === '/api/liveview' || url.pathname.startsWith('/api/liveview/')) return handleLiveview(request, env, url, who, ctx);
-  // Website analytics (src/admin/analytics.js): the page reports views, and admins read them.
+  // Website analytics (src/admin/analytics.js): the page reports views, and admins read them (Admin → Analytics, Page),
   if (url.pathname === '/api/hit') return recordHit(request, env, who);
   if (url.pathname === '/api/admin/analytics') return analytics(env, url, who);
+  // and how the Minecraft server's playerbase is doing, for the same page's Server view (src/admin/serveranalytics.js)
+  if (url.pathname === '/api/admin/analytics/server') return serverAnalytics(env, url, who);
   // Who's online, pushed over a WebSocket as players join and leave (src/live/presence.js).
   // The page says who's signed in, so whispers reach them and the server knows they're on the website.
   if (url.pathname === '/api/live') {

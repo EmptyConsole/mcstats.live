@@ -29,7 +29,8 @@ const COHORT_MONTHS = 6;
 const COHORT_WEEKS = 12;
 
 // Local midnights in a time zone: dayStart(ts) is the moment that ts's day began, and dateOf(ts) its YYYY-MM-DD.
-function zone(tz) {
+// (zone, daysIn, dayIndex and playerKeys are used by Admin → Analytics' Server view too: src/admin/serveranalytics.js)
+export function zone(tz) {
   const f = new Intl.DateTimeFormat('en-US', {
     timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
   });
@@ -46,14 +47,14 @@ function zone(tz) {
 
 // Every local day that overlaps [from, to): [{ date, start }], in order. (A day starting at d ends before d + 26 hours
 // and the next one ends after it, whatever the clocks do in between.)
-function daysIn(z, from, to) {
+export function daysIn(z, from, to) {
   const out = [];
   for (let d = z.dayStart(from); d < to; d = z.dayStart(d + 26 * 3600)) out.push({ date: z.dateOf(d), start: d });
   return out;
 }
 
 // The index of the day ts falls in (days in order, as daysIn gives them), or -1 before the first.
-function dayIndex(days, ts) {
+export function dayIndex(days, ts) {
   let lo = 0, hi = days.length - 1, at = -1;
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
@@ -64,7 +65,7 @@ function dayIndex(days, ts) {
 
 // Players, with other accounts merged in: uuid -> key (the main name, lower-cased), and per key { name, uuid,
 // first_seen }. Hidden players aren't there at all.
-async function playerKeys(db) {
+export async function playerKeys(db) {
   const [players, aliases, hidden] = await Promise.all([
     db.prepare('SELECT uuid, name, first_seen FROM players').all(),
     db.prepare('SELECT alias, name FROM player_aliases').all(),

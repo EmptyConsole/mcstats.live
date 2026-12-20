@@ -245,6 +245,13 @@ gold `#a8782a` when earned, green `#55ff55` description) copy the game's own col
 - New players are `--series-2` on top of a bar whose returning players are `--series-1` (`.dbar.dnew`).
 - Lines that are the same thing at different ages (Retention's months) are one colour fading towards the panel:
   the newest full strength and a little thicker, the oldest faintest. Pointing at a month's key picks its line out.
+- A retention table (Admin → Analytics, `.an-cohorts`) is a heatmap in cells: each share takes the `--lv0`…`--lv4` step
+  it falls in (0, under 10%, 25%, 50%, more), with `--accent-ink` text on the two strongest, cells 2px apart. The
+  week or month still going has a 1px dashed `--ink-2` outline inside its cell.
+- A breakdown into bands (Admin → Analytics' session lengths, `.an-hbars`) is labelled horizontal bars: the name, an 8px
+  `--series-1` bar on `--surface-2`, the count and its share, as on the site analytics page.
+- Admin → Analytics' **Server / Page** switch is a `.seg` at the right end of the range row (`.an-mode`); on a phone it
+  wraps under the range, still at the right.
 - Week-against-week figures (`.wk-cell`) show the change as ▲/▼ and a percentage: `--good` up, `--critical` down,
   but `--ink-2` where neither way is good news (deaths, mob kills).
 - The Calendar's squares are sized to the card's width (9–16px), so a year always fits without scrolling; days
