@@ -40,6 +40,19 @@ It runs on Cloudflare (Workers, Durable Objects, D1), so nothing needs to stay o
 
 The look of the dashboard (colors, type, the 2px pixel shapes, spacing, components) is written down in [DESIGN.md](../DESIGN.md).
 
+## Where the code is
+
+| Folder | What's in it |
+| --- | --- |
+| `src/` | The Worker. `index.js` is its entry; the rest is in a folder per part of the site: `core/` (a server's object, its database and API), `accounts/` (accounts, cookies, roles), `site/` (the site's own API, site analytics), `stats/` (what's recorded and read back, feature by feature), `live/` (the objects holding WebSockets: web chat, the live list, Liveview), `admin/` (the Admin page), `pages/` (what's put on a page before it's drawn: layout, look, language, extensions), `mod/` (what the Worker knows about the mod's versions) and `discord/` (the bot). |
+| `public/` | What's served as it is. Pages at its top (a file's name is its address), with `style.css`. Scripts under `js/`: `dashboard/` (a server's pages), `home/` (the landing page), `site/` (join, new, account, servers, site analytics), `shared/` (used by more than one) and `analytics/`. Then `icons/`, `i18n/` (the dictionaries), `extensions/<id>/`, `downloads/` (the mod's jars), `partners/` and `trims/`. |
+| `mod/` | The Fabric mod, Paper plugin and Forge mod ([mod/README.md](../mod/README.md)). |
+| `test/` | The tests, in folders named like `src/`'s, plus `extensions/`. |
+| `scripts/` | At its top, what the tests, the build and a mod release run. `dev/` makes test servers and previews, `discord/` sets the Discord app up, `legacy/` is the old single-server database's tools. |
+| `directory-migrations/`, `migrations/` | The directory database's migrations; the old single-server database's (frozen). |
+| `brand/` | Images for outside services (the Discord app, Modrinth, Google's sign-in screen). Not served. |
+| `docs/` | This file. |
+
 ## Deploy
 
 ```bash
@@ -190,16 +203,14 @@ passed are no longer shown, searched or counted (the unread badge and each playe
 deleted: they stay in the database, and removing the time (and deploying) brings them back. A time in the future takes
 effect by itself when it arrives. Deaths on the Combat page are not affected.
 
-**Teams**: each season's teams, players' real names, their eggs and their login emails live in the database (the
-`roster` and `roster_email` tables), so they stay out of this public repository. Keep them in `roster-s2.json` (git
-ignores `roster-*.json`; see `scripts/legacy/roster.example.json` for the format:
-`"IGN": { "name": "Real name", "egg": "gravity", "email": "them@example.org" }`, egg ids as in the Egg SMP datapack;
-`email` can be a list) and run `npm run roster:remote` after each change; it replaces the season's roster, takes effect
-at once and needs no deploy. `npm run roster:local` does the same for local development.
+**Teams**: each season's teams, players' real names, their eggs and their login emails live in the server's own
+database (the `roster` and `roster_email` tables), so they stay out of this public repository. Admins change them on
+Admin → Players and Admin → Teams. Before servers had their own databases they were kept in a `roster-s2.json` file
+and loaded with `npm run roster:remote` (`scripts/legacy/roster-sql.mjs`, format in `scripts/legacy/roster.example.json`);
+that writes to the old single-server database, which nothing reads any more.
 A player's emails are who may send chat from the dashboard as them, whether or not the player is on a team yet. They stay off the public pages; admins set them on Admin → Players.
 Who sends chat as **Admin** (a yellow Admin tag instead of a name; in game: `[Web] [Admin] message`) is picked on
-Admin → Roles, under **Chats as**. `"admins": ["someone@example.org"]` beside the teams in the roster file still does
-the same thing.
+Admin → Roles, under **Chats as**.
 
 **Sample data**: `/?dummydata` fills the main page with made-up activity for the season's real players (from the roster), to
 see the page full before there's real data. It's generated in the browser (`public/js/dashboard/dummy.js`) and never stored; the chat
@@ -582,8 +593,7 @@ npx wrangler secret put SUPER_ADMIN_EMAIL
 For local development, add `SUPER_ADMIN_EMAIL=` with your `DEV_EMAIL` to `.dev.vars`.
 
 The old `ADMIN_EMAIL` secret only matters once: `scripts/legacy/copy-tenant.mjs` makes those emails admins of the first
-server. Players, teams, real names, chat emails and eggs changed on the page are
-replaced the next time `npm run roster:remote` runs, so copy lasting ones into the roster file.
+server. Players, teams, real names, chat emails and eggs are changed on the page; there is no roster file to keep in step any more.
 
 ### Analytics
 

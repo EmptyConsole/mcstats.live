@@ -139,6 +139,29 @@ test/                   vitest inside the Workers runtime; helpers.js (makes ser
                         mod, discord) plus extensions/ for the extensions' own
 ```
 
+### Where a new file goes
+
+Keep the tops of folders short: a new file goes in the folder for its part of the site, not beside index.js or the pages.
+
+- **Worker code**: the `src/` folder for what it's for (the list above). A feature that records or reads a server's
+  data is `src/stats/`; an Admin page's routes are `src/admin/`; anything about accounts or who may do what is
+  `src/accounts/`. Make a new folder only for a new part of the site with several files of its own, as the Discord
+  bot has. Durable Object classes are exported from src/index.js and named in wrangler.jsonc by class, so a file
+  can move without a migration.
+- **Tests**: `test/<the same folder name>/<what>.test.js`; an extension's in `test/extensions/`. helpers.js and setup.js
+  stay at the top of `test/`.
+- **Page scripts**: `public/js/<part>/`, and in `shared/` only when more than one part loads it. Add the folder to
+  `run_worker_first` in wrangler.jsonc if it's new. A new top-level folder in `public/` also goes in `SITE_PATHS`
+  (src/core/directory.js), after checking no server already has that address.
+- **Pages** stay at the top of `public/`, since the file's name is the address, and need a line in `SITE_PATHS`.
+- **Scripts**: `scripts/dev/`, `scripts/discord/` or `scripts/legacy/`; the top of `scripts/` is only for what
+  `npm test`, the build and a release run.
+- **Images for outside services** (store listings, the Discord app, sign-in screens): `brand/`. Nothing but the docs,
+  the config files and the folders belongs at the top of the repository.
+- Moving a file: update its imports, then every mention of its path in comments and docs (`git grep` the old path;
+  CHANGELOG.md and mod/CHANGELOG.md are history and keep the old ones). A file in `public/` changes address when
+  it moves: add the old address to `OLD_FILES` in src/index.js.
+
 ## How a request flows
 
 1. `src/index.js` decides the server once: from the path (`/<slug>`) for pages, or from the mod key
@@ -179,8 +202,9 @@ are the ones anyone with access sees.
 Site-wide settings (e.g. `analytics_tz`) live in DIRECTORY `site_settings`. Site analytics days are counted in
 that zone (`siteDay(env, ts)` in src/site/sitecounts.js, cached ~60 s; call `forgetSiteTz()` after changing it).
 
-Real player names (rosters) never go in the repo: `roster-*.json` is gitignored and loaded with
-`npm run roster:remote`.
+Real player names (rosters) never go in the repo. They're kept in each server's Tenant and edited on Admin →
+Players. The `roster-*.json` files (gitignored) and `npm run roster:*` (scripts/legacy/roster-sql.mjs) wrote to the
+old single-server database, which nothing reads any more.
 
 ## Who may do what
 
@@ -266,6 +290,8 @@ The Worker injects only the extensions a server has switched on, so other server
 - test/helpers.js: `accountCookie(email)`, `call(path, {method, body, cookie})` (origin `https://mcstats.test`,
   redirects not followed), `makeServer(slug)`, `newKey(server)`.
 - Add a test for every new route or permission rule, including the refusals (stranger, non-member, viewer).
+- A test file sits in the folder named like the `src/` folder it's about (test/accounts/, test/stats/, …), or
+  test/extensions/ for an extension's. One file can be run alone: `npx vitest run test/core/addresses.test.js`.
 
 ## Local development and preview
 
