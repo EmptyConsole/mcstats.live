@@ -156,7 +156,23 @@ describe('the Activity page’s weeks and newcomers', () => {
     expect(d.day.before.players).toBe(0);
     expect(d.days.at(-1).players).toBe(2);
     expect(d.days.at(-1).new).toBe(1);
-    expect(d.regulars).toBeTruthy();
+    // New and returning players' side, Retention and Regulars who stopped are admins' only until they say otherwise
+    // (src/pages/layout.js ADMIN_ONLY): a member reads none of what they show
+    expect(d.retention).toBeNull();
+    expect(d.cohorts).toEqual([]);
+    expect(d.regulars).toBeNull();
+    const owner = await idCookie(a, a.owner);
+    const full = await (await call(`/${a.slug}/api/insights?tz=UTC`, { cookie: owner })).json();
+    expect(full.regulars).toBeTruthy();
+    expect(full.retention).toBeTruthy();
+    expect(full.cohorts.length).toBeGreaterThan(0);
+    // shown to everyone on Admin → Layout & UI: the member reads them too
+    const home = [{ id: 'growth', w: 'full', admin: false }, { id: 'regulars', w: 'narrow', admin: false }];
+    expect((await call(`/${a.slug}/api/admin/server`, { method: 'POST', cookie: owner, body: { layout: { home } } })).status).toBe(200);
+    const open = await (await call(`/${a.slug}/api/insights?tz=UTC`, { cookie: view })).json();
+    expect(open.regulars).toBeTruthy();
+    expect(open.retention).toBeTruthy();
+    expect(open.cohorts).toEqual([]); // (Retention is still admins' only)
     // a stranger reads nothing
     expect((await call(`/${a.slug}/api/insights`)).status).not.toBe(200);
   });

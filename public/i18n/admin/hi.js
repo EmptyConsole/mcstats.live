@@ -1170,4 +1170,9 @@ window.MCS_ADMIN_I18N = { lang: 'hi', strings: {
   "{n} PvP kills": { one: "{n} PvP किल", other: "{n} PvP किल" },
   "{n} rows in the file couldn’t be read and were skipped.": { one: "फ़ाइल की {n} पंक्ति पढ़ी नहीं जा सकी और छोड़ दी गई।", other: "फ़ाइल की {n} पंक्तियाँ पढ़ी नहीं जा सकीं और छोड़ दी गईं।" },
   "about {n} rows": { one: "लगभग {n} पंक्ति", other: "लगभग {n} पंक्तियाँ" },
+  // Layout & UI: sections only admins see
+  "Admin only": "सिर्फ़ एडमिन",
+  "Join addresses are always admin only.": "जॉइन पते हमेशा सिर्फ़ एडमिन देखते हैं।",
+  "{name} admin only": "{name} सिर्फ़ एडमिन के लिए",
+  "{name} for everyone": "{name} सबके लिए",
 } };

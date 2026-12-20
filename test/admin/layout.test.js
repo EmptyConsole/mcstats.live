@@ -21,6 +21,12 @@ describe('layouts', () => {
   it('fills in what’s missing, drops what it doesn’t know, and keeps nothing for the default', () => {
     const l = cleanLayout({ home: [{ id: 'busiest', w: 'full', hide: true, title: '  Peak\u0007 hours ' }, { id: 'nope' }, { id: 'busiest' }], tiles: { home: [{ id: 'seen' }] } });
     expect(l.home[0]).toEqual({ id: 'busiest', w: 'full', hide: true, title: 'Peak hours' });
+    // admins only: on by default for the sections that can be, kept as saved, never on one that can't
+    expect(defaultLayout().home.filter((s) => s.admin).map((s) => s.id)).toEqual(['growth', 'retention', 'regulars']);
+    expect(l.home.find((s) => s.id === 'growth').admin).toBe(true);
+    const adm = cleanLayout({ home: [{ id: 'growth', w: 'full', admin: false }, { id: 'retention', w: 'wide' }, { id: 'busiest', w: 'narrow', admin: true }] });
+    const of = (id) => adm.home.find((s) => s.id === id);
+    expect([of('growth'), of('retention'), of('busiest')]).toEqual([{ id: 'growth', w: 'full', admin: false }, { id: 'retention', w: 'wide', admin: true }, { id: 'busiest', w: 'narrow' }]);
     expect(l.home.map((s) => s.id)).toEqual(['busiest', 'about', 'now', 'timeline', 'daily', 'weekly', 'leaderboard', 'growth', 'calendar', 'retention', 'regulars', 'joins', 'commands']);
     expect(l.tiles.home.map((t) => t.id)).toEqual(['seen', 'online', 'peak', 'played']);
     expect(l.player).toEqual(defaultLayout().player);

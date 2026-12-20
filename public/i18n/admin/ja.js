@@ -1170,4 +1170,9 @@ window.MCS_ADMIN_I18N = { lang: 'ja', strings: {
   "{n} PvP kills": { other: "PvP キル {n}" },
   "{n} rows in the file couldn’t be read and were skipped.": { other: "ファイル内の {n} 行を読み込めず、スキップしました。" },
   "about {n} rows": { other: "約 {n} 行" },
+  // Layout & UI: sections only admins see
+  "Admin only": "管理者のみ",
+  "Join addresses are always admin only.": "参加アドレスは常に管理者のみです。",
+  "{name} admin only": "{name} を管理者のみに",
+  "{name} for everyone": "{name} を全員に",
 } };

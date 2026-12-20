@@ -1170,4 +1170,9 @@ window.MCS_ADMIN_I18N = { lang: 'tr', strings: {
   "{n} PvP kills": { one: "{n} PvP öldürmesi", other: "{n} PvP öldürmesi" },
   "{n} rows in the file couldn’t be read and were skipped.": { one: "Dosyadaki {n} satır okunamadı ve atlandı.", other: "Dosyadaki {n} satır okunamadı ve atlandı." },
   "about {n} rows": { one: "yaklaşık {n} satır", other: "yaklaşık {n} satır" },
+  // Layout & UI: sections only admins see
+  "Admin only": "Yalnızca yöneticiler",
+  "Join addresses are always admin only.": "Giriş adreslerini her zaman yalnızca yöneticiler görür.",
+  "{name} admin only": "{name} yalnızca yöneticilere",
+  "{name} for everyone": "{name} herkese",
 } };

@@ -33,6 +33,7 @@
   --critical: #dc4343;
   --warning: #f2ad1c;
   --afk: #a06b00; /* a player away from their keyboard: the word AFK and its tags (DESIGN.md) */
+  --admin-only: #9c6d00; /* what only a server's admins see: its tag, and its title in Admin → Layout & UI (DESIGN.md) */
   /* heatmap steps, near-zero -> high, in each accent */
   --lv0: #e5e7ea;
   --lv-green-1: #c9e6b9; --lv-green-2: #93cf74; --lv-green-3: #5aa83c; --lv-green-4: #2f7a1c;
@@ -94,6 +95,7 @@
     --critical: #e5534b;
     --warning: #f0b429;
     --afk: #dcab45;
+    --admin-only: #ebbd3e;
     --lv0: #14171a;
     --lv-green-1: #1d4519; --lv-green-2: #2f7524; --lv-green-3: #4fa537; --lv-green-4: #8fdb6a;
     --lv-blue-1: #173d6e; --lv-blue-2: #2565b5; --lv-blue-3: #4f96e8; --lv-blue-4: #a4cbf7;
@@ -127,6 +129,7 @@
   --critical: #e5534b;
   --warning: #f0b429;
   --afk: #dcab45;
+  --admin-only: #ebbd3e;
   --lv0: #14171a;
   --lv-green-1: #1d4519; --lv-green-2: #2f7524; --lv-green-3: #4fa537; --lv-green-4: #8fdb6a;
   --lv-blue-1: #173d6e; --lv-blue-2: #2565b5; --lv-blue-3: #4f96e8; --lv-blue-4: #a4cbf7;
@@ -1198,6 +1201,16 @@ body.chat-mode .foot { display: none; }
 .chat-note.loading { animation: loading-pulse 1.2s ease-in-out infinite; }
 .chat-empty { padding: 56px 16px; text-align: center; font-size: 14px; color: var(--muted); }
 .chat-empty strong { display: block; margin-bottom: 4px; font-size: 15px; color: var(--ink-2); }
+/* the chat log's own (not the death log's): easier to read, since it's often the first thing a new server sees there */
+#chat-top .chat-empty { font-size: 15px; color: var(--ink-2); line-height: 1.45; }
+#chat-top .chat-empty strong { margin-bottom: 6px; font-size: 18px; color: var(--ink); }
+.chat-empty-btn { margin-top: 14px; }
+/* Combat on a server that has never had the mod: one message in place of the page */
+.combat[hidden] { display: none; }
+.mod-needed { padding: 56px 24px 60px; text-align: center; }
+.mod-needed .btn, .chat-empty-btn { display: inline-block; text-decoration: none; }
+.mod-needed h2 { margin: 0 0 8px; font-size: 19px; color: var(--ink); }
+.mod-needed p { max-width: 470px; margin: 0 auto 18px; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
 
 .msg-group { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 12px; padding: 0 20px; margin-top: 9px; }
 .msg-lead { display: flex; justify-content: center; }
@@ -4116,6 +4129,8 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .lay-accents { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .lay-toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .lay-toggle { font-size: 12.5px; }
+/* a section only the server's admins see: its title in gold, here and in the hidden tray */
+.lay-block.lay-admin .lay-block-name strong, .lay-chip.lay-admin .lay-chip-name { color: var(--admin-only); }
 .lay-accents-k { margin-right: 2px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
 .lay-accent { width: 18px; height: 18px; padding: 0; border: 0; background: var(--sw, var(--surface-2)); cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); }
 .lay-accent.lay-accent-auto { width: auto; padding: 0 6px; font: inherit; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.55); }
@@ -4465,7 +4480,9 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .reg-note { font-size: 12px; color: var(--muted); margin: 10px 2px 0; line-height: 1.4; }
 
 /* Join addresses (admins only) */
-.adm-only-tag { font-size: 11.5px; font-weight: 600; color: var(--ink-2); background: var(--surface-2); padding: 1px 7px; align-self: center; }
+.adm-only-tag { font-size: 11.5px; font-weight: 600; color: var(--admin-only); background: color-mix(in srgb, var(--admin-only) 13%, var(--surface)); padding: 1px 7px; align-self: center; white-space: nowrap; }
+/* a heading with its words under it, and its "Only admins see this" beside it */
+.card-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
 .jn-table td { vertical-align: middle; }
 .jn-host { min-width: 180px; }
 .jn-name { display: block; font: 500 13px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
@@ -4474,22 +4491,39 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 
 /* ---------- Combat: Every day, Top PvP weapons ---------- */
 
-.cb-trend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-.cbt-cell { min-width: 0; }
-.cbt-head { display: flex; align-items: baseline; gap: 7px; margin-bottom: 4px; font-size: 13px; }
-.cbt-key { width: 9px; height: 9px; background: var(--c); align-self: center; flex: none; }
-.cbt-name { font-weight: 600; color: var(--ink); }
-.cbt-total { margin-left: auto; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.cbt-chart { height: 170px; }
+.cb-trend { min-width: 0; }
+/* the keys: Player kills over Mob kills at the left (the left scale's), Deaths at the right (the right one's). Each is a
+   button: a box in its line's color with one pixel cut from each corner, like a checkbox without its tick or shadow,
+   filled while the line shows */
+.cbt-keys { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 16px; margin: -2px 0 6px; }
+.cbt-side { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
+.cbt-side-r { align-items: flex-end; }
+.cbt-item { display: inline-flex; align-items: center; gap: 7px; padding: 3px 6px; margin: 0 -6px; border: 0; background: none; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; text-align: left; }
+.cbt-side-r .cbt-item { flex-direction: row-reverse; }
+.cbt-item:hover { background: var(--hover); }
+.cbt-item:focus-visible { outline: 2px solid var(--series-1); outline-offset: 1px; }
+.cbt-key { width: 12px; height: 12px; flex: none; box-sizing: border-box; border: 2px solid var(--c); background: var(--c);
+  clip-path: polygon(2px 0, calc(100% - 2px) 0, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 0 calc(100% - 2px), 0 2px);
+  transition: background-color 0.12s; }
+.cbt-item:hover .cbt-key { filter: brightness(1.12); }
+.cbt-item[aria-pressed="false"] .cbt-key { background: transparent; }
+.cbt-item[aria-pressed="false"] .cbt-name { color: var(--muted); }
+.cbt-name { font-weight: 600; white-space: nowrap; }
+.cbt-total { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* a key that can't be switched on yet (mob kills, before the mod counts them): greyed, and it says why when pointed at */
+.cbt-item[aria-disabled="true"] { cursor: help; }
+.cbt-item[aria-disabled="true"] .cbt-key { border-color: var(--muted); opacity: 0.6; }
+.cbt-item[aria-disabled="true"]:hover { background: none; }
+.cbt-chart { height: 240px; }
+@media (prefers-reduced-motion: reduce) { .cbt-key { transition: none; } }
 .line-kills { fill: none; stroke: var(--series-1); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
 .area-kills { fill: var(--series-1); opacity: 0.16; }
-.line-mob { fill: none; stroke: var(--good); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
-.area-mob { fill: var(--good); opacity: 0.16; }
+.line-mob { fill: none; stroke: var(--series-3); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
+.area-mob { fill: var(--series-3); opacity: 0.16; }
+/* three lines on one chart: their shading lighter, so where they cross stays readable */
+.cbt-chart [class^="area-"] { opacity: 0.08; }
 .line-death { fill: none; stroke: var(--critical); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
 .area-death { fill: var(--critical); opacity: 0.14; }
-/* three side by side while each still gets ~200px, one under another below that */
-[data-sec="trend"] { container-type: inline-size; }
-@container (max-width: 660px) { .cb-trend { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
 
 .wp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 2px 28px; }
 .wp-row { display: grid; grid-template-columns: 18px 36px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--grid); }

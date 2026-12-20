@@ -305,6 +305,9 @@ async function server(request, env, url, ctx, slug, rest) {
   const config = {
     base: `/${row.slug}`, slug: row.slug, name: row.name, season: current,
     // email: who they are on this server (a member). account: the mcstats account that's signed in, member or not.
+    // admin: whether they're one of its admins, so its admin-only sections show from the start (/api/me says for sure,
+    // and the API itself leaves what those show out for everyone else)
+    admin: !!g.admin,
     email: g.who.email, account: who.email, public: g.settings.PUBLIC === '1', accent: look.accent, tabs: look.tabs, lang, lang_menu: langMenu, extensions,
     // how its admins set its extensions' options ({ extension: { key: true|false } }), for the extensions' own scripts
     extension_options: extensionOptions(g.settings),

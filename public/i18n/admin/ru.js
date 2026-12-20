@@ -1170,4 +1170,9 @@ window.MCS_ADMIN_I18N = { lang: 'ru', strings: {
   "{n} PvP kills": { one: "{n} PvP-убийство", few: "{n} PvP-убийства", many: "{n} PvP-убийств", other: "{n} PvP-убийства" },
   "{n} rows in the file couldn’t be read and were skipped.": { one: "{n} строку файла не удалось прочитать, она пропущена.", few: "{n} строки файла не удалось прочитать, они пропущены.", many: "{n} строк файла не удалось прочитать, они пропущены.", other: "{n} строки файла не удалось прочитать, они пропущены." },
   "about {n} rows": { one: "около {n} строки", few: "около {n} строк", many: "около {n} строк", other: "около {n} строки" },
+  // Layout & UI: sections only admins see
+  "Admin only": "Только админам",
+  "Join addresses are always admin only.": "Адреса входа всегда видят только админы.",
+  "{name} admin only": "{name}: только админам",
+  "{name} for everyone": "{name}: всем",
 } };

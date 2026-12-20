@@ -1172,4 +1172,9 @@ window.MCS_ADMIN_I18N = { lang: 'de', strings: {
   "{n} PvP kills": { one: "{n} PvP-Kill", other: "{n} PvP-Kills" },
   "{n} rows in the file couldn’t be read and were skipped.": { one: "{n} Zeile in der Datei war nicht lesbar und wurde übersprungen.", other: "{n} Zeilen in der Datei waren nicht lesbar und wurden übersprungen." },
   "about {n} rows": { one: "etwa {n} Zeile", other: "etwa {n} Zeilen" },
+  // Layout & UI: sections only admins see
+  "Admin only": "Nur für Admins",
+  "Join addresses are always admin only.": "Join-Adressen sehen immer nur Admins.",
+  "{name} admin only": "{name} nur für Admins",
+  "{name} for everyone": "{name} für alle",
 } };

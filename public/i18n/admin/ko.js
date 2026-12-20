@@ -1170,4 +1170,9 @@ window.MCS_ADMIN_I18N = { lang: 'ko', strings: {
   "{n} PvP kills": { other: "PvP 처치 {n}회" },
   "{n} rows in the file couldn’t be read and were skipped.": { other: "파일에서 {n}행을 읽지 못해 건너뛰었습니다." },
   "about {n} rows": { other: "약 {n}행" },
+  // Layout & UI: sections only admins see
+  "Admin only": "관리자 전용",
+  "Join addresses are always admin only.": "접속 주소는 항상 관리자 전용입니다.",
+  "{name} admin only": "{name} 관리자 전용",
+  "{name} for everyone": "{name} 모두에게",
 } };

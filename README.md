@@ -37,7 +37,7 @@ It's free, with nothing to host yourself.
 - **Charts you can explore**: step back day by day, pick dates, pinch or scroll to zoom, and hover for who was on.
 - **How the server is growing**: this week against last week, new and returning players each day, how many
   newcomers come back, how long each month's newcomers keep playing, a calendar of the past year, and the regulars
-  who stopped coming.
+  who stopped coming. The growth figures are for admins only until you choose to show them to everyone.
 - **Join addresses** (for admins): which address players typed to connect, so you can tell which ad or server list
   brings people in.
 - **Server performance** (for admins): ticks per second, tick time, memory, entities and chunks, and every lag spike

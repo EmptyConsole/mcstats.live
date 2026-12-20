@@ -497,6 +497,12 @@ Some sections have **Show** boxes for a part of what they show (the layout's `t`
 online is just heads), and on a server with AFK time Right now, Players online, Daily activity and Leaderboard each
 have AFK time (off, that section looks as it did before AFK time existed). Right now also has AFK count, off unless
 an admin ticks it: how many of the players on are AFK, in amber under the Online now number.
+New and returning players, Retention and Regulars who stopped have an **Admin only** box (the layout's `admin`,
+always set on those three, ticked by default; `ADMIN_ONLY` in `src/pages/layout.js`): ticked, only the server's admins
+see the section, its title is gold on the layout and the Activity page tags it "Only admins see this", and
+`/api/insights` leaves out what it shows (`retention`, `cohorts`, `regulars`) for anyone who isn't an admin. Join
+addresses are always admin only (`ALWAYS_ADMIN`), so its box is ticked and can't be changed. The page is given
+`admin` (whether the viewer is one of the server's admins) so those sections show from the start; `/api/me` settles it.
 Widths are a row of six columns, and the last block in a row stretches so a hidden section leaves no gap. On a
 phone every section is full width whatever width it was given. The real pages show the draft as you edit, with a
 note that it is not saved yet; everyone else still sees the saved layout. It is one server setting (`LAYOUT`,
@@ -1341,9 +1347,15 @@ connections; the page reconnects by itself.
   - **Death log** (beside the page, foldable): every death message, newest at the bottom, as the game worded it, with a bar in
     the killer's faction color; All / PvP / Other filters it, a row's time opens the chat log at that moment, and new
     deaths slide in as they're logged.
-  - **Over time**: player kills, mob kills and deaths each day (or hour), each its own line. Mob kills come from the
-    game's statistics (mod 2.19.0, `GET /api/mobkills`, from `stat_hours`), so they start when the server first runs
-    that version; before then the chart is hatched.
+  - **Over time**: player kills, mob kills and deaths each day (or hour) on one chart: the kills on the left scale,
+    deaths on the right, the right one counting in as many steps so the two share their gridlines. Each line's key
+    (Player kills over Mob kills at the left, Deaths at the right) switches it off and on, remembered in the browser;
+    the last line on stays. Mob kills come from the game's statistics (mod 2.19.0, `GET /api/mobkills`, from
+    `stat_hours`), so their line starts when the server first runs that version; on a server whose mod doesn't count
+    them its key stays unticked and says why when pointed at.
+  A server that has never had the mod connected (`mod_ago` null in `/api/status`) and has no deaths recorded sees one
+  message in place of the page: the mod records combat, with a link to /mod. The Chat log's empty state says the same
+  there, or, once the mod has been connected, that messages show as players chat.
   - **Top PvP weapons**: kills grouped by the item the killer held (`deaths.weapon_item`, mod 2.19.0: the item a
     death message names, else the killer's main hand, `air` for none, shown as Fists), with a weapon's custom names
     listed under it. Older kills, without an item, are counted in a note under the list.

@@ -238,12 +238,20 @@ export async function compute(db, { tz, lo, hi, now }) {
   };
 }
 
-// GET /api/insights[?tz=Zone] for the season asked for (src/stats/seasons.js)
-export async function insights(env, url, season) {
+// What each of the Activity page's sections that can be admin-only (src/pages/layout.js ADMIN_ONLY) draws from this,
+// and what it's left as for those who may not see it: New and returning players' side has the retention figures (its
+// bars are the days, which the Calendar draws too); Retention the cohorts; Regulars who stopped the regulars.
+const ADMIN_PARTS = { growth: ['retention', null], retention: ['cohorts', []], regulars: ['regulars', null] };
+
+// GET /api/insights[?tz=Zone] for the season asked for (src/stats/seasons.js). adminOnly: the ids of the sections only
+// the server's admins see, when the viewer isn't one (their parts are left out); null for an admin.
+export async function insights(env, url, season, adminOnly = null) {
   const tz = cleanTz(url.searchParams.get('tz')) || cleanTz(env.TZ_NAME) || 'UTC';
   const now = Math.floor(Date.now() / 1000);
   // (kept five minutes, per zone and season)
   const key = `insights2:${season.n ?? 'all'}:${tz}`;
-  const data = await cached(env.DB, key, 300, () => compute(env.DB, { tz, lo: season.lo, hi: season.hi, now }));
-  return json(data ?? { tz, days: [], week: null, day: null, retention: null, cohorts: [], regulars: null });
+  const data = { ...((await cached(env.DB, key, 300, () => compute(env.DB, { tz, lo: season.lo, hi: season.hi, now })))
+    ?? { tz, days: [], week: null, day: null, retention: null, cohorts: [], regulars: null }) };
+  for (const id of adminOnly || []) if (ADMIN_PARTS[id]) data[ADMIN_PARTS[id][0]] = ADMIN_PARTS[id][1];
+  return json(data);
 }

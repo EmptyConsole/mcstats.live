@@ -29,6 +29,7 @@ import { connectLiveview, handleLiveview, serverAccess } from '../live/liveview.
 import { handleRoles, loadPerms } from '../accounts/roles.js';
 import { mobKillHours, playerBlocks } from '../stats/gamestats.js';
 import { insights } from '../stats/insights.js';
+import { adminOnlySections } from '../pages/layout.js';
 import { readJoins } from '../stats/joins.js';
 import { readPerf } from '../stats/perf.js';
 import { currentImport, handleImport } from '../admin/imports/plan.js';
@@ -417,8 +418,10 @@ export async function handleApi(request, env, url, ctx) {
     if (route) return hasExtension(env, id) ? route(env, url, { season, opts: extensionOptions(env)[id] || {} }) : json({ error: 'not found' }, 404);
   }
   if (path === '/api/combat') return combatData(env, url, season);
-  // New and returning players, this week against last, retention and regulars (src/stats/insights.js).
-  if (path === '/api/insights') return insights(env, url, season);
+  // New and returning players, this week against last, retention and regulars (src/stats/insights.js). What the
+  // Activity page's admin-only sections show (Admin → Layout & UI, src/pages/layout.js ADMIN_ONLY) is left out for
+  // everyone but the server's admins.
+  if (path === '/api/insights') return insights(env, url, season, isAdmin(env, who) ? null : adminOnlySections(env, 'home'));
   // Everyone's mob kills in each hour, from the game's own counts (mod 2.19.0, src/stats/gamestats.js).
   if (path === '/api/mobkills') {
     const [from, to] = clampRange(season, ...range(url, 30, 400));

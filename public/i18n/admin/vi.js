@@ -1170,4 +1170,9 @@ window.MCS_ADMIN_I18N = { lang: 'vi', strings: {
   "{n} PvP kills": { other: "{n} lần hạ gục PvP" },
   "{n} rows in the file couldn’t be read and were skipped.": { other: "{n} dòng trong tệp không đọc được và đã bị bỏ qua." },
   "about {n} rows": { other: "khoảng {n} dòng" },
+  // Layout & UI: sections only admins see
+  "Admin only": "Chỉ quản trị viên",
+  "Join addresses are always admin only.": "Địa chỉ tham gia luôn chỉ dành cho quản trị viên.",
+  "{name} admin only": "{name} chỉ cho quản trị viên",
+  "{name} for everyone": "{name} cho mọi người",
 } };

@@ -1170,4 +1170,9 @@ window.MCS_ADMIN_I18N = { lang: 'pl', strings: {
   "{n} PvP kills": { one: "{n} zabójstwo PvP", few: "{n} zabójstwa PvP", many: "{n} zabójstw PvP", other: "{n} zabójstwa PvP" },
   "{n} rows in the file couldn’t be read and were skipped.": { one: "{n} wiersza pliku nie dało się odczytać i został pominięty.", few: "{n} wierszy pliku nie dało się odczytać i zostały pominięte.", many: "{n} wierszy pliku nie dało się odczytać i zostały pominięte.", other: "{n} wiersza pliku nie dało się odczytać i zostały pominięte." },
   "about {n} rows": { one: "około {n} wiersza", few: "około {n} wierszy", many: "około {n} wierszy", other: "około {n} wiersza" },
+  // Layout & UI: sections only admins see
+  "Admin only": "Tylko dla adminów",
+  "Join addresses are always admin only.": "Adresy dołączania są zawsze tylko dla adminów.",
+  "{name} admin only": "{name} tylko dla adminów",
+  "{name} for everyone": "{name} dla wszystkich",
 } };

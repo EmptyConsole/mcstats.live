@@ -1172,4 +1172,9 @@ window.MCS_ADMIN_I18N = { lang: 'zh-CN', strings: {
   "{n} PvP kills": { other: "{n} 次 PvP 击杀" },
   "{n} rows in the file couldn’t be read and were skipped.": { other: "文件中有 {n} 行无法读取，已跳过。" },
   "about {n} rows": { other: "约 {n} 行" },
+  // Layout & UI: sections only admins see
+  "Admin only": "仅管理员",
+  "Join addresses are always admin only.": "加入地址始终仅管理员可见。",
+  "{name} admin only": "{name} 仅管理员可见",
+  "{name} for everyone": "{name} 所有人可见",
 } };

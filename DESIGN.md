@@ -62,6 +62,7 @@ Always use the variable, never the hex. Dark follows the system unless the theme
 | `--series-3` | `#dd9a00` | `#d9a02a` | Third chart series |
 | `--good` | `#1fa64a` | `#3fbf5a` | Server up, positive state |
 | `--warning` | `#f2ad1c` | `#f0b429` | Warnings, advancement markers, Liveview's controls being on |
+| `--admin-only` | `#9c6d00` | `#ebbd3e` | What only a server's admins see: the "Only admins see this" tag (`.adm-only-tag`, on a 13% wash of itself) and an admin-only section's title on Admin → Layout & UI. A gold that reads as text. Never a chart colour |
 | `--afk` | `#a06b00` | `#dcab45` | A player away from their keyboard: the word "AFK" wherever "online" would be green (chips, leaderboard, find box, player card), its badge and tags. A calm amber, the usual colour for "idle", darker than `--warning` so it reads as text. Never a chart colour |
 | `--critical` | `#dc4343` | `#e5534b` | Errors, deaths, destructive actions, unread badge |
 | `--lv0` | `#e5e7ea` | `#14171a` | Heatmap: near zero |
@@ -248,8 +249,12 @@ gold `#a8782a` when earned, green `#55ff55` description) copy the game's own col
   but `--ink-2` where neither way is good news (deaths, mob kills).
 - The Calendar's squares are sized to the card's width (9–16px), so a year always fits without scrolling; days
   before the server's data starts are hatched, like any chart's time before its data.
-- Several small line charts side by side (Combat's Over time) each have their own key above them; three to a row
-  while each still gets about 200px (a container query), one under another below that.
+- Two scales on one chart (Combat's Over time): the left one's lines are keyed at the top left, one under another,
+  the right one's at the top right, and each side's figures take its line's colour when it has only one. Both scales
+  share the gridlines. The keys are buttons (`.cbt-item`): a 12px box in the line's colour with one 2px square cut
+  from each corner, like a checkbox with no tick or shadow, filled while the line shows and hollow when it's off, on
+  a `--hover` wash when pointed at. One that can't be switched on yet is grey with a help cursor and a tooltip saying
+  why. Mob kills are `--series-3`, so they never match a green accent.
 - Time nobody recorded (a silence mcstats can't explain, or a gap around imported history) is hatched the same way
   as the time before the data starts and labelled "Nothing recorded", in the chart and its tooltip: never drawn as an
   empty or offline server. Time after the server said it stopped is drawn as offline, as before.

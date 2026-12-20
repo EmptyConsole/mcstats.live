@@ -1170,4 +1170,9 @@ window.MCS_ADMIN_I18N = { lang: 'ar', strings: {
   "{n} PvP kills": { zero: "{n} قتلة PvP", one: "قتلة PvP واحدة", two: "قتلتا PvP", few: "{n} قتلات PvP", many: "{n} قتلة PvP", other: "{n} قتلة PvP" },
   "{n} rows in the file couldn’t be read and were skipped.": { zero: "تعذّرت قراءة {n} صف في الملف فتُخطّي.", one: "تعذّرت قراءة صف واحد في الملف فتُخطّي.", two: "تعذّرت قراءة صفين في الملف فتُخطّيا.", few: "تعذّرت قراءة {n} صفوف في الملف فتُخطّيت.", many: "تعذّرت قراءة {n} صفًا في الملف فتُخطّيت.", other: "تعذّرت قراءة {n} صف في الملف فتُخطّيت." },
   "about {n} rows": { zero: "نحو {n} صف", one: "نحو صف واحد", two: "نحو صفين", few: "نحو {n} صفوف", many: "نحو {n} صفًا", other: "نحو {n} صف" },
+  // Layout & UI: sections only admins see
+  "Admin only": "للمشرفين فقط",
+  "Join addresses are always admin only.": "عناوين الانضمام للمشرفين فقط دائمًا.",
+  "{name} admin only": "{name} للمشرفين فقط",
+  "{name} for everyone": "{name} للجميع",
 } };

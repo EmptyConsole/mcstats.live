@@ -1170,4 +1170,9 @@ window.MCS_ADMIN_I18N = { lang: 'id', strings: {
   "{n} PvP kills": { other: "{n} pembunuhan PvP" },
   "{n} rows in the file couldn’t be read and were skipped.": { other: "{n} baris dalam berkas tidak bisa dibaca dan dilewati." },
   "about {n} rows": { other: "sekitar {n} baris" },
+  // Layout & UI: sections only admins see
+  "Admin only": "Hanya admin",
+  "Join addresses are always admin only.": "Alamat masuk selalu hanya untuk admin.",
+  "{name} admin only": "{name} hanya admin",
+  "{name} for everyone": "{name} untuk semua",
 } };

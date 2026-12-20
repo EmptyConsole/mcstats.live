@@ -1170,4 +1170,9 @@ window.MCS_ADMIN_I18N = { lang: 'uk', strings: {
   "{n} PvP kills": { one: "{n} PvP-вбивство", few: "{n} PvP-вбивства", many: "{n} PvP-вбивств", other: "{n} PvP-вбивства" },
   "{n} rows in the file couldn’t be read and were skipped.": { one: "{n} рядок файлу не вдалося прочитати, його пропущено.", few: "{n} рядки файлу не вдалося прочитати, їх пропущено.", many: "{n} рядків файлу не вдалося прочитати, їх пропущено.", other: "{n} рядка файлу не вдалося прочитати, їх пропущено." },
   "about {n} rows": { one: "приблизно {n} рядок", few: "приблизно {n} рядки", many: "приблизно {n} рядків", other: "приблизно {n} рядка" },
+  // Layout & UI: sections only admins see
+  "Admin only": "Лише адмінам",
+  "Join addresses are always admin only.": "Адреси входу завжди бачать лише адміни.",
+  "{name} admin only": "{name}: лише адмінам",
+  "{name} for everyone": "{name}: усім",
 } };

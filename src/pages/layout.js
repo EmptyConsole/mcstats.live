@@ -3,10 +3,12 @@
 // LAYOUT setting (JSON), and put on the page with the rest of window.MCS (src/index.js), where
 // public/js/dashboard/app.js arranges the page by it before anything is drawn.
 //
-//   { home:   [{ id, w, hide?, title?, c?, t? }],   in their order; w is 'full' | 'wide' | 'half' | 'narrow'; c is the
-//                                             color of its bars, one of ACCENTS (the MMOCore extension's boards); t is
-//                                             what it shows or leaves out, { key: true|false } (an extension's
-//                                             `toggles`, like the profession boards' highest and lowest)
+//   { home:   [{ id, w, hide?, title?, c?, t?, admin? }],   in their order; w is 'full' | 'wide' | 'half' | 'narrow'; c is
+//                                             the color of its bars, one of ACCENTS (the MMOCore extension's boards); t
+//                                             is what it shows or leaves out, { key: true|false } (an extension's
+//                                             `toggles`, like the profession boards' highest and lowest); admin is
+//                                             whether only the server's admins see it, on the sections that can be
+//                                             (ADMIN_ONLY), and always there on those
 //     player: [...], combat: [...],
 //     tiles:  { home: [{ id, hide? }], player: [...] },
 //     tabs?:  ['activity', 'combat', 'rpg', 'chat', 'live'] }   the top bar's tabs in order (Admin stays last); ones
@@ -34,6 +36,13 @@ const BASE_SECTIONS = {
   player: [['extension', 'narrow'], ['combat', 'wide'], ['extensionwide', 'full'], ['activity', 'full'], ['when', 'narrow'], ['recent', 'wide'], ['advancements', 'full']],
   combat: [['score', 'full'], ['chart', 'full'], ['trend', 'full'], ['leaderboard', 'full'], ['weapons', 'full']],
 };
+// The sections that can be shown to the server's admins only, and whether they are until an admin says otherwise: what
+// the playerbase is doing over time is the server's own business unless its admins choose to show it. Join addresses
+// are always admins' only (ALWAYS_ADMIN), so they have no choice here. src/core/api.js leaves what an admin-only
+// section shows out of /api/insights for everyone else (adminOnlySections).
+export const ADMIN_ONLY = { home: { growth: true, retention: true, regulars: true } };
+export const ALWAYS_ADMIN = { home: ['joins'] };
+
 // [id, hidden by default?]
 const BASE_TILES = {
   home: [['online'], ['peak'], ['played'], ['seen']],
@@ -67,12 +76,13 @@ const MAX_TITLE = 40;
 export const OLD_IDS = { addon: 'extension', addonwide: 'extensionwide' };
 const MAX_JSON = 16000;
 
-const sectionRow = ([id, w, hide]) => ({ id, w, ...(hide && { hide: true }) });
+const adminDefault = (page, id) => ADMIN_ONLY[page]?.[id];
+const sectionRow = (page) => ([id, w, hide]) => ({ id, w, ...(hide && { hide: true }), ...(adminDefault(page, id) != null && { admin: adminDefault(page, id) }) });
 const tileRow = ([id, hide]) => ({ id, ...(hide && { hide: true }) });
 
 export function defaultLayout() {
   const out = {};
-  for (const [page, list] of Object.entries(SECTIONS)) out[page] = list.map(sectionRow);
+  for (const [page, list] of Object.entries(SECTIONS)) out[page] = list.map(sectionRow(page));
   out.tiles = Object.fromEntries(Object.entries(TILES_ALL).map(([page, list]) => [page, list.map(tileRow)]));
   return out;
 }
@@ -113,6 +123,8 @@ export function cleanLayout(raw) {
       if (ACCENTS.includes(s.c)) row.c = s.c;
       const t = cleanToggles(s.t);
       if (t) row.t = t;
+      // (a layout saved before a section could be admin-only takes its default)
+      if (adminDefault(page, s.id) != null) row.admin = typeof s.admin === 'boolean' ? s.admin : adminDefault(page, s.id);
       rows.push(row);
     }
     // a section that's new since the layout was saved goes between the two it sits between by default, when
@@ -125,7 +137,7 @@ export function cleanLayout(raw) {
       let before = -1, after = -1;
       for (let k = i - 1; k >= 0 && before < 0; k--) before = at(list[k][0]);
       for (let k = i + 1; k < list.length && after < 0; k++) after = at(list[k][0]);
-      rows.splice(before >= 0 && after > before ? before + 1 : rows.length, 0, sectionRow(def));
+      rows.splice(before >= 0 && after > before ? before + 1 : rows.length, 0, sectionRow(page)(def));
       seen.add(id);
     });
     out[page] = rows;
@@ -160,6 +172,14 @@ export function layoutSetting(layout) {
 
 // The layout the settings give, filled in.
 export const layoutOf = (settings) => cleanLayout(settings?.LAYOUT || '') || defaultLayout();
+
+// The sections of a page only the server's admins see, as the settings have them: a Set of ids. (A hidden one too: it's
+// left out for everyone, and an admin may show it again.)
+export function adminOnlySections(settings, page) {
+  const out = new Set(ALWAYS_ADMIN[page] || []);
+  for (const s of layoutOf(settings)[page] || []) if (s.admin) out.add(s.id);
+  return out;
+}
 
 // The server's description: plain text on its Activity page, one paragraph.
 export const MAX_ABOUT = 280;

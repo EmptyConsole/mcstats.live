@@ -736,6 +736,17 @@ const LAYOUT_DEFAULT_W = {
   combat: { score: 'full', chart: 'full', trend: 'full', leaderboard: 'full', weapons: 'full' },
 };
 const LAYOUT_SPAN = { full: 6, wide: 4, half: 3, narrow: 2 };
+// The sections only the server's admins see (src/pages/layout.js ADMIN_ONLY): ones Admin → Layout & UI can make
+// admin-only, and whether they are until it does; and Join addresses, which always are. The API leaves out what they
+// show for anyone else, so hiding them here is only so nobody sees an empty card.
+const LAYOUT_ADMIN = { home: { growth: true, retention: true, regulars: true } };
+const LAYOUT_ALWAYS_ADMIN = { home: ['joins'] };
+const adminDefaultOf = (page, id) => LAYOUT_ADMIN[page]?.[id];
+const adminOnlyOf = (page, s) => !!LAYOUT_ALWAYS_ADMIN[page]?.includes(s.id) || (adminDefaultOf(page, s.id) != null && (typeof s.admin === 'boolean' ? s.admin : adminDefaultOf(page, s.id)));
+// Whether whoever's looking sees the admin-only sections: an admin of this server (as the page was given, until
+// /api/me answers: setMe), or anyone on the sample data, which shows everything the page can.
+const layoutWho = { known: false, admin: false };
+const seesAdminOnly = () => DUMMY || (layoutWho.known ? layoutWho.admin : !!MCS.admin);
 
 // Extensions' places in the layout (each one's `layout`, as src/pages/extensions.js has it for src/pages/layout.js): sections they
 // add to the site's pages, put in after one of the page's own, and pages of their own (the MMOCore extension's
@@ -812,7 +823,9 @@ function fullLayout(l) {
   for (const [page, info] of Object.entries(LAYOUT_PAGES)) {
     const ids = info.sections.map(([id]) => id);
     const given = (Array.isArray(l?.[page]) ? l[page] : []).filter((s) => ids.includes(s?.id));
-    const rows = given.map((s) => ({ id: s.id, w: LAYOUT_SPAN[s.w] ? s.w : LAYOUT_DEFAULT_W[page][s.id], ...(s.hide && { hide: true }), ...(s.title && { title: s.title }), ...(accentOf(s.c) && { c: s.c }), ...(togglesOf(page, s.id, s.t) && { t: togglesOf(page, s.id, s.t) }) }));
+    // (admin: always there on a section that can be admin-only, as src/pages/layout.js)
+    const adminOf = (s) => (adminDefaultOf(page, s.id) != null ? { admin: typeof s.admin === 'boolean' ? s.admin : adminDefaultOf(page, s.id) } : {});
+    const rows = given.map((s) => ({ id: s.id, w: LAYOUT_SPAN[s.w] ? s.w : LAYOUT_DEFAULT_W[page][s.id], ...(s.hide && { hide: true }), ...(s.title && { title: s.title }), ...(accentOf(s.c) && { c: s.c }), ...(togglesOf(page, s.id, s.t) && { t: togglesOf(page, s.id, s.t) }), ...adminOf(s) }));
     // a section that's new since the layout was saved goes between the two it sits between by default, when
     // the layout has both in that order; otherwise at the end (as src/pages/layout.js)
     // (the nearest ones it has on each side, so two new sections in a row both find their place)
@@ -821,7 +834,7 @@ function fullLayout(l) {
       let before = -1, after = -1;
       for (let k = i - 1; k >= 0 && before < 0; k--) before = rows.findIndex((r) => r.id === ids[k]);
       for (let k = i + 1; k < ids.length && after < 0; k++) after = rows.findIndex((r) => r.id === ids[k]);
-      rows.splice(before >= 0 && after > before ? before + 1 : rows.length, 0, { id, w: LAYOUT_DEFAULT_W[page][id], ...(hiddenAtFirst(page, id) && { hide: true }) });
+      rows.splice(before >= 0 && after > before ? before + 1 : rows.length, 0, { id, w: LAYOUT_DEFAULT_W[page][id], ...(hiddenAtFirst(page, id) && { hide: true }), ...adminOf({ id }) });
     });
     out[page] = rows;
     if (info.tiles) {
@@ -907,7 +920,10 @@ function placeSections(box, list) {
       if (!node) continue;
       box.append(node);
       node.dataset.w = s.w;
-      node.classList.toggle('lay-off', !!s.hide);
+      // an admin-only section is left off for everyone else, and says so to the admins who see it
+      const adminOnly = adminOnlyOf(box.dataset.page, s);
+      node.classList.toggle('lay-off', !!s.hide || (adminOnly && !seesAdminOnly()));
+      adminOnlyTag(node, adminOnly);
       // what it leaves out (its `toggles` that are off), for its page's CSS
       const off = (LAYOUT_PAGES[box.dataset.page]?.toggles?.[s.id] || []).filter((tg) => !toggleOn(box.dataset.page, s, tg)).map(([k]) => k);
       if (off.length) node.dataset.hide = off.join(' '); else delete node.dataset.hide;
@@ -922,6 +938,22 @@ function placeSections(box, list) {
     }
     packLayout(box);
   }
+}
+// "Only admins see this" beside an admin-only section's heading (Join addresses has its own in stats.html). Under a
+// heading with its words beneath it, the heading and the tag share a row.
+function adminOnlyTag(node, on) {
+  const h = layoutHeading(node);
+  if (!h || node.querySelector(':scope > .card-head .adm-only-tag:not([data-lay])')) return;
+  let tag = node.querySelector(':scope > .card-head .adm-only-tag[data-lay]');
+  if (!on) { tag?.remove(); return; }
+  if (tag) return;
+  tag = el('span', { class: 'adm-only-tag', 'data-lay': '', text: L('Only admins see this') });
+  if (h.parentElement.classList.contains('card-title-stacked')) {
+    const row = el('span', { class: 'card-title-row' });
+    h.before(row);
+    row.append(h);
+  }
+  h.after(tag);
 }
 function placeTiles(box, tiles) {
   {
@@ -5569,9 +5601,13 @@ function renderChatEdge() {
   const top = $('#chat-top');
   if (!chat.loaded) top.replaceChildren(el('div', { class: 'chat-note loading', text: L('Loading chat…') }));
   else if (!chat.messages.length && !shownWhispers().length) {
+    // (the chat log comes from the mcstats.live mod: a server that has never had it is told to install it)
     top.replaceChildren(el('div', { class: 'chat-empty' },
       el('strong', { text: L('No chat yet') }),
-      el('div', { text: L('Messages show up here once the mcstats-chat mod is running on the server.') })));
+      ...(modNeverSeen()
+        ? [el('div', { text: L('Install the mcstats.live mod on the Minecraft server for its chat to show up here.') }),
+          el('a', { class: 'btn chat-empty-btn', href: '/mod', text: L('Get the mod') })]
+        : [el('div', { text: L('Messages show up here as players chat in game.') })])));
   } else if (chat.loading === 'older') top.replaceChildren(el('div', { class: 'chat-note loading', text: L('Loading older messages…') }));
   else if (!chat.moreBefore) {
     // history imported from elsewhere (src/admin/imports/plan.js) reaches back further than the chat does: say the chat
@@ -7919,7 +7955,25 @@ const queueFit = () => {
 window.addEventListener('scroll', queueFit, { passive: true });
 window.addEventListener('resize', queueFit);
 
+// Kills and deaths come only from the mcstats.live mod (or history imported from elsewhere). A server that has never
+// had it connected, with nothing recorded, gets one plain message saying so in place of the page's empty charts.
+const modNeverSeen = () => !DUMMY && state.status && state.status.mod_ago == null;
+function renderCombatNoMod() {
+  const none = modNeverSeen() && combat.loaded && !combat.rows.length;
+  $('#combat').hidden = none;
+  $('#cb-nomod').hidden = !none;
+  if (none && !$('#cb-nomod').children.length) {
+    $('#cb-nomod').replaceChildren(el('div', { class: 'combat-bar' }, el('div', { class: 'card-title' }, el('h1', { class: 'page-title', text: L('Combat') }))),
+      el('section', { class: 'card mod-needed' },
+      el('h2', { text: L('Combat needs the mcstats.live mod') }),
+      el('p', { text: L('Kills, deaths and the weapons used are recorded by the mcstats.live mod. Install it on the Minecraft server and they show up here.') }),
+      el('a', { class: 'btn btn-primary', href: '/mod', text: L('Get the mod') })));
+  }
+  return none;
+}
+
 function renderCombat() {
+  if (renderCombatNoMod()) return;
   const w = cbCtl.get();
   combat.view = combatView();
   cbCtl.sync();
@@ -7932,7 +7986,7 @@ function renderCombat() {
   renderWeapons();
 }
 
-/* Over time: player kills, mob kills and deaths, each its own line over the range's days (or hours) */
+/* Over time: player kills, mob kills and deaths over the range's days (or hours), on one chart with two scales */
 
 // Everyone's mob kills each hour, from the game's own counts (mod 2.19.0, src/stats/gamestats.js), for the range on show:
 // fetched again when the range changes, or after two minutes.
@@ -7945,22 +7999,58 @@ async function loadMobKills(from, to) {
   return combat.mob;
 }
 
+// The lines, and which scale each is read on: kills on the left, deaths (far fewer, as a rule, or far more on a server
+// of mobs) on the right, so neither flattens the other.
 const TREND = [
-  { id: 'kills', label: () => L('Player kills'), cls: 'kills', color: 'var(--series-1)' },
-  { id: 'mobs', label: () => L('Mob kills'), cls: 'mob', color: 'var(--good)' },
-  { id: 'deaths', label: () => L('Deaths'), cls: 'death', color: 'var(--critical)' },
+  { id: 'kills', label: () => L('Player kills'), cls: 'kills', color: 'var(--series-1)', side: 'l' },
+  // (gold, not green: the accent the kills are in is often green)
+  { id: 'mobs', label: () => L('Mob kills'), cls: 'mob', color: 'var(--series-3)', side: 'l' },
+  { id: 'deaths', label: () => L('Deaths'), cls: 'death', color: 'var(--critical)', side: 'r' },
 ];
+// the lines switched off by clicking their keys (kept in this browser); one always stays on
+const trendOff = new Set((recall('combatTrendOff') || '').split(',').filter((id) => TREND.some((t) => t.id === id)));
+if (trendOff.size >= TREND.length) trendOff.clear();
+
+// The keys over the chart: Player kills and Mob kills (the left scale's) one under the other at the left, Deaths (the
+// right scale's) at the right. Each is a small box in its line's color, filled while the line shows; clicking one
+// switches its line on or off. Mob kills stays unticked, and says why when pointed at, until the server's mod counts them.
+function trendKeys(root, redraw) {
+  const key = (t) => {
+    const b = el('button', { type: 'button', class: 'cbt-item', 'data-k': t.id, style: `--c:${t.color}` },
+      el('span', { class: 'cbt-key', 'aria-hidden': 'true' }), el('span', { class: 'cbt-name', text: t.label() }), el('span', { class: 'cbt-total' }));
+    b.addEventListener('click', () => {
+      if (b.getAttribute('aria-disabled') === 'true') return;
+      if (trendOff.has(t.id)) trendOff.delete(t.id);
+      // (the last line showing stays: a chart of nothing would say nothing)
+      else if (TREND.some((o) => o.id !== t.id && !trendOff.has(o.id) && trendAvailable(o.id))) trendOff.add(t.id);
+      else return;
+      remember('combatTrendOff', [...trendOff].join(','));
+      redraw();
+    });
+    // a key that can't be used yet says why, briefly
+    b.addEventListener('pointerenter', (e) => {
+      if (b.getAttribute('aria-disabled') !== 'true') return;
+      const r = b.getBoundingClientRect();
+      showTip(r.left + 8, r.top + 4, [{ value: t.label(), color: t.color }, { label: L('Counted once the server runs mod 2.19.0') }]);
+    });
+    b.addEventListener('pointerleave', () => { if (b.getAttribute('aria-disabled') === 'true') hideTip(); });
+    return b;
+  };
+  root.replaceChildren(
+    el('div', { class: 'cbt-keys' },
+      el('div', { class: 'cbt-side' }, ...TREND.filter((t) => t.side === 'l').map(key)),
+      el('div', { class: 'cbt-side cbt-side-r' }, ...TREND.filter((t) => t.side === 'r').map(key))),
+    el('div', { class: 'chart cbt-chart', id: 'cbt-chart' }));
+}
+// Whether a line has anything to show: mob kills only once the mod has counted some (null while that's being asked).
+const trendAvailable = (id) => id !== 'mobs' || combat.trendMob !== false;
 
 function renderCombatTrend() {
   const v = combat.view;
   if (!v || !v.buckets?.length) return;
   const root = $('#cb-trend');
-  if (!root.children.length) {
-    root.replaceChildren(...TREND.map((t) => el('div', { class: 'cbt-cell', 'data-k': t.id },
-      el('div', { class: 'cbt-head' }, el('span', { class: 'cbt-key', style: `--c:${t.color}` }), el('span', { class: 'cbt-name', text: t.label() }),
-        el('span', { class: 'cbt-total' })),
-      el('div', { class: 'chart cbt-chart', id: `cbt-${t.id}` }))));
-  }
+  const redraw = () => renderCombatTrend();
+  if (!root.querySelector('#cbt-chart')) trendKeys(root, redraw);
   $('#cb-trend-label').textContent = v.hourly ? L('each hour') : L('each day');
   const n = v.buckets.length;
   const at = (ts) => {
@@ -7976,41 +8066,165 @@ function renderCombatTrend() {
     deaths[i]++;
     if (d.killer) kills[i]++;
   }
-  const from = v.buckets[0].start, last = v.buckets[n - 1].start;
-  const step = v.hourly ? 3600 : 86400;
-  const draw = (t, vals, since = null) => {
-    const cell = root.querySelector(`[data-k="${t.id}"]`);
-    const chart = cell.querySelector('.cbt-chart');
-    const total = vals ? vals.reduce((a, b) => a + b, 0) : null;
-    cell.querySelector('.cbt-total').textContent = total == null ? '' : L('{n} total', { n: num(total) });
-    if (!vals) {
-      redraws.delete(chart);
-      chartPrev.delete(chart);
-      chart.replaceChildren(el('div', { class: 'empty-chart', text: L('Counted once the server runs mod 2.19.0') }));
-      return;
-    }
-    const pts = v.buckets.map((b, i) => ({ t: b.start, v: vals[i] })).filter((p) => p.t <= nowSec());
-    renderLineChart(chart, {
-      key: `cbt:${t.id}:${from}:${n}:${v.hourly}`, from, to: Math.max(last, from + step), step, minW: 200,
-      series: [{ name: t.label(), cls: t.cls, color: t.color, area: true, pts }],
-      yScale: (vmax) => { const ystep = niceStep(Math.max(1, Math.max(vmax, 4) / 3)); return { ymax: Math.max(4, Math.ceil(vmax / ystep) * ystep), ystep }; },
-      fmtValue: (x) => Ln(Math.round(x), t.id === 'deaths' ? '{n} death' : '{n} kill', t.id === 'deaths' ? '{n} deaths' : '{n} kills'),
-      fmtTime: (ts) => (v.hourly ? fmt(ts, { weekday: 'short', hour: 'numeric' }) : fmtDay(hourInfo(ts + 3600).date)),
-      dataStart: Math.max(chartStart() ?? 0, since ?? 0) || null,
-    }, { animate: live() });
-  };
-  draw(TREND[0], kills);
-  draw(TREND[2], deaths);
-  const mine = (combat.trendReq = (combat.trendReq || 0) + 1);
-  const m = combat.mob?.key === `${from}|${v.buckets[n - 1].end}` ? combat.mob : null;
-  const drawMobs = (mob) => {
-    if (!mob?.since) return draw(TREND[1], null);
+  const from = v.buckets[0].start;
+  const end = v.buckets[n - 1].end;
+  // mob kills: what's been fetched for this range (null until it has; then { vals, since }, or false when the mod doesn't count them)
+  const mobFor = (mob) => {
+    if (!mob) return null;
+    if (!mob.since) return false;
     const vals = Array(n).fill(0);
     for (const [h, k] of mob.rows) { const i = at(h); if (i >= 0) vals[i] += k; }
-    draw(TREND[1], vals, mob.since);
+    return { vals, since: mob.since };
   };
-  if (m) drawMobs(m);
-  loadMobKills(from, v.buckets[n - 1].end).then((mob) => { if (mine === combat.trendReq) drawMobs(mob); }).catch((err) => console.error('mob kills:', err));
+  const m = combat.mob?.key === `${from}|${end}` ? combat.mob : null;
+  const draw = (mob) => {
+    combat.trendMob = mob === false ? false : mob ? true : null;
+    // (lines switched off before, with the one left on now unavailable: they all come back)
+    if (TREND.every((t) => trendOff.has(t.id) || !trendAvailable(t.id))) trendOff.clear();
+    const series = { kills: { vals: kills }, deaths: { vals: deaths }, mobs: mob ? { vals: mob.vals, since: mob.since } : null };
+    // the keys: their totals, whether their line shows, and whether they can be clicked at all
+    for (const t of TREND) {
+      const b = root.querySelector(`.cbt-item[data-k="${t.id}"]`);
+      const vals = series[t.id]?.vals;
+      const off = !trendAvailable(t.id);
+      b.setAttribute('aria-pressed', String(!off && !trendOff.has(t.id)));
+      b.setAttribute('aria-disabled', String(off));
+      b.querySelector('.cbt-total').textContent = vals ? L('{n} total', { n: num(vals.reduce((a, x) => a + x, 0)) }) : '';
+    }
+    const chart = root.querySelector('#cbt-chart');
+    const opts = { v, series, hourly: v.hourly, from, to: Math.max(v.buckets[n - 1].start, from + (v.hourly ? 3600 : 86400)) };
+    redraws.set(chart, () => drawCombatTrend(chart, opts));
+    drawCombatTrend(chart, opts);
+  };
+  draw(mobFor(m));
+  // (fetched again once what's kept is two minutes old)
+  const mine = (combat.trendReq = (combat.trendReq || 0) + 1);
+  loadMobKills(from, end).then((mob) => { if (mine === combat.trendReq && mob !== m) draw(mobFor(mob)); }).catch((err) => {
+    console.error('mob kills:', err);
+    if (mine === combat.trendReq && !m) draw(false); // (none to show: the key says so rather than waiting for ever)
+  });
+}
+
+// The chart itself: the lines that are on, kills on the left scale and deaths on the right, the two sharing their
+// gridlines (the right one counts in steps of its own, as many of them). A line before its first figure (mob kills before
+// the mod counted them) isn't drawn; the time before mcstats had any data, and stretches nothing was recorded, are hatched.
+function drawCombatTrend(root, { v, series, hourly, from, to }) {
+  root.replaceChildren();
+  const step = hourly ? 3600 : 86400;
+  const now = nowSec();
+  const lines = TREND.filter((t) => series[t.id] && !trendOff.has(t.id)).map((t) => ({
+    ...t, vals: series[t.id].vals, since: series[t.id].since ?? null,
+    // the buckets it has a figure for: not ahead of now, nor before it was counted
+    has: (i) => v.buckets[i].start <= now && (series[t.id].since == null || v.buckets[i].end > series[t.id].since),
+  }));
+  if (!lines.length) {
+    root.append(el('div', { class: 'empty-chart', text: L('No data in this range yet') }));
+    return;
+  }
+  const W = Math.max(280, root.clientWidth), H = root.clientHeight || 240;
+  const left = lines.filter((t) => t.side === 'l'), right = lines.filter((t) => t.side === 'r');
+  const peak = (list) => Math.max(0, ...list.flatMap((t) => t.vals.filter((_, i) => t.has(i))));
+  // a scale as the other combat charts have it: about three steps, at least 0-4
+  const own = (vmax) => {
+    const ystep = niceStep(Math.max(1, Math.max(vmax, 4) / 3));
+    const ymax = Math.max(4, Math.ceil(vmax / ystep) * ystep);
+    return { ymax, ystep, k: Math.round(ymax / ystep) };
+  };
+  // the right scale in as many steps as the left, so their gridlines are the same lines
+  const matched = (vmax, k) => { const ystep = niceStep(Math.max(1, vmax / k)); return { ymax: ystep * k, ystep, k }; };
+  const sl = left.length ? own(peak(left)) : null;
+  const sr = right.length ? (sl ? matched(peak(right), sl.k) : own(peak(right))) : null;
+  const grid = sl || sr;
+  const m = { l: sl ? 36 : 12, r: sr ? 36 : 12, t: 10, b: 24 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const x = (t) => m.l + ((t - from) / (to - from)) * pw;
+  const yOf = (sc) => (val) => m.t + ph - (val / sc.ymax) * ph;
+  const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': L('Kills and deaths over time') });
+
+  // gridlines, and each scale's figures on its own side, in its lines' color when the side has only one
+  const y = yOf(grid);
+  const sideInk = (list) => (list.length === 1 ? `fill:${list[0].color}` : '');
+  for (let k = 0; k <= grid.k; k++) {
+    if (k) svg.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(k * grid.ystep), y2: y(k * grid.ystep), class: 'gridline' }));
+    if (sl) {
+      const t = sv('text', { x: m.l - 6, y: y(k * grid.ystep) + 4, 'text-anchor': 'end', class: 'axis-text', style: sideInk(left) });
+      t.textContent = num(k * sl.ystep);
+      svg.append(t);
+    }
+    if (sr) {
+      const t = sv('text', { x: W - m.r + 6, y: y(k * grid.ystep) + 4, 'text-anchor': 'start', class: 'axis-text', style: sideInk(right) });
+      t.textContent = num(k * sr.ystep);
+      svg.append(t);
+    }
+  }
+  svg.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: 'baseline' }));
+
+  // the days (or hours) along the bottom, as few as fit
+  const maxTicks = Math.max(2, Math.floor(pw / 80));
+  const span = (to - from) / 86400;
+  const every = Math.max(1, Math.ceil(v.buckets.length / maxTicks));
+  v.buckets.forEach((b, i) => {
+    if (i % every || b.start > to) return;
+    const t = sv('text', { x: x(b.start), y: H - 6, 'text-anchor': 'middle', class: 'axis-text' });
+    const info = hourInfo(b.start + (hourly ? 0 : 3600));
+    t.textContent = hourly ? (span <= 1.5 ? hourName(info.hour, false) : fmt(b.start, { weekday: 'short', hour: 'numeric' })) : span <= 8 ? fmt(b.start + 3600, { weekday: 'short' }) : fmtDay(info.date, { month: 'short', day: 'numeric' });
+    svg.append(t);
+  });
+
+  // before the data begins, and where nothing was recorded
+  const plot = sv('g');
+  svg.append(plot);
+  const start = chartStart();
+  if (start && start > from) noDataBlock(svg, plot, `${root.id}-hatch`, m.l, Math.min(m.l + pw, x(start)), m.t, ph);
+  hatchUnrecorded(svg, plot, `${root.id}-hatch`, x, from, to + step, m.t, ph, { minX: m.l, maxX: m.l + pw });
+
+  // the lines (deaths under the kills), each broken where it has no figure
+  for (const t of [...lines].reverse()) {
+    const ly = yOf(t.side === 'l' ? sl : sr);
+    let line = '', area = '', run = [];
+    const flush = () => {
+      if (run.length) {
+        line += run.map((i, j) => `${j ? 'L' : 'M'}${x(v.buckets[i].start)},${ly(t.vals[i])}`).join('');
+        area += `M${x(v.buckets[run[0]].start)},${ly(0)}` + run.map((i) => `L${x(v.buckets[i].start)},${ly(t.vals[i])}`).join('') + `L${x(v.buckets[run.at(-1)].start)},${ly(0)}Z`;
+      }
+      run = [];
+    };
+    v.buckets.forEach((_, i) => { if (t.has(i)) run.push(i); else flush(); });
+    flush();
+    plot.append(sv('path', { d: area, class: `area-${t.cls}` }), sv('path', { d: line, class: `line-${t.cls}` }));
+  }
+
+  // the crosshair, and each line's figure at the day pointed at
+  const cross = sv('line', { y1: m.t, y2: m.t + ph, class: 'crosshair', visibility: 'hidden' });
+  const dots = lines.map((t) => sv('circle', { r: 4, style: `fill:${t.color}`, class: 'marker', visibility: 'hidden' }));
+  const hit = sv('rect', { x: m.l, y: 0, width: pw, height: H, fill: 'transparent' });
+  svg.append(cross, ...dots, hit);
+  const move = (e) => {
+    const t = from + ((e.clientX - svg.getBoundingClientRect().left - m.l) / pw) * (to - from);
+    let i = 0;
+    v.buckets.forEach((b, k) => { if (Math.abs(b.start - t) < Math.abs(v.buckets[i].start - t)) i = k; });
+    const b = v.buckets[i];
+    cross.setAttribute('x1', x(b.start));
+    cross.setAttribute('x2', x(b.start));
+    cross.setAttribute('visibility', 'visible');
+    const rows = [];
+    lines.forEach((ln, k) => {
+      const on = ln.has(i);
+      dots[k].setAttribute('visibility', on ? 'visible' : 'hidden');
+      if (!on) return;
+      dots[k].setAttribute('cx', x(b.start));
+      dots[k].setAttribute('cy', yOf(ln.side === 'l' ? sl : sr)(ln.vals[i]));
+      rows.push({ value: num(ln.vals[i]), label: ln.label(), color: ln.color });
+    });
+    if (!rows.length && unrecordedAt(b.start)) rows.push({ value: L('Nothing recorded') });
+    rows.push({ label: hourly ? fmt(b.start, { weekday: 'short', hour: 'numeric' }) : fmtDay(hourInfo(b.start + 3600).date) });
+    showTip(e.clientX, e.clientY, rows);
+  };
+  const leave = () => { cross.setAttribute('visibility', 'hidden'); for (const d of dots) d.setAttribute('visibility', 'hidden'); hideTip(); };
+  hit.addEventListener('pointermove', move);
+  hit.addEventListener('pointerdown', move);
+  hit.addEventListener('pointerleave', leave);
+  root.append(svg);
 }
 
 /* Top PvP weapons: what players' kills of other players were made with */
@@ -8232,7 +8446,10 @@ syncNameToggle();
 // /api/me needs no database.
 const site = { admin: false, super: false, owner: false, perms: null };
 function setMe(r) {
+  const saw = seesAdminOnly();
   site.admin = !!r?.admin;
+  layoutWho.known = true;
+  layoutWho.admin = site.admin;
   site.super = !!r?.super;
   site.owner = !!r?.owner;
   site.perms = r?.perms ?? null;
@@ -8241,6 +8458,8 @@ function setMe(r) {
   syncLiveTab();
   renderModUpdate();
   $('#adm-tab-roles').hidden = !site.super;
+  // the page was arranged before this said who they are: the admin-only sections come or go
+  if (seesAdminOnly() !== saw) applyLayout(srv.draft ? fullLayout(srv.draft.layout) : layoutSaved);
   // someone a super admin has switched "view" off for: every other request is refused, so say why
   if (site.perms && !site.perms.view) showError(L('This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.', { email: r.email }));
 }
@@ -9656,6 +9875,7 @@ function layoutChanges(baseRaw, draftRaw) {
       if (!s.hide && was.w !== s.w) what.push(`${nameOf(s.id)} ${LAYOUT_W_NAMES[s.w]}`);
       if ((was.title || '') !== (s.title || '')) what.push(s.title ? LA('{name} called “{title}”', { name: nameOf(s.id), title: s.title }) : LA('{name} renamed back', { name: nameOf(s.id) }));
       for (const tg of info.toggles?.[s.id] || []) if (toggleOn(page, was, tg) !== toggleOn(page, s, tg)) what.push(toggleOn(page, s, tg) ? LA('{name}: {what} shown', { name: nameOf(s.id), what: tg[3] || tg[1].toLowerCase() }) : LA('{name}: {what} left out', { name: nameOf(s.id), what: tg[3] || tg[1].toLowerCase() }));
+      if (adminOnlyOf(page, was) !== adminOnlyOf(page, s)) what.push(adminOnlyOf(page, s) ? LA('{name} admin only', { name: nameOf(s.id) }) : LA('{name} for everyone', { name: nameOf(s.id) }));
       if ((was.c || '') !== (s.c || '')) what.push(s.c ? LA('{name} in {color}', { name: nameOf(s.id), color: accentOf(s.c)[1].toLowerCase() }) : LA('{name} in its own colors', { name: nameOf(s.id) }));
     }
     if (info.tiles) {
@@ -9919,7 +10139,8 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
   const clearDrop = () => plan.querySelectorAll('.drop-before, .drop-after').forEach((n) => n.classList.remove('drop-before', 'drop-after', 'drop-side'));
   shown.forEach((s, i) => {
     const [, name, glyph, renamable, note] = nameOf(s.id);
-    const block = el('div', { class: 'lay-block', role: 'listitem', draggable: 'true', 'data-id': s.id, style: `--span:${spans.get(s.id)}` });
+    const adminOnly = adminOnlyOf(page, s);
+    const block = el('div', { class: `lay-block${adminOnly ? ' lay-admin' : ''}`, role: 'listitem', draggable: 'true', 'data-id': s.id, style: `--span:${spans.get(s.id)}` });
     // width
     const widths = el('div', { class: 'seg lay-w', role: 'group', 'aria-label': LA('{name}: width', { name }) });
     for (const [w, label, full] of [['narrow', '⅓', LA('A third')], ['half', '½', LA('Half')], ['wide', '⅔', LA('Two thirds')], ['full', LA('Full'), LA('Full width')]]) {
@@ -9984,6 +10205,18 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
         box.addEventListener('change', () => { s.t = { ...(s.t || {}), [tg[0]]: box.checked }; changed(); });
         return el('label', { class: 'adm-check lay-toggle' }, box, el('span', { text: tg[1] }));
       })) : null;
+    // shown to the server's admins only (its title goes gold while it is): on the sections that can be, and ticked
+    // for good on Join addresses, which always is
+    const always = !!LAYOUT_ALWAYS_ADMIN[page]?.includes(s.id);
+    let adminRow = null;
+    if (always || adminDefaultOf(page, s.id) != null) {
+      const box = el('input', { type: 'checkbox', 'data-fk': `lay:${s.id}:admin` });
+      box.checked = adminOnly;
+      box.disabled = always;
+      box.addEventListener('change', () => { s.admin = box.checked; changed(); });
+      adminRow = el('div', { class: 'lay-toggles' }, el('label', { class: 'adm-check lay-toggle lay-admin-check', ...(always && { title: LA('Join addresses are always admin only.') }) },
+        box, el('span', { text: LA('Admin only') })));
+    }
     block.append(...[
       el('div', { class: 'lay-block-head' },
         el('span', { class: 'lay-grip', 'aria-hidden': 'true', title: LA('Drag to move') }),
@@ -9994,6 +10227,7 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
       layoutUi.rename === s.id ? title : layoutGlyph(glyph),
       note ? el('span', { class: 'lay-note', text: note }) : null,
       toggles,
+      adminRow,
       colors,
       el('div', { class: 'lay-block-foot' }, widths, el('span', { class: 'lay-spacer' }), earlier, later, off),
     ].filter((n) => n != null));
@@ -10037,7 +10271,7 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
     el('h3', { text: hidden.length ? LA('Hidden from the page') : LA('Nothing hidden') }),
     hidden.length ? el('div', { class: 'lay-tray-list' }, ...hidden.map((s) => {
       const [, name, glyph] = nameOf(s.id);
-      return el('div', { class: 'lay-chip' }, layoutGlyph(glyph), el('span', { text: s.title || name }),
+      return el('div', { class: `lay-chip${adminOnlyOf(page, s) ? ' lay-admin' : ''}` }, layoutGlyph(glyph), el('span', { class: 'lay-chip-name', text: s.title || name }),
         btn(LA('Show'), 'btn-quiet', `lay:${s.id}:show`, () => { delete s.hide; changed(); }, { 'aria-label': LA('Show {name}', { name }) }));
     })) : el('span', { class: 'site-hint', text: LA('Hide a section to leave it off the page for everyone. It can be shown again here.') }));
 

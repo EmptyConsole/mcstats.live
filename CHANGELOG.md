@@ -28,6 +28,17 @@ Nothing yet.
 
 ### Website
 
+- **Admin only** sections: on Admin → Layout & UI, New and returning players, Retention and Regulars who stopped each
+  have an Admin only box, ticked to start with. While it's ticked, only the server's admins see the section (its title
+  turns gold in the layout, and on the Activity page it says "Only admins see this"); everyone else doesn't get its
+  figures at all. Untick it to show the section to everyone. Join addresses are always admin only, and now say so.
+- Combat's **Over time** is one chart instead of three: player kills and mob kills on the left scale, deaths on the
+  right. Click a key to switch its line off or on. Mob kills stays unticked, and says why when pointed at, until the
+  server's mod counts them (mod 2.19.0).
+- A server that has never had the mcstats.live mod sees one clear message on Combat, saying the mod records kills
+  and deaths, with a link to get it, instead of empty charts. The Chat log's "No chat yet" says the same, in
+  easier-to-read text.
+
 - Site analytics: a visit to a server's dashboard is counted. The page was asking the server for it instead of the
   site, and was refused, so "opened a dashboard" ran low.
 - This week vs last week: a Day / Week picker, to compare the last 24 hours with the 24 before. The numbers run to the
