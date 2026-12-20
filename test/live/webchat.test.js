@@ -342,6 +342,31 @@ describe('web chat turned off on the server', () => {
     expect(admin.link).toMatchObject({ linked: true, off: true, chat_off: true });
     sock.close();
   });
+
+  it('someone the server let in by email may watch Liveview though no viewer key was ever made', async () => {
+    const s = await makeServer('lv-nokey');
+    const key = await newKey(s);
+    const res = await call('/api/ingest/link', { headers: { Upgrade: 'websocket', Authorization: `Bearer ${key}`, 'User-Agent': 'mcstats-chat/2.19.0 (Minecraft 26.2) Paper' } });
+    expect(res.status).toBe(101);
+    const sock = res.webSocket;
+    sock.accept();
+    // /liveview access viewer owner-lv-nokey@example.org, and no /liveview key ever
+    sock.send(JSON.stringify({ type: 'liveview', enabled: true, control: false, viewer_key: null, control_key: null, access: { 'owner-lv-nokey@example.org': 'viewer' } }));
+    let live;
+    for (let i = 0; i < 50; i++) {
+      live = await (await call(`/${s.slug}/api/liveview`, { cookie: s.cookie })).json();
+      if (live.server.liveview) break;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    // (the page opens on view, before it asks whether a key exists: public/js/dashboard/liveview.js gateFor)
+    expect(live.server).toMatchObject({ linked: true, liveview: true, keys: { viewer: false, control: false } });
+    expect(live).toMatchObject({ view: true, control: false });
+    // an admin the server didn't name may not
+    expect((await addMember(s, 'other-admin@example.org', 'admin')).status).toBe(200);
+    const other = await (await call(`/${s.slug}/api/liveview`, { cookie: await accountCookie('other-admin@example.org') })).json();
+    expect(other).toMatchObject({ view: false, control: false });
+    sock.close();
+  });
 });
 
 describe('testing the mod connection (Admin → Connections)', () => {

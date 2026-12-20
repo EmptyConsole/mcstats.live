@@ -28,6 +28,8 @@ Nothing yet.
 
 ### Website
 
+- Liveview opens for someone the Minecraft server let in by email (`/liveview access viewer <email>`), even if no
+  viewer key was ever made. Before, they were stopped at "No viewer key yet".
 - **Admin → Analytics** has a **Server / Page** switch at its top right. **Server** is new: how the Minecraft server's
   players are doing over 7, 30 or 90 days or a year: players, new players, a typical day and time played (each with
   how it moved from the range before), players each day (new and returning), daily, weekly and monthly active players,

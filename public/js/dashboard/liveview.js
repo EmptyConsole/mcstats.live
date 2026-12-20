@@ -3937,9 +3937,11 @@ function gateFor(a) {
   if (!a.server.linked) return a.server.lv_off ? 'lvOff' : a.server.chat_off ? 'chatOff' : 'offline';
   if (a.server.old) return 'old';
   if (!a.server.liveview) return 'off';
+  // Someone the server already lets in (by a key, or by their account's email with /liveview access) watches, whether
+  // or not a viewer key was ever made: the keys are only for letting more people in.
+  if (a.view) return null;
   if (!a.server.keys.viewer) return 'noKey';
-  if (!a.view) return 'key';
-  return null;
+  return 'key';
 }
 
 async function fetchAccess() {
