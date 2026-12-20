@@ -24,10 +24,16 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-21
+## 2026-12-21 · mod 2.21.0
 
 ### Website
 
+- **Admin → Performance** has 1h and 6h ranges besides 24h, 7d and 30d, and its charts zoom and scroll like the Activity
+  page's: pinch (or Ctrl+scroll) to zoom, scroll sideways to move, without the browser going Back or Forward.
+- **Admin → Server → Config file builder**: pick the mod's settings and get `mcstats-chat.properties` to copy or
+  download. It only writes the file: nothing changes on the server or the site until you put the file in place.
+- **Admin → Server → AFK time** says what it does in fewer words.
+- **Combat** starts on the last 7 days instead of all time.
 - **Online now** in Heads: a player on a team or group has their head's shadow in its colour.
 - **Busiest times** has a choice in **Admin → Layout & UI**: a button for each team (as before), only All and Mix, All
   and Mix with the teams in one menu, or no switch at all (everyone together).
@@ -35,6 +41,11 @@ Nothing yet.
   so on. **Admin → Teams → Call them** picks teams or groups whatever they come from.
 - The chat log's online list keeps showing who was on last when nothing new has come in for a while, saying "No live
   data since …" instead of a bare "No recent data", as the Activity page does. The Online now tile says the same.
+
+### Mod 2.21.0
+
+- A config file without the AFK lines gets them (`afk_detection=true`), so AFK detection, on by default, is there to
+  see and change. The mod is now all rights reserved. [Details](mod/CHANGELOG.md#2210-2026-12-21)
 
 ## 2026-12-20 · mod 2.20.0
 

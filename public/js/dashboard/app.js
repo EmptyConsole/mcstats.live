@@ -9692,9 +9692,9 @@ function renderServerAdmin(focusKey) {
   // what the server's mod last said makes a player AFK (seconds without input); none from a mod that doesn't report it
   const afkAfter = d.afk_after ?? state.status?.afk?.after;
   const afkField = field(LA('AFK time'), check('afk', LA('Tell AFK time apart from time played')),
-    [LA('Players who stop using their mouse and keyboard are marked AFK, and that time is shown apart from the time they were playing: on the leaderboard, the charts and their own pages. Off, nothing is recorded as AFK and the pages look as they did before; what was recorded comes back when it’s turned on again.'),
-      afkAfter ? LA('This server’s mod calls a player AFK after {time} without input (afk_after_minutes in its config).', { time: LAn(Math.round(afkAfter / 60), '{n} minute', '{n} minutes') })
-        : LA('It needs the server mod 2.17.0 or newer, with afk_detection left on in its config.')].join(' '), 'afk');
+    [LA('Players with no mouse or keyboard input are marked AFK, and that time is shown apart from their active playtime. Off, nothing is recorded as AFK; earlier AFK time returns when it’s back on.'),
+      afkAfter ? LA('A player is AFK after {time} without input (afk_after_minutes in the mod’s config).', { time: LAn(Math.round(afkAfter / 60), '{n} minute', '{n} minutes') })
+        : LA('Needs mod 2.17.0 or newer, with afk_detection=true in its config.')].join(' '), 'afk');
 
   /* ---- players with little playtime, left out of the lists of players (src/stats/hidden.js) ---- */
   const minBox = el('input', { type: 'checkbox', 'data-fk': 'srv:min_on' });
@@ -9780,9 +9780,76 @@ function renderServerAdmin(focusKey) {
     LA('For a server that was running before it was linked. Off, the leaderboard names the season instead, as for a server whose stats began with it.'), 'data_note');
   (seasonsCard?.querySelector('.srv-fields') || details.querySelector('.srv-fields')).append(noteField);
   const formErr = srv.errors.form ? el('div', { class: 'notice notice-error', role: 'alert', text: srv.errors.form }) : null;
-  root.replaceChildren(...(formErr ? [formErr] : []), details, access, ...(seasonsCard ? [seasonsCard] : []));
+  const builder = d.config_template ? configBuilder(d, card) : null;
+  root.replaceChildren(...(formErr ? [formErr] : []), details, access, ...(seasonsCard ? [seasonsCard] : []), ...(builder ? [builder] : []));
   if (focusKey) root.querySelector(`[data-fk="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
   renderAdminBar();
+}
+
+// Admin → Server → Config file builder: the mod's config file (config_template, from src/admin/serveradmin.js) as a form,
+// written out as text to copy or download. It's only a help for making the file: nothing is saved or sent anywhere, and
+// it's apart from the page's own settings (never an unsaved change). Each `key=value` line of the template is a field:
+// true/false a checkbox, auto_restart a menu, a number a number box, anything else a text box; the comments above
+// each group of lines say what they're for, as they do in the file. Its values stay while the page is open.
+const cfgBuild = { open: false, edition: 'fabric', values: {} };
+function configBuilder(d, card) {
+  const tpl = d.config_template;
+  const btn = (text, run) => { const b = el('button', { type: 'button', class: 'btn', text }); b.addEventListener('click', run); return b; };
+  const out = el('pre', { class: 'net-config cfg-out' });
+  const write = () => tpl.replace(/^([a-z_]+)=(.*)$/gm, (line, k, v) => (k in cfgBuild.values ? `${k}=${cfgBuild.values[k]}` : line));
+  const refresh = () => { out.textContent = write(); };
+  const file = () => d.config_files?.[cfgBuild.edition] || 'config/mcstats-chat.properties';
+  const toggle = btn(cfgBuild.open ? LA('Close') : LA('Build a config file'), () => { cfgBuild.open = !cfgBuild.open; renderServerAdmin(); });
+  const kids = [
+    el('p', { class: 'muted adm-note', text: LA('This only writes the text of the mod’s config file for you to copy or download. It changes nothing: not your Minecraft server, not this site. To use it, put the file on the server as {file}, in place of the one there; the mod picks it up within a few seconds.', { file: file() }) }),
+    el('div', { class: 'dsc-actions' }, toggle),
+  ];
+  if (cfgBuild.open) {
+    const edition = el('select', { class: 'adm-input', 'aria-label': LA('Edition') }, ...[['fabric', 'Fabric'], ['paper', 'Paper'], ['forge', 'Forge']].map(([v, text]) => el('option', { value: v, text })));
+    edition.value = cfgBuild.edition;
+    edition.addEventListener('change', () => { cfgBuild.edition = edition.value; renderServerAdmin(); });
+    const groups = [];
+    for (const block of tpl.split(/\n\s*\n/)) {
+      const lines = block.split('\n');
+      const keys = lines.map((l) => /^([a-z_]+)=(.*)$/.exec(l)).filter(Boolean);
+      if (!keys.length) continue;
+      const about = lines.filter((l) => l.startsWith('#')).map((l) => l.replace(/^#\s?/, '')).join(' ');
+      const fields = keys.map(([, k, v0]) => {
+        const v = k in cfgBuild.values ? cfgBuild.values[k] : v0;
+        const set = (x) => { if (x === v0) delete cfgBuild.values[k]; else cfgBuild.values[k] = x; refresh(); };
+        let input;
+        if (v0 === 'true' || v0 === 'false') {
+          input = el('input', { type: 'checkbox' });
+          input.checked = v === 'true';
+          input.addEventListener('change', () => set(String(input.checked)));
+          return el('label', { class: 'srv-check cfg-field' }, input, el('code', { text: k }));
+        }
+        if (k === 'auto_restart') {
+          input = el('select', { class: 'adm-input' }, ...['off', 'when_empty'].map((x) => el('option', { value: x, text: x })));
+          input.addEventListener('change', () => set(input.value));
+        } else {
+          input = el('input', { class: 'adm-input', type: /^\d+$/.test(v0) ? 'number' : 'text', spellcheck: 'false', autocomplete: 'off',
+            ...(k === 'token' && { placeholder: LA('mcs_… (leave blank to paste it in yourself)') }) });
+          input.addEventListener('input', () => set(input.value.trim()));
+        }
+        input.value = v;
+        input.setAttribute('aria-label', k);
+        return el('label', { class: 'cfg-field' }, el('code', { text: k }), input);
+      });
+      groups.push(el('div', { class: 'cfg-group' }, ...fields, el('p', { class: 'muted adm-note', text: about })));
+    }
+    refresh();
+    const copy = btn(LA('Copy'), () => navigator.clipboard?.writeText(write()).then(() => toast(LA('Copied.'))));
+    const download = btn(LA('Download'), () => {
+      const a = el('a', { href: URL.createObjectURL(new Blob([write()], { type: 'text/plain' })), download: 'mcstats-chat.properties' });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+    const reset = btn(LA('Start over'), () => { cfgBuild.values = {}; renderServerAdmin(); });
+    kids.push(el('label', { class: 'cfg-field' }, el('span', { text: LA('Edition') }), edition), ...groups,
+      el('h3', { class: 'cfg-head', text: LA('The file') }), out, el('div', { class: 'dsc-actions' }, copy, download, reset));
+  }
+  return card(LA('Config file builder'), LA('a help for writing the mod’s config file; it changes nothing'), ...kids);
 }
 
 // Admin → Server → Who can see it: whether search engines may list a public server's pages (src/site/seo.js). Off unless
@@ -12768,11 +12835,47 @@ function renderNetworkAdmin() {
 
 /* ---------- Admin → Performance: how the Minecraft server itself runs (mod 2.19.0; GET /api/admin/perf, src/stats/perf.js) ---------- */
 
+// The range: the last hour, 6 or 24 hours, 7 or 30 days, or what a pinch or a sideways scroll of a chart makes of it
+// (pinchZoom, the same as the Activity page's charts; at most 31 days, as src/stats/perf.js reads).
+const PERF_PRESETS = [
+  { v: '1h', label: '1h', unit: 'sec', count: 3600, long: 'Last hour' },
+  { v: '6h', label: '6h', unit: 'sec', count: 6 * 3600, long: 'Last 6 hours' },
+  { v: '24h', label: '24h', unit: 'sec', count: 86400, long: 'Last 24 hours' },
+  { v: '7d', label: '7d', unit: 'sec', count: 7 * 86400, long: 'Last 7 days' },
+  { v: '30d', label: '30d', unit: 'sec', count: 30 * 86400, long: 'Last 30 days' },
+];
+const PERF_MAX = 31 * 86400;
+function pickPerf(from, to) {
+  if (to - from > PERF_MAX) from = to - PERF_MAX;
+  return pickSeconds(PERF_PRESETS)(from, to);
+}
 const perf = {
   data: null,
-  days: [1, 7, 30].includes(Number(recall('perfDays'))) ? Number(recall('perfDays')) : 1,
   backend: null, // on a network, whose figures (null: the Worker picks)
+  ctl: null, // its range control, made once (perfCtl)
+  charts: {}, // the four charts' boxes, made once, so a pinch on one carries on while it's redrawn
 };
+function perfCtl() {
+  if (perf.ctl) return perf.ctl;
+  const host = el('div', { class: 'range-ctl pf-range' });
+  perf.ctl = rangeControl(host, {
+    presets: PERF_PRESETS, picker: 'datetime', fromPicker: pickPerf,
+    onChange: (w) => {
+      if (w.preset !== 'custom') remember('perfRange', w.preset);
+      showPerfAdmin({ refresh: true }).catch((e) => showError(e.message));
+    },
+  });
+  perf.ctl.host = host;
+  perf.ctl.set(presetWindow(PERF_PRESETS.find((p) => p.v === recall('perfRange')) || PERF_PRESETS[2]));
+  return perf.ctl;
+}
+function perfChart(id) {
+  if (perf.charts[id]) return perf.charts[id];
+  const chart = el('div', { class: 'chart pf-chart', id: `pf-${id}` });
+  pinchZoom(chart, { ctl: perfCtl(), toWindow: pickPerf, min: 15 * 60, max: PERF_MAX, render: () => showPerfAdmin({ refresh: true }).catch(() => {}) });
+  perf.charts[id] = chart;
+  return chart;
+}
 
 async function showPerfAdmin({ refresh = false } = {}) {
   showView('admin');
@@ -12787,7 +12890,8 @@ async function showPerfAdmin({ refresh = false } = {}) {
     return;
   }
   if (!perf.data && !refresh) root.replaceChildren(el('div', { class: 'card empty', text: L('Loading…') }));
-  const to = nowSec(), from = to - perf.days * 86400;
+  const r = resolveWindow(perfCtl().get());
+  const to = Math.min(r.to, nowSec()), from = r.from;
   perf.data = await api(`/api/admin/perf?from=${from}&to=${to}${perf.backend != null ? `&backend=${encodeURIComponent(perf.backend)}` : ''}`);
   renderPerfAdmin();
 }
@@ -12796,17 +12900,9 @@ function renderPerfAdmin() {
   const d = perf.data;
   if (!d) return;
   const root = $('#perf-admin');
-  const seg = el('div', { class: 'seg', role: 'group', 'aria-label': LA('Range') }, ...[[1, '24h'], [7, '7d'], [30, '30d']].map(([n, text]) => {
-    const b = el('button', { type: 'button', text, 'aria-pressed': String(perf.days === n) });
-    b.addEventListener('click', () => {
-      if (perf.days === n) return;
-      perf.days = n;
-      remember('perfDays', String(n));
-      showPerfAdmin({ refresh: true }).catch((e) => showError(e.message));
-    });
-    return b;
-  }));
-  const controls = el('div', { class: 'an-controls' }, seg);
+  perfCtl().sync();
+  const controls = el('div', { class: 'an-controls' }, perf.ctl.host,
+    el('span', { class: 'muted pf-hint', text: LA('Pinch or Ctrl+scroll a chart to zoom; scroll sideways to move.') }));
   // on a network, one server at a time
   if (d.backends.length > 1) {
     const pick = el('select', { class: 'adm-input', 'aria-label': LA('Server') }, ...d.backends.map((id) => el('option', { value: id, text: bkOf(id)?.name || id || LA('Main server') })));
@@ -12842,7 +12938,7 @@ function renderPerfAdmin() {
     return n == null ? at : `${at} · ${LA('{n} online', { n: fixed(n, n < 10 ? 1 : 0) })}`;
   };
   const card = (title, sub, keys) => {
-    const chart = el('div', { class: 'chart pf-chart', id: `pf-${keys[0][0]}` });
+    const chart = perfChart(keys[0][0]);
     const legend = keys.length > 1 ? el('div', { class: 'legend' }, ...keys.map(([, name, cls]) => el('span', {}, el('span', { class: `key pf-key-${cls}` }), name))) : null;
     return { node: el('section', { class: 'card' }, el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: title }), el('span', { class: 'card-sub', text: sub }))), legend, chart), chart, keys };
   };
@@ -12966,6 +13062,7 @@ const AFIND_ITEMS = [
   ['server', LA('Server'), LA('Viewers’ time'), 'local time own time zone viewer timezone'],
   ['server', LA('Server'), LA('Choosing a zone'), 'time zone menu footer pick timezone viewers'],
   ['server', LA('Server'), LA('AFK time'), 'afk away idle inactive active playtime detection'],
+  ['server', LA('Config file builder'), null, 'config file properties mcstats-chat.properties make write generate settings mod config'],
   ['server', LA('Server'), LA('Little playtime'), 'hide players minimum playtime short new joined once threshold leaderboard'],
   ['server', LA('Server'), LA('Address'), 'url slug link web address domain path'],
   ['server', LA('Server'), LA('Language'), 'translate translation english spanish french german chinese japanese locale'],
@@ -13811,7 +13908,7 @@ const cbCtl = rangeControl($('#cb-ctl'), {
   },
   onChange: () => renderCombat(),
 });
-cbCtl.set(presetWindow(COMBAT_PRESETS.at(-1)));
+cbCtl.set(presetWindow(COMBAT_PRESETS[1])); // the last 7 days, until another is picked
 $('#cb-chart-mode').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.dataset.v === combat.chartMode) return;

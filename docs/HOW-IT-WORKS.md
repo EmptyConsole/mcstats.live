@@ -240,6 +240,7 @@ Admin it is a draft on the Save bar; nothing changes until Save.
 | **Name** | admins | Shown at the top of its pages and in emails. |
 | **Icon** | admins | A square picture, dropped on the box or picked with the button, cropped to a 128px PNG. The game's own 64×64 `server-icon.png` stays sharp. It sits beside the name in the About header on Activity, and it becomes the browser tab's icon. |
 | **Description** | admins | Up to 280 characters under the name in that header. A line break starts a new line. The header stays hidden until there is an icon or a description, and Admin → Layout & UI can switch it off altogether. |
+| **Config file builder** | admins | Not a setting: the mod's config file (`MOD.config_template`, sent with `GET /api/admin/server`) as a form, written out to copy or download. Nothing is saved or sent; the key stays blank unless typed in. |
 | **AFK time** | admins | On unless switched off. Off, nothing is recorded as AFK and the pages show none of it; what was recorded before comes back when it's switched on again. The note says after how long the server's mod calls a player AFK (its `afk_after_minutes`). See [AFK time](#afk-time). |
 | **Little playtime** | admins | Off unless switched on (`MIN_PLAYTIME`, in minutes; 5 when first ticked, up to 600). On, anyone whose time on the server in all, across every season and under their main account, is less than that is left out of the leaderboard, the player search (which reads the leaderboard) and the "Players seen" count. Nothing is deleted and nothing else changes: their time still counts in the charts and totals, they show in Who's online while they're on, and their page still opens. Unlike hidden players it's worked out when read (`shortPlayers` in `src/stats/hidden.js`, cached 5 minutes), so a player shows up once they've played long enough. |
 | **Search engines** | owners and admins | On for a server made public on /new, off otherwise. Only a public server can turn it on, after a warning: its pages then say `index, follow` with a canonical address, its Activity page is titled "<name>: Minecraft Server Stats, Players & Playtime" (`seo_title`, kept by app.js), and it's listed in `/sitemap.xml` (src/site/seo.js). Making the server private turns it off, and it stays off if it's made public again. Every other server page says `noindex`. |
@@ -727,7 +728,9 @@ at most 20; a stretch with nobody on that the server spent paused isn't counted 
 tick time, memory in use and the most it may use, and counts the entities and loaded chunks; each report of who's
 online carries the latest. The Tenant keeps one row a minute per backend in `perf` (the lowest ticks per second and
 the slowest tick of the minute's reports win), for 90 days (dropped by the hourly clean-up). The page shows the last
-day, 7 days or 30 days (a minute, ten minutes or an hour a point), one server of a network at a time, with tiles for
+hour, 6 or 24 hours, 7 days or 30 days (a minute a point up to two days, then ten minutes, then an hour), and its four
+charts zoom and scroll as the Activity page's do (`pinchZoom` with a range control, `PERF_PRESETS`; at most 31 days,
+`data-no-swipe` so a sideways scroll doesn't go Back), one server of a network at a time, with tiles for
 the latest figures, four charts and **Lag spikes**: the stretches below 15 ticks per second (minutes 3 or fewer
 apart join into one), with the players on, entities and chunks at the time.
 

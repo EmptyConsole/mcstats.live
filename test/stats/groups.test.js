@@ -122,3 +122,15 @@ describe('what the teams are called', () => {
     expect((await (await admin(s)).json()).team_word).toBe('');
   });
 });
+
+describe('the config file builder', () => {
+  it('gets the mod’s config file as it comes, without a key, only for admins', async () => {
+    const s = await makeServer('cfg-a');
+    const st = await (await admin(s)).json();
+    expect(st.config_template).toMatch(/^token=$/m);
+    expect(st.config_template).toMatch(/^afk_detection=true$/m);
+    expect(st.config_files.paper).toBe('plugins/mcstats/mcstats-chat.properties');
+    const viewer = await viewerCookie(s);
+    expect((await call(`/${s.slug}/api/admin/server`, { cookie: viewer })).status).toBe(403);
+  });
+});

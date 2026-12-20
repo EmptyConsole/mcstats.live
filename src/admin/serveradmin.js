@@ -116,6 +116,10 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     // without input; null from a mod that doesn't report it)
     afk: t.settings.AFK !== '0',
     afk_after: afkAfter,
+    // the mod's config file as it comes, and where each edition keeps it, for the config file builder (Admin → Server),
+    // which fills it in on the page; nothing is sent back (the key stays blank: it's only shown once, on /new)
+    config_template: MOD.config_template,
+    config_files: { fabric: MOD.config_file, paper: MOD.paper?.config_file, forge: MOD.forge?.config_file },
     // players with less time on the server than this many minutes are left out of its lists of players; 0 when that's off (src/stats/hidden.js)
     min_playtime: minPlaytime(t.settings) / 60,
     // which /mcstats commands are switched off, and whether the Activity page's commands box starts closed

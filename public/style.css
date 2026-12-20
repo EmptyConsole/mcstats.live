@@ -4574,6 +4574,9 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 /* ---------- Admin → Performance ---------- */
 
 .pf-chart { height: 200px; }
+/* Admin → Performance's range sits first, its hint after it (both left, unlike a card's range at its right) */
+.an-controls .pf-range { margin-left: 0; justify-content: flex-start; }
+.pf-hint { font-size: 12px; }
 .legend .key.pf-key-1 { background: var(--series-1); }
 .legend .key.pf-key-2 { background: var(--series-2); }
 .legend .key.pf-key-muted { background: var(--muted); }
@@ -4664,3 +4667,14 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .wiz-import-net { margin-top: 0; }
 .wiz-import-status { margin: 0 0 12px; }
 .wiz-import-go { margin-top: 4px; }
+
+/* Admin → Server → Config file builder (app.js configBuilder): each group of the file's lines, its fields in a row and
+   what the file's comments say about them under it; then the file as it would be written */
+.cfg-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 10px 0; border-top: 1px solid var(--edge); }
+.cfg-group .adm-note { flex-basis: 100%; margin: 0; font-size: 12px; }
+.cfg-field { display: inline-flex; align-items: center; gap: 8px; }
+.cfg-field code { font-size: 12px; }
+.cfg-field .adm-input { min-width: 0; width: auto; max-width: 340px; }
+.cfg-field input[type="number"] { width: 80px; }
+.cfg-head { margin: 8px 0 0; font-size: 14px; }
+.cfg-out { max-height: 320px; overflow: auto; }

@@ -134,6 +134,7 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 		if (text.startsWith("\uFEFF")) text = text.substring(1);
 		Properties p = new Properties();
 		p.load(new StringReader(text));
+		if (!p.containsKey("afk_detection")) addAfkLines(file, text);
 		return new Config(
 				get(p, "url").isEmpty() ? DEFAULT_URL : get(p, "url"), get(p, "token"),
 				!get(p, "record_chat").equalsIgnoreCase("false"),
@@ -168,6 +169,22 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 			ChatLogMod.LOG.warn("backend={} in mcstats-chat.properties isn't a name mcstats can use: 1 to 24 lowercase letters, digits, _ or -, like survival or lobby-1. Sending without one.", v);
 		}
 		return "";
+	}
+
+	// A file made before 2.17.0 has no AFK lines (AFK detection is on without them): they're added at its end once, on
+	// (2.21.0), so the setting is there to see and change. A file that can't be written stays as it is.
+	private static void addAfkLines(Path file, String text) {
+		int at = TEMPLATE.indexOf("# AFK detection");
+		int end = TEMPLATE.indexOf("\n\n", at);
+		String block = TEMPLATE.substring(at, end + 1);
+		// (a file with its own afk_after_minutes keeps it)
+		if (text.contains("afk_after_minutes")) block = block.replaceAll("(?m)^afk_after_minutes=.*\n", "");
+		try {
+			Files.writeString(file, (text.isEmpty() || text.endsWith("\n") ? text : text + "\n") + "\n" + block, StandardCharsets.UTF_8);
+			ChatLogMod.LOG.info("Added afk_detection=true to {}: AFK detection is on. Set it to false to turn it off.", file);
+		} catch (IOException e) {
+			// read-only, or a panel's copy: it's on all the same
+		}
 	}
 
 	// afk_after_minutes as written: a whole number from 1 to 60, or 5 when it's missing or isn't one.
