@@ -24,6 +24,14 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
+## 2026-12-20
+
+### Website
+
+- The Terms of Service now say the mod is all rights reserved instead of MIT-licensed: you may download it from
+  mcstats.live and run it on your own servers, but not copy, change or redistribute it. Copies of versions released
+  before today keep the MIT License.
+
 ## 2026-12-19 · mod 2.19.0
 
 ### Website

@@ -2,7 +2,7 @@
 modLoader="javafml"
 # any javafml: its version isn't always Forge's (Forge 48 for 1.20.2 has javafml 47); the forge dependency below decides
 loaderVersion="[1,)"
-license="MIT"
+license="All Rights Reserved"
 issueTrackerURL="https://mcstats.live/"
 
 [[mods]]
