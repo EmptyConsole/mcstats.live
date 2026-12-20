@@ -4540,7 +4540,10 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .imp-choices { display: grid; gap: 10px; min-width: 0; }
 .imp-choices .adm-note { margin: 0; }
 .imp-servers td { vertical-align: middle; }
-.imp-servers select { max-width: 100%; }
+.imp-servers select { width: 100%; max-width: 16em; text-overflow: ellipsis; }
+.imp-servers td:first-child { min-width: 6.5em; }
+.imp-servers td:nth-child(3) { width: 55%; max-width: 0; } /* lets the menu column shrink to the card; the menu fills it */
+.imp-servers .imp-name { overflow-wrap: normal; word-break: normal; hyphens: auto; }
 .imp-radio { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
 .imp-preview { display: grid; gap: 8px; padding: 12px 14px; background: var(--surface-2); border-left: 4px solid var(--series-1); }
 .imp-preview h3 { margin: 0; font-size: 14px; }
@@ -4578,3 +4581,13 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .dl-time-unknown { cursor: default; color: var(--muted); font-style: italic; }
 .chat-unrecorded { max-width: 60ch; margin-inline: auto; text-align: center; }
 .dl-time-unknown:hover { color: var(--muted); text-decoration: none; }
+
+/* /new's Import step (public/site.js stepImport): the same importer as Admin → Import data, inside the wizard's panel */
+.wiz-optional { margin: 0 0 14px; padding: 8px 12px; border-left: 4px solid var(--series-1); background: var(--surface-2); font-size: 14px; color: var(--ink-2); }
+.wiz-optional strong { color: var(--ink); }
+.wiz-import { display: grid; gap: 12px; min-width: 0; margin: 4px 0 16px; }
+.wiz-import .imp-embedded { display: grid; gap: 12px; min-width: 0; }
+.wiz-import .imp-embedded > .adm-note { margin: 0; }
+.wiz-import-net { margin-top: 0; }
+.wiz-import-status { margin: 0 0 12px; }
+.wiz-import-go { margin-top: 4px; }

@@ -25,7 +25,7 @@ import { json } from './util.js';
 
 export const MAX_LISTED = 60;
 // the /new wizard's steps (src/site.js STEPS): reaching the last one means setup is done
-const SETUP_STEPS = 6;
+const SETUP_STEPS = 7;
 // players named per server; the rest are a count
 const NAMED = 8;
 const now = () => Math.floor(Date.now() / 1000);

@@ -136,7 +136,7 @@ export async function aggregate(env) {
     census: { counted: 0, failed: 0, missing: 0, oldest: null, newest: null },
   };
 
-  for (const s of servers.results) if (s.step == null || s.step >= 6) out.servers_setup += 1; // the last of /new's six steps
+  for (const s of servers.results) if (s.step == null || s.step >= 7) out.servers_setup += 1; // the last of /new's seven steps
 
   // the last 7 and 30 days, today included
   const back = (n) => new Date(Date.parse(`${today}T00:00:00Z`) - n * 86400_000).toISOString().slice(0, 10);

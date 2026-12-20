@@ -46,6 +46,8 @@ Nothing yet.
 - **Admin → Export data**: download everything mcstats holds for your server (players, playtime, sessions, deaths and
   kills, the chat log, advancements, gear, teams and who was online), imported history included, as CSV, Excel or
   JSON, for all time, a season or dates you pick. Keys, passwords and email addresses are never in it.
+- Linking a new server has an optional **Import** step before Network: if your server ran Plan, bring its history in
+  right there, the same way as on Admin → Import data. One click skips it.
 - Charts hatch the time when nothing was recorded (mcstats was cut off, or a gap in imported history) as "Nothing
   recorded" instead of drawing an empty server. Time after the mod said the server stopped is still drawn as
   offline.

@@ -71,10 +71,13 @@ password) or **public** (anyone with the address can look; no password needed), 
 server's software is picked: download it, put it in the folder and restart; /mod has the longer version), then paste
 the mod's file the next step shows, key and all (a server that has never had a key gets one as that step opens); the
 same step turns green when the mod's first upload arrives (it uploads within about 20 seconds of reading the key, with
-nobody on the server). Then **Network**, which most owners skip with its big button: for several Minecraft servers
+nobody on the server). Then **Import**, optional and skipped with its big button: for an owner who ran Plan (Player
+Analytics) before, it shows the same importer as Admin → Import data (`public/admin-data.js`, loaded only then, talking
+to `/<slug>/api/admin/import` as the signed-in owner), so the server's history can come with it; a network is better
+imported after its servers are set up, and the step says so. Then **Network**, which most owners skip with its big button: for several Minecraft servers
 that players move between, it explains networks in three lines, names the server just connected (the unnamed backend)
 and makes each other server its own key, with its name in it, as Admin → Network does (it uses that page's API;
-see Networks). The last of the six steps says how players get in, with the optional settings below it and
+see Networks). The last of the seven steps says how players get in, with the optional settings below it and
 inviting admins, web chat and Liveview folded away under them. Players of a private server get in with its **join
 link** (the last step offers to make one: a single address that lets in whoever opens it), or at `/join` with the
 server's name and password; a public server's stats are simply at its address. A public server can be made private

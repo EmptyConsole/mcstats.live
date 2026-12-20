@@ -191,13 +191,13 @@ describe('the Network step of /new (public/site.js stepNetwork)', () => {
     expect(st.backends.map((b) => [b.id, b.name])).toEqual([['', 'Lobby'], ['survival', 'Survival']]);
   });
 
-  it('counts six setup steps: a server past its key is on the Network step, and opening it finishes setup', async () => {
+  it('counts seven setup steps: a server past its key is on the Import step, and opening it finishes setup', async () => {
     const s = await makeServer('net-steps');
     await newKey(s);
     const state = async () => (await call(`/api/site/servers/${s.slug}`, { cookie: s.cookie })).json();
     expect((await state()).step).toBe(5);
     await call(`/api/site/servers/${s.slug}/open`, { method: 'POST', cookie: s.cookie, body: {} });
-    expect((await state()).step).toBe(6);
+    expect((await state()).step).toBe(7);
   });
 });
 

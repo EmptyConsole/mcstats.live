@@ -45,7 +45,7 @@
     try { return await fn(); } finally { btn.disabled = false; }
   }
   // /new's steps (STEPS there, src/site.js STEPS): a server's saved step reaching the last one means setup is done
-  const SETUP_STEPS = 6;
+  const SETUP_STEPS = 7;
 
   function copyButton(getText, label = 'Copy') {
     const b = h('button', { type: 'button', class: 'btn', text: label });
@@ -782,10 +782,10 @@
   }
 
   // ---------------- /new ----------------
-  // Setup is six steps. Connecting the mod and seeing its first upload are one step (the mod uploads within about 20 s
-  // of the key being saved, with nobody on the server). Then the network step, which most owners skip (one Minecraft
-  // server), and the last step is sharing the page plus the optional settings.
-  const STEPS = ['Your account', 'Name the server', 'Install the mod', 'Connect the mod', 'Network', 'Share and finish'];
+  // Setup is seven steps. Connecting the mod and seeing its first upload are one step (the mod uploads within about 20 s
+  // of the key being saved, with nobody on the server). Then two optional ones most owners skip: bringing in history
+  // from Plan, and the network step (one Minecraft server); the last step is sharing the page plus the optional settings.
+  const STEPS = ['Your account', 'Name the server', 'Install the mod', 'Connect the mod', 'Import', 'Network', 'Share and finish'];
   const LAST = STEPS.length;
   const W = { me: null, server: null, view: 1, key: null, mod: null, poll: null, waitingSince: null };
 
@@ -881,13 +881,13 @@
     W.view = n;
     if (W.server && n >= 3 && W.server.step < n) await api(`/api/site/servers/${W.server.slug}/step`, { step: n }).then((s) => { W.server = s; });
     const mine = W.server && W.me?.servers?.find((x) => x.slug === W.server.slug);
-    if (mine && W.server.step) mine.step = W.server.step; // the sidebar's "step n of 6" keeps up
+    if (mine && W.server.step) mine.step = W.server.step; // the sidebar's "step n of 7" keeps up
     const url = new URL(location.href);
     if (W.server) url.searchParams.set('server', W.server.slug);
     url.searchParams.set('step', String(n));
     url.searchParams.delete('fresh');
     history.replaceState(null, '', url);
-    ({ 1: stepEmail, 2: stepName, 3: stepInstall, 4: stepConnect, 5: stepNetwork, 6: stepFinish })[n]();
+    ({ 1: stepEmail, 2: stepName, 3: stepInstall, 4: stepConnect, 5: stepImport, 6: stepNetwork, 7: stepFinish })[n]();
   }
   const next = (n) => h('button', { type: 'button', class: 'btn btn-primary site-go', text: 'Next', onclick: () => show(n) });
 
@@ -1269,6 +1269,64 @@
     draw();
     if (W.key || s.info.key_created_at) watch();
     else make.click(); // never had a key: make it now, rather than asking for a click that has only one answer
+  }
+
+  // Import: optional, for an owner who ran Plan (Player Analytics) before mcstats. It opens on a plain question whose
+  // biggest button skips it; saying yes shows the same importer as Admin → Import data (public/admin-data.js,
+  // src/imports/plan.js), loaded only then, talking to this server's API (/<server>/api/admin/import) as the owner
+  // signed in here. The file is read in the browser and nothing is added until the owner presses Import after the
+  // preview. It can be done (or undone) later on the Admin page.
+  let importer = null;
+  function importerHelpers() {
+    // admin-data.js is written for the dashboard and uses its helpers (public/app.js); these pages are in English,
+    // so plain versions do: the same element maker as here, words with their {placeholders} filled in, the browser's
+    // own number and date formats, and a status line in place of the dashboard's toasts.
+    const fill = (t, vars) => (vars ? t.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : t);
+    const num = (n) => Number(n || 0).toLocaleString('en-US');
+    Object.assign(window, {
+      el: h,
+      LA: fill,
+      LAn: (n, one, other, vars) => fill(n === 1 ? one : other, { n: num(n), ...vars }),
+      LAparts: (t, vars) => t.split(/(\{\w+\})/).map((part) => { const k = /^\{(\w+)\}$/.exec(part)?.[1]; return k && k in vars ? vars[k] : part; }).filter((x) => x !== ''),
+      num,
+      fmt: (ts, opts) => new Intl.DateTimeFormat('en-US', opts).format(new Date(ts * 1000)),
+      toast: (text, opts) => { const line = $('.wiz-import-status'); if (line) { line.className = `wiz-import-status ${opts?.error ? 'site-err' : 'site-ok'}`; line.textContent = text; line.hidden = false; } },
+    });
+  }
+  async function stepImport() {
+    const s = W.server;
+    const later = 'You can do this later on your server’s Admin page, under Import data, and take it out again there.';
+    const skipTo = (text, cls) => h('button', { type: 'button', class: cls, text, onclick: () => { W.importing = false; show(6); } });
+    const optional = h('p', { class: 'wiz-optional' }, h('strong', { text: 'This step is optional. ' }), 'Skipping it changes nothing: your stats start from today.');
+
+    if (!W.importing) {
+      const yes = h('button', { type: 'button', class: 'btn', text: 'Yes, import from Plan', onclick: () => { W.importing = true; stepImport(); } });
+      frame('Bring in your old stats?', 'If your server ran Plan (Player Analytics) before mcstats, its history can come with you, so your charts and leaderboards start from back then.',
+        optional,
+        h('div', { class: 'wiz-net-choice' },
+          h('div', { class: 'site-row' }, skipTo('Skip: I don’t use Plan', 'btn btn-primary site-go'), yes),
+          h('p', { class: 'site-hint', text: later })));
+      return;
+    }
+
+    const panel = h('div', { class: 'wiz-import' }, h('p', { class: 'site-hint', text: 'Loading the importer…' }));
+    const status = h('p', { class: 'wiz-import-status', role: 'status', hidden: true });
+    frame('Import your Plan history', 'Follow the steps below to make a copy of Plan’s database and drop it here. You’ll see what would be added before anything is.',
+      optional,
+      h('p', { class: 'site-hint wiz-import-net', text: 'Running several servers behind Velocity or BungeeCord? Set up your network on the next step first, then import from the Admin page, so each server’s history goes to the right one.' }),
+      panel, status,
+      h('div', { class: 'site-row wiz-import-go' }, h('button', { type: 'button', class: 'btn btn-primary site-go', text: 'Next', onclick: () => show(6) }), skipTo('Skip this step', 'btn btn-quiet')),
+      h('p', { class: 'site-hint', text: later }));
+    try {
+      importerHelpers();
+      importer ??= import('/admin-data.js');
+      const mod = await importer;
+      if (W.view !== 5) return; // they moved on while it loaded
+      await mod.showImport(panel, { base: `/${encodeURIComponent(s.slug)}`, embedded: true });
+    } catch {
+      importer = null;
+      panel.replaceChildren(h('p', { class: 'site-err', role: 'alert', text: 'The importer couldn’t load. Check your connection and try again, or skip this step and import later from the Admin page.' }));
+    }
   }
 
   // Network: for an owner whose page will cover several Minecraft servers that players move between (a lobby,

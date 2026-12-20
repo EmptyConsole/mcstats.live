@@ -46,8 +46,12 @@ function progress() {
   };
 }
 
+// Where the server's API is. On the dashboard it's '' (public/tenant.js puts the server's path in front of /api/...);
+// the /new wizard (public/site.js, its Import step) passes '/<slug>', since that page belongs to no server.
+let BASE = '';
+
 async function postJson(path, body) {
-  const res = await fetch(path, {
+  const res = await fetch(BASE + path, {
     method: 'POST', credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body ?? {}),
   });
@@ -79,12 +83,19 @@ function ask(title, lines, go) {
 
 /* ---------- Import data ---------- */
 
-const imp = { state: null, file: null, plan: null, mapping: null, preview: null, busy: false, error: null, step: null };
+const imp = { state: null, file: null, plan: null, mapping: null, preview: null, busy: false, error: null, step: null, root: null, embedded: false };
 
-export async function showImport(root) {
+// opts (the /new wizard's Import step): base, the server's path for its API; embedded, the Plan card's insides only,
+// without the page's intro or the card around them, since the wizard's own panel is the card.
+export async function showImport(root, opts = null) {
+  if (opts) {
+    BASE = opts.base ?? BASE;
+    imp.embedded = !!opts.embedded;
+  }
+  imp.root = root;
   if (!imp.state || !imp.busy) {
     try {
-      const r = await fetch('/api/admin/import', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      const r = await fetch(`${BASE}/api/admin/import`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
       if (!r.ok) throw new Error(LA('The server answered {status}.', { status: r.status }));
       imp.state = await r.json();
     } catch (e) {
@@ -108,9 +119,12 @@ function renderImport(root) {
     s.plan.file ? el('div', { class: 'imp-file' }, LA('From the file {file}', { file: '' }), el('span', { class: 'imp-name', text: s.plan.file })) : null,
     el('div', { class: 'imp-actions' }, btn(LA('Remove imported Plan data'), removePlan, { danger: true }))) : null;
 
-  cards.push(card(LA('Plan (Player Analytics)'), s.plan ? LA('Imported') : LA('Not imported'),
-    note(LA('Plan records players, their sessions, PvP kills, deaths and who was online. Bring that in, and your charts and leaderboards reach back to before mcstats came. Plan doesn’t record chat, advancements or gear, so those stay as mcstats has them.')),
-    done, planSteps(), planUpload(root)));
+  const about = note(LA('Plan records players, their sessions, PvP kills, deaths and who was online. Bring that in, and your charts and leaderboards reach back to before mcstats came. Plan doesn’t record chat, advancements or gear, so those stay as mcstats has them.'));
+  if (imp.embedded) {
+    root.replaceChildren(el('div', { class: 'imp-embedded' }, about, done, planSteps(), planUpload(root)));
+    return;
+  }
+  cards.push(card(LA('Plan (Player Analytics)'), s.plan ? LA('Imported') : LA('Not imported'), about, done, planSteps(), planUpload(root)));
   root.replaceChildren(intro, ...cards);
 }
 
@@ -137,7 +151,7 @@ async function removePlan() {
     toast(LA('Imported Plan data removed.'));
     imp.state = null;
     window.dispatchEvent(new Event('mcs-data-changed'));
-    showImport($('#import-admin'));
+    showImport(imp.root);
   } catch (e) {
     toast(LA('Not removed: {why}', { why: e.message }), { error: true, ms: 6000 });
   }
@@ -542,7 +556,7 @@ async function loadCounts(root) {
   countsFor = q;
   exp.counts = null;
   try {
-    const r = await fetch(`/api/admin/export/counts?x=1${q}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    const r = await fetch(`${BASE}/api/admin/export/counts?x=1${q}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
     const body = await r.json();
     if (countsFor !== q) return;
     exp.counts = r.ok ? body.counts : null;
@@ -719,7 +733,7 @@ async function download(root) {
       };
       if (exp.format === 'json') await sink.write(enc.encode(`${k ? ',' : ''}${JSON.stringify(id)}:[`));
       for (;;) {
-        const r = await fetch(`/api/admin/export/${id}?cursor=${encodeURIComponent(cursor)}${query()}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+        const r = await fetch(`${BASE}/api/admin/export/${id}?cursor=${encodeURIComponent(cursor)}${query()}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
         const page = await r.json().catch(() => null);
         if (!r.ok || !page) throw new Error(page?.error || LA('The server answered {status}.', { status: r.status }));
         cols = page.cols; types = page.types;
