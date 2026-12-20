@@ -12,7 +12,7 @@
       document.head.appendChild(Object.assign(document.createElement('script'), { async: true, src: 'https://www.googletagmanager.com/gtm.js?id=GTM-P48FXVKN' }));
     }
   </script>
-  <script src="/track.js" defer></script>
+  <script src="/js/analytics/track.js" defer></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
@@ -27,10 +27,10 @@
   <meta property="og:image:height" content="256">
   <meta name="theme-color" content="#5fae4c">
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
-  <link rel="icon" href="/favicon-192.png" sizes="192x192" type="image/png">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/icons/favicon-48.png" sizes="48x48" type="image/png">
+  <link rel="icon" href="/icons/favicon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <!-- Archivo for text; the Jersey pixel faces for numbers and titles (each drawn for one size, see style.css) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -41,9 +41,9 @@
     document.documentElement.dataset.theme = 'dark';
     try { const t = localStorage.getItem('theme'); if (t === 'light') document.documentElement.dataset.theme = t; } catch {}
   </script>
-  <script src="/ui.js" defer></script>
-  <script src="/app.js" defer></script>
-  <script src="/visit.js" defer></script>
+  <script src="/js/shared/ui.js" defer></script>
+  <script src="/js/dashboard/app.js" defer></script>
+  <script src="/js/analytics/visit.js" defer></script>
 </head>
 <body>
   <header class="top">
@@ -560,7 +560,7 @@
       </div>
     </section>
 
-    <!-- Liveview: admins watching the world live (public/liveview.js, loaded when this is first opened).
+    <!-- Liveview: admins watching the world live (public/js/dashboard/liveview.js, loaded when this is first opened).
          Every id here starts with "lv-". -->
     <section id="view-live" class="lv-gated" hidden>
       <div class="adm-top lv-top">
@@ -572,7 +572,7 @@
             <a role="tab" href="#/live/log" data-tab="log">Log<span class="tab-badge" id="lv-log-badge" hidden></span></a>
             <a role="tab" href="#/live/console" data-tab="console">Console</a>
           </div>
-          <!-- on a network: which of its servers' world to watch (public/liveview.js) -->
+          <!-- on a network: which of its servers' world to watch (public/js/dashboard/liveview.js) -->
           <label class="bk-pick-wrap"><span class="sr-only">Server</span><select id="lv-backend" class="bk-pick" hidden></select></label>
           <button type="button" class="lv-control" id="lv-control-pill" aria-pressed="false">
             <svg class="lv-lock" width="14" height="16" viewBox="0 0 7 8" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path class="lv-lock-bar" d="M1 1h1v3H1zM5 1h1v3H5zM2 0h3v1H2z"/><path d="M0 4h7v4H0z"/><path class="lv-lock-hole" d="M3 5h1v2H3z"/></svg>

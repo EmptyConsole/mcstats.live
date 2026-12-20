@@ -12,7 +12,7 @@
 
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 
-// under this server's address: images don't go through public/tenant.js's fetch
+// under this server's address: images don't go through public/js/dashboard/tenant.js's fetch
 const TEX = (path) => `${window.MCS?.base ?? ''}/api/mc/textures/${path}.png`;
 const BASE_YAW = 0.42; // turned a little to show the weapon side
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -115,7 +115,7 @@ function prepareSkin(img, model = 'classic') {
 // A w×h×d box textured like the game's model cubes: the net starts at (u, v) on a texW×texH sheet.
 // inflate grows the box without changing its texture (outer layers, armor). mirror flips it left to
 // right (left limbs drawn from the right limb's texture).
-// Exported for the Liveview example's animals (public/homelive.js), whose textures use the same layout.
+// Exported for the Liveview example's animals (public/js/home/homelive.js), whose textures use the same layout.
 export function cube(w, h, d, u, v, texW, texH, inflate = 0, mirror = false) {
   const g = new THREE.BoxGeometry(w + inflate * 2, h + inflate * 2, d + inflate * 2);
   // Each face's corners are pulled a hair inside its pixels: exactly on a pixel border, the GPU can
@@ -657,7 +657,7 @@ async function makeAura(scene, look, keep) {
 /* ---------- the model ---------- */
 
 // The player's model on its own, with no scene or renderer: their skin, armor and held items, built
-// exactly as on their page. Also used by the landing page's little world (public/home3d.js).
+// exactly as on their page. Also used by the landing page's little world (public/js/home/home3d.js).
 // keep(x) is given everything that needs disposing. -> { root, parts, glints, held, hasWeapon, hasEgg, itemHolder }
 // root has the feet at the origin, faces +z, one unit per skin pixel; glints' time uniforms move the shimmer.
 export async function buildModel(spec, keep, cancelled = () => spec.signal?.aborted) {

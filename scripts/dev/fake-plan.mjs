@@ -1,5 +1,5 @@
 // Makes a made-up Plan (Player Analytics) database file, for trying Admin → Import data (src/admin/imports/plan.js,
-// public/admin-data.js) on a test server: what Plan on a network's proxy would have recorded before mcstats came.
+// public/js/dashboard/admin-data.js) on a test server: what Plan on a network's proxy would have recorded before mcstats came.
 //
 //   OPS_TOKEN=… node scripts/dev/fake-plan.mjs --url https://mcstats.live --slug test [--days 21] [--gap 3] \
 //     [--out ~/Downloads/test-plan-database.db]

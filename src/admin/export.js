@@ -1,5 +1,5 @@
 // Export data (Admin → Export data): everything mcstats holds for a server, imported history included, read a page
-// at a time so the admin's browser can build the file as it goes (public/admin-data.js), however big the server is.
+// at a time so the admin's browser can build the file as it goes (public/js/dashboard/admin-data.js), however big the server is.
 // Never anything secret or private: no keys, passwords, sessions, tokens, permissions, settings, Discord links or
 // email addresses (roster_email, player_accounts and user_perms are never read here).
 //

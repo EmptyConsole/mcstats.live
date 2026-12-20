@@ -92,7 +92,7 @@ describe('the server’s icon and description', () => {
     expect((await call(`/${a.slug}${got.icon}`)).status).toBe(401);
     const html = await (await call(`/${a.slug}`, { cookie: viewer })).text();
     // the browser tab keeps the mcstats icon; link previews show the server's own icon, name and description
-    expect(html).toContain('<link rel="icon" href="/favicon.svg"');
+    expect(html).toContain('<link rel="icon" href="/icons/favicon.svg"');
     expect(html).toMatch(new RegExp(`<meta property="og:image" content="https?://[^"]+/${a.slug}/api/icon\\?v=\\d+">`));
     expect(html).toContain('<meta property="og:description" content="A survival server\nfor friends.">');
     expect(html).not.toContain('og:image:width');

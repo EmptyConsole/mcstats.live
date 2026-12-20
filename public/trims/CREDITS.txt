@@ -9,6 +9,6 @@ only moved to new paths:
   items/<piece>_trim/<pattern>.png   from assets/minecraft/textures/trims/items/<piece>_trim/minecraft/<pattern>.png
   item/<armor>/<pattern>.png         from assets/minecraft/textures/item/<armor>/trim/minecraft/<pattern>.png
 
-They are drawn in the trim palette's grey keys; the dashboard (public/mcicons.js)
+They are drawn in the trim palette's grey keys; the dashboard (public/js/shared/mcicons.js)
 swaps those for the trim material's colors, as the game does. These pictures stay
 under CC BY-SA 4.0; the rest of mcstats is not affected by that licence.

@@ -1,4 +1,4 @@
-// Chinese, Simplified (简体中文) for the admin pages: their own words, keyed by the English they replace (public/app.js LA() and
+// Chinese, Simplified (简体中文) for the admin pages: their own words, keyed by the English they replace (public/js/dashboard/app.js LA() and
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/zh-CN.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'zh-CN', strings: {
@@ -1034,7 +1034,7 @@ window.MCS_ADMIN_I18N = { lang: 'zh-CN', strings: {
   "Slowest tick": "最慢的一刻",
   "{n} ms": "{n} ms",
   "None in this range: it kept up the whole time.": "这段时间没有：一直跟得上。",
-  // Admin → Import data and Export data (public/admin-data.js)
+  // Admin → Import data and Export data (public/js/dashboard/admin-data.js)
   "Import data": "导入数据",
   "Export data": "导出数据",
   "The sample data can’t be imported into or exported.": "示例数据无法导入或导出。",

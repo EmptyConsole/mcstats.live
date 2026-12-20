@@ -1,5 +1,5 @@
 // Importing history from Plan (Player Analytics), for Admin → Import data. The admin's browser reads Plan's database
-// file itself (public/admin-data.js, with sql.js): the file never comes here, only the rows taken out of it, in
+// file itself (public/js/dashboard/admin-data.js, with sql.js): the file never comes here, only the rows taken out of it, in
 // chunks, and they're held apart in the import_stage_* tables (src/core/schema.js) where nothing on the dashboard
 // can see them. The preview and the import both work from those rows with the same code, run(), so what the preview
 // promises is what the import does.

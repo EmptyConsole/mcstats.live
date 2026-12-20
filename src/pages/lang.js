@@ -64,7 +64,7 @@ export function fromAcceptLanguage(header) {
   return 'en';
 }
 
-// The cookie that keeps a visitor's own pick, for every page of the site (public/ui.js, mcstatsUI.setLang, writes it).
+// The cookie that keeps a visitor's own pick, for every page of the site (public/js/shared/ui.js, mcstatsUI.setLang, writes it).
 export const LANG_COOKIE = 'mcs-lang';
 
 // The language this visitor picked with the language menu, from its cookie: a code from LANGS (en included), or null

@@ -29,7 +29,7 @@ export async function sendEmail(env, { to, subject, text, html }) {
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // The link in a code email carries the same code, with the address it's for, after the # of /account
-// (public/site.js fills the form in with them). What follows a # is never sent to a server, so the code
+// (public/js/site/site.js fills the form in with them). What follows a # is never sent to a server, so the code
 // isn't in anyone's logs, and a mail scanner that fetches the link uses nothing up.
 export const signInLink = (origin, path, email, code) => `${origin}${path}#${new URLSearchParams({ email, code })}`;
 

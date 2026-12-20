@@ -1,5 +1,5 @@
 // Indonesian (Bahasa Indonesia) for a server's pages: what visitors see, keyed by the English it replaces
-// (public/app.js "language"; src/pages/lang.js says when it's used). {name} is filled in; Indonesian has one form for every
+// (public/js/dashboard/app.js "language"; src/pages/lang.js says when it's used). {name} is filled in; Indonesian has one form for every
 // count. node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'id', strings: {
   // cracked or premium: whether joining needs a paid Minecraft account (app.js "cracked or premium")
@@ -465,7 +465,7 @@ window.MCS_I18N = { lang: 'id', strings: {
   "Send (Enter)": "Kirim (Enter)",
   "Hide who's online": "Sembunyikan yang online",
   "Show who's online": "Tampilkan yang online",
-  // the top bar (public/tenant.js)
+  // the top bar (public/js/dashboard/tenant.js)
   "Save": "Simpan",
   "Saved": "Tersimpan",
   "Sign in": "Masuk",

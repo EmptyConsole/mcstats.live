@@ -12,7 +12,7 @@
       document.head.appendChild(Object.assign(document.createElement('script'), { async: true, src: 'https://www.googletagmanager.com/gtm.js?id=GTM-P48FXVKN' }));
     }
   </script>
-  <script src="/track.js" defer></script>
+  <script src="/js/analytics/track.js" defer></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>View a Linked Minecraft Server’s Stats Page · mcstats.live</title>
@@ -30,10 +30,10 @@
   <meta name="twitter:card" content="summary">
   <meta name="theme-color" content="#5fae4c">
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
-  <link rel="icon" href="/favicon-192.png" sizes="192x192" type="image/png">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/icons/favicon-48.png" sizes="48x48" type="image/png">
+  <link rel="icon" href="/icons/favicon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400..800;1,400..800&family=Jersey+10&family=Jersey+15&family=Jersey+20&family=Jersey+25&display=swap">
@@ -43,11 +43,11 @@
     document.documentElement.dataset.theme = 'dark';
     try { const t = localStorage.getItem('theme'); if (t === 'light') document.documentElement.dataset.theme = t; } catch {}
   </script>
-  <script src="/ui.js" defer></script>
-  <script src="/site.js" defer></script>
-  <script src="/visit.js" defer></script>
-  <script src="/homesky.js" defer></script>
-  <script type="module" src="/homefoot.js"></script>
+  <script src="/js/shared/ui.js" defer></script>
+  <script src="/js/site/site.js" defer></script>
+  <script src="/js/analytics/visit.js" defer></script>
+  <script src="/js/home/homesky.js" defer></script>
+  <script type="module" src="/js/home/homefoot.js"></script>
 </head>
 <body class="site site-scene" data-page="join">
   <header class="top">
@@ -72,8 +72,8 @@
       </button>
     </div>
   </header>
-  <!-- the form stands in the game's sky, as the front page's title does (public/homesky.js); the world along the
-       bottom is the front page's footer (public/homefoot.js) -->
+  <!-- the form stands in the game's sky, as the front page's title does (public/js/home/homesky.js); the world along the
+       bottom is the front page's footer (public/js/home/homefoot.js) -->
   <div class="join-scene">
     <div class="home-sky" aria-hidden="true"><canvas></canvas></div>
     <main id="site-main" class="site-main join-main">
@@ -82,7 +82,7 @@
   </div>
 
   <footer class="home-foot">
-    <!-- a slice down through a world, overworld into the Nether, drawn with the game's textures (public/homefoot.js) -->
+    <!-- a slice down through a world, overworld into the Nether, drawn with the game's textures (public/js/home/homefoot.js) -->
     <div class="home-foot-world" aria-hidden="true"><canvas></canvas></div>
     <div class="home-foot-in">
     <span class="home-foot-brand"><span class="logo" aria-hidden="true"></span>mcstats</span>

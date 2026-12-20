@@ -1,4 +1,4 @@
-// Hindi (हिन्दी) for the landing page (/): its own words, keyed by the English they replace (public/home.js
+// Hindi (हिन्दी) for the landing page (/): its own words, keyed by the English they replace (public/js/home/home.js
 // "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/hi.js,
 // which is on the page too. The Liveview example stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'hi', strings: {
@@ -58,7 +58,7 @@ window.MCS_HOME_I18N = { lang: 'hi', strings: {
   "Copy the Eagler address": "Eagler पता कॉपी करें",
   "Copy our Discord username": "हमारा Discord यूज़रनेम कॉपी करें",
   "Email us (the address is copied too)": "हमें ईमेल करें (पता भी कॉपी हो जाता है)",
-  // the top bar, signed in (public/site.js)
+  // the top bar, signed in (public/js/site/site.js)
   "Your servers": "आपके सर्वर",
   "Nobody on": "कोई ऑनलाइन नहीं",
   "Paused": "रुका हुआ",
@@ -68,7 +68,7 @@ window.MCS_HOME_I18N = { lang: 'hi', strings: {
   "Servers": "सर्वर",
   "Signed in as {email}": "{email} के रूप में साइन इन",
   "Account: {email}": "खाता: {email}",
-  // the server status lookup (public/home.js "server status")
+  // the server status lookup (public/js/home/home.js "server status")
   "{name} has a public page on mcstats.": "{name} का mcstats पर सार्वजनिक पेज है।",
   "No mcstats page lists this address, but it might be one of these:": "कोई mcstats पेज यह पता नहीं बताता, पर शायद यह इनमें से एक हो:",
   "It isn’t on mcstats yet. If it’s your server, link it to keep track of its players, chat and fights.": "यह अभी mcstats पर नहीं है। अगर यह आपका सर्वर है, तो इसे जोड़ें और इसके खिलाड़ियों, चैट और लड़ाइयों पर नज़र रखें।",

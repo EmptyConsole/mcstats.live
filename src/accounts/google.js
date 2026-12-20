@@ -37,7 +37,7 @@ const ISSUERS = new Set(['https://accounts.google.com', 'accounts.google.com']);
 const STATE_COOKIE = 'mcs_g';
 const STATE_PATH = '/api/account/google/';
 const STATE_MINUTES = 10;
-// read by public/track.js on the next page, to send the GA4 login / sign_up event (no name, no email: just which)
+// read by public/js/analytics/track.js on the next page, to send the GA4 login / sign_up event (no name, no email: just which)
 export const SIGNED_COOKIE = 'mcs_signed';
 
 const dec = new TextDecoder();
@@ -66,7 +66,7 @@ function go(location, cookies = []) {
 }
 const clearState = () => clearCookie(STATE_COOKIE, STATE_PATH);
 
-// Back to /account with what happened (public/site.js says it in words), keeping where they were headed.
+// Back to /account with what happened (public/js/site/site.js says it in words), keeping where they were headed.
 function backTo(what, next) {
   const q = new URLSearchParams({ google: what });
   if (next) q.set('next', next);

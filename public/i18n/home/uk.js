@@ -1,4 +1,4 @@
-// Ukrainian (Українська) for the landing page (/): its own words, keyed by the English they replace (public/home.js
+// Ukrainian (Українська) for the landing page (/): its own words, keyed by the English they replace (public/js/home/home.js
 // "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/uk.js,
 // which is on the page too. The Liveview example stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'uk', strings: {
@@ -58,7 +58,7 @@ window.MCS_HOME_I18N = { lang: 'uk', strings: {
   "Copy the Eagler address": "Копіювати адресу Eagler",
   "Copy our Discord username": "Копіювати наш нік у Discord",
   "Email us (the address is copied too)": "Написати нам (адресу теж скопійовано)",
-  // the top bar, signed in (public/site.js)
+  // the top bar, signed in (public/js/site/site.js)
   "Your servers": "Ваші сервери",
   "Nobody on": "Нікого немає",
   "Paused": "Призупинено",
@@ -68,7 +68,7 @@ window.MCS_HOME_I18N = { lang: 'uk', strings: {
   "Servers": "Сервери",
   "Signed in as {email}": "Ви увійшли як {email}",
   "Account: {email}": "Акаунт: {email}",
-  // the server status lookup (public/home.js "server status")
+  // the server status lookup (public/js/home/home.js "server status")
   "{name} has a public page on mcstats.": "{name} має публічну сторінку на mcstats.",
   "No mcstats page lists this address, but it might be one of these:": "Жодна сторінка mcstats не вказує цю адресу, але, можливо, це одна з цих:",
   "It isn’t on mcstats yet. If it’s your server, link it to keep track of its players, chat and fights.": "Його ще немає на mcstats. Якщо це ваш сервер, підключіть його, щоб стежити за гравцями, чатом і боями.",

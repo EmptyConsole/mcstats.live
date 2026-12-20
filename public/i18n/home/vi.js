@@ -1,4 +1,4 @@
-// Vietnamese (Tiếng Việt) for the landing page (/): its own words, keyed by the English they replace (public/home.js
+// Vietnamese (Tiếng Việt) for the landing page (/): its own words, keyed by the English they replace (public/js/home/home.js
 // "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/vi.js,
 // which is on the page too. The Liveview example stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'vi', strings: {
@@ -58,7 +58,7 @@ window.MCS_HOME_I18N = { lang: 'vi', strings: {
   "Copy the Eagler address": "Sao chép địa chỉ Eagler",
   "Copy our Discord username": "Sao chép tên Discord của chúng tôi",
   "Email us (the address is copied too)": "Gửi email (địa chỉ cũng được sao chép)",
-  // the top bar, signed in (public/site.js)
+  // the top bar, signed in (public/js/site/site.js)
   "Your servers": "Máy chủ của bạn",
   "Nobody on": "Không có ai",
   "Paused": "Đã tạm dừng",
@@ -68,7 +68,7 @@ window.MCS_HOME_I18N = { lang: 'vi', strings: {
   "Servers": "Máy chủ",
   "Signed in as {email}": "Đã đăng nhập: {email}",
   "Account: {email}": "Tài khoản: {email}",
-  // the server status lookup (public/home.js "server status")
+  // the server status lookup (public/js/home/home.js "server status")
   "{name} has a public page on mcstats.": "{name} có trang công khai trên mcstats.",
   "No mcstats page lists this address, but it might be one of these:": "Không trang mcstats nào ghi địa chỉ này, nhưng có thể là một trong số này:",
   "It isn’t on mcstats yet. If it’s your server, link it to keep track of its players, chat and fights.": "Chưa có trên mcstats. Nếu đây là máy chủ của bạn, hãy liên kết để theo dõi người chơi, trò chuyện và giao tranh.",

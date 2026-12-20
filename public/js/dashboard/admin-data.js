@@ -1,6 +1,6 @@
 // Admin → Import data and Export data (#/admin/import, #/admin/export): bringing in history Plan (Player Analytics)
 // recorded, and downloading everything mcstats holds. app.js imports this the first time either page is opened (as it
-// does public/liveview.js) and calls showImport(root) or showExport(root). It uses app.js's helpers (el, LA, L, api,
+// does public/js/dashboard/liveview.js) and calls showImport(root) or showExport(root). It uses app.js's helpers (el, LA, L, api,
 // fmt, toast, …), which every script on the page shares.
 //
 // Import: the admin picks Plan's database file and it's read here, in the browser, with sql.js (SQLite compiled to
@@ -46,8 +46,8 @@ function progress() {
   };
 }
 
-// Where the server's API is. On the dashboard it's '' (public/tenant.js puts the server's path in front of /api/...);
-// the /new wizard (public/site.js, its Import step) passes '/<slug>', since that page belongs to no server.
+// Where the server's API is. On the dashboard it's '' (public/js/dashboard/tenant.js puts the server's path in front of /api/...);
+// the /new wizard (public/js/site/site.js, its Import step) passes '/<slug>', since that page belongs to no server.
 let BASE = '';
 
 async function postJson(path, body) {

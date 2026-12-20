@@ -1,6 +1,6 @@
 // Liveview for scripts/dev/fake-network.mjs: plays the part of the mod's Liveview (mod/PROTOCOL.md) for each made-up
 // server of the test network, with a world of its own to watch. Nothing here is a real server's: every block is placed
-// by the code below, the same way each run, like the landing page's example (public/homeworld.js), and about its size.
+// by the code below, the same way each run, like the landing page's example (public/js/home/homeworld.js), and about its size.
 //
 //   lobby      an island in the sea: a spawn plaza with a fountain, lamps, and a portal to each of the other servers
 //   survival   hills, a lake, forests, a village with a farm, and a player's base

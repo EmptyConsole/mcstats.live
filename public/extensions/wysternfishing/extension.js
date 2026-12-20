@@ -13,7 +13,7 @@
 // WysternFishing; see server.js here): GET /api/fishing/player.
 //
 // Files here:
-//   extension.js    this: registers the hooks with the dashboard (public/app.js, "extensions")
+//   extension.js    this: registers the hooks with the dashboard (public/js/dashboard/app.js, "extensions")
 //   extension.css   its styles
 //   server.js       its part in the Worker: keeps what the mod sends, and answers its route
 (() => {

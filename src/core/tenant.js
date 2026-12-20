@@ -841,7 +841,7 @@ export class Tenant extends DurableObject {
   //   POST /api/auth/enter   the signed-in account becomes a member of this server, if it can see it (its
   //                          password, or it's public). Asked for, never automatic: the server's owner sees
   //                          members' emails, so just looking at a server doesn't hand yours over. Only the
-  //                          button on the server's own page asks (public/tenant.js); no link can.
+  //                          button on the server's own page asks (public/js/dashboard/tenant.js); no link can.
   async auth(request, url, proof) {
     if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
     const origin = request.headers.get('Origin');

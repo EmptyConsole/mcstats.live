@@ -90,7 +90,7 @@ describe('who can see it', () => {
     const api = await call('/api/site-analytics/data');
     expect(api.status).toBe(403);
     expect(await api.json()).toEqual({ error: 'not authorized' });
-    expect((await call('/site-analytics.js')).status).toBe(403);
+    expect((await call('/js/site/site-analytics.js')).status).toBe(403);
     expect((await call('/site-analytics.html')).status).toBe(403);
   });
 
@@ -99,7 +99,7 @@ describe('who can see it', () => {
     const page = await call('/site-analytics', { cookie: s.cookie });
     expect(page.status).toBe(403);
     expect(await page.text()).toContain(s.owner);
-    expect((await call('/site-analytics.js', { cookie: s.cookie })).status).toBe(403);
+    expect((await call('/js/site/site-analytics.js', { cookie: s.cookie })).status).toBe(403);
     expect((await call('/api/site-analytics/data', { cookie: s.cookie })).status).toBe(403);
     expect((await call('/api/site-analytics/viewers', { method: 'POST', cookie: s.cookie, body: { email: 'me@example.org' } })).status).toBe(403);
   });
@@ -111,8 +111,8 @@ describe('who can see it', () => {
     expect(page.headers.get('Content-Type')).toContain('text/html');
     expect(page.headers.get('X-Robots-Tag')).toContain('noindex');
     expect(page.headers.get('Cache-Control')).toBe('no-store');
-    expect(await page.text()).toContain('/site-analytics.js');
-    const script = await call('/site-analytics.js', { cookie: op });
+    expect(await page.text()).toContain('/js/site/site-analytics.js');
+    const script = await call('/js/site/site-analytics.js', { cookie: op });
     expect(script.status).toBe(200);
     expect(await script.text()).toContain('/api/site-analytics/data');
   });

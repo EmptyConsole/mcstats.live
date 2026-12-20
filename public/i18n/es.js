@@ -1,4 +1,4 @@
-// Spanish (Español) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js
+// Spanish (Español) for a server's pages: what visitors see, keyed by the English it replaces (public/js/dashboard/app.js
 // "language"; src/pages/lang.js says when it's used). {name} is filled in; a count's entry has its forms by the
 // language's plural rules. node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'es', strings: {
@@ -465,7 +465,7 @@ window.MCS_I18N = { lang: 'es', strings: {
   "Send (Enter)": "Enviar (Intro)",
   "Hide who's online": "Ocultar quién está en línea",
   "Show who's online": "Ver quién está en línea",
-  // the top bar (public/tenant.js)
+  // the top bar (public/js/dashboard/tenant.js)
   "Save": "Guardar",
   "Saved": "Guardado",
   "Sign in": "Iniciar sesión",

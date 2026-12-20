@@ -1,4 +1,4 @@
-// German (Deutsch) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js
+// German (Deutsch) for a server's pages: what visitors see, keyed by the English it replaces (public/js/dashboard/app.js
 // "language"; src/pages/lang.js says when it's used). {name} is filled in; a count's entry has its forms by the
 // language's plural rules. node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'de', strings: {
@@ -465,7 +465,7 @@ window.MCS_I18N = { lang: 'de', strings: {
   "Send (Enter)": "Senden (Enter)",
   "Hide who's online": "Wer online ist ausblenden",
   "Show who's online": "Zeigen, wer online ist",
-  // the top bar (public/tenant.js)
+  // the top bar (public/js/dashboard/tenant.js)
   "Save": "Merken",
   "Saved": "Gemerkt",
   "Sign in": "Anmelden",

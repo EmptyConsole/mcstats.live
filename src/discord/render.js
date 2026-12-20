@@ -420,7 +420,7 @@ export function helpEmbed(srv, em = EM) {
   };
 }
 
-// A newer server mod, for /mcstats status: the dashboard's update notice (public/app.js renderModUpdate and Admin →
+// A newer server mod, for /mcstats status: the dashboard's update notice (public/js/dashboard/app.js renderModUpdate and Admin →
 // Mod and commands) in Discord's words. `u` is modUpdateNotice() from src/admin/admin.js; its `auto` says how the mod's
 // update of itself is going: 'soon' (a mod from 2.15.0 is left a few minutes to do it), 'live', 'staged',
 // 'downloading', 'failed', 'manual' or 'off'. Returns { lines, buttons, act }: act is whether an admin has

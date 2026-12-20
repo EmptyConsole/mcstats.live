@@ -1,4 +1,4 @@
-// Italian (Italiano) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js
+// Italian (Italiano) for a server's pages: what visitors see, keyed by the English it replaces (public/js/dashboard/app.js
 // "language"; src/pages/lang.js says when it's used). {name} is filled in; counts have a one and an other form.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'it', strings: {
@@ -465,7 +465,7 @@ window.MCS_I18N = { lang: 'it', strings: {
   "Send (Enter)": "Invia (Invio)",
   "Hide who's online": "Nascondi chi è online",
   "Show who's online": "Mostra chi è online",
-  // the top bar (public/tenant.js)
+  // the top bar (public/js/dashboard/tenant.js)
   "Save": "Salva",
   "Saved": "Salvato",
   "Sign in": "Accedi",

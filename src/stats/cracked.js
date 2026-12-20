@@ -1,5 +1,5 @@
 // Whether a server is "cracked": whether players can join it without a paid Minecraft account. Shown as a tag
-// beside the server's name at the top of its pages (public/app.js "cracked or premium").
+// beside the server's name at the top of its pages (public/js/dashboard/app.js "cracked or premium").
 //
 // It's read from the players themselves, not from the server's settings, so it needs no newer mod and is right
 // behind a proxy. A server that checks accounts with Mojang (online mode) gives each player the UUID of their

@@ -11,7 +11,7 @@
 // their gear), else from the roster's "egg".
 //
 // Files here:
-//   extension.js     this: registers the hooks below with the dashboard (public/app.js, "extensions")
+//   extension.js     this: registers the hooks below with the dashboard (public/js/dashboard/app.js, "extensions")
 //   extension.css    the egg card's styles
 //   eggdata.js   what each egg does, loaded when a player page shows an egg
 //   eggtips.js   each egg's in-game tooltip, made by scripts/egg-tooltips.py from the datapack
@@ -76,7 +76,7 @@
   }
 
   // The particles around a player holding their egg (core/Aura.java and core/EggType.java in the egg mod):
-  // the main color, the accent color, and the egg's own accent particle. public/player3d.js draws them.
+  // the main color, the accent color, and the egg's own accent particle. public/js/shared/player3d.js draws them.
   const AURA = {
     life: [1.0, 0.31, 0.55, 0.79, 0.09, 0.29, 'end_rod'],
     hunger: [0.84, 0.89, 0.35, 0.88, 0.48, 0.0, 'happy_villager'],

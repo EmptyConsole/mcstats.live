@@ -1,7 +1,7 @@
 // How a server's pages are laid out: which sections each page shows, in what order, how wide, and under
 // what title; and which number tiles show, in what order. Changed on Admin → Layout, kept in the server's
 // LAYOUT setting (JSON), and put on the page with the rest of window.MCS (src/index.js), where
-// public/app.js arranges the page by it before anything is drawn.
+// public/js/dashboard/app.js arranges the page by it before anything is drawn.
 //
 //   { home:   [{ id, w, hide?, title?, c?, t? }],   in their order; w is 'full' | 'wide' | 'half' | 'narrow'; c is the
 //                                             color of its bars, one of ACCENTS (the MMOCore extension's boards); t is
@@ -12,7 +12,7 @@
 //     tabs?:  ['activity', 'combat', 'rpg', 'chat', 'live'] }   the top bar's tabs in order (Admin stays last); ones
 //                                                               not named keep their place after these
 //
-// The ids are the sections' data-sec and the tiles' data-tile in public/stats.html; public/app.js has the
+// The ids are the sections' data-sec and the tiles' data-tile in public/stats.html; public/js/dashboard/app.js has the
 // same lists (LAYOUT_PAGES) with their names. A section or tile this list doesn't know is dropped, and one
 // it knows that's missing is added (a section right after the one it follows by default; a tile at the end),
 // so a layout saved before it existed still shows it.
@@ -24,7 +24,7 @@
 import { EXTENSIONS } from './extensions.js';
 
 export const WIDTHS = ['full', 'wide', 'half', 'narrow'];
-// the colors a section's bars can be given (public/app.js LAYOUT_ACCENTS has them with their names and colors)
+// the colors a section's bars can be given (public/js/dashboard/app.js LAYOUT_ACCENTS has them with their names and colors)
 export const ACCENTS = ['accent', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'purple', 'pink'];
 
 // [id, default width, hidden by default?]

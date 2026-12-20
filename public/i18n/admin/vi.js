@@ -1,4 +1,4 @@
-// Vietnamese (Tiếng Việt) for the admin pages: their own words, keyed by the English they replace (public/app.js LA() and
+// Vietnamese (Tiếng Việt) for the admin pages: their own words, keyed by the English they replace (public/js/dashboard/app.js LA() and
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/vi.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'vi', strings: {
@@ -1032,7 +1032,7 @@ window.MCS_ADMIN_I18N = { lang: 'vi', strings: {
   "Slowest tick": "Tick chậm nhất",
   "{n} ms": "{n} ms",
   "None in this range: it kept up the whole time.": "Không có trong khoảng này: máy chủ theo kịp suốt.",
-  // Admin → Import data and Export data (public/admin-data.js)
+  // Admin → Import data and Export data (public/js/dashboard/admin-data.js)
   "Import data": "Nhập dữ liệu",
   "Export data": "Xuất dữ liệu",
   "The sample data can’t be imported into or exported.": "Không thể nhập hoặc xuất dữ liệu mẫu.",

@@ -1,4 +1,4 @@
-// German (Deutsch) for the landing page (/): its own words, keyed by the English they replace (public/home.js
+// German (Deutsch) for the landing page (/): its own words, keyed by the English they replace (public/js/home/home.js
 // "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/de.js,
 // which is on the page too. The Liveview example stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'de', strings: {
@@ -58,7 +58,7 @@ window.MCS_HOME_I18N = { lang: 'de', strings: {
   "Copy the Eagler address": "Eagler-Adresse kopieren",
   "Copy our Discord username": "Unseren Discord-Namen kopieren",
   "Email us (the address is copied too)": "Schreib uns (die Adresse wird auch kopiert)",
-  // the top bar, signed in (public/site.js)
+  // the top bar, signed in (public/js/site/site.js)
   "Your servers": "Deine Server",
   "Nobody on": "Niemand online",
   "Paused": "Pausiert",
@@ -68,7 +68,7 @@ window.MCS_HOME_I18N = { lang: 'de', strings: {
   "Servers": "Server",
   "Signed in as {email}": "Angemeldet als {email}",
   "Account: {email}": "Konto: {email}",
-  // the server status lookup (public/home.js "server status")
+  // the server status lookup (public/js/home/home.js "server status")
   "{name} has a public page on mcstats.": "{name} hat eine öffentliche Seite auf mcstats.",
   "No mcstats page lists this address, but it might be one of these:": "Keine mcstats-Seite nennt diese Adresse, aber vielleicht ist es eine von diesen:",
   "It isn’t on mcstats yet. If it’s your server, link it to keep track of its players, chat and fights.": "Noch nicht auf mcstats. Ist es dein Server? Verknüpfe ihn, um Spieler, Chat und Kämpfe zu verfolgen.",

@@ -1,4 +1,4 @@
-// Vietnamese (Tiếng Việt) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js
+// Vietnamese (Tiếng Việt) for a server's pages: what visitors see, keyed by the English it replaces (public/js/dashboard/app.js
 // "language"; src/pages/lang.js says when it's used). {name} is filled in; Vietnamese has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'vi', strings: {
@@ -465,7 +465,7 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "Send (Enter)": "Gửi (Enter)",
   "Hide who's online": "Ẩn ai đang trực tuyến",
   "Show who's online": "Xem ai đang trực tuyến",
-  // the top bar (public/tenant.js)
+  // the top bar (public/js/dashboard/tenant.js)
   "Save": "Lưu",
   "Saved": "Đã lưu",
   "Sign in": "Đăng nhập",

@@ -1,4 +1,4 @@
-// Simplified Chinese (简体中文) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js
+// Simplified Chinese (简体中文) for a server's pages: what visitors see, keyed by the English it replaces (public/js/dashboard/app.js
 // "language"; src/pages/lang.js says when it's used). {name} is filled in; Chinese has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'zh-CN', strings: {
@@ -465,7 +465,7 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "Send (Enter)": "发送 (Enter)",
   "Hide who's online": "隐藏在线玩家",
   "Show who's online": "显示在线玩家",
-  // the top bar (public/tenant.js)
+  // the top bar (public/js/dashboard/tenant.js)
   "Save": "收藏",
   "Saved": "已收藏",
   "Sign in": "登录",

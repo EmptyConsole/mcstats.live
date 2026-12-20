@@ -1,4 +1,4 @@
-// Chinese, Simplified (简体中文) for the landing page (/): its own words, keyed by the English they replace (public/home.js
+// Chinese, Simplified (简体中文) for the landing page (/): its own words, keyed by the English they replace (public/js/home/home.js
 // "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/zh-CN.js,
 // which is on the page too. The Liveview example stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'zh-CN', strings: {
@@ -58,7 +58,7 @@ window.MCS_HOME_I18N = { lang: 'zh-CN', strings: {
   "Copy the Eagler address": "复制 Eagler 地址",
   "Copy our Discord username": "复制我们的 Discord 用户名",
   "Email us (the address is copied too)": "给我们发邮件（地址也会被复制）",
-  // the top bar, signed in (public/site.js)
+  // the top bar, signed in (public/js/site/site.js)
   "Your servers": "你的服务器",
   "Nobody on": "没人在线",
   "Paused": "已暂停",
@@ -68,7 +68,7 @@ window.MCS_HOME_I18N = { lang: 'zh-CN', strings: {
   "Servers": "服务器",
   "Signed in as {email}": "已登录：{email}",
   "Account: {email}": "账号：{email}",
-  // the server status lookup (public/home.js "server status")
+  // the server status lookup (public/js/home/home.js "server status")
   "{name} has a public page on mcstats.": "{name} 在 mcstats 上有公开页面。",
   "No mcstats page lists this address, but it might be one of these:": "没有 mcstats 页面使用这个地址,但可能是下面其中之一:",
   "It isn’t on mcstats yet. If it’s your server, link it to keep track of its players, chat and fights.": "它还不在 mcstats 上。如果这是你的服务器,关联它就能记录玩家、聊天和战斗。",

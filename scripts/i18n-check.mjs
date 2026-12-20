@@ -1,5 +1,5 @@
 // Checks the dashboard's dictionaries (public/i18n/<code>.js, src/pages/lang.js): every English text the page asks for
-// in a language — L() and Ln() in public/app.js, T() in public/tenant.js, the few it says through L() from its own lists (presets, chart
+// in a language — L() and Ln() in public/js/dashboard/app.js, T() in public/js/dashboard/tenant.js, the few it says through L() from its own lists (presets, chart
 // series, death causes, the in-game commands) and the words in public/stats.html outside the admin pages and
 // Liveview — is in each one, nothing is left there that's no longer asked for, and the {placeholders} match.
 // The admin pages' words (LA() and LAn() in app.js, and the admin page's own HTML) the same way against their own
@@ -8,13 +8,13 @@
 //   node scripts/i18n-check.mjs
 import fs from 'fs';
 import { LANGS } from '../src/pages/lang.js';
-// (and public/admin-data.js, the Import and Export data pages, which say theirs the same way)
-const app = fs.readFileSync('public/app.js', 'utf8') + fs.readFileSync('public/admin-data.js', 'utf8');
+// (and public/js/dashboard/admin-data.js, the Import and Export data pages, which say theirs the same way)
+const app = fs.readFileSync('public/js/dashboard/app.js', 'utf8') + fs.readFileSync('public/js/dashboard/admin-data.js', 'utf8');
 const unq = (s) => s.replace(/\\'/g, "'").replace(/\\\\/g, '\\');
 const keys = new Map(); // English text -> null, or [one, other] for a count (Ln)
 for (const m of app.matchAll(/\bL(?:parts)?\('((?:[^'\\]|\\.)*)'/g)) keys.set(unq(m[1]), null);
-// the top bar's Save and Sign in (public/tenant.js), through its own T()
-for (const m of fs.readFileSync('public/tenant.js', 'utf8').matchAll(/\bT\('((?:[^'\\]|\\.)*)'/g)) keys.set(unq(m[1]), null);
+// the top bar's Save and Sign in (public/js/dashboard/tenant.js), through its own T()
+for (const m of fs.readFileSync('public/js/dashboard/tenant.js', 'utf8').matchAll(/\bT\('((?:[^'\\]|\\.)*)'/g)) keys.set(unq(m[1]), null);
 for (const m of app.matchAll(/\bLn\([^,]+,\s*'((?:[^'\\]|\\.)*)',\s*'((?:[^'\\]|\\.)*)'/g)) keys.set(unq(m[2]), [unq(m[1]), unq(m[2])]);
 // said through L() from data, not literals
 const dyn = [
@@ -64,14 +64,14 @@ for (const file of fs.readdirSync('public/i18n').filter((f) => f.endsWith('.js')
 }
 
 // The landing page (/): the words in public/index.html (all but what's marked data-l10n-skip: the Liveview example,
-// names, addresses) and L() and Ln() in public/home.js. Each language has them in its landing page dictionary
+// names, addresses) and L() and Ln() in public/js/home/home.js. Each language has them in its landing page dictionary
 // (public/i18n/home/<code>.js) or, for the words it shares with the dashboard, in the dashboard's.
-const homeJs = fs.readFileSync('public/home.js', 'utf8');
+const homeJs = fs.readFileSync('public/js/home/home.js', 'utf8');
 const homeKeys = new Map();
 for (const m of homeJs.matchAll(/\bL\('((?:[^'\\]|\\.)*)'/g)) homeKeys.set(unq(m[1]), null);
 for (const m of homeJs.matchAll(/\bLn\([^,]+,\s*'((?:[^'\\]|\\.)*)',\s*'((?:[^'\\]|\\.)*)'/g)) homeKeys.set(unq(m[2]), [unq(m[1]), unq(m[2])]);
-// and the top bar's words public/site.js says through TL (signed in or not), in the landing page's language
-for (const m of fs.readFileSync('public/site.js', 'utf8').matchAll(/\bTL\('((?:[^'\\]|\\.)*)'/g)) homeKeys.set(unq(m[1]), null);
+// and the top bar's words public/js/site/site.js says through TL (signed in or not), in the landing page's language
+for (const m of fs.readFileSync('public/js/site/site.js', 'utf8').matchAll(/\bTL\('((?:[^'\\]|\\.)*)'/g)) homeKeys.set(unq(m[1]), null);
 let page = fs.readFileSync('public/index.html', 'utf8');
 // the language menu lists every language src/pages/lang.js has, each by its own name
 const menu = /<select id="lang-pick"[^>]*>([\s\S]*?)<\/select>/.exec(page)?.[1] ?? '';
@@ -103,7 +103,7 @@ for (const code of Object.keys(LANGS).filter((c) => c !== 'en')) {
   for (const [what, list] of [['missing', missing], ['not used', extra], ['placeholders', wrong]]) if (list.length) { bad++; console.log(`${file} ${what} (${list.length}):`); for (const k of list) console.log(`  ${JSON.stringify(k)}`); }
 }
 
-// The admin pages: LA() and LAn() in public/app.js, the few said through LA() from data (Discord's setups, from
+// The admin pages: LA() and LAn() in public/js/dashboard/app.js, the few said through LA() from data (Discord's setups, from
 // src/discord/store.js), and the admin page's HTML in public/stats.html. Each language has them in its admin
 // dictionary or, for the words it shares with the dashboard, in the dashboard's.
 const adminKeys = new Map();

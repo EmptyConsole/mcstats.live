@@ -14,7 +14,7 @@ const ID_RE = /^[a-z0-9_.:/-]{1,64}$/;
 const PALETTE_RE = /^[a-z0-9_]{1,32}$/;
 const NAME_RE = /^[A-Za-z0-9_.]{1,20}$/;
 const OWNER_RE = /^[A-Za-z0-9_]{1,16}$/; // a Mojang account's name
-// The particles a player may pick in game (/mcstats view → Your Profile, mod 2.2.0); public/app.js draws each.
+// The particles a player may pick in game (/mcstats view → Your Profile, mod 2.2.0); public/js/dashboard/app.js draws each.
 export const PARTICLES = ['flame', 'heart', 'end_rod', 'enchant', 'portal', 'firework', 'happy_villager', 'snowflake',
   'crit', 'electric_spark', 'sculk_soul', 'crimson_spore', 'small_gust', 'nautilus', 'smoke', 'ash', 'composter'];
 

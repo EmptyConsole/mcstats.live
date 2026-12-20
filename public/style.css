@@ -316,7 +316,7 @@ a { color: inherit; }
 .theme-toggle[aria-checked="true"] .icon-moon { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .theme-knob { transition: none; } }
 
-/* the language menu (a server's footer, the landing page's top bar; public/ui.js draws the button): a pixel globe,
+/* the language menu (a server's footer, the landing page's top bar; public/js/shared/ui.js draws the button): a pixel globe,
    then the language picked */
 .mc-select.lang-pick { gap: 6px; }
 .mc-select.lang-pick::before {
@@ -651,7 +651,7 @@ tr.link:hover td { background: var(--hover); }
 .tooltip.tip-item { background: #150a1f; box-shadow: 0 0 0 1px #100010, inset 0 0 0 2px #2f0a6b, 0 6px 20px rgba(0, 0, 0, 0.3); padding: 8px 11px; max-width: 320px; }
 .item-tip { color: #fff; font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; }
 .item-tip .it-name { font-weight: 650; margin-bottom: 2px; }
-/* drawn in the game's font, the picture is the game's own box (public/mcfont.js): the site's frame steps aside */
+/* drawn in the game's font, the picture is the game's own box (public/js/shared/mcfont.js): the site's frame steps aside */
 .tooltip.tip-item:has(.mc-drawn) { background: none; box-shadow: none; padding: 0; max-width: none; }
 .item-tip.mc-drawn img { display: block; max-width: calc(100vw - 16px); height: auto; image-rendering: pixelated; }
 .item-tip.mc-drawn .it-note { margin-top: 2px; padding: 5px 8px; border-top: 0; background: rgb(16 0 16 / 0.94); }
@@ -1355,7 +1355,7 @@ a.msg-name:hover { text-decoration: underline; }
   font-size: 13px;
 }
 .chat-connect[hidden] { display: none; }
-/* signed in, but no player to chat as: how to connect one in game (public/app.js renderHowto) */
+/* signed in, but no player to chat as: how to connect one in game (public/js/dashboard/app.js renderHowto) */
 .chat-howto { flex: none; display: grid; gap: 6px; padding: 10px 12px 10px 14px; border-top: 1px solid var(--edge); background: var(--surface-2); font-size: 13px; color: var(--ink-2); }
 .chat-howto[hidden] { display: none; }
 .chat-howto-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ink); }
@@ -2798,7 +2798,7 @@ input[type="color"]::-webkit-color-swatch, input[type="color"]::-moz-color-swatc
 /* a note under a form or table keeps the same distance from it as the form keeps from what's above */
 .adm-form + .adm-note, .adm-table-wrap + .adm-note { margin-top: 12px; }
 
-/* ---------- signing in on a server's page (public/tenant.js) ---------- */
+/* ---------- signing in on a server's page (public/js/dashboard/tenant.js) ---------- */
 
 /* these set display, which would otherwise beat the hidden attribute */
 .acct-pop [hidden], .site-main [hidden] { display: none !important; }
@@ -2832,7 +2832,7 @@ input[type="color"]::-webkit-color-swatch, input[type="color"]::-moz-color-swatc
   .acct-btn:not(.acct-me) { max-width: 120px; padding: 6px 10px; }
 }
 
-/* "Add to my servers" in a server's top bar (public/tenant.js): a plain button with a pixel bookmark, filled in
+/* "Add to my servers" in a server's top bar (public/js/dashboard/tenant.js): a plain button with a pixel bookmark, filled in
    the accent once the server is on the list. Icon only where the bar is tight. */
 .save-btn, .acct-me {
   --pc: var(--surface-2);
@@ -2871,7 +2871,7 @@ input[type="color"]::-webkit-color-swatch, input[type="color"]::-moz-color-swatc
   .save-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
-/* ---------- the site's own pages: landing, join, create (public/site.js) ---------- */
+/* ---------- the site's own pages: landing, join, create (public/js/site/site.js) ---------- */
 
 .wiz-panel > .site-go, .wiz-panel > .site-row:last-child { margin-top: 18px; }
 .site-title { font: 400 30px/1.1 var(--px-30); letter-spacing: 0.01em; margin: 0 0 6px; }
@@ -2998,7 +2998,7 @@ img.pic-img.mc { width: 40px; height: 40px; image-rendering: pixelated; }
 .acct-way-text { display: grid; gap: 1px; flex: 1; min-width: 0; font-size: 14px; }
 .acct-way-text .site-hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acct-way .g-btn { padding: 6px 12px; font-size: 13px; }
-/* a key in 2px squares (public/site.js KEY_SVG) for the password row */
+/* a key in 2px squares (public/js/site/site.js KEY_SVG) for the password row */
 .acct-way-key { display: inline-flex; flex: none; width: 18px; color: var(--ink-2); }
 .acct-way-key svg { display: block; width: 18px; height: 12px; fill: currentColor; fill-rule: evenodd; }
 .acct-change { margin-top: 4px; }
@@ -3191,13 +3191,13 @@ button.wiz-step-btn:hover { background: var(--surface-2); }
 /* ---------------- the landing page (/) ----------------
    An introduction in the order a visitor needs it: one line and two buttons, the dashboard itself, then a
    section per thing it does, each a short heading, one sentence and a working example built from the
-   dashboard's own parts (public/home.js). Text stays short; the examples do the explaining. */
+   dashboard's own parts (public/js/home/home.js). Text stays short; the examples do the explaining. */
 .home-main { max-width: 1152px; padding-top: 0; padding-bottom: 0; } /* the sky sits against the top bar */
 .home-nav { position: relative; display: flex; gap: 2px; margin-left: 18px; }
 .home .top-right .btn { text-decoration: none; }
 .home .top-left { display: flex; align-items: center; }
 .home .top-right { margin-left: auto; }
-/* --top-h is the top bar's height (public/home.js measures it): what sticks or is scrolled to stops under the bar, not behind it */
+/* --top-h is the top bar's height (public/js/home/home.js measures it): what sticks or is scrolled to stops under the bar, not behind it */
 html:has(body.home) { scroll-behavior: smooth; scroll-padding-top: calc(var(--top-h, 63px) + 20px); }
 /* --gap is the space above each example; a link to one lands with it just under the bar (where its heading sticks). */
 .home-shot, .home-status, .home-feature, .home-more, .home-live { scroll-margin-top: calc(2px - var(--gap)); padding-top: var(--gap); }
@@ -3207,7 +3207,7 @@ html:has(body.home) { scroll-behavior: smooth; scroll-padding-top: calc(var(--to
 html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 
 /* the sky behind the hero: a day and a night gradient, cross-faded when the theme changes, with the
-   clouds, sun, moon, stars and rain on a canvas above (public/homesky.js; /join has the same sky). It runs on under the top of the
+   clouds, sun, moon, stars and rain on a canvas above (public/js/home/homesky.js; /join has the same sky). It runs on under the top of the
    example below and the whole of it (rain included) fades out into the page there, so there's no edge
    where the sky stops. */
 .home-hero { --sky-under: 220px; }
@@ -3305,7 +3305,7 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .home-pass i { width: 1px; height: 16px; margin-left: 2px; background: var(--series-1); }
 .home-join .site-go { text-decoration: none; }
 
-/* ---- Liveview, as an example to fly around (public/homelive.js): the real one's World tab, with its own classes (.lv-…) ---- */
+/* ---- Liveview, as an example to fly around (public/js/home/homelive.js): the real one's World tab, with its own classes (.lv-…) ---- */
 .home-live { --gap: 100px; }
 .home-live-head { max-width: 640px; margin: 0 0 24px; }
 .home-live-head h2 { font: 400 40px/1 var(--px-40); margin: 0 0 10px; text-wrap: balance; text-shadow: 3px 3px 0 var(--title-shadow); }
@@ -3449,7 +3449,7 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 
 /* ---- scrolling ----
    The link for the section in view is marked by a line that slides along the bar to it. And, where motion is
-   welcome (html.home-motion, set by public/home.js), each example comes up to meet the reader as it's scrolled
+   welcome (html.home-motion, set by public/js/home/home.js), each example comes up to meet the reader as it's scrolled
    to (--p runs 0 to 1 over its arrival, kept by home.js) and does something of its own the first time. */
 .home { --spring: cubic-bezier(0.3, 1.45, 0.45, 1); }
 @supports (transition-timing-function: linear(0, 1)) {
@@ -3594,7 +3594,7 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 @media (prefers-reduced-motion: reduce) { .home-partner-go:hover, .home-partner-go:focus-visible { transform: none; } }
 
 .home-end { padding: 104px 0 92px; text-align: center; }
-/* Once the world along the bottom is drawn (public/homefoot.js), the footer comes up under this section: the heading
+/* Once the world along the bottom is drawn (public/js/home/homefoot.js), the footer comes up under this section: the heading
    stands in the scene's sky and the buttons come down in front of the tops of things. Behind the words, a scrim of the
    page's own colour, solid in the middle and fading out at the edges, keeps them as clear as on a plain page; the
    woods and the Nether's roof grow round it, not into it. */
@@ -3681,7 +3681,7 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
 .home .chat-send:disabled { background: var(--surface-2); color: var(--muted); }
 
 .home-foot { position: relative; display: block; padding: 0; border: 0; color: #c8c8c8; }
-/* The world along the bottom (public/homefoot.js): 24 blocks deep at 16 pixels a block, the game's texels scaled up
+/* The world along the bottom (public/js/home/homefoot.js): 24 blocks deep at 16 pixels a block, the game's texels scaled up
    crisply. Until it's drawn (and if the game's textures don't load) it's a strip of grass over dirt instead. */
 .home-foot-world { position: relative; height: 384px; overflow: hidden; }
 .home-foot-world canvas { position: absolute; left: 0; top: 0; display: block; image-rendering: pixelated; opacity: 0; transition: opacity 0.6s ease; }
@@ -3711,8 +3711,8 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
 
 /* ---------------- /join: a server's name, then its password, in the game's sky ----------------
    Search sends a lot of people here first, so it wears the front page's dress: its header (the sections and "Link a
-   new server"), its sky (public/homesky.js) and its footer world (public/homefoot.js). The form is a panel floating
-   in the sky, so it has the floating layer's shadow (frame + lift) rather than a panel's. The two steps (public/site.js)
+   new server"), its sky (public/js/home/homesky.js) and its footer world (public/js/home/homefoot.js). The form is a panel floating
+   in the sky, so it has the floating layer's shadow (frame + lift) rather than a panel's. The two steps (public/js/site/site.js)
    slide in from the side they go to. */
 body.site-scene { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the window */
@@ -3801,7 +3801,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 }
 @keyframes wiz-tick { 0% { transform: scale(0.7); } 100% { transform: scale(1); } }
 
-/* switching themes cross-fades the whole page (public/site.js) */
+/* switching themes cross-fades the whole page (public/js/site/site.js) */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.8s; animation-timing-function: ease-in-out; }
 
 /* ---------- page layouts (Admin → Layout, src/pages/layout.js): sections in a 6-column grid ---------- */
@@ -4149,7 +4149,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 @media (max-width: 800px) { .lay-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lay-plan { padding: 8px; } }
 @media (max-width: 520px) { .lay-block { grid-column: 1 / -1; } }
 
-/* ---------- the site's dropdowns (public/ui.js): a button in place of each <select>, and its list ---------- */
+/* ---------- the site's dropdowns (public/js/shared/ui.js): a button in place of each <select>, and its list ---------- */
 .mc-select-native { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important;
   overflow: hidden !important; clip: rect(0 0 0 0) !important; border: 0 !important; opacity: 0; pointer-events: none; }
 .mc-select { display: inline-flex; align-items: center; max-width: 100%; min-width: 0; text-align: left; white-space: nowrap;
@@ -4177,7 +4177,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .mc-select-search:focus-visible { box-shadow: inset 0 -2px 0 var(--series-1); }
 .mc-select-none { padding: 7px 10px; color: var(--muted); }
 
-/* the mod's download (public/ui.js modDownload), the same on /mod, /new and the admin pages */
+/* the mod's download (public/js/shared/ui.js modDownload), the same on /mod, /new and the admin pages */
 .mod-dl { display: grid; gap: 12px; margin: 4px 0 8px; }
 .mod-dl-picks { display: flex; flex-wrap: wrap; gap: 10px 14px; }
 .mod-dl-field { display: grid; gap: 5px; min-width: 0; }
@@ -4186,7 +4186,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .mod-dl .site-go { text-decoration: none; }
 .mod-dl-old { margin: -4px 0 0; }  /* an older version picked, in red under the button (site pages only) */
 .adm-mod-dl .site-title { font-size: 26px; }
-/* Fabric or Paper (public/ui.js editionChoice): the two-card choice from /new's visibility, asked before the
+/* Fabric or Paper (public/js/shared/ui.js editionChoice): the two-card choice from /new's visibility, asked before the
    install steps on /mod and /new and above the download on Admin; the steps for the picked one go under it */
 .mod-edition-pick { display: grid; gap: 8px; margin: 0 0 16px; }
 /* three editions (Fabric, Paper, Forge) side by side; stacked on a phone by .wiz-vis's own rule */
@@ -4206,7 +4206,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .mod-edition-wait { margin: 0; }
 
 
-/* ---------- Admin → Discord (public/app.js renderDiscordAdmin) ---------- */
+/* ---------- Admin → Discord (public/js/dashboard/app.js renderDiscordAdmin) ---------- */
 .dsc-fields { max-width: 720px; }
 .dsc-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .dsc-check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
@@ -4222,7 +4222,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .dsc-notice { padding: 12px 16px; margin-bottom: 16px; border-left: 4px solid var(--series-1); }
 @media (max-width: 640px) { .dsc-feed { grid-template-columns: 1fr; } .dsc-feed-state { text-align: left; } }
 
-/* ---------- Admin → Network (public/app.js renderNetworkAdmin) and backend tags on a network's pages ---------- */
+/* ---------- Admin → Network (public/js/dashboard/app.js renderNetworkAdmin) and backend tags on a network's pages ---------- */
 .net-fields { max-width: 820px; }
 .net-steps { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; color: var(--ink-2); }
 .net-steps b { color: var(--ink); }
@@ -4282,7 +4282,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .srv-check-off { color: var(--muted); cursor: not-allowed; }
 .srv-check-off input { cursor: not-allowed; }
 
-/* /new's Network step (public/site.js stepNetwork): the question whose big button skips it, then each server of the
+/* /new's Network step (public/js/site/site.js stepNetwork): the question whose big button skips it, then each server of the
    network as a row (its colour, name, whether it's sending, and its file under it while it's shown) */
 .wiz-net-choice .site-row { margin-top: 6px; }
 .wiz-net-choice .site-hint { margin: 12px 0 0; }
@@ -4303,7 +4303,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .wiz-net-file .site-hint { margin: 8px 0 0; }
 .site-inline .site-ok { align-self: center; }
 
-/* ---------- the landing page's server status lookup (public/home.js "server status") ----------
+/* ---------- the landing page's server status lookup (public/js/home/home.js "server status") ----------
    The answer in the dashboard's own parts: the Activity page's header (.about-card, its icon blown up behind it),
    tiles, head chips and cards. Only the message of the day keeps the game's colors, on the header's dark backdrop
    where they read as they do in the game. */
@@ -4517,7 +4517,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .pf-warn .tile-value { color: var(--warning); }
 .an-table .pf-bad { color: var(--critical); font-weight: 650; }
 
-/* ---------- Admin → Import data and Export data (public/admin-data.js) ---------- */
+/* ---------- Admin → Import data and Export data (public/js/dashboard/admin-data.js) ---------- */
 
 .imp-steps { max-width: 78ch; }
 .imp-steps code, .imp-more code, .imp-code { font: 600 0.9em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); padding: 1px 5px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--edge); overflow-wrap: anywhere; }
@@ -4592,7 +4592,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .chat-unrecorded { max-width: 60ch; margin-inline: auto; text-align: center; }
 .dl-time-unknown:hover { color: var(--muted); text-decoration: none; }
 
-/* /new's Import step (public/site.js stepImport): the same importer as Admin → Import data, inside the wizard's panel */
+/* /new's Import step (public/js/site/site.js stepImport): the same importer as Admin → Import data, inside the wizard's panel */
 .wiz-optional { margin: 0 0 14px; padding: 8px 12px; border-left: 4px solid var(--series-1); background: var(--surface-2); font-size: 14px; color: var(--ink-2); }
 .wiz-optional strong { color: var(--ink); }
 .wiz-import { display: grid; gap: 12px; min-width: 0; margin: 4px 0 16px; }

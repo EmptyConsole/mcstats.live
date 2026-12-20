@@ -10,7 +10,7 @@
 // MMOCore's would be. A server running both shows this class, not MMOCore's.
 //
 // Files here:
-//   extension.js     this: registers its hooks with the dashboard (public/app.js, "extensions")
+//   extension.js     this: registers its hooks with the dashboard (public/js/dashboard/app.js, "extensions")
 //   extension.css    its styles
 //   server.js        its part in the Worker: when it switches itself on
 (() => {

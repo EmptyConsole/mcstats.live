@@ -1,4 +1,4 @@
-// Japanese (日本語) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js "language";
+// Japanese (日本語) for a server's pages: what visitors see, keyed by the English it replaces (public/js/dashboard/app.js "language";
 // src/pages/lang.js says when it's used). {name} is filled in; Japanese has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'ja', strings: {
@@ -465,7 +465,7 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "Send (Enter)": "送信 (Enter)",
   "Hide who's online": "オンラインの人を隠す",
   "Show who's online": "オンラインの人を表示",
-  // the top bar (public/tenant.js)
+  // the top bar (public/js/dashboard/tenant.js)
   "Save": "保存",
   "Saved": "保存済み",
   "Sign in": "ログイン",

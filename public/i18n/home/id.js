@@ -1,4 +1,4 @@
-// Indonesian (Bahasa Indonesia) for the landing page (/): its own words, keyed by the English they replace (public/home.js
+// Indonesian (Bahasa Indonesia) for the landing page (/): its own words, keyed by the English they replace (public/js/home/home.js
 // "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/id.js,
 // which is on the page too. The Liveview example stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'id', strings: {
@@ -58,7 +58,7 @@ window.MCS_HOME_I18N = { lang: 'id', strings: {
   "Copy the Eagler address": "Salin alamat Eagler",
   "Copy our Discord username": "Salin nama pengguna Discord kami",
   "Email us (the address is copied too)": "Email kami (alamatnya juga disalin)",
-  // the top bar, signed in (public/site.js)
+  // the top bar, signed in (public/js/site/site.js)
   "Your servers": "Server kamu",
   "Nobody on": "Tidak ada yang online",
   "Paused": "Dijeda",
@@ -68,7 +68,7 @@ window.MCS_HOME_I18N = { lang: 'id', strings: {
   "Servers": "Server",
   "Signed in as {email}": "Masuk sebagai {email}",
   "Account: {email}": "Akun: {email}",
-  // the server status lookup (public/home.js "server status")
+  // the server status lookup (public/js/home/home.js "server status")
   "{name} has a public page on mcstats.": "{name} punya halaman publik di mcstats.",
   "No mcstats page lists this address, but it might be one of these:": "Tidak ada halaman mcstats dengan alamat ini, tapi mungkin salah satu dari ini:",
   "It isn’t on mcstats yet. If it’s your server, link it to keep track of its players, chat and fights.": "Belum ada di mcstats. Kalau ini servermu, hubungkan untuk memantau pemain, chat, dan pertarungannya.",

@@ -9,7 +9,7 @@
 // (they stop working, and leave tab completion, /mcstats help and the menus). That needs mod 2.4.0; an older
 // mod ignores the list and keeps every command.
 //
-// The ids are the mod's (McstatsCommands.java) and the page's (public/app.js MC_COMMANDS); keep the three in step.
+// The ids are the mod's (McstatsCommands.java) and the page's (public/js/dashboard/app.js MC_COMMANDS); keep the three in step.
 // /mcstats help isn't here: it can't be switched off.
 import { compareVersions } from './modupdate.js';
 

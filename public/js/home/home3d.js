@@ -1,9 +1,9 @@
 // The landing page's 3D: a player with armor and held items (the profile example).
 //
-// The players are the dashboard's own model (public/player3d.js) in the game's real textures: default
+// The players are the dashboard's own model (public/js/shared/player3d.js) in the game's real textures: default
 // skins, armor, trims and items, served at /api/mc/ even outside a server (src/pages/mcassets.js, serveHomeAsset).
-// What each one wears and carries is written out in public/home.js. Loaded on demand by it.
-import { buildModel, mountPlayer as mountModel } from '/player3d.js';
+// What each one wears and carries is written out in public/js/home/home.js. Loaded on demand by it.
+import { buildModel, mountPlayer as mountModel } from '/js/shared/player3d.js';
 
 // Builds a model and throws it away: its skin and textures are then in player3d.js's image cache, so the
 // real one is built without waiting on the network. spec is player3d's: { name, skin, armor, mainhand, offhand }.

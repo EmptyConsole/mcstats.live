@@ -1,17 +1,17 @@
 // Extensions: features only some servers have, kept apart from the dashboard every server gets (Admin → Extensions,
 // #/admin/extensions). They used to be called add-ons; what was stored or linked under that name still works (the
 // Tenant's schema v11 renames the ADDONS, ADDON_OPTS and ADDONS_AUTO settings, src/pages/layout.js reads the old section
-// ids, src/index.js redirects /addons/, src/admin/serveradmin.js takes the old field names, public/app.js reads
+// ids, src/index.js redirects /addons/, src/admin/serveradmin.js takes the old field names, public/js/dashboard/app.js reads
 // window.MCS_ADDONS).
 //
 // An extension is a folder, public/extensions/<id>/, with a script that registers itself with the dashboard
-// (window.MCS_EXTENSIONS, read by public/app.js: see "extensions" there for the hooks) and usually a stylesheet.
+// (window.MCS_EXTENSIONS, read by public/js/dashboard/app.js: see "extensions" there for the hooks) and usually a stylesheet.
 // A server has the extensions named in its EXTENSIONS setting (comma separated); the Worker puts only those on
 // its page (src/index.js), so no other server loads or shows any of it. A server's owners and admins switch
 // them on and off on Admin → Server, except an extension marked `superOnly`, which only the site's operators
 // (SUPER_ADMIN_EMAIL) can switch, and which its owners and admins see only while it's on.
 //
-// An extension can have a page of its own, with a tab in the top bar (the `page` hook in public/app.js), and
+// An extension can have a page of its own, with a tab in the top bar (the `page` hook in public/js/dashboard/app.js), and
 // routes of its own in the Worker, which answer only where it's switched on (hasExtension, below).
 //
 // An extension can also have settings, which a server's admins set on Admin → Extensions once it has the extension, kept in

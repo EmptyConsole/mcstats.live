@@ -72,7 +72,7 @@ server's software is picked: download it, put it in the folder and restart; /mod
 the mod's file the next step shows, key and all (a server that has never had a key gets one as that step opens); the
 same step turns green when the mod's first upload arrives (it uploads within about 20 seconds of reading the key, with
 nobody on the server). Then **Import**, optional and skipped with its big button: for an owner who ran Plan (Player
-Analytics) before, it shows the same importer as Admin → Import data (`public/admin-data.js`, loaded only then, talking
+Analytics) before, it shows the same importer as Admin → Import data (`public/js/dashboard/admin-data.js`, loaded only then, talking
 to `/<slug>/api/admin/import` as the signed-in owner), so the server's history can come with it; a network is better
 imported after its servers are set up, and the step says so. Then **Network**, which most owners skip with its big button: for several Minecraft servers
 that players move between, it explains networks in three lines, names the server just connected (the unnamed backend)
@@ -131,6 +131,12 @@ into the first server (`LEGACY_SLUG`, `eggsmp`) without stopping the mod:
   old address is moved to the new one on the way. The site's old `mcstats.<account>.workers.dev` address redirects to
   `SITE_ORIGIN` the same way, except `/api/ingest/*` and `/downloads/*`: mods set up before the domain still upload
   there, and the mod doesn't follow redirects.
+- **The site's own files**: pages are at the top (`/join` is `public/join.html`), with `style.css`, `favicon.ico`,
+  `robots.txt` and `og.png`; scripts are under `/js/` by the part of the site they're for (`public/js/dashboard/`,
+  `home/`, `site/`, `shared/`, `analytics/`) and the other icons under `/icons/`. Until 2026-12-20 the scripts and icons
+  sat at the top too (`/app.js`, `/favicon.svg`): those addresses redirect for good (`OLD_FILES` in `src/index.js`),
+  so a page left open or cached from before still finds them. `/downloads/*` never moved: the mod fetches its updates
+  there and doesn't follow redirects.
 - **The viewer cookie** (from joining with a server's password) is signed with a key derived from `SESSION_SECRET` and
   the server's id, and sent only to that server's pages (`Path=/<server>`, HttpOnly, Secure, SameSite=Lax). Joining A
   gives nothing on B. An mcstats **account** is signed in site-wide, but it's nobody on a server until it's a member
@@ -196,7 +202,7 @@ Admin → Roles, under **Chats as**. `"admins": ["someone@example.org"]` beside 
 the same thing.
 
 **Sample data**: `/?dummydata` fills the main page with made-up activity for the season's real players (from the roster), to
-see the page full before there's real data. It's generated in the browser (`public/dummy.js`) and never stored; the chat
+see the page full before there's real data. It's generated in the browser (`public/js/dashboard/dummy.js`) and never stored; the chat
 log is left empty.
 
 ## Admin page
@@ -235,7 +241,7 @@ Admin it is a draft on the Save bar; nothing changes until Save.
 
 Every visitor can pick their own language with the language menu: at the bottom of a server's pages, beside the time
 zone menu, and at the right of the landing page's top bar. The pick is kept in the site-wide cookie `mcs-lang` (one of
-the codes in `LANGS`, `en` included; `mcstatsUI.setLang` in `public/ui.js` writes it) and wins everywhere: over a
+the codes in `LANGS`, `en` included; `mcstatsUI.setLang` in `public/js/shared/ui.js` writes it) and wins everywhere: over a
 server's own setting on its pages, and over English on the landing page. Picking the server's default in a footer (or
 English on the landing page) forgets it. The footer's menu is told what was picked and what the server would show
 instead (`MCS.lang_menu`).
@@ -264,10 +270,10 @@ use (Save, Cancel, Off…) is translated once. Admin search finds settings by th
 
 The landing page (`/`) is served by the Worker (`homePage` in `src/index.js`) so it can be in the visitor's language:
 for one other than English it gets that language's dashboard dictionary (the example dashboard says the same words as
-the real one) and its own, `public/i18n/home/<code>.js` (`window.MCS_HOME_I18N`), ahead of its scripts. `public/home.js`
+the real one) and its own, `public/i18n/home/<code>.js` (`window.MCS_HOME_I18N`), ahead of its scripts. `public/js/home/home.js`
 puts index.html's words in place at the start (all but what's marked `data-l10n-skip`: the Liveview example, names,
 addresses) and says the rest through its own `L()` and `Ln()`; the top bar's account words come through `TL()` in
-`public/site.js`. Because the same address is in every language, it's sent with no ETag, `Cache-Control: private,
+`public/js/site/site.js`. Because the same address is in every language, it's sent with no ETag, `Cache-Control: private,
 no-cache` and `Vary: Cookie`. `scripts/i18n-check.mjs` checks the landing page's words too, and that the menu in
 index.html lists `LANGS`.
 
@@ -442,9 +448,9 @@ and any placeholders of the server owner's own (`plugins/mcstats/mcstats-rpg.pro
   hand, whatever item it's made from (sticks, hoes, bows), so a mage holds their staff (the extension's `weaponRank` hook).
 - **Where it is**: all of it is in `public/extensions/mmocore/`: `extension.js` and `extension.css` for the page, `server.js`
   for the Worker (bundled in through `src/pages/extensions.js`, never served: `public/.assetsignore`). What's outside is what
-  any extension or server can use: the page's hooks (`public/app.js`), extensions' routes and gear hook (`src/core/api.js`,
+  any extension or server can use: the page's hooks (`public/js/dashboard/app.js`), extensions' routes and gear hook (`src/core/api.js`,
   `src/stats/gear.js`), the tables (`src/core/schema.js` v8, v9), extensions' places in the layout (`src/pages/layout.js`,
-  `LAYOUT_PAGES` in `public/app.js`), and custom items (`src/stats/pack.js`, `public/player3d.js`).
+  `LAYOUT_PAGES` in `public/js/dashboard/app.js`), and custom items (`src/stats/pack.js`, `public/js/shared/player3d.js`).
 
 ### Players
 
@@ -592,7 +598,7 @@ time and when they were last on. **Leave out admins** (on by default) hides this
 ### Import data
 
 `#/admin/import` (**Import data**, this server's owners and admins only; `src/admin/imports/plan.js`, the page in
-`public/admin-data.js`, which is loaded only when an admin opens it) brings in history another plugin recorded before
+`public/js/dashboard/admin-data.js`, which is loaded only when an admin opens it) brings in history another plugin recorded before
 mcstats came. Each source is a card; Plan (Player Analytics) is the first.
 
 - **The file.** The owner makes a copy with Plan's `plan db backup` (`planproxy db backup` on a proxy since Plan 5.1;
@@ -862,7 +868,7 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
 The front page has a lookup anyone can use, like mcstatus.io's: type a Java or Bedrock server's address and see whether
 it's up, its message of the day, players, version, software, mods and plugins. `GET /api/site/status?address=…&edition=java|bedrock`
 (`src/site/status.js`) asks api.mcstatus.io, as each server's minute check does (`src/stats/poll.js`), keeps only what the page shows,
-caches it a minute per address and allows 30 lookups a minute per visitor. The page (`public/home.js` "server status")
+caches it a minute per address and allows 30 lookups a minute per visitor. The page (`public/js/home/home.js` "server status")
 shows it in the dashboard's own parts: the Activity page's header (`.about-card` with the server's icon blown up behind it,
 the message of the day in the game's § colors), tiles, who's on as head chips (faces cut from `GET /api/site/skin/<name>`,
 the same as a server's own `/api/skin`, 240 a minute per visitor; lines of text a server puts in its player list are left
@@ -1098,7 +1104,7 @@ OpenID Connect's authorization code flow, done by the Worker: no Google script i
 - Afterwards the browser goes on to `next` (only ever a page of this site), or back to `/account?google=<what>` when
   something went wrong (cancelled, expired, unverified, taken…), which says it in words.
 - GA4 gets a `login` or `sign_up` event with `method: google`: the Worker leaves a cookie for one page
-  (`mcs_signed`, read and cleared by `public/track.js`), since it can't send the event itself.
+  (`mcs_signed`, read and cleared by `public/js/analytics/track.js`), since it can't send the event itself.
 
 **Setting it up** (once per site), in [Google Cloud Console](https://console.cloud.google.com). The name people see
 on Google's screen is **mcstats.live** ("Sign in to continue to mcstats.live"):
@@ -1156,7 +1162,7 @@ signed in, as everywhere else.
 | Section | What | Where it comes from |
 | --- | --- | --- |
 | Growth | Accounts and servers, total and above your baseline, as charts with the baseline as a dashed line | `accounts.created_at`, `servers.created_at` (whole history); baselines in `site_baselines` |
-| People | Devices by day, week and month (signed in, never signed in, opened a dashboard, new), an estimate of people, and devices on light vs dark (the site's theme and the system setting) | `site_counts` from `public/visit.js`; active accounts from `accounts.seen_day` |
+| People | Devices by day, week and month (signed in, never signed in, opened a dashboard, new), an estimate of people, and devices on light vs dark (the site's theme and the system setting) | `site_counts` from `public/js/analytics/visit.js`; active accounts from `accounts.seen_day` |
 | Accounts | Active today, this week, this month; what accounts are across servers (player only, admin only, owner only, mixed, in no server); servers per account; members invited by email with no account yet | the census, matched against `accounts` |
 | Servers | From created to active (finished setup, mod connected, active in 30 days, 7 days, 24 hours, players on now); public or private, address set, Discord linked; members and Minecraft players per server; players and chat lines across the site | the census and the directory |
 | Mod | Servers with the mod connected now and this week; versions in use (and how many are on the latest); Minecraft versions; downloads by day and by jar | the census (each server's mod connection), `site_counts` |
@@ -1223,7 +1229,7 @@ fills in from then on.
 Every page loads the Google tag (`GTM-P48FXVKN`, first thing in `<head>`; `src/pages/gtag.js` for the pages the Worker
 writes), except on a developer's machine: localhost, `.localhost`/`.test`/`.local` names and private LAN addresses
 set `window.mcsDev`, which keeps the tag, `track.js` and `visit.js` quiet there (AGENTS.md). It's the tag Google Analytics made for the GA4 property `G-1J0SWWSYH3`, not a Tag Manager workspace, so
-there's no Tag Manager account to set up: it sends page views, scrolls and outbound clicks by itself. `public/track.js`
+there's no Tag Manager account to set up: it sends page views, scrolls and outbound clicks by itself. `public/js/analytics/track.js`
 sends the events below with `gtag('event', …)`, which the tag passes to GA4. The events say what kind of thing happened and where it
 started, never who: no email, server name, server address, key or file name goes to Google.
 
@@ -1381,7 +1387,7 @@ connections; the page reconnects by itself.
   description, and when it was earned or how far along it is; drag or scroll to move around. Every advancement shows,
   earned or not, except hidden ones, which appear once earned as in the game. The tree and progress come from the server
   mod (1.6.0 or newer; the card stays hidden until the mod has sent the tree). Icons are drawn in the browser from the
-  game's own item models and textures (`public/mcicons.js`, through `/api/mc/item/<id>.json` and `/api/mc/textures/…`),
+  game's own item models and textures (`public/js/shared/mcicons.js`, through `/api/mc/item/<id>.json` and `/api/mc/textures/…`),
   so blocks, chests, skulls and beds look as they do in an inventory. Trimmed armor shows its trim in its material's
   colors and in its own pattern's shape (the game draws every pattern alike in a slot): the shapes come from the
   Visual: Armor Trims resource pack by Thanos, CC BY-SA 4.0, served from `public/trims/` (credits in

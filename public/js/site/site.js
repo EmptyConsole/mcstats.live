@@ -32,7 +32,7 @@
       err.field = out.field;
       throw err;
     }
-    // just signed in: the site analytics counts this browser as signed in today (public/visit.js)
+    // just signed in: the site analytics counts this browser as signed in today (public/js/analytics/visit.js)
     if (path === '/api/account/login' || path === '/api/account/password') window.mcstatsVisit?.signedIn();
     return out;
   }
@@ -1015,7 +1015,7 @@
     frame('Name the server', 'Pick its address and who can see it. You can change who can see it later.', form);
   }
 
-  // The mod's download: pick the Minecraft version the server runs, then the mod version (public/ui.js), of the
+  // The mod's download: pick the Minecraft version the server runs, then the mod version (public/js/shared/ui.js), of the
   // edition the server needs (the Fabric mod, the Paper plugin or the Forge mod).
   function modPicker(m, edition) {
     const own = edition !== 'fabric' ? m[edition] : null;
@@ -1272,13 +1272,13 @@
   }
 
   // Import: optional, for an owner who ran Plan (Player Analytics) before mcstats. It opens on a plain question whose
-  // biggest button skips it; saying yes shows the same importer as Admin → Import data (public/admin-data.js,
+  // biggest button skips it; saying yes shows the same importer as Admin → Import data (public/js/dashboard/admin-data.js,
   // src/admin/imports/plan.js), loaded only then, talking to this server's API (/<server>/api/admin/import) as the owner
   // signed in here. The file is read in the browser and nothing is added until the owner presses Import after the
   // preview. It can be done (or undone) later on the Admin page.
   let importer = null;
   function importerHelpers() {
-    // admin-data.js is written for the dashboard and uses its helpers (public/app.js); these pages are in English,
+    // admin-data.js is written for the dashboard and uses its helpers (public/js/dashboard/app.js); these pages are in English,
     // so plain versions do: the same element maker as here, words with their {placeholders} filled in, the browser's
     // own number and date formats, and a status line in place of the dashboard's toasts.
     const fill = (t, vars) => (vars ? t.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : t);
@@ -1319,7 +1319,7 @@
       h('p', { class: 'site-hint', text: later }));
     try {
       importerHelpers();
-      importer ??= import('/admin-data.js');
+      importer ??= import('/js/dashboard/admin-data.js');
       const mod = await importer;
       if (W.view !== 5) return; // they moved on while it loaded
       await mod.showImport(panel, { base: `/${encodeURIComponent(s.slug)}`, embedded: true });
@@ -1501,7 +1501,7 @@
 
   // The last step: the server is set up. It says how players get in (the address, or a join link for a private
   // server) with the button to open it, then the settings that can wait (also changeable later, from “Your servers”).
-  // The time zone, as a dropdown with a search box (public/ui.js, data-search): every zone the browser knows, under
+  // The time zone, as a dropdown with a search box (public/js/shared/ui.js, data-search): every zone the browser knows, under
   // its region, each with how far it is from UTC now. The button shows the whole name ("Europe / London").
   const browserZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } };
   function zoneSelect(value) {
@@ -1696,7 +1696,7 @@
   // their Google picture, one they uploaded, or the first letter of their email) in a square (the whole address is
   // its tooltip), a link to /account. Beside it, "Your servers": a link to /servers that
   // opens a list of them when pointed at or focused, each one a link straight to that server.
-  // Its words are in the landing page's language when it's in one (src/pages/lang.js; public/home.js puts the rest of the page
+  // Its words are in the landing page's language when it's in one (src/pages/lang.js; public/js/home/home.js puts the rest of the page
   // in place); the site's other pages are in English. scripts/i18n-check.mjs checks what TL says.
   const TL = (s, vars) => {
     const to = window.MCS_HOME_I18N?.strings[s] ?? window.MCS_I18N?.strings[s];
@@ -1715,7 +1715,7 @@
   const mineLabel = h('span');
   const mineLink = h('a', { class: 'top-link top-mine', href: '/servers', 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-current': page === 'servers' ? 'page' : null }, mineLabel, chevron());
   const mineList = h('div', { class: 'top-drop', role: 'menu', 'aria-label': TL('Your servers') });
-  window.mcstatsUI?.holdScroll(mineList); // a long list scrolled to its end doesn't scroll the page on (public/ui.js)
+  window.mcstatsUI?.holdScroll(mineList); // a long list scrolled to its end doesn't scroll the page on (public/js/shared/ui.js)
   const mine = h('div', { class: 'top-menu top-acct', hidden: true }, mineLink, mineList);
   // (ahead of the light/dark switch, or of the group it's in with the language menu, on the landing page)
   (toggle?.closest('.top-prefs') ?? toggle)?.before(mine, acct);

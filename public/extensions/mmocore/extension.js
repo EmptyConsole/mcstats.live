@@ -16,7 +16,7 @@
 // server.js here): GET /api/rpg/player and /api/rpg/summary.
 //
 // Files here:
-//   extension.js     this: registers the hooks with the dashboard (public/app.js, "extensions")
+//   extension.js     this: registers the hooks with the dashboard (public/js/dashboard/app.js, "extensions")
 //   extension.css    its styles
 //   server.js    its part in the Worker: keeps the profiles the mod sends, and answers its routes (src/pages/extensions.js)
 //

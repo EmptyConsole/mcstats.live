@@ -1,4 +1,4 @@
-// The world of the landing page's Liveview example (public/homelive.js): its blocks, the three places it's made
+// The world of the landing page's Liveview example (public/js/home/homelive.js): its blocks, the three places it's made
 // of (the overworld round Birchwood's spawn, a stretch of the Nether, the End's main island), their light, and the
 // meshes that draw them. Nothing here is a real server's: every block is placed by the code below, the same way
 // each time.
@@ -1065,7 +1065,7 @@ void main() {
   vDepth = length(mv.xyz);
   gl_Position = projectionMatrix * mv;
 }`;
-// Liveview's lightmap (public/liveview.js): sky and block light each run through the game's curve, block
+// Liveview's lightmap (public/js/dashboard/liveview.js): sky and block light each run through the game's curve, block
 // light is warm, sky light goes blue at night, then the brightness lift. Without it, dark textures
 // (obsidian, the portal) crush to black and a flower's few colours flatten into one. Fog is by distance,
 // round the camera, as the game's is.

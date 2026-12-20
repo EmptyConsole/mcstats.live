@@ -1,5 +1,5 @@
 // The landing page's server status lookup: anyone types a Minecraft server's address and sees whether it's up, its
-// message of the day, version, players and so on, and whether it has a public page on mcstats (public/home.js
+// message of the day, version, players and so on, and whether it has a public page on mcstats (public/js/home/home.js
 // "server status"). The ping itself is api.mcstatus.io's, as for every server's once-a-minute check (src/stats/poll.js);
 // this only asks it, keeps what the page shows, and looks the address up in the directory.
 //
@@ -9,7 +9,7 @@
 //     maybe: when there's none, public servers whose name or page address has the address's own name in it
 //     ("wysterncraft" for play.wysterncraft.xyz), since a server's page may not have its address set.
 //   GET /api/site/skin/<name>?uuid=…
-//     a player's skin, for the heads of who's on (public/home.js crops the face out): the same as a server's own
+//     a player's skin, for the heads of who's on (public/js/home/home.js crops the face out): the same as a server's own
 //     /api/skin (src/pages/mcassets.js serveSkin, cached an hour), here for any server's players. Counted per visitor.
 //
 // Private servers and closed ones are never named: that an address belongs to a private mcstats server is theirs to

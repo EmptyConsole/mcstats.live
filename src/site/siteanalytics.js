@@ -1,7 +1,7 @@
 // Site analytics: numbers about mcstats itself (accounts, servers, devices, the mod, the Discord bot), for the
 // site's operators. Nothing on the site links to it, and anyone else is told they aren't allowed to see it.
 //
-//   GET  /site-analytics                 the page (public/site-analytics.html + .js), for viewers only
+//   GET  /site-analytics                 the page (public/site-analytics.html, public/js/site/site-analytics.js), for viewers only
 //   GET  /api/site-analytics/data        everything the page draws
 //   POST /api/site-analytics/census      { since, discord? }  asks the next batch of servers whose census is
 //                                        older than `since` (unix seconds): { asked, failed, left }
@@ -15,7 +15,7 @@
 //
 // Counted from the rest of the site, without naming anyone:
 //   POST /api/site/visit  { a, s, b, n, t, o }   a browser's first visit of the day, week or month, and its
-//                                        theme (t) and system setting (o), light or dark (public/visit.js)
+//                                        theme (t) and system setting (o), light or dark (public/js/analytics/visit.js)
 //   GET  /downloads/*.jar                  mod downloads, one per address and file a day
 // and accounts.seen_day (src/accounts/account.js) for active accounts. See docs/HOW-IT-WORKS.md, "Site analytics".
 import { accountOf } from '../accounts/account.js';
@@ -31,7 +31,7 @@ import { MOD } from '../mod/modinfo.gen.js';
 import { editionOf } from '../mod/modupdate.js';
 
 export const PAGE = '/site-analytics';
-const SCRIPT = '/site-analytics.js';
+const SCRIPT = '/js/site/site-analytics.js';
 const METRICS = ['accounts', 'servers'];
 const MAX_VIEWERS = 50;
 const MAX_BASELINES = 200;
@@ -244,7 +244,7 @@ export async function handleSiteAnalytics(request, env, url) {
 
 // ---------- counting devices, without telling them apart ----------
 //
-// A browser remembers (in its own localStorage, public/visit.js) which day, week and month it was last counted
+// A browser remembers (in its own localStorage, public/js/analytics/visit.js) which day, week and month it was last counted
 // in, separately for any visit (a), a visit while signed in (s) and a visit to a server's dashboard (b). It sends
 // those back once a day, and whichever is older than the current period adds 1 to that period's counter; the
 // answer says which periods to remember now. The periods are the Worker's (in the site analytics' time zone), so a browser with its clock

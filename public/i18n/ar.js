@@ -1,4 +1,4 @@
-// Arabic (العربية) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js
+// Arabic (العربية) for a server's pages: what visitors see, keyed by the English it replaces (public/js/dashboard/app.js
 // "language"; src/pages/lang.js says when it's used, and puts dir="rtl" on the page). {name} is filled in; a count's
 // entry has its forms by the language's plural rules (zero, one, two, few: 3–10, many: 11–99, other: 100…).
 // Numbers keep the digits 0–9 (locale): the number tiles roll them. node scripts/i18n-check.mjs says what's missing.
@@ -466,7 +466,7 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   "Send (Enter)": "إرسال (Enter)",
   "Hide who's online": "إخفاء المتصلين",
   "Show who's online": "عرض المتصلين",
-  // the top bar (public/tenant.js)
+  // the top bar (public/js/dashboard/tenant.js)
   "Save": "حفظ",
   "Saved": "محفوظ",
   "Sign in": "تسجيل الدخول",

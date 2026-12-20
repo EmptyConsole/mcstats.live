@@ -11,7 +11,7 @@
 (() => {
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // the same name always rolls the same numbers (as in public/home.js)
+  // the same name always rolls the same numbers (as in public/js/home/home.js)
   function rng(seed) {
     let s = 0;
     for (const c of seed) s = (s * 31 + c.charCodeAt(0)) >>> 0;

@@ -25,7 +25,7 @@ CREATE INDEX site_baselines_metric ON site_baselines (metric, from_day);
 
 -- Counters by UTC day. A counter over a week or a month is kept on that period's first day (a Monday, the 1st):
 --   dev:<a|s|b>:<d|w|m>  devices seen that day/week/month (a: any page, s: signed in, b: a server's dashboard),
---                        each counted once per period by the browser itself (public/visit.js)
+--                        each counted once per period by the browser itself (public/js/analytics/visit.js)
 --   dev:new              browsers seen for the first time
 --   acct:<d|w|m>         accounts active that day/week/month (accounts.seen_day, src/accounts/account.js)
 --   dl:<web|cli>:<file>  mod jar downloads from /downloads/ (one per address and file a day)

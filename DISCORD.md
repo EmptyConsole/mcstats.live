@@ -666,7 +666,7 @@ one player per server, and one player can have more than one Discord user (alts)
 
 ## Admin → Discord
 
-A new section on the admin page (`#/admin/discord`, `renderDiscordAdmin` in `public/app.js`). Unlike the rest of
+A new section on the admin page (`#/admin/discord`, `renderDiscordAdmin` in `public/js/dashboard/app.js`). Unlike the rest of
 Admin, each change saves at once, because linking happens partly on Discord's side and every change shows in
 Discord straight away.
 

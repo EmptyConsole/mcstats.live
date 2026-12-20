@@ -74,7 +74,7 @@
   if (signed) {
     document.cookie = 'mcs_signed=; Path=/; Max-Age=0; Secure; SameSite=Lax';
     w.mcsTrack(signed === 'google-new' ? 'sign_up' : 'login', { method: 'google' });
-    // and the site's own count of signed-in visits (public/visit.js), once it has loaded
+    // and the site's own count of signed-in visits (public/js/analytics/visit.js), once it has loaded
     addEventListener('load', () => w.mcstatsVisit?.signedIn());
   }
 })();

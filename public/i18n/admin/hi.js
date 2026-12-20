@@ -1,4 +1,4 @@
-// Hindi (हिन्दी) for the admin pages: their own words, keyed by the English they replace (public/app.js LA() and
+// Hindi (हिन्दी) for the admin pages: their own words, keyed by the English they replace (public/js/dashboard/app.js LA() and
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/hi.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'hi', strings: {
@@ -1032,7 +1032,7 @@ window.MCS_ADMIN_I18N = { lang: 'hi', strings: {
   "Slowest tick": "सबसे धीमा टिक",
   "{n} ms": "{n} ms",
   "None in this range: it kept up the whole time.": "इस अवधि में कोई नहीं: पूरे समय ठीक चला।",
-  // Admin → Import data and Export data (public/admin-data.js)
+  // Admin → Import data and Export data (public/js/dashboard/admin-data.js)
   "Import data": "डेटा आयात करें",
   "Export data": "डेटा निर्यात करें",
   "The sample data can’t be imported into or exported.": "नमूना डेटा न आयात किया जा सकता है, न निर्यात।",

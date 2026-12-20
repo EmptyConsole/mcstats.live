@@ -22,8 +22,8 @@ import com.google.gson.JsonParser;
 // where <item> is the item as GearReporter reports one (id, name, glint, …), saved when it was picked,
 // so it stays shown even after it leaves their inventory. Read and written on the server thread.
 final class ProfileStore {
-	// The particles a player may pick. The dashboard draws each (public/player3d.js, ACCENT) in the colors
-	// public/app.js gives it (PARTICLE_AURAS); anything else is ignored there.
+	// The particles a player may pick. The dashboard draws each (public/js/shared/player3d.js, ACCENT) in the colors
+	// public/js/dashboard/app.js gives it (PARTICLE_AURAS); anything else is ignored there.
 	static final String[] PARTICLES = {
 			"flame", "heart", "end_rod", "enchant", "portal", "firework", "happy_villager", "snowflake",
 			"crit", "electric_spark", "sculk_soul", "crimson_spore", "small_gust", "nautilus", "smoke", "ash", "composter",

@@ -139,7 +139,7 @@ const SEASON = Number(location.pathname.slice(BASE.length).match(/^\/s(\d+)\/?$/
 const SITE = SEASON < CURRENT_SEASON ? `${L('Season {n}', { n: SEASON })} · ${MCS.name || 'mcstats.live'}` : (MCS.name || 'mcstats.live');
 // A season's page: BASE for the current one, BASE/sN for an earlier one.
 const seasonHref = (n) => (n === CURRENT_SEASON ? BASE : `${BASE}/s${n}`);
-// ?dummydata on the main page fills it with made-up activity (public/dummy.js). The chat log stays empty.
+// ?dummydata on the main page fills it with made-up activity (public/js/dashboard/dummy.js). The chat log stays empty.
 const DUMMY = SEASON === CURRENT_SEASON && new URLSearchParams(location.search).has('dummydata');
 let clockStop = Infinity; // the last moment of a finished season (unix seconds)
 const archived = () => clockStop !== Infinity;
@@ -360,7 +360,7 @@ async function api(path) {
 let dummy = null;
 function dummyApi() {
   dummy ??= new Promise((resolve, reject) => {
-    const script = el('script', { src: '/dummy.js' });
+    const script = el('script', { src: '/js/dashboard/dummy.js' });
     script.onload = () => rosterLoad.then((players) => resolve(window.createDummyApi({ roster: players, tz: TZ, ...Object.assign({}, ...extensions('sampleData')) })));
     script.onerror = () => reject(new Error('couldn’t load the sample data'));
     document.head.append(script);
@@ -606,7 +606,7 @@ $('#name-toggle').addEventListener('click', (e) => {
 //                             the game's own run from 0 up); null leaves it to the page
 //   rosterColumn()         -> { key, title, plural, none, options: [[value, label]], label(value) }
 //                             a column on Admin → Teams' roster and in Players, kept in the roster row's `key`
-//   sampleData()           -> options for the sample data's generator (public/dummy.js)
+//   sampleData()           -> options for the sample data's generator (public/js/dashboard/dummy.js)
 //   page()                 -> { id, title, show(root, { refresh }), names?(root) }  a page of its own, at
 //                             #/<id>, with a tab after Chat log. show draws it into root (a promise; called
 //                             again with refresh: true each minute while it's open), names redraws it when
@@ -2852,7 +2852,7 @@ function tzPicker() {
 
 // The footer's language menu, for every visitor: the server's own language for them (its admins' setting, Admin →
 // Server), or one they pick. The pick is theirs for every page of the site, kept in a cookie the Worker reads when it
-// serves a page (src/pages/lang.js; mcstatsUI.setLang in public/ui.js), so the page loads again in it. Each language is
+// serves a page (src/pages/lang.js; mcstatsUI.setLang in public/js/shared/ui.js), so the page loads again in it. Each language is
 // named in its own words, so it can be found whatever the page is in now; its button shows a globe and the name.
 function langPicker() {
   const menu = MCS.lang_menu;
@@ -4553,7 +4553,7 @@ const advTexture = (path) => `${BASE}/api/mc/textures/${path}.png`;
 let mcIcons = null;
 // icon: { id, model?, dye?, trim?: { pattern, palette }, skull?, skullName? }; resolves once the picture is in (true) or it couldn't be drawn and is gone (false).
 function setItemIcon(img, icon) {
-  mcIcons ??= import('/mcicons.js');
+  mcIcons ??= import('/js/shared/mcicons.js');
   // a player head's skin: its own, or (a head that only names its player) that player's, as the game looks it up
   const skin = icon.skull ? `${BASE}/api/skull/${icon.skull}` : icon.skullName ? `${BASE}/api/skin/${icon.skullName}` : undefined;
   const opts = { dye: icon.dye, trim: icon.trim, skin };
@@ -4569,7 +4569,7 @@ function setItemIcon(img, icon) {
 // Liveview example draw theirs the same way.
 let glintPic = null;
 function glintPicture() {
-  glintPic ??= (mcIcons ??= import('/mcicons.js')).then((m) => m.itemGlint()).then((url) => (url ? `url("${url}")` : null)).catch(() => null);
+  glintPic ??= (mcIcons ??= import('/js/shared/mcicons.js')).then((m) => m.itemGlint()).then((url) => (url ? `url("${url}")` : null)).catch(() => null);
   return glintPic;
 }
 function itemGlint(img) {
@@ -4770,7 +4770,7 @@ function renderPlayerExtensions(name, gear) {
   }
 }
 
-// The player in 3D, wearing their armor, with their best weapon (public/player3d.js). An extension may put
+// The player in 3D, wearing their armor, with their best weapon (public/js/shared/player3d.js). An extension may put
 // something in the off hand, with particles around them.
 let playerModel = null; // { key, abort, handle }
 function clearPlayerModel() {
@@ -4790,7 +4790,7 @@ function modelWeapon(name, gear) {
 }
 
 // The particle effects a player can pick in game (src/stats/gear.js PARTICLES), as the model's aura
-// (public/player3d.js): [r, g, b] for the dust around them, [r2, g2, b2] for the ring's other half, and
+// (public/js/shared/player3d.js): [r, g, b] for the dust around them, [r2, g2, b2] for the ring's other half, and
 // the particle that bursts out of it.
 const PARTICLE_AURAS = {
   flame: [1, 0.55, 0.1, 1, 0.85, 0.3, 'flame'],
@@ -4842,7 +4842,7 @@ function renderPlayerModel(name, gear) {
   playerModel = mine;
   const box = $('#p-model');
   box.classList.add('loading');
-  import('/player3d.js')
+  import('/js/shared/player3d.js')
     .then((m) => m.mountPlayer(box, { ...spec, mainhand, signal: abort.signal }))
     .then((handle) => {
       if (playerModel !== mine) return handle.dispose();
@@ -4892,7 +4892,7 @@ function renderModelNote(name, gear, mainhand) {
 // puts it in the model's hand.
 const gearMenu = el('div', { class: 'gear-menu', role: 'menu', hidden: '' });
 document.body.append(gearMenu);
-// scrolled to its end, it keeps the wheel to itself: the page scrolling on would close it (public/ui.js)
+// scrolled to its end, it keeps the wheel to itself: the page scrolling on would close it (public/js/shared/ui.js)
 window.mcstatsUI?.holdScroll(gearMenu);
 // and so does the find-a-player list in the top bar
 window.mcstatsUI?.holdScroll($('#pfind-list'));
@@ -5317,12 +5317,12 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 const unkey = (t) => (typeof t === 'string' && t.includes('.') ? t.replace(/\benchantment\.level\.(\d+)\b/g, (_, n) => ROMAN[n] || n)
   .replace(KEY_RE, (k) => k.split('.').pop().split(/[_-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')) : t);
 const unkeyLines = (lines) => lines.map((l) => l.map((p) => (p.t && p.t.includes('.') ? { ...p, t: unkey(p.t) } : p)));
-// The game's own font (public/mcfont.js), fetched the first time an item's tooltip may show. Until it's in, or if
+// The game's own font (public/js/shared/mcfont.js), fetched the first time an item's tooltip may show. Until it's in, or if
 // it can't be had, tooltips are text in the game's colors instead.
 let mcFont = null;
 let mcFontLoad = null;
 function wantMcFont() {
-  mcFontLoad ??= import('/mcfont.js').then((m) => m.loadFont().then(() => { mcFont = m; })).catch(() => {});
+  mcFontLoad ??= import('/js/shared/mcfont.js').then((m) => m.loadFont().then(() => { mcFont = m; })).catch(() => {});
 }
 // An item's tooltip as the game draws it (lines of { t, c?, i? } pieces), with an optional note under it: a
 // picture of it in the game's font and box, with its words beside it for screen readers.
@@ -8245,7 +8245,7 @@ function setMe(r) {
   if (site.perms && !site.perms.view) showError(L('This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.', { email: r.email }));
 }
 
-// The server mod's download, as on /mod: a Minecraft version and a mod version to pick (public/ui.js).
+// The server mod's download, as on /mod: a Minecraft version and a mod version to pick (public/js/shared/ui.js).
 function modPicker(downloads, { suggested = null, latest = null, edition = 'fabric' } = {}) {
   return window.mcstatsUI.modDownload(downloads, { suggested, latest, edition });
 }
@@ -8366,7 +8366,7 @@ if (!DUMMY) {
 
 /* ---------- liveview: admins watching the world live ---------- */
 
-// The Liveview tab is only there for admins. The page itself is public/liveview.js (the 3D view, its
+// The Liveview tab is only there for admins. The page itself is public/js/dashboard/liveview.js (the 3D view, its
 // connection and its keys), loaded the first time the tab is opened, like the 3D player model.
 function syncLiveTab() {
   $('#tab-live').hidden = !site.perms?.liveview;
@@ -8389,7 +8389,7 @@ async function showLive() {
     return;
   }
   if (!state.status) loadStatus().catch(() => {}); // the pill at the top of every page
-  liveLoad ??= import('/liveview.js');
+  liveLoad ??= import('/js/dashboard/liveview.js');
   try {
     liveMod = await liveLoad;
   } catch (err) {
@@ -12277,7 +12277,7 @@ function renderPerfAdmin() {
   }
 }
 
-/* ---------- Admin → Import data and Export data (public/admin-data.js, loaded the first time either is opened) ---------- */
+/* ---------- Admin → Import data and Export data (public/js/dashboard/admin-data.js, loaded the first time either is opened) ---------- */
 
 let dataAdminLoad = null;
 let dataChanged = false; // an import added or removed history: the other pages load again when next shown
@@ -12295,7 +12295,7 @@ async function showDataAdmin(which) {
     return;
   }
   if (!root.childElementCount) root.replaceChildren(el('div', { class: 'card empty', text: L('Loading…') }));
-  dataAdminLoad ??= import('/admin-data.js');
+  dataAdminLoad ??= import('/js/dashboard/admin-data.js');
   let mod;
   try {
     mod = await dataAdminLoad;

@@ -4,7 +4,7 @@
 // The font is the game's default bitmap font for the server's version, out of the client jar: which characters
 // each picture holds comes from /api/mc/font.json and the pictures from /api/mc/textures/font/… (src/pages/mcassets.js).
 // Characters it doesn't have (the game falls back to Unifont, which isn't served) are drawn in the browser's font
-// at the same size. Liveview (public/liveview.js) reads the same font from the mod instead, for its own screens.
+// at the same size. Liveview (public/js/dashboard/liveview.js) reads the same font from the mod instead, for its own screens.
 // Loaded on demand by app.js: loadFont() -> Promise, then tooltipPicture(lines) -> { url, width, height } | null.
 
 const BASE = window.MCS?.base ?? '';

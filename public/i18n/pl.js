@@ -1,4 +1,4 @@
-// Polish (Polski) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js "language";
+// Polish (Polski) for a server's pages: what visitors see, keyed by the English it replaces (public/js/dashboard/app.js "language";
 // src/pages/lang.js says when it's used). {name} is filled in; counts have Polish's one/few/many/other forms.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'pl', strings: {
@@ -465,7 +465,7 @@ window.MCS_I18N = { lang: 'pl', strings: {
   "Send (Enter)": "Wyślij (Enter)",
   "Hide who's online": "Ukryj, kto jest online",
   "Show who's online": "Pokaż, kto jest online",
-  // the top bar (public/tenant.js)
+  // the top bar (public/js/dashboard/tenant.js)
   "Save": "Zapisz",
   "Saved": "Zapisano",
   "Sign in": "Zaloguj się",

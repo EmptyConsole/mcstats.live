@@ -1,4 +1,4 @@
-// Korean (한국어) for the admin pages: their own words, keyed by the English they replace (public/app.js LA() and
+// Korean (한국어) for the admin pages: their own words, keyed by the English they replace (public/js/dashboard/app.js LA() and
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/ko.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'ko', strings: {
@@ -1032,7 +1032,7 @@ window.MCS_ADMIN_I18N = { lang: 'ko', strings: {
   "Slowest tick": "가장 느린 틱",
   "{n} ms": "{n} ms",
   "None in this range: it kept up the whole time.": "이 기간에는 없습니다: 내내 밀리지 않았습니다.",
-  // Admin → Import data and Export data (public/admin-data.js)
+  // Admin → Import data and Export data (public/js/dashboard/admin-data.js)
   "Import data": "데이터 가져오기",
   "Export data": "데이터 내보내기",
   "The sample data can’t be imported into or exported.": "예시 데이터는 가져오거나 내보낼 수 없습니다.",

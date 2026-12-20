@@ -1,4 +1,4 @@
-// Hindi (हिन्दी) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js
+// Hindi (हिन्दी) for a server's pages: what visitors see, keyed by the English it replaces (public/js/dashboard/app.js
 // "language"; src/pages/lang.js says when it's used). {name} is filled in; a count's entry has its forms by the
 // language's plural rules (one: 0 and 1). node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'hi', strings: {
@@ -465,7 +465,7 @@ window.MCS_I18N = { lang: 'hi', strings: {
   "Send (Enter)": "भेजें (Enter)",
   "Hide who's online": "कौन ऑनलाइन है, छिपाएँ",
   "Show who's online": "कौन ऑनलाइन है, दिखाएँ",
-  // the top bar (public/tenant.js)
+  // the top bar (public/js/dashboard/tenant.js)
   "Save": "सहेजें",
   "Saved": "सहेजा गया",
   "Sign in": "साइन इन करें",

@@ -7,7 +7,7 @@
 // (src/stats/teamsync.js; their Combat scoreboard stays hidden until an admin shows it).
 //
 // Files here:
-//   extension.js     this: registers its hooks with the dashboard (public/app.js, "extensions")
+//   extension.js     this: registers its hooks with the dashboard (public/js/dashboard/app.js, "extensions")
 //   extension.css    its styles
 //   server.js    its part in the Worker: GET /api/groups
 (() => {

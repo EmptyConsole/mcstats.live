@@ -109,7 +109,7 @@ export async function serveTexture(env, path) {
 
 // GET /api/mc/font.json: the game's default font, as the bitmap pictures it's drawn from and the characters in
 // each (assets/minecraft/font/include/default.json; default.json itself before 1.20). The pictures are
-// textures/font/*.png. Item tooltips on the dashboard are drawn with it (public/mcfont.js), as the game draws them.
+// textures/font/*.png. Item tooltips on the dashboard are drawn with it (public/js/shared/mcfont.js), as the game draws them.
 export async function serveFont(env) {
   const version = env.MC_VERSION || '26.2';
   try {
@@ -134,7 +134,7 @@ export async function serveFont(env) {
 /* ---------- the landing page's example players ---------- */
 
 // The landing page (/) has no server behind it, but its made-up players are drawn like real ones: in
-// the game's default skins, armor and items (public/home3d.js). Just those few textures are served
+// the game's default skins, armor and items (public/js/home/home3d.js). Just those few textures are served
 // there, to anyone, at the same /api/mc/ addresses; everything else stays behind a server's sign-in.
 const HOME_SKINS = 'steve|alex|ari|efe|kai|makena|noor|sunny|zuri';
 const HOME_ARMOR = 'leather|chainmail|iron|gold|diamond|netherite';
@@ -144,7 +144,7 @@ const HOME_ITEMS = new Set([
   ...['wooden', 'stone', 'iron', 'golden', 'diamond', 'netherite'].map((m) => `${m}_spear`),
   'mace', 'trident', 'elytra', 'firework_rocket', 'apple', 'golden_apple', 'enchanted_golden_apple', 'totem_of_undying', 'ender_pearl', 'bread',
   'bucket', 'water_bucket', 'lava_bucket', 'shears',
-  // what's in the pockets and barrels of the Liveview example (public/homelive.js)
+  // what's in the pockets and barrels of the Liveview example (public/js/home/homelive.js)
   'arrow', 'bow', 'cooked_beef', 'cooked_porkchop', 'diamond', 'emerald', 'iron_ingot', 'gold_ingot', 'coal', 'stick', 'wheat',
   'wheat_seeds', 'fishing_rod', 'cod', 'flint_and_steel', 'blaze_rod', 'golden_carrot', 'redstone', 'ender_eye', 'map', 'compass', 'book',
   'netherite_scrap', 'shulker_shell', 'experience_bottle', 'netherite_ingot', 'gunpowder',
@@ -171,7 +171,7 @@ const HOME_BLOCKS = [
   // the rock and caves under the overworld (the rest are the footer's: FOOT_BLOCKS)
   'deepslate_top', 'deepslate_copper_ore', 'emerald_ore',
 ].join('|');
-// The blocks of the slice of a world along the bottom of the landing page (public/homefoot.js): a meadow, a cabin,
+// The blocks of the slice of a world along the bottom of the landing page (public/js/home/homefoot.js): a meadow, a cabin,
 // caves, a mine and a geode, through a ruined portal into the Nether.
 const FOOT_BLOCKS = [
   'coarse_dirt', 'rooted_dirt', 'andesite', 'diorite', 'granite', 'tuff', 'clay', 'cobbled_deepslate', 'copper_ore', 'gold_ore', 'redstone_ore',

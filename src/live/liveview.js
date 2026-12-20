@@ -196,7 +196,7 @@ async function asset(request, env, url, ctx) {
 // Everything under /api/liveview, for a signed-in user with the "liveview" permission.
 export async function handleLiveview(request, env, url, who, ctx) {
   if (!who.perms?.liveview) return json({ error: 'forbidden' }, 403);
-  // which backend's world, on a network (?backend=; public/liveview.js asks for the one picked)
+  // which backend's world, on a network (?backend=; public/js/dashboard/liveview.js asks for the one picked)
   const b = backendParam(url);
   env = { ...env, BACKEND: b ?? '' };
   if (!env.LIVEVIEW) return json({ error: 'not set up' }, 503);

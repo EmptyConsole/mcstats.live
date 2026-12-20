@@ -1,4 +1,4 @@
-// Korean (한국어) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js "language";
+// Korean (한국어) for a server's pages: what visitors see, keyed by the English it replaces (public/js/dashboard/app.js "language";
 // src/pages/lang.js says when it's used). {name} is filled in; Korean has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'ko', strings: {
@@ -465,7 +465,7 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "Send (Enter)": "보내기 (Enter)",
   "Hide who's online": "접속자 숨기기",
   "Show who's online": "접속자 보기",
-  // the top bar (public/tenant.js)
+  // the top bar (public/js/dashboard/tenant.js)
   "Save": "저장",
   "Saved": "저장됨",
   "Sign in": "로그인",

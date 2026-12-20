@@ -1,4 +1,4 @@
-// Japanese (日本語) for the admin pages: their own words, keyed by the English they replace (public/app.js LA() and
+// Japanese (日本語) for the admin pages: their own words, keyed by the English they replace (public/js/dashboard/app.js LA() and
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/ja.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'ja', strings: {
@@ -1032,7 +1032,7 @@ window.MCS_ADMIN_I18N = { lang: 'ja', strings: {
   "Slowest tick": "最も遅いティック",
   "{n} ms": "{n} ms",
   "None in this range: it kept up the whole time.": "この期間にはありません: ずっと遅れなく動いていました。",
-  // Admin → Import data and Export data (public/admin-data.js)
+  // Admin → Import data and Export data (public/js/dashboard/admin-data.js)
   "Import data": "データのインポート",
   "Export data": "データのエクスポート",
   "The sample data can’t be imported into or exported.": "サンプルデータはインポートもエクスポートもできません。",

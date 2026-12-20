@@ -21,7 +21,7 @@
 // (GET /api/advancements/summary, src/stats/advancements.js); the counting is done here.
 //
 // Files here:
-//   extension.js     this: registers the page with the dashboard (public/app.js, "extensions")
+//   extension.js     this: registers the page with the dashboard (public/js/dashboard/app.js, "extensions")
 //   extension.css    the page's styles
 //
 // No other server's page loads any of this.
@@ -44,7 +44,7 @@
     more: false, // the whole list rather than its first rows
   };
   const ROWS = 40;
-  // The tree, as on a player's page (public/app.js, "a player's advancements"): twice the game's size, a
+  // The tree, as on a player's page (public/js/dashboard/app.js, "a player's advancements"): twice the game's size, a
   // 26-pixel frame every 28 pixels across and 27 down.
   const TREE = { scale: 2, dx: 28, dy: 27, box: 26, pad: 9 };
   const treeView = { view: null, tree: null };

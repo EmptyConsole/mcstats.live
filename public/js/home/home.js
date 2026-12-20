@@ -8,7 +8,7 @@
 //                     for their card and its View profile button
 //   #chat             the chat log, and a message box that "sends" and gets a reply
 //   #more             busiest times, the fights table, and the join form
-// Each piece is built as public/app.js builds the real one, with the dashboard's own classes
+// Each piece is built as public/js/dashboard/app.js builds the real one, with the dashboard's own classes
 // (public/style.css); the function it follows is named beside it.
 (() => {
   // The page always opens at the top (or at the section its address names): where it was scrolled to
@@ -52,7 +52,7 @@
      window.MCS_I18N), for the words the example dashboard shares with the real one, and the landing page's own
      (public/i18n/home/<code>.js, window.MCS_HOME_I18N). Both are keyed by the English they replace, the landing
      page's own first; whatever neither has stays in English. L, Ln and num work as app.js's do. The Liveview example
-     (public/homelive.js) stays in English, as Liveview does on a server's pages; so do the players' chat and the
+     (public/js/home/homelive.js) stays in English, as Liveview does on a server's pages; so do the players' chat and the
      game's own messages. scripts/i18n-check.mjs says what a dictionary is missing. */
   const I18N = window.MCS_I18N?.strings ? window.MCS_I18N : null;
   const HOME_WORDS = window.MCS_HOME_I18N?.strings || {};
@@ -411,7 +411,7 @@
   const KINDS = ['mace', 'trident', 'sword', 'spear', 'axe', 'pickaxe'], MATERIALS = ['netherite', 'diamond', 'iron', 'copper', 'stone'];
   const kindOf = (it) => it.id.split('_').pop();
   const weaponRank = (it) => KINDS.indexOf(kindOf(it)) * 100 + MATERIALS.indexOf(it.id.split('_')[0]) * 2 + (it.glint ? 0 : 1);
-  // Items as the server mod reports them, which is what public/player3d.js draws.
+  // Items as the server mod reports them, which is what public/js/shared/player3d.js draws.
   function gearOf(p) {
     if (p.gear) return p.gear;
     const g = GEAR[p.name], armor = {};
@@ -1059,7 +1059,7 @@
   // puts it in the model's hand (app.js, openGearMenu).
   const gearMenu = h('div', { class: 'gear-menu', role: 'menu', hidden: true });
   document.body.append(gearMenu);
-  // scrolled to its end, it keeps the wheel to itself: the page scrolling on would close it (public/ui.js)
+  // scrolled to its end, it keeps the wheel to itself: the page scrolling on would close it (public/js/shared/ui.js)
   window.mcstatsUI?.holdScroll(gearMenu);
   function closeGearMenu() {
     if (gearMenu.hidden) return;
@@ -1135,9 +1135,9 @@
     if (scroll) $('players').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
   }
 
-  /* their model (public/home3d.js, loaded as soon as the page is idle) */
+  /* their model (public/js/home/home3d.js, loaded as soon as the page is idle) */
   let loading = null;
-  const load3d = () => (loading ??= import('/home3d.js').then((m) => { three = m; return m; }));
+  const load3d = () => (loading ??= import('/js/home/home3d.js').then((m) => { three = m; return m; }));
   const near = (el, fn, within = 1200) => {
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); fn(); } }, { rootMargin: `${within}px` });
     io.observe(el);
@@ -1465,13 +1465,13 @@
     if (others.length && Math.random() < 0.45) later(2400 + Math.random() * 1200, () => add({ kind: 'chat', name: others[0], text: any(CHIME).replace('{n}', who) }));
   }
 
-  /* ---------------- Liveview (public/homelive.js): the same players, walking about a little world ----------------
+  /* ---------------- Liveview (public/js/home/homelive.js): the same players, walking about a little world ----------------
      Loaded when the section comes near: from two screens away, so building the world is over before the
      examples just above it arrive and do their own moving. It's told every line the chat log gets, so who's
      online, what's said and who dies are the same there as everywhere else on the page. */
   near($('liveview'), async () => {
     try {
-      const m = await import('/homelive.js');
+      const m = await import('/js/home/homelive.js');
       live = await m.mount({
         players: PLAYERS, online, specOf, gearOf, head, itemTip, hideTip,
         clock: () => clock(now()),

@@ -1,4 +1,4 @@
-// Korean (한국어) for the landing page (/): its own words, keyed by the English they replace (public/home.js
+// Korean (한국어) for the landing page (/): its own words, keyed by the English they replace (public/js/home/home.js
 // "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/ko.js,
 // which is on the page too. The Liveview example stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'ko', strings: {
@@ -58,7 +58,7 @@ window.MCS_HOME_I18N = { lang: 'ko', strings: {
   "Copy the Eagler address": "Eagler 주소 복사",
   "Copy our Discord username": "Discord 사용자 이름 복사",
   "Email us (the address is copied too)": "이메일 보내기 (주소도 복사됩니다)",
-  // the top bar, signed in (public/site.js)
+  // the top bar, signed in (public/js/site/site.js)
   "Your servers": "내 서버",
   "Nobody on": "접속자 없음",
   "Paused": "일시 중지됨",
@@ -68,7 +68,7 @@ window.MCS_HOME_I18N = { lang: 'ko', strings: {
   "Servers": "서버",
   "Signed in as {email}": "{email}(으)로 로그인됨",
   "Account: {email}": "계정: {email}",
-  // the server status lookup (public/home.js "server status")
+  // the server status lookup (public/js/home/home.js "server status")
   "{name} has a public page on mcstats.": "{name}은(는) mcstats에 공개 페이지가 있습니다.",
   "No mcstats page lists this address, but it might be one of these:": "이 주소를 쓰는 mcstats 페이지는 없지만, 다음 중 하나일 수 있습니다:",
   "It isn’t on mcstats yet. If it’s your server, link it to keep track of its players, chat and fights.": "아직 mcstats에 없습니다. 내 서버라면 연결해서 플레이어, 채팅, 전투를 기록해 보세요.",

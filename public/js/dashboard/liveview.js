@@ -17,7 +17,7 @@
 //              on with the button at the top.
 // Watching never changes the world.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
-import { glintPattern } from '/mcicons.js';
+import { glintPattern } from '/js/shared/mcicons.js';
 
 // ---------- shared state (the 3D engine below reads these) ----------
 const players = new Map();
@@ -3735,7 +3735,7 @@ function pick(event) {
 // Flying as a spectator does (Player.travel while flying): each tick the keys push the velocity towards the fly speed,
 // and what's left of the old speed fades. So the camera speeds up and glides to a stop instead of starting and
 // stopping dead. The game keeps 91% of the sideways speed a tick and 60% of the up-down speed, which glides for a
-// second or more; FLY_EASE keeps the feel at about twice the pace (the landing page's example, public/homelive.js,
+// second or more; FLY_EASE keeps the feel at about twice the pace (the landing page's example, public/js/home/homelive.js,
 // uses the same numbers). Worked out per frame (not per 50 ms tick) so it stays smooth at any frame rate;
 // settings.speed is the top speed, as in the game (about 11 blocks a second).
 const velocity = new THREE.Vector3();

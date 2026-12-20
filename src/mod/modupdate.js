@@ -2,7 +2,7 @@
 // (mod/gradle.properties, through src/mod/modinfo.gen.js), and what changed since comes from mod/CHANGELOG.md.
 // A release marked "**Urgent:** why" there makes the whole update urgent.
 //
-// The admin page shows it (src/admin/admin.js → public/app.js), and the mod is told when it connects
+// The admin page shows it (src/admin/admin.js → public/js/dashboard/app.js), and the mod is told when it connects
 // (src/live/link.js, { type: 'update' }), so a 2.1.0 or newer mod tells operators in game.
 import { MOD } from './modinfo.gen.js';
 

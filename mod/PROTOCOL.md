@@ -2,7 +2,7 @@
 
 What travels between the server mod and the Liveview tab, and how. The mod's side is
 `src/main/java/dev/mcserverstats/liveview` (the messages are built in `hub/Messages.java`, the connection is
-`relay/RelayLink.java`); the dashboard's relay is `src/live/liveview.js`; the page is `public/liveview.js`.
+`relay/RelayLink.java`); the dashboard's relay is `src/live/liveview.js`; the page is `public/js/dashboard/liveview.js`.
 
 Protocol version: `1`. The mod says it in `hello`; a page that sends a different `protocol` is dropped.
 

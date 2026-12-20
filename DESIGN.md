@@ -203,7 +203,7 @@ multiple of its size (24px heads in badges, 14px in tooltips).
 | Step list | `.wiz-steps` | 220px column beside the step; number square 22×22 with cut corners, `--surface-2`; current `--picked` with the green line under it; done `--good` with the pixel check (`--pixel-check`, a 9×7 two-pixel-thick tick); current row `--surface-2` with frame. Under 800px a row of squares above the step |
 | Checklist box | `.wiz-check-head input` | the checkbox above, at 20×20; a ticked row takes a 10% `--good` wash |
 | Visibility choice | `.wiz-vis` | two raised options (Private, Public) side by side, one column under 520px; the picked one `--picked` with the green line under it |
-| Edition choice | `.wiz-vis.mod-edition` | the same two options for Fabric and Paper (public/ui.js `editionChoice`), on /mod, /new and Admin → Mod and commands; nothing picked until the owner picks (or the server's mod said), and the steps for the picked one appear under it |
+| Edition choice | `.wiz-vis.mod-edition` | the same two options for Fabric and Paper (public/js/shared/ui.js `editionChoice`), on /mod, /new and Admin → Mod and commands; nothing picked until the owner picks (or the server's mod said), and the steps for the picked one appear under it |
 | Top bar | `.top` | left is the server: `.top-id` (name, then its status as a plain 8px square and 13px `--ink-2` text, no box), a 1px `--edge` rule, the tabs. Right is the visitor's own: search, Save, account, theme, each a 28px control set in (`--surface-2`, cut corners). A long name is cut short with its whole name as the tooltip; tabs and controls never shrink. Tabs: Activity, Combat, Chat log, then Liveview and Admin for those allowed. 861–1100px: the status is its square alone. Under 860px: two rows (server and controls, then the tabs). Under 600px the name takes what the controls leave, the status is its square, and the tabs scroll sideways |
 | Cracked/premium tag | `.auth-tag` | beside the status in the top bar: a plain 22px tag (no shadow), 12.5px/600 `--ink-2` on `--surface-2` tinted 14% with the state (`--warning` cracked, `--good` premium), and a 9×12px pixel padlock (6×8 at 1.5×) in a darker shade of it, which lights up in the state's own colour, with a stronger tint, on hover; an ordinary arrow cursor: shut for premium, its shackle sprung open for cracked. 861–1100px and under 600px: the lock alone. Hover, keyboard focus or a tap opens its card under it (a tooltip: frame + lift, 280px); under 600px the card spans the screen under the bar. The landing page's partner banner wears it at 26px in the banner's own white-on-dark |
 | Save button | `.save-btn` | a set-in 28px control with a 10×12 pixel bookmark and "Save"; saved: the bookmark filled in `--series-1`, icon only (as it is under 900px) |
@@ -220,7 +220,7 @@ Focus is always `outline: 2px solid var(--series-1)` (offset 1–2px, or -1px on
 
 In-game tooltips are the deliberate exception to the palette: item tooltips are drawn as the game draws them,
 in its own bitmap font out of the client jar, with its box (background `#100010` at 94%, a border shading from
-`#5000ff` to `#28007f` at 31%), at 2 CSS pixels to the game's (public/mcfont.js); until the font is in, or if it
+`#5000ff` to `#28007f` at 31%), at 2 CSS pixels to the game's (public/js/shared/mcfont.js); until the font is in, or if it
 can't be had, they're text in `.tip-item` (dark purple `#150a1f` with a `#2f0a6b` inner line). An enchanted item
 in a slot has the game's glint over it (`.item-glint`), and leather is drawn in its dye. Advancement tooltips (`.adv-tip`, blue `#036a96` title,
 gold `#a8782a` when earned, green `#55ff55` description) copy the game's own colours in both themes.
@@ -262,7 +262,7 @@ gold `#a8782a` when earned, green `#55ff55` description) copy the game's own col
 
 ## Liveview
 
-The Liveview tab ([public/liveview.js](public/liveview.js), admins only) is built from the same parts as the
+The Liveview tab ([public/js/dashboard/liveview.js](public/js/dashboard/liveview.js), admins only) is built from the same parts as the
 rest: a page title with a segmented control for its sections, panels, number tiles, tables. Three things are its own.
 
 **The stage** (`.lv-stage`) is the 3D view: `--stage` behind it, `height: clamp(360px, 62vh, 760px)`, no frame of
@@ -302,8 +302,8 @@ lines up.
 
 ## Landing page
 
-The home page (`/`, [public/index.html](public/index.html), [public/home.js](public/home.js), [public/homesky.js](public/homesky.js),
-[public/home3d.js](public/home3d.js)) introduces mcstats with its own dashboard, not with paragraphs. Each server's
+The home page (`/`, [public/index.html](public/index.html), [public/js/home/home.js](public/js/home/home.js), [public/js/home/homesky.js](public/js/home/homesky.js),
+[public/js/home/home3d.js](public/js/home/home3d.js)) introduces mcstats with its own dashboard, not with paragraphs. Each server's
 stats stay at `/<server>`. Nothing on it calls a server; the only requests are the game textures its example
 players wear (`/api/mc/`, the few `src/pages/mcassets.js` allows without a sign-in).
 
@@ -355,7 +355,7 @@ What is different here and nowhere else:
 
 Search sends many people to `/join` first, so it wears the landing page's dress rather than a bare form: the landing
 page's top bar (its section links and **Link a new server**), its sky behind the whole page
-([public/homesky.js](public/homesky.js), the same day and night), and its footer world along the bottom. The form is
+([public/js/home/homesky.js](public/js/home/homesky.js), the same day and night), and its footer world along the bottom. The form is
 one `.site-card` (`.join-card`, 460px) floating in the sky, so it has the floating layer's shadow (frame + lift)
 instead of a panel's; its button runs the width of the card.
 

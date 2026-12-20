@@ -1,16 +1,16 @@
-// The landing page's Liveview example: the World tab of the real thing (public/liveview.js), pointed at a
+// The landing page's Liveview example: the World tab of the real thing (public/js/dashboard/liveview.js), pointed at a
 // made-up world instead of a server. It looks and works the way Liveview does: click to fly, drag to look,
 // click a player for their inventory, follow them, chat, run /tp, switch dimension, turn on controls. And it
 // looks like the game: its sky, its inventory screens and items, its animals, and the hotbar, hearts and hunger
 // of whoever you follow. Fly into the nether portal and you go through it, as you would in the game.
 //
-// Nothing here talks to a server. The world is public/homeworld.js; the players are the landing page's own
-// (public/home.js), so whoever is online at the top of the page is who walks around here, what's said in
+// Nothing here talks to a server. The world is public/js/home/homeworld.js; the players are the landing page's own
+// (public/js/home/home.js), so whoever is online at the top of the page is who walks around here, what's said in
 // the chat log shows in the world's chat, and a death in the log is a death here too. home.js loads this
 // when the section comes near and calls mount(ctx); what it gets back is how it tells the world what happened.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
-import { buildModel, cube, mountPlayer } from '/player3d.js';
-import { B, DIMS, blockName, buildPlace, loadAtlas, makeMaterials, rayBlock } from '/homeworld.js';
+import { buildModel, cube, mountPlayer } from '/js/shared/player3d.js';
+import { B, DIMS, blockName, buildPlace, loadAtlas, makeMaterials, rayBlock } from '/js/home/homeworld.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -22,7 +22,7 @@ const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const DIM_NAME = { overworld: 'Overworld', nether: 'Nether', end: 'The End' };
 // How much of its speed the flying camera keeps each game tick (1/20 s) on top of what the keys push: the game's
 // spectator keeps 0.91 sideways and 0.6 up and down, a long glide; this is the same feel, about twice as quick.
-// Liveview itself (public/liveview.js, FLY_EASE) uses the same numbers.
+// Liveview itself (public/js/dashboard/liveview.js, FLY_EASE) uses the same numbers.
 const FLY_EASE = { side: 0.8, up: 0.6 };
 
 // Where each player spends their time: a place, a spot in it, how far they stray, and what they're doing there.
@@ -836,10 +836,10 @@ export async function mount(ctx) {
   };
   const emptyInv = { main: Array(27).fill(null), hot: Array(9).fill(null) };
 
-  // Items are drawn as the game draws them in a slot (public/mcicons.js: flat items as their texture, blocks as a
+  // Items are drawn as the game draws them in a slot (public/js/shared/mcicons.js: flat items as their texture, blocks as a
   // little lit cube); until that's ready, or if it can't be, the item's flat texture.
   let icons = null;
-  const iconOf = (id) => (icons ??= import('/mcicons.js').catch(() => null)).then((m) => m?.itemIcon(id) ?? null).catch(() => null);
+  const iconOf = (id) => (icons ??= import('/js/shared/mcicons.js').catch(() => null)).then((m) => m?.itemIcon(id) ?? null).catch(() => null);
   const itemNode = (it) => {
     const img = h('img', { class: 'ld-item', alt: '', draggable: 'false' });
     // the game's shimmer, drawn as the dashboard's slots draw it (style.css .item-glint, mcicons.js itemGlint)
@@ -848,7 +848,7 @@ export async function mount(ctx) {
       img.src = src;
       if (glint) {
         glint.style.webkitMaskImage = glint.style.maskImage = `url(${src})`;
-        (icons ??= import('/mcicons.js').catch(() => null)).then((m) => m?.itemGlint()).then((url) => {
+        (icons ??= import('/js/shared/mcicons.js').catch(() => null)).then((m) => m?.itemGlint()).then((url) => {
           if (url) { glint.style.setProperty('--glint', `url("${url}")`); glint.classList.add('on'); }
         }).catch(() => {});
       }
@@ -892,7 +892,7 @@ export async function mount(ctx) {
     return el;
   }
   addEventListener('pointermove', (e) => { if (held) heldEl.style.transform = `translate(${e.clientX - 16}px, ${e.clientY - 16}px)`; }, { passive: true });
-  // The player in the black box, in 3D, turning to follow the pointer as the game's does (public/player3d.js). Made
+  // The player in the black box, in 3D, turning to follow the pointer as the game's does (public/js/shared/player3d.js). Made
   // once when the screen opens and kept while it's repainted; given back when it closes.
   function doll(a) {
     const box = h('div', { class: 'ld-dollbox' });

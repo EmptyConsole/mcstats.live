@@ -15,7 +15,7 @@
 //   /api/discord/*       the Discord bot: Discord's interactions, adding it to a Discord server, player faces (src/discord/)
 //   /site-analytics, /api/site-analytics/*  numbers about the site itself, for its operators only; anyone else is
 //                        told they aren't authorized (src/site/siteanalytics.js). /api/site/visit counts devices
-//                        (public/visit.js) and /downloads/*.jar counts mod downloads for it
+//                        (public/js/analytics/visit.js) and /downloads/*.jar counts mod downloads for it
 //   /s1/                 the old season 1 archive address: now the first server's
 //   /api/mc/*            outside a server: just the game textures the landing page's example players wear
 //   everything else      the static pages in public/ (/, /join, /new, /account, …: SITE_PATHS in src/core/directory.js)
@@ -122,7 +122,7 @@ async function withPreviewTags(res, url) {
 // The landing page (/), in the language its visitor picked with the menu in its top bar (src/pages/lang.js; English unless
 // they did): that language's dashboard dictionary (the example dashboard on the page says the same words as the
 // real one) and the landing page's own (public/i18n/home/<code>.js) go on ahead of its scripts, which put them in
-// place (public/home.js). It's the same address in every language, so it isn't kept by caches as one: each request
+// place (public/js/home/home.js). It's the same address in every language, so it isn't kept by caches as one: each request
 // is answered afresh (no ETag to answer 304 with in the language it was before).
 async function homePage(request, env, url) {
   const lang = homeLangOf(request);
@@ -135,7 +135,7 @@ async function homePage(request, env, url) {
         e.setAttribute('lang', lang);
         if (RTL.includes(lang)) e.setAttribute('dir', 'rtl');
       } })
-      .on('script[src="/ui.js"]', { element(e) {
+      .on('script[src="/js/shared/ui.js"]', { element(e) {
         e.before(`<script src="/i18n/${lang}.js" defer></script><script src="/i18n/home/${lang}.js" defer></script>`, { html: true });
       } });
   }
@@ -157,6 +157,19 @@ function moved(request, location, cookies = []) {
   if (cookies.length) headers.set('Cache-Control', 'no-store');
   return new Response(null, { status: request.method === 'GET' || request.method === 'HEAD' ? 301 : 308, headers });
 }
+
+// The site's scripts and icons sat at the top of the site until 2026-12-20 (/app.js, /favicon.svg). They're in
+// folders now (public/js/<part>/, public/icons/). A page left open or kept by a browser from before still asks for
+// the old address, and so does anything outside that remembered one (a search engine's copy of the logo): each is
+// sent to where its file is. /favicon.ico, /og.png, /robots.txt and /style.css never moved.
+const OLD_FILES = new Map(Object.entries({
+  '/js/dashboard/': ['app.js', 'tenant.js', 'admin-data.js', 'liveview.js', 'dummy.js'],
+  '/js/home/': ['home.js', 'home3d.js', 'homesky.js', 'homelive.js', 'homeworld.js', 'homefoot.js'],
+  '/js/shared/': ['ui.js', 'mcfont.js', 'mcicons.js', 'player3d.js'],
+  '/js/analytics/': ['track.js', 'visit.js'],
+  '/js/site/': ['site.js', 'site-analytics.js'],
+  '/icons/': ['favicon.svg', 'favicon-48.png', 'favicon-192.png', 'apple-touch-icon.png'],
+}).flatMap(([folder, names]) => names.map((name) => [`/${name}`, folder + name])));
 
 // The site's own domain, when this request came to its old workers.dev address instead (SITE_ORIGIN says
 // which domain). Null anywhere else: the domain itself, a developer's machine, a test.
@@ -281,7 +294,7 @@ async function server(request, env, url, ctx, slug, rest) {
     ? await noteServer(env, account.id, row.id, { auto: g.member || !!proved.view, view: proved.view }).catch((err) => { console.error('my servers:', err.message); return null; })
     : null;
   const html = await env.ASSETS.fetch(new Request(new URL('/stats', url)));
-  // What the page needs to know about its server, before app.js runs (public/tenant.js reads it).
+  // What the page needs to know about its server, before app.js runs (public/js/dashboard/tenant.js reads it).
   const look = lookOf(g.settings);
   // the language it's shown in, for this viewer (src/pages/lang.js): its dictionary goes on the page before app.js
   const lang = langOf(g.settings, request);
@@ -331,7 +344,7 @@ async function server(request, env, url, ctx, slug, rest) {
   // A server that search engines may list (src/site/seo.js) is titled for the searches it should turn up in, on its
   // Activity page; app.js keeps it there (showHome). Every other server's tab is just its name.
   if (indexable(g.settings)) config.seo_title = `${row.name}: Minecraft Server Stats, Players & Playtime`;
-  const script = `<script>window.MCS=${JSON.stringify(config).replace(/</g, '\\u003c')};</script><script src="/tenant.js"></script>`;
+  const script = `<script>window.MCS=${JSON.stringify(config).replace(/</g, '\\u003c')};</script><script src="/js/dashboard/tenant.js"></script>`;
   // Link previews (Discord and the like) show the server: its name, its description and its icon, as set in
   // Admin → Server. The browser tab keeps the mcstats icon. A crawler only gets this far on a public server.
   const ogDesc = (config.about || `${row.name} Minecraft server stats: who’s online, the playtime leaderboard, the chat log, deaths and advancements, on mcstats.live.`).slice(0, 300);
@@ -357,7 +370,7 @@ async function server(request, env, url, ctx, slug, rest) {
     // the icon's own size (16-256, always square) isn't known here, so leave it to the crawler
     .on('meta[property="og:image:width"], meta[property="og:image:height"]', { element(e) { if (ogImage) e.remove(); } })
     // after the site's stylesheet, so an extension's rules can build on it
-    .on('script[src="/app.js"]', { element(e) { if (extras) e.before(extras, { html: true }); } })
+    .on('script[src="/js/dashboard/app.js"]', { element(e) { if (extras) e.before(extras, { html: true }); } })
     .transform(html);
   const res = new Response(out.body, out);
   res.headers.set('Cache-Control', 'no-store');
@@ -387,6 +400,7 @@ export default {
     if (ing) return ingest(request, env, url, ctx, ing[1]);
     // Extensions were add-ons, at /addons/<id>/addon.js and addon.css: a page or bookmark from then finds them here.
     if (p.startsWith('/addons/')) return moved(request, p.replace(/^\/addons\//, '/extensions/').replace(/\/addon\.(js|css)$/, '/extension.$1') + url.search);
+    if (OLD_FILES.has(p)) return moved(request, OLD_FILES.get(p) + url.search);
     if (p === '/api/site/visit') return recordVisit(request, env, url);
     if (p === '/sitemap.xml') return sitemap(env, url);
     if (p === '/api/site/status') return serverStatus(request, env, url);

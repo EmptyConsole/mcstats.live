@@ -76,6 +76,21 @@ describe('server addresses', () => {
     expect((await call('/api/nope')).status).toBe(404);
   });
 
+  it('the scripts and icons are in folders, and their old addresses lead there', async () => {
+    for (const p of ['/js/dashboard/app.js', '/js/home/home.js', '/js/shared/ui.js', '/js/analytics/track.js', '/js/site/site.js', '/icons/favicon.svg', '/favicon.ico']) {
+      expect((await call(p)).status, p).toBe(200);
+    }
+    for (const [from, to] of [['/app.js', '/js/dashboard/app.js'], ['/admin-data.js?v=2', '/js/dashboard/admin-data.js?v=2'], ['/ui.js', '/js/shared/ui.js'],
+      ['/homefoot.js', '/js/home/homefoot.js'], ['/visit.js', '/js/analytics/visit.js'], ['/site.js', '/js/site/site.js'], ['/favicon-192.png', '/icons/favicon-192.png']]) {
+      const res = await call(from);
+      expect([res.status, res.headers.get('Location')], from).toEqual([301, to]);
+    }
+    // the operators' script is no easier to get by its old address: it leads to the one that asks who's signed in
+    const old = await call('/site-analytics.js');
+    expect([old.status, old.headers.get('Location')]).toEqual([301, '/js/site/site-analytics.js']);
+    expect((await call('/js/site/site-analytics.js')).status).toBe(403);
+  });
+
   it('a server can’t take a name the site uses or may come to use', async () => {
     for (const name of [...SITE_PATHS].filter((n) => n.length >= 3)) expect(RESERVED.has(name), name).toBe(true);
     for (const name of ['settings', 'login', 'signup', 'docs', 'pricing', 'privacy', 'terms', 'dashboard', 'explore', 'invite', 'players', 'admin', 'mcstats', 's10', 's99', 'extension', 'extension', 'extensions', 'trims']) {

@@ -55,7 +55,7 @@ public final class LiveviewCommands {
 	}
 
 	// Every /liveview command, each a line you can click to put it in the chat box. Operators also see theirs.
-	// The same list is on the dashboard's Liveview page (public/liveview.js, LIVEVIEW_COMMANDS).
+	// The same list is on the dashboard's Liveview page (public/js/dashboard/liveview.js, LIVEVIEW_COMMANDS).
 	private static final String[][] PLAYER_HELP = {
 			{"/liveview help", "This list"},
 	};

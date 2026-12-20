@@ -176,7 +176,7 @@ describe('backends', () => {
   });
 });
 
-describe('the Network step of /new (public/site.js stepNetwork)', () => {
+describe('the Network step of /new (public/js/site/site.js stepNetwork)', () => {
   it('names the server set up first before it has sent anything, and gives each other server its own file', async () => {
     const s = await makeServer('net-wizard');
     // nothing sent yet: naming the unnamed backend makes it

@@ -1,4 +1,4 @@
-// Russian (Русский) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js
+// Russian (Русский) for a server's pages: what visitors see, keyed by the English it replaces (public/js/dashboard/app.js
 // "language"; src/pages/lang.js says when it's used). {name} is filled in; a count's entry has its forms by the
 // language's plural rules (one: 1, 21…; few: 2–4, 22–24…; many: 5–20, 25…). node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'ru', strings: {
@@ -465,7 +465,7 @@ window.MCS_I18N = { lang: 'ru', strings: {
   "Send (Enter)": "Отправить (Enter)",
   "Hide who's online": "Скрыть, кто в сети",
   "Show who's online": "Показать, кто в сети",
-  // the top bar (public/tenant.js)
+  // the top bar (public/js/dashboard/tenant.js)
   "Save": "Сохранить",
   "Saved": "Сохранено",
   "Sign in": "Войти",

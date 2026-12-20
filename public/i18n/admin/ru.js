@@ -1,4 +1,4 @@
-// Russian (Русский) for the admin pages: their own words, keyed by the English they replace (public/app.js LA() and
+// Russian (Русский) for the admin pages: their own words, keyed by the English they replace (public/js/dashboard/app.js LA() and
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/ru.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'ru', strings: {
@@ -1032,7 +1032,7 @@ window.MCS_ADMIN_I18N = { lang: 'ru', strings: {
   "Slowest tick": "Самый медленный тик",
   "{n} ms": "{n} мс",
   "None in this range: it kept up the whole time.": "Нет за этот период: сервер всё время успевал.",
-  // Admin → Import data and Export data (public/admin-data.js)
+  // Admin → Import data and Export data (public/js/dashboard/admin-data.js)
   "Import data": "Импорт данных",
   "Export data": "Экспорт данных",
   "The sample data can’t be imported into or exported.": "Пример данных нельзя импортировать или экспортировать.",

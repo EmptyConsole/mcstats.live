@@ -672,7 +672,7 @@
 
   // Light and dark: the theme devices saw mcstats in (dark unless they picked light with the switch), and what their
   // own system is set to, for one period. Each browser is counted once per period, with its first visit in it
-  // (public/visit.js), so a switch made later that day shows up the next day.
+  // (public/js/analytics/visit.js), so a switch made later that day shows up the next day.
   function themeCard() {
     const P = D.periods;
     const periods = [['d', P.d, 'Today'], ['w', P.w, 'This week'], ['m', P.m, 'This month'], ['lm', addMonths(P.m, -1), 'Last month']];

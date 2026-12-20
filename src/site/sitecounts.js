@@ -2,7 +2,7 @@
 // one number per day and metric. A day is the site analytics' time zone's (siteTz: a setting on the page, UTC
 // until one is picked); changing the zone moves where days start from then on, and leaves counted days alone. A week's or a month's counter is kept on its first day (Monday, the 1st),
 // so "this week" is Monday to Sunday and "this month" the calendar month, everywhere: here, in the browser
-// (public/visit.js) and on the page (public/site-analytics.js).
+// (public/js/analytics/visit.js) and on the page (public/js/site/site-analytics.js).
 
 const now = () => Math.floor(Date.now() / 1000);
 

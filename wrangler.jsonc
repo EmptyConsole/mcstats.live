@@ -15,13 +15,15 @@
   // file (only served inside a server), and the site's own pages, so their link-preview image gets a full
   // address (src/index.js). What it doesn't handle it passes to the files in ./public itself, so a file missing
   // from the list below still works; listing it only saves running the Worker for it. Two are left off on purpose:
-  // /downloads/* (the Worker counts mod downloads) and /site-analytics.js (only the site's operators get it).
+  // /downloads/* (the Worker counts mod downloads) and /js/site/site-analytics.js (only the site's operators get
+  // it). So /js/site/ is listed a file at a time: never "!/js/*" or "!/js/site/*", which would hand that script
+  // to anyone (an exclusion can't be undone by a later rule).
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
     "run_worker_first": ["/*",
-      "!/extensions/*", "!/i18n/*", "!/partners/*", "!/trims/*", "!/og.png", "!/style.css",
-      "!/app.js", "!/admin-data.js", "!/dummy.js", "!/home.js", "!/homefoot.js", "!/homesky.js", "!/home3d.js", "!/liveview.js", "!/mcfont.js", "!/mcicons.js", "!/player3d.js", "!/site.js", "!/tenant.js", "!/ui.js", "!/visit.js", "!/track.js"]
+      "!/extensions/*", "!/i18n/*", "!/partners/*", "!/trims/*", "!/icons/*", "!/og.png", "!/style.css",
+      "!/js/dashboard/*", "!/js/home/*", "!/js/shared/*", "!/js/analytics/*", "!/js/site/site.js"]
   },
 
   // The mod versions shown on /new, read from mod/ (scripts/mod-info.mjs writes src/mod/modinfo.gen.js).

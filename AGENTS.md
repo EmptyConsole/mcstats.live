@@ -93,21 +93,29 @@ src/mod/                what the Worker knows about the mod (the mod itself is m
 
 src/discord/            the Discord bot (relay.js is the DiscordRelay DO)
 
-public/app.js           the whole server dashboard (~10k lines), one file, sections marked /* ---------- x ---------- */
-public/admin-data.js    Admin → Import data and Export data (sql.js, fflate), loaded only when an admin opens them
-public/stats.html       the dashboard page (only served inside a server, by the Worker)
-public/liveview.js      Liveview's page (three.js)
+public/                 served as it is. At its top only the pages and what must be at the site's top:
+  *.html                the pages; a file's name is its address (join.html is /join). stats.html is the dashboard
+                        page (only served inside a server, by the Worker); index.html is the landing page; mod,
+                        privacy, terms, account, servers, join, new and site-analytics are the site's own pages
+  style.css             every page's CSS (tokens and components: DESIGN.md)
+  favicon.ico, robots.txt, og.png   where browsers, crawlers and link previews look for them
+
+public/js/dashboard/    a server's pages
+  app.js                the whole server dashboard (~10k lines), one file, sections marked /* ---------- x ---------- */
+  tenant.js             runs before app.js on a server's page (reads window.MCS, which the Worker puts there)
+  admin-data.js         Admin → Import data and Export data (sql.js, fflate), loaded only when an admin opens them
+  liveview.js           Liveview's page (three.js)
+  dummy.js              made-up activity for /?dummydata
+public/js/home/         the landing page: home.js, home3d.js, homelive.js, homeworld.js, homefoot.js, and
+                        homesky.js, its sky (day and night), also behind /join, which wears its footer too
+public/js/site/         site.js, the site pages (/join, /new, /account, /servers); site-analytics.js, the
+                        operators' analytics page's script (served only to operators: wrangler.jsonc says how)
+public/js/shared/       used by more than one of those: ui.js (shared helpers), player3d.js (the 3D player),
+                        mcfont.js and mcicons.js (Minecraft's font and tooltips; items drawn as in an inventory slot)
+public/js/analytics/    track.js and visit.js, on every page (Analytics, below)
+public/icons/           the favicons and the home-screen icon (all but favicon.ico)
 public/i18n/<code>.js   a language's dictionary for the dashboard, keyed by the English it replaces
-public/style.css        every page's CSS (tokens and components: DESIGN.md)
-public/ui.js, site.js   shared helpers and the site pages (/join, /new, /account, /servers)
-public/index.html + home.js, home3d.js, player3d.js, homelive.js, homeworld.js, homefoot.js   the landing page
-public/homesky.js       the landing page's sky (day and night), also behind /join, which wears its footer too
-public/tenant.js        runs before app.js on a server's page (reads window.MCS, which the Worker puts there)
-public/mcfont.js, mcicons.js   Minecraft's font and tooltips; items drawn as in an inventory slot
-public/dummy.js         made-up activity for /?dummydata
-public/mod.html, privacy.html, terms.html, account.html, servers.html, join.html, new.html   the site's own pages
 public/partners/, trims/   partner banners on the landing page; armor trim patterns (credits in trims/CREDITS.txt)
-public/site-analytics.*  the operators' analytics page (the .js is served only to operators)
 public/extensions/<id>/     extensions: extension.js/.css for the page, optional server.js bundled into the Worker
 public/downloads/       released mod jars (counted by the Worker, so not in run_worker_first's exclusions)
 
@@ -142,7 +150,10 @@ test/                   vitest inside the Workers runtime; helpers.js (makes ser
 4. WebSockets and game textures are handled in the Worker (`HERE` in index.js), passed straight to that server's
    Presence/LiveRelay/ServerLink object.
 5. Everything else falls through to `public/` (wrangler `assets`). `run_worker_first` lists the static files that
-   skip the Worker; a file missing from that list still works, it just runs the Worker first.
+   skip the Worker, a folder at a time; a file missing from that list still works, it just runs the Worker first.
+   `/js/site/` is listed by file, never as a folder: site-analytics.js in it is only for operators, and the Worker
+   must see the request to check. The scripts' and icons' old addresses (`/app.js`, `/favicon.svg`) redirect to
+   where they are now (`OLD_FILES` in src/index.js); leave that in place.
 
 Isolation is the core rule: every per-server DO is named by the server's id (`scoped()` in tenantenv.js turns
 `idFromName('server')` into that id). Never add a code path that lets one server reach another's object or data.
@@ -182,7 +193,7 @@ Real player names (rosters) never go in the repo: `roster-*.json` is gitignored 
 
 ## Front end conventions
 
-- `public/app.js` is one big script, no modules. DOM via `el(tag, attrs, ...kids)` and `sv()` for SVG. Hash
+- `public/js/dashboard/app.js` is one big script, no modules. DOM via `el(tag, attrs, ...kids)` and `sv()` for SVG. Hash
   routes: `#/` (Activity), `#/player/<uuid>`, `#/chat`, `#/combat`, `#/live`, `#/admin/<section>`, and extension
   pages `#/<extension id>`. Routing is near "routing & refresh".
 - Times show in the server's zone (`TZ_NAME`), via the time helpers at the top of app.js. The place-based time zone
@@ -402,7 +413,7 @@ GitHub). `--all` fills every missing one.
   `wrangler dev`, anything on localhost, a `.localhost`/`.test`/`.local` name or a private LAN address) must not load
   the Google tag, send GA4 events, or count visits and downloads.
 - How that's kept: each page's `<head>` sets `window.mcsDev` from the hostname and only then loads the Google tag
-  (the same snippet is in every `public/*.html` and in `src/pages/gtag.js`; change them together). `public/track.js` and
-  `public/visit.js` send nothing while `mcsDev` is true, and the Worker ignores `/api/site/visit` and doesn't count
+  (the same snippet is in every `public/*.html` and in `src/pages/gtag.js`; change them together). `public/js/analytics/track.js` and
+  `public/js/analytics/visit.js` send nothing while `mcsDev` is true, and the Worker ignores `/api/site/visit` and doesn't count
   `/downloads/*.jar` when the request is for localhost (`src/site/siteanalytics.js`).
 - A new page gets the same `<head>` snippet. Don't add another analytics or tracking script without the same check.

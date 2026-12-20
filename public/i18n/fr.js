@@ -1,4 +1,4 @@
-// French (Français) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js
+// French (Français) for a server's pages: what visitors see, keyed by the English it replaces (public/js/dashboard/app.js
 // "language"; src/pages/lang.js says when it's used). {name} is filled in; a count's entry has its forms by the
 // language's plural rules. node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'fr', strings: {
@@ -465,7 +465,7 @@ window.MCS_I18N = { lang: 'fr', strings: {
   "Send (Enter)": "Envoyer (Entrée)",
   "Hide who's online": "Masquer qui est en ligne",
   "Show who's online": "Voir qui est en ligne",
-  // the top bar (public/tenant.js)
+  // the top bar (public/js/dashboard/tenant.js)
   "Save": "Enregistrer",
   "Saved": "Enregistré",
   "Sign in": "Se connecter",

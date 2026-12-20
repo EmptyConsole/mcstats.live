@@ -166,7 +166,7 @@ describe('who can change what', () => {
     expect(html).not.toMatch(/>Add-ons</);
     expect(html).toContain('<script src="/extensions/eggsmp/extension.js" defer></script>');
     expect(html).toContain('<link rel="stylesheet" href="/extensions/eggsmp/extension.css">');
-    expect(html.indexOf('/extensions/eggsmp/extension.js')).toBeLessThan(html.indexOf('src="/app.js"'));
+    expect(html.indexOf('/extensions/eggsmp/extension.js')).toBeLessThan(html.indexOf('src="/js/dashboard/app.js"'));
     expect(await page(b.slug, await idCookie(b, b.owner))).not.toContain('"/extensions/');
   });
 
@@ -227,7 +227,7 @@ describe('the language (src/pages/lang.js)', () => {
     html = await pageIn(a.slug, owner, 'fr');
     expect(html).toMatch(/<html lang="de"/);
     expect(dictionary(html)).toBe('de');
-    expect(html.indexOf('/i18n/de.js')).toBeLessThan(html.indexOf('src="/app.js"'));
+    expect(html.indexOf('/i18n/de.js')).toBeLessThan(html.indexOf('src="/js/dashboard/app.js"'));
     // and for someone who only joined with the password, too
     expect(dictionary(await pageIn(a.slug, await viewerCookie(a)))).toBe('de');
 
@@ -247,7 +247,7 @@ describe('the language (src/pages/lang.js)', () => {
       const html = await pageIn(a.slug, cookie);
       expect(dictionary(html), who).toBe('de');
       expect(adminDict(html), who).toBe(gets);
-      if (gets) expect(html.indexOf('/i18n/admin/de.js'), who).toBeLessThan(html.indexOf('src="/app.js"'));
+      if (gets) expect(html.indexOf('/i18n/admin/de.js'), who).toBeLessThan(html.indexOf('src="/js/dashboard/app.js"'));
     }
     // in English there's nothing to load, admin or not
     expect(adminDict(await pageIn(a.slug, `${owner}; mcs-lang=en`))).toBe(false);
@@ -340,8 +340,8 @@ describe('the language (src/pages/lang.js)', () => {
     // both dictionaries, the dashboard's and the landing page's own, ahead of the scripts that use them
     expect(html.indexOf('<script src="/i18n/ja.js" defer></script>')).toBeGreaterThan(0);
     expect(html.indexOf('<script src="/i18n/home/ja.js" defer></script>')).toBeGreaterThan(html.indexOf('/i18n/ja.js'));
-    expect(html.indexOf('/i18n/home/ja.js')).toBeLessThan(html.indexOf('src="/ui.js"'));
-    expect(html.indexOf('src="/ui.js"')).toBeLessThan(html.indexOf('src="/home.js"'));
+    expect(html.indexOf('/i18n/home/ja.js')).toBeLessThan(html.indexOf('src="/js/shared/ui.js"'));
+    expect(html.indexOf('src="/js/shared/ui.js"')).toBeLessThan(html.indexOf('src="/js/home/home.js"'));
 
     ({ html } = await home('mcs-lang=ar'));
     expect(html).toMatch(/<html lang="ar" dir="rtl"/);

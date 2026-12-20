@@ -1,4 +1,4 @@
-// Turkish (Türkçe) for a server's pages: what visitors see, keyed by the English it replaces (public/app.js "language";
+// Turkish (Türkçe) for a server's pages: what visitors see, keyed by the English it replaces (public/js/dashboard/app.js "language";
 // src/pages/lang.js says when it's used). {name} is filled in; Turkish nouns stay singular after a number.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'tr', strings: {
@@ -465,7 +465,7 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "Send (Enter)": "Gönder (Enter)",
   "Hide who's online": "Çevrimiçi olanları gizle",
   "Show who's online": "Çevrimiçi olanları göster",
-  // the top bar (public/tenant.js)
+  // the top bar (public/js/dashboard/tenant.js)
   "Save": "Kaydet",
   "Saved": "Kaydedildi",
   "Sign in": "Giriş yap",
