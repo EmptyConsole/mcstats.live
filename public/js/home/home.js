@@ -1385,8 +1385,19 @@
       line.classList.toggle('on', !!a);
       marked = a;
     }
-    addEventListener('resize', () => { if (marked) place(marked); });
-    document.fonts?.ready.then(() => { if (marked) place(marked); });
+    // the bar holds what fits in this language at this width (public/style.css, .bar-tight): it's measured, since
+    // the buttons and links are much longer in some languages than others
+    const barLeft = document.querySelector('.top-left');
+    const fit = () => {
+      top.classList.remove('bar-tight', 'bar-tighter');
+      if (wide.matches) for (const c of ['bar-tight', 'bar-tighter']) if (barLeft.scrollWidth > barLeft.clientWidth) top.classList.add(c);
+      if (marked) place(marked);
+    };
+    const fits = new ResizeObserver(fit);
+    fits.observe(top);
+    // the account's name takes Sign in's place once it's known (not the whole of .top-right, which fit itself resizes)
+    for (const el of document.querySelectorAll('.top-right > .top-acct')) fits.observe(el);
+    document.fonts?.ready.then(fit);
 
     let queued = false, lastY = scrollY, lastT = performance.now(), speed = 0;
     const update = () => {

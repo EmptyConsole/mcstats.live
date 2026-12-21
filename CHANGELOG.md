@@ -28,6 +28,9 @@ Nothing yet.
 
 ### Website
 
+- **The home page**'s top bar always shows the whole "mcstats" name. It was cut to "mcsta…" on some window widths, and
+  on every computer screen in some languages. Where there isn't room for everything, the bar leaves out "View a linked server", which is
+  also just below it.
 - **The home page** shows PLEX SMP's stats every time. Some visits got "The example server's stats can't be reached right
   now" instead, and a refresh didn't always help, because the site sometimes failed while it was reading that server's
   stats. It no longer does, and the page loads its stats faster too.

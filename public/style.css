@@ -3238,6 +3238,12 @@ button.wiz-step-btn:hover { background: var(--surface-2); }
 .home-nav { position: relative; display: flex; gap: 2px; margin-left: 18px; }
 .home .top-right .btn { text-decoration: none; }
 .home .top-left { display: flex; align-items: center; }
+/* The site's own name is never cut short here. Where the bar is too narrow for everything (which depends on the language),
+   public/js/home/home.js sets these: "View a linked server" goes first, as the same button is just below, then the links. */
+@media (min-width: 1001px) {
+  .home .brand { flex: none; }
+  .home .top.bar-tight .home-top-join, .home .top.bar-tighter .home-nav { display: none; }
+}
 .home .top-right { margin-left: auto; }
 /* --top-h is the top bar's height (public/js/home/home.js measures it): what sticks or is scrolled to stops under the bar, not behind it */
 html:has(body.home) { scroll-behavior: smooth; scroll-padding-top: calc(var(--top-h, 63px) + 20px); }
