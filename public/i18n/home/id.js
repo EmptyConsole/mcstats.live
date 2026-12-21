@@ -33,7 +33,6 @@ window.MCS_HOME_I18N = { lang: 'id', strings: {
   "All Rights Reserved.": "Hak cipta dilindungi.",
   "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.": "Bukan produk resmi Minecraft. Tidak disetujui oleh atau terkait dengan Mojang atau Microsoft.",
   "On this page": "Di halaman ini",
-  "Example pages": "Halaman contoh",
   "Hide who’s online": "Sembunyikan yang online",
   "Show who’s online": "Tampilkan yang online",
   "More of what mcstats does": "Lebih banyak yang bisa dilakukan mcstats",

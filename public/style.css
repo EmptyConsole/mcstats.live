@@ -3280,7 +3280,6 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .home-wbar { display: flex; align-items: center; gap: 16px; padding: 8px 12px; background: var(--bar); border-bottom: 1px solid var(--edge); }
 .home-wbrand { display: flex; align-items: center; gap: 8px; font: 400 20px/1 var(--px-20); white-space: nowrap; }
 .home-wbrand .logo { width: 16px; height: 16px; }
-.home-wtabs a { font-size: 13px; padding: 4px 10px; }
 .home-wbar .live { margin-left: auto; }
 /* inside a window is a page of the dashboard, in its own classes: only the page's own padding is set here */
 .home-wbody { padding: 14px 16px 18px; }
@@ -3704,7 +3703,6 @@ body.home:has(.foot-ready) .home-end::before {
   .home-more { grid-template-columns: minmax(0, 1fr); max-width: 560px; }
 }
 @media (max-width: 800px) {
-  .home-wtabs { display: none; }
 }
 @media (max-width: 600px) {
   .home-top-join { display: none; }

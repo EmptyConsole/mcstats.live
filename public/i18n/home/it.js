@@ -33,7 +33,6 @@ window.MCS_HOME_I18N = { lang: 'it', strings: {
   "All Rights Reserved.": "Tutti i diritti riservati.",
   "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.": "Non è un prodotto ufficiale di Minecraft. Non approvato da Mojang o Microsoft né associato a loro.",
   "On this page": "In questa pagina",
-  "Example pages": "Pagine di esempio",
   "Hide who’s online": "Nascondi chi è online",
   "Show who’s online": "Mostra chi è online",
   "More of what mcstats does": "Altro di ciò che fa mcstats",

@@ -33,7 +33,6 @@ window.MCS_HOME_I18N = { lang: 'zh-CN', strings: {
   "All Rights Reserved.": "保留所有权利。",
   "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.": "非 Minecraft 官方产品。未经 Mojang 或 Microsoft 批准，也与其无关。",
   "On this page": "本页内容",
-  "Example pages": "示例页面",
   "Hide who’s online": "隐藏在线玩家",
   "Show who’s online": "显示在线玩家",
   "More of what mcstats does": "mcstats 的更多功能",

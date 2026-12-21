@@ -33,7 +33,6 @@ window.MCS_HOME_I18N = { lang: 'vi', strings: {
   "All Rights Reserved.": "Bảo lưu mọi quyền.",
   "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.": "Không phải sản phẩm chính thức của Minecraft. Không được Mojang hay Microsoft phê duyệt và không liên kết với họ.",
   "On this page": "Trên trang này",
-  "Example pages": "Trang mẫu",
   "Hide who’s online": "Ẩn ai đang trực tuyến",
   "Show who’s online": "Xem ai đang trực tuyến",
   "More of what mcstats does": "Những gì mcstats còn làm được",

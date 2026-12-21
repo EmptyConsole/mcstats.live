@@ -33,7 +33,6 @@ window.MCS_HOME_I18N = { lang: 'ja', strings: {
   "All Rights Reserved.": "All Rights Reserved.",
   "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.": "Minecraft 公式の製品ではありません。Mojang または Microsoft の承認を受けておらず、関係もありません。",
   "On this page": "このページの内容",
-  "Example pages": "サンプルのページ",
   "Hide who’s online": "オンラインの人を隠す",
   "Show who’s online": "オンラインの人を表示",
   "More of what mcstats does": "mcstats でできること",

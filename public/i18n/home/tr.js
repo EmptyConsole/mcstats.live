@@ -33,7 +33,6 @@ window.MCS_HOME_I18N = { lang: 'tr', strings: {
   "All Rights Reserved.": "Tüm hakları saklıdır.",
   "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.": "Resmî bir Minecraft ürünü değildir. Mojang veya Microsoft tarafından onaylanmamıştır ve onlarla bağlantılı değildir.",
   "On this page": "Bu sayfada",
-  "Example pages": "Örnek sayfalar",
   "Hide who’s online": "Çevrimiçi olanları gizle",
   "Show who’s online": "Çevrimiçi olanları göster",
   "More of what mcstats does": "mcstats’in yaptığı diğer şeyler",

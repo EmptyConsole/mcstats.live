@@ -33,7 +33,6 @@ window.MCS_HOME_I18N = { lang: 'ko', strings: {
   "All Rights Reserved.": "All Rights Reserved.",
   "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.": "마인크래프트 공식 제품이 아닙니다. Mojang 또는 Microsoft의 승인을 받지 않았으며 이들과 관련이 없습니다.",
   "On this page": "이 페이지에서",
-  "Example pages": "예시 페이지",
   "Hide who’s online": "접속자 숨기기",
   "Show who’s online": "접속자 보기",
   "More of what mcstats does": "mcstats가 하는 일 더 보기",
