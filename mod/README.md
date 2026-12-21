@@ -282,34 +282,27 @@ off is kept in `config/mcstats-commands-off.txt`, so it holds from the start of 
 
 Dashboard admins can watch the world from the dashboard's Liveview tab: the terrain around their camera, every
 online player, nearby mobs, inventories and chests, and a feed of what happens. Watching never changes the world.
-With a second key they can also run commands as the server console and move items in containers. The dashboard's
+Those allowed controls can also run commands as the server console and move items in containers. The dashboard's
 [README](../README.md#liveview) describes the page; this is the server's side of it. What travels between the
 mod and the page, message by message, is in [PROTOCOL.md](PROTOCOL.md).
 
-**The server decides who gets in.** The dashboard has its own permissions (a super admin ticks Liveview and
-Liveview controls for an account there), but those are only half: the mod keeps its own list of dashboard
-accounts it lets in, checks it itself whenever a page connects or asks for controls, and only tells the dashboard
-what's on it. An account gets on the list by entering a key on the dashboard, or by an operator naming it here:
+**The website decides who gets in (2.22.0).** Everyone with the **Liveview** tick on the server's Admin → Roles page may
+watch, and everyone with **Liveview controls** may use the controls. Owners and admins have both from the start, and
+the site's operators can always do both. There's no key to enter. Taking a tick away ends an open view within
+seconds. On the server you can still turn it off for everyone: `liveview=false` turns off all of Liveview and
+`liveview_control=false` only the controls (saved changes are picked up within a few seconds).
 
-| Command | Who | |
-| --- | --- | --- |
-| `/liveview key viewer` | operators | Makes a new viewer key and shows it once (click to copy). Admins enter it on the dashboard, once per account, to watch. |
-| `/liveview key control` | operators | The same for the control key: commands and item moves from the dashboard. |
-| `/liveview access` | operators | The accounts on the server's list, and which may use controls. |
-| `/liveview access viewer <email>` | operators | Lets that dashboard account watch, without a key (and takes controls away if it had them). |
-| `/liveview access control <email>` | operators | Lets it watch and use controls. |
-| `/liveview access remove <email>` | operators | Takes it off the list. If it's watching, it's disconnected. |
-| `/liveview who` | operators | The dashboard accounts watching right now, and which have controls on. |
+`/liveview who` (operators) lists the dashboard accounts watching right now, and which have controls on.
 
-Run the key commands in game rather than from the console, so the key stays out of the server log. Only the
-keys' hashes are kept, with the access list, in `config/mcstats-liveview.json`; don't publish that file, and
-don't delete it to get a new key: run the command again. A new key replaces the old one at once. A new viewer key also empties the access list: everyone watching
-is disconnected and has to enter it (or be allowed by name again). A new control key puts everyone back to
-watching only. To take access away from one person, use `/liveview access remove`.
+Leave Liveview controls ticked only for people you'd make an operator: it runs anything the console can. Watching
+alone can never change the world.
 
-Give the control key only to people you'd make an operator: it runs anything the console can. The viewer key
-alone can never change the world. Every command and item move from the dashboard is logged with the account
-that made it:
+**Before 2.22.0** the server also kept its own list of accounts it let in, and an account needed both the tick and a
+place on it: by entering a key made with `/liveview key viewer` or `/liveview key control`, or by an operator's
+`/liveview access viewer|control|remove <email>`. Those commands still work and keep the list (with the keys' hashes, in
+`config/mcstats-liveview.json`; don't publish that file), but a mod from 2.22.0 doesn't check it.
+
+Every command and item move from the dashboard is logged with the account that made it:
 
 ```
 Liveview command from someone@example.org: /gamemode creative Steve
@@ -370,7 +363,7 @@ The Fabric mod's four mixins are replaced like this:
 
 Chat, /say and /me are read from Bukkit's events; joins, leaves, deaths and advancements from Paper's, as Paper finally
 words them, so one a plugin rewords is still logged as a join (or leave, death, advancement) of that player. Commands run
-from Liveview's control key go through the game's own command system, so other plugins' commands work too, and their
+from Liveview's controls go through the game's own command system, so other plugins' commands work too, and their
 answers come back to the dashboard.
 
 The plugin's User-Agent ends in `Paper` (`mcstats-chat/2.5.0 (Minecraft 26.2) Paper`), so the dashboard offers Paper
@@ -503,10 +496,10 @@ Search the server console (latest.log) for `mcstats-chat`:
 | `Web chat isn't connected: …` | Same reasons as below; the dashboard shows the message box as offline meanwhile. |
 | `Connected to the dashboard for Liveview (web chat is off, …)` | 2.8.0 or newer with `web_chat=false`: the connection is open for Liveview only. |
 | no `Web chat connected` at all | `web_chat=false` (and, from 2.8.0, `liveview=false`) in the config. From 2.7.0 the dashboard says web chat was turned off on the server, instead of that it isn't connected. |
-| `Liveview is ready but has no viewer key yet` | Liveview is on and waiting for an operator to run `/liveview key viewer` in game. |
+| `Liveview is on. Who may watch …` | Liveview is ready (2.22.0). Before that, `Liveview is ready but has no viewer key yet` meant it was waiting for `/liveview key viewer` in game. |
 | `Liveview connected to the dashboard`, `… is watching` | An admin opened the Liveview tab. |
 | `Liveview terrain is disabled: …` | The game's textures couldn't be fetched or packed; the rest of the line says why. Players, mobs and the feed still show. |
-| `Liveview is off: config/mcstats-liveview.json could not be read` | The keys file is damaged. Running `/liveview key viewer` starts it afresh (players who opted out have to do so again). |
+| `Liveview's old keys file couldn't be read: …` | The keys file is damaged. From 2.22.0 Liveview works without it. |
 | `Couldn't send chat: …` | The rest of the line says which part is wrong. |
 
 To test a config file from your own computer, put a copy named `mcstats-chat.properties` in the repo root
@@ -524,8 +517,8 @@ or pass another file's path.
 | `system_messages` | `false` to send only chat, without joins, leaves, deaths and advancements (default `true`) |
 | `web_chat` | `false` to stop showing chat sent from the dashboard (default `true`) |
 | `notice_every_15_minutes` | `false` to stop telling everyone on, every 15 minutes, that the server's stats are on mcstats.live; each player is still told once, a minute after joining (2.20.0; default `true`) |
-| `liveview` | `false` to turn Liveview off (default `true`; nobody can watch until a viewer key is made) |
-| `liveview_control` | `false` to refuse commands and item moves from the dashboard, whatever keys exist (default `true`) |
+| `liveview` | `false` to turn Liveview off (default `true`; who may watch is set on the website, Admin → Roles) |
+| `liveview_control` | `false` to refuse commands and item moves from the dashboard, whoever they're from (default `true`) |
 | `liveview_camera_chunks` | Chunks of terrain sent around a viewer's camera, 2 to 12 (default `8`) |
 | `liveview_player_chunks` | Chunks kept ready around each player, so jumping to them is instant, 0 to 4 (default `2`) |
 | `liveview_entity_blocks` | How far from a player or camera mobs are sent, in blocks, 0 to 128 (default `64`) |
@@ -545,7 +538,7 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-fabric-2.21.0+mc<mc>.jar (Fabric)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-fabric-2.22.0+mc<mc>.jar (Fabric)
                                  #   paper/<mc>/build/libs/mcstats-paper-2.17.0+mc<mc>.jar (Paper)
                                  #   forge/<mc>/build/libs/mcstats-forge-2.17.0+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version

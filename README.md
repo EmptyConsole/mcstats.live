@@ -75,8 +75,8 @@ scores, and a live death log.
 
 ### Liveview (for admins)
 
-A live 3D view of your world in the browser, just like spectator mode. Fly through the terrain, and click a player to look in their inventory. You can also look into any chest, and watch what happens as it happens. Admins can also run commands and move items, once the server
-allows it.
+A live 3D view of your world in the browser, just like spectator mode. Fly through the terrain, and click a player to look in their inventory. You can also look into any chest, and watch what happens as it happens. Admins can also run commands and move items. You choose who may do
+either on your server's Roles page.
 
 ### Discord bot
 
@@ -120,7 +120,7 @@ summary, and share chat both ways, with players talking into the game through `/
 ## Privacy
 
 Your server's data is kept apart from every other server's. A private server's pages open only with its password or
-join link. Chatting from the site and the admin pages need an mcstats account that's a member of your server. Liveview is opt-in and must be authorized and linked by a operator-only command from the server. See the
+join link. Chatting from the site and the admin pages need an mcstats account that's a member of your server. Only people you've ticked for Liveview on your Roles page can use Liveview (owners and admins to start with), and the mod's config file can turn it off. See the
 [Privacy Policy](https://mcstats.live/privacy) and [Terms of Service](https://mcstats.live/terms).
 
 ## Become a partner!

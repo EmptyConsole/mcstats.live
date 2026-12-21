@@ -23,6 +23,21 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.22.0 (2026-12-21)
+
+### Changed
+
+- **Liveview without keys.** Who may use Liveview is now set on your server's mcstats page, under Admin → Roles, and
+  nowhere else. Everyone with the Liveview tick can watch, and everyone with the Liveview controls tick can switch on
+  controls, which run commands as the server console. No viewer or control key is asked for.
+- **Check your ticks.** Owners and admins on your page have both ticks unless someone took them away, so they can use
+  Liveview and its controls as soon as this version runs, even if you never gave them a key; so can mcstats.live's own
+  operators. Untick Liveview controls for anyone you wouldn't make an operator.
+- **Turning it off.** `liveview_control=false` in `mcstats-chat.properties` turns the controls off for everyone, and
+  `liveview=false` all of Liveview, as before.
+- **The old commands.** `/liveview key` and `/liveview access` still work but no longer decide who gets in, and say so.
+  To stop someone, untick them on Admin → Roles: an open view closes within about 15 seconds.
+
 ## 2.21.0 (2026-12-21)
 
 ### Changed

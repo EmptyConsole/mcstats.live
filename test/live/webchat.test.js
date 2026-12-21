@@ -1,6 +1,6 @@
 // Who may send chat from the dashboard, and as whom: what Admin → Players and Roles say, nothing else.
 import { describe, expect, it } from 'vitest';
-import { env, SELF } from 'cloudflare:test';
+import { env, runInDurableObject, SELF } from 'cloudflare:test';
 import { accountCookie, call, makeServer, newKey, ORIGIN, viewerCookie } from '../helpers.js';
 import { hashAccountPassword } from '../../src/accounts/password.js';
 
@@ -365,6 +365,83 @@ describe('web chat turned off on the server', () => {
     expect((await addMember(s, 'other-admin@example.org', 'admin')).status).toBe(200);
     const other = await (await call(`/${s.slug}/api/liveview`, { cookie: await accountCookie('other-admin@example.org') })).json();
     expect(other).toMatchObject({ view: false, control: false });
+    sock.close();
+  });
+
+  it('a mod from 2.22.0 goes by the ticks on Roles alone, and losing one ends what is open', async () => {
+    const s = await makeServer('lv-roles');
+    const key = await newKey(s);
+    const wait = async (ok) => { for (let i = 0; i < 100 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 10)); };
+    const socket = async (path) => {
+      const res = await call(path, { headers: { Upgrade: 'websocket', Authorization: `Bearer ${key}`, 'User-Agent': 'mcstats-chat/2.22.0 (Minecraft 26.2)' } });
+      expect(res.status).toBe(101);
+      res.webSocket.accept();
+      return res.webSocket;
+    };
+    const sock = await socket('/api/ingest/link');
+    const say = (more) => sock.send(JSON.stringify({ type: 'liveview', roles: true, enabled: true, control: true, viewer_key: null, control_key: null, access: {}, ...more }));
+    say();
+    const state = async (cookie) => (await call(`/${s.slug}/api/liveview`, { cookie })).json();
+    await wait(async () => (await state(s.cookie)).server.liveview);
+    expect(await state(s.cookie)).toMatchObject({ server: { roles: true }, view: true, control: true });
+
+    // an admin gets in with no key; a member doesn't until they're ticked, and then only as far as the ticks say
+    const email = 'lv-roles-member@example.org';
+    expect((await addMember(s, 'lv-roles-admin@example.org', 'admin')).status).toBe(200);
+    expect(await state(await accountCookie('lv-roles-admin@example.org'))).toMatchObject({ view: true, control: true });
+    expect((await addMember(s, email, 'member')).status).toBe(200);
+    const cookie = await accountCookie(email);
+    expect((await call(`/${s.slug}/api/liveview`, { cookie })).status).toBe(403);
+    const tick = async (liveview, liveview_op) => (await call(`/${s.slug}/api/admin/roles`, { method: 'POST', cookie: s.cookie,
+      body: { email, perms: { view: true, chat: true, admin: false, liveview, liveview_op } } })).json();
+    const roles = await tick(true, false);
+    expect(roles).toMatchObject({ lv_roles: { enabled: true } });
+    expect(roles.users.find((u) => u.email === email).server).toBe('viewer');
+    expect(await state(cookie)).toMatchObject({ view: true, control: false, may_control: false });
+    // someone with no account here, and one who isn't a member, are still refused
+    expect((await call(`/${s.slug}/api/liveview`)).ok).toBe(false);
+    expect((await call(`/${s.slug}/api/liveview`, { cookie: await accountCookie('lv-stranger@example.org') })).ok).toBe(false);
+
+    // liveview_control=false on the server still turns controls off for everyone
+    say({ control: false });
+    await wait(async () => !(await state(s.cookie)).control);
+    expect(await state(s.cookie)).toMatchObject({ view: true, control: false });
+    say();
+    await wait(async () => (await state(s.cookie)).control);
+
+    // watching with controls on, then losing the ticks one at a time
+    await tick(true, true);
+    const relay = env.LIVEVIEW.get(env.LIVEVIEW.idFromName(s.id));
+    const mod = await socket('/api/ingest/liveview');
+    const told = [];
+    mod.addEventListener('message', (e) => told.push(e.data));
+    const opened = await call(`/${s.slug}/api/liveview/ws`, { cookie, headers: { Upgrade: 'websocket', Origin: ORIGIN } });
+    expect(opened.status).toBe(101);
+    const page = opened.webSocket;
+    const seen = [];
+    let closed = null;
+    page.addEventListener('message', (e) => seen.push(JSON.parse(e.data)));
+    page.addEventListener('close', (e) => { closed = e.code; });
+    page.accept();
+    page.send(JSON.stringify({ type: 'arm', on: true }));
+    await wait(() => seen.some((m) => m.type === 'armed'));
+    expect(seen).toContainEqual({ type: 'armed', on: true });
+
+    const due = () => runInDurableObject(relay, (o) => { o.checked = 0; });
+    await tick(true, false);
+    await due();
+    mod.send('ping');
+    await wait(() => seen.some((m) => m.type === 'armed' && !m.on));
+    expect(seen).toContainEqual({ type: 'armed', on: false, reason: 'not_allowed' });
+    expect(told).toContain('c{"v":1,"on":false}');
+    expect(closed).toBe(null);
+    await tick(false, false);
+    await due();
+    mod.send('ping');
+    await wait(() => closed);
+    expect(closed).toBe(4403);
+    expect(told).toContain('g1');
+    mod.close();
     sock.close();
   });
 });

@@ -9,7 +9,7 @@
 //   admin        the admin page: settings and analytics
 //   liveview     watch through Liveview
 //   liveview_op  Liveview's controls: commands and item moves
-// For Liveview these are only the dashboard's half. The Minecraft server keeps its own list of accounts
+// With a mod from 2.22.0 these alone decide who uses Liveview. An older one also keeps its own list of accounts
 // it lets in (src/live/liveview.js), and an account needs both.
 //
 // Roles are where the permissions start from:
@@ -122,7 +122,8 @@ async function rolesState(env, serverAccess) {
   };
   for (const r of roster.results) user(r.email).name = r.ign; // '@admin': the roster file's admins, who chat as Admin
   for (const r of visits.results) if (EMAIL_RE.test(r.visitor)) user(r.visitor).seen = r.seen;
-  for (const [e, level] of Object.entries(serverAccess?.access || {})) user(e).server = level;
+  const lv = serverAccess?.roles; // a mod that goes by these permissions alone: its old list says nothing
+  if (!lv) for (const [e, level] of Object.entries(serverAccess?.access || {})) user(e).server = level;
   for (const r of rows.results) {
     const u = user(r.email);
     const role = ROLES.includes(r.role) ? r.role : 'member';
@@ -135,6 +136,7 @@ async function rolesState(env, serverAccess) {
   }
   // site operators are only listed once they've been here
   for (const e of list(env.SUPER_ADMIN_EMAIL)) if (users.has(e)) Object.assign(users.get(e), { super: true, perms: { ...ALL } });
+  if (lv?.enabled) for (const u of users.values()) u.server = !u.perms.liveview ? null : lv.control && u.perms.liveview_op ? 'control' : 'viewer';
   // who each one sends chat as, by the same rules as sending (src/live/link.js playerFor): Admin when they were
   // set to here, else their player on Admin → Players, else Admin for owners and admins; null when they can't chat
   for (const u of users.values()) {
@@ -151,6 +153,7 @@ async function rolesState(env, serverAccess) {
     linked: !!serverAccess?.linked,
     chat_off: !!serverAccess?.chat_off, // not connected because web chat is turned off on the server (mod before 2.8.0)
     lv_off: !!serverAccess?.lv_off, // not connected, web chat off, mod from 2.8.0: Liveview is off in its config
+    lv_roles: lv ? { enabled: lv.enabled } : null, // the mod goes by the ticks here alone (2.22.0); whether Liveview is on there
     roles: ROLES,
   });
 }

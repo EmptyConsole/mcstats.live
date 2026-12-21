@@ -10508,8 +10508,8 @@ const ROLE_PERMS = [
   ['view', LA('View'), LA('See the dashboard: Activity, Combat, the Chat log and player pages')],
   ['chat', LA('Chat'), LA('Send chat and whispers from the Chat log, as whoever “Chats as” says: the player their email is linked to on Players, or Admin')],
   ['admin', LA('Admin page'), LA('Settings and Analytics on the admin page (not Roles)')],
-  ['liveview', 'Liveview', LA('Watch the world live. The Minecraft server also has to let the account in')],
-  ['liveview_op', LA('Liveview controls'), LA('Run commands and move items from Liveview. The Minecraft server also has to allow it')],
+  ['liveview', 'Liveview', LA('Watch the world live')],
+  ['liveview_op', LA('Liveview controls'), LA('Run commands and move items from Liveview')],
 ];
 const roles = { data: null, busy: false };
 
@@ -10612,6 +10612,10 @@ function renderRoles() {
     }
   };
   const serverCell = (u) => {
+    // a mod from 2.22.0 goes by the ticks here alone (d.lv_roles)
+    if (d.lv_roles && !u.server) return d.lv_roles.enabled
+      ? el('span', { class: 'muted', text: LA('Not let in'), title: LA('Tick Liveview to let this account watch') })
+      : el('span', { class: 'muted', text: LA('Liveview off'), title: LA('Liveview is turned off in the mod’s config file on the Minecraft server. Change liveview=false to true in mcstats-chat.properties to turn it on.') });
     if (!d.linked) return d.lv_off
       ? el('span', { class: 'muted', text: LA('Liveview off'), title: LA('Liveview is turned off in the mod’s config file on the Minecraft server. Change liveview=false to true in mcstats-chat.properties to turn it on.') })
       : d.chat_off
@@ -10706,7 +10710,8 @@ function renderRoles() {
   root.replaceChildren(
     el('section', { class: 'card adm-card' },
       el('div', { class: 'card-head' }, el('h2', { text: LA('Roles') }), el('span', { class: 'card-sub', text: LA('who belongs to this server, and what they may do; a change is saved at once') })),
-      el('p', { class: 'adm-note', text: LA('Members are people who signed in here with their email, or were added below. A role sets the ticks: Owner and Admin get everything, Member gets View and Chat. The difference: only an owner can make owners, and no one here can change or remove an owner; “Changed” means someone’s ticks differ from their role’s. Making someone an owner (owners only) asks for your account password, and can’t be undone here. “Chats as” is who their messages from the Chat log come from: their player (the one their email is linked to on Players) or Admin, with the yellow Admin tag instead of a name. Being a member here means nothing on any other server. For Liveview a tick here is half of it: the Minecraft server keeps its own list of who it lets in, and only the server can change that (the viewer and control keys, or /liveview access in game).') }),
+      el('p', { class: 'adm-note', text: LA('Members are people who signed in here with their email, or were added below. A role sets the ticks: Owner and Admin get everything, Member gets View and Chat. The difference: only an owner can make owners, and no one here can change or remove an owner; “Changed” means someone’s ticks differ from their role’s. Making someone an owner (owners only) asks for your account password, and can’t be undone here. “Chats as” is who their messages from the Chat log come from: their player (the one their email is linked to on Players) or Admin, with the yellow Admin tag instead of a name. Being a member here means nothing on any other server.') }),
+      el('p', { class: 'adm-note', text: LA('The Liveview tick lets someone watch, and Liveview controls lets them run commands as the server console, so tick it only for people you’d make an operator. If the mod is older than 2.22.0, the Minecraft server also has to let the account in (the viewer and control keys, or /liveview access in game).') }),
       el('div', { class: 'adm-table-wrap' }, el('table', { class: 'adm-table role-table' },
         el('thead', {}, el('tr', {},
           el('th', { text: LA('Sign-in') }),
@@ -12094,6 +12099,7 @@ function renderAdmin() {
       el('span', { class: 'adm-cmd-row' }, el('code', { text: cmd }), el('span', { class: 'adm-cmd-what', text: what })))));
     return card(LA('/liveview commands'), LA('for reference; these can’t be switched off here'),
       el('p', { class: 'adm-note', text: LA('They come with Liveview. All but help only work for the Minecraft server’s operators, so players can’t run them.') }),
+      el('p', { class: 'adm-note', text: LA('From mod 2.22.0, the Liveview ticks on Admin → Roles decide who may watch and use controls. The access and key commands only matter with an older mod.') }),
       el('h3', { class: 'adm-cmds-cap', text: LA('Everyone') }), list(LIVEVIEW_COMMANDS.filter((r) => !r[2])),
       el('h3', { class: 'adm-cmds-cap', text: LA('Operators') }), list(LIVEVIEW_COMMANDS.filter((r) => r[2])));
   };

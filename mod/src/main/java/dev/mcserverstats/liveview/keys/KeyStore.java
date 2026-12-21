@@ -16,6 +16,10 @@ import java.util.Set;
  * The two Liveview keys and who may use them, in {@code config/mcstats-liveview.json}. (Files written before 2.3.0
  * also list players who had hidden themselves, as {@code opt-out-uuids}; that's no longer read.)
  *
+ * <p>Since 2.22.0 nothing here decides who gets in: the dashboard's Liveview and Liveview controls permissions
+ * (Admin → Roles) do, and the relay's viewers aren't checked against this list. It's still kept, and told to the
+ * dashboard, because its file and commands are in use. What follows is what they meant to a mod before that.
+ *
  * <p>The viewer key lets a dashboard account watch; the control key lets it also run commands and move items. Only
  * each key's PBKDF2 hash is kept. A key that was never made is null, and nothing can be unlocked with it.
  *

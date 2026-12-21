@@ -4,7 +4,7 @@ package dev.mcserverstats.liveview;
  * Liveview's settings, from {@code config/mcstats-chat.properties}.
  *
  * @param enabled            whether the dashboard may watch at all ({@code liveview})
- * @param control            whether the dashboard may run commands and move items, with the control key ({@code liveview_control})
+ * @param control            whether the dashboard may run commands and move items ({@code liveview_control})
  * @param cameraChunkRadius  chunks of terrain sent around a viewer's camera, at most 12
  * @param playerChunkRadius  chunks kept ready around each player, at most 4
  * @param entityRadiusBlocks how far from a player or camera mobs are sent

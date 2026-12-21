@@ -1593,10 +1593,8 @@
       h('ul', { class: 'wiz-list' },
         h('li', {}, h('strong', { text: 'Web chat ' }), code('web_chat'), ': people on your server’s page can send messages into the game, where they show as ',
           code('[Web] Name: message'), '. Who may send is on the Admin page, under Roles.'),
-        h('li', {}, h('strong', { text: 'Liveview ' }), code('liveview'), ': admins can watch the world in 3D from the Liveview tab. Nobody can watch until an operator runs ',
-          code('/liveview key viewer'), ' in game and an admin types that key into the Liveview tab.'),
-        h('li', {}, h('strong', { text: 'Liveview controls ' }), code('liveview_control'), ': admins who also enter the control key (',
-          code('/liveview key control'), ') can run console commands and move items in chests from the website. Give that key only to people you’d make an operator.')));
+        h('li', {}, h('strong', { text: 'Liveview ' }), code('liveview'), ': owners and admins can watch the world in 3D from the Liveview tab. Who may is on the Admin page, under Roles.'),
+        h('li', {}, h('strong', { text: 'Liveview controls ' }), code('liveview_control'), ': owners and admins can run console commands and move items in chests from the website. Under Roles, leave Liveview controls ticked only for people you’d make an operator.')));
 
     const head = shareParts();
     frame(`${s.name} is set up`, s.info.first_upload_at ? 'Its stats fill in as things happen on the server.' : 'Its stats fill in once the mod’s first upload arrives (the Connect the mod step).',

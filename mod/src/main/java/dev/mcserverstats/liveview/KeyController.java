@@ -7,7 +7,7 @@ import java.util.function.Consumer;
 public interface KeyController {
 	void resetKey(KeyStore.Level level, Consumer<Result> done);
 
-	/** Every dashboard account the server lets in, and how far. */
+	/** Every dashboard account on the server's list, and how far it was let in (see {@link KeyStore}). */
 	java.util.Map<String, KeyStore.Level> accessList();
 
 	/**

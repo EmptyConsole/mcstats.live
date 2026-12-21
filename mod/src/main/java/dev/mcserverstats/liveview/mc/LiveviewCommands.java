@@ -16,7 +16,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * {@code /liveview}: operators make its two keys, choose who may watch and see who is watching.
+ * {@code /liveview}: operators see who is watching. Its key and access commands are from before
+ * 2.22.0, when the server itself chose who may watch; they still keep its keys and list, and say the website decides now.
  *
  * <p>VERIFIED by javap on the 26.2 merged jar: {@code Commands.hasPermission(PermissionCheck)} returns a
  * {@code PermissionProviderCheck}, which implements {@code Predicate}; {@code Commands.LEVEL_ADMINS};
@@ -37,7 +38,7 @@ public final class LiveviewCommands {
 						.then(Commands.literal("who")
 								.requires(dev.mcserverstats.compat.Compat.admins())
 								.executes(context -> who(context.getSource(), watchers)))
-						// Who may use Liveview is the server's call: this list names every dashboard account that may.
+						// the server's own list, which no longer decides who gets in (ROLES_NOTE)
 						.then(Commands.literal("access")
 								.requires(dev.mcserverstats.compat.Compat.admins())
 								.executes(context -> access(context.getSource(), keys))
@@ -54,6 +55,13 @@ public final class LiveviewCommands {
 								.then(Commands.literal("control").executes(context -> reset(context.getSource(), keys, KeyStore.Level.CONTROL)))));
 	}
 
+	/** Said after the commands that used to decide who gets in. */
+	private static final String ROLES_NOTE = "Since mod 2.22.0 this doesn't decide who may use Liveview: the Liveview and Liveview controls ticks on the server's mcstats page do (Admin, then Roles).";
+
+	private static void rolesNote(CommandSourceStack source) {
+		source.sendSuccess(() -> Component.literal(ROLES_NOTE).withStyle(ChatFormatting.YELLOW), false);
+	}
+
 	// Every /liveview command, each a line you can click to put it in the chat box. Operators also see theirs.
 	// The same list is on the dashboard's Liveview page (public/js/dashboard/liveview.js, LIVEVIEW_COMMANDS).
 	private static final String[][] PLAYER_HELP = {
@@ -61,12 +69,6 @@ public final class LiveviewCommands {
 	};
 	private static final String[][] OPERATOR_HELP = {
 			{"/liveview who", "Who is watching right now"},
-			{"/liveview access", "Which dashboard accounts may use Liveview"},
-			{"/liveview access viewer <account>", "Let an account watch"},
-			{"/liveview access control <account>", "Let an account watch and use controls"},
-			{"/liveview access remove <account>", "Take an account off the list"},
-			{"/liveview key viewer", "Make a new viewer key (the old one stops working)"},
-			{"/liveview key control", "Make a new control key (the old one stops working)"},
 	};
 
 	private static int help(CommandSourceStack source) {
@@ -76,6 +78,7 @@ public final class LiveviewCommands {
 		if (op) {
 			source.sendSuccess(() -> Component.literal("Operators").withStyle(ChatFormatting.YELLOW), false);
 			for (String[] line : OPERATOR_HELP) source.sendSuccess(() -> helpLine(line), false);
+			source.sendSuccess(() -> Component.literal("Who may watch and use controls is set on the server's mcstats page: Admin, then Roles.").withStyle(ChatFormatting.GRAY), false);
 		}
 		return 1;
 	}
@@ -91,12 +94,13 @@ public final class LiveviewCommands {
 
 	private static int access(CommandSourceStack source, KeyController keys) {
 		try {
+			rolesNote(source);
 			var list = keys.accessList();
 			if (list.isEmpty()) {
-				source.sendSuccess(() -> Component.literal("No dashboard account may use Liveview yet. One gets on the list by entering the viewer key, or with /liveview access viewer <account>."), false);
+				source.sendSuccess(() -> Component.literal("This server's own list is empty."), false);
 				return 1;
 			}
-			source.sendSuccess(() -> Component.literal(list.size() == 1 ? "1 dashboard account may use Liveview:" : list.size() + " dashboard accounts may use Liveview:"), false);
+			source.sendSuccess(() -> Component.literal("This server's own list, from before:"), false);
 			for (var entry : list.entrySet()) {
 				boolean control = entry.getValue() == KeyStore.Level.CONTROL;
 				Component line = Component.literal("  " + entry.getKey())
@@ -116,6 +120,7 @@ public final class LiveviewCommands {
 			MinecraftServer server = source.getServer();
 			java.util.concurrent.CompletableFuture<String> done = new java.util.concurrent.CompletableFuture<>();
 			keys.setAccess(account, level, done::complete);
+			rolesNote(source);
 			try {
 				String answer = done.get(2, java.util.concurrent.TimeUnit.SECONDS);
 				source.sendSuccess(() -> Component.literal(answer), false);
@@ -191,9 +196,7 @@ public final class LiveviewCommands {
 					.withStyle(style -> style.withClickEvent(dev.mcserverstats.compat.Compat.copyToClipboard(key)))
 					.withStyle(ChatFormatting.GREEN, ChatFormatting.UNDERLINE);
 			source.sendSuccess(() -> Component.literal("New Liveview " + which + " (click to copy, shown once): ").append(secret), false);
-			source.sendSuccess(() -> Component.literal(level == KeyStore.Level.VIEWER
-					? "Dashboard admins enter it once to watch. Any earlier viewer key no longer works, and everyone watching was disconnected."
-					: "Dashboard admins who can already watch enter it once to run commands and move items. Any earlier control key no longer works."), false);
+			rolesNote(source);
 			if (!fromPlayer) {
 				source.sendSuccess(() -> Component.literal("Run this command in game next time to keep the key out of the server log."), false);
 			}

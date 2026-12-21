@@ -9,11 +9,11 @@
 // section. Nothing here talks to the Minecraft server directly.
 //
 // Two tiers, kept apart on purpose:
-//   watching   needs the "liveview" permission here and the server to let the account in: it does once the
-//              account has entered the server's viewer key (the gate card asks for it), or an operator
+//   watching   needs the "liveview" permission (Admin → Roles). A mod before 2.22.0 also has to let the account
+//              in: once it has entered the server's viewer key (the gate card asks for it), or an operator
 //              has allowed it by name in game;
-//   controls   running commands and moving items. Needs the "liveview_op" permission and the server's say
-//              (the control key, or an operator), and is off every time the page opens until it's switched
+//   controls   running commands and moving items. Needs the "liveview_op" permission (and, with such a mod, the
+//              control key or an operator), and is off every time the page opens until it's switched
 //              on with the button at the top.
 // Watching never changes the world.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
@@ -3845,11 +3845,15 @@ const steps = (...items) => {
 };
 // The mod's settings file on the server: the Paper plugin keeps it in its plugin folder, the mods in config/.
 const configFile = (a) => (a?.server?.edition === 'paper' ? 'plugins/mcstats/mcstats-chat.properties' : 'config/mcstats-chat.properties');
-// After the connection is open: the key, or letting the account in by name. Shared by the cards that end in it.
+// After the connection is open, with a mod before 2.22.0 (a newer one goes by Admin → Roles alone): the key, or letting the account in by name. Shared by the cards that end in it.
 const keySteps = [
   ['In game, as an operator (or from the server console), run ', code('/liveview key viewer'), '. The game shows the key once: click it to copy.'],
   ['Come back here and enter it. Or skip the key: the operator runs ', code('/liveview access viewer'), ' followed by your mcstats account’s email, and this page opens by itself.']
 ];
+const keyStepsFor = (a) => {
+  const [major, minor] = String(a?.server?.version || '').split('.').map(Number);
+  return a?.server?.roles || major > 2 || (major === 2 && minor >= 22) ? [] : keySteps;
+};
 // What the card says for each thing that can be in the way. `text` is a list of strings and nodes, or a function
 // of the last answer from /api/liveview that returns one.
 const GATES = {
@@ -3882,7 +3886,7 @@ const GATES = {
     title: 'Liveview is switched off on the server',
     text: (a) => [
       para('The server is running mcstats ', a?.server?.version || 'mod', ', which works with web chat off, but Liveview itself is turned off in its settings, so it isn’t connected for Liveview. To turn it on:'),
-      steps(['On the Minecraft server, open ', code(configFile(a)), ' and set ', code('liveview=true'), '. Saved changes are picked up within a few seconds, with no restart. Web chat can stay off.'], ...keySteps),
+      steps(['On the Minecraft server, open ', code(configFile(a)), ' and set ', code('liveview=true'), '. Saved changes are picked up within a few seconds, with no restart. Web chat can stay off.'], ...keyStepsFor(a)),
       para('If it already says ', code('liveview=true'), ', the mod couldn’t reach the dashboard: the server’s log says why, and says “Connected to the dashboard for Liveview” once it works.')
     ],
     retry: true
@@ -3892,21 +3896,21 @@ const GATES = {
     title: 'Liveview is switched off on the server',
     text: (a) => [
       para('The server is connected, but Liveview is turned off in the mod’s settings. To turn it on:'),
-      steps(['On the Minecraft server, open ', code(configFile(a)), ' and set ', code('liveview=true'), '. Saved changes are picked up within a few seconds, with no restart.'], ...keySteps)
+      steps(['On the Minecraft server, open ', code(configFile(a)), ' and set ', code('liveview=true'), '. Saved changes are picked up within a few seconds, with no restart.'], ...keyStepsFor(a))
     ],
     retry: true
   },
   noKey: {
     title: 'No viewer key yet',
     text: [
-      para('Liveview is on, but the Minecraft server decides who may watch, and nobody has made a viewer key yet.'),
+      para('Liveview is on, but this version of the mod has the Minecraft server decide who may watch, and nobody has made a viewer key yet. Either update the mod to 2.22.0 or newer, which lets in everyone with the Liveview tick on Admin → Roles, or:'),
       steps(...keySteps)
     ],
     retry: true
   },
   key: {
     title: 'Enter the viewer key',
-    text: ['The Minecraft server decides who may watch. An operator gets the key in game with ', code('/liveview key viewer'), ' and you enter it once, or they let this account in themselves with ', code('/liveview access viewer'), ' and its email.'],
+    text: ['With mod 2.22.0 or newer on the server, everyone with the Liveview tick on Admin → Roles gets straight in. The one it’s running is older and decides for itself: an operator gets the key in game with ', code('/liveview key viewer'), ' and you enter it once, or they let this account in themselves with ', code('/liveview access viewer'), ' and its email.'],
     form: true
   }
 };

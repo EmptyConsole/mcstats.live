@@ -39,7 +39,7 @@ import java.util.regex.Pattern;
  * <pre>
  *   o{"v":3,"who":"a@b.c","control":false}   a viewer opened the page (v is its number on this socket)
  *   g3                                       viewer 3 left
- *   c{"v":3,"on":true}                       viewer 3 switched controls on or off (the dashboard checked the control key)
+ *   c{"v":3,"on":true}                       viewer 3 switched controls on or off (the dashboard checked its permission)
  *   m3 {...}                                 a message from viewer 3's page, as the page sent it
  *   a{"id":7,"name":"&lt;sha256&gt;.png"}          the dashboard wants an asset (texture atlas, models, a skin)
  *   pong
@@ -167,36 +167,16 @@ public final class RelayLink {
 		disconnect(why);
 	}
 
-	/** The viewer key changed: everyone watching has to enter the new one. */
+	/** Liveview was turned off in the settings: every page watching is disconnected. */
 	public void dropViewers(String why) {
 		disconnect(why);
 	}
 
-	/** The control key changed (or controls were turned off): every viewer goes back to watching only. */
+	/** Controls were turned off in the settings: every viewer goes back to watching only. */
 	public void lockControls() {
 		for (Viewer viewer : viewers.values()) {
 			viewer.control = false;
 			viewer.queue.enqueue(runtime.status(false), false);
-		}
-	}
-
-	/** The server took controls away from one account. */
-	public void lockControls(String account) {
-		for (Viewer viewer : viewers.values()) {
-			if (viewer.who.equalsIgnoreCase(account) && viewer.control) {
-				viewer.control = false;
-				viewer.queue.enqueue(runtime.status(false), false);
-			}
-		}
-	}
-
-	/** The server took one account off its list: its pages are disconnected. */
-	public void dropAccount(String account, String why) {
-		for (Viewer viewer : List.copyOf(viewers.values())) {
-			if (viewer.who.equalsIgnoreCase(account)) {
-				text("x{\"v\":" + viewer.id + ",\"code\":\"denied\"}");
-				gone(viewer.id);
-			}
 		}
 	}
 
@@ -306,15 +286,10 @@ public final class RelayLink {
 			return;
 		}
 		String who = clean(obj.string("who"));
-		// The dashboard has its own checks, but the server's list is the one that counts.
-		if (!runtime.mayWatch(who)) {
-			text("x{\"v\":" + id + ",\"code\":\"denied\"}");
-			LogOnce.logger().info("Liveview: {} tried to watch but isn't on the server's list", who);
-			return;
-		}
+		// Who may watch is set on the dashboard (Admin → Roles, the Liveview tick), which checked it before sending this.
 		gone(id); // a number reused before its "gone" arrived
 		Viewer viewer = new Viewer(id, who);
-		viewer.control = Boolean.TRUE.equals(obj.bool("control")) && runtime.mayControl(who);
+		viewer.control = Boolean.TRUE.equals(obj.bool("control")) && runtime.controlAllowed();
 		viewers.put(id, viewer);
 		lastViewerAt = System.currentTimeMillis();
 		runtime.ensureAssets();
@@ -339,7 +314,7 @@ public final class RelayLink {
 		if (viewer == null) {
 			return;
 		}
-		boolean next = on && runtime.mayControl(viewer.who);
+		boolean next = on && runtime.controlAllowed();
 		if (next != viewer.control) {
 			viewer.control = next;
 			LogOnce.logger().info("Liveview: {} switched controls {}", viewer.who, next ? "on" : "off");
@@ -448,12 +423,12 @@ public final class RelayLink {
 
 	/**
 	 * {"type":"command","id","command"}: runs as the server console and answers {"type":"command_result","id","ok",
-	 * "lines"}, or "locked":true when this viewer hasn't switched controls on (which needs the control key).
+	 * "lines"}, or "locked":true when this viewer hasn't switched controls on (which needs the dashboard's Liveview controls permission).
 	 */
 	private void command(Viewer viewer, Json.Obj obj) {
 		Double rawId = obj.number("id");
 		long id = rawId == null ? 0 : rawId.longValue();
-		if (!viewer.control || !runtime.mayControl(viewer.who)) {
+		if (!viewer.control || !runtime.controlAllowed()) {
 			viewer.queue.enqueue("{\"type\":\"command_result\",\"id\":" + id + ",\"ok\":false,\"locked\":true,\"lines\":[\"Controls are locked.\"]}", false);
 			return;
 		}
@@ -499,7 +474,7 @@ public final class RelayLink {
 		Double rawId = obj.number("id");
 		long id = rawId == null ? 0 : rawId.longValue();
 		Outbound out = viewer.queue;
-		if (!viewer.control || !runtime.mayControl(viewer.who)) {
+		if (!viewer.control || !runtime.controlAllowed()) {
 			out.enqueue("{\"type\":\"container_result\",\"id\":" + id + ",\"ok\":false,\"locked\":true,\"message\":\"Controls are locked.\"}", false);
 			return;
 		}

@@ -99,7 +99,7 @@ public final class LiveviewRuntime implements KeyController {
 		return running && settings.get().enabled();
 	}
 
-	/** Whether the dashboard may run commands and move items at all (each viewer still needs the control key). */
+	/** Whether the dashboard may run commands and move items at all (each viewer also needs the Liveview controls permission there). */
 	public boolean controlAllowed() {
 		LiveSettings current = settings.get();
 		return current.enabled() && current.control();
@@ -153,7 +153,9 @@ public final class LiveviewRuntime implements KeyController {
 		keyId(out, store, KeyStore.Level.VIEWER);
 		out.append(",\"control_key\":");
 		keyId(out, store, KeyStore.Level.CONTROL);
-		// who the server lets in: the dashboard shows and obeys this list, and can't add to it
+		// 2.22.0: the dashboard's own permissions decide who may watch and use controls; keys and the list aren't checked
+		out.append(",\"roles\":true");
+		// the server's list from before that, which a dashboard that doesn't know "roles" still goes by
 		out.append(",\"access\":{");
 		if (store != null) {
 			boolean first = true;
@@ -261,18 +263,6 @@ public final class LiveviewRuntime implements KeyController {
 		}
 	}
 
-	/** Whether the server lets this dashboard account watch. */
-	public boolean mayWatch(String who) {
-		KeyStore store = keys;
-		return store != null && store.access(who) != null;
-	}
-
-	/** Whether the server lets this dashboard account run commands and move items. */
-	public boolean mayControl(String who) {
-		KeyStore store = keys;
-		return controlAllowed() && store != null && store.access(who) == KeyStore.Level.CONTROL;
-	}
-
 	@Override
 	public java.util.Map<String, KeyStore.Level> accessList() {
 		KeyStore store = keys;
@@ -299,22 +289,13 @@ public final class LiveviewRuntime implements KeyController {
 					synchronized (keysFile) {
 						changed = level == null ? store.remove(account) : store.allow(account, level, false);
 					}
-					RelayLink current = relay;
 					if (level == null) {
-						if (current != null) {
-							current.dropAccount(account, "the server took this account off its list");
-						}
-						answer = changed ? account + " can no longer use Liveview." : account + " wasn't on the list.";
-					} else if (level == KeyStore.Level.VIEWER) {
-						if (current != null) {
-							current.lockControls(account);
-						}
-						answer = changed ? account + " may watch through Liveview (no controls)." : account + " could already watch, and nothing more.";
+						answer = changed ? account + " is off this server's list." : account + " wasn't on the list.";
 					} else {
-						answer = changed ? account + " may watch and use controls through Liveview." : account + " already had controls.";
+						answer = account + (changed ? " is now" : " was already") + " on this server's list" + (level == KeyStore.Level.VIEWER ? ", to watch." : ", to watch and use controls.");
 					}
 					if (changed) {
-						LogOnce.logger().info("Liveview access: {}", answer);
+						LogOnce.logger().info("Liveview list: {}", answer);
 						keysChanged.run();
 					}
 				} catch (Throwable thrown) {
@@ -531,17 +512,9 @@ public final class LiveviewRuntime implements KeyController {
 						}
 						key = store.reset(level);
 					}
-					RelayLink current = relay;
-					if (current != null) {
-						if (level == KeyStore.Level.VIEWER) {
-							current.dropViewers("the viewer key was replaced");
-						} else {
-							current.lockControls();
-						}
-					}
 					LogOnce.logger().info(level == KeyStore.Level.VIEWER
-							? "Liveview viewer key was replaced; every account has to enter the new one"
-							: "Liveview control key was replaced; controls are locked for every account until it enters the new one");
+							? "Liveview viewer key was replaced"
+							: "Liveview control key was replaced");
 					result = new Result(key, null);
 					try {
 						keysChanged.run();
@@ -573,7 +546,7 @@ public final class LiveviewRuntime implements KeyController {
 					keys = KeyStore.load(configDir);
 				}
 			} catch (IOException thrown) {
-				LogOnce.logger().warn("Liveview is off: {}. Make a new viewer key in game with /liveview key viewer to start afresh.", thrown.getMessage());
+				LogOnce.logger().warn("Liveview's old keys file couldn't be read: {}. Liveview works without it.", thrown.getMessage());
 			}
 			PlayerHub createdHub = new PlayerHub(config.cameraChunkRadius(), config.playerChunkRadius(), config.entityRadiusBlocks(), assetStore);
 			createdHub.start();
@@ -584,9 +557,8 @@ public final class LiveviewRuntime implements KeyController {
 				return;
 			}
 			running = true;
-			KeyStore store = keys;
-			if (config.enabled() && store != null && store.id(KeyStore.Level.VIEWER) == null) {
-				LogOnce.logger().info("Liveview is ready but has no viewer key yet. An operator runs /liveview key viewer in game to make one; the dashboard asks for it once per account.");
+			if (config.enabled()) {
+				LogOnce.logger().info("Liveview is on. Who may watch and use controls is set on the server's mcstats page, under Admin, then Roles.");
 			}
 			try {
 				keysChanged.run();

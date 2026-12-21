@@ -52,21 +52,30 @@ own relay. Pages say which backend they're watching with `?backend=<name>` on `/
 ## Keys and who may do what
 
 Nothing here is a login: the dashboard has already signed the person in (their mcstats account) and checked the
-account has its Liveview permission (and, for controls, its Liveview controls permission). On top of that, the
-mod keeps its own list of accounts it lets in, and that list is what counts: it is sent to the dashboard as
-`access` in `{"type":"liveview","enabled","control","viewer_key","control_key","access":{"a@b.c":"viewer"|"control"}}`
-(when the web chat connection opens and whenever anything in it changes), the dashboard never adds to it, and
+account has its Liveview permission (and, for controls, its Liveview controls permission).
+
+**From 2.22.0** that's all it takes. The mod says so with `"roles":true` in
+`{"type":"liveview","roles":true,"enabled","control","viewer_key","control_key","access":{…}}` (sent when the web chat
+connection opens and whenever anything in it changes). It accepts every `o` and, unless `liveview_control=false`, every
+`c`: the Worker sends them only for accounts that may. While someone watches, the relay looks at the permissions again
+every 15 seconds and sends `g` or `c…"on":false` for an account that lost one. Keys and `access` are still sent, and
+mean nothing to a Worker that knows `roles`.
+
+**Before 2.22.0** (no `roles`) the mod keeps its own list of accounts it lets in on top of that, sent as
+`access: {"a@b.c":"viewer"|"control"}`. The dashboard never adds to it, and
 the mod checks it again itself: a viewer whose account isn't on it is dropped with `x…"code":"denied"` (close
 code 4403), and `c` only switches controls on for an account listed as `control`. Accounts get on the list by
-entering a key, or by an operator's `/liveview access` command.
+entering a key, or by an operator's `/liveview access` command:
 
 - **Watching** needs the viewer key. `POST /api/liveview/unlock {"level":"viewer","key":"…"}` sends the key down
   the web chat connection (`{"type":"liveview_key","id","level","key","who"}`); the mod checks it against the
   hash in `config/mcstats-liveview.json`, puts the account on its list if it's right, sends the new list, and
   answers `{"type":"ack","id","ok","error"?}` with `error` one of `wrong`, `not_set`, `limited` (5 wrong tries a
   minute per account), `off`.
-- **Controls** need the control key, entered the same way with `"level":"control"`, and then have to be switched
-  on for each connection: the page sends `arm`, the relay checks the account may use controls (both halves), and tells
+- **Controls** need the control key, entered the same way with `"level":"control"`.
+
+**With any version** controls have to be switched
+  on for each connection: the page sends `arm`, the relay checks the account may use controls, and tells
   the mod with `c`. The mod only then accepts `command` and `container_move` from that viewer, and reports
   `control` in every `status`. A new connection always starts with controls off.
 

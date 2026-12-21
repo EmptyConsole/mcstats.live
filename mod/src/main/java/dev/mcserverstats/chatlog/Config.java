@@ -75,13 +75,13 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 			notice_every_15_minutes=true
 
 			# Liveview: admins can watch the world in 3D from the page's Liveview tab.
-			# Nobody can watch until an operator runs /liveview key viewer in game and an admin
-			# types that key into the Liveview tab. true = on, false = off.
+			# Who may watch is set on that page, under Admin > Roles: everyone with the Liveview tick,
+			# which owners and admins have from the start. true = on, false = off for everyone.
 			liveview=true
 
-			# Liveview controls: admins who also enter the control key (/liveview key control) can run
-			# console commands and move items in chests from the website. Give that key only to people
-			# you'd make an operator. true = on, false = off (watching still works).
+			# Liveview controls: everyone with the Liveview controls tick there (owners and admins have it
+			# from the start) can run console commands and move items in chests from the website. Leave it
+			# ticked only for people you'd make an operator. true = on, false = off (watching still works).
 			liveview_control=true
 
 			# How much of the world a viewer is sent: chunks around the camera (2-12), chunks kept ready around

@@ -24,10 +24,14 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-21 · mod 2.21.0
+## 2026-12-21 · mod 2.21.0, 2.22.0
 
 ### Website
 
+- **Liveview** no longer asks for a key (needs mod 2.22.0): everyone with the Liveview tick on **Admin → Roles** can watch,
+  and everyone with Liveview controls can use the controls. Owners and admins have both unless they're unticked, so check
+  who has Liveview controls: it runs commands as the server console. Taking a tick away ends an open view, or its
+  controls, within about 15 seconds.
 - **Admin → Performance** has 1h and 6h ranges besides 24h, 7d and 30d, and its charts zoom and scroll like the Activity
   page's: pinch (or Ctrl+scroll) to zoom, scroll sideways to move, without the browser going Back or Forward.
 - **Admin → Server → Config file builder**: pick the mod's settings and get `mcstats-chat.properties` to copy or
@@ -41,6 +45,11 @@ Nothing yet.
   so on. **Admin → Teams → Call them** picks teams or groups whatever they come from.
 - The chat log's online list keeps showing who was on last when nothing new has come in for a while, saying "No live
   data since …" instead of a bare "No recent data", as the Activity page does. The Online now tile says the same.
+
+### Mod 2.22.0
+
+- Liveview goes by the ticks on Admin → Roles alone, with no viewer or control key. `liveview=false` and
+  `liveview_control=false` still turn it off on the server. [Details](mod/CHANGELOG.md#2220-2026-12-21)
 
 ### Mod 2.21.0
 

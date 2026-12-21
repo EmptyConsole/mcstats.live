@@ -3,14 +3,18 @@
 // The server mod (2.0.0) does the work: it samples players, mobs and terrain and builds the messages the
 // page draws from. Nothing about the world is stored here. This file is the door and the pipe:
 //
-//   The door. Two locks, and it takes both. The dashboard's: the account's "liveview" permission, and
-//   "liveview_op" for controls, which a super admin sets on Admin → Roles (src/accounts/roles.js). The server's:
-//   the mod keeps its own list of accounts it lets in, and tells this side what's on it. An account gets
+//   The door. The account's "liveview" permission, and "liveview_op" for controls, set on Admin → Roles
+//   (src/accounts/roles.js). With a mod from 2.22.0 (it says "roles" when it connects) that's all of it, so taking
+//   a permission away also has to end what's already open: the relay looks again while someone watches (recheck).
+//
+//   A mod before that has a lock of its own as well, and it takes both:
+//   it keeps its own list of accounts it lets in, and tells this side what's on it. An account gets
 //   on by entering the viewer key (an operator makes it in game with /liveview key viewer; the mod checks
 //   it), or the control key for controls, or by an operator naming it (/liveview access viewer <email>).
 //   Only the server can change that list: /liveview access remove <email> takes an account off, and a new
-//   key empties it. The mod checks the list again itself when a page connects. Controls are also off
-//   each time the page opens, until they're switched on.
+//   key empties it. The mod checks the list again itself when a page connects.
+//
+//   With any mod, controls are off each time the page opens, until they're switched on.
 //
 //   The pipe. The mod can't be reached from the internet (no open port, no certificate), so, as with
 //   web chat, it dials out: one WebSocket to /api/ingest/liveview, opened only while someone watches
@@ -32,7 +36,7 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import { siblingEnv } from '../core/tenantenv.js';
-import { loadPerms } from '../accounts/roles.js';
+import { forgetPerms, loadPerms } from '../accounts/roles.js';
 import { json, ingestDenied } from '../core/util.js';
 import { webChatOff } from './link.js';
 import { compareVersions } from '../mod/modupdate.js';
@@ -45,6 +49,7 @@ const ASSET_WAIT_MS = 30_000;
 const MAX_ASSET_BYTES = 32 * 1024 * 1024;
 const ASSET_NAME = /^[0-9a-f]{64}\.(png|json)$/;
 const KEY_LEVELS = ['viewer', 'control'];
+const RECHECK_MS = 15_000; // how often the relay looks at its viewers' permissions again
 
 // On a network each backend has its own world, so its own connection and relay (src/stats/backends.js): the one the
 // request is for (the page says with ?backend=, the mod with its backend), '' on a single server.
@@ -54,7 +59,7 @@ const mayWatch = new Map(); // email -> when it was last found allowed to watch 
 const MAY_WATCH_MS = 20_000;
 
 // What the mod last said about Liveview on the server: { linked, version, edition, live: { enabled, control,
-// viewer_key, control_key } | null, chat_off, lv_off }. live is null when the mod is older than 2.0.0 or not connected.
+// roles, viewer_key, control_key } | null, chat_off, lv_off }. live is null when the mod is older than 2.0.0 or not connected.
 // Both of the others mean it isn't connected while its uploads say web chat is off (src/live/link.js webChatOff):
 //   chat_off  and its mod is older than 2.8.0, which doesn't open the connection Liveview's handshake goes over
 //             without web chat;
@@ -77,22 +82,26 @@ async function serverState(env) {
   }
 }
 
-// What this account may do right now: { view, control }. Two locks, and it takes both:
-//   the dashboard's   the account's "liveview" and "liveview_op" permissions (src/accounts/roles.js), set by a super admin;
-//   the server's      its own list of accounts it lets in (live.access), which an account gets onto by entering
+// What this account may do right now: { view, control }:
+//   the dashboard's   the account's "liveview" and "liveview_op" permissions (src/accounts/roles.js), set on Admin → Roles.
+//                     A mod from 2.22.0 (live.roles) goes by these alone, as long as Liveview and controls are on there;
+//   the server's      an older mod also has to have the account on its own list of accounts it lets in (live.access), which an account gets onto by entering
 //                     a key or by an operator naming it in game, and which only the server can change.
 // Neither holds while the server isn't connected.
 function grants(perms, email, live) {
   if (!email || !live?.enabled || !perms?.liveview) return { view: false, control: false };
+  if (live.roles) return { view: true, control: !!live.control && !!perms.liveview_op };
   const level = live.access?.[email.toLowerCase()];
   const view = level === 'viewer' || level === 'control';
   return { view, control: view && level === 'control' && !!live.control && !!perms.liveview_op };
 }
 
-// For the roles page: { linked, chat_off, lv_off, access: { email: 'viewer' | 'control' } } as the server has it.
+// For the roles page: { linked, chat_off, lv_off, access: { email: 'viewer' | 'control' } } as the server has it, and
+// roles: null, or { enabled, control } (what's on there) for a mod that goes by the permissions alone and has no say per account.
 export async function serverAccess(env) {
   const s = await serverState(env);
-  return { linked: s.linked, chat_off: s.chat_off, lv_off: s.lv_off, access: s.live?.access || {} };
+  return { linked: s.linked, chat_off: s.chat_off, lv_off: s.lv_off, access: s.live?.access || {},
+    roles: s.live?.roles ? { enabled: !!s.live.enabled, control: !!s.live.control } : null };
 }
 
 // GET /api/liveview: { server: { linked, chat_off, lv_off, version, edition, liveview, control, keys: { viewer, control } }, may_control, view, control }
@@ -101,6 +110,7 @@ export async function serverAccess(env) {
 //   server.version   the mod's version, connected now or last heard from; edition 'fabric', 'paper', 'forge' or null
 //   server.liveview  whether the server has Liveview at all (false: mod too old, or turned off)
 //   server.control   whether the server lets the dashboard run commands
+//   server.roles     whether its mod goes by the dashboard's permissions alone (2.22.0): no keys to enter
 //   server.keys      which keys have been made in game
 //   may_control      whether the dashboard allows this account controls (its "liveview_op" permission)
 //   view, control    whether the server lets this account watch, and use controls
@@ -116,6 +126,7 @@ async function liveviewState(env, who) {
       liveview: !!s.live?.enabled,
       old: s.linked && !s.live, // connected, but the mod doesn't know about Liveview (older than 2.0.0)
       control: !!s.live?.control,
+      roles: !!s.live?.roles,
       keys: { viewer: !!s.live?.viewer_key, control: !!s.live?.control_key },
     },
     may_control: !!who.perms.liveview_op,
@@ -217,7 +228,7 @@ export async function handleLiveview(request, env, url, who, ctx) {
   const isAsset = path.startsWith('/api/liveview/assets/');
   if (isAsset && Date.now() - (mayWatch.get(who.email) || 0) < MAY_WATCH_MS) return asset(request, env, url, ctx);
 
-  // the view itself: only for an account that entered the current viewer key
+  // the view itself: only for an account that may watch (grants)
   const s = await serverState(env);
   const g = grants(who.perms, who.email, s.live);
   if (!g.view) return json({ error: 'locked', reason: s.linked ? 'locked' : 'offline' }, s.linked ? 403 : 503);
@@ -253,7 +264,7 @@ export async function connectLiveview(request, env) {
 const CLOSE = {
   REPLACED: 4000, // a newer connection took this one's place
   BAD: 4400, // the page sent something the mod wouldn't take
-  DENIED: 4403, // the server doesn't have this account on its list (any more)
+  DENIED: 4403, // this account may not watch (any more): its permission here, or an older mod's list
   FULL: 4429, // too many pages watching
   SERVER_GONE: 4502, // the mod's connection ended (server stopped, key replaced, Liveview turned off)
   NO_SERVER: 4503, // the server isn't connected to the dashboard at all
@@ -278,6 +289,29 @@ export class LiveRelay extends DurableObject {
     this.pages = null; // v -> socket, rebuilt from the sockets themselves after a sleep
     this.assets = new Map(); // request id -> { chunks, size, type, resolve }
     this.nextAsset = 1;
+    this.checked = Date.now(); // when its viewers' permissions were last looked at (recheck)
+  }
+
+  // Someone whose Liveview permission was taken away stops watching, and someone who lost Liveview controls goes back
+  // to watching only, within RECHECK_MS. Run by whatever comes through (fromMod, fromPage), so it costs nothing asleep.
+  async recheck() {
+    if (Date.now() - this.checked < RECHECK_MS) return;
+    this.checked = Date.now();
+    for (const [v, ws] of [...this.pageSockets()]) {
+      const { email } = ws.deserializeAttachment();
+      forgetPerms(this.env, email); // this isolate's copy may be from before the change
+      const perms = await loadPerms(this.env, { email });
+      const a = ws.deserializeAttachment(); // as it is now: it may have changed meanwhile
+      if (!perms.liveview) {
+        this.pageSockets().delete(v);
+        try { this.mod()?.send(`g${v}`); } catch {}
+        try { ws.close(CLOSE.DENIED, 'not allowed any more'); } catch {}
+      } else if (a.armed && !perms.liveview_op) {
+        ws.serializeAttachment({ ...a, armed: false });
+        try { this.mod()?.send(`c${JSON.stringify({ v, on: false })}`); } catch {}
+        this.tell(ws, { type: 'armed', on: false, reason: 'not_allowed' });
+      }
+    }
   }
 
   mod() {
@@ -413,6 +447,7 @@ export class LiveRelay extends DurableObject {
 
   async webSocketMessage(ws, message) {
     const a = ws.deserializeAttachment() || {};
+    this.ctx.waitUntil(this.recheck().catch((err) => console.error('liveview recheck:', err.message)));
     if (a.mod) return this.fromMod(ws, message);
     if (a.v == null) return;
     return this.fromPage(ws, a, message);
@@ -483,7 +518,7 @@ export class LiveRelay extends DurableObject {
         let reason = null;
         if (on) {
           // Looked up every time, never remembered: the account may have been allowed controls since this
-          // page connected, or lost them (on the server's list, or in its permissions here).
+          // page connected, or lost them (in its permissions here, or on an older mod's list).
           const [s, perms] = await Promise.all([serverState(this.env), loadPerms(this.env, { email: a.email })]);
           if (!grants(perms, a.email, s.live).control) { on = false; reason = perms.liveview_op ? 'locked' : 'not_allowed'; }
         }
@@ -510,7 +545,9 @@ export class LiveRelay extends DurableObject {
     }
     if (a.v == null) return;
     const pages = this.pageSockets();
-    if (pages.get(a.v) === ws) pages.delete(a.v);
+    const now = pages.get(a.v);
+    if (now && now !== ws) return; // its number is already another page's: the mod was told when this one was put out
+    pages.delete(a.v);
     const mod = this.mod();
     if (mod) try { mod.send(`g${a.v}`); } catch {}
   }

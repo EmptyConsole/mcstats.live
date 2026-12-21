@@ -21,7 +21,7 @@ It runs on Cloudflare (Workers, Durable Objects, D1), so nothing needs to stay o
   versions added.
 - **Liveview** (admins only, optional): a fourth tab that shows the world as it is right now, in 3D, straight from
   the server mod: fly a camera through the terrain, follow a player, open inventories and chests, read what's
-  happening. It's behind two keys that are made on the Minecraft server (see [Liveview](#liveview)).
+  happening. Who may is set on Admin → Roles (see [Liveview](#liveview)).
 - **Discord bot** (optional): one bot for the whole site. An owner adds it to their Discord server from
   Admin → Discord in two clicks. It answers `/online`, `/player`, `/top`, `/seen`, `/deaths` and `/server` from that
   server's stats, and posts a live status message, joins, deaths, advancements, a daily summary and (if the owner
@@ -580,8 +580,8 @@ saved at once (table `user_perms`, `src/accounts/roles.js`):
 | **View** | See the dashboard at all. Without it every page says the account has no access. |
 | **Chat** | Send chat and whispers from the Chat log, as whoever the row's **Chats as** says (below). |
 | **Admin page** | The admin page, except Roles. |
-| **Liveview** | Watch through Liveview, once the Minecraft server lets the account in. |
-| **Liveview controls** | Run commands and move items from Liveview, once the server allows that too. |
+| **Liveview** | Watch through Liveview. |
+| **Liveview controls** | Run commands (as the server console) and move items from Liveview. |
 
 Everything here is per server. Each member has a **role**, which sets their ticks: **Owner** (all five, and this
 section), **Admin** (all five) and **Member** (View and Chat). Anyone who can look at the server becomes a member by
@@ -596,8 +596,8 @@ links their email to) or **Admin** (the yellow Admin tag instead of a name). It'
 choice: anyone can be set to chat as Admin, whatever their role and whether or not they have a player, and set back
 (`user_perms.chat_admin`; the player stays linked). Owners and admins with no player always send as Admin; a member
 with none can't send until they're linked or set to Admin.
-"Changed" means someone's ticks differ from their role's; **Reset** puts them back. The last column shows the Minecraft server's own say for Liveview (see [Liveview](#liveview)): a tick here
-is only half of it, and that half can't be given from the dashboard.
+"Changed" means someone's ticks differ from their role's; **Reset** puts them back. The last column shows what the account can do in Liveview right now. With a mod older than 2.22.0 that's the Minecraft
+server's own say, which a tick here can't give (see [Liveview](#liveview)).
 
 **Super admins** are the account emails in the `SUPER_ADMIN_EMAIL` secret (comma-separated): the site's operators.
 Signed in on any server, they can do everything there and can't be changed from the page:
@@ -747,8 +747,8 @@ It used to be a separate mod with its own web page and passwords, and is now par
 1. The dashboard needs nothing: Liveview is part of every server's page, shown to its admins.
 2. The server runs the mod, 2.0.0 or newer ([Getting the mod](#getting-the-mod)). If the standalone Liveview mod
    from before was installed, remove it (see [mod/CHANGELOG.md](../mod/CHANGELOG.md)).
-3. In game, as an operator, run `/liveview key viewer`, open the Liveview tab and enter the key. For controls,
-   do the same with `/liveview key control` when the page asks.
+3. Open the Liveview tab: everyone with the Liveview tick on Admin → Roles gets straight in (mod 2.22.0; an older one
+   asks for a key first, below).
 
 **Watching** (the World, Players and Log sections):
 
@@ -762,28 +762,25 @@ It used to be a separate mod with its own web page and passwords, and is now par
 - T or Enter types a chat message, sent the same way as from the Chat log (`[Web] <you> message`).
 - Watching never changes the world. A player can hide from it in game with `/liveview optout`.
 
-**The Minecraft server decides who gets in.** The Liveview permission isn't enough to watch: the server keeps its
-own list of dashboard accounts it lets in (in the mod's `config/mcstats-liveview.json`), and the dashboard can
-read that list but not add to it. An account gets on it in one of two ways:
+**Who gets in** is set on Admin → [Roles](#roles-who-may-do-what): the **Liveview** permission to watch, whatever the
+account's role, and **Liveview controls** for the controls. Owners and admins have both unless someone unticks them.
+The mod says it works this way when it connects (`roles`, mod 2.22.0). Since the ticks are all there is, the relay
+looks at them again every 15 seconds while someone watches (`recheck` in src/live/liveview.js): losing Liveview
+closes the view, losing Liveview controls switches the controls off.
 
-- **With the viewer key.** The first time, the page asks for it. An operator makes it in game with
-  `/liveview key viewer`; the game shows it once (click to copy). The mod checks what you type and puts the
-  account on its list, so it's asked once per account.
-- **By name.** An operator runs `/liveview access viewer <email>` (or `/liveview access control <email>`) in game.
-
-`/liveview access` lists who's on it, and `/liveview access remove <email>` takes an account off, disconnecting
-it if it's watching.
+**With a mod older than 2.22.0** the permission isn't enough: the server keeps its own list of dashboard accounts it
+lets in (in the mod's `config/mcstats-liveview.json`), and the dashboard can read that list but not add to it. An
+account gets on it with a key (`/liveview key viewer` or `/liveview key control` in game, entered once on the page) or
+by name (`/liveview access viewer <email>` or `control <email>`), and comes off with `/liveview access remove <email>`.
+A new viewer key empties the list; a new control key puts everyone back to watching only.
 
 **Controls** (running commands as the server console from the Console section or the in-view chat with `/`,
 moving items in an open chest, and the buttons that change a player: game mode, heal, teleport, kick…) are a
-second step: the **Liveview controls** permission here, and the server's say, which is the **control key**
-(`/liveview key control`) entered once per account, or `/liveview access control <email>` in game. Even
+second step: the **Liveview controls** permission. Even
 then controls are off every time the page opens: the button at the top says **Watching only** until you switch it
 to **Controls on** (amber), and nothing switches it on for you. Without controls the page can't change anything:
 the Worker and the mod both refuse.
 
-- Making a new viewer key empties the server's list: everyone watching is sent back to the key prompt. A new
-  control key puts everyone back to watching only. Either way the old key stops working at once.
 - `/liveview who` (operators) lists the accounts watching and which have controls on. Every command and item move
   from the dashboard is written to the server log with the account that made it.
 - On the server, `liveview=false` in `config/mcstats-chat.properties` turns it all off, and
@@ -1333,8 +1330,8 @@ copy-tenant -- --url http://localhost:8787 --owner you@example.org --local` copi
 
 **Liveview locally**: add `ADMIN_EMAIL=` and `SUPER_ADMIN_EMAIL=` with your `DEV_EMAIL` to `.dev.vars`, then run the mod against the local
 dashboard: in `mod/run/config/mcstats-chat.properties` set `url=http://localhost:8787/api/ingest/chat` and `token=`
-to the `CHAT_INGEST_TOKEN` above, accept the EULA in `mod/run/eula.txt`, and `cd mod && ./gradlew runServer`. Type
-`liveview key viewer` in the server console and enter the key on `http://localhost:8787/#/live`. Set
+to the `CHAT_INGEST_TOKEN` above, accept the EULA in `mod/run/eula.txt`, and `cd mod && ./gradlew runServer`. Then
+open `http://localhost:8787/#/live`. Set
 `pause-when-empty-seconds=0` in `mod/run/server.properties`, or the view freezes a minute after the server starts
 with nobody on it. `wrangler dev` restarts the Worker whenever a file changes, which drops the view's
 connections; the page reconnects by itself.
