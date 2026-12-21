@@ -3539,9 +3539,13 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .home-nav-line.on { opacity: 1; }
 .home-motion .home-shot .home-window { transform: perspective(1500px) rotateX(calc((1 - var(--p, 1)) * 8deg)) scale(calc(0.95 + var(--p, 1) * 0.05)); transform-origin: 50% 0; will-change: transform; }
 .home-motion .home-fvis, .home-motion #lv-demo > .lv-world { transform: translateY(calc((1 - var(--p, 1)) * 64px)) scale(calc(0.97 + var(--p, 1) * 0.03)); opacity: calc(0.3 + var(--p, 1) * 0.7); transform-origin: 50% 0; }
-.home-motion .home-ftext > *, .home-motion .home-live-head > * { transform: translateX(calc((1 - var(--p, 1)) * -22px)); opacity: var(--p, 1); }
-.home-motion .home-ftext > :nth-child(2), .home-motion .home-live-head > :nth-child(2) { transform: translateX(calc((1 - var(--p, 1)) * -36px)); }
-.home-motion .home-ftext > :nth-child(n + 3), .home-motion .home-live-head > :nth-child(n + 3) { transform: translateX(calc((1 - var(--p, 1)) * -50px)); }
+/* (from the side a line starts on, which a page can't be scrolled towards: from the other it would be wider than the window
+   until they had all come in) */
+.home-motion { --from: -1; }
+.home-motion[dir="rtl"] { --from: 1; }
+.home-motion .home-ftext > *, .home-motion .home-live-head > * { transform: translateX(calc((1 - var(--p, 1)) * var(--from) * 22px)); opacity: var(--p, 1); }
+.home-motion .home-ftext > :nth-child(2), .home-motion .home-live-head > :nth-child(2) { transform: translateX(calc((1 - var(--p, 1)) * var(--from) * 36px)); }
+.home-motion .home-ftext > :nth-child(n + 3), .home-motion .home-live-head > :nth-child(n + 3) { transform: translateX(calc((1 - var(--p, 1)) * var(--from) * 50px)); }
 /* A heading that sticks beside its example doesn't get pushed out by the next section at the speed of the
    page: just before that it's flicked up and away (.gone, set by home.js), and it springs back into place
    when the page is scrolled up again. */

@@ -46,6 +46,9 @@ Nothing yet.
 - **Admin → Server → Config file builder**: pick the mod's settings and get `mcstats-chat.properties` to copy or
   download. It only writes the file: nothing changes on the server or the site until you put the file in place.
 - **Admin → Server → AFK time** says what it does in fewer words.
+- **Combat** counts every death on servers with more than 50,000 of them. It used to stop at the oldest 50,000, so newer
+  kills and deaths were missing from the Combat page, players' combat cards and the Discord bot's figures.
+- **The home page in Arabic** is no longer wider than a phone's screen.
 - **Combat** starts on the last 7 days instead of all time.
 - **Online now** in Heads: a player on a team or group has their head's shadow in its colour.
 - **Busiest times** has a choice in **Admin → Layout & UI**: a button for each team (as before), only All and Mix, All

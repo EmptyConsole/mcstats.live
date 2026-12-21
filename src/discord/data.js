@@ -67,7 +67,14 @@ export async function leaderboard(srv, period = 'season') {
 
 // Every counted death in the season, as [id, ts, victim, killer, cause, mob] (src/stats/combat.js).
 async function deaths(srv, period = 'season') {
-  return (await srv.view(period === 'all' ? '/api/combat' : `/api/combat?season=${srv.season}`)).rows || [];
+  const rows = [];
+  for (let more = ''; more !== null;) { // a big server's come in pages
+    const q = [period !== 'all' && `season=${srv.season}`, more && `from=${more}`].filter(Boolean).join('&');
+    const page = await srv.view(`/api/combat${q && `?${q}`}`);
+    for (const row of page.rows || []) rows.push(row);
+    more = page.more ?? null;
+  }
+  return rows;
 }
 
 export function inPeriod(srv, period) {

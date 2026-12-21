@@ -157,6 +157,9 @@ async function describePending(db) {
 // uuid of each player named (by lowercased name) when it's known. after=ID gives only deaths logged since that id.
 // imported: null for mcstats's own; for an import's (src/admin/imports/plan.js; their ids are below zero, so they're never
 // "since" anything), [source, span_from, span_to] where only the session it happened in is known (seconds), else [source].
+// A big server has hundreds of thousands of them, so they come a page at a time: `more` is null, or where the next page
+// starts, asked for with &from=<it> beside whatever else was asked. (&limit= asks for smaller pages.)
+const PAGE = 50_000;
 export async function combatData(env, url, season) {
   const db = env.DB;
   await describePending(db);
@@ -165,13 +168,19 @@ export async function combatData(env, url, season) {
   // A live update (after=ID) reads only newer deaths by row number; the + keeps SQLite from reading the
   // whole season through the time index instead. A first load reads the season through that index.
   const T = after ? '+ts_ms' : 'ts_ms';
+  const limit = Math.min(PAGE, Math.max(1, Math.floor(Number(url.searchParams.get('limit'))) || PAGE));
+  const from = /^(\d{1,15}):(-?\d{1,15})$/.exec(url.searchParams.get('from') ?? '0:0');
+  if (!from) return json({ error: 'bad cursor' }, 400);
+  const [fromTs, fromId] = url.searchParams.has('from') ? [Number(from[1]), Number(from[2])] : [-1, 0];
   // on a network: one backend's deaths (?backend=), and each backend's own bounds where a season is for one (src/stats/seasons.js)
   const { lo, hi } = readSpan(season);
   const rows = await db.prepare(
     `SELECT id, ts_ms, ${canonName('victim')}, ${canonUuid('victim', 'victim_uuid')}, ${KILLER('')}, ${KILLER_UUID('')}, cause, mob, backend, weapon, weapon_item,
             source, time_unknown, span_from, span_to FROM deaths
-     WHERE ${T} >= ? AND ${T} < ? AND id > ? AND ${COUNTED} AND ${notHidden('victim')}${backendWhere(url, season)} ORDER BY ${T}, id LIMIT 50000`
-  ).bind(lo * 1000, hi * 1000, since).raw();
+     WHERE ${T} >= ? AND ${T} < ? AND id > ? AND (ts_ms > ? OR id > ?) AND ${COUNTED} AND ${notHidden('victim')}${backendWhere(url, season)} ORDER BY ${T}, id LIMIT ?`
+  ).bind(Math.max(lo * 1000, fromTs), hi * 1000, since, fromTs, fromId, limit + 1).raw();
+  const last = rows.length > limit ? rows[limit - 1] : null;
+  if (last) rows.length = limit;
   const uuids = {};
   let maxId = after;
   const out = rows.map(([id, ts, victim, victimUuid, killer, killerUuid, cause, mob, backend, weapon, item, source, unknown, spanFrom, spanTo]) => {
@@ -182,7 +191,7 @@ export async function combatData(env, url, season) {
     const imported = source ? (unknown ? [source, Math.floor(spanFrom / 1000), Math.floor(spanTo / 1000)] : [source]) : null;
     return [id, Math.floor(ts / 1000), victim, killer, cause || 'other', mob, backend, killer ? weapon : null, killer ? item : null, imported];
   });
-  return json({ cols: ['id', 'ts', 'victim', 'killer', 'cause', 'mob', 'backend', 'weapon', 'item', 'imported'], rows: out, uuids, max_id: maxId });
+  return json({ cols: ['id', 'ts', 'victim', 'killer', 'cause', 'mob', 'backend', 'weapon', 'item', 'imported'], rows: out, uuids, max_id: maxId, more: last ? `${last[1]}:${last[0]}` : null });
 }
 
 // The home page's cut of the season's fights (src/stats/homesummary.js), counted here rather than sent row by row: who

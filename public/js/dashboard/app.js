@@ -7122,8 +7122,16 @@ function loadCombat() {
   if (combat.pending) return combat.pending;
   if (combat.loaded && archived()) return Promise.resolve();
   combat.pending = (async () => {
-    const res = await api(combat.loaded ? `/api/combat?after=${combat.maxId}` : '/api/combat');
-    for (const [name, uuid] of Object.entries(res.uuids || {})) combat.uuids.set(name, uuid);
+    // a big server's come in pages: `more` is where the next one starts
+    const res = { rows: [], max_id: 0 };
+    for (let more = ''; more !== null;) {
+      const q = [combat.loaded && `after=${combat.maxId}`, more && `from=${more}`].filter(Boolean).join('&');
+      const page = await api(`/api/combat${q && `?${q}`}`);
+      for (const [name, uuid] of Object.entries(page.uuids || {})) combat.uuids.set(name, uuid);
+      res.rows = res.rows.concat(page.rows);
+      res.max_id = Math.max(res.max_id, page.max_id || 0);
+      more = page.more ?? null;
+    }
     const have = new Set(combat.rows.map((d) => d.id));
     // (imported: [source, span from, span to] for a death an import only knows the session of, src/admin/imports/plan.js)
     const fresh = res.rows.filter((r) => !have.has(r[0])).map(([id, ts, victim, killer, cause, mob, , weapon, item, imported]) => ({ id, ts, victim, killer, cause, mob, weapon, item, imported }));
