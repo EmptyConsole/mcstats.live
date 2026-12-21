@@ -23,6 +23,12 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.24.0 (2026-12-21)
+
+### Changed
+
+- **Small internal changes.** Your server works as it did on 2.23.0.
+
 ## 2.23.0 (2026-12-21)
 
 ### Fixed

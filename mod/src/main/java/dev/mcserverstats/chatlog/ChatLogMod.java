@@ -162,8 +162,9 @@ public final class ChatLogMod {
 		menus = new McstatsMenus(profiles, this::page, new Accounts(link));
 		advancements = new AdvancementReporter(uploader);
 		// "this server's stats are tracked by mcstats", a minute after each join and every 15 minutes (unless
-		// notice_every_15_minutes=false)
-		notice = new TrackingNotice(this::page, this::unlogged, this::noticeToEveryone, () -> uploader.config().noticeEvery15Minutes());
+		// notice_every_15_minutes=false; notice_first_join_only=true keeps the one after a join to a player's first)
+		notice = new TrackingNotice(this::page, this::unlogged, this::noticeToEveryone, () -> uploader.config().noticeEvery15Minutes(),
+				() -> uploader.config().noticeFirstJoinOnly());
 	}
 
 	// This server's pages on the dashboard ("https://…/<server>/"), or null while nobody has said: the web chat

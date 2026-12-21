@@ -13,6 +13,8 @@ describe('mod info', () => {
     expect(MOD.config_template).not.toMatch(/^url=/m);
     expect(MOD.default_url).toBe('https://mcstats.live/api/ingest/chat');
     expect(MOD.config_template).toMatch(/^token=$/m);
+    // left out on purpose: owners who need it are told to add the line (mod/…/chatlog/Config.java)
+    expect(MOD.config_template).not.toContain('notice_first_join_only');
   });
 
   it('lists a jar it serves for the default Minecraft version, and every jar names its range', () => {

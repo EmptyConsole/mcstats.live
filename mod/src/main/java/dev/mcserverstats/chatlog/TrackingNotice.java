@@ -13,11 +13,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.stats.Stats;
 
 // Lets players know this server's stats are tracked by mcstats, with a link to the server's page: each player hears
 // it a minute after they join (2.20.0; two seconds after before that), and
 // everyone on hears it every 15 minutes the server is up, unless notice_every_15_minutes=false (2.20.0). The one after
-// joining can't be turned off. Only once the dashboard has said where the server's page is: the web chat connection's
+// joining can't be turned off, but notice_first_join_only=true (2.24.0) sends it only on a player's first join. Only once the dashboard has said where the server's page is: the web chat connection's
 // hello, or any upload that got in (2.7.1; before that a server with web_chat=false never sent it). Until then
 // there's nothing to link to, and nothing is being tracked. The one for everyone goes in the chat log as a server
 // message (2.9.1), since everyone on saw it, even with system_messages=false (2.9.2); the one after a join doesn't,
@@ -26,22 +27,27 @@ final class TrackingNotice {
 	private static final long EVERY_NANOS = 15L * 60 * 1_000_000_000L;
 	// after a join, once they've settled in, rather than among the join message and whatever else greets them
 	private static final long AFTER_JOIN_NANOS = 60L * 1_000_000_000L;
+	// the same minute in ticks, as the game counts time played
+	private static final int AFTER_JOIN_TICKS = 60 * 20;
 
 	private final Supplier<String> page; // the server's dashboard page, ending in "/", or null
 	private final BiConsumer<Component, Runnable> unlogged;
 	private final BiConsumer<MinecraftServer, Component> logged; // into the chat log, as sent to everyone on
 	private final BooleanSupplier repeat; // notice_every_15_minutes in the config file
+	private final BooleanSupplier firstJoinOnly; // notice_first_join_only in the config file
 	private long next; // System.nanoTime() of the next one for everyone
 	private final List<Pending> joins = new ArrayList<>();
 
-	private record Pending(UUID player, long due) {} // due: System.nanoTime()
+	// due: System.nanoTime(). first: they hadn't played long enough before this join to have heard it
+	private record Pending(UUID player, long due, boolean first) {}
 
 	TrackingNotice(Supplier<String> page, BiConsumer<Component, Runnable> unlogged, BiConsumer<MinecraftServer, Component> logged,
-			BooleanSupplier repeat) {
+			BooleanSupplier repeat, BooleanSupplier firstJoinOnly) {
 		this.page = page;
 		this.unlogged = unlogged;
 		this.logged = logged;
 		this.repeat = repeat;
+		this.firstJoinOnly = firstJoinOnly;
 	}
 
 	// Server thread: the server is up; the first one for everyone is 15 minutes from now.
@@ -52,7 +58,14 @@ final class TrackingNotice {
 
 	// Server thread: a player joined. They hear it a minute from now, if they're still on.
 	void joined(ServerPlayer player) {
-		if (joins.size() < 500) joins.add(new Pending(player.getUUID(), System.nanoTime() + AFTER_JOIN_NANOS));
+		if (joins.size() < 500) joins.add(new Pending(player.getUUID(), System.nanoTime() + AFTER_JOIN_NANOS, isFirst(player)));
+	}
+
+	// Whether this counts as a player's first join, by the time played in the game's own statistics, which are kept with
+	// the world: so nobody who already plays here is taken for new when the setting is switched on, and there's no list
+	// to keep. Someone who left before their minute was up hasn't heard it yet, so their next join still counts.
+	private static boolean isFirst(ServerPlayer player) {
+		return player.getStats().getValue(Stats.CUSTOM, Stats.PLAY_TIME) < AFTER_JOIN_TICKS;
 	}
 
 	// Server thread, the end of every tick.
@@ -63,6 +76,7 @@ final class TrackingNotice {
 				Pending j = it.next();
 				if (now - j.due() < 0) continue;
 				it.remove();
+				if (firstJoinOnly.getAsBoolean() && !j.first()) continue;
 				ServerPlayer p = s.getPlayerList().getPlayer(j.player());
 				Component msg = message();
 				if (p != null && msg != null) unlogged.accept(msg, () -> p.sendSystemMessage(msg));

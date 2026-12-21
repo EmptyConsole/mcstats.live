@@ -24,7 +24,7 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-21 · mod 2.21.0, 2.22.0, 2.23.0
+## 2026-12-21 · mod 2.21.0, 2.22.0, 2.23.0, 2.24.0
 
 ### Website
 
@@ -70,6 +70,10 @@ Nothing yet.
   so on. **Admin → Teams → Call them** picks teams or groups whatever they come from.
 - The chat log's online list keeps showing who was on last when nothing new has come in for a while, saying "No live
   data since …" instead of a bare "No recent data", as the Activity page does. The Online now tile says the same.
+
+### Mod 2.24.0
+
+Small internal changes. [Details](mod/CHANGELOG.md#2240-2026-12-21)
 
 ### Mod 2.23.0
 

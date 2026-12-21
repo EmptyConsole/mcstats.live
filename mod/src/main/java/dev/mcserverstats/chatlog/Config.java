@@ -23,11 +23,14 @@ import dev.mcserverstats.liveview.LiveSettings;
 // with every upload and connection as X-MCS-Backend. "" on a single server, and when backend= isn't a good name.
 // noticeEvery15Minutes (2.20.0): false stops the "tracked by mcstats.live" message everyone on hears every 15 minutes
 // (TrackingNotice). The one each player hears a minute after joining is sent either way.
+// noticeFirstJoinOnly (2.24.0): true sends that one after joining only the first time a player joins, not every time.
+// Off unless the file says so. It's left out of TEMPLATE on purpose, so it's in no new config file or the dashboard's
+// config file builder, and out of the README and release notes: owners who need it are told to add the line.
 record Config(String url, String token, boolean recordChat, boolean systemMessages, boolean webChat,
 		LiveSettings liveview, String resourcePack, boolean autoUpdate, boolean updateWithoutRestart, boolean autoRestart,
-		boolean afk, int afkAfterSeconds, String backend, boolean noticeEvery15Minutes) {
+		boolean afk, int afkAfterSeconds, String backend, boolean noticeEvery15Minutes, boolean noticeFirstJoinOnly) {
 	static final int AFK_AFTER_MINUTES = 5;
-	static final Config EMPTY = new Config("", "", true, true, true, LiveSettings.DEFAULT, "", true, true, false, true, AFK_AFTER_MINUTES * 60, "", true);
+	static final Config EMPTY = new Config("", "", true, true, true, LiveSettings.DEFAULT, "", true, true, false, true, AFK_AFTER_MINUTES * 60, "", true, false);
 	// what backend= may be: lowercase letters, digits, _ and -, as the dashboard takes it
 	private static final java.util.regex.Pattern BACKEND = java.util.regex.Pattern.compile("[a-z0-9_-]{1,24}");
 	// Where uploads go when the file has no url= line (or a blank one).
@@ -156,7 +159,8 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 				!get(p, "afk_detection").equalsIgnoreCase("false"),
 				afkAfter(get(p, "afk_after_minutes")) * 60,
 				backend(get(p, "backend")),
-				!get(p, "notice_every_15_minutes").equalsIgnoreCase("false"));
+				!get(p, "notice_every_15_minutes").equalsIgnoreCase("false"),
+				get(p, "notice_first_join_only").equalsIgnoreCase("true"));
 	}
 
 	// backend= as written, lowercased: "" when it's blank or isn't a name the dashboard takes (said once in the log).
