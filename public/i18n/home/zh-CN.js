@@ -135,7 +135,7 @@ window.MCS_HOME_I18N = { lang: 'zh-CN', strings: {
   "on for {time}": "已在线 {time}",
   "Nobody is online right now": "目前没有人在线",
   "Nothing has happened yet": "还没有发生任何事",
-  "Real data from PLEX SMP!": "来自 PLEX SMP 的真实数据！",
+  "Live data from PLEX SMP": "来自 PLEX SMP 的实时数据",
   "The top five of the last 7 days.": "最近 7 天的前五名。",
   "See all": "查看全部",
   "Who died, and how.": "谁死了，怎么死的。",

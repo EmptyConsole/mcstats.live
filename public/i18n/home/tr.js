@@ -135,7 +135,7 @@ window.MCS_HOME_I18N = { lang: 'tr', strings: {
   "on for {time}": "{time} süredir çevrimiçi",
   "Nobody is online right now": "Şu anda çevrimiçi kimse yok",
   "Nothing has happened yet": "Henüz bir şey olmadı",
-  "Real data from PLEX SMP!": "PLEX SMP’den gerçek veriler!",
+  "Live data from PLEX SMP": "PLEX SMP’den canlı veriler",
   "The top five of the last 7 days.": "Son 7 günün ilk beşi.",
   "See all": "Hepsini gör",
   "Who died, and how.": "Kim öldü, nasıl öldü.",

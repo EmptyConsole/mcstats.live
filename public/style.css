@@ -268,7 +268,7 @@ a { color: inherit; }
 .auth-lock {
   flex: none; width: 9px; height: 12px; background: color-mix(in srgb, var(--tint) 72%, var(--ink)); transition: background-color 0.15s;
   -webkit-mask: var(--lock) no-repeat center / contain; mask: var(--lock) no-repeat center / contain;
-  --lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 8' shape-rendering='crispEdges'%3E%3Cpath d='M2 0h2v1H2zM1 1h1v3H1zM4 1h1v3H4zM0 4h6v1H0zM0 5h2v1H0zM4 5h2v1H4zM0 6h6v2H0z'/%3E%3C/svg%3E");
+  --lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 8' shape-rendering='crispEdges'%3E%3Cpath d='M2 0h2v1H2zM1 1h1v2H1zM4 1h1v2H4zM0 3h6v2H0zM0 5h2v1H0zM4 5h2v1H4zM0 6h6v2H0z'/%3E%3C/svg%3E");
 }
 /* sprung open: the shackle's left post lifts clear of the body */
 .auth-tag[data-kind="cracked"] .auth-lock {
@@ -3310,9 +3310,23 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 /* "Real data from PLEX SMP!", wherever what's shown is a real server's: a green square, as beside a server that's up */
 .home .home-real { display: flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; color: var(--ink); }
 .home-nodata .home .home-real { display: none; }
-.home-real::before { content: ''; flex: none; width: 8px; height: 8px; background: var(--good); }
+/* A recording light: a red 8px square that stays lit while a ring of the same red steps out from it and fades, then
+   dims for a beat, like a camera's REC lamp. The ring is a hard spread (no blur) that grows a pixel step at a time. */
+.home-real::before {
+  content: ''; flex: none; width: 8px; height: 8px; margin: 0 2px; background: var(--critical);
+  animation: home-rec 1.8s steps(1, end) infinite, home-rec-ring 1.8s steps(5, end) infinite;
+}
+@keyframes home-rec { 0%, 72% { opacity: 1; } 73%, 100% { opacity: 0.4; } }
+@keyframes home-rec-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--critical) 55%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--critical) 0%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-real::before { animation: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--critical) 25%, transparent); }
+}
 .home-ftext .home-real, .home-live-head .home-real { margin-top: 14px; }
-.home-mini .home-real { margin-top: 6px; }
+/* once over the three small panels, at their top left */
+.home-more .home-more-real { grid-column: 1 / -1; margin: 0 0 -2px; }
 .home-ftext .home-try { margin-top: 18px; font-size: 13px; color: var(--muted); }
 .home-fvis { margin: 0; }
 
@@ -3589,7 +3603,7 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
     var(--art) 50% 38% / cover no-repeat;
   image-rendering: pixelated; transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.home-partner-icon { flex: none; width: 104px; height: 104px; image-rendering: pixelated; box-shadow: -3px 0 0 #fff, 3px 0 0 #fff, 0 -3px 0 #fff, 0 3px 0 #fff, 6px 6px 0 rgba(0, 0, 0, 0.45); }
+.home-partner-icon { flex: none; width: 104px; height: 104px; image-rendering: pixelated; box-shadow: -3px 0 0 #e4dced, 3px 0 0 #e4dced, 0 -3px 0 #e4dced, 0 3px 0 #e4dced, 6px 6px 0 rgba(0, 0, 0, 0.45); }
 .home-partner-text { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 90ch; }
 /* the name with its cracked/premium tag beside it: the dashboard's tag (.auth-tag), dressed for the banner's dark art */
 .home-partner-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
@@ -3607,6 +3621,18 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
   box-shadow: -2px 0 0 #fff, 2px 0 0 #fff, 0 -2px 0 #fff, 0 2px 0 #fff, 6px 6px 0 rgba(0, 0, 0, 0.45); }
 .home-partner-auth .auth-tip strong { color: #fff; font-size: 14.5px; }
 .home-partner-name { margin: 0; font: 400 44px/0.95 var(--px-40); letter-spacing: 0.01em; text-shadow: 3px 3px 0 #000; }
+/* The name is a link to the server's page too. Pointed at, it jumps a pixel up and left, as the button does, and a
+   pixel bar in the site's green draws itself in under it in four steps, left to right, with the name's black shadow. */
+.home-partner-link { position: relative; display: inline-block; color: inherit; text-decoration: none; transition: transform 0.12s steps(1, end); }
+.home-partner-link::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 3px; background: var(--series-1); box-shadow: 2px 2px 0 #000;
+  transform: scaleX(0); transform-origin: left; transition: transform 0.2s steps(4, end);
+}
+.home-partner-link:hover, .home-partner-link:focus-visible { transform: translate(-1px, -1px); }
+.home-partner-link:hover::after, .home-partner-link:focus-visible::after { transform: scaleX(1); }
+.home-partner-link:active { transform: none; }
+.home-partner-link:focus-visible { outline: 3px solid var(--series-1); outline-offset: 6px; }
+@media (prefers-reduced-motion: reduce) { .home-partner-link, .home-partner-link::after { transition: none; } .home-partner-link:hover, .home-partner-link:focus-visible { transform: none; } }
 .home-partner-about { margin: 0; font-size: 15px; line-height: 1.45; color: #ddd3f2; }
 /* the addresses to join from, Java and Eagler (the browser client), each with its label; a click copies one */
 .home-partner-ips { display: flex; flex-wrap: wrap; gap: 8px 12px; }
@@ -3622,9 +3648,9 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .home-partner-more:hover { color: #fff; }
 .home-partner-more:focus-visible { outline: 3px solid var(--series-1); outline-offset: 3px; }
 /* the banner's one way in: only the button itself rises and lights up when pointed at, not the whole banner */
-.home-partner-go { display: inline-block; padding: 7px 16px; font-size: 14.5px; font-weight: 650; color: #fff; text-decoration: none; background: rgba(255, 255, 255, 0.12); box-shadow: -2px 0 0 #fff, 2px 0 0 #fff, 0 -2px 0 #fff, 0 2px 0 #fff; }
+.home-partner-go { display: inline-block; padding: 7px 16px; font-size: 14.5px; font-weight: 650; color: #fff; text-decoration: none; background: rgba(255, 255, 255, 0.12); box-shadow: -2px 0 0 #e4dced, 2px 0 0 #e4dced, 0 -2px 0 #e4dced, 0 2px 0 #e4dced; }
 /* it rises one step up and left, at once (a single pixel's jump, not a slide) */
-.home-partner-go:hover, .home-partner-go:focus-visible { background: #fff; color: #1a1030; transform: translate(-1px, -1px); }
+.home-partner-go:hover, .home-partner-go:focus-visible { background: #ece6f3; color: #1a1030; transform: translate(-1px, -1px); }
 .home-partner-go:active { transform: none; }
 .home-partner-go:focus-visible { outline: 3px solid var(--series-1); outline-offset: 4px; }
 /* Under the last banner, the place the next one would take, still empty: the same strip and icon square, drawn as a
@@ -4426,7 +4452,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .st-checked { font-size: 12.5px; color: #b9b2c9; }
 .st-icon-none { display: block; background: rgba(255, 255, 255, 0.08); position: relative; }
 .st-icon-none::after { content: "?"; position: absolute; inset: 0; display: grid; place-items: center; font: 400 64px/1 var(--px-40); color: rgba(255, 255, 255, 0.35); }
-.about-card[data-bg] .st-icon-none { box-shadow: -3px 0 0 #fff, 3px 0 0 #fff, 0 -3px 0 #fff, 0 3px 0 #fff, 6px 6px 0 rgba(0, 0, 0, 0.45); }
+.about-card[data-bg] .st-icon-none { box-shadow: -3px 0 0 #e4dced, 3px 0 0 #e4dced, 0 -3px 0 #e4dced, 0 3px 0 #e4dced, 6px 6px 0 rgba(0, 0, 0, 0.45); }
 .st-out[aria-busy="true"] .st-hero .dot { animation: st-wait 1s steps(2, end) infinite; }
 @keyframes st-wait { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .st-out[aria-busy="true"] .st-hero .dot { animation: none; } }

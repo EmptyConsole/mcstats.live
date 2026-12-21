@@ -135,7 +135,7 @@ window.MCS_HOME_I18N = { lang: 'vi', strings: {
   "on for {time}": "đã vào được {time}",
   "Nobody is online right now": "Hiện không có ai trực tuyến",
   "Nothing has happened yet": "Chưa có gì xảy ra",
-  "Real data from PLEX SMP!": "Dữ liệu thật từ PLEX SMP!",
+  "Live data from PLEX SMP": "Dữ liệu trực tiếp từ PLEX SMP",
   "The top five of the last 7 days.": "Năm người đứng đầu trong 7 ngày qua.",
   "See all": "Xem tất cả",
   "Who died, and how.": "Ai đã chết, và chết thế nào.",

@@ -135,7 +135,7 @@ window.MCS_HOME_I18N = { lang: 'ko', strings: {
   "on for {time}": "{time} 동안 접속 중",
   "Nobody is online right now": "지금 접속한 사람이 없습니다",
   "Nothing has happened yet": "아직 아무 일도 없었습니다",
-  "Real data from PLEX SMP!": "PLEX SMP의 실제 데이터입니다!",
+  "Live data from PLEX SMP": "PLEX SMP의 실시간 데이터",
   "The top five of the last 7 days.": "최근 7일의 상위 5명입니다.",
   "See all": "모두 보기",
   "Who died, and how.": "누가 어떻게 죽었는지.",

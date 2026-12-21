@@ -109,7 +109,7 @@
       <div class="home-window" aria-label="A real server’s Activity page" role="figure">
         <div class="home-wbar">
           <span class="home-wbrand" data-l10n-skip><span class="logo" aria-hidden="true"></span><a href="/plex-smp">Plex SMP</a></span>
-          <span class="home-real">Real data from PLEX SMP!</span>
+          <span class="home-real">Live data from PLEX SMP</span>
           <span class="live" data-state="up"><span class="dot"></span><span id="w-live" data-l10n-skip></span></span>
         </div>
         <div class="home-wbody">
@@ -163,7 +163,7 @@
       <div class="home-ftext">
         <h2>A page for every player</h2>
         <p>Playtime, sessions, the hours they’re usually on, what they carry, and how their fights went.</p>
-        <p class="home-real">Real data from PLEX SMP!</p>
+        <p class="home-real">Live data from PLEX SMP</p>
       </div>
       <div class="home-fvis home-window home-page" id="profile" aria-label="A real player’s page" role="figure">
         <div class="home-wbody" id="p-page">
@@ -214,7 +214,7 @@
       <div class="home-ftext">
         <h2>Every message, kept</h2>
         <p>Read back what was said, and talk to players in game right from the page.</p>
-        <p class="home-real">Real data from PLEX SMP!</p>
+        <p class="home-real">Live data from PLEX SMP</p>
       </div>
       <div class="home-fvis card chat-card home-chat">
         <div class="chat-scroll" id="c-log" role="log" aria-label="Chat log" tabindex="0">
@@ -240,22 +240,23 @@
       </div>
     </section>
 
-    <!-- smaller things, one line each -->
+    <!-- smaller things, one line each, all three PLEX SMP's own: said once over them, at the left -->
     <section class="home-more" id="more" aria-label="More of what mcstats does">
+      <p class="home-real home-more-real">Live data from PLEX SMP</p>
       <div class="card home-mini">
         <h3>Busiest times</h3>
-        <p>When everyone’s on, hour by hour. <span class="home-real">Real data from PLEX SMP!</span></p>
+        <p>When everyone’s on, hour by hour.</p>
         <div id="m-week"></div>
       </div>
       <div class="card home-mini">
         <h3>Fights</h3>
-        <p>The top five of the last 7 days. <span class="home-real">Real data from PLEX SMP!</span></p>
+        <p>The top five of the last 7 days.</p>
         <div class="cb-leaderboard" id="m-fights"></div>
         <a class="card-link home-mini-all" href="/plex-smp#/combat">See all</a>
       </div>
       <div class="card home-mini">
         <h3>Deaths</h3>
-        <p>Who died, and how. <span class="home-real">Real data from PLEX SMP!</span></p>
+        <p>Who died, and how.</p>
         <!-- as many as fit beside the other two -->
         <div class="home-deaths" id="m-deaths"></div>
         <a class="card-link home-mini-all" href="/plex-smp#/combat">See all</a>
@@ -392,8 +393,9 @@
       </div>
     </section>
 
-    <!-- servers we partner with: a banner per server in its own art. Its "View their stats" button opens the server's
-         mcstats page; the rest of the banner is just to read (and the addresses to copy). -->
+    <!-- servers we partner with: a banner per server in its own art. Its name and its "View their stats" button open the
+         server's mcstats page; the rest of the banner is just to read (and the addresses to copy). Its words are the
+         server's own description, as its page has it. -->
     <section class="home-partners" id="partners" data-where="partners" aria-labelledby="partners-title">
       <div class="home-live-head">
         <h2 id="partners-title">Our partners</h2>
@@ -404,7 +406,7 @@
         <img class="home-partner-icon" src="/partners/wysterncraft.png" alt="" width="64" height="64">
         <div class="home-partner-text">
           <div class="home-partner-title">
-            <h3 class="home-partner-name" data-l10n-skip>WysternCraft</h3>
+            <h3 class="home-partner-name" data-l10n-skip><a class="home-partner-link" href="https://mcstats.live/wysterncraft#/">WysternCraft</a></h3>
             <!-- whether a paid Minecraft account is needed to join, as a server's own page says it (app.js "cracked or
                  premium"); what it means is a hover, a focus or a tap away (public/js/home/home.js) -->
             <span class="auth-tag home-partner-auth" data-kind="cracked">
@@ -412,7 +414,7 @@
               <span class="auth-tip" id="wystern-auth-tip" role="tooltip"><strong>Cracked server</strong><span>Anyone can join, with or without a paid Minecraft account. Names aren’t checked with Mojang, so a name alone doesn’t prove who a player is.</span></span>
             </span>
           </div>
-          <p class="home-partner-about" data-l10n-skip>A Skyblock MMORPG survival server, now in its second season. Pick a class, level up, and learn abilities and spells. Collect from over 500 custom items, unique enchantments and pets, then take on more than 100 custom mobs and bosses across its islands and quests. New things arrive almost every day, and you can play on Java or right in your browser with Eaglercraft.</p>
+          <p class="home-partner-about" data-l10n-skip>WysternCraft is a Skyblock MMORPG survival server with classes, spells, pets, 500+ custom items and 100+ custom mobs and bosses. Play on Java at play.wysterncraft.xyz, or in your browser with Eaglercraft at wss://play.wysterncraft.xyz.</p>
           <div class="home-partner-ips">
             <button type="button" class="home-partner-ip" data-copy="play.wysterncraft.xyz" title="Copy the Java address"><span data-l10n-skip>Java</span><code>play.wysterncraft.xyz</code></button>
             <button type="button" class="home-partner-ip" data-copy="wss://play.wysterncraft.xyz" title="Copy the Eagler address"><span data-l10n-skip>Eagler</span><code>wss://play.wysterncraft.xyz</code></button>
@@ -428,7 +430,7 @@
         <img class="home-partner-icon" src="/partners/plex-smp.png" alt="" width="64" height="64">
         <div class="home-partner-text">
           <div class="home-partner-title">
-            <h3 class="home-partner-name" data-l10n-skip>PLEX SMP</h3>
+            <h3 class="home-partner-name" data-l10n-skip><a class="home-partner-link" href="https://mcstats.live/plex-smp#/">PLEX SMP</a></h3>
             <span class="auth-tag home-partner-auth" data-kind="premium">
               <button type="button" class="auth-tag-btn" aria-describedby="plex-auth-tip"><span class="auth-lock" aria-hidden="true"></span><span class="auth-tag-text">Premium</span></button>
               <span class="auth-tip" id="plex-auth-tip" role="tooltip"><strong>Premium server</strong><span>Only paid Minecraft: Java Edition accounts can join. Mojang checks every player, so each name belongs to its owner.</span></span>

@@ -135,7 +135,7 @@ window.MCS_HOME_I18N = { lang: 'uk', strings: {
   "on for {time}": "у мережі {time}",
   "Nobody is online right now": "Зараз нікого немає в мережі",
   "Nothing has happened yet": "Поки нічого не сталося",
-  "Real data from PLEX SMP!": "Справжні дані з PLEX SMP!",
+  "Live data from PLEX SMP": "Дані з PLEX SMP наживо",
   "The top five of the last 7 days.": "П’ятірка найкращих за останні 7 днів.",
   "See all": "Переглянути все",
   "Who died, and how.": "Хто загинув і як.",

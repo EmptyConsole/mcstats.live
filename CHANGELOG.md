@@ -28,6 +28,10 @@ Nothing yet.
 
 ### Website
 
+- **The home page** says "Live data from PLEX SMP" beside a blinking red recording light wherever it shows that server's
+  own stats, once over the three small panels instead of in each. The partner banners' names link to the servers' pages,
+  each banner's words are the server's own description, and their white edges are a little softer.
+- **The premium padlock** (beside a server's status, and on the partner banners) has a shorter shackle and a taller body.
 - **The home page shows a real server**, PLEX SMP, instead of a made-up one: who's online, the players chart, a player's
   page, the chat log, busiest times, the week's top fights and the death log. Anyone can read the chat; PLEX SMP's own players can
   talk in it once they're signed in with their Minecraft account linked.

@@ -135,7 +135,7 @@ window.MCS_HOME_I18N = { lang: 'ja', strings: {
   "on for {time}": "{time} オンライン",
   "Nobody is online right now": "今は誰もオンラインではありません",
   "Nothing has happened yet": "まだ何も起きていません",
-  "Real data from PLEX SMP!": "PLEX SMP の実際のデータです！",
+  "Live data from PLEX SMP": "PLEX SMP のライブデータ",
   "The top five of the last 7 days.": "過去 7 日間の上位 5 人。",
   "See all": "すべて見る",
   "Who died, and how.": "誰が、どうやって死んだか。",

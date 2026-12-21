@@ -135,7 +135,7 @@ window.MCS_HOME_I18N = { lang: 'hi', strings: {
   "on for {time}": "{time} से ऑनलाइन",
   "Nobody is online right now": "अभी कोई ऑनलाइन नहीं है",
   "Nothing has happened yet": "अभी तक कुछ नहीं हुआ",
-  "Real data from PLEX SMP!": "PLEX SMP का असली डेटा!",
+  "Live data from PLEX SMP": "PLEX SMP का लाइव डेटा",
   "The top five of the last 7 days.": "पिछले 7 दिनों के शीर्ष पाँच।",
   "See all": "सब देखें",
   "Who died, and how.": "कौन मरा, और कैसे।",

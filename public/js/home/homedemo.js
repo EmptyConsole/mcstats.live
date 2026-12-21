@@ -9,7 +9,7 @@ export async function mount(home) {
   const what = document.getElementById('live-what');
   if (real?.places?.length) {
     what.className = 'home-real';
-    what.textContent = L('Real data from PLEX SMP!');
+    what.textContent = L('Live data from PLEX SMP');
     const { mountDemo } = await import('/js/home/homelivedemo.js');
     return mountDemo(home, real);
   }

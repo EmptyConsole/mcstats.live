@@ -350,9 +350,14 @@ has is a bug.
   banner's addresses, our Discord name and email) copy on a click: they lift a shade when pointed at, and a small
   "Copied" label (`.copied`: `--surface`, frame + lift, a `--good` pixel tick) rises a step over the chip and fades.
   The email chip also opens the mail app; the address is copied either way, for browsers with no mail app.
-- **Real data is said to be real**: every part drawn from the example server has "Real data from PLEX SMP!" (`.home-real`: 13.5px/600 `--ink`
-  after an 8px `--good` square) under its description, in the first window's bar, and over Liveview while that's the server's
-  own world. Nothing made up ever has it.
+  A banner's words are the server's own description. Its icon and "View their stats" are edged in a soft white
+  (`#e4dced`, not pure white); its name is a link to the server's page too, which jumps a pixel up and left when
+  pointed at while a 3px `--series-1` bar with a black 2px drop draws itself in under it in four steps.
+- **Live data is said to be live**: every part drawn from the example server has "Live data from PLEX SMP" (`.home-real`:
+  13.5px/600 `--ink` after an 8px `--critical` square, a recording light: lit, then dimmed for a beat, while a hard 6px
+  ring of the same red steps out from it and fades, 1.8s; still with a 3px ring under reduced motion) under its
+  description, in the first window's bar, once at the top left over the three small panels, and over Liveview while
+  that's the server's own world. Nothing made up ever has it.
 - Clicking a player anywhere leads to their page on the server's own site.
 - **In the visitor's language**: the language menu at the right of the top bar puts the whole page in one of 16
   languages (all but the Liveview example, the players' chat and the game's own messages), dates and numbers too.
