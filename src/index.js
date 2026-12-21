@@ -127,11 +127,11 @@ async function withPreviewTags(res, url) {
 // real one) and the landing page's own (public/i18n/home/<code>.js) go on ahead of its scripts, which put them in
 // place (public/js/home/home.js). It's the same address in every language, so it isn't kept by caches as one: each request
 // is answered afresh (no ETag to answer 304 with in the language it was before).
-async function homePage(request, env, url) {
+async function homePage(request, env, url, ctx) {
   const lang = homeLangOf(request);
   // and the example server's own stats, so the page is drawn with them from the start (src/site/home.js)
   const [res, example] = await Promise.all([
-    env.ASSETS.fetch(new Request(new URL('/', url))), request.method === 'HEAD' ? '' : homeScript(env),
+    env.ASSETS.fetch(new Request(new URL('/', url))), request.method === 'HEAD' ? '' : homeScript(env, ctx),
   ]);
   if (!res.ok || !(res.headers.get('Content-Type') || '').includes('text/html')) return res;
   let rw = absoluteOgImage(new HTMLRewriter(), url);
@@ -419,7 +419,7 @@ export default {
     if (p === '/api/site/status') return serverStatus(request, env, url);
     if (p.startsWith('/api/site/skin/')) return statusSkin(request, env, url);
     if (p === '/api/site/demo' || p.startsWith('/api/site/demo/')) return handleDemo(request, env, url, ctx);
-    if (p === '/api/site/home' || p.startsWith('/api/site/home/')) return handleHome(request, env, url);
+    if (p === '/api/site/home' || p.startsWith('/api/site/home/')) return handleHome(request, env, url, ctx);
     if (p.startsWith('/api/site/')) return handleSite(request, env, url);
     if (p.startsWith('/api/site-analytics/')) return handleSiteAnalytics(request, env, url);
     if (isSitePage(p)) return sitePage(request, env, url);
@@ -453,7 +453,7 @@ export default {
     // The stats page only makes sense inside a server.
     if (p === '/stats' || p === '/stats.html') return new Response('Not found', { status: 404 });
     // the landing page, in the language its visitor picked (English unless they did)
-    if (p === '/' && (request.method === 'GET' || request.method === 'HEAD')) return homePage(request, env, url);
+    if (p === '/' && (request.method === 'GET' || request.method === 'HEAD')) return homePage(request, env, url, ctx);
     // the landing page's example players, in the game's own textures (only the few it uses)
     if (p.startsWith('/api/mc/') && request.method === 'GET') return serveHomeAsset(env, p.slice(8));
     if (p.startsWith('/api/')) return json({ error: 'not found' }, 404);

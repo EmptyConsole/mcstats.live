@@ -296,7 +296,10 @@ index.html lists `LANGS`.
 **The home page's example is a real server**: a public one, with its owner's agreement, named by `HOME_SERVER` in wrangler.jsonc
 (and `HOME_PLAYER`, the player whose page it shows). The Worker puts a small summary of it on the page (`window.MCS_HOME`;
 `src/site/home.js`), worked out inside that server's own object from what its pages show someone who isn't signed in
-(`src/stats/homesummary.js`), kept for a couple of minutes, with who's on and the newest chat asked for again every few seconds. If the
+(`src/stats/homesummary.js`), kept for a couple of minutes, with who's on and the newest chat asked for again every few seconds. A
+copy a little older than that (up to ten minutes, or a minute for who's on) is answered with at once while the new one is
+worked out after the answer (`ctx.waitUntil`); older, it's worked out while the request waits. Each request does its own
+work: a promise is never kept between requests, since the Workers runtime won't let one request await another's. If the
 server can't be read the last good copy stands in for up to a week; if it stops being public it stops being shown. Talking in
 its chat goes through the same checks as on its own page, and only as the account's own linked player (never `[Admin]`, no
 `/` commands). Its Liveview is under [Liveview on the home page](#liveview-on-the-home-page).

@@ -16,69 +16,108 @@ import { tenantStub } from '../core/tenantenv.js';
 import { json } from '../core/util.js';
 import { body } from './site.js';
 
-const NOW_MS = 4_000;
-const REST_MS = 120_000;
-const KEEP_S = 7 * 86400; // how long the last good copy may stand in when the server's stats can't be read
+// How long a copy is answered with as it is; past that, up to how old it's still answered with at once while a new one is
+// worked out behind it; and how long the last good copy may stand in when the server's stats can't be read at all.
+const NOW_MS = 4_000, NOW_STALE_MS = 60_000;
+const REST_MS = 120_000, REST_STALE_MS = 10 * 60_000;
+const KEEP_S = 7 * 86400;
+const RETRY_MS = 10_000; // after a failure, the old copy for this long rather than asking again at every turn
+const WORKING_MS = 30_000; // one isolate works out a key behind the answers at most once at a time, for at most this long
 
 // The server the home page shows: its directory row, or null.
 export const homeServer = (env) => serverBySlug(env, env.HOME_SERVER || '');
 
-// Kept in this isolate, and behind it in Cloudflare's cache, where a copy outlives the isolate: it's answered from until
-// it's `freshMs` old, and after that only if the real thing can't be had.
-const memory = new Map(); // key -> { at, value, pending }
+// Kept in this isolate, and behind it in Cloudflare's cache, where a copy outlives the isolate.
+//
+// Only plain values are kept here, never a promise. A promise made while answering one request can't be awaited by
+// another: the Workers runtime throws ("created by a request that has since ended"), and once the request that made it
+// has ended it never settles at all. Sharing the work in progress that way once left an isolate answering 500 for the
+// example server for as long as it lived, which is why it was there for some visitors and not for others. So a request
+// that needs a new copy works it out itself, and one that has an older copy answers with it at once and has the new one
+// worked out after its answer (ctx.waitUntil), to be found by the next.
+const memory = new Map(); // key -> { at, value, working, retryAt }
 const cacheUrl = (key) => `https://home.mcstats.internal/v1/${key}`;
+const entry = (key) => memory.get(key) ?? memory.set(key, { at: 0, value: null, working: 0, retryAt: 0 }).get(key);
 
-async function kept(key, freshMs, compute) {
-  let hit = memory.get(key);
-  if (hit?.value && Date.now() - hit.at < freshMs) return hit.value;
-  if (hit?.pending) return hit.pending;
-  hit = hit ?? { at: 0, value: null };
-  memory.set(key, hit);
-  hit.pending = (async () => {
-    const stored = await caches.default.match(cacheUrl(key)).then((r) => r?.json()).catch(() => null);
-    if (stored && stored.at > hit.at) Object.assign(hit, stored);
-    if (hit.value && Date.now() - hit.at < freshMs) return hit.value;
-    try {
-      const value = await compute();
-      if (value === null) { // not public (any more): nothing of it is kept either
-        memory.delete(key);
-        await caches.default.delete(cacheUrl(key)).catch(() => {});
-        return null;
-      }
-      Object.assign(hit, { at: Date.now(), value });
-      await caches.default.put(cacheUrl(key), new Response(JSON.stringify({ at: hit.at, value }), {
-        headers: { 'Content-Type': 'application/json', 'Cache-Control': `max-age=${KEEP_S}` },
-      })).catch(() => {});
-    } catch (err) {
-      console.error(`home ${key}:`, err.message);
-      hit.at = Date.now() - freshMs + Math.min(freshMs, 10_000); // the old one a little longer, rather than asking at every turn
+// Works `key` out again and keeps it. Answers the new value, null when the server isn't public (and then nothing of it
+// is kept either), or the old copy (if any) when it couldn't be read.
+async function refresh(key, compute) {
+  const hit = entry(key);
+  hit.working = Date.now();
+  try {
+    const value = await compute();
+    if (value === null) {
+      memory.delete(key);
+      await caches.default.delete(cacheUrl(key)).catch(() => {});
+      return null;
     }
+    const at = Date.now();
+    Object.assign(hit, { at, value, retryAt: 0 });
+    memory.set(key, hit);
+    await caches.default.put(cacheUrl(key), new Response(JSON.stringify({ at, value }), {
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': `max-age=${KEEP_S}` },
+    })).catch(() => {});
+    return value;
+  } catch (err) {
+    console.error(`home ${key}:`, err.message);
+    hit.retryAt = Date.now() + RETRY_MS;
     return hit.value;
-  })().finally(() => { hit.pending = null; });
-  return hit.pending;
+  } finally {
+    hit.working = 0;
+  }
 }
 
-export async function homeNow(env) {
+// `key`'s value: as it's kept while it's younger than `freshMs`; younger than `staleMs`, the same at once, with a new one
+// worked out after this request's answer; older, or not here at all, worked out now (the old copy if that fails).
+async function kept(ctx, key, freshMs, staleMs, compute) {
+  let hit = memory.get(key);
+  if (!hit?.value || Date.now() - hit.at >= freshMs) {
+    // another isolate in this place may have kept a newer copy
+    const stored = await caches.default.match(cacheUrl(key)).then((r) => r?.json()).catch(() => null);
+    if (stored?.value && stored.at > (hit?.at ?? 0)) Object.assign(hit = entry(key), { at: stored.at, value: stored.value });
+  }
+  const age = hit?.value ? Date.now() - hit.at : Infinity;
+  if (age < freshMs) return hit.value;
+  const resting = hit && (Date.now() < hit.retryAt || Date.now() - hit.working < WORKING_MS);
+  if (age < staleMs) {
+    if (!resting) ctx.waitUntil(refresh(key, compute));
+    return hit.value;
+  }
+  if (hit?.value && Date.now() < hit.retryAt) return hit.value;
+  const work = refresh(key, compute);
+  // finished and kept even if whoever asked stops waiting for it (homeScript gives up after a moment)
+  ctx.waitUntil(work);
+  return work;
+}
+
+export async function homeNow(env, ctx) {
   const row = await homeServer(env);
-  return row ? kept(`${row.id}/now`, NOW_MS, () => tenantStub(env, row.id).homeNow()) : null;
+  return row ? kept(ctx, `${row.id}/now`, NOW_MS, NOW_STALE_MS, () => tenantStub(env, row.id).homeNow()) : null;
 }
 
-export async function homeSummary(env) {
+export async function homeSummary(env, ctx) {
   const row = await homeServer(env);
   if (!row) return null;
   const player = /^[0-9a-f-]{36}$/.test(env.HOME_PLAYER || '') ? env.HOME_PLAYER : null;
   const [now, rest] = await Promise.all([
-    homeNow(env), kept(`${row.id}/rest`, REST_MS, () => tenantStub(env, row.id).homeRest(player)),
+    homeNow(env, ctx), kept(ctx, `${row.id}/rest`, REST_MS, REST_STALE_MS, () => tenantStub(env, row.id).homeRest(player)),
   ]);
   return now && rest ? { base: `/${row.slug}`, name: row.name, now, ...rest } : null;
 }
 
 // Forgets what's kept, for the tests.
 export const forgetHome = () => memory.clear();
+// Makes what's kept `ms` older, here and in the cache, for the tests.
+export async function ageHome(ms) {
+  for (const [key, hit] of memory) {
+    hit.at -= ms;
+    if (hit.value) await caches.default.put(cacheUrl(key), new Response(JSON.stringify({ at: hit.at, value: hit.value })));
+  }
+}
 
 // For the page: the summary as a script to put in it, or '' when it isn't ready within `ms` (the page then asks for it itself).
-export async function homeScript(env, ms = 700) {
-  const s = await Promise.race([homeSummary(env).catch(() => null), new Promise((r) => { setTimeout(r, ms, null); })]);
+export async function homeScript(env, ctx, ms = 700) {
+  const s = await Promise.race([homeSummary(env, ctx).catch(() => null), new Promise((r) => { setTimeout(r, ms, null); })]);
   // "<" can't end the script, or open a comment, whatever anyone called themselves
   return s ? `<script>window.MCS_HOME=${JSON.stringify(s).replace(/</g, '\\u003c')}</script>` : '';
 }
@@ -135,12 +174,12 @@ async function say(request, env, url) {
   });
 }
 
-export async function handleHome(request, env, url) {
+export async function handleHome(request, env, url, ctx) {
   const p = url.pathname.slice('/api/site/home'.length);
   if (p === '/say') return say(request, env, url);
   if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
-  if (p === '') return shared(await homeSummary(env), 30);
-  if (p === '/now') return shared(await homeNow(env), 3);
+  if (p === '') return shared(await homeSummary(env, ctx), 30);
+  if (p === '/now') return shared(await homeNow(env, ctx), 3);
   if (p === '/me') return json(await homeMe(request, env, url));
   return json({ error: 'not found' }, 404);
 }

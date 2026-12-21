@@ -28,6 +28,9 @@ Nothing yet.
 
 ### Website
 
+- **The home page** shows PLEX SMP's stats every time. Some visits got "The example server's stats can't be reached right
+  now" instead, and a refresh didn't always help, because the site sometimes failed while it was reading that server's
+  stats. It no longer does, and the page loads its stats faster too.
 - **The home page** says "Live data from PLEX SMP" beside a blinking red recording light wherever it shows that server's
   own stats, once over the three small panels instead of in each. The partner banners' names link to the servers' pages,
   each banner's words are the server's own description, and their white edges are a little softer.

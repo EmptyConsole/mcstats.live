@@ -2,11 +2,11 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { env } from 'cloudflare:test';
 import { accountCookie, call, chatEvent, makeServer, newKey, upload } from '../helpers.js';
-import { forgetHome } from '../../src/site/home.js';
+import { ageHome, forgetHome } from '../../src/site/home.js';
 import { fightsOf } from '../../src/stats/homesummary.js';
 
 const PLAYER = env.HOME_PLAYER;
-let s;
+let s, key;
 const setPublic = (on) => env.TENANT.get(env.TENANT.idFromName(s.id)).updateSettings({ PUBLIC: on ? '1' : '0' });
 const clearKept = async () => {
   forgetHome();
@@ -15,7 +15,7 @@ const clearKept = async () => {
 
 beforeAll(async () => {
   s = await makeServer(env.HOME_SERVER);
-  const key = await newKey(s);
+  key = await newKey(s);
   const t = Date.now();
   const res = await upload(key, [
     chatEvent('Smug joined the game', { kind: 'join', name: 'Smug', uuid: PLAYER, ts: t - 5000 }),
@@ -40,6 +40,30 @@ describe('the home page’s example server', () => {
     expect(page).toContain('window.MCS_HOME=');
     expect(page).not.toContain('hello </script>');
     expect((await (await call('/api/site/home/now')).json()).chat).toHaveLength(3);
+  });
+
+  it('answers with a slightly old copy at once and gets a new one behind it; a much older one is worked out again', async () => {
+    const said = async (path) => {
+      const d = await (await call(path)).json();
+      return (path.endsWith('/now') ? d : d.now).chat.map((m) => m.text);
+    };
+    expect(await said('/api/site/home')).not.toContain('first new line');
+    expect((await upload(key, [chatEvent('first new line', { name: 'Smug', uuid: PLAYER })])).status).toBe(200);
+    // a few seconds old: the same copy, at once…
+    await ageHome(5_000);
+    expect(await said('/api/site/home/now')).not.toContain('first new line');
+    // …and the new one is there for whoever asks next
+    let seen = false;
+    for (let i = 0; i < 50 && !seen; i++) {
+      seen = (await said('/api/site/home/now')).includes('first new line');
+      if (!seen) await new Promise((r) => { setTimeout(r, 50); });
+    }
+    expect(seen).toBe(true);
+    // much older than that: worked out while the page waits, and kept for the page itself
+    expect((await upload(key, [chatEvent('second new line', { name: 'Smug', uuid: PLAYER })])).status).toBe(200);
+    await ageHome(3_600_000);
+    expect(await said('/api/site/home')).toContain('second new line');
+    expect(await (await call('/')).text()).toContain('second new line');
   });
 
   it('shows nothing of a server that isn’t public', async () => {
