@@ -1130,12 +1130,14 @@
   }[me?.state ?? 'signed_out'] ?? {});
   function renderComposer() {
     const s = says(), can = me?.state === 'ok';
+    const follow = atEnd(); // the note takes its height from the log, which would leave its newest line underneath
     input.disabled = !can;
     input.placeholder = me ? s.hint : '';
     send.disabled = !can || !input.value.trim();
     $('c-me').replaceChildren(...(me?.ign ? [head(me.ign, 24)] : []));
     note.replaceChildren(...(me && s.why ? [h('span', { text: s.why }), s.to ? h('a', { class: 'btn', href: s.to, text: s.go }) : ''] : []));
     note.hidden = !note.childElementCount;
+    if (follow) toEnd();
   }
   async function askMe() {
     me = await fetch('/api/site/home/me', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) ?? { state: 'offline' };
