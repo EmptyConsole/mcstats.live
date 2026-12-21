@@ -1405,7 +1405,8 @@ connections; the page reconnects by itself.
   hover a leaderboard row or online chip, so pages usually open instantly; otherwise placeholders show until it loads.
 
 - **Combat** (its own page): every death the mod logs, for the range picked at the top (all time by default; up to two
-  days is drawn by the hour, longer by the day).
+  days is drawn by the hour, longer by the day, and all time by the week once it's more than 400 days).
+  `/api/combat` gives the season's deaths 50,000 at a time, and the page asks until it has them all.
   - **Red vs Blue**: one bar. Left of the divider is every Blue death: the ones no enemy caused (hatched), Blue's own
     team kills, then Red's kills up to the divider. Right of it, mirrored, every Red death. Each side's kills hang off
     the divider.

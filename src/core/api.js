@@ -427,7 +427,7 @@ export async function handleApi(request, env, url, ctx) {
   if (path === '/api/insights') return insights(env, url, season, isAdmin(env, who) ? null : adminOnlySections(env, 'home'));
   // Everyone's mob kills in each hour, from the game's own counts (mod 2.19.0, src/stats/gamestats.js).
   if (path === '/api/mobkills') {
-    const [from, to] = clampRange(season, ...range(url, 30, 400));
+    const [from, to] = clampRange(season, ...range(url, 30, 3660));
     return json({ from, to, cols: ['hour_ts', 'mob_kills'], ...(await mobKillHours(db, Math.floor(from / 3600) * 3600, to)) });
   }
   // The addresses players joined with (mod 2.19.0, src/stats/joins.js): admins only, since a server may have ones it doesn't advertise.

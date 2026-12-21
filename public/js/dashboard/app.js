@@ -1821,6 +1821,19 @@ function niceStep(raw) {
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
 }
 
+// How many days apart the days under a chart's bars are named, when each bar has `slot` pixels: whole weeks once
+// they're narrow, as many as it takes for one name to end before the next begins.
+const dayLabelEvery = (slot) => (slot >= 44 ? 1 : slot >= 22 ? 2 : slot >= 14 ? 3 : 7 * Math.max(1, Math.ceil(50 / (slot * 7))));
+// The room figures need at the left (or right) of a chart, at least `least`: the longest of them, and a gap.
+const axisRoom = (texts, least) => Math.max(least, Math.ceil(Math.max(...texts.map((t) => t.length)) * 6.5) + 10);
+
+// A name under a chart `W` wide, centered on x, that would stick out at either end starts or ends there instead.
+function keepInside(tx, x, W) {
+  const half = tx.textContent.length * 3.3;
+  if (x + half > W - 1) { tx.setAttribute('text-anchor', 'end'); tx.setAttribute('x', W - 1); }
+  else if (x - half < 1) { tx.setAttribute('text-anchor', 'start'); tx.setAttribute('x', 1); }
+}
+
 // Charts sized to their container re-render on resize.
 const redraws = new Map();
 
@@ -2200,7 +2213,7 @@ function drawBars(root, spec, f) {
   const hourly = spec.labels === 'hour';
   const labelEvery = hourly
     ? (slot >= 36 ? 1 : slot >= 18 ? 2 : slot >= 12 ? 3 : 6)
-    : (slot >= 44 ? 1 : slot >= 22 ? 2 : slot >= 14 ? 3 : slot >= 7 ? 7 : 14);
+    : dayLabelEvery(slot);
   const bars = [];
 
   buckets.forEach((b, i) => {
@@ -2728,7 +2741,7 @@ function fittingTimelineWindow() {
 function daysCovered(since) {
   if (!since) return 1;
   let n = 0;
-  for (let d = hourInfo(since).date, today = todayStr(); d <= today && n < 400; d = addDays(d, 1)) n++;
+  for (let d = hourInfo(since).date, today = todayStr(); d <= today && n < 10_000; d = addDays(d, 1)) n++;
   return n;
 }
 
@@ -7181,8 +7194,22 @@ const COMBAT_PRESETS = [
   { v: 'all', label: 'All', unit: 'all', count: 0, long: 'All time' },
 ];
 
-// The picked range as { from, to, rows (the deaths in it), buckets, hourly }: one bucket per hour
-// for up to two days, else one per day.
+// The most days a chart gives a bar each: with more, "All" has one for each week.
+const MAX_DAY_BARS = 400;
+
+// Whole weeks from `first` (unix seconds) to today, counted back from today so that the newest is as full as the rest.
+function weekBuckets(first) {
+  const buckets = [];
+  const since = hourInfo(first).date;
+  for (let last = todayStr(); last >= since; last = addDays(last, -7)) {
+    const date = addDays(last, -6);
+    buckets.unshift({ key: date, date, last, start: zonedTs(date), end: zonedTs(addDays(last, 1)) });
+  }
+  return { from: buckets[0].start, to: buckets.at(-1).end, live: true, buckets };
+}
+
+// The picked range as { from, to, rows (the deaths in it), buckets, unit }: one bucket per hour for up to two days,
+// else one per day, or per week for more than MAX_DAY_BARS of them.
 function combatView() {
   const w = cbCtl.get();
   let r = resolveWindow(w);
@@ -7191,12 +7218,20 @@ function combatView() {
     const now = nowSec();
     r = now - first <= 48 * 3600
       ? resolveWindow({ unit: 'hour', count: Math.max(6, Math.ceil((currentHourEnd() - first) / 3600)), end: null })
-      : resolveWindow({ unit: 'day', count: Math.min(400, daysCovered(first)), end: null });
+      : daysCovered(first) > MAX_DAY_BARS ? weekBuckets(first)
+        : resolveWindow({ unit: 'day', count: daysCovered(first), end: null });
     r = { ...r, all: true };
   }
   const rows = r.all ? combat.rows : combat.rows.filter((d) => d.ts >= r.from && d.ts < r.to);
-  return { ...r, w, rows, hourly: r.buckets[0].end - r.buckets[0].start <= 3600 };
+  const hourly = r.buckets[0].end - r.buckets[0].start <= 3600;
+  return { ...r, w, rows, hourly, unit: hourly ? 'hour' : r.buckets[0].last ? 'week' : 'day' };
 }
+const eachUnit = (unit) => (unit === 'hour' ? L('each hour') : unit === 'week' ? L('each week') : L('each day'));
+// A week as its first and last day, "Mar 3 – Mar 9, 2025".
+const weekName = (b) => `${fmtDay(b.date, { month: 'short', day: 'numeric' })} – ${fmtDay(b.last, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+// Under a chart of more than a year: "Mar 2025". At least five weeks apart, so none is there twice.
+const monthName = (date) => fmtDay(date, { month: 'short', year: 'numeric' });
+const monthEvery = (slot) => Math.max(5, Math.ceil(Math.max(80, monthName('2026-09-15').length * 7.5) / slot));
 
 /* The teams against each other: each one's deaths, split by what caused them */
 
@@ -7354,10 +7389,10 @@ function renderCombatChart() {
     series.find((s) => s.is(d)).vals[i]++;
   }
   const total = combat.chartMode === 'total';
-  $('#cb-mode-each').textContent = v.hourly ? L('Per hour') : L('Per day');
+  $('#cb-mode-each').textContent = v.unit === 'hour' ? L('Per hour') : v.unit === 'week' ? L('Per week') : L('Per day');
   for (const b of $('#cb-chart-mode').children) b.setAttribute('aria-pressed', String(b.dataset.v === combat.chartMode));
   $('#cb-chart-label').textContent = total ? L('adding up · pinch to zoom')
-    : v.hourly ? L('each hour') : L('each day');
+    : eachUnit(v.unit);
   $('#cb-legend').replaceChildren(...series.map((s) => el('span', {},
     el('i', { class: `cb-key${total ? ' line' : ''}${s.key === 'other' ? ' other' : ''}`, style: `--c:${s.color}` }), s.label)));
   if (!v.rows.length) {
@@ -7379,7 +7414,7 @@ function renderCombatChart() {
     drawCombatTotal(root, tspec);
     return;
   }
-  const spec = { buckets: v.buckets, hourly: v.hourly, series, total, start: chartStart() };
+  const spec = { buckets: v.buckets, hourly: v.hourly, unit: v.unit, series, total, start: chartStart() };
   redraws.set(root, () => drawCombatChart(root, spec));
   drawCombatChart(root, spec);
 }
@@ -7393,8 +7428,6 @@ function drawCombatTotal(root, spec) {
   const z = combat.zoom;
   const W = Math.max(280, root.clientWidth);
   const H = root.clientHeight || 200;
-  const m = { l: 34, r: 10, t: 10, b: 24 };
-  const pw = W - m.l - m.r, ph = H - m.t - m.b;
   const { x0, x1 } = z;
   const end = Math.min(to, nowSec()); // the lines stop at now
   // how many of a series' moments are at or before t
@@ -7408,6 +7441,8 @@ function drawCombatTotal(root, spec) {
   const fitted = round(Math.max(1, ...series.map((sr) => countAt(sr.times, x1))));
   const ymax = z.ymax ?? fitted;
   const ystep = Math.max(1, niceStep(ymax / 4));
+  const m = { l: axisRoom([num(ymax)], 34), r: 10, t: 10, b: 24 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
   const x = (t) => m.l + ((t - x0) / (x1 - x0)) * pw;
   const y = (val) => m.t + ph - (val / ymax) * ph;
   root.totalGeom = { l: m.l, pw, full, ymax };
@@ -7416,7 +7451,7 @@ function drawCombatTotal(root, spec) {
   for (let val = 0; val <= ymax + 1e-9; val += ystep) {
     if (val > 0) svg.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(val), y2: y(val), class: 'gridline' }));
     const tx = sv('text', { x: m.l - 6, y: y(val) + 4, 'text-anchor': 'end', class: 'axis-text' });
-    tx.textContent = String(val);
+    tx.textContent = num(val);
     svg.append(tx);
   }
   const clipId = `${root.id}-total-clip`;
@@ -7429,14 +7464,26 @@ function drawCombatTotal(root, spec) {
 
   // time labels: the widest-spaced round hours (or days) that still leave each about 80px
   const span = x1 - x0;
-  const steps = [1, 2, 3, 6, 12, 24, 48, 168, 336, 720];
-  const hours = steps.find((h) => (h * 3600 / span) * pw >= 80) ?? steps.at(-1);
-  for (let h = Math.ceil(x0 / 3600) * 3600; h < x1; h += 3600) {
-    const info = hourInfo(h);
-    if (hours >= 24 ? info.hour !== 0 || Math.round(h / 86400) % (hours / 24) : info.hour % hours) continue;
-    const tx = sv('text', { x: x(h), y: H - 6, 'text-anchor': 'middle', class: 'axis-text' });
-    tx.textContent = hours >= 24 || info.hour === 0 ? fmt(h, { month: 'short', day: 'numeric' }) : hourName(info.hour, true);
+  const steps = [1, 2, 3, 6, 12, 24, 48, 168, 336, 720, 1440, 2160, 4320, 8640];
+  const hours = steps.find((h) => (h * 3600 / span) * pw >= (h >= 24 && span > 400 * 86400 ? Math.max(80, monthName('2026-09-15').length * 7.5) : 80)) ?? steps.at(-1);
+  const label = (t, text) => {
+    const tx = sv('text', { x: x(t), y: H - 6, 'text-anchor': 'middle', class: 'axis-text' });
+    tx.textContent = text;
+    keepInside(tx, x(t), W);
     svg.append(tx);
+  };
+  if (hours >= 24) {
+    for (let d = addDays(hourInfo(x0).date, 1), t = zonedTs(d); t < x1; d = addDays(d, 1), t += 86400) {
+      if (Math.round(Date.parse(`${d}T00:00:00Z`) / 86400e3) % (hours / 24)) continue;
+      t = zonedTs(d);
+      label(t, span > 400 * 86400 ? monthName(d) : fmtDay(d, { month: 'short', day: 'numeric' }));
+    }
+  } else {
+    for (let h = Math.ceil(x0 / 3600) * 3600; h < x1; h += 3600) {
+      const info = hourInfo(h);
+      if (info.hour % hours) continue;
+      label(h, info.hour === 0 ? fmt(h, { month: 'short', day: 'numeric' }) : hourName(info.hour, true));
+    }
   }
   svg.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: 'baseline' }));
 
@@ -7446,7 +7493,13 @@ function drawCombatTotal(root, spec) {
     const sr = series[k];
     let n = countAt(sr.times, x0);
     let d = `M${x(Math.max(x0, from))},${y(n)}`;
-    for (; n < sr.times.length && sr.times[n] <= x1; n++) d += `H${x(sr.times[n])}V${y(n + 1)}`;
+    let drawn = -Infinity;
+    for (; n < sr.times.length && sr.times[n] <= x1; n++) {
+      // (moments within half a pixel of the last step drawn go into the next: a big server has a hundred thousand)
+      if (n + 1 < sr.times.length && sr.times[n + 1] <= x1 && x(sr.times[n + 1]) - drawn < 0.5) continue;
+      drawn = x(sr.times[n]);
+      d += `H${drawn}V${y(n + 1)}`;
+    }
     d += `H${x(Math.min(x1, end))}`;
     plot.append(sv('path', { d, class: `cb-line${sr.key === 'other' ? ' other' : ''}`, style: `stroke:${sr.color}` }));
     dots[k] = sv('circle', { r: 3.5, class: 'cb-dot', style: `fill:${sr.color}`, visibility: 'hidden' });
@@ -7472,8 +7525,8 @@ function drawCombatTotal(root, spec) {
       dots[k].setAttribute('visibility', 'visible');
     });
     showTip(e.clientX, e.clientY, [
-      { label: `By ${fmt(t, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` },
-      ...series.map((sr) => ({ value: String(countAt(sr.times, t)), label: sr.label, color: sr.color })),
+      { label: `By ${fmt(t, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...(span > 300 * 86400 && { year: 'numeric' }) })}` },
+      ...series.map((sr) => ({ value: num(countAt(sr.times, t)), label: sr.label, color: sr.color })),
     ]);
   };
   svg.addEventListener('pointermove', move);
@@ -7565,13 +7618,10 @@ function drawCombatTotal(root, spec) {
 // Stacked bars per hour or day, or (total) one rising line per series.
 function drawCombatChart(root, spec) {
   root.replaceChildren();
-  const { buckets, series, total, hourly } = spec;
+  const { buckets, series, total, hourly, unit } = spec;
   const n = buckets.length;
   const W = Math.max(280, root.clientWidth);
   const H = root.clientHeight || 200;
-  const m = { l: 30, r: total ? 10 : 4, t: 10, b: 24 };
-  const pw = W - m.l - m.r, ph = H - m.t - m.b;
-  const slot = pw / n;
   const from = buckets[0].start, to = buckets[n - 1].end;
 
   // running totals per series, or the height of each bucket's stack
@@ -7579,6 +7629,9 @@ function drawCombatChart(root, spec) {
   const vmax = total ? Math.max(1, ...sums.map((a) => a[n - 1])) : Math.max(1, ...buckets.map((_, i) => series.reduce((a, s) => a + s.vals[i], 0)));
   const ystep = Math.max(1, niceStep(vmax / 4));
   const ymax = Math.max(ystep * 2, Math.ceil(vmax / ystep) * ystep);
+  const m = { l: axisRoom([num(ymax)], 30), r: total ? 10 : 4, t: 10, b: 24 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const slot = pw / n;
   const y = (val) => m.t + ph - (val / ymax) * ph;
   const xAt = (t) => {
     if (t <= from) return m.l;
@@ -7595,7 +7648,7 @@ function drawCombatChart(root, spec) {
   for (let val = 0; val <= ymax + 1e-9; val += ystep) {
     if (val > 0) svg.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(val), y2: y(val), class: 'gridline' }));
     const tx = sv('text', { x: m.l - 6, y: y(val) + 4, 'text-anchor': 'end', class: 'axis-text' });
-    tx.textContent = String(val);
+    tx.textContent = num(val);
     svg.append(tx);
   }
   const firstBar = spec.start && (buckets.find((bk) => spec.start < bk.end)?.start ?? spec.start);
@@ -7604,7 +7657,7 @@ function drawCombatChart(root, spec) {
 
   const labelEvery = hourly
     ? (slot >= 36 ? 1 : slot >= 18 ? 2 : slot >= 12 ? 3 : 6)
-    : (slot >= 44 ? 1 : slot >= 22 ? 2 : slot >= 14 ? 3 : slot >= 7 ? 7 : 14);
+    : unit === 'week' ? monthEvery(slot) : dayLabelEvery(slot);
   const gap = slot >= 8 ? 2 * Math.max(2, slot * 0.15) : slot * 0.3;
   const bw = Math.min(40, slot - gap);
   const stacks = [];
@@ -7631,12 +7684,14 @@ function drawCombatChart(root, spec) {
     if ((n - 1 - i) % labelEvery === 0) {
       const tx = sv('text', { x: cx, y: H - 6, 'text-anchor': 'middle', class: 'axis-text' });
       if (hourly) tx.textContent = hourName(hourInfo(b.start).hour, true);
+      else if (unit === 'week') tx.textContent = monthName(b.date);
       else {
         const day = Number(b.date.slice(8));
         tx.textContent = b.date === todayStr() && !archived() ? L('Today')
           : day === 1 || slot >= 44 || i < labelEvery || labelEvery >= 7 ? fmtDay(b.date, { month: 'short', day: 'numeric' })
           : String(day);
       }
+      keepInside(tx, cx, W);
       svg.append(tx);
     }
   });
@@ -7660,7 +7715,7 @@ function drawCombatChart(root, spec) {
 
   const when = (b) => (hourly
     ? `${fmt(b.start, { weekday: 'short', month: 'short', day: 'numeric' })}, ${hourName(hourInfo(b.start).hour)}–${hourName(hourInfo(b.end).hour)}`
-    : fmtDay(b.date));
+    : unit === 'week' ? weekName(b) : fmtDay(b.date));
   let hovered = null;
   const clear = () => {
     hovered?.classList.remove('hover');
@@ -7691,7 +7746,7 @@ function drawCombatChart(root, spec) {
     }
     showTip(e.clientX, e.clientY, [
       { label: total ? L('By the end of {when}', { when: hourly ? hourName(hourInfo(b.start).hour) : fmtDay(b.date, { weekday: 'short', month: 'short', day: 'numeric' }) }) : when(b) },
-      ...series.map((s, k) => ({ value: String(total ? sums[k][i] : s.vals[i]), label: s.label, color: s.color })),
+      ...series.map((s, k) => ({ value: num(total ? sums[k][i] : s.vals[i]), label: s.label, color: s.color })),
     ]);
   };
   svg.addEventListener('pointermove', move);
@@ -8123,7 +8178,7 @@ function renderCombatTrend() {
   const root = $('#cb-trend');
   const redraw = () => renderCombatTrend();
   if (!root.querySelector('#cbt-chart')) trendKeys(root, redraw);
-  $('#cb-trend-label').textContent = v.hourly ? L('each hour') : L('each day');
+  $('#cb-trend-label').textContent = eachUnit(v.unit);
   const n = v.buckets.length;
   const at = (ts) => {
     let lo = 0, hi = n - 1;
@@ -8164,7 +8219,8 @@ function renderCombatTrend() {
       b.querySelector('.cbt-total').textContent = vals ? L('{n} total', { n: num(vals.reduce((a, x) => a + x, 0)) }) : '';
     }
     const chart = root.querySelector('#cbt-chart');
-    const opts = { v, series, hourly: v.hourly, from, to: Math.max(v.buckets[n - 1].start, from + (v.hourly ? 3600 : 86400)) };
+    const step = v.unit === 'hour' ? 3600 : v.unit === 'week' ? 7 * 86400 : 86400;
+    const opts = { v, series, hourly: v.hourly, step, from, to: Math.max(v.buckets[n - 1].start, from + step) };
     redraws.set(chart, () => drawCombatTrend(chart, opts));
     drawCombatTrend(chart, opts);
   };
@@ -8180,9 +8236,9 @@ function renderCombatTrend() {
 // The chart itself: the lines that are on, kills on the left scale and deaths on the right, the two sharing their
 // gridlines (the right one counts in steps of its own, as many of them). A line before its first figure (mob kills before
 // the mod counted them) isn't drawn; the time before mcstats had any data, and stretches nothing was recorded, are hatched.
-function drawCombatTrend(root, { v, series, hourly, from, to }) {
+function drawCombatTrend(root, { v, series, hourly, step, from, to }) {
   root.replaceChildren();
-  const step = hourly ? 3600 : 86400;
+  const weekly = v.unit === 'week';
   const now = nowSec();
   const lines = TREND.filter((t) => series[t.id] && !trendOff.has(t.id)).map((t) => ({
     ...t, vals: series[t.id].vals, since: series[t.id].since ?? null,
@@ -8207,7 +8263,7 @@ function drawCombatTrend(root, { v, series, hourly, from, to }) {
   const sl = left.length ? own(peak(left)) : null;
   const sr = right.length ? (sl ? matched(peak(right), sl.k) : own(peak(right))) : null;
   const grid = sl || sr;
-  const m = { l: sl ? 36 : 12, r: sr ? 36 : 12, t: 10, b: 24 };
+  const m = { l: sl ? axisRoom([num(sl.ymax)], 36) : 12, r: sr ? axisRoom([num(sr.ymax)], 36) : 12, t: 10, b: 24 };
   const pw = W - m.l - m.r, ph = H - m.t - m.b;
   const x = (t) => m.l + ((t - from) / (to - from)) * pw;
   const yOf = (sc) => (val) => m.t + ph - (val / sc.ymax) * ph;
@@ -8234,12 +8290,12 @@ function drawCombatTrend(root, { v, series, hourly, from, to }) {
   // the days (or hours) along the bottom, as few as fit
   const maxTicks = Math.max(2, Math.floor(pw / 80));
   const span = (to - from) / 86400;
-  const every = Math.max(1, Math.ceil(v.buckets.length / maxTicks));
+  const every = weekly ? monthEvery(pw / v.buckets.length) : Math.max(1, Math.ceil(v.buckets.length / maxTicks));
   v.buckets.forEach((b, i) => {
     if (i % every || b.start > to) return;
     const t = sv('text', { x: x(b.start), y: H - 6, 'text-anchor': 'middle', class: 'axis-text' });
     const info = hourInfo(b.start + (hourly ? 0 : 3600));
-    t.textContent = hourly ? (span <= 1.5 ? hourName(info.hour, false) : fmt(b.start, { weekday: 'short', hour: 'numeric' })) : span <= 8 ? fmt(b.start + 3600, { weekday: 'short' }) : fmtDay(info.date, { month: 'short', day: 'numeric' });
+    t.textContent = weekly ? monthName(b.date) : hourly ? (span <= 1.5 ? hourName(info.hour, false) : fmt(b.start, { weekday: 'short', hour: 'numeric' })) : span <= 8 ? fmt(b.start + 3600, { weekday: 'short' }) : fmtDay(info.date, { month: 'short', day: 'numeric' });
     svg.append(t);
   });
 
@@ -8289,7 +8345,7 @@ function drawCombatTrend(root, { v, series, hourly, from, to }) {
       rows.push({ value: num(ln.vals[i]), label: ln.label(), color: ln.color });
     });
     if (!rows.length && unrecordedAt(b.start)) rows.push({ value: L('Nothing recorded') });
-    rows.push({ label: hourly ? fmt(b.start, { weekday: 'short', hour: 'numeric' }) : fmtDay(hourInfo(b.start + 3600).date) });
+    rows.push({ label: hourly ? fmt(b.start, { weekday: 'short', hour: 'numeric' }) : weekly ? weekName(b) : fmtDay(hourInfo(b.start + 3600).date) });
     showTip(e.clientX, e.clientY, rows);
   };
   const leave = () => { cross.setAttribute('visibility', 'hidden'); for (const d of dots) d.setAttribute('visibility', 'hidden'); hideTip(); };

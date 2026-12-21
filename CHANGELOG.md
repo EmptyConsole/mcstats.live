@@ -48,6 +48,10 @@ Nothing yet.
 - **Admin → Server → AFK time** says what it does in fewer words.
 - **Combat** counts every death on servers with more than 50,000 of them. It used to stop at the oldest 50,000, so newer
   kills and deaths were missing from the Combat page, players' combat cards and the Discord bot's figures.
+- **Combat**'s two charts go all the way back when **All** is picked: they stopped at the last 400 days. Past 400 days each bar
+  or point is a week instead of a day. The dates under them no longer run into each other, here or on the Activity page's daily chart, and
+  big numbers beside them aren't cut off.
+- A finished season longer than 400 days shows its real **Season length**.
 - **The home page in Arabic** is no longer wider than a phone's screen.
 - **Combat** starts on the last 7 days instead of all time.
 - **Online now** in Heads: a player on a team or group has their head's shadow in its colour.

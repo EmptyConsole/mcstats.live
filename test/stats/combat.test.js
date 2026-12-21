@@ -37,3 +37,16 @@ describe('the season’s deaths, a page at a time', () => {
     expect((await call(`/${a.slug}/api/combat?from=x`, { cookie: view })).status).toBe(400);
   });
 });
+
+describe('mob kills over all time', () => {
+  it('go back further than a year or so, for “All” on a server with a long history', async () => {
+    const a = await makeServer('combat-mobs');
+    const view = await viewerCookie(a);
+    const now = Math.floor(Date.now() / 1000), old = Math.floor((now - 700 * 86400) / 3600) * 3600;
+    await runInDurableObject(env.TENANT.get(env.TENANT.idFromName(a.id)), (_o, state) => {
+      state.storage.sql.exec("INSERT INTO import_mob_kills (uuid, hour_ts, n, source, span_from, span_to) VALUES ('00000000-0000-4000-8000-0000000000c1', ?, 5, 'plan', ?, ?)", old, old, old + 3600);
+    });
+    const d = await (await call(`/${a.slug}/api/mobkills?from=${old}&to=${now}`, { cookie: view })).json();
+    expect(d.rows).toEqual([[old, 5]]);
+  });
+});
