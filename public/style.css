@@ -3310,16 +3310,16 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 /* "Real data from PLEX SMP!", wherever what's shown is a real server's: a green square, as beside a server that's up */
 .home .home-real { display: flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; color: var(--ink); }
 .home-nodata .home .home-real { display: none; }
-/* A recording light: a red 8px square that stays lit while a ring of the same red steps out from it and fades, then
-   dims for a beat, like a camera's REC lamp. The ring is a hard spread (no blur) that grows a pixel step at a time. */
+/* A recording light: a red 8px square, lit for half of each beat while a ring of the same red steps out from it and
+   fades, then dimmed for the other half, like a camera's REC lamp. The ring is a hard spread (no blur) that grows a pixel step at a time. */
 .home-real::before {
   content: ''; flex: none; width: 8px; height: 8px; margin: 0 2px; background: var(--critical);
   animation: home-rec 1.8s steps(1, end) infinite, home-rec-ring 1.8s steps(5, end) infinite;
 }
-@keyframes home-rec { 0%, 72% { opacity: 1; } 73%, 100% { opacity: 0.4; } }
+@keyframes home-rec { 0%, 49.9% { opacity: 1; } 50%, 100% { opacity: 0.4; } }
 @keyframes home-rec-ring {
   0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--critical) 55%, transparent); }
-  70%, 100% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--critical) 0%, transparent); }
+  50%, 100% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--critical) 0%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) {
   .home-real::before { animation: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--critical) 25%, transparent); }
