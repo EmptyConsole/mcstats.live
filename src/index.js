@@ -30,6 +30,8 @@ import { handleOps } from './site/ops.js';
 import { serverById, serverBySlug, SITE_PATHS, SLUG_RE } from './core/directory.js';
 import { canonicalOf, indexable, sitemap } from './site/seo.js';
 import { serverStatus, statusSkin } from './site/status.js';
+import { handleHome, homeScript } from './site/home.js';
+import { continueCopy, handleDemo } from './live/demo.js';
 import { joinByLink } from './accounts/joinlink.js';
 import { tenantEnv, tenantStub } from './core/tenantenv.js';
 import { remoteDb } from './core/sql.js';
@@ -54,6 +56,7 @@ import { teamUseOf, teamWordOf } from './stats/teamsync.js';
 export { ServerLink } from './live/link.js';
 export { Presence } from './live/presence.js';
 export { LiveRelay } from './live/liveview.js';
+export { LiveCopy } from './live/democopy.js';
 export { Tenant } from './core/tenant.js';
 export { Limiter } from './core/limiter.js';
 export { DiscordRelay } from './discord/relay.js';
@@ -126,9 +129,13 @@ async function withPreviewTags(res, url) {
 // is answered afresh (no ETag to answer 304 with in the language it was before).
 async function homePage(request, env, url) {
   const lang = homeLangOf(request);
-  const res = await env.ASSETS.fetch(new Request(new URL('/', url)));
+  // and the example server's own stats, so the page is drawn with them from the start (src/site/home.js)
+  const [res, example] = await Promise.all([
+    env.ASSETS.fetch(new Request(new URL('/', url))), request.method === 'HEAD' ? '' : homeScript(env),
+  ]);
   if (!res.ok || !(res.headers.get('Content-Type') || '').includes('text/html')) return res;
   let rw = absoluteOgImage(new HTMLRewriter(), url);
+  if (example) rw = rw.on('script[src="/js/home/home.js"]', { element(e) { e.before(example, { html: true }); } });
   if (lang !== 'en') {
     rw = rw
       .on('html', { element(e) {
@@ -389,6 +396,7 @@ export default {
   async scheduled(_event, env, ctx) {
     ctx.waitUntil(hourlyCensus(env).catch((err) => console.error('census:', err.message)));
     ctx.waitUntil(purgeClosed(env).catch((err) => console.error('closing:', err.message)));
+    ctx.waitUntil(continueCopy(env).catch((err) => console.error('home copy:', err.message)));
   },
 
   async fetch(request, env, ctx) {
@@ -410,6 +418,8 @@ export default {
     if (p === '/sitemap.xml') return sitemap(env, url);
     if (p === '/api/site/status') return serverStatus(request, env, url);
     if (p.startsWith('/api/site/skin/')) return statusSkin(request, env, url);
+    if (p === '/api/site/demo' || p.startsWith('/api/site/demo/')) return handleDemo(request, env, url, ctx);
+    if (p === '/api/site/home' || p.startsWith('/api/site/home/')) return handleHome(request, env, url);
     if (p.startsWith('/api/site/')) return handleSite(request, env, url);
     if (p.startsWith('/api/site-analytics/')) return handleSiteAnalytics(request, env, url);
     if (isSitePage(p)) return sitePage(request, env, url);

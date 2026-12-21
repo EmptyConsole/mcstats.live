@@ -1,0 +1,93 @@
+// The home page's example server (src/site/home.js): what it shows of it, and who may talk in its chat from there.
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { env } from 'cloudflare:test';
+import { accountCookie, call, chatEvent, makeServer, newKey, upload } from '../helpers.js';
+import { forgetHome } from '../../src/site/home.js';
+import { fightsOf } from '../../src/stats/homesummary.js';
+
+const PLAYER = env.HOME_PLAYER;
+let s;
+const setPublic = (on) => env.TENANT.get(env.TENANT.idFromName(s.id)).updateSettings({ PUBLIC: on ? '1' : '0' });
+const clearKept = async () => {
+  forgetHome();
+  for (const part of ['now', 'rest']) await caches.default.delete(`https://home.mcstats.internal/v1/${s.id}/${part}`);
+};
+
+beforeAll(async () => {
+  s = await makeServer(env.HOME_SERVER);
+  const key = await newKey(s);
+  const t = Date.now();
+  const res = await upload(key, [
+    chatEvent('Smug joined the game', { kind: 'join', name: 'Smug', uuid: PLAYER, ts: t - 5000 }),
+    chatEvent('hello </script><b>', { name: 'Smug', uuid: PLAYER, ts: t - 4000 }),
+    chatEvent('Alex was slain by Smug', { kind: 'death', name: 'Alex', ts: t - 3000, death: { killer: 'Smug', cause: 'melee' } }),
+  ]);
+  expect(res.status).toBe(200);
+});
+beforeEach(async () => { await setPublic(true); await clearKept(); });
+
+describe('the home page’s example server', () => {
+  it('puts its public stats on the page, safely', async () => {
+    const d = await (await call('/api/site/home')).json();
+    expect(d).toMatchObject({ base: `/${env.HOME_SERVER}`, name: s.slug ? `Server ${s.slug}` : '' });
+    expect(d.now.chat.map((m) => m.text)).toContain('hello </script><b>');
+    expect(d.now.feed.map((m) => m.kind)).toEqual(['join', 'death']); // never what's said
+    expect(d.deaths[0].name).toBe('Alex');
+    // counted from the same death log everyone sees, as the combat page counts it
+    expect(d.fights).toMatchObject([{ name: 'Smug', kills: 1, deaths: 0 }]);
+    expect(d.player).toMatchObject({ name: 'Smug', uuid: PLAYER, fights: { kills: 1, deaths: 0, victims: [['Alex', 1, null]] } });
+    const page = await (await call('/')).text();
+    expect(page).toContain('window.MCS_HOME=');
+    expect(page).not.toContain('hello </script>');
+    expect((await (await call('/api/site/home/now')).json()).chat).toHaveLength(3);
+  });
+
+  it('shows nothing of a server that isn’t public', async () => {
+    await call('/api/site/home'); // a copy is kept…
+    await setPublic(false);
+    await clearKept();
+    expect((await call('/api/site/home')).status).toBe(503); // …and gone with it
+    expect((await call('/api/site/home/now')).status).toBe(503);
+    expect(await (await call('/')).text()).not.toContain('window.MCS_HOME=');
+  });
+
+  it('only lets the server’s own linked players talk, and never a command', async () => {
+    const say = (cookie, text = 'hi', headers) => call('/api/site/home/say', { method: 'POST', cookie, body: { text }, headers });
+    const me = async (cookie) => (await (await call('/api/site/home/me', { cookie })).json()).state;
+    const refused = async (cookie, reason) => {
+      expect(await me(cookie)).toBe(reason);
+      const res = await say(cookie);
+      expect(res.status).toBe(403);
+      expect((await res.json()).reason).toBe(reason);
+    };
+    await refused(undefined, 'signed_out');
+    await refused(await accountCookie('stranger@example.org'), 'not_member');
+    // the owner would show as [Admin] on the server's own page: not from here
+    await refused(s.cookie, 'unlinked');
+    const role = (email) => call(`/${s.slug}/api/admin/roles`, { method: 'POST', cookie: s.cookie, body: { email, role: 'member' } });
+    expect((await role('steve@example.org')).status).toBe(200);
+    const steve = await accountCookie('steve@example.org');
+    await refused(steve, 'unlinked');
+    const saved = await call(`/${s.slug}/api/admin?season=1`, { method: 'POST', cookie: s.cookie, body: { action: 'config.save', emails: [{ email: 'steve@example.org', ign: 'Steve' }] } });
+    expect(saved.status).toBe(200);
+    // linked, but no mod is connected in this test: the server is what's missing now, not permission
+    expect(await me(steve)).toBe('offline');
+    expect((await say(steve)).status).toBe(503);
+    for (const cmd of ['/op Steve', ' /w Alex hi', '/say hi']) {
+      const res = await say(steve, cmd);
+      expect(res.status).toBe(400);
+      expect((await res.json()).reason).toBe('command');
+    }
+    expect((await say(steve, 'hi', { Origin: 'https://elsewhere.example' })).status).toBe(403);
+    expect((await call('/api/site/home/say', { cookie: steve })).status).toBe(405);
+  });
+
+  it('works out fights: the week’s top, and the player’s place in the season', () => {
+    const f = fightsOf({
+      recent: [['Ann', 'Bob'], ['Ann', null], ['Cy', null]], deaths: [['Bob', 2, 2], ['Ann', 2, 1]], kills: [['ann', 2], ['Bob', 1]],
+      victims: [['Bob', 2]], killers: [['Bob', 1]], other: [[null, 'fall', 1]],
+    }, 'Ann', { ann: 'u-ann', bob: 'u-bob' });
+    expect(f.top).toEqual([{ name: 'Bob', kills: 1, deaths: 0, pvp: 0, uuid: 'u-bob' }]); // nobody who killed nobody
+    expect(f.me).toMatchObject({ kills: 2, deaths: 2, pvp: 1, of: 2, kills_rank: 1, kd_rank: 1, victims: [['Bob', 2, 'u-bob']], killers: [['Bob', 1, 'u-bob']], other: [[null, 'fall', 1]] });
+  });
+});

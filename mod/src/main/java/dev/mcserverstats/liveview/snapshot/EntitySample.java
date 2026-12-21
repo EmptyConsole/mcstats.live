@@ -24,4 +24,9 @@ public record EntitySample(
 		type = type == null ? "" : type;
 		dimension = dimension == null ? "" : dimension;
 	}
+
+	/** The same entity at other coordinates (a demo viewer's own, hub.Demo). */
+	public EntitySample at(double nx, double ny, double nz) {
+		return new EntitySample(id, uuid, type, dimension, nx, ny, nz, yaw, pitch, health, width, height, baby, headYaw, item, look);
+	}
 }

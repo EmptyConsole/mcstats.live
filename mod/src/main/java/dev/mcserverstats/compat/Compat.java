@@ -56,6 +56,16 @@ public final class Compat {
 		//#endif
 	}
 
+	// Whether a container's loot table hasn't been rolled yet, asked without rolling it (reading any slot would).
+	public static boolean lootUndecided(net.minecraft.world.level.block.entity.BlockEntity entity) {
+		//#if MC >= 1.20.3
+		return entity instanceof net.minecraft.world.RandomizableContainer loot && loot.getLootTable() != null;
+		//#else
+		//$$ // before 1.20.3 the table was a protected field, but what the block would save says the same
+		//$$ return entity instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity && entity.saveWithoutMetadata().contains("LootTable");
+		//#endif
+	}
+
 	/* ---------- threads (virtual from Java 21, which Minecraft needs from 1.20.5; plain daemon threads before) ---------- */
 
 	// An executor that starts a thread for each task.

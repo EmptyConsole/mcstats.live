@@ -29,6 +29,7 @@
 //   GET  /api/liveview/ws            the page's WebSocket
 //   GET  /api/liveview/assets/<name> a texture atlas, model file or skin
 //   GET  /api/ingest/liveview        the mod's WebSocket (its token, not a login)
+//   (the home page's visitors come in by /api/site/demo: src/live/demo.js)
 //
 // Cost on the free plan: the relay is only awake while someone watches. The mod gathers everything for
 // every viewer into one frame every 50 ms, because a Durable Object is billed per frame it receives
@@ -41,9 +42,13 @@ import { json, ingestDenied } from '../core/util.js';
 import { webChatOff } from './link.js';
 import { compareVersions } from '../mod/modupdate.js';
 import { backendParam, linkName, liveName } from '../stats/backends.js';
+import { FIRST_V } from './democonfig.js';
+import { CAPTURE_V, DemoCapture } from './democopy.js';
+import { DemoSeats } from './demoseats.js';
 
 const MAX_VIEWERS = 8;
 const MAX_PAGE_MESSAGE = 8 * 1024; // what the mod accepts from a page
+const MAX_VISITOR_MESSAGE = 512; // the home page's: where the camera is, or whose inventory to look at
 const WAIT_FOR_MOD_MS = 15_000;
 const ASSET_WAIT_MS = 30_000;
 const MAX_ASSET_BYTES = 32 * 1024 * 1024;
@@ -273,6 +278,9 @@ const CLOSE = {
 
 // Passes frames between the mod's socket and the pages' sockets. Holds nothing about the world.
 //
+// The home page's server also has visitors here, apart from its admins (tag 'demo', attachment { demo: true, … }):
+// demoseats.js looks after them, and democopy.js after the copy for those who don't fit.
+//
 // Sockets are told apart by their attachment: { mod: true } for the mod's, { v, email, armed } for a page's
 // (v: its number on the mod's socket; armed: this page has controls switched on). Attachments survive the
 // object going to sleep, so nothing else is kept.
@@ -290,6 +298,8 @@ export class LiveRelay extends DurableObject {
     this.assets = new Map(); // request id -> { chunks, size, type, resolve }
     this.nextAsset = 1;
     this.checked = Date.now(); // when its viewers' permissions were last looked at (recheck)
+    this.seats = new DemoSeats(this);
+    this.capture = new DemoCapture(this, this.seats);
   }
 
   // Someone whose Liveview permission was taken away stops watching, and someone who lost Liveview controls goes back
@@ -334,6 +344,58 @@ export class LiveRelay extends DurableObject {
     return this.pages;
   }
 
+  // Which of the mod's connections this is, by when it came in.
+  modAt() {
+    return this.mod()?.deserializeAttachment()?.at ?? 0;
+  }
+
+  toMod(text) {
+    const mod = this.mod();
+    if (mod) try { mod.send(text); } catch {}
+  }
+
+  // Asks the server to connect, over the web chat connection; false when it can't be asked.
+  async askMod() {
+    try {
+      if (!(await (await link(this.env).fetch('https://link/liveview/open', { method: 'POST' })).json()).ok) return false;
+    } catch (err) {
+      console.error('liveview relay: asking the server to connect:', err.message);
+      return false;
+    }
+    await this.ctx.storage.put('mod_due', Date.now() + WAIT_FOR_MOD_MS);
+    await this.wake(Date.now() + WAIT_FOR_MOD_MS);
+    return true;
+  }
+
+  // The one alarm there is, no later than `at`.
+  async wake(at) {
+    const set = await this.ctx.storage.getAlarm();
+    if (!set || set > at) await this.ctx.storage.setAlarm(at);
+  }
+
+  // Whether the server's mod can show the home page's visitors round without giving anything away (mod 2.23.0). Never
+  // assumed: an older mod would send them all an admin sees.
+  async demoAble() {
+    const { live } = await serverState(this.env);
+    return !!(live?.enabled && live.demo);
+  }
+
+  // { type, bytes }, or { missing: true }, or {} when the server isn't connected or didn't answer.
+  async getAsset(name) {
+    const mod = this.mod();
+    if (!mod) return {};
+    const id = this.nextAsset++;
+    const got = await new Promise((resolve) => {
+      this.assets.set(id, { chunks: [], size: 0, type: '', resolve });
+      setTimeout(() => resolve(null), ASSET_WAIT_MS);
+      try { mod.send(`a${JSON.stringify({ id, name })}`); } catch { resolve(null); }
+    });
+    this.assets.delete(id);
+    if (!got) return {};
+    if (got.missing) return { missing: true };
+    return { type: got.type || 'application/octet-stream', bytes: new Uint8Array(await new Blob(got.chunks).arrayBuffer()) };
+  }
+
   tell(ws, message) {
     try { ws.send(JSON.stringify(message)); } catch {}
   }
@@ -354,6 +416,7 @@ export class LiveRelay extends DurableObject {
         try { ws.close(CLOSE.SERVER_GONE, 'the server was closed'); } catch {}
       }
       this.pages = null;
+      await this.capture.forget();
       return new Response(null, { status: 204 });
     }
 
@@ -372,6 +435,9 @@ export class LiveRelay extends DurableObject {
         this.tell(ws, { type: 'relay', state: 'up' });
       }
       console.log(`liveview relay: the server connected (${this.pageSockets().size} page(s) waiting)`);
+      await this.ctx.storage.delete('mod_due');
+      this.capture.stop();
+      this.ctx.waitUntil(this.seats.modUp().then(() => this.capture.begin()));
       return new Response(null, { status: 101, webSocket: client });
     }
 
@@ -397,19 +463,12 @@ export class LiveRelay extends DurableObject {
         try { mod.send(`o${JSON.stringify({ v, who: viewer.email, control: false })}`); } catch {}
         this.tell(server, { type: 'relay', state: 'up' });
       } else {
-        // ask the server to connect, over the web chat connection
-        let linked = false;
-        try {
-          linked = !!(await (await link(this.env).fetch('https://link/liveview/open', { method: 'POST' })).json()).ok;
-        } catch (err) {
-          console.error('liveview relay: asking the server to connect:', err.message);
-        }
+        const linked = await this.askMod();
         if (!linked) {
           pages.delete(v);
           server.close(CLOSE.NO_SERVER, 'the server is not connected');
         } else {
           this.tell(server, { type: 'relay', state: 'waiting' });
-          await this.ctx.storage.setAlarm(Date.now() + WAIT_FOR_MOD_MS);
         }
       }
       return new Response(null, { status: 101, webSocket: client });
@@ -418,18 +477,24 @@ export class LiveRelay extends DurableObject {
     // an asset, fetched from the mod in pieces
     if (url.pathname === '/asset') {
       const name = url.searchParams.get('name') || '';
-      const mod = this.mod();
-      if (!mod || !ASSET_NAME.test(name)) return json({ error: mod ? 'not found' : 'not connected' }, mod ? 404 : 503);
-      const id = this.nextAsset++;
-      const got = await new Promise((resolve) => {
-        this.assets.set(id, { chunks: [], size: 0, type: '', resolve });
-        setTimeout(() => resolve(null), ASSET_WAIT_MS);
-        try { mod.send(`a${JSON.stringify({ id, name })}`); } catch { resolve(null); }
-      });
-      this.assets.delete(id);
-      if (!got) return json({ error: 'the server did not answer' }, 504);
+      if (!this.mod() || !ASSET_NAME.test(name)) return json({ error: this.mod() ? 'not found' : 'not connected' }, this.mod() ? 404 : 503);
+      const got = await this.getAsset(name);
       if (got.missing) return json({ error: 'not found' }, 404);
-      return new Response(new Blob(got.chunks), { headers: { 'Content-Type': got.type || 'application/octet-stream' } });
+      if (!got.bytes) return json({ error: 'the server did not answer' }, 504);
+      return new Response(got.bytes, { headers: { 'Content-Type': got.type } });
+    }
+
+    // the home page's visitors (src/live/demo.js, which only ever asks its own server's relay)
+    if (url.pathname === '/demo/watch') {
+      const res = await this.seats.watch(request, url);
+      const next = await this.seats.next();
+      if (next) await this.wake(next);
+      return res;
+    }
+    if (url.pathname === '/demo/state') {
+      const can = await this.seats.can();
+      this.ctx.waitUntil(this.capture.nudge().catch((err) => console.error('liveview copy:', err.message)));
+      return json({ live: can.ok, ...(await this.capture.state()) });
     }
 
     if (url.pathname === '/state') {
@@ -438,19 +503,38 @@ export class LiveRelay extends DurableObject {
     return json({ error: 'not found' }, 404);
   }
 
-  // Pages that have waited too long for the server to connect are told so.
+  // Pages that have waited too long for the server to connect are told so; and the home page's line is looked at.
   async alarm() {
-    if (this.mod()) return;
-    if (this.pageSockets().size) console.log('liveview relay: the server did not connect in time');
-    this.closeAll(CLOSE.NO_ANSWER, 'the server did not answer');
+    const due = await this.ctx.storage.get('mod_due');
+    if (due && Date.now() >= due - 100) {
+      await this.ctx.storage.delete('mod_due');
+      if (!this.mod()) {
+        if (this.pageSockets().size) console.log('liveview relay: the server did not connect in time');
+        this.closeAll(CLOSE.NO_ANSWER, 'the server did not answer');
+        await this.seats.modGone();
+      }
+    } else if (due) await this.wake(due);
+    await this.seats.tick();
+    if (this.seats.sockets().length) await this.capture.nudge();
+    const next = await this.seats.next();
+    if (next) await this.wake(next);
   }
 
   async webSocketMessage(ws, message) {
     const a = ws.deserializeAttachment() || {};
     this.ctx.waitUntil(this.recheck().catch((err) => console.error('liveview recheck:', err.message)));
     if (a.mod) return this.fromMod(ws, message);
+    if (a.demo) return this.fromVisitor(ws, a, message);
     if (a.v == null) return;
     return this.fromPage(ws, a, message);
+  }
+
+  async fromVisitor(ws, a, message) {
+    if (typeof message !== 'string' || message.length > MAX_VISITOR_MESSAGE) {
+      try { ws.close(CLOSE.BAD, 'bad message'); } catch {}
+      return;
+    }
+    await this.seats.fromPage(ws, a, message);
   }
 
   fromMod(ws, message) {
@@ -461,6 +545,8 @@ export class LiveRelay extends DurableObject {
         // the mod won't take what this page sent, or isn't letting anyone watch
         let m;
         try { m = JSON.parse(message.slice(1)); } catch { return; }
+        if (m?.v === CAPTURE_V) return this.capture.stop();
+        if (m?.v >= FIRST_V) return this.seats.refused(m.v, m.code);
         const page = this.pageSockets().get(m?.v);
         if (page) {
           this.pageSockets().delete(m.v);
@@ -475,16 +561,18 @@ export class LiveRelay extends DurableObject {
     if (bytes[0] === 1) {
       const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
       const pages = this.pageSockets();
+      const visitors = this.seats.liveSockets();
       let at = 1;
       while (at + 6 <= bytes.length) {
         const v = view.getUint16(at);
         const length = view.getUint32(at + 2);
         at += 6;
         if (at + length > bytes.length) break;
-        const page = pages.get(v);
+        const from = v < FIRST_V ? pages : visitors;
+        const page = from.get(v);
         if (page) {
-          try { page.send(bytes.subarray(at, at + length)); } catch { pages.delete(v); }
-        }
+          try { page.send(bytes.subarray(at, at + length)); } catch { from.delete(v); }
+        } else if (v === CAPTURE_V) this.capture.frames(bytes.subarray(at, at + length));
         at += length;
       }
     } else if (bytes[0] === 2 && bytes.length >= 8) {
@@ -541,6 +629,14 @@ export class LiveRelay extends DurableObject {
       console.log(`liveview relay: the server's connection ended (${code}${reason ? `: ${reason}` : ''})`);
       for (const job of this.assets.values()) job.resolve(null);
       this.closeAll(CLOSE.SERVER_GONE, String(reason || 'the server disconnected').slice(0, 100));
+      this.capture.stop();
+      await this.seats.modGone();
+      return;
+    }
+    if (a.demo) {
+      await this.seats.closed(ws, code);
+      const next = await this.seats.next();
+      if (next) await this.wake(next);
       return;
     }
     if (a.v == null) return;

@@ -19,4 +19,8 @@ public record ParticleEvent(
 		float speed,
 		String block,
 		int color) {
+	/** The same particles at other coordinates (a demo viewer's own, hub.Demo). */
+	public ParticleEvent at(double nx, double ny, double nz) {
+		return new ParticleEvent(dimension, type, nx, ny, nz, count, dx, dy, dz, speed, block, color);
+	}
 }

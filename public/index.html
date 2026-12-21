@@ -106,25 +106,25 @@
     </section>
 
     <div class="home-shot" id="activity">
-      <div class="home-window" aria-label="An example server’s Activity page" role="figure">
+      <div class="home-window" aria-label="A real server’s Activity page" role="figure">
         <div class="home-wbar">
-          <span class="home-wbrand" data-l10n-skip><span class="logo" aria-hidden="true"></span>Birchwood SMP</span>
+          <span class="home-wbrand" data-l10n-skip><span class="logo" aria-hidden="true"></span><a href="/plex-smp">Plex SMP</a></span>
           <nav class="tabs home-wtabs" aria-label="Example pages">
             <a href="#activity" aria-current="page" onclick="return false">Activity</a>
-            <a href="#more">Combat</a>
-            <a href="#chat">Chat log</a>
+            <a href="/plex-smp#/combat">Combat</a>
+            <a href="/plex-smp#/chat">Chat log</a>
           </nav>
-          <span class="live" data-state="up"><span class="dot"></span><span id="w-live" data-l10n-skip>4 online</span></span>
+          <span class="live" data-state="up"><span class="dot"></span><span id="w-live" data-l10n-skip></span></span>
         </div>
         <div class="home-wbody">
           <div class="now">
             <div class="tiles">
-              <div class="tile"><div class="tile-label">Online now</div><div class="tile-value" id="w-online">4</div><div class="tile-sub">of 20 slots</div></div>
-              <div class="tile"><div class="tile-label">Peak today</div><div class="tile-value" id="w-peak">6</div><div class="tile-sub">players at once</div></div>
+              <div class="tile"><div class="tile-label">Online now</div><div class="tile-value" id="w-online">–</div><div class="tile-sub" id="w-slots"></div></div>
+              <div class="tile"><div class="tile-label">Peak today</div><div class="tile-value" id="w-peak">–</div><div class="tile-sub">players at once</div></div>
               <div class="tile"><div class="tile-label" id="w-week-label">Total played</div><div class="tile-value" id="w-week">–</div><div class="tile-sub">player-hours, <select id="w-week-mode" class="tile-select" aria-label="Period"><option value="all">all time</option><option value="7d">last 7 days</option></select></div></div>
-              <div class="tile"><div class="tile-label">Players seen</div><div class="tile-value" id="w-seen">9</div><div class="tile-sub">this season</div></div>
+              <div class="tile"><div class="tile-label">Players seen</div><div class="tile-value" id="w-seen">–</div><div class="tile-sub">all time</div></div>
             </div>
-            <div class="chips" id="w-chips"></div>
+            <div class="now-online"><div class="now-online-scroll lb-end"><div class="chips" id="w-chips"></div></div></div>
           </div>
           <section class="card">
             <div class="card-head">
@@ -167,11 +167,10 @@
       <div class="home-ftext">
         <h2>A page for every player</h2>
         <p>Playtime, sessions, the hours they’re usually on, what they carry, and how their fights went.</p>
-        <div class="home-pick" id="p-pick" role="group" aria-label="Example players"></div>
       </div>
-      <div class="home-fvis home-window home-page" id="profile" aria-label="An example player’s page" role="figure">
+      <div class="home-fvis home-window home-page" id="profile" aria-label="A real player’s page" role="figure">
         <div class="home-wbody" id="p-page">
-          <a class="back" href="#activity">← All players</a>
+          <a class="back" href="/plex-smp#/">← All players</a>
           <div class="player-top">
             <figure class="p-model-card" id="p-model-card">
               <div class="p-model loading" id="p-model" role="img" aria-label="3D model of the player"></div>
@@ -203,8 +202,8 @@
 
           <section class="card pcombat-card">
             <div class="card-head">
-              <div class="card-title"><h2>Combat</h2><span class="card-sub">this season</span></div>
-              <a class="card-link" href="#more">Combat page</a>
+              <div class="card-title"><h2>Combat</h2></div>
+              <a class="card-link" href="/plex-smp#/combat">Combat page</a>
             </div>
             <div id="p-combat"></div>
           </section>
@@ -218,19 +217,22 @@
       <div class="home-ftext">
         <h2>Every message, kept</h2>
         <p>Read back what was said, and talk to players in game right from the page.</p>
-        <p class="home-try">Try it: send a message below.</p>
+        <p class="home-try">This is Plex SMP’s real chat. Anyone can read it; its own players can talk in it.</p>
       </div>
       <div class="home-fvis card chat-card home-chat">
-        <div class="chat-scroll" id="c-log" role="log" aria-label="Example chat log" tabindex="0">
+        <div class="chat-scroll" id="c-log" role="log" aria-label="Chat log" tabindex="0">
           <div id="c-list"></div>
         </div>
         <form class="chat-compose" id="c-form" autocomplete="off">
-          <span class="chat-compose-me" aria-hidden="true"><span class="msg-name msg-admin">You</span></span>
-          <input type="text" id="c-input" maxlength="120" enterkeyhint="send" placeholder="Message Birchwood SMP" aria-label="Message the example server">
+          <span class="chat-compose-me" id="c-me" aria-hidden="true"></span>
+          <input type="text" id="c-input" maxlength="256" enterkeyhint="send" aria-label="Message the server" disabled>
           <button type="submit" class="chat-send" id="c-send" aria-label="Send" title="Send (Enter)" disabled>
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3.5M3.8 7.5 8 3.2l4.2 4.3"/></svg>
           </button>
+          <div class="chat-compose-err" id="c-err" role="alert" hidden></div>
         </form>
+        <!-- why this visitor can't talk, and what to do about it (home.js, says) -->
+        <div class="home-chat-note" id="c-note" hidden></div>
         <div class="chat-online" id="c-online">
           <div class="chips chat-chips" id="c-chips"></div>
           <button type="button" class="icon-btn chat-online-close" id="c-online-close" aria-label="Hide who’s online" title="Hide who’s online">
@@ -250,18 +252,16 @@
       </div>
       <div class="card home-mini">
         <h3>Fights</h3>
-        <p>Kills, deaths, and who did it.</p>
+        <p>The top five of the last 7 days.</p>
         <div class="cb-leaderboard" id="m-fights"></div>
+        <a class="card-link home-mini-all" href="/plex-smp#/combat">See all</a>
       </div>
-      <div class="card home-mini" data-where="private_card">
-        <h3>Private by default</h3>
-        <p>Each server has its own password. Or make it public.</p>
-        <!-- the join page's form, filled in; the button goes to the real one -->
-        <div class="site-form home-join">
-          <div class="site-field" aria-hidden="true"><span class="site-label">Server name</span><span class="adm-input site-input" data-l10n-skip>Birchwood SMP</span></div>
-          <div class="site-field" aria-hidden="true"><span class="site-label">Server password</span><span class="adm-input site-input home-pass">••••••••<i></i></span></div>
-          <a class="btn btn-primary site-go" href="/join">Join</a>
-        </div>
+      <div class="card home-mini">
+        <h3>Deaths</h3>
+        <p>Who died, and how.</p>
+        <!-- as many as fit beside the other two -->
+        <div class="home-deaths" id="m-deaths"></div>
+        <a class="card-link home-mini-all" href="/plex-smp#/combat">See all</a>
       </div>
     </section>
 
@@ -269,7 +269,9 @@
     <section class="home-live" id="liveview">
       <div class="home-live-head">
         <h2>Watch the world as it happens</h2>
-        <p>Liveview is the admins’ window into the game: fly anywhere, follow a player, see what they’re carrying. This is Birchwood SMP right now.</p>
+        <p>Liveview is the admins’ window into the game: fly anywhere, follow a player, see what they’re carrying.</p>
+        <!-- whose world is below: said by public/js/home/homedemo.js, which knows -->
+        <p id="live-what"></p>
         <p class="home-try">Try it: click the world to fly, or click a player to open their inventory.</p>
       </div>
       <div class="home-live-body" id="lv-demo" data-l10n-skip>

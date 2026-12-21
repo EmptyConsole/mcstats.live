@@ -23,6 +23,18 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.23.0 (2026-12-21)
+
+### Fixed
+
+- **Looking doesn't open loot chests.** The game picks what's in a loot chest when a player first opens it. Looking into one from
+  Liveview used to make it pick there and then. Now the chest is left alone, and Liveview says "Not opened yet".
+
+### Added
+
+- **A public demo mode.** Adds a public demo mode, used only for Plex SMP on the mcstats.live home page. It does nothing on any other
+  server, and there's nothing to set.
+
 ## 2.22.0 (2026-12-21)
 
 ### Changed

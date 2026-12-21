@@ -763,12 +763,13 @@ export class ServerLink extends DurableObject {
     }
     // Liveview on the server (mod 2.0.0): whether it's on, whether commands are allowed, and the ids of its
     // two keys. Sent when the mod connects and whenever any of it changes; kept with the connection. roles (mod
-    // 2.22.0): it goes by the dashboard's permissions alone, so the keys and the list below don't matter there.
+    // 2.22.0): it goes by the dashboard's permissions alone, so the keys and the list below don't matter there. demo (mod
+    // 2.23.0): it knows how to show the home page's visitors round (src/live/demoseats.js).
     if (m?.type === 'liveview') {
       const id = (v) => (typeof v === 'string' && /^[0-9a-f]{8,32}$/.test(v) ? v : null);
       const a = ws.deserializeAttachment() || {};
       ws.serializeAttachment({
-        ...a, live: { enabled: m.enabled === true, control: m.control === true, roles: m.roles === true, viewer_key: id(m.viewer_key), control_key: id(m.control_key) },
+        ...a, live: { enabled: m.enabled === true, control: m.control === true, roles: m.roles === true, demo: m.demo === true, viewer_key: id(m.viewer_key), control_key: id(m.control_key) },
       });
       // The accounts the server lets in. It's the server's list: this side only keeps a copy (in storage,
       // as it can outgrow what a connection can carry) and never adds to it.

@@ -185,6 +185,28 @@ export async function combatData(env, url, season) {
   return json({ cols: ['id', 'ts', 'victim', 'killer', 'cause', 'mob', 'backend', 'weapon', 'item', 'imported'], rows: out, uuids, max_id: maxId });
 }
 
+// The home page's cut of the season's fights (src/stats/homesummary.js), counted here rather than sent row by row: who
+// killed whom since `week` (unix ms), everyone's kills and deaths this season, and `name`'s own victims, killers and
+// other deaths. Names are as the rest of the page shows them; hidden players are left out as above.
+export async function fightCounts(env, url, season, week, name) {
+  const db = env.DB;
+  await describePending(db);
+  const { lo, hi } = readSpan(season);
+  const where = `${COUNTED} AND ${notHidden('victim')} AND ts_ms >= ? AND ts_ms < ?${backendWhere(url, season)}`;
+  const killer = KILLER(''), victim = canonName('victim');
+  const all = async (sql, ...args) => (await db.prepare(sql).bind(...args).raw());
+  const mine = name ? [name] : ['\u0000'];
+  const [recent, deaths, kills, victims, killers, other] = await Promise.all([
+    all(`SELECT ${victim}, ${killer} FROM deaths WHERE ${where}`, Math.max(week, lo * 1000), hi * 1000),
+    all(`SELECT ${victim} AS n, COUNT(*), COUNT(${killer}) FROM deaths WHERE ${where} GROUP BY lower(n)`, lo * 1000, hi * 1000),
+    all(`SELECT ${killer} AS n, COUNT(*) FROM deaths WHERE ${where} AND ${killer} IS NOT NULL GROUP BY lower(n)`, lo * 1000, hi * 1000),
+    all(`SELECT ${victim} AS n, COUNT(*) AS c FROM deaths WHERE ${where} AND ${killer} = ? COLLATE NOCASE GROUP BY lower(n) ORDER BY c DESC LIMIT 30`, lo * 1000, hi * 1000, ...mine),
+    all(`SELECT ${killer} AS n, COUNT(*) AS c FROM deaths WHERE ${where} AND ${victim} = ? COLLATE NOCASE AND ${killer} IS NOT NULL GROUP BY lower(n) ORDER BY c DESC LIMIT 30`, lo * 1000, hi * 1000, ...mine),
+    all(`SELECT mob, COALESCE(cause, 'other') AS k, COUNT(*) AS c FROM deaths WHERE ${where} AND ${victim} = ? COLLATE NOCASE AND ${killer} IS NULL GROUP BY mob, k ORDER BY c DESC LIMIT 30`, lo * 1000, hi * 1000, ...mine),
+  ]);
+  return { recent, deaths, kills, victims, killers, other };
+}
+
 // GET /api/combat/log — death messages, newest first, `limit` at a time, as the chat log gives them
 // (with their styled text) plus killer, cause and mob:
 //   player=NAME     only deaths of, or kills by, this player

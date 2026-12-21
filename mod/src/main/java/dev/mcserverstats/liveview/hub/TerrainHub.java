@@ -40,6 +40,8 @@ public final class TerrainHub {
 	private static final int PLAYER_SECTIONS_BELOW = 2;
 	private static final int PLAYER_SECTIONS_ABOVE = 1;
 	private static final long FLUSH_MS = 50;
+	/** A demo sees no further than this, whatever the server lets its own admins see. */
+	private static final int MAX_DEMO_RADIUS = 8;
 
 	private final int cameraRadius;
 	private final int playerRadius;
@@ -109,8 +111,27 @@ public final class TerrainHub {
 		}
 	}
 
-	void attach(long viewerId, Outbound out) {
-		View view = new View(viewerId, out);
+	/** How many chunks around its camera a viewer is sent. */
+	int radius(Demo demo) {
+		return demo == null ? cameraRadius : Math.min(cameraRadius, MAX_DEMO_RADIUS);
+	}
+
+	/** Sections a viewer is still to be sent, for a demo's status; at least 1 while it isn't known yet. */
+	int pending(long viewerId) {
+		synchronized (lock) {
+			View view = views.get(viewerId);
+			if (view == null) {
+				return 0;
+			}
+			if (!view.atlasSent || view.dimension == null || columns.get(view.dimension) == null) {
+				return 1;
+			}
+			return view.queue.size() + view.inflight.size() + view.ready.size() + view.out.pendingSections();
+		}
+	}
+
+	void attach(long viewerId, Outbound out, Demo demo) {
+		View view = new View(viewerId, out, demo);
 		AssetBundle bundle = assets;
 		synchronized (lock) {
 			views.put(viewerId, view);
@@ -166,8 +187,10 @@ public final class TerrainHub {
 				if (view.dimension == null) {
 					continue;
 				}
-				dimensions.add(view.dimension);
-				queries.add(new ColumnQuery(view.dimension, view.sx, view.sz, cameraRadius + 1));
+				if (view.demo == null) {
+					dimensions.add(view.dimension);
+				}
+				queries.add(new ColumnQuery(view.dimension, view.sx, view.sz, radius(view.demo) + 1));
 			}
 		}
 		for (PlayerSample player : online) {
@@ -347,7 +370,7 @@ public final class TerrainHub {
 			return;
 		}
 		Set<SectionId> desired = new HashSet<>();
-		int r = cameraRadius;
+		int r = radius(view.demo);
 		int minY = Math.max(report.minSectionY(), view.sy - r);
 		int maxY = Math.min(report.maxSectionY(), view.sy + r);
 		for (int dx = -r; dx <= r; dx++) {
@@ -362,7 +385,8 @@ public final class TerrainHub {
 		}
 		int pr = playerRadius;
 		for (PlayerSample player : online) {
-			if (!view.dimension.equals(player.dimension())) {
+			// a demo gets only the terrain around its own camera
+			if (view.demo != null || !view.dimension.equals(player.dimension())) {
 				continue;
 			}
 			int px = Math.floorDiv((int) Math.floor(player.x()), 16);
@@ -490,16 +514,27 @@ public final class TerrainHub {
 			if (needing.isEmpty()) {
 				return;
 			}
-			byte[] frame;
+			SectionMesher.Mesh mesh;
 			try {
-				SectionMesher.Mesh mesh = SectionMesher.mesh(snapshot, assets.models(), tints);
-				frame = FrameCodec.section(id, mesh);
+				mesh = SectionMesher.mesh(snapshot, assets.models(), tints);
 			} catch (Throwable thrown) {
 				LogOnce.warn("mesh-" + thrown.getClass().getName(), "Liveview failed to mesh a section; it is sent empty", thrown);
-				frame = FrameCodec.section(id, new SectionMesher.Mesh(new float[0], 0, new byte[0], new byte[0]));
+				mesh = new SectionMesher.Mesh(new float[0], 0, new byte[0], new byte[0]);
+			}
+			// the admins' is one frame for all of them; a demo's is its own, in its own coordinates
+			byte[] shared = null;
+			Map<View, byte[]> frames = new HashMap<>();
+			for (View view : needing) {
+				if (view.demo != null) {
+					frames.put(view, view.demo.frame(snapshot, mesh));
+				} else {
+					shared = shared == null ? FrameCodec.section(id, mesh) : shared;
+					frames.put(view, shared);
+				}
 			}
 			synchronized (lock) {
 				for (View view : needing) {
+					byte[] frame = frames.get(view);
 					view.inflight.remove(id);
 					if (views.get(view.id) == view && view.desired.contains(id)) {
 						view.ready.add(new Ready(id, frame, hash));
@@ -554,7 +589,9 @@ public final class TerrainHub {
 				if (adds.isEmpty() && removes.isEmpty() && frames.isEmpty()) {
 					continue;
 				}
-				String window = adds.isEmpty() && removes.isEmpty() ? null : Messages.window(view.dimension, adds, removes);
+				String window = adds.isEmpty() && removes.isEmpty() ? null : view.demo == null
+						? Messages.window(view.dimension, adds, removes)
+						: Messages.window(view.dimension, view.demo.sections(adds), view.demo.sections(removes));
 				sends.add(new Send(view.out, window, frames));
 			}
 		}
@@ -563,6 +600,7 @@ public final class TerrainHub {
 				send.out.enqueue(send.window, false);
 			}
 			for (Ready ready : send.frames) {
+				// (the id is the world's own even for a demo: it is only for sending the section again if it is dropped)
 				send.out.enqueueSection(ready.frame, ready.id);
 			}
 		}
@@ -577,6 +615,7 @@ public final class TerrainHub {
 	private static final class View {
 		private final long id;
 		private final Outbound out;
+		private final Demo demo;
 		private boolean atlasSent;
 		private String dimension;
 		private double x;
@@ -596,9 +635,10 @@ public final class TerrainHub {
 		private final List<Ready> ready = new ArrayList<>();
 		private int rescansThisTake;
 
-		private View(long id, Outbound out) {
+		private View(long id, Outbound out, Demo demo) {
 			this.id = id;
 			this.out = out;
+			this.demo = demo;
 		}
 
 		private void resetFor(String nextDimension) {

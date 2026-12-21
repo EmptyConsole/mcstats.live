@@ -42,6 +42,8 @@ public final class PlayerHub {
 	private final Map<Outbound, Viewer> viewers = new LinkedHashMap<>();
 	private final Map<Long, CameraPoint> cameras = new LinkedHashMap<>();
 	private final AtomicInteger authenticated = new AtomicInteger();
+	/** How many of those are home page demos (hub.Demo). */
+	private final AtomicInteger demos = new AtomicInteger();
 	private final AtomicLong droppedDeltas = new AtomicLong();
 	private final AtomicBoolean closed = new AtomicBoolean();
 	private final AtomicBoolean inventorySoon = new AtomicBoolean();
@@ -86,8 +88,40 @@ public final class PlayerHub {
 		return authenticated.get() > 0;
 	}
 
+	/** Admins watching from the dashboard; the home page's demo viewers are counted apart ({@link #demoCount}). */
 	public int viewerCount() {
-		return Math.max(0, authenticated.get());
+		return Math.max(0, authenticated.get() - demos.get());
+	}
+
+	public int demoCount() {
+		return Math.max(0, demos.get());
+	}
+
+	/** Server thread: how many chunks around a demo's camera are still on their way (CameraChunks). */
+	public void demoChunksPending(long viewerId, int chunks) {
+		synchronized (lock) {
+			for (Viewer viewer : viewers.values()) {
+				if (viewer.id == viewerId) {
+					viewer.chunksPending = chunks;
+					return;
+				}
+			}
+		}
+	}
+
+	/** Everything a demo's page is still to be sent of the terrain around its camera; 0 when it has it all. */
+	public int demoPending(Outbound outbound) {
+		long id;
+		int chunks;
+		synchronized (lock) {
+			Viewer viewer = viewers.get(outbound);
+			if (viewer == null) {
+				return 0;
+			}
+			id = viewer.id;
+			chunks = viewer.chunksPending;
+		}
+		return chunks + terrain.pending(id);
 	}
 
 	public long droppedDeltas() {
@@ -151,7 +185,8 @@ public final class PlayerHub {
 	public boolean entityQueuesFull() {
 		synchronized (lock) {
 			for (Viewer viewer : viewers.values()) {
-				if (viewer.outbound.pendingCount() >= OUTBOUND_CAP) {
+				// a visitor on a slow connection must not thin out what the server's own admins see
+				if (viewer.demo == null && viewer.outbound.pendingCount() >= OUTBOUND_CAP) {
 					return true;
 				}
 			}
@@ -160,11 +195,15 @@ public final class PlayerHub {
 	}
 
 	public void setCameraInterest(long viewerId, String dimension, double x, double y, double z) {
+		setCameraInterest(viewerId, dimension, x, y, z, false);
+	}
+
+	private void setCameraInterest(long viewerId, String dimension, double x, double y, double z, boolean demo) {
 		if (viewerId <= 0 || dimension == null || dimension.isBlank()) {
 			return;
 		}
 		synchronized (lock) {
-			cameras.put(viewerId, new CameraPoint(viewerId, dimension, x, y, z));
+			cameras.put(viewerId, new CameraPoint(viewerId, dimension, x, y, z, demo));
 		}
 	}
 
@@ -176,11 +215,27 @@ public final class PlayerHub {
 
 	/** Must not be called while holding this hub's lock: the terrain hub reads the player list. */
 	public void camera(Outbound outbound, String dimension, double x, double y, double z) {
-		long id = viewerId(outbound);
-		if (id <= 0) {
-			return;
+		long id;
+		Demo demo;
+		synchronized (lock) {
+			Viewer viewer = viewers.get(outbound);
+			if (viewer == null) {
+				return;
+			}
+			id = viewer.id;
+			demo = viewer.demo;
+			if (demo != null) {
+				viewer.chunksPending = 1; // until the next look at the chunks around the new spot
+			}
 		}
-		setCameraInterest(id, dimension, x, y, z);
+		if (demo != null) {
+			// the page may name any place: it is held to its own box, in its own dimension
+			dimension = demo.dimension();
+			x = demo.cameraX(x);
+			y = demo.cameraY(y);
+			z = demo.cameraZ(z);
+		}
+		setCameraInterest(id, dimension, x, y, z, demo != null);
 		terrain.camera(id, dimension, x, y, z);
 	}
 
@@ -217,12 +272,14 @@ public final class PlayerHub {
 		}
 		List<Outbound> outs = new ArrayList<>();
 		List<CameraPoint> points = new ArrayList<>();
+		List<Demo> boxes = new ArrayList<>();
 		synchronized (lock) {
 			for (Viewer viewer : viewers.values()) {
 				CameraPoint camera = cameras.get(viewer.id);
 				if (camera != null) {
 					outs.add(viewer.outbound);
 					points.add(camera);
+					boxes.add(viewer.demo);
 				}
 			}
 		}
@@ -233,11 +290,16 @@ public final class PlayerHub {
 			tasks.submit(() -> {
 				for (int i = 0; i < outs.size(); i++) {
 					CameraPoint camera = points.get(i);
+					Demo demo = boxes.get(i);
 					List<ParticleEvent> near = new ArrayList<>();
 					for (ParticleEvent event : events) {
 						double dx = event.x() - camera.x(), dy = event.y() - camera.y(), dz = event.z() - camera.z();
 						if (event.dimension().equals(camera.dimension()) && dx * dx + dy * dy + dz * dz <= 64 * 64) {
-							near.add(event);
+							if (demo == null) {
+								near.add(event);
+							} else if (demo.inside(event.dimension(), event.x(), event.z())) {
+								near.add(demo.particle(event));
+							}
 						}
 					}
 					if (!near.isEmpty()) {
@@ -265,16 +327,38 @@ public final class PlayerHub {
 	}
 
 	public void attach(Outbound outbound) {
+		attach(outbound, null);
+	}
+
+	/** @param demo the box a home page visitor is held to, or null for an admin on the dashboard */
+	public void attach(Outbound outbound, Demo demo) {
 		synchronized (lock) {
-			Viewer viewer = new Viewer(outbound, nextViewerId++);
-			viewer.known.putAll(latestMap);
-			outbound.enqueue(Messages.hello(System.currentTimeMillis(), cameraChunkRadius, playerChunkRadius, entityRadiusBlocks), false);
-			outbound.enqueue(Messages.players(latestList), false);
+			Viewer viewer = new Viewer(outbound, nextViewerId++, demo);
+			long now = System.currentTimeMillis();
+			if (demo == null) {
+				viewer.known.putAll(latestMap);
+				outbound.enqueue(Messages.hello(now, cameraChunkRadius, playerChunkRadius, entityRadiusBlocks), false);
+				outbound.enqueue(Messages.players(latestList), false);
+			} else {
+				List<PlayerSample> seen = demo.players(latestList);
+				viewer.known.putAll(byId(seen));
+				outbound.enqueue(Messages.demoHello(now, terrain.radius(demo), entityRadiusBlocks, demo), false);
+				outbound.enqueue(Messages.players(seen), false);
+				demos.incrementAndGet();
+			}
 			sendEntities(viewer, latestEntities, true);
 			viewers.put(outbound, viewer);
 			authenticated.incrementAndGet();
-			terrain.attach(viewer.id, outbound);
+			terrain.attach(viewer.id, outbound, demo);
 		}
+	}
+
+	private static Map<UUID, PlayerSample> byId(List<PlayerSample> samples) {
+		Map<UUID, PlayerSample> out = new LinkedHashMap<>();
+		for (PlayerSample sample : samples) {
+			out.put(sample.uuid(), sample);
+		}
+		return out;
 	}
 
 	public void detach(Outbound outbound) {
@@ -282,6 +366,9 @@ public final class PlayerHub {
 			Viewer viewer = viewers.remove(outbound);
 			if (viewer != null) {
 				authenticated.decrementAndGet();
+				if (viewer.demo != null) {
+					demos.decrementAndGet();
+				}
 				cameras.remove(viewer.id);
 				terrain.detach(viewer.id);
 			}
@@ -293,6 +380,9 @@ public final class PlayerHub {
 			Viewer viewer = viewers.get(outbound);
 			if (viewer == null) {
 				return;
+			}
+			if (viewer.demo != null && !viewer.known.containsKey(uuid)) {
+				return; // a demo can only look at someone it can see
 			}
 			viewer.inventoryUuid = uuid;
 			viewer.knownSlots = new LinkedHashMap<>();
@@ -314,6 +404,15 @@ public final class PlayerHub {
 			Viewer viewer = viewers.get(outbound);
 			if (viewer == null) {
 				return;
+			}
+			if (viewer.demo != null) {
+				dimension = viewer.demo.dimension();
+				x = viewer.demo.blockX(x);
+				y = viewer.demo.blockY(y);
+				z = viewer.demo.blockZ(z);
+				if (!viewer.demo.inside(dimension, x, z)) {
+					return;
+				}
 			}
 			viewer.container = new ContainerWatch(viewer.id, dimension, x, y, z);
 			viewer.lastContainer = null;
@@ -371,7 +470,7 @@ public final class PlayerHub {
 					return;
 				}
 				viewer.lastContainer = view;
-				viewer.outbound.enqueue(Messages.container(view), false);
+				viewer.outbound.enqueue(Messages.container(viewer.demo == null ? view : viewer.demo.container(view)), false);
 				return;
 			}
 		}
@@ -411,6 +510,7 @@ public final class PlayerHub {
 			open = List.copyOf(viewers.keySet());
 			viewers.clear();
 			authenticated.set(0);
+			demos.set(0);
 		}
 		for (Outbound outbound : open) {
 			outbound.close();
@@ -575,7 +675,18 @@ public final class PlayerHub {
 			latestList = ordered;
 			latestMap = Map.copyOf(next);
 			for (Viewer viewer : viewers.values()) {
-				sendPlayers(viewer, next, ordered);
+				if (viewer.demo == null) {
+					sendPlayers(viewer, next, ordered);
+					continue;
+				}
+				List<PlayerSample> seen = viewer.demo.players(ordered);
+				Map<UUID, PlayerSample> seenMap = byId(seen);
+				sendPlayers(viewer, seenMap, seen);
+				if (viewer.inventoryUuid != null && !seenMap.containsKey(viewer.inventoryUuid)) {
+					// they left the box (or hid): their inventory stops with them
+					viewer.inventoryUuid = null;
+					viewer.knownSlots = new LinkedHashMap<>();
+				}
 			}
 		}
 		for (PlayerSample sample : ordered) {
@@ -641,7 +752,9 @@ public final class PlayerHub {
 		String json = Messages.action(event);
 		synchronized (lock) {
 			for (Viewer viewer : viewers.values()) {
-				viewer.outbound.enqueue(json, false);
+				if (viewer.demo == null) { // the feed says where things happened, so a demo never gets it
+					viewer.outbound.enqueue(json, false);
+				}
 			}
 		}
 	}
@@ -696,6 +809,16 @@ public final class PlayerHub {
 	private Map<Integer, EntitySample> visible(Viewer viewer, EntityFrame frame) {
 		Map<Integer, EntitySample> visible = new LinkedHashMap<>();
 		int cameraRadius = frame.cameraRadius();
+		Demo demo = viewer.demo;
+		if (demo != null) {
+			// only what's by its own camera: mobs around a player it can't see would say where that player is
+			for (EntitySample entity : frame.entities()) {
+				if (demo.inside(entity.dimension(), entity.x(), entity.z()) && nearCamera(entity, viewer.id, frame.cameras(), cameraRadius)) {
+					visible.put(entity.id(), demo.entity(entity));
+				}
+			}
+			return visible;
+		}
 		for (EntitySample entity : frame.entities()) {
 			if (near(entity, frame.players(), frame.radius()) || nearCamera(entity, viewer.id, frame.cameras(), cameraRadius)) {
 				visible.put(entity.id(), entity);
@@ -795,6 +918,9 @@ public final class PlayerHub {
 	private static final class Viewer {
 		private final Outbound outbound;
 		private final long id;
+		/** The box a home page visitor is held to; null for an admin on the dashboard. */
+		private final Demo demo;
+		private int chunksPending = 1;
 		private final Map<UUID, PlayerSample> known = new LinkedHashMap<>();
 		private final Map<Integer, EntitySample> knownEntities = new LinkedHashMap<>();
 		private Map<Integer, SlotSample> knownSlots = new LinkedHashMap<>();
@@ -804,9 +930,10 @@ public final class PlayerHub {
 		private boolean entitiesReady;
 		private boolean entityThrottled;
 
-		private Viewer(Outbound outbound, long id) {
+		private Viewer(Outbound outbound, long id, Demo demo) {
 			this.outbound = outbound;
 			this.id = id;
+			this.demo = demo;
 		}
 	}
 }

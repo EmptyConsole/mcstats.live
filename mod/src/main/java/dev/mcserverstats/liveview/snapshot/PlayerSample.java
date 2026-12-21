@@ -6,7 +6,8 @@ import java.util.UUID;
 /**
  * {@code skinTextures} is the raw base64 {@code textures} profile property copied on the server thread. It never goes
  * on the wire. A worker resolves it into {@code skin} (a hashed asset path) and {@code skinModel} ({@code wide} or
- * {@code slim}).
+ * {@code slim}). {@code concealed} is a player others in the game aren't meant to see (invisible, vanished): it never
+ * goes on the wire either, and keeps them out of what a home page demo shows (hub.Demo).
  */
 public record PlayerSample(
 		UUID uuid,
@@ -28,7 +29,8 @@ public record PlayerSample(
 		String skinTextures,
 		String skin,
 		String skinModel,
-		Look look) {
+		Look look,
+		boolean concealed) {
 
 	public PlayerSample {
 		if (uuid == null || name == null || dimension == null) {
@@ -58,7 +60,14 @@ public record PlayerSample(
 				skinTextures,
 				resolvedSkin,
 				resolvedModel,
-				look == null ? null : look.withCape(cape));
+				look == null ? null : look.withCape(cape),
+				concealed);
+	}
+
+	/** The same player at other coordinates (a demo viewer's own, hub.Demo). */
+	public PlayerSample at(double nx, double ny, double nz) {
+		return new PlayerSample(uuid, name, dimension, nx, ny, nz, yaw, pitch, health, maxHealth, hunger, saturation, gameMode,
+				selectedSlot, heldItem, armor, skinTextures, skin, skinModel, look, concealed);
 	}
 
 	public static PlayerSample pose(
@@ -90,6 +99,7 @@ public record PlayerSample(
 				null,
 				null,
 				null,
-				null);
+				null,
+				false);
 	}
 }

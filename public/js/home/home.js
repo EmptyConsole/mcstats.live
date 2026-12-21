@@ -1,15 +1,14 @@
-// The landing page (/): an example server, Birchwood SMP, shown with the dashboard's own parts.
-// Nothing here talks to the server. The players, their sessions, gear, fights and chat are made up
-// below, and every number on the page is worked out from them, so the pieces agree with each other:
-// who the chart's tooltip lists, a player's page, the fights table. The pieces are:
-//   the hero window   the Activity page: tiles, who's online (a player joins or leaves now and then),
-//                     and the Players online chart with its range control
-//   #players          a player's page; pick another player, or click a name anywhere on the page
-//                     for their card and its View profile button
-//   #chat             the chat log, and a message box that "sends" and gets a reply
-//   #more             busiest times, the fights table, and the join form
+// The landing page (/): a real server, shown with the dashboard's own parts. The Worker puts what it needs on the page
+// (window.MCS_HOME, src/site/home.js): a little of what anyone sees on that server's own pages. The pieces are:
+//   the hero window   the Activity page: tiles, who's online, and the Players online chart with its range control
+//   #players          one player's page (HOME_PLAYER in wrangler.jsonc); any other name leads to their page on the server
+//   #chat             the server's chat log as it's said, and a message box for its own players: signed in to an mcstats
+//                     account that's linked to a Minecraft player there
+//   #more             busiest times, the week's top fighters and the death log
+//   #liveview         the server's world, live (public/js/home/homedemo.js says which of the two there is to see)
 // Each piece is built as public/js/dashboard/app.js builds the real one, with the dashboard's own classes
-// (public/style.css); the function it follows is named beside it.
+// (public/style.css); the function it follows is named beside it. What changes (who's on, the chat) is asked for again
+// every few seconds while the page is looked at; the rest is as it was when the page opened, moving on by itself.
 (() => {
   // The page always opens at the top (or at the section its address names): where it was scrolled to
   // isn't kept, so a refresh starts it over, examples and all.
@@ -118,19 +117,31 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
+/* ---------------- the server ---------------- */
 
-  /* ---------------- the example's clock ----------------
-     Times are minutes from this morning's midnight (earlier days are negative). It's evening on the
-     example server when the page opens, whatever the time really is, and its clock runs from there. */
+  // What the Worker put on the page, or null until it's been asked for ("first drawing", at the end).
+  let D = window.MCS_HOME ?? null;
+  const BASE = D?.base ?? '/plex-smp';
+  // a player's own page on the server (without their uuid, the server's front page)
+  const pageOf = (uuid) => `${BASE}#/${uuid ? `player/${uuid}` : ''}`;
+  const known = new Map(); // lowercased name -> uuid
+  const know = (name, uuid) => { if (name && uuid) known.set(name.toLowerCase(), uuid); };
+  const uuidOf = (name) => known.get(String(name).toLowerCase()) ?? null;
+
+  /* ---------------- the clock ----------------
+     Times are minutes from this morning's midnight where the visitor is (earlier days are negative), which is what
+     the charts count in; T makes one from unix seconds. */
 
   const DAY = 1440;
-  const OPENED = Date.now();
-  const now = () => 20 * 60 + 34 + Math.floor((Date.now() - OPENED) / 60000);
-  const today = () => Math.floor(now() / DAY);
-  const SEASON_DAYS = 91;
-  const START = -SEASON_DAYS * DAY; // the server's first day
   const MIDNIGHT = new Date();
   MIDNIGHT.setHours(0, 0, 0, 0);
+  const T = (ts) => {
+    const d = new Date(ts * 1000);
+    return Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - MIDNIGHT) / 86400000) * DAY + d.getHours() * 60 + d.getMinutes();
+  };
+  const now = () => T(Date.now() / 1000);
+  const today = () => Math.floor(now() / DAY);
+  let START = -90 * DAY; // the earliest the page has hours for
   const mod = (n, m) => ((n % m) + m) % m;
   // The players-online scale, a copy of onlineScale in app.js (which this page doesn't load).
   function onlineScale(vmax) {
@@ -179,84 +190,49 @@
       t = next;
     }
   }
-
   /* ---------------- the players ---------------- */
 
-  // skin: one of the game's nine default skins, [arm model, name], drawn from the game's own texture.
-  // plays: how likely they're on on a weekday and at the weekend, the hour they usually start, and for
-  // how many minutes. today: this day's sessions as [start, end]; no end means they're on now.
-  const PLAYERS = [
-    { name: 'oakleaf', skin: ['wide', 'steve'], plays: [0.6, 0.85, 18, 95], today: [[1030, 1078]] },
-    { name: 'Pebble_', skin: ['slim', 'alex'], plays: [0.9, 0.95, 17, 165], today: [[1008]] },
-    { name: 'kestrel', skin: ['wide', 'kai'], plays: [0.75, 0.9, 18, 130], today: [[1022]] },
-    { name: 'minty', skin: ['slim', 'noor'], plays: [0.55, 0.8, 18, 85], today: [[1015]] },
-    { name: 'Saltwater', skin: ['wide', 'sunny'], plays: [0.65, 0.85, 20, 100], today: [[1212]] },
-    { name: 'nightowl_', skin: ['wide', 'zuri'], plays: [0.7, 0.85, 21, 150], today: [[8, 97]] },
-    { name: 'Brickhouse', skin: ['wide', 'efe'], plays: [0.35, 0.75, 15, 75], today: [[790, 868]] },
-    { name: 'dandelion', skin: ['slim', 'makena'], plays: [0.45, 0.7, 17, 70], today: [[1040, 1114]] },
-    { name: 'Quartzy', skin: ['slim', 'ari'], plays: [0.5, 0.8, 16, 95], today: [[925, 1052]] },
-  ];
-  const byName = new Map(PLAYERS.map((p) => [p.name, p]));
-  const skinPath = (p) => `entity/player/${p.skin[0]}/${p.skin[1]}`;
-
-  // Their face as the dashboard shows faces: the skin's 8×8 front of the head, with the hat layer on top.
-  const faceOf = (p) => (p.face ??= new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement('canvas');
-      c.width = c.height = 8;
-      const ctx = c.getContext('2d');
-      ctx.drawImage(img, 8, 8, 8, 8, 0, 0, 8, 8);
-      ctx.drawImage(img, 40, 8, 8, 8, 0, 0, 8, 8);
-      resolve(c.toDataURL());
-    };
-    img.onerror = () => resolve(null);
-    img.src = `/api/mc/textures/${skinPath(p)}.png`;
-  }));
-  const head = (p, size, cls) => {
-    const img = h('img', { alt: '', width: size, height: size, class: cls });
-    faceOf(p).then((url) => { if (url) img.src = url; });
+  // Their face, by name, as the dashboard asks for it (app.js, headImg): a second service when the first doesn't answer.
+  const head = (name, size, cls) => {
+    const img = h('img', { alt: '', width: size, height: size, class: cls, loading: 'lazy', src: `https://minotar.net/helm/${encodeURIComponent(name)}/${size * 2}` });
+    img.addEventListener('error', () => { img.src = `https://mc-heads.net/avatar/${encodeURIComponent(name)}/${size * 2}`; }, { once: true });
     return img;
   };
 
-  // Every session since the server's first day, oldest first: [start, end], end null while they're on.
-  // Past days are rolled from their habits; today's are written out above, to match the chat log.
-  function sessionsOf(p) {
-    if (p.sessions) return p.sessions;
-    const r = rng(`${p.name}:plays`), out = [];
-    const [weekday, weekend, hour, mins] = p.plays;
-    for (let d = -(SEASON_DAYS - 1 - Math.floor(r() * 6)); d < 0; d++) {
-      const dow = dowOf(d * DAY), free = dow === 0 || dow === 6;
-      if (r() > (free || dow === 5 ? weekend : weekday)) continue;
-      const start = d * DAY + hour * 60 + Math.round((r() - 0.5) * 140);
-      // at the weekend, sometimes an afternoon sitting as well
-      if (free && r() < 0.4) {
-        const a = start - 220 - Math.round(r() * 110);
-        out.push([a, a + 25 + Math.round(r() * 70)]);
-      }
-      const end = Math.min(start + Math.round(mins * (0.35 + r() * 1.3)), -10); // never into today's
-      if (end > start) out.push([start, end]);
+  // How many were on, minute by minute: the last day comes with the page, and the rest is asked for as the chart is
+  // moved to it. sessions: who was on when, for the chart's tooltip.
+  const minutes = new Map(); // minute -> how many
+  let sessions = []; // [name, from, to]
+  const have = []; // [from, to) stretches of minutes already here
+  const covered = (from, to) => have.some(([a, b]) => a <= from && b >= to);
+  // the Worker packs a run of numbers as { from (unix seconds), v: [one a step, null where nothing was recorded] }
+  const unpack = ({ from, v }, step) => v.map((n, i) => [from + i * step, n]).filter(([, n]) => n != null);
+  const addMinutes = (rows) => { for (const [ts, n] of rows) minutes.set(T(ts), n); };
+  let hours = []; // [minute it began, the average on, the most at once]
+  function addSessions(rows) {
+    const seen = new Set(sessions.map((s) => s.join()));
+    for (const [name, uuid, a, b] of rows) {
+      know(name, uuid);
+      const s = [name, T(a), T(b) + 1];
+      if (!seen.has(s.join())) sessions.push(s);
     }
-    out.push(...p.today.map(([a, b]) => [a, b ?? null]));
-    return (p.sessions = out);
   }
-  let live = null; // the Liveview example, once it's loaded: live.event(a line of the chat log)
-  const online = new Set(PLAYERS.filter((p) => sessionsOf(p).at(-1)[1] === null).map((p) => p.name));
-  const playedBetween = (p, from, to) => sessionsOf(p).reduce((sum, [a, b]) => sum + Math.max(0, Math.min(b ?? now(), to) - Math.max(a, from)), 0);
-  // how many were on in each minute from..to (to itself isn't counted)
-  function counts(from, to) {
-    const d = new Int16Array(to - from + 1);
-    for (const p of PLAYERS) {
-      for (const [a, b] of sessionsOf(p)) {
-        const s = Math.max(a, from), e = Math.min(b ?? Infinity, to);
-        if (e > s) { d[s - from]++; d[e - from]--; }
-      }
-    }
-    let n = 0;
-    return Array.from({ length: to - from }, (_, i) => (n += d[i]));
+  const asked = new Set();
+  async function fetchMinutes(from, to) {
+    const key = `${from}:${to}`;
+    if (asked.has(key)) return;
+    asked.add(key);
+    const unix = (t) => Math.floor(at(t) / 1000), q = `from=${unix(from)}&to=${unix(to)}`;
+    try {
+      const [a, b] = await Promise.all(['snapshots', 'sessions'].map((k) => fetch(`${BASE}/api/${k}?${q}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))));
+      addMinutes(a.rows.filter((r) => r[1]).map((r) => [r[0], r[2]]));
+      addSessions(b.rows.map(([uuid, name, s, e]) => [name, uuid, s, e]));
+      have.push([from, to]);
+      if (!$('w-chart').matches(':hover')) drawTimeline();
+    } catch { asked.delete(key); }
   }
   // names on at minute t (or at any point in the `len` minutes from t)
-  const whoAt = (t, len = 1) => PLAYERS.filter((p) => sessionsOf(p).some(([a, b]) => a < t + len && (b ?? Infinity) > t)).map((p) => p.name);
+  const whoAt = (t, len = 1) => [...new Set(sessions.filter(([, a, b]) => a < t + len && b > t).map((s) => s[0]))];
 
   /* ---------------- tooltips (app.js: showTip, playerList, itemTip) ---------------- */
 
@@ -269,7 +245,7 @@
   function playerList(names) {
     const list = h('div', { class: 'tip-players' });
     for (const name of names.slice(0, 10)) {
-      if (!tipHeads.has(name)) tipHeads.set(name, head(byName.get(name), 14));
+      if (!tipHeads.has(name)) tipHeads.set(name, head(name, 14));
       list.append(h('div', { class: 'tip-player' }, tipHeads.get(name), h('span', { text: name })));
     }
     if (names.length > 10) list.append(h('div', { class: 'tip-more', text: L('+{n} more', { n: num(names.length - 10) }) }));
@@ -355,160 +331,44 @@
     node.addEventListener('blur', hideTip);
     return node;
   }
+  // A link to a player's page on the server.
+  const playerLink = (name, uuid, attrs = {}, ...kids) => h('a', { href: pageOf(uuid ?? uuidOf(name)), ...attrs }, ...(kids.length ? kids : [name]));
 
-  /* ---------------- what they wear and carry ----------------
-     The server is three months in, so nobody is in leather any more, and each player's gear fits how far
-     along they are (stage). 1: iron with a first diamond piece or two, lightly enchanted. 2: enchanted
-     diamond with a trim, and a weapon of their own. 3: the end game: netherite or an elytra, everything
-     enchanted, a named weapon, a totem. Their advancements, deaths and chat further down go by the same stage.
-     armor: head, chest, legs, feet as a material (or elytra), * when enchanted, #rrggbb for dyed leather.
-     carry: the weapons and tools on them as [item, its custom name or null, ...enchantments]. */
+  /* ---------------- items (app.js: bestWeapon, carriedWeapons, gearItemLook, mcRuns) ---------------- */
 
-  const GEAR = {
-    Pebble_: { stage: 3, armor: ['netherite*', 'netherite*', 'netherite*', 'netherite*'], trim: ['spire', 'amethyst'], off: 'totem_of_undying', carry: [
-      ['netherite_sword', 'Excalibur', 'Sharpness V', 'Sweeping Edge III', 'Looting III', 'Unbreaking III', 'Mending'],
-      ['netherite_axe', null, 'Sharpness V', 'Efficiency V', 'Unbreaking III', 'Mending'],
-      ['netherite_pickaxe', null, 'Efficiency V', 'Fortune III', 'Unbreaking III', 'Mending']] },
-    nightowl_: { stage: 3, armor: ['netherite*', 'netherite*', 'netherite*', 'netherite*'], trim: ['ward', 'gold'], off: 'totem_of_undying', carry: [
-      ['netherite_spear', 'Stargazer', 'Sharpness V', 'Lunge III', 'Unbreaking III', 'Mending'],
-      ['netherite_axe', null, 'Efficiency V', 'Unbreaking III', 'Mending'],
-      ['netherite_pickaxe', null, 'Efficiency V', 'Silk Touch', 'Unbreaking III', 'Mending']] },
-    // the flier: an elytra where a chestplate would be, rockets in the other hand, and a mace to land with
-    kestrel: { stage: 3, armor: ['diamond*', 'elytra*', 'diamond*', 'diamond*'], trim: ['flow', 'copper'], off: 'firework_rocket', carry: [
-      ['mace', 'Bonk', 'Density V', 'Wind Burst III', 'Unbreaking III', 'Mending'],
-      ['diamond_sword', null, 'Sharpness V', 'Looting III', 'Unbreaking III', 'Mending'],
-      ['diamond_pickaxe', null, 'Efficiency V', 'Unbreaking III', 'Mending']] },
-    Saltwater: { stage: 2, armor: ['diamond*', 'diamond*', 'diamond*', 'diamond*'], trim: ['tide', 'lapis'], off: 'water_bucket', carry: [
-      ['trident', 'Tidecaller', 'Riptide III', 'Impaling V', 'Unbreaking III', 'Mending'],
-      ['diamond_sword', null, 'Sharpness IV', 'Unbreaking III'],
-      ['diamond_pickaxe', null, 'Efficiency IV', 'Fortune III', 'Unbreaking III']] },
-    Quartzy: { stage: 2, armor: ['diamond*', 'netherite*', 'diamond*', 'diamond*'], trim: ['coast', 'quartz'], off: 'shield', carry: [
-      ['diamond_sword', null, 'Sharpness IV', 'Knockback II', 'Unbreaking III'],
-      ['diamond_axe', null, 'Efficiency IV', 'Unbreaking III'],
-      ['diamond_pickaxe', null, 'Efficiency IV', 'Fortune III', 'Unbreaking III']] },
-    oakleaf: { stage: 2, armor: ['diamond*', 'diamond*', 'iron*', 'diamond'], trim: ['wild', 'emerald'], off: 'lava_bucket', carry: [
-      ['diamond_sword', null, 'Sharpness III', 'Unbreaking II'],
-      ['diamond_pickaxe', null, 'Efficiency IV', 'Unbreaking II'],
-      ['iron_axe', null, 'Efficiency II']] },
-    minty: { stage: 1, armor: ['iron*', 'diamond*', 'iron*', 'diamond*'], off: 'shield', carry: [
-      ['diamond_sword', null, 'Smite IV', 'Unbreaking II'],
-      ['iron_axe', null, 'Efficiency III'],
-      ['iron_pickaxe', null, 'Efficiency III', 'Unbreaking II']] },
-    dandelion: { stage: 1, armor: ['leather#f8c627', 'iron*', 'iron*', 'iron*'], off: 'shears', carry: [
-      ['iron_sword', null, 'Sharpness II'],
-      ['iron_pickaxe', null, 'Efficiency III', 'Fortune II'],
-      ['iron_axe', null]] },
-    Brickhouse: { stage: 1, armor: ['iron', 'iron*', 'iron', 'iron'], off: 'bread', carry: [
-      ['iron_sword', null, 'Sharpness I'],
-      ['iron_pickaxe', null, 'Efficiency II'],
-      ['stone_axe', null]] },
+  const KINDS = ['mace', 'trident', 'sword', 'spear', 'axe', 'pickaxe', 'shovel', 'bow', 'crossbow', 'hoe'];
+  const MATERIALS = ['netherite', 'diamond', 'iron', 'copper', 'stone', 'golden', 'wooden'];
+  function weaponRank(it) {
+    const kind = it ? KINDS.indexOf(it.id.split('_').pop()) : -1;
+    if (kind < 0) return null;
+    const mat = MATERIALS.indexOf(it.id.split('_')[0]);
+    return kind * 100 + (mat < 0 ? 50 : mat * 2) + (it.glint ? 0 : 1);
+  }
+  const itemKey = (it) => JSON.stringify([it.id, it.name || '', !!it.glint, it.model || '']);
+  // every weapon and tool they carry, best first, each once
+  function carried(gear) {
+    const seen = new Map();
+    for (const it of [gear?.mainhand, gear?.offhand, ...(gear?.items || [])]) if (weaponRank(it) != null && !seen.has(itemKey(it))) seen.set(itemKey(it), it);
+    return [...seen.values()].sort((a, b) => weaponRank(a) - weaponRank(b));
+  }
+  const runs = (line) => line.map((p) => (p.c ? mc(p.c, p.t) : p.t));
+  // its name in the game's colors, and its tooltip as the server mod sent it
+  const itemLook = (it) => {
+    const lines = it.tip?.[0]?.length ? it.tip : [[{ t: it.name || title(it.id), c: it.glint ? '#55ffff' : '#ffffff', ...(it.name && { i: 1 }) }]];
+    return { name: runs(lines[0]), tip: lines };
   };
-  const stageOf = (name) => GEAR[name].stage;
-  const flies = (name) => GEAR[name].armor[1]?.startsWith('elytra');
-  const SLOTS = ['head', 'chest', 'legs', 'feet'], PIECES = ['helmet', 'chestplate', 'leggings', 'boots'];
-  // The best weapon they carry comes first: mace, then trident, sword, spear, axe, pickaxe; better material
-  // first (app.js, weaponRank). It's the one in the model's hand until another is picked.
-  const KINDS = ['mace', 'trident', 'sword', 'spear', 'axe', 'pickaxe'], MATERIALS = ['netherite', 'diamond', 'iron', 'copper', 'stone'];
-  const kindOf = (it) => it.id.split('_').pop();
-  const weaponRank = (it) => KINDS.indexOf(kindOf(it)) * 100 + MATERIALS.indexOf(it.id.split('_')[0]) * 2 + (it.glint ? 0 : 1);
-  // Items as the server mod reports them, which is what public/js/shared/player3d.js draws.
-  function gearOf(p) {
-    if (p.gear) return p.gear;
-    const g = GEAR[p.name], armor = {};
-    g.armor.forEach((a, i) => {
-      if (!a) return;
-      const [, mat, shine, dye] = /^([a-z]+)(\*)?(#\w+)?$/.exec(a);
-      // an elytra is worn where a chestplate would be: an item of its own, and it takes no trim
-      if (mat === 'elytra') { armor[SLOTS[i]] = { id: 'elytra', asset: 'elytra', glint: !!shine, enchants: shine ? ['Unbreaking III', 'Mending'] : [] }; return; }
-      armor[SLOTS[i]] = {
-        id: `${mat}_${PIECES[i]}`, asset: mat, glint: !!shine,
-        ...(dye && { dye: parseInt(dye.slice(1), 16) }),
-        // a trim the same color as its armor would vanish, so the game uses a darker shade there
-        ...(g.trim && { trim: { pattern: g.trim[0], palette: g.trim[1] === mat ? `${mat}_darker` : g.trim[1] } }),
-      };
-    });
-    const carry = g.carry.map(([id, name, ...enchants]) => ({ id, name, enchants, glint: enchants.length > 0 }))
-      .sort((a, b) => weaponRank(a) - weaponRank(b));
-    const offhand = { id: g.off, ...(g.off === 'shield' && { special: 'shield' }), ...(g.off === 'firework_rocket' && { n: 37 }) };
-    return (p.gear = { armor, carry, offhand });
-  }
-  const picked = new Map(); // player -> the weapon picked from the list under their model
-  const heldOf = (p) => picked.get(p.name) ?? gearOf(p).carry[0];
-  const specOf = (p) => ({ name: p.name, skin: { path: skinPath(p), slim: p.skin[0] === 'slim' }, armor: gearOf(p).armor, mainhand: heldOf(p), offhand: gearOf(p).offhand });
-
-  // Its name in the game's colors (aqua when enchanted, magenta for the mace) and its tooltip as the
-  // game draws it: the name (slanted when it's a custom one), the enchantments in grey, then what it
-  // does in the main hand, in green.
-  const itemName = (it) => it.name || title(it.id);
-  const itemColor = (it) => (it.id === 'mace' ? '#ff55ff' : it.glint ? '#55ffff' : '#ffffff');
-  const TIERS = ['stone', 'iron', 'diamond', 'netherite'];
-  const HAND = { sword: [[5, 6, 7, 8], [1.6, 1.6, 1.6, 1.6]], axe: [[9, 9, 9, 10], [0.8, 0.9, 1, 1]], pickaxe: [[3, 4, 5, 6], [1.2, 1.2, 1.2, 1.2]], mace: [[6], [0.6]],
-    trident: [[9], [1.1]], spear: [[2, 3, 4, 5], [1.33, 1.05, 0.95, 0.87]] };
-  function tipLines(it) {
-    const stats = HAND[kindOf(it)], tier = stats && stats[0].length > 1 ? Math.max(0, TIERS.indexOf(it.id.split('_')[0])) : 0;
-    const lines = [[{ t: itemName(it), c: itemColor(it), ...(it.name && { i: 1 }) }], ...it.enchants.map((e) => [{ t: e, c: '#aaaaaa' }])];
-    if (stats) {
-      lines.push([], [{ t: 'When in Main Hand:', c: '#aaaaaa' }],
-        [{ t: ` ${stats[0][tier]} Attack Damage`, c: '#00aa00' }], [{ t: ` ${stats[1][tier]} Attack Speed`, c: '#00aa00' }]);
-    }
-    return lines;
-  }
-  const itemTip = (node, it) => hoverTip(node, () => [{ node: itemTipNode(tipLines(it)) }]);
-
-  /* ---------------- fights ---------------- */
-
-  // What kills players besides each other: [what the dashboard calls it, the game's death message].
-  const MOB_DEATHS = [
-    ['Creeper', 'was blown up by Creeper'], ['Fall', 'fell from a high place'], ['Wither Skeleton', 'was slain by Wither Skeleton'],
-    ['Enderman', 'was slain by Enderman'], ['Lava', 'tried to swim in lava'], ['Warden', 'was obliterated by a sonically-charged shriek whilst trying to escape Warden'],
-    ['Piglin Brute', 'was slain by Piglin Brute'], ['Void', 'fell out of the world'], ['Wither', 'withered away'], ['Ghast', 'was fireballed by Ghast'],
-    ['Shulker', 'was shot by Shulker'], ['Blaze', 'was fireballed by Blaze'], ['Breeze', 'was shot by Breeze'], ['Fall', 'hit the ground too hard'],
-    ['Skeleton', 'was shot by Skeleton'], ['Witch', 'was killed by Witch using magic'], ['Drowned', 'was impaled by Drowned'], ['Vindicator', 'was slain by Vindicator'],
-    ['Evoker', 'was killed by Evoker using magic'], ['Pillager', 'was shot by Pillager'], ['Hoglin', 'was slain by Hoglin'], ['Guardian', 'was slain by Guardian'],
-    ['Ender Dragon', 'was slain by Ender Dragon'], ['Fireworks', 'went off with a bang'], ['Anvil', 'was squashed by a falling anvil'],
-    ['Lava', 'discovered the floor was lava'], ['Fire', 'burned to death'], ['Drowning', 'drowned'], ['Zombie', 'was slain by Zombie'],
-    ['Lightning', 'was struck by lightning'], ['Suffocation', 'suffocated in a wall'], ['Freezing', 'was frozen to death'], ['Bee', 'was stung to death'],
-    ['Cactus', 'was pricked to death'], ['Sweet Berry Bush', 'was poked to death by a sweet berry bush'],
-    ['Elytra', 'experienced kinetic energy'], // only whoever flies
-  ];
-  const diesOf = (name) => MOB_DEATHS.filter(([cause]) => cause !== 'Elytra' || flies(name));
-  // Every death this season, oldest first: { who, by (the player who did it), cause (anything else) }.
-  // Before today: who killed whom how often (the better geared win more), and each one's deaths to the
-  // world: fewer for those further along, and the kind their days bring (the flier's crashes, the End's void).
-  const DEATHS = [];
-  for (const [by, who, n] of [['Pebble_', 'kestrel', 3], ['Pebble_', 'nightowl_', 3], ['Pebble_', 'Saltwater', 2], ['Pebble_', 'Quartzy', 2],
-    ['nightowl_', 'Pebble_', 3], ['nightowl_', 'kestrel', 3], ['nightowl_', 'Saltwater', 2], ['nightowl_', 'Quartzy', 1],
-    ['kestrel', 'Pebble_', 2], ['kestrel', 'nightowl_', 3], ['kestrel', 'Saltwater', 2], ['kestrel', 'minty', 1], ['kestrel', 'oakleaf', 1],
-    ['Saltwater', 'kestrel', 2], ['Saltwater', 'Quartzy', 2], ['Saltwater', 'oakleaf', 1], ['Quartzy', 'Saltwater', 1], ['Quartzy', 'minty', 1],
-    ['oakleaf', 'minty', 1], ['minty', 'oakleaf', 1], ['minty', 'dandelion', 1]]) {
-    for (let i = 0; i < n; i++) DEATHS.push({ who, by });
-  }
-  const USUAL = { kestrel: ['Elytra', 'Elytra', 'Fall'], nightowl_: ['Void', 'Shulker', 'Enderman'], Pebble_: ['Wither', 'Warden'],
-    Saltwater: ['Drowned', 'Guardian'], oakleaf: ['Lava', 'Piglin Brute'], Quartzy: ['Wither Skeleton'] };
-  for (const p of PLAYERS) {
-    const r = rng(`${p.name}:deaths`), list = diesOf(p.name).slice(0, 23);
-    for (const cause of USUAL[p.name] ?? []) DEATHS.push({ who: p.name, cause });
-    const n = [0, 6, 3, 1][stageOf(p.name)] + Math.floor(r() * 4);
-    for (let i = 0; i < n; i++) DEATHS.push({ who: p.name, cause: list[Math.floor(r() * list.length)][0] });
-  }
-  // everyone's kills and deaths (app.js, combatPlayers)
-  const fighters = () => PLAYERS.map((p) => {
-    const kills = DEATHS.filter((d) => d.by === p.name).length, mine = DEATHS.filter((d) => d.who === p.name);
-    return { name: p.name, kills, deaths: mine.length, pvpDeaths: mine.filter((d) => d.by).length, kd: kills / Math.max(1, mine.length) };
-  });
-  const fmtKd = (p) => (p.kills + p.deaths === 0 ? '–' : p.kd.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  const itemTip = (node, lines) => hoverTip(node, () => [{ node: itemTipNode(lines) }]);
 
   /* ---------------- the hero window: the Activity page ---------------- */
 
-  // A player badge (app.js, makeChip). Clicking one opens their card.
-  function chip(p, fresh) {
-    return h('a', { class: `chip${fresh && !reduced() ? ' chip-enter' : ''}`, href: '#players', 'data-name': p.name, 'data-card': p.name },
-      head(p, 24), h('span', { class: 'chip-name', text: p.name }), h('span', { class: 'since', text: L('since {time}', { time: clock(sessionsOf(p).at(-1)[0]) }) }));
-  }
+  // A player badge (app.js, makeChip).
+  const chip = (p, fresh) => playerLink(p.name, p.uuid, { class: `chip${fresh && !reduced() ? ' chip-enter' : ''}`, 'data-name': p.name },
+    head(p.name, 24), h('span', { class: 'chip-name', text: p.name }), h('span', { class: 'since', text: L('since {time}', { time: clock(T(p.since)) }) }));
   // Keeps a row of badges in step with who's online: a new one pops in, one that left folds away.
   function syncChips(list, fresh) {
+    const on = new Set(D.now.players.map((p) => p.name));
     for (const c of list.querySelectorAll('.chip:not(.leaving)')) {
-      if (online.has(c.dataset.name)) continue;
+      if (on.has(c.dataset.name)) continue;
       if (reduced()) { c.remove(); continue; }
       c.classList.add('leaving');
       c.style.width = `${c.offsetWidth}px`;
@@ -516,23 +376,29 @@
       requestAnimationFrame(() => c.classList.add('collapsed'));
       setTimeout(() => c.remove(), 260);
     }
-    for (const name of online) {
-      if (!list.querySelector(`.chip:not(.leaving)[data-name="${CSS.escape(name)}"]`)) list.append(chip(byName.get(name), fresh));
+    for (const p of D.now.players) {
+      if (!list.querySelector(`.chip:not(.leaving)[data-name="${CSS.escape(p.name)}"]`)) list.append(chip(p, fresh));
     }
   }
 
   $('w-week-mode').addEventListener('change', () => renderTiles());
+  const write = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; }; // (a number still counting up is left to it)
   function renderTiles() {
-    const n = online.size, t = now();
-    $('w-online').textContent = num(n);
-    $('w-live').textContent = L('{n} online', { n: num(n) });
-    $('c-online-n').textContent = L('{n} online', { n: num(n) });
-    $('w-peak').textContent = num(Math.max(n, ...counts(today() * DAY, t + 1)));
+    if (!D) return;
+    const n = D.now.online, t = now();
+    write('w-online', num(n));
+    write('w-live', D.now.up ? L('{n} online', { n: num(n) }) : L('Offline'));
+    write('c-online-n', L('{n} online', { n: num(n) }));
+    $('w-live').parentElement.dataset.state = D.now.up ? 'up' : 'down';
+    write('w-slots', D.now.max ? L('of {n} slots', { n: num(D.now.max) }) : '');
+    let peak = n;
+    for (let m = today() * DAY; m <= t; m++) peak = Math.max(peak, minutes.get(m) ?? 0);
+    write('w-peak', num(peak));
     // all time, or the last 7 days (app.js, renderTiles)
     const week = $('w-week-mode').value === '7d';
-    $('w-week-label').textContent = week ? L('Played this week') : L('Total played');
-    $('w-week').textContent = fmtHours(PLAYERS.reduce((sum, p) => sum + playedBetween(p, week ? t - 7 * DAY : START, t), 0) / 60);
-    $('w-seen').textContent = num(PLAYERS.length);
+    write('w-week-label', week ? L('Played this week') : L('Total played'));
+    write('w-week', fmtHours((week ? D.week_minutes : D.now.minutes) / 60));
+    write('w-seen', num(D.now.seen));
   }
 
   /* the Players online chart's range (app.js: TL_PRESETS, resolveWindow, shiftWindow, windowLabel) */
@@ -602,7 +468,7 @@
       custom.hidden = win.preset !== 'custom';
       custom.setAttribute('aria-pressed', String(win.preset === 'custom'));
       next.disabled = isLive(win);
-      prev.disabled = spanOf(shiftWindow(win, -1))[0] < START; // nothing was recorded before the first day
+      prev.disabled = spanOf(shiftWindow(win, -1))[0] < START; // the page only has the last 90 days
     }
     function close() {
       if (!pop) return;
@@ -657,10 +523,11 @@
     const c1 = 'var(--series-1)', c2 = 'var(--series-2)', c3 = 'var(--series-3)';
     const key = (color, text) => h('span', {}, h('span', { class: 'key', style: `background:${color}` }), text);
     const lo = Math.max(START, from - 30), hi = Math.min(now() + 1, to + 31); // a little past each edge, for the average
-    const each = hi > lo ? counts(lo, hi) : [];
     let opts;
     if (to - from <= 8 * DAY) {
-      const pts = each.map((v, i) => ({ t: lo + i, v }));
+      if (!covered(Math.max(START, from), Math.min(to, now() - 2))) fetchMinutes(Math.max(START, Math.floor(lo / 60) * 60), Math.min(Math.ceil(hi / 60) * 60, now()));
+      const pts = [];
+      for (let t = lo; t < hi; t++) if (minutes.has(t)) pts.push({ t, v: minutes.get(t) });
       const series = [{ name: L('online'), cls: '1', color: c1, area: true, pts }];
       const trend = to - from > 361;
       if (trend && pts.length) {
@@ -681,12 +548,9 @@
       };
       $('w-legend').replaceChildren(...(trend ? [key(c1, L('Players online')), key(c2, L('Average online (1 hour)'))] : []));
     } else {
-      const avg = [], peak = [];
-      for (let t = Math.ceil(lo / 60) * 60; t < hi; t += 60) {
-        const hour = each.slice(t - lo, t - lo + 60);
-        avg.push({ t, v: hour.reduce((x, y) => x + y, 0) / hour.length });
-        peak.push({ t, v: Math.max(...hour) });
-      }
+      // each hour's average and peak, which came with the page
+      const near = hours.filter(([t]) => t >= lo - 60 && t < hi);
+      const avg = near.map(([t, v]) => ({ t, v })), peak = near.map(([t, , v]) => ({ t, v }));
       opts = {
         from, to, step: 60, whoAt: (t) => whoAt(t, 60),
         series: [{ name: L('average'), cls: '1', color: c1, area: true, pts: avg }, { name: L('peak'), cls: '3', color: c3, pts: peak }],
@@ -748,7 +612,7 @@
     const old = slide ? root.firstElementChild : null;
     if (root.matches(':hover')) hideTip(); // its tooltip is about a point that's being redrawn
     if (!pts0.some((p) => p.t >= from - step && p.t <= to + step)) {
-      root.replaceChildren(h('div', { class: 'empty-chart', text: L('No data in this range yet') }));
+      root.replaceChildren(h('div', { class: 'empty-chart', text: D ? L('No data in this range yet') : L('Loading') }));
       slideIn(root, old, slide, slideOpts);
       return;
     }
@@ -818,7 +682,10 @@
     const move = (e) => {
       if (root.sliding) return;
       const t = from + ((e.clientX - svg.getBoundingClientRect().left - m.l) / pw) * (to - from);
-      const i = Math.max(0, Math.min(pts0.length - 1, Math.round((t - pts0[0].t) / step)));
+      // the nearest point (nothing was recorded for some minutes, so it's looked for)
+      let i = 0, j = pts0.length - 1;
+      while (i < j) { const k = (i + j) >> 1; if (pts0[k].t < t) i = k + 1; else j = k; }
+      if (i && t - pts0[i - 1].t < pts0[i].t - t) i--;
       const p = pts0[i], px = x(p.t);
       cross.setAttribute('x1', px);
       cross.setAttribute('x2', px);
@@ -849,7 +716,7 @@
   // Pinch to zoom the chart's range around the point under the fingers, and scroll sideways to move
   // along it (app.js, pinchZoom): a trackpad pinch (Ctrl+wheel in most browsers, gesture events in
   // Safari), Ctrl+scroll with a mouse, or two fingers. Each step is worked out from where the gesture
-  // started. Everything's already on the page here, so the chart is simply drawn again each frame.
+  // started. What's on the page is drawn again each frame; minutes that aren't here yet are fetched and drawn when they come.
   {
     const root = $('w-chart');
     const MIN = 30, MAX = 90 * DAY;
@@ -862,7 +729,7 @@
       hideTip();
     };
     const span = () => Math.min(MAX, Math.max(MIN, (g.to - g.from) * g.scale));
-    // the range the fingers ask for right now: never past now, nor before the server's first day
+    // the range the fingers ask for right now: never past now, nor before what the page has
     const wanted = () => {
       const at = g.from + g.f * (g.to - g.from), t = now();
       let from = at - g.f * span() + g.shift, to = from + span();
@@ -923,25 +790,11 @@
     }, { passive: false });
     root.addEventListener('touchend', (e) => { if (e.touches.length < 2 && startDist) { startDist = 0; end(); } });
   }
-
   /* ---------------- a player's page (app.js: showPlayer and what it calls) ---------------- */
 
-  const FEATURED = ['Pebble_', 'kestrel', 'Saltwater', 'Brickhouse']; // netherite and a sword, an elytra and a mace, a trident, iron
-  let current = FEATURED[0];
-  let three = null, model = null;
-
-  // Little bars, one per hour, with the hour labels under them as text (app.js, hourBars).
-  // A full bar is fullAt minutes, or the biggest bar.
-  function hourBars(bars, labels, aria, H, fullAt = null) {
-    const W = 240, slot = W / bars.length, max = fullAt ?? Math.max(10, ...bars.map((b) => b.v));
-    const svg = sv('svg', { width: '100%', height: H, viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'pc-graph', role: 'img', 'aria-label': aria });
-    bars.forEach((b, i) => {
-      const bh = Math.max(b.v > 0.5 ? 2 : 1, (b.v / max) * H);
-      svg.append(sv('rect', { x: i * slot + 1, y: H - bh, width: slot - 2, height: bh, class: `pc-bar${b.now ? ' now' : ''}${b.v <= 0.5 ? ' zero' : ''}`, 'data-i': i }));
-    });
-    cellTips(svg, '.pc-bar', (bar) => bars[bar.dataset.i].tip);
-    return h('div', { class: 'pc-hours' }, svg, h('div', { class: 'pc-axis' }, ...labels.map(([f, s]) => h('span', { style: `left:${f * 100}%`, text: s }))));
-  }
+  let model = null, held = null;
+  const durSecs = (secs) => dur(secs / 60);
+  const date = (ts, more) => fmt(T(ts), { month: 'short', day: 'numeric', ...more });
   // Hour by weekday, like a week calendar: days across, hours running down (app.js, renderWeekGrid).
   // grid[dow][hour] = number; describe(value, label) -> tooltip rows
   function weekGrid(root, grid, describe) {
@@ -963,97 +816,101 @@
       return root.week.describe(root.week.grid[d][hr], `${DOWS[d]} ${hourName(hr)}–${hourName((hr + 1) % 24)}`);
     });
   }
-  // minutes online in each hour of each weekday
-  function weekOf(players) {
-    const grid = Array.from({ length: 7 }, () => Array(24).fill(0));
-    for (const p of players) {
-      for (const [a, b] of sessionsOf(p)) eachHourChunk(a, b ?? now(), (t, mins) => { grid[dowOf(t)][hourOf(t)] += mins; });
-    }
-    return grid;
-  }
-
-  const chatsOf = (p) => { // messages they've sent: before today (made up), and in today's log
-    p.chatBase ??= Math.round(40 + rng(`${p.name}:chat`)() * 500);
-    const sent = LOG.filter((m) => m.kind === 'chat' && m.name === p.name).length;
-    return { total: p.chatBase + sent, today: sent };
-  };
-
   function renderProfile() {
-    const p = byName.get(current), sessions = sessionsOf(p), t = now();
-    const on = online.has(p.name), last = sessions.at(-1), first = sessions[0][0];
-    $('p-head').replaceWith(Object.assign(head(p, 64, 'p-avatar'), { id: 'p-head' }));
-    $('p-name').textContent = p.name;
-    $('p-status').replaceChildren(...(on ? [h('span', { class: 'badge', text: L('Online') }), L('since {time}', { time: clock(last[0]) })] : [L('Last seen {ago}', { ago: ago(last[1]) })]),
-      ` · ${L('first seen {date}', { date: fmt(first, { month: 'short', day: 'numeric', year: 'numeric' }) })}`);
-
-    let total = 0, longest = [0, 0];
-    for (const [a, b] of sessions) {
-      const len = (b ?? t) - a;
-      total += len;
-      if (len > longest[0]) longest = [len, a];
+    const p = D.player;
+    $('players').hidden = !p;
+    if (!p) return;
+    const on = D.now.players.find((x) => x.uuid === p.uuid), ss = p.sessions, t = Date.now() / 1000;
+    const last = ss.at(-1);
+    if ($('p-head').dataset.name !== p.name) {
+      $('p-head').replaceWith(Object.assign(head(p.name, 64, 'p-avatar'), { id: 'p-head' }));
+      $('p-head').dataset.name = p.name;
     }
-    $('p-total').textContent = dur(total);
-    $('p-total-sub').textContent = L('{time} in the last 7 days', { time: dur(playedBetween(p, t - 7 * DAY, t)) });
-    $('p-sessions').textContent = num(sessions.length);
-    $('p-avg').textContent = `${L('avg')} ${dur(total / sessions.length)}`;
-    $('p-longest').textContent = dur(longest[0]);
-    $('p-longest-sub').textContent = fmt(longest[1], { month: 'short', day: 'numeric', year: 'numeric' });
+    $('p-name').replaceChildren(playerLink(p.name, p.uuid));
+    $('p-status').replaceChildren(...(on ? [h('span', { class: 'badge', text: L('Online') }), L('since {time}', { time: clock(T(on.since)) })]
+      : last ? [L('Last seen {ago}', { ago: ago(T(last[1])) })] : []),
+      ...(p.first_seen ? [` · ${L('first seen {date}', { date: date(p.first_seen, { year: 'numeric' }) })}`] : []));
+    // a session runs to the last check that saw them, and one check more (app.js); the one they're in, to now
+    const end = ([a, b]) => (on && a === last[0] ? Math.max(t, b) : b + p.poll);
+    let total = 0, week = 0, longest = [0, 0];
+    for (const s of ss) {
+      const len = end(s) - s[0];
+      total += len;
+      week += Math.max(0, end(s) - Math.max(s[0], t - 7 * 86400));
+      if (len > longest[0]) longest = [len, s[0]];
+    }
+    write('p-total', durSecs(total));
+    write('p-total-sub', L('{time} in the last 7 days', { time: durSecs(week) }));
+    write('p-sessions', num(ss.length));
+    write('p-avg', ss.length ? `${L('avg')} ${durSecs(total / ss.length)}` : '');
+    write('p-longest', durSecs(longest[0]));
+    write('p-longest-sub', longest[1] ? date(longest[1], { year: 'numeric' }) : '');
     renderChatTile();
-    renderCombat();
   }
-  // Chat messages sent, all time or today (app.js, renderPlayerChatTile)
-  function renderChatTile() {
-    const c = chatsOf(byName.get(current));
-    $('p-chat').textContent = num($('p-chat-mode').value === 'today' ? c.today : c.total);
-    const from = START + 16 * 60; // the chat mod went in on the first afternoon
-    $('p-chat-sub').textContent = L('data starts {date}', { date: I18N ? fmt(from, { month: 'numeric', day: 'numeric', hour: 'numeric' })
-      : `${fmt(from, { month: 'numeric', day: 'numeric' })} ${fmt(from, { hour: 'numeric' }).replace(/\s/g, '').toLowerCase()}` });
+  // Chat messages sent, all time or today (app.js, renderPlayerChatTile). Today's are counted since the visitor's midnight,
+  // so they're only asked for when they're wanted.
+  let chatToday = null;
+  async function renderChatTile() {
+    const c = D.player.chat;
+    if ($('p-chat-mode').value === 'today') {
+      chatToday ??= await fetch(`${BASE}/api/chat/player?uuid=${D.player.uuid}&today=${Math.floor(MIDNIGHT / 1000)}`).then((r) => r.json()).then((r) => r.today ?? 0).catch(() => null);
+      $('p-chat').textContent = chatToday == null ? '–' : num(chatToday);
+    } else write('p-chat', num(c.total));
+    if (!c.start) return;
+    const from = T(c.start / 1000);
+    write('p-chat-sub', L('data starts {date}', { date: I18N ? fmt(from, { month: 'numeric', day: 'numeric', hour: 'numeric' })
+      : `${fmt(from, { month: 'numeric', day: 'numeric' })} ${fmt(from, { hour: 'numeric' }).replace(/\s/g, '').toLowerCase()}` }));
   }
-  $('p-chat-mode').addEventListener('change', renderChatTile);
+  $('p-chat-mode').addEventListener('change', () => { if (D) renderChatTile(); });
+
+  // What ended a death no player caused: the creature if there was one, else how (app.js, naturalCause).
+  const CAUSES = {
+    melee: 'Slain', shot: 'Shot', explosion: 'Explosion', fall: 'Fall', fire: 'Fire', lava: 'Lava', drown: 'Drowning',
+    void: 'The void', border: 'World border', magic: 'Magic', wither: 'Wither', sonic: 'Sonic boom', lightning: 'Lightning', crush: 'Crushed',
+    suffocation: 'Suffocation', starve: 'Starvation', thorns: 'Thorns', freeze: 'Freezing', other: 'Other', unknown: 'Unknown',
+  };
+  const causeOf = (mob, cause) => (mob ? title(mob.replace(/^.*:/, '')) : L(CAUSES[cause] || 'Other'));
+  const fmtKd = (p) => (p.kills + p.deaths === 0 ? '–' : (p.kills / Math.max(1, p.deaths)).toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
   // Their kills and deaths, where that puts them among everyone, and who and what is behind them
   // (app.js, renderPlayerCombat; the list of their latest ones is left out here).
   function renderCombat() {
-    const everyone = fighters().filter((f) => f.kills + f.deaths > 0), me = everyone.find((f) => f.name === current);
-    const rank = (k) => (!me[k] || everyone.length < 2 ? '' : L('#{rank} of {n}', { rank: num(1 + everyone.filter((f) => f[k] > me[k]).length), n: num(everyone.length) }));
+    const me = D.player?.fights;
+    $('p-combat').closest('.card').hidden = !me;
+    if (!me) return;
+    const rank = (k) => (me[k] && me.of > 1 ? L('#{rank} of {n}', { rank: num(me[`${k}_rank`]), n: num(me.of) }) : '');
     const stat = (label, value, sub, cls = '') => h('div', { class: `pcb-stat ${cls}` },
       h('div', { class: 'pcb-label', text: label }), h('div', { class: 'pcb-value', text: value }), h('div', { class: 'pcb-sub', text: sub }));
-    const tally = (list, keyOf) => {
-      const n = new Map();
-      for (const d of list) n.set(keyOf(d), (n.get(keyOf(d)) || 0) + 1);
-      return [...n].sort((a, b) => b[1] - a[1]);
-    };
-    const person = ([who, n]) => h('li', {},
-      h('a', { class: 'pcb-who', href: '#players', 'data-card': who }, head(byName.get(who), 16), h('span', { text: who })), h('span', { class: 'pcb-n', text: `×${n}` }));
-    const thing = ([what, n]) => h('li', {}, h('span', { class: 'pcb-who', text: L(what) }), h('span', { class: 'pcb-n', text: `×${n}` }));
+    const person = ([who, n, uuid]) => h('li', {}, playerLink(who, uuid, { class: 'pcb-who' }, head(who, 16), h('span', { text: who })), h('span', { class: 'pcb-n', text: `×${num(n)}` }));
+    const thing = ([mob, cause, n]) => h('li', {}, h('span', { class: 'pcb-who', text: causeOf(mob, cause) }), h('span', { class: 'pcb-n', text: `×${num(n)}` }));
     const list = (heading, items, render, none) => h('div', { class: 'pcb-list' }, h('h3', { text: heading }),
       items.length ? h('ul', { class: 'pcb-scroll', tabindex: '0' }, items.map(render)) : h('div', { class: 'muted pcb-none', text: none }));
-    const mine = DEATHS.filter((d) => d.who === current);
     $('p-combat').replaceChildren(
       h('div', { class: 'pcb-stats' },
         stat(L('Kills'), num(me.kills), rank('kills'), 'kills'),
-        stat(L('Deaths'), num(me.deaths), me.deaths ? L('{pvp} PvP · {other} other', { pvp: num(me.pvpDeaths), other: num(me.deaths - me.pvpDeaths) }) : '', 'deaths'),
-        stat('K/D', fmtKd(me), rank('kd'))),
+        stat(L('Deaths'), num(me.deaths), me.deaths ? L('{pvp} PvP · {other} other', { pvp: num(me.pvp), other: num(me.deaths - me.pvp) }) : '', 'deaths'),
+        stat('K/D', fmtKd(me), me.kills ? L('#{rank} of {n}', { rank: num(me.kd_rank), n: num(me.of) }) : '')),
       h('div', { class: 'pcb-lists' },
-        list(L('Killed most'), tally(DEATHS.filter((d) => d.by === current), (d) => d.who), person, L('No kills yet')),
-        list(L('Killed by most'), tally(mine.filter((d) => d.by), (d) => d.by), person, L('Never killed by a player')),
-        list(L('Other deaths'), tally(mine.filter((d) => !d.by), (d) => d.cause), thing, L('None'))));
+        list(L('Killed most'), me.victims, person, L('No kills yet')),
+        list(L('Killed by most'), me.killers, person, L('Never killed by a player')),
+        list(L('Other deaths'), me.other, thing, L('None'))));
   }
 
   // Under the model: the weapon in their hand as the game styles it (hover for its tooltip), with a
   // list of everything else they carry next to it, and when it was reported (app.js, renderModelNote).
   function renderModelNote() {
-    const p = byName.get(current), all = gearOf(p).carry, held = heldOf(p);
+    const gear = D.player.gear, all = carried(gear);
+    held ??= gear?.display?.mainhand ?? all[0] ?? null;
     closeGearMenu();
-    const toggle = h('button', {
+    const toggle = all.length > 1 ? h('button', {
       type: 'button', class: 'p-gear-toggle', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
       title: L('All {n} weapons and tools they carry', { n: num(all.length) }), 'aria-label': L('All {n} weapons and tools they carry', { n: num(all.length) }),
-      onclick: (e) => { e.stopPropagation(); if (gearMenu.hidden) openGearMenu(toggle, p); else closeGearMenu(); },
-    }, h('span', { class: 'p-gear-count', text: all.length }), icon(['M4 6l4 4 4-4'], 12));
-    const on = online.has(p.name);
+      onclick: (e) => { e.stopPropagation(); if (gearMenu.hidden) openGearMenu(toggle, all); else closeGearMenu(); },
+    }, h('span', { class: 'p-gear-count', text: all.length }), icon(['M4 6l4 4 4-4'], 12)) : null;
+    const look = held && itemLook(held);
     $('p-model-note').replaceChildren(
-      h('div', { class: 'p-model-held' }, itemTip(h('span', { class: 'msg-item p-weapon' }, mc(itemColor(held), itemName(held))), held), toggle),
-      h('div', { class: 'muted p-model-when', text: L('Gear updated {ago}', { ago: on ? L('just now') : ago(sessionsOf(p).at(-1)[1]) }) }));
+      ...(held ? [h('div', { class: 'p-model-held' }, itemTip(h('span', { class: 'msg-item p-weapon' }, look.name), look.tip), toggle)] : []),
+      h('div', { class: 'muted p-model-when', text: gear?.ts ? L('Gear updated {ago}', { ago: ago(T(gear.ts)) }) : L('No gear reported yet') }));
   }
   // The list of everything they carry, each in its game colors (hover for its tooltip); picking one
   // puts it in the model's hand (app.js, openGearMenu).
@@ -1067,21 +924,20 @@
     document.querySelector('.p-gear-toggle[aria-expanded="true"]')?.setAttribute('aria-expanded', 'false');
     hideTip();
   }
-  function openGearMenu(toggle, p) {
-    const held = heldOf(p);
-    gearMenu.replaceChildren(h('div', { class: 'gear-menu-head', text: L('Weapons and tools they carry') }), ...gearOf(p).carry.map((it, i) => {
-      const on = it === held;
+  function openGearMenu(toggle, all) {
+    gearMenu.replaceChildren(h('div', { class: 'gear-menu-head', text: L('Weapons and tools they carry') }), ...all.map((it, i) => {
+      const on = itemKey(it) === itemKey(held), look = itemLook(it);
       const row = h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(on), class: `gear-row${on ? ' picked' : ''}` },
         h('span', { class: 'gear-check' }, on ? icon(['M3.5 8.5l3 3 6-7'], 12) : null),
-        h('span', { class: 'gear-name msg-item' }, mc(itemColor(it), itemName(it))),
+        h('span', { class: 'gear-name msg-item' }, look.name),
         h('span', { class: 'gear-sub muted', text: [it.name ? title(it.id) : '', i === 0 ? L('best') : ''].filter(Boolean).join(' · ') }));
       // its tooltip beside the list
-      const show = () => { const r = row.getBoundingClientRect(); showTip(r.right + 4, r.top + 12, [{ node: itemTipNode(tipLines(it)) }]); };
+      const show = () => { const r = row.getBoundingClientRect(); showTip(r.right + 4, r.top + 12, [{ node: itemTipNode(look.tip) }]); };
       row.addEventListener('pointerenter', show);
       row.addEventListener('focus', () => { if (row.matches(':focus-visible')) show(); else hideTip(); });
       row.addEventListener('pointerleave', hideTip);
       row.addEventListener('click', () => {
-        picked.set(p.name, it);
+        held = it;
         closeGearMenu();
         renderModelNote();
         model?.setMainhand(it);
@@ -1109,154 +965,123 @@
   });
   addEventListener('scroll', closeGearMenu, { passive: true });
   addEventListener('resize', closeGearMenu);
-
-  // a badge per player with a page: the featured four, then everyone who joins while the page is open
-  const pick = $('p-pick');
-  function addPick(n) {
-    if (pick.querySelector(`[data-name="${CSS.escape(n)}"]`)) return;
-    const p = byName.get(n);
-    pick.append(h('button', { type: 'button', class: 'chip', 'aria-pressed': String(n === current), 'data-name': n, onclick: () => showPlayer(n, false) }, head(p, 24), n));
-    setTimeout(() => { if (three) three.warm(specOf(p)); }); // its model is ready before it's picked
-  }
-  for (const n of FEATURED) addPick(n);
-  function showPlayer(name, scroll = true) {
-    current = name;
-    addPick(name);
-    renderProfile();
-    renderModelNote();
-    model?.show(specOf(byName.get(name)));
-    for (const b of pick.children) b.setAttribute('aria-pressed', String(b.dataset.name === name));
-    const page = $('p-page');
-    if (!reduced()) {
-      page.classList.remove('home-swap');
-      void page.offsetWidth;
-      page.classList.add('home-swap');
-    }
-    if (scroll) $('players').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
-  }
+  // Everything player3d.js needs to draw them as the server mod last saw them (app.js, renderPlayerModel).
+  const specOf = (p) => ({
+    name: p.name, uuid: p.uuid.replace(/-/g, ''), own: p.gear?.skin || null, armor: p.gear?.armor || {},
+    mainhand: held, offhand: p.gear?.display?.offhand ?? null,
+  });
 
   /* their model (public/js/home/home3d.js, loaded as soon as the page is idle) */
   let loading = null;
-  const load3d = () => (loading ??= import('/js/home/home3d.js').then((m) => { three = m; return m; }));
+  const load3d = () => (loading ??= import('/js/home/home3d.js'));
   const near = (el, fn, within = 1200) => {
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); fn(); } }, { rootMargin: `${within}px` });
     io.observe(el);
   };
-  // Fetch the 3D code and every texture the first models need while the reader is still up top, so the
-  // models are drawn the moment they come near (the WebGL scenes themselves still wait until then).
-  (window.requestIdleCallback ?? ((f) => setTimeout(f, 200)))(() => {
-    load3d().then((m) => { for (const p of PLAYERS) m.warm(specOf(p)); }).catch(() => {});
-  });
-  near($('profile'), async () => {
-    try {
-      const m = await load3d();
-      model = m.mountPlayer($('p-model'));
-      await model.show(specOf(byName.get(current)));
-    } catch {
-      $('p-model-card').hidden = true; // no WebGL, or the library couldn't load: the page does without it
-    }
-    $('p-model').classList.remove('loading');
-  });
+  function wakeModel() {
+    // Fetch the 3D code and every texture the model needs while the reader is still up top, so it's drawn the
+    // moment it comes near (the WebGL scene itself still waits until then).
+    (window.requestIdleCallback ?? ((f) => setTimeout(f, 200)))(() => { load3d().then((m) => m.warm(specOf(D.player))).catch(() => {}); });
+    near($('profile'), async () => {
+      try {
+        const m = await load3d();
+        model = m.mountPlayer($('p-model'));
+        await model.show(specOf(D.player));
+      } catch {
+        $('p-model-card').hidden = true; // no WebGL, or the 3D code couldn't load
+      }
+      $('p-model').classList.remove('loading');
+    });
+  }
 
-  /* ---------------- the chat log (app.js: renderChat, msgGroup, sysRow) ---------------- */
-
-  // [minutes into today, who, kind, text, and for a death who or what did it]
-  // kind: chat | join | leave | death | advancement
-  const LOG = [
-    [1022, 'kestrel', 'join', 'joined the game'],
-    [1024, 'Pebble_', 'chat', 'wither fight at the arena in 5'],
-    [1025, 'Pebble_', 'chat', 'bring milk and a spare totem'],
-    [1025, 'minty', 'chat', 'omw, my first one'],
-    [1029, 'minty', 'advancement', 'has made the advancement [Withering Heights]'],
-    [1030, 'oakleaf', 'join', 'joined the game'],
-    [1034, 'minty', 'death', 'withered away', 'Wither'],
-    [1034, 'minty', 'chat', 'ok so the milk was not optional'],
-    [1038, 'Pebble_', 'advancement', 'has reached the goal [Beaconator]'],
-    [1039, 'kestrel', 'chat', 'gg!! next star is mine'],
-    [1040, 'dandelion', 'join', 'joined the game'],
-    [1051, 'oakleaf', 'death', 'tried to swim in lava to escape Piglin Brute', 'Lava'],
-    [1052, 'dandelion', 'chat', 'rip oak'],
-    [1052, 'oakleaf', 'chat', 'the bastion wins again 😭'],
-    [1052, 'Quartzy', 'leave', 'left the game'],
-    [1060, 'oakleaf', 'advancement', 'has made the advancement [War Pigs]'],
-    [1061, 'oakleaf', 'chat', 'got the upgrade template though'],
-    [1078, 'oakleaf', 'leave', 'left the game'],
-    [1085, 'dandelion', 'advancement', 'has made the advancement [Hidden in the Depths]'],
-    [1086, 'dandelion', 'chat', 'two ancient debris in one tnt blast'],
-    [1086, 'Pebble_', 'chat', 'coords?? 👀'],
-    [1087, 'dandelion', 'chat', 'nope'],
-    [1114, 'dandelion', 'leave', 'left the game'],
-    [1132, 'kestrel', 'death', 'experienced kinetic energy', 'Elytra'],
-    [1133, 'kestrel', 'chat', 'that mountain was not there yesterday'],
-    [1180, 'kestrel', 'death', 'was slain by Pebble_ using [Excalibur]', 'Pebble_'],
-    [1181, 'kestrel', 'chat', 'that was an accident right'],
-    [1181, 'Pebble_', 'chat', 'absolutely'],
-    [1187, 'Pebble_', 'death', 'was smashed by kestrel with [Bonk]', 'kestrel'],
-    [1187, 'kestrel', 'chat', 'also an accident'],
-    [1212, 'Saltwater', 'join', 'joined the game'],
-    [1216, 'minty', 'chat', 'which portal goes to the bastion'],
-    [1219, 'Saltwater', 'chat', 'the one next to the big oak'],
-    [1222, 'minty', 'advancement', 'has made the advancement [Those Were the Days]'],
-    [1226, 'Saltwater', 'death', 'hit the ground too hard', 'Fall'],
-    [1227, 'Saltwater', 'chat', 'riptide in the rain, 10/10 until the landing'],
-  ].map(([t, name, kind, text, cause]) => ({ t, name, kind, text, cause }));
-  const died = (m) => DEATHS.push(byName.has(m.cause) ? { who: m.name, by: m.cause } : { who: m.name, cause: m.cause });
-  LOG.filter((m) => m.kind === 'death').forEach(died);
+  /* ---------------- the chat log (app.js: renderChat, msgGroup, sysRow, richText) ---------------- */
 
   const SYS = {
     join: ['M7 4.5 10.5 8 7 11.5', 'M2.5 8h8', 'M9.5 2.5h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-3'],
     leave: ['M10.5 4.5 14 8l-3.5 3.5', 'M6 8h8', 'M6.5 2.5h-3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3'],
     death: ['M3 7.2a5 5 0 0 1 10 0v2.3l-1.5 1v2.5h-7v-2.5L3 9.5z', 'M6.2 7.8h.01', 'M9.8 7.8h.01', 'M7 13v-1.5M9 13v-1.5'],
     advancement: ['M8 2.2l1.75 3.6 3.95.55-2.87 2.78.69 3.92L8 11.2l-3.52 1.85.69-3.92L2.3 6.35l3.95-.55z'],
+    server: ['M8 2.2v5.3', 'M4.6 4.4a5 5 0 1 0 6.8 0'],
+    system: ['M8 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11z', 'M8 7.4v3.6', 'M8 5.1h.01'],
   };
-  // a name opens that player's card
-  const nameLink = (name) => (byName.has(name)
-    ? h('a', { class: 'msg-name', href: '#players', 'data-card': name, text: name })
-    : h('span', { class: 'msg-name', text: name }));
+  const SWORD = ['M13.5 2.5 10.6 3 4.9 8.7', 'M13.5 2.5 13 5.4 7.3 11.1', 'M3.4 7.2l5.4 5.4', 'M6.1 9.9 3.4 12.6', 'M2.7 13.3h.01'];
+  const nameText = (m) => (m.display ? m.display.map((p) => p.t).join('') : m.name || 'Server');
+  // a name as the game showed it, leading to that player's page
+  function chatName(m) {
+    if (m.via === 'admin') return h('span', { class: 'msg-name msg-admin', text: L('Admin') });
+    const parts = m.display ? runs(m.display) : [m.name || 'Server'];
+    return m.uuid ? playerLink(m.name, m.uuid, { class: 'msg-name' }, ...parts) : h('span', { class: 'msg-name' }, ...parts);
+  }
+  const linkify = (text) => text.split(/(https?:\/\/[^\s<>"']+)/).map((s, i) => (i % 2 ? h('a', { href: s, target: '_blank', rel: 'noopener noreferrer nofollow', text: s }) : s));
+  // An advancement named in a line: its tooltip says when it was earned.
+  function advSpan(run, m) {
+    const frame = /challenge/.test(m.text) ? 'challenge' : /goal/.test(m.text) ? 'goal' : 'task';
+    const name = run.map((p) => p.t).join('').trim().replace(/^\[|\]$/g, '');
+    return hoverTip(h('span', { class: 'msg-item' }, ...runs(run)), () => [{ adv: true, node: h('div', { class: `adv-tip done adv-${frame}` },
+      h('div', { class: 'adv-tip-title', text: name }),
+      h('div', { class: 'adv-tip-body' }, h('div', { class: 'adv-tip-when', text: `${frame === 'task' ? '' : `${frame === 'goal' ? L('Goal') : L('Challenge')} · `}${L('Earned {date}', { date: date(m.ts / 1000, { hour: 'numeric', minute: '2-digit' }) })}` }))) }]);
+  }
+  // A whole line as the game styles it: every player named in it is a link, and an item or an advancement keeps its
+  // colors and has its tooltip. (Older mods don't mark the item: it's the [bracketed] part.)
+  function richText(m) {
+    const out = [], ps = m.rich;
+    let from = -1, to = -1;
+    if (!ps.some((p) => p.w) && (m.kind === 'death' || m.kind === 'advancement')) {
+      from = ps.findIndex((p) => !p.p && p.t.trimStart().startsWith('['));
+      to = from < 0 ? -1 : ps.findIndex((p, k) => k >= from && p.t.trimEnd().endsWith(']'));
+      if (to < 0 || ps.slice(from, to + 1).some((p) => p.p)) from = to = -1;
+    }
+    const isItem = (k) => ps[k].w || (k >= from && k <= to);
+    for (let i = 0; i < ps.length;) {
+      const who = ps[i].p, run = [];
+      if (who) {
+        while (i < ps.length && ps[i].p === who) run.push(ps[i++]);
+        out.push(playerLink(who, who === m.name ? m.uuid : null, { class: 'msg-name' }, ...runs(run)));
+      } else if (isItem(i)) {
+        while (i < ps.length && !ps[i].p && isItem(i)) run.push(ps[i++]);
+        const lines = run.find((p) => p.i)?.i;
+        const node = m.kind === 'advancement' ? advSpan(run, m) : h('span', { class: 'msg-item' }, ...runs(run));
+        out.push(m.kind !== 'advancement' && Array.isArray(lines) ? itemTip(node, lines) : node);
+      } else out.push(...runs([ps[i++]]));
+    }
+    return out;
+  }
+  const lineParts = (m) => (m.rich && m.kind !== 'join' && m.kind !== 'leave' ? richText(m)
+    : m.name && m.text.startsWith(nameText(m)) ? [chatName(m), m.text.slice(nameText(m).length)]
+    : m.name && m.text.startsWith(m.name) ? [chatName({ ...m, display: null }), m.text.slice(m.name.length)] : [m.text]);
 
   const log = $('c-log'), list = $('c-list');
   // the log moving under the pointer leaves a tooltip pointing at nothing
   log.addEventListener('scroll', () => { if (log.matches(':hover')) hideTip(); }, { passive: true });
+  const TALK = ['chat', 'say'];
   // A run of messages from one player: head and name once, then their lines.
   function msgGroup(m) {
-    const p = byName.get(m.name);
+    const face = m.name && m.uuid ? head(m.name, 24, 'chat-head') : h('span', { class: 'logo chat-logo', style: 'width:24px;height:24px' });
     return h('div', { class: 'msg-group' },
-      p ? h('a', { class: 'msg-lead', href: '#players', tabindex: '-1', 'aria-hidden': 'true', 'data-card': m.name }, head(p, 24, 'chat-head'))
-        : h('span', { class: 'msg-lead' }, h('span', { class: 'logo chat-logo', style: 'width:24px;height:24px' })),
-      h('div', { class: 'msg-body' }, h('div', { class: 'msg-meta' },
-        m.you ? h('span', { class: 'msg-name msg-admin', text: L('You') }) : nameLink(m.name),
-        m.you ? h('span', { class: 'msg-tag', text: 'web', title: L('Sent from this dashboard') }) : null,
-        h('time', { class: 'msg-time', text: clock(m.t) }))));
+      m.uuid ? playerLink(m.name, m.uuid, { class: 'msg-lead', tabindex: '-1', 'aria-hidden': 'true' }, face) : h('span', { class: 'msg-lead' }, face),
+      h('div', { class: 'msg-body' }, h('div', { class: 'msg-meta' }, chatName(m),
+        m.kind === 'say' ? h('span', { class: 'msg-tag', text: '/say' }) : null,
+        m.via === 'web' ? h('span', { class: 'msg-tag', text: 'web' }) : m.via === 'discord' ? h('span', { class: 'msg-tag', text: 'discord' }) : null,
+        h('time', { class: 'msg-time', text: clock(T(m.ts / 1000)) }))));
   }
-  const chatLine = (m) => h('div', { class: 'msg-line' }, h('time', { class: 'msg-gutter', 'aria-hidden': 'true', text: clock(m.t).replace(/\s?[AP]M$/, '') }), m.text);
-  // Joins, leaves, deaths and advancements: one line each. A [bracketed] name is the advancement, or
-  // the named weapon a kill was made with, in the game's colors; pointing at it shows its tooltip.
-  function sysRow(m) {
-    const body = h('div', { class: 'sys-text' }, nameLink(m.name), ' ');
-    // every other player named in it is a link as well
-    const rest = (text) => text.split(new RegExp(`\\b(${PLAYERS.map((p) => p.name).join('|')})(?![\\w])`)).map((s) => (byName.has(s) ? nameLink(s) : s));
-    const br = /^(.*?)\[(.+?)\](.*)$/.exec(m.text);
-    if (br && m.kind === 'advancement') {
-      const a = ADV_BY_TITLE.get(br[2]) ?? { frame: 'task', title: br[2], desc: '' };
-      const span = hoverTip(h('span', { class: 'msg-item' }, mc(a.frame === 'challenge' ? '#aa00aa' : '#55ff55', `[${br[2]}]`)), () => [{ adv: true, node: h('div', { class: `adv-tip done adv-${a.frame}` },
-        h('div', { class: 'adv-tip-title', text: a.title }),
-        h('div', { class: 'adv-tip-body' },
-          a.desc ? h('div', { class: 'adv-tip-desc', text: a.desc }) : null,
-          h('div', { class: 'adv-tip-when', text: `${a.frame === 'task' ? '' : `${a.frame === 'goal' ? L('Goal') : L('Challenge')} · `}${L('Earned {date}', { date: fmt(m.t, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })}` }))) }]);
-      body.append(br[1], span, br[3]);
-    } else if (br) {
-      const it = gearOf(byName.get(m.cause)).carry.find((c) => c.name === br[2]);
-      body.append(...rest(br[1]), itemTip(h('span', { class: 'msg-item' }, mc(itemColor(it), `[${br[2]}]`)), it), br[3]);
-    } else body.append(...rest(m.text));
-    return h('div', { class: `msg-sys sys-${m.kind}` }, h('span', { class: 'msg-lead' }, icon(SYS[m.kind], 14)), body, h('time', { class: 'msg-time', text: clock(m.t) }));
-  }
+  const chatLine = (m) => h('div', { class: 'msg-line' }, h('time', { class: 'msg-gutter', 'aria-hidden': 'true', text: clock(T(m.ts / 1000)).replace(/\s?[AP]M$/, '') }), ...linkify(m.text));
+  const sysRow = (m) => h('div', { class: `msg-sys sys-${m.kind}` }, h('span', { class: 'msg-lead' }, icon(SYS[m.kind] || SYS.system, 14)),
+    h('div', { class: 'sys-text' }, ...(m.kind === 'emote' ? [chatName(m), ' ', h('i', {}, ...linkify(m.text))] : lineParts(m))), h('time', { class: 'msg-time', text: clock(T(m.ts / 1000)) }));
+  const dayName = (t) => {
+    const d = Math.floor(t / DAY) - today();
+    return d === 0 ? L('Today') : d === -1 ? L('Yesterday') : fmt(t, { weekday: 'short', month: 'short', day: 'numeric' });
+  };
+  const dayRow = (t, cls = '') => h('div', { class: `chat-day ${cls}`, role: 'separator' }, h('span', { text: dayName(t) }));
   // One more line at the end of the log: in the last group when it's the same player within five
   // minutes, else a group or a line of its own.
-  let lastShown = null, group = null;
+  let lastShown = null, group = null, newest = 0;
   function put(m, fresh) {
+    know(m.name, m.uuid);
+    const t = T(m.ts / 1000);
+    if (!lastShown || Math.floor(T(lastShown.ts / 1000) / DAY) !== Math.floor(t / DAY)) { list.append(dayRow(t)); group = null; }
     let node;
-    if (m.kind === 'chat') {
-      const opens = !group || lastShown.kind !== 'chat' || lastShown.name !== m.name || m.t - lastShown.t > 5;
+    if (TALK.includes(m.kind)) {
+      const opens = !group || lastShown.name !== m.name || lastShown.kind !== m.kind || lastShown.via !== m.via || m.ts - lastShown.ts > 300_000;
       if (opens) list.append((group = msgGroup(m)));
       node = group.lastChild.appendChild(chatLine(m));
       if (fresh && opens) node = group;
@@ -1266,151 +1091,21 @@
     }
     if (fresh && !reduced()) node.classList.add('msg-new');
     lastShown = m;
+    newest = Math.max(newest, m.id);
   }
-  function add(m) {
+  const atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+  const toEnd = () => { log.scrollTop = log.scrollHeight; };
+  function putNew(messages) {
+    const fresh = messages.filter((m) => m.id > newest);
+    if (!fresh.length) return;
     // follow new messages only when already at the bottom, so reading (or a tooltip) isn't pulled away
-    const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
-    m.t = now();
-    LOG.push(m);
-    put(m, true);
-    if (m.kind === 'death') { died(m); renderFights(); }
-    if (m.name === current && (m.kind === 'death' || m.kind === 'chat')) { renderChatTile(); renderCombat(); }
-    else if (m.cause === current) renderCombat();
-    if (atEnd || m.you) log.scrollTop = log.scrollHeight;
-    live?.event(m); // the Liveview example further down shows it happen
+    const follow = atEnd();
+    if (fresh.length === messages.length && newest) { list.replaceChildren(); lastShown = group = null; } // away for long: some are missing between
+    for (const m of fresh) put(m, true);
+    // a page left open for hours keeps the newest few hundred
+    while (list.childElementCount > 400) list.firstChild.remove();
+    if (follow) toEnd();
   }
-
-  // The server keeps going while the page is open: whoever's online talks, fights, dies and earns
-  // advancements every few seconds. Some chat is a short back-and-forth between two or three players.
-  // Kills name the killer, who's online too. {a} {b} {c} are other online players, {x} {y} {z} coordinates.
-  const CHAT = [
-    'anyone want to do an end city run tonight', 'who took the rockets from the community barrel', 'lol', 'brb dinner', 'back', 'nice base {a}',
-    'can someone help me with the wither', 'gg', 'there is a creeper on my roof AGAIN', 'trading hall finally done',
-    'the mending villager restocked!!', 'who left the nether portal unlit', 'i have a shulker of iron if anyone needs',
-    'come see the new beacon at spawn', 'is the server lagging or is it me', 'finally got mending on my pick',
-    'anyone have spare ender pearls', 'ok who keeps killing the cows', 'the ancient city is SO scary',
-    'ominous trial chamber near spawn, who is in', 'i hear a warden', 'wow the sunset', 'shield up shield up',
-    'selling a stack of rockets for 3 diamonds', 'buying netherite scrap, paying well', 'free golden carrots at spawn, help yourselves',
-    'base is at {x} {y} {z} if anyone wants to visit', 'phantoms are back, someone sleep pls', 'sleeping', 'zzz',
-    'whos up for a pvp tournament at 9', 'just tamed a wolf, his name is Biscuit', 'raid farm is running if anyone needs totems', 'need 2 more wither skulls',
-    'the iron farm is broken again', 'who built the giant dirt tower', '{a} that was you wasnt it', 'my house is on fire help',
-    'found a mansion at {x} {z}', 'anyone seen my horse', 'cherry grove at {x} {z}, its beautiful', 'brb mom', 'afk 5 min',
-    'dragon respawn tonight, bring beds', 'the nether hub reaches the mansion now', 'who wants to go debris mining',
-    'note to self: do not punch the iron golem', 'my villagers keep dying', 'goodnight everyone', 'morning all',
-    'new world record: 3 deaths in 2 minutes', 'please stop stealing from the community barrel', 'does anyone know a good gold farm design',
-    'emergency: i am in the nether with no fire res', 'bastion at {x} {z}, bring gold', 'my creeper farm makes so much gunpowder lol',
-    'anyone got a spare silence trim', 'the guardian farm is finally afk-able', 'who has a silk touch pick i can borrow',
-  ];
-  const REPLY = ['same', 'lol', 'omw', 'where?', 'nice!!', 'no way', 'haha', 'ill help', 'not me', 'ok', 'coming', 'gg',
-    'wait for me', 'what', 'lmaooo', 'big if true', 'rip', 'on it', 'ty', 'sus', '👀', 'brb', 'k', 'pics or it didnt happen', 'lets gooo'];
-  // short conversations, said in turn by two or three players ([speaker 0/1/2, text])
-  const TALKS = [
-    [[0, 'anyone have a spare netherite upgrade template'], [1, 'yeah i have one'], [0, 'can i have it'], [1, 'for 7 diamonds, they dont grow on trees']],
-    [[0, 'who placed tnt next to my base'], [1, 'wasnt me'], [2, 'wasnt me either'], [0, '...']],
-    [[0, 'wanna trade 10 emeralds for a mending book?'], [1, 'deal'], [0, 'meet at the trading hall']],
-    [[0, 'whats the fastest way to the end portal'], [1, 'nether hub, purple line'], [0, 'thanks!!'], [2, 'bring slow falling']],
-    [[0, 'the warden just chased me for 5 minutes'], [1, 'did you survive'], [0, 'barely'], [2, 'skill issue']],
-    [[0, 'coords for the ancient city?'], [1, '{x} {z}'], [0, 'omw']],
-    [[0, 'found 4 ancient debris'], [1, 'share??'], [0, 'no'], [1, 'rude']],
-    [[0, 'server restart soon?'], [1, 'idk ask the admin'], [2, 'maybe in an hour']],
-    [[0, 'who wants to build a castle together'], [1, 'me!'], [2, 'me too'], [0, 'meet at spawn in 10']],
-    [[0, 'lost a full shulker to the void'], [1, 'f'], [2, 'f'], [0, 'thanks for the support']],
-    [[0, 'gold farm finally works'], [1, 'rates?'], [0, 'enough to never mine gold again'], [1, 'nice!']],
-    [[0, 'can someone sleep, its night'], [1, 'sleeping'], [2, 'sleeping']],
-    [[0, 'a baby zombie just took half my hearts'], [1, 'classic'], [2, 'they are the worst']],
-    [[0, 'anyone want to clear an ocean monument'], [1, 'what do we need'], [0, 'water breathing and milk'], [1, 'im in']],
-    [[0, 'who has shulker shells to spare'], [1, 'how many'], [0, 'like 6'], [1, 'check the barrel at spawn']],
-  ];
-  // Killed by another player. The game names the weapon only when it has a name of its own, and says
-  // how by the kind of weapon: smashed with a mace, impaled on a trident, speared.
-  const PVP = ['was slain by {a}', 'was slain by {a}', 'was shot by {a}', 'was knocked into the void by {a}', 'was doomed to fall by {a}',
-    'walked into fire while fighting {a}', 'drowned while trying to escape {a}'];
-  function killedBy(a) {
-    const it = gearOf(byName.get(a)).carry[0], kind = kindOf(it);
-    if (!it.name || Math.random() < 0.3) return any(PVP).replace('{a}', a);
-    return kind === 'mace' ? `was smashed by ${a} with [${it.name}]` : kind === 'trident' ? `was impaled by ${a} with [${it.name}]`
-      : kind === 'spear' ? `was speared by ${a} using [${it.name}]` : `was slain by ${a} using [${it.name}]`;
-  }
-  // [frame, title, what it's for, from which stage, up to which]: the game's own advancements (frame: task,
-  // goal or challenge). While the page is open a player earns only ones that fit how far along they are:
-  // nobody in netherite mines their first diamond.
-  const ADVANCEMENTS = [
-    ['task', 'Into Fire', 'Relieve a Blaze of its rod', 1, 1], ['task', 'Eye Spy', 'Follow an Eye of Ender', 1, 1],
-    ['task', 'Crafting a New Look', 'Craft a trimmed armor at a Smithing Table', 1, 1],
-    ['task', 'Those Were the Days', 'Enter a Bastion Remnant', 1, 2], ['task', 'War Pigs', 'Loot a Chest in a Bastion Remnant', 1, 2],
-    ['task', 'Hidden in the Depths', 'Obtain Ancient Debris', 1, 2], ['goal', 'Free the End', 'Good luck', 1, 2],
-    ['task', 'Withering Heights', 'Summon the Wither', 1, 2], ['task', 'Spooky Scary Skeleton', "Obtain a Wither Skeleton's skull", 1, 2],
-    ['task', 'Remote Getaway', 'Escape the island', 2, 2], ['goal', 'The City at the End of the Game', 'Go on in, what could happen?', 2, 2],
-    ['goal', "Sky's the Limit", 'Find Elytra', 2, 2], ['challenge', 'Cover Me in Debris', 'Get a full suit of Netherite armor', 2, 2],
-    ['task', 'Bring Home the Beacon', 'Construct and place a Beacon', 2, 2],
-    ['task', 'Great View From Up Here', 'Levitate up 50 blocks from the attacks of a Shulker', 2, 3],
-    ['goal', 'You Need a Mint', "Collect Dragon's Breath in a Glass Bottle", 2, 3], ['goal', 'Revaulting', 'Unlock an Ominous Vault with an Ominous Trial Key', 2, 3],
-    ['challenge', 'Blowback', 'Kill a Breeze with a deflected Breeze-shot Wind Charge', 2, 3],
-    ['challenge', 'A Furious Cocktail', 'Have every potion effect applied at the same time', 2, 3],
-    ['goal', 'Beaconator', 'Bring a Beacon to full power', 3, 3], ['goal', 'The End... Again...', 'Respawn the Ender Dragon', 3, 3],
-    ['goal', 'The Next Generation', 'Hold the Dragon Egg', 3, 3], ['goal', 'Postmortal', 'Use a Totem of Undying to cheat death', 'totem_of_undying'],
-    ['challenge', 'How Did We Get Here?', 'Have every effect applied at the same time', 3, 3],
-    ['challenge', 'Adventuring Time', 'Discover every biome', 3, 3], ['challenge', 'Monsters Hunted', 'Kill one of every hostile monster', 3, 3],
-    ['challenge', 'Smithing with Style', 'Apply these smithing templates at least once: Spire, Snout, Rib, Ward, Silence, Vex, Tide, Wayfinder', 3, 3],
-    ['challenge', 'Serious Dedication', 'Use a Netherite Ingot to upgrade a Hoe, and then reevaluate your life choices', 3, 3],
-    // any time
-    ['challenge', 'Sniper Duel', 'Kill a Skeleton from at least 50 meters away'], ['challenge', 'Bullseye', 'Hit the bullseye of a Target block from at least 30 meters away'],
-    ['task', "Who's the Pillager Now?", 'Give a Pillager a taste of their own medicine'], ['challenge', 'Arbalistic', 'Kill five unique mobs with one crossbow shot'],
-    ['task', 'Sticky Situation', 'Jump into a Honey Block to break your fall'], ['task', 'Total Beelocation', 'Move a Bee Nest, with 3 Bees inside, using Silk Touch'],
-    ['task', 'Sneak 100', 'Sneak near a Sculk Sensor or Warden to prevent it from detecting you'], ['task', 'It Spreads', 'Kill a mob near a Sculk Catalyst'],
-    ['task', 'Minecraft: Trial(s) Edition', 'Step foot in a Trial Chamber'], ['task', 'Under Lock and Key', 'Unlock a Vault with a Trial Key'],
-    ['task', 'Who Needs Rockets?', 'Use a Wind Charge to launch yourself upward 8 blocks'],
-    ['task', 'Respecting the Remnants', 'Brush a Suspicious block to obtain a Pottery Sherd'], ['task', 'Smells Interesting', 'Obtain a Sniffer Egg'],
-    ['task', 'Crafters Crafting Crafters', 'Be near a Crafter when it crafts a Crafter'], ['task', 'The Power of Books', 'Read the power signal of a Chiseled Bookshelf using a Comparator'],
-    ['task', 'Country Lode, Take Me Home', 'Use a Compass on a Lodestone'], ['task', 'Star Trader', 'Trade with a Villager at the build height limit'],
-    ['task', 'Caves & Cliffs', 'Free fall from the top of the world (build limit) to the bottom of the world and survive'],
-    ['task', 'Feels Like Home', 'Take a Strider for a loooong ride on a lava lake in the Overworld'],
-    ['goal', 'Zombie Doctor', 'Weaken and then cure a Zombie Villager'], ['challenge', 'Two by Two', 'Breed all the animals!'],
-    ['challenge', 'Hero of the Village', 'Successfully defend a village from a raid'], ['challenge', 'Return to Sender', 'Destroy a Ghast with a fireball'],
-    ['challenge', 'Subspace Bubble', 'Use the Nether to travel 7 km in the Overworld'],
-    ['challenge', 'Uneasy Alliance', 'Rescue a Ghast from the Nether, bring it safely home to the Overworld... and then kill it'],
-    ['challenge', 'Over-Overkill', 'Deal 50 hearts of damage in a single hit using the Mace', 'mace'],
-  ];
-  // (an item in place of the stages: only whoever has it on them)
-  const earns = (name) => ADVANCEMENTS.filter(([, , , lo = 1, hi = 3]) => (typeof lo === 'string'
-    ? GEAR[name].off === lo || GEAR[name].carry.some(([id]) => id === lo) : lo <= stageOf(name) && stageOf(name) <= hi));
-  const ADV_BY_TITLE = new Map(ADVANCEMENTS.map(([frame, name, desc]) => [name, { frame, title: name, desc }]));
-  const ADV_WORDS = { task: 'has made the advancement', goal: 'has reached the goal', challenge: 'has completed the challenge' };
-
-  const coord = () => String(Math.round((Math.random() - 0.5) * 4000));
-  // fills in {a} {b} {c} (other players) and {x} {y} {z} (coordinates)
-  const fill = (text, others) => text
-    .replace(/\{([abc])\}/g, (_, k) => others['abc'.indexOf(k)] ?? others[0] ?? 'someone')
-    .replace('{x}', coord()).replace('{y}', String(Math.round(Math.random() * 120) - 20)).replace('{z}', coord());
-  const later = (ms, f) => setTimeout(f, ms);
-  function happen() {
-    const on = [...online];
-    if (!on.length) return;
-    const who = any(on), roll = Math.random();
-    const others = on.filter((n) => n !== who).sort(() => Math.random() - 0.5);
-    if (roll < 0.25 && others.length) {
-      // a conversation
-      const talk = any(TALKS), cast = [who, ...others];
-      talk.forEach(([i, text], k) => later(k * (1400 + Math.random() * 900), () => {
-        const name = cast[i] ?? cast[k % cast.length];
-        add({ kind: 'chat', name, text: fill(text, cast.filter((n) => n !== name)) });
-      }));
-    } else if (roll < 0.68) {
-      add({ kind: 'chat', name: who, text: fill(any(CHAT), others) });
-      if (others.length && Math.random() < 0.5) later(1200 + Math.random() * 1500, () => add({ kind: 'chat', name: others[0], text: any(REPLY) }));
-    } else if (roll < 0.82) {
-      if (others.length && Math.random() < 0.35) add({ kind: 'death', name: who, text: killedBy(others[0]), cause: others[0] });
-      else { const [cause, text] = any(diesOf(who)); add({ kind: 'death', name: who, text, cause }); }
-      if (Math.random() < 0.35) later(1500, () => add({ kind: 'chat', name: Math.random() < 0.5 ? who : (others[0] ?? who), text: any(['rip', 'NOOO', 'my stuff!!', 'f', 'lol', 'gg', 'not again', 'how', '💀']) }));
-    } else {
-      const [frame, name] = any(earns(who));
-      add({ kind: 'advancement', name: who, text: `${ADV_WORDS[frame]} [${name}]` });
-      if (others.length && Math.random() < 0.4) later(1300, () => add({ kind: 'chat', name: others[0], text: any(['gg!', 'congrats', 'nice', 'finally lol', 'lets go!', 'gg ' + who]) }));
-    }
-  }
-  (function tick() {
-    setTimeout(() => { if (!document.hidden) happen(); tick(); }, 3500 + Math.random() * 3500);
-  })();
 
   // who's online now: one row of badges under the message box, or folded into a floating count
   function setOnlineBar(open) {
@@ -1419,197 +1114,165 @@
   }
   $('c-online-close').addEventListener('click', () => setOnlineBar(false));
   $('c-online-pill').addEventListener('click', () => setOnlineBar(true));
-
-  // you write from the page, and someone in game answers
-  const input = $('c-input');
-  const send = $('c-send');
-  input.addEventListener('input', () => { send.disabled = !input.value.trim(); });
-  // Replies to what you write, by what it's about (first match wins), and sometimes a second player
-  // chimes in. {n} is the one answering.
-  const ANSWERS = [
-    [/^(hi|hey|hello|yo|sup|hiya|howdy|heyo|hai)\b/i, ['hey! o/', 'hiii', 'yo!', 'hello from the overworld', 'hey whats up', 'o/', 'hi!! are you on the website?', 'heyyy']],
-    [/\b(bye|cya|goodnight|gn|later|see ya)\b/i, ['bye!', 'cya!', 'gn!', 'see you tomorrow', 'night!', 'byeee']],
-    [/\b(thanks|thank you|ty|thx)\b/i, ['np!', 'anytime', 'no problem', 'youre welcome :)', 'np np']],
-    [/\b(diamond|diamonds)\b/i, ['diamonds?? where', 'i have a stack somewhere lol', 'check y -58, thats where i found mine', 'trade you 3 for some rockets', 'no diamonds for you']],
-    [/\b(help|stuck|lost|dying)\b/i, ['omw!', 'where are you?', 'send coords', 'coming, hold on', 'cant right now sorry', 'type your coords']],
-    [/\b(coords|where|location)\b/i, ['{x} {y} {z}', 'near spawn', 'by the big oak', 'in the nether, under the fortress', 'not telling 😏']],
-    [/\b(creeper|zombie|skeleton|warden|enderman)\b/i, ['RUN', 'lol good luck', 'they got me earlier too', 'shield up!', 'i hate those']],
-    [/\b(build|base|house|castle)\b/i, ['show me!', 'my base is better', 'need help building?', 'ooh nice', 'is it made of dirt again']],
-    [/\b(lol|lmao|haha|xd|lmfao)\b/i, ['lol', 'haha', 'lmaooo', '😂', 'xD']],
-    [/\b(gg|wp|nice|cool|awesome|wow)\b/i, ['gg', 'ty!', 'right?!', 'ikr', 'thanks :D']],
-    [/\b(come|join|online|play)\b/i, ['im on rn!', 'join us at spawn', 'maybe later', 'already on', 'cant right now, homework']],
-    [/\b(website|site|web|page|browser)\b/i, ['wait you can type from the website??', 'this website is so cool', 'the stats page knows how long i was afk lol', 'how do i get on the site']],
-    [/\b(who|you)\b.*\?$/i, ['its me, {n}', 'just a player', 'idk who are YOU', 'a legend']],
-    [/\?$/, ['no idea tbh', 'yes', 'nope', 'maybe?', 'ask {a}', 'good question', 'probably', 'idk ask the admin']],
-    [/./, ['saw that in game, works!', 'who is that lol', 'hiii', 'come online we need help with the farm', 'ok!', 'lol', 'true', 'nice',
-      'hello website person', 'cool', 'agreed', 'what', 'real', 'say that again but in game', 'ok but why', '👍', 'noted']],
-  ];
-  const CHIME = ['lol', 'same', 'true', 'haha', '+1', 'what {n} said', 'wait whos typing from the site', 'hi website!'];
-  $('c-form').addEventListener('submit', (e) => {
+  /* Talking: only as a player of their own on the server, so signed in to an mcstats account that's linked to one there
+     (GET /api/site/home/me). Everyone else sees why the box is off and what to do about it. The Liveview further down
+     has the same box, and asks the same question (home.chat). */
+  const input = $('c-input'), send = $('c-send'), note = $('c-note');
+  let me = null;
+  const signIn = `/account?${new URLSearchParams({ next: '/#chat' })}`;
+  const says = () => ({
+    ok: { hint: L('Message {server} as {name}', { server: D.name, name: me?.ign ?? '' }) },
+    signed_out: { hint: L('Sign in to talk'), why: L('To talk here, sign in to an mcstats account that’s linked to your Minecraft player on {server}.', { server: D.name }), to: signIn, go: L('Sign in') },
+    not_member: { hint: L('Join {server}’s page to talk', { server: D.name }), why: L('Your account isn’t part of {server} yet. Open its page, press Sign in, then link your Minecraft player.', { server: D.name }), to: `${BASE}#/chat`, go: L('Open {server}', { server: D.name }) },
+    unlinked: { hint: L('Link your Minecraft player to talk'), why: L('Your account isn’t linked to a Minecraft player on {server} yet. Its chat page says how.', { server: D.name }), to: `${BASE}#/chat`, go: L('Open {server}', { server: D.name }) },
+    blocked: { hint: L('This account can’t send messages'), why: L('An admin of {server} has turned chat off for this account.', { server: D.name }) },
+    offline: { hint: L('The server isn’t connected right now') },
+  }[me?.state ?? 'signed_out'] ?? {});
+  function renderComposer() {
+    const s = says(), can = me?.state === 'ok';
+    input.disabled = !can;
+    input.placeholder = me ? s.hint : '';
+    send.disabled = !can || !input.value.trim();
+    $('c-me').replaceChildren(...(me?.ign ? [head(me.ign, 24)] : []));
+    note.replaceChildren(...(me && s.why ? [h('span', { text: s.why }), s.to ? h('a', { class: 'btn', href: s.to, text: s.go }) : ''] : []));
+    note.hidden = !note.childElementCount;
+  }
+  async function askMe() {
+    me = await fetch('/api/site/home/me', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) ?? { state: 'offline' };
+    renderComposer();
+    home.onChat?.(home.chat());
+  }
+  // -> null when it went, else what to tell them
+  async function say(text) {
+    if (text.startsWith('/')) return L('Commands don’t work here. Messages go to the game’s chat.');
+    try {
+      const res = await fetch('/api/site/home/say', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+      const r = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 403 || res.status === 503) askMe();
+        return r.error || L('Couldn’t send it. Try again.');
+      }
+      setTimeout(refresh, 900); // it comes back through the server's own log
+      return null;
+    } catch { return L('Couldn’t send it. Try again.'); }
+  }
+  input.addEventListener('input', () => { send.disabled = !input.value.trim(); $('c-err').hidden = true; });
+  $('c-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const text = input.value.trim();
-    if (!text) return;
+    if (!text || input.disabled) return;
     input.value = '';
     send.disabled = true;
-    sayFromPage(text);
+    toEnd();
+    const err = await say(text);
+    $('c-err').textContent = err ?? '';
+    $('c-err').hidden = !err;
+    if (err && !input.value) { input.value = text; send.disabled = false; } // given back to try again
   });
-  // a message from the page (the box above, or the chat in the Liveview example), and whoever answers it
-  function sayFromPage(text) {
-    add({ kind: 'chat', name: 'You', you: true, text });
-    const on = [...online];
-    if (!on.length) return;
-    const who = any(on), others = on.filter((n) => n !== who);
-    const [, options] = ANSWERS.find(([re]) => re.test(text));
-    const reply = fill(any(options), others).replace('{n}', who);
-    later(900 + Math.random() * 900, () => add({ kind: 'chat', name: who, text: reply }));
-    if (others.length && Math.random() < 0.45) later(2400 + Math.random() * 1200, () => add({ kind: 'chat', name: others[0], text: any(CHIME).replace('{n}', who) }));
-  }
-
-  /* ---------------- Liveview (public/js/home/homelive.js): the same players, walking about a little world ----------------
-     Loaded when the section comes near: from two screens away, so building the world is over before the
-     examples just above it arrive and do their own moving. It's told every line the chat log gets, so who's
-     online, what's said and who dies are the same there as everywhere else on the page. */
-  near($('liveview'), async () => {
-    try {
-      const m = await import('/js/home/homelive.js');
-      live = await m.mount({
-        players: PLAYERS, online, specOf, gearOf, head, itemTip, hideTip,
-        clock: () => clock(now()),
-        say: sayFromPage,
-        // /kill in the example, with controls on
-        kill: (name) => add({ kind: 'death', name, text: 'was killed', cause: 'Command' }),
-      });
-    } catch {
-      $('ld-fail').hidden = false;
-      $('ld-terrain').textContent = '';
-    }
-  }, 2200);
-
-  /* ---------------- a player's card: click a name or a badge anywhere (app.js: openCard, renderCard) ---------------- */
-
-  const pcard = h('div', { class: 'pcard', role: 'dialog', 'aria-label': L('Player'), hidden: true });
-  document.body.append(pcard);
-  let cardFor = null;
-  const pcStat = (value, label) => h('div', { class: 'pc-stat' }, h('div', { class: 'pc-value', text: value }), h('div', { class: 'pc-label', text: label }));
-  function openCard(a) {
-    if (cardFor === a && !pcard.hidden) return closeCard();
-    hideTip();
-    cardFor = a;
-    const p = byName.get(a.dataset.card), t = now(), last = sessionsOf(p).at(-1), sent = chatsOf(p).today;
-    // minutes online in each of the last 24 hours, oldest first, ending with the hour now (app.js, last24Hours)
-    const first = (Math.floor(t / 60) - 23) * 60, mins = Array(24).fill(0);
-    for (const [s, e] of sessionsOf(p)) {
-      if ((e ?? t) > first) eachHourChunk(Math.max(s, first), e ?? t, (from, n) => { mins[Math.floor((from - first) / 60)] += n; });
-    }
-    const bars = mins.map((v, i) => {
-      const hr = hourOf(first + i * 60);
-      return {
-        v, now: i === 23,
-        tip: [{ value: v < 0.5 ? L('Not on') : L('{n} min', { n: num(Math.round(v)) }) },
-          { label: `${i === 23 ? L('This hour') : fmt(first + i * 60, { weekday: 'short' })}, ${hourName(hr)}–${hourName((hr + 1) % 24)}` }],
-      };
-    });
-    const labels = [];
-    for (let i = 0; i < 20; i++) {
-      const hr = hourOf(first + i * 60);
-      if (hr % 6 === 0) labels.push([i / 24, hourName(hr, true)]);
-    }
-    labels.push([1, L('now')]);
-    pcard.replaceChildren(
-      h('div', { class: 'pc-head' }, head(p, 48, 'pc-avatar'), h('div', { class: 'pc-who' },
-        h('div', { class: 'pc-name', text: p.name }),
-        h('div', { class: 'pc-status' }, last[1] == null ? [h('span', { class: 'pc-dot' }), `${L('Online')} ${L('since {time}', { time: clock(last[0]) })}`] : L('Last seen {ago}', { ago: ago(last[1]) })))),
-      h('div', { class: 'pc-stats' },
-        pcStat(num(sent), Ln(sent, 'message today', 'messages today')),
-        pcStat(dur(playedBetween(p, today() * DAY, t)), L('played today')),
-        pcStat(dur(playedBetween(p, t - 7 * DAY, t)), L('last 7 days'))),
-      h('div', { class: 'pc-section', text: L('Past 24 hours') }),
-      hourBars(bars, labels, L('Time online in each of the last 24 hours'), 40, 60), // a full bar is the whole hour
-      h('a', { class: 'pc-open', href: '#players', onclick: () => { closeCard(); showPlayer(p.name); } }, L('View profile')));
-    pcard.hidden = false;
-    if (!reduced()) pcard.animate([{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 140, easing: 'ease-out' });
-    // under what was clicked, or above it when there's no room
-    const r = a.getBoundingClientRect(), w = pcard.offsetWidth, ht = pcard.offsetHeight;
-    pcard.style.left = `${Math.min(Math.max(8, r.left), innerWidth - w - 8)}px`;
-    pcard.style.top = `${r.bottom + 6 + ht > innerHeight - 8 ? Math.max(8, r.top - ht - 6) : r.bottom + 6}px`;
-  }
-  function closeCard() {
-    pcard.hidden = true;
-    cardFor = null;
-    hideTip();
-  }
-  document.addEventListener('click', (e) => {
-    const a = e.target.closest?.('[data-card]');
-    if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    openCard(a);
-  });
-  document.addEventListener('pointerdown', (e) => {
-    if (!pcard.hidden && !pcard.contains(e.target) && !e.target.closest?.('[data-card]')) closeCard();
-  });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pcard.hidden) closeCard(); });
-  addEventListener('scroll', () => { if (!pcard.hidden) closeCard(); }, { passive: true }); // the page, not the chat log
-  addEventListener('resize', () => { if (!pcard.hidden) closeCard(); });
 
   /* ---------------- more ---------------- */
 
   // busiest times: the average number online in each hour of each weekday (app.js, renderServerWeekGrid)
   function renderBusiest() {
-    const happened = Array(7).fill(0); // how many of each weekday there have been
-    for (let d = -SEASON_DAYS; d <= today(); d++) happened[dowOf(d * DAY)]++;
-    weekGrid($('m-week'), weekOf(PLAYERS).map((row, d) => row.map((v) => v / 60 / happened[d])),
-      (v, label) => [{ value: L('{n} players', { n: num(Number(v.toFixed(1))) }), label: L('avg') }, { label: `${label} · ${L('last 90 days')}` }]);
+    const sum = Array.from({ length: 7 }, () => Array(24).fill(0)), n = Array.from({ length: 7 }, () => Array(24).fill(0));
+    for (const [t, avg] of hours) {
+      const d = dowOf(t), hr = hourOf(t);
+      sum[d][hr] += avg;
+      n[d][hr]++;
+    }
+    weekGrid($('m-week'), sum.map((row, d) => row.map((v, hr) => (n[d][hr] ? v / n[d][hr] : 0))),
+      (v, label) => [{ value: Ln(Number(v.toFixed(1)), '{n} player', '{n} players'), label: L('avg') }, { label: `${label} · ${L('last 90 days')}` }]);
   }
 
-  // the Combat page's leaderboard: click a heading to sort by it (app.js, renderCombatLeaderboard)
-  const COLS = [
-    { key: 'name', label: L('Player'), first: 1, hint: L('Sort by name') },
-    { key: 'kills', label: L('Kills'), first: -1, hint: L('Players they killed') },
-    { key: 'deaths', label: L('Deaths'), first: -1, hint: L('Every time they died, to a player or not') },
-    { key: 'kd', label: 'K/D', first: -1, hint: L('Kills for every death') },
-  ];
-  let sort = { key: 'kills', dir: -1 };
+  // the week's top fighters, by kills (app.js, renderCombatLeaderboard)
   function renderFights() {
-    const { key, dir } = sort;
-    const players = fighters().sort((a, b) => (key === 'name' ? dir * a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
-      : dir * (a[key] - b[key]) || b.kills - a.kills || a.deaths - b.deaths));
-    // the bar under each name is the column it's sorted by
-    const barKey = key === 'name' ? 'kills' : key;
-    const top = Math.max(...players.map((p) => p[barKey]), 0) || 1;
-    const arrow = (d) => sv('svg', { width: 10, height: 12, viewBox: '0 0 10 12', 'aria-hidden': 'true', class: 'sort-arrow' },
-      sv('path', { d: 'M2 4.5 5 1.5l3 3', class: d > 0 ? 'on' : '' }), sv('path', { d: 'M2 7.5l3 3 3-3', class: d < 0 ? 'on' : '' }));
-    const heads = COLS.map((c) => {
-      const on = c.key === key;
-      return h('th', { class: `sortable${c.key === 'name' ? '' : ' num'}${on ? ' sorted' : ''}`, 'aria-sort': on ? (dir < 0 ? 'descending' : 'ascending') : 'none' },
-        h('button', { type: 'button', title: on ? `${c.hint} ${L('(click to reverse)')}` : c.hint, onclick: () => { sort = on ? { key, dir: -dir } : { key: c.key, dir: c.first }; renderFights(); } },
-          h('span', { text: c.label }), arrow(on ? dir : 0)));
-    });
-    const cell = (k, text, tip2) => h('td', { class: `num${k === key ? ' sorted' : ''}${text === '0' ? ' zero' : ''}`, text, title: tip2 });
+    const top = Math.max(1, ...D.fights.map((p) => p.kills));
+    if (!D.fights.length) return $('m-fights').replaceChildren(h('div', { class: 'muted', text: L('No fights in the last 7 days') }));
     $('m-fights').replaceChildren(h('table', { class: 'cb-table' },
-      h('thead', {}, h('tr', {}, h('th'), heads)),
-      h('tbody', {}, players.map((p, i) => h('tr', { class: 'link', onclick: () => showPlayer(p.name) },
+      h('thead', {}, h('tr', {}, h('th'), h('th', { text: L('Player') }), h('th', { class: 'num sorted', text: L('Kills') }), h('th', { class: 'num', text: L('Deaths') }), h('th', { class: 'num', text: 'K/D' }))),
+      h('tbody', {}, D.fights.map((p, i) => h('tr', { class: 'link', onclick: (e) => { if (!e.target.closest('a')) location.href = pageOf(p.uuid); } },
         h('td', { class: 'rank', text: num(i + 1) }),
-        h('td', { class: key === 'name' ? 'sorted' : '' },
-          h('div', { class: 'pname' }, head(byName.get(p.name), 22), h('a', { href: '#players', text: p.name })),
-          h('div', { class: `bar${barKey === 'deaths' ? ' bar-deaths' : ''}`, style: `width:${Math.max(1, (p[barKey] / top) * 100)}%;--i:${i}` })),
-        cell('kills', num(p.kills)),
-        cell('deaths', num(p.deaths), L('{pvp} by players · {other} other', { pvp: num(p.pvpDeaths), other: num(p.deaths - p.pvpDeaths) })),
-        cell('kd', fmtKd(p), `${Ln(p.kills, '{n} kill', '{n} kills')} ÷ ${Ln(p.deaths, '{n} death', '{n} deaths')}`))))));
+        h('td', {}, h('div', { class: 'pname' }, head(p.name, 22), playerLink(p.name, p.uuid)), h('div', { class: 'bar', style: `width:${Math.max(1, (p.kills / top) * 100)}%;--i:${i}` })),
+        h('td', { class: 'num sorted', text: num(p.kills) }),
+        h('td', { class: 'num', text: num(p.deaths), title: L('{pvp} by players · {other} other', { pvp: num(p.pvp), other: num(p.deaths - p.pvp) }) }),
+        h('td', { class: 'num', text: fmtKd(p) }))))));
+  }
+
+  // the death log, newest first, as much of it as fits beside the other two (app.js, deathRow)
+  function deathRow(m) {
+    know(m.name, m.uuid);
+    const text = m.imported ? (m.killer ? [h('b', { text: m.name }), ` · ${L('Killed by a player')}: `, h('b', { text: m.killer })] : [h('b', { text: m.name })])
+      : m.rich ? richText(m) : lineParts(m);
+    return h('div', { class: `dl-row${m.killer ? ' pvp' : ''}` },
+      h('span', { class: 'dl-icon', title: m.killer ? L('Killed by a player') : causeOf(m.mob, m.cause) }, icon(m.killer ? SWORD : SYS.death, 14)),
+      h('div', { class: 'dl-text' }, ...text), h('span', { class: 'dl-time dl-time-plain', text: m.time_unknown ? '' : clock(T(m.ts / 1000)) }));
+  }
+  function renderDeaths() {
+    const rows = [];
+    let day = null;
+    for (const m of D.deaths) {
+      const t = T(m.ts / 1000), d = Math.floor(t / DAY);
+      if (d !== day) rows.push(dayRow(t, 'dl-day'));
+      day = d;
+      rows.push(deathRow(m));
+    }
+    $('m-deaths').replaceChildren(...(rows.length ? rows : [h('div', { class: 'muted', text: L('Nobody has died yet') })]));
   }
 
   /* ---------------- first drawing, and what changes while the page is open ---------------- */
 
-  syncChips($('w-chips'));
-  syncChips($('c-chips'));
-  renderTiles();
+  // For the Liveview further down (public/js/home/homedemo.js): the same server, names, chat and tooltips as the page around it.
+  const home = {
+    get data() { return D; },
+    head, playerLink, lineParts, icon, clock: (ts) => clock(T(ts)), itemTip, hideTip, SYS,
+    chat: () => ({ state: me?.state ?? 'signed_out', ign: me?.ign ?? null, hint: me ? says().hint : '', why: me ? says().why : '' }),
+    L, Ln, length: durSecs,
+    say, onNow: null, onChat: null,
+  };
+  let started = false;
+  function start() {
+    if (started || !D) return;
+    started = true;
+    hours = unpack(D.hours, 3600).map(([ts, avg], i) => [T(ts), avg, i]);
+    { const peaks = unpack(D.peaks, 3600); for (const x of hours) x[2] = peaks[x[2]][1]; }
+    if (hours.length) START = hours[0][0];
+    addMinutes(unpack(D.minutes, 60));
+    if (D.minutes.v.length) have.push([T(D.minutes.from), Infinity]);
+    addSessions(D.sessions.map(([i, a, b]) => [...D.names[i], a, b]));
+    for (const p of D.now.players) know(p.name, p.uuid);
+    for (const m of D.now.chat) put(m);
+    // (a line's names are only links once everyone in it is known, so the known ones first)
+    syncChips($('w-chips'));
+    syncChips($('c-chips'));
+    renderTiles();
+    drawTimeline();
+    renderProfile();
+    if (D.player) { renderCombat(); renderModelNote(); wakeModel(); }
+    toEnd();
+    renderBusiest();
+    renderFights();
+    renderDeaths();
+    askMe();
+    near($('liveview'), () => { import('/js/home/homedemo.js').then((m) => m.mount(home)).catch((err) => {
+      console.error('Liveview:', err);
+      $('ld-fail').hidden = false;
+    }); }, 2200);
+  }
   drawTimeline();
-  renderProfile();
-  renderModelNote();
-  list.append(h('div', { class: 'chat-day', role: 'separator' }, h('span', { text: L('Today') })));
-  for (const m of LOG) put(m);
-  log.scrollTop = log.scrollHeight;
-  renderBusiest();
-  renderFights();
+  if (D) start();
+  else {
+    (async () => {
+      for (let wait = 2000; !D; wait = Math.min(60000, wait * 2)) {
+        D = await fetch('/api/site/home').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        if (!D) {
+          $('w-chart').replaceChildren(h('div', { class: 'empty-chart', text: L('The example server’s stats can’t be reached right now.') }));
+          await new Promise((r) => { setTimeout(r, wait); });
+        }
+      }
+      window.MCS_HOME = D;
+      start();
+    })();
+  }
 
   // the chart is drawn to its box's width
   let wide = $('w-chart').clientWidth;
@@ -1618,33 +1281,60 @@
     if (w && w !== wide) { wide = w; drawTimeline(); }
   }).observe($('w-chart'));
 
-  // now and then someone joins or leaves, as on a real server
+  // Who's on and what's said, asked for again every few seconds while there's something of it on screen, now and then
+  // while it's further down the page, and not at all in a tab nobody's looking at.
+  let askedAt = Date.now(), asking = false, failed = 0;
+  const watched = new Set();
+  {
+    const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) watched.add(e.target); else watched.delete(e.target); });
+    for (const el of [document.querySelector('.home-shot'), $('chat'), $('liveview')]) io.observe(el);
+  }
+  async function refresh() {
+    if (asking || !D) return;
+    asking = true;
+    askedAt = Date.now();
+    try {
+      const n = await fetch('/api/site/home/now').then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))));
+      failed = 0;
+      const was = D.now;
+      D.now = n;
+      const t = T(n.now), who = new Set(n.players.map((p) => p.name));
+      minutes.set(t, n.online);
+      for (const p of n.players) {
+        know(p.name, p.uuid);
+        const s = sessions.find((x) => x[0] === p.name && x[2] >= t - 3);
+        if (s) s[2] = t + 1; else sessions.push([p.name, T(p.since), t + 1]);
+      }
+      putNew(n.chat);
+      syncChips($('w-chips'), true);
+      syncChips($('c-chips'), true);
+      renderTiles();
+      // deaths go on top of the death log as they happen
+      const fresh = n.chat.filter((m) => m.kind === 'death' && !D.deaths.some((d) => d.id >= m.id && !d.imported));
+      if (fresh.length) { D.deaths = [...fresh.reverse(), ...D.deaths].slice(0, 20); renderDeaths(); }
+      if (D.player && was.players.some((p) => p.uuid === D.player.uuid) !== n.players.some((p) => p.uuid === D.player.uuid)) {
+        // the session that just ended runs to when they were last seen on
+        const before = was.players.find((p) => p.uuid === D.player.uuid);
+        if (before && !who.has(D.player.name)) D.player.sessions.at(-1)[1] = Math.max(D.player.sessions.at(-1)[1], n.now - D.player.poll);
+        if (!before) D.player.sessions.push([n.players.find((p) => p.uuid === D.player.uuid).since, n.now]);
+        renderProfile();
+      }
+      home.onNow?.(n);
+    } catch { failed++; } finally { asking = false; }
+  }
   setInterval(() => {
     if (document.hidden) return;
-    const off = PLAYERS.filter((p) => !online.has(p.name));
-    const join = online.size <= 3 || (online.size < 6 && Math.random() < 0.5);
-    const name = join ? any(off).name : any([...online]);
-    if (join) {
-      sessionsOf(byName.get(name)).push([now(), null]);
-      online.add(name);
-      addPick(name); // whoever joins gets a page too
-    } else {
-      sessionsOf(byName.get(name)).at(-1)[1] = now();
-      online.delete(name);
-    }
-    add({ kind: join ? 'join' : 'leave', name, text: join ? 'joined the game' : 'left the game' });
-    syncChips($('w-chips'), true);
-    syncChips($('c-chips'), true);
-    renderTiles();
-    if (isLive(win)) drawTimeline();
-    if (name === current) { renderProfile(); renderModelNote(); }
-  }, 30000); // not often: the log is mostly what players do
+    const every = Math.min(60000, (watched.size ? 5000 : 30000) * 2 ** Math.min(4, failed));
+    if (Date.now() - askedAt >= every) refresh();
+  }, 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - askedAt > 5000) { refresh(); if (me?.state !== 'ok' && D) askMe(); } });
   // and the minutes pass: the live chart and the numbers that count time move on
   let minute = now();
   setInterval(() => {
-    if (document.hidden || minute === now()) return;
+    if (document.hidden || minute === now() || !D) return;
     minute = now();
     renderTiles();
+    if (D.player) renderProfile();
     if (isLive(win) && !$('w-chart').matches(':hover')) drawTimeline();
   }, 5000);
 
@@ -1783,14 +1473,11 @@
       arrive($('profile'), () => {
         rollAll($('p-page'), '.tile-value, .pcb-value');
       }, 0.3);
-      // the small cards drop in; the week fills in day by day, the table's bars grow, the password is typed
+      // the small cards drop in; the week fills in day by day, the table's bars grow
       const more = $('more');
       arrive(more, () => {
         more.classList.add('in');
         rollAll($('m-fights'), 'td.num', 40);
-        const pass = document.querySelector('.home-pass'), dots = pass.firstChild, all = dots.data;
-        dots.data = '';
-        [...all].forEach((_, i) => setTimeout(() => { dots.data = all.slice(0, i + 1); }, 700 + i * 110));
       }, 0.25);
     } else {
       $('more').classList.add('in');

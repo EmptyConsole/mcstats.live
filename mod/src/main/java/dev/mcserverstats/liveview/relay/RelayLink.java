@@ -4,6 +4,7 @@ import dev.mcserverstats.liveview.AdminCommands;
 import dev.mcserverstats.liveview.LiveviewRuntime;
 import dev.mcserverstats.liveview.LogOnce;
 import dev.mcserverstats.liveview.assets.AssetStore;
+import dev.mcserverstats.liveview.hub.Demo;
 import dev.mcserverstats.liveview.hub.Messages;
 import dev.mcserverstats.liveview.hub.Outbound;
 import dev.mcserverstats.liveview.hub.PlayerHub;
@@ -38,13 +39,18 @@ import java.util.regex.Pattern;
  * <p>From the relay, text frames whose first character says what they are:
  * <pre>
  *   o{"v":3,"who":"a@b.c","control":false}   a viewer opened the page (v is its number on this socket)
+ *                                            with "demo":{"dimension","x","y","z","radius"} it is a visitor to the
+ *                                            mcstats.live home page, held to that box (hub.Demo, 2.23.0). The same
+ *                                            number opened again is that viewer at another place. With "copy":true in
+ *                                            it, the dashboard is making its copy: terrain comes without unlit faces
  *   g3                                       viewer 3 left
  *   c{"v":3,"on":true}                       viewer 3 switched controls on or off (the dashboard checked its permission)
  *   m3 {...}                                 a message from viewer 3's page, as the page sent it
  *   a{"id":7,"name":"&lt;sha256&gt;.png"}          the dashboard wants an asset (texture atlas, models, a skin)
  *   pong
  * </pre>
- * To the relay: {@code ping}; {@code x{"v":3,"code":"bad_message"}} to drop a viewer; and binary frames:
+ * To the relay: {@code ping}; {@code x{"v":3,"code":"bad_message"}} to drop a viewer (for a demo also {@code busy},
+ * when the server is struggling); and binary frames:
  * <pre>
  *   0x01, then per viewer: u16 viewer, u32 length, and that many bytes of frames for the page, each
  *         u8 kind (0 JSON text, 1 a binary section frame), u32 length, payload
@@ -84,6 +90,11 @@ public final class RelayLink {
 	private static final long CAMERA_INTERVAL_MS = 100;
 	private static final long SEND_TIMEOUT_SECONDS = 20;
 	private static final int COMMANDS_PER_10S = 40;
+	/** What all demos together may be sent in one batch: about 2.5 MB/s, so they can't crowd the server's connection. */
+	private static final int MAX_DEMO_BATCH_BYTES = 128 * 1024;
+	/** Demos stop when ticks have taken longer than this for {@link #BUSY_MS}; a tick has 50 ms before the game slows. */
+	private static final double BUSY_MSPT = 45;
+	private static final long BUSY_MS = 30_000;
 	private static final double MAX_HORIZONTAL = 3.0e7;
 	private static final double MAX_VERTICAL = 4096;
 	private static final Pattern DIMENSION = Pattern.compile("[a-z0-9_.-]{1,64}:[a-z0-9_./-]{1,128}");
@@ -106,6 +117,8 @@ public final class RelayLink {
 	private volatile long lastHeard;
 	private volatile long lastViewerAt;
 	private volatile String lastFailure;
+	/** Sender thread: when ticks started taking too long, or 0. */
+	private long busySince;
 
 	public RelayLink(Supplier<Target> target, LiveviewRuntime runtime, PlayerHub hub, AssetStore assets) {
 		this.target = target;
@@ -175,6 +188,9 @@ public final class RelayLink {
 	/** Controls were turned off in the settings: every viewer goes back to watching only. */
 	public void lockControls() {
 		for (Viewer viewer : viewers.values()) {
+			if (viewer.demo != null) {
+				continue;
+			}
 			viewer.control = false;
 			viewer.queue.enqueue(runtime.status(false), false);
 		}
@@ -182,8 +198,18 @@ public final class RelayLink {
 
 	public List<Watcher> watchers() {
 		List<Watcher> out = new ArrayList<>();
+		int demos = 0;
+		long since = Long.MAX_VALUE;
 		for (Viewer viewer : viewers.values()) {
+			if (viewer.demo != null) {
+				demos++;
+				since = Math.min(since, viewer.since);
+				continue;
+			}
 			out.add(new Watcher(viewer.who, viewer.control, viewer.since));
+		}
+		if (demos > 0) {
+			out.add(new Watcher("mcstats.live home page (" + demos + (demos == 1 ? " visitor" : " visitors") + ")", false, since));
 		}
 		return out;
 	}
@@ -285,17 +311,44 @@ public final class RelayLink {
 			text("x{\"v\":" + id + ",\"code\":\"off\"}");
 			return;
 		}
+		Demo demo = null;
+		if (obj.get("demo") != null) {
+			demo = obj.get("demo") instanceof Json.Obj box ? demo(box) : null;
+			if (demo == null) {
+				text("x{\"v\":" + id + ",\"code\":\"bad_message\"}"); // never fall back to showing everything
+				return;
+			}
+		}
 		String who = clean(obj.string("who"));
 		// Who may watch is set on the dashboard (Admin → Roles, the Liveview tick), which checked it before sending this.
 		gone(id); // a number reused before its "gone" arrived
-		Viewer viewer = new Viewer(id, who);
-		viewer.control = Boolean.TRUE.equals(obj.bool("control")) && runtime.controlAllowed();
+		Viewer viewer = new Viewer(id, who, demo);
+		viewer.control = demo == null && Boolean.TRUE.equals(obj.bool("control")) && runtime.controlAllowed();
 		viewers.put(id, viewer);
 		lastViewerAt = System.currentTimeMillis();
 		runtime.ensureAssets();
-		hub.attach(viewer.queue);
-		viewer.queue.enqueue(runtime.status(viewer.control), false);
-		LogOnce.logger().info("Liveview: {} is watching", who);
+		hub.attach(viewer.queue, demo);
+		viewer.queue.enqueue(status(viewer), false);
+		if (demo == null) {
+			LogOnce.logger().info("Liveview: {} is watching", who);
+		} else {
+			// once a run: visitors come and go all day
+			LogOnce.info("demo", "Liveview: the mcstats.live home page is showing this server. Visitors can only look, near a few chosen places.");
+		}
+	}
+
+	private static Demo demo(Json.Obj box) {
+		String dimension = box.string("dimension");
+		Double x = box.number("x"), y = box.number("y"), z = box.number("z"), radius = box.number("radius");
+		if (dimension == null || !DIMENSION.matcher(dimension).matches() || !finite(x, MAX_HORIZONTAL) || !finite(y, MAX_VERTICAL)
+				|| !finite(z, MAX_HORIZONTAL) || !finite(radius, Demo.MAX_RADIUS) || radius <= 0) {
+			return null;
+		}
+		return new Demo(dimension, x, y, z, radius.intValue(), Boolean.TRUE.equals(box.bool("copy")));
+	}
+
+	private String status(Viewer viewer) {
+		return viewer.demo == null ? runtime.status(viewer.control) : runtime.demoStatus(viewer.queue);
 	}
 
 	private void gone(int id) {
@@ -306,13 +359,15 @@ public final class RelayLink {
 		viewer.queue.shutdown();
 		hub.detach(viewer.queue);
 		lastViewerAt = System.currentTimeMillis();
-		LogOnce.logger().info("Liveview: {} stopped watching", viewer.who);
+		if (viewer.demo == null) {
+			LogOnce.logger().info("Liveview: {} stopped watching", viewer.who);
+		}
 	}
 
 	private void control(int id, boolean on) {
 		Viewer viewer = viewers.get(id);
-		if (viewer == null) {
-			return;
+		if (viewer == null || viewer.demo != null) {
+			return; // a demo never gets controls, whoever asks
 		}
 		boolean next = on && runtime.controlAllowed();
 		if (next != viewer.control) {
@@ -355,6 +410,9 @@ public final class RelayLink {
 			return;
 		}
 		Outbound queue = viewer.queue;
+		if (viewer.demo != null && !DEMO_MAY.contains(type)) {
+			return; // a visitor can look at things and nothing else
+		}
 		switch (type) {
 			case "subscribe_inventory", "unsubscribe_inventory" -> {
 				UUID uuid;
@@ -388,6 +446,9 @@ public final class RelayLink {
 			default -> LogOnce.info("inbound-" + type, "Liveview ignored a page message of type " + type);
 		}
 	}
+
+	/** All a home page demo's page can send: where its camera is, and whose inventory or which container it looks at. */
+	private static final java.util.Set<String> DEMO_MAY = java.util.Set.of("camera", "subscribe_inventory", "unsubscribe_inventory", "open_container", "close_container");
 
 	/** The three places an item move can use: the open container, the player's inventory, their ender chest. */
 	private static boolean side(String code) {
@@ -590,8 +651,9 @@ public final class RelayLink {
 				if (now - lastStatus > STATUS_MS) {
 					lastStatus = now;
 					for (Viewer viewer : viewers.values()) {
-						viewer.queue.enqueue(runtime.status(viewer.control), true);
+						viewer.queue.enqueue(status(viewer), true);
 					}
+					stopDemosWhenBusy(now);
 				}
 				// assets, one chunk after another (finishing a file moves straight on to the next) up to the pass budget
 				int assetBytes = 0;
@@ -638,12 +700,22 @@ public final class RelayLink {
 	/** Everything waiting for the pages, up to {@link #MAX_BATCH_BYTES}; null when there is nothing. */
 	private byte[] batch() {
 		ByteArrayOutputStream out = null;
-		int budget = MAX_BATCH_BYTES;
+		int budget = MAX_BATCH_BYTES, demoBudget = MAX_DEMO_BATCH_BYTES;
+		// the server's own admins first; then the demos, a different one first each time so they share what they may have
+		List<Viewer> order = new ArrayList<>(), demos = new ArrayList<>();
 		for (Viewer viewer : viewers.values()) {
-			if (budget <= 0) {
+			(viewer.demo == null ? order : demos).add(viewer);
+		}
+		if (demos.size() > 1) {
+			java.util.Collections.rotate(demos, demoTurn++ % demos.size());
+		}
+		order.addAll(demos);
+		for (Viewer viewer : order) {
+			boolean demo = viewer.demo != null;
+			if (budget <= 0 || (demo && demoBudget <= 0)) {
 				break;
 			}
-			byte[] frames = viewer.queue.drain(budget);
+			byte[] frames = viewer.queue.drain(demo ? Math.min(budget, demoBudget) : budget);
 			if (frames == null) {
 				continue;
 			}
@@ -656,8 +728,29 @@ public final class RelayLink {
 			writeInt(out, frames.length);
 			out.writeBytes(frames);
 			budget -= frames.length;
+			if (demo) {
+				demoBudget -= frames.length;
+			}
 		}
 		return out == null ? null : out.toByteArray();
+	}
+
+	/** Demos come after the server's players: when its ticks have been slow for a while, they are sent away. */
+	private void stopDemosWhenBusy(long now) {
+		if (!runtime.hasDemos() || runtime.mspt() <= BUSY_MSPT) {
+			busySince = 0;
+			return;
+		}
+		if (busySince == 0) {
+			busySince = now;
+		} else if (now - busySince >= BUSY_MS) {
+			busySince = 0;
+			for (Viewer viewer : List.copyOf(viewers.values())) {
+				if (viewer.demo != null) {
+					fail(viewer, "busy");
+				}
+			}
+		}
 	}
 
 	private static void writeInt(ByteArrayOutputStream out, int value) {
@@ -667,6 +760,9 @@ public final class RelayLink {
 		out.write(value);
 	}
 
+	/** Sender thread: whose turn it is to be first among the demos. */
+	private int demoTurn;
+
 	private record AssetJob(int id, String name) {
 	}
 
@@ -674,6 +770,8 @@ public final class RelayLink {
 	private final class Viewer {
 		private final int id;
 		private final String who;
+		/** The box a home page visitor is held to; null for an admin on the dashboard. */
+		private final Demo demo;
 		private final long since = System.currentTimeMillis();
 		private final ViewerQueue queue = new ViewerQueue();
 		private volatile boolean control;
@@ -681,9 +779,10 @@ public final class RelayLink {
 		private String cameraDimension;
 		private final ArrayDeque<Long> commandTimes = new ArrayDeque<>();
 
-		private Viewer(int id, String who) {
+		private Viewer(int id, String who, Demo demo) {
 			this.id = id;
 			this.who = who;
+			this.demo = demo;
 		}
 
 		private synchronized boolean mayRunCommand() {

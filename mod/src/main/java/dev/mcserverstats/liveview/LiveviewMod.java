@@ -17,6 +17,7 @@ import dev.mcserverstats.liveview.mc.ServerChecks;
 import dev.mcserverstats.liveview.mc.TerrainSampler;
 import dev.mcserverstats.liveview.snapshot.ActionEvent;
 import dev.mcserverstats.liveview.snapshot.BlockTouch;
+import dev.mcserverstats.liveview.snapshot.CameraPoint;
 import dev.mcserverstats.liveview.snapshot.InventorySample;
 import dev.mcserverstats.liveview.snapshot.SectionId;
 import java.util.List;
@@ -135,6 +136,7 @@ public final class LiveviewMod {
 		try {
 			actions.reset();
 			TerrainSampler.clearCaches();
+			CameraChunks.clearCaches();
 		} catch (Throwable thrown) {
 			LogOnce.warn("stop-caches", "Liveview failed to clear its per-world caches", thrown);
 		}
@@ -187,7 +189,7 @@ public final class LiveviewMod {
 			}
 			if (tick % 2 == 0) {
 				try {
-					PlayerSampler.sample(server).ifPresent(runtime::onSamples);
+					PlayerSampler.sample(server, runtime.hasDemos()).ifPresent(runtime::onSamples);
 				} catch (Throwable thrown) {
 					LogOnce.warn("player-tick", "Liveview failed a player sample", thrown);
 				}
@@ -211,7 +213,12 @@ public final class LiveviewMod {
 			}
 			if (tick % 10 == 3) {
 				try {
-					CameraChunks.refresh(server, runtime.cameraInterest(), runtime.cameraChunkRadius());
+					List<CameraPoint> cameras = runtime.cameraInterest();
+					CameraChunks.refresh(server, cameras.stream().filter(c -> !c.demo()).toList(), runtime.cameraChunkRadius());
+					List<CameraPoint> demos = cameras.stream().filter(CameraPoint::demo).toList();
+					if (!demos.isEmpty()) {
+						CameraChunks.refreshDemos(server, demos, runtime.cameraChunkRadius()).forEach(runtime::demoChunksPending);
+					}
 				} catch (Throwable thrown) {
 					LogOnce.warn("camera-chunk-tick", "Liveview failed to load chunks around a camera", thrown);
 				}

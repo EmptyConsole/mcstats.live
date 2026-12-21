@@ -33,6 +33,7 @@ import { EXTENSIONS, extensionList, extensionOptions, cleanOption } from '../pag
 import { handleServerAdmin } from '../admin/serveradmin.js';
 import { handleSeasons } from '../admin/seasonadmin.js';
 import { modOnline } from '../stats/online.js';
+import { homeNow, homeRest } from '../stats/homesummary.js';
 import { cleanCommandsOff } from '../mod/commands.js';
 import { TEAM_SOURCES, TEAM_USES, TEAM_WORDS } from '../stats/teamsync.js';
 import { cleanBackend, handleNetwork, linkName, shownBackends } from '../stats/backends.js';
@@ -684,6 +685,15 @@ export class Tenant extends DurableObject {
     const hiddenOn = names.filter((n) => hidden.has(n.toLowerCase())).length;
     const online = recent.up ? Math.max(players.length, recent.online - hiddenOn) : 0;
     return { status: recent.up ? 'up' : 'down', online, players: recent.up ? players : [], max: recent.max ?? null };
+  }
+
+  // For the site's home page, when this is the server it shows (src/site/home.js): what anyone sees here, in little. Null
+  // unless the server is public, whoever's asking.
+  async homeNow() {
+    return this.settings.PUBLIC === '1' ? homeNow(this.serverEnv({ WHO: { email: null, account: null } })) : null;
+  }
+  async homeRest(player) {
+    return this.settings.PUBLIC === '1' ? homeRest(this.serverEnv({ WHO: { email: null, account: null } }), player) : null;
   }
 
   // For the site analytics (src/site/census.js): what this server amounts to, in counts. Its members' emails go out

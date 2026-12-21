@@ -16,6 +16,11 @@
 //              control key or an operator), and is off every time the page opens until it's switched
 //              on with the button at the top.
 // Watching never changes the world.
+//
+// The landing page's Liveview (public/js/home/homelivedemo.js) is this file too: it draws a small part of the markup, puts its
+// own hooks on window.MCS_LIVE_DEMO before loading this, and uses `parts` (at the end) to feed it the real server or a
+// copy of it. There's no gate, console, controls or coordinates there, and Locations instead of Players. The server
+// decides what a visitor is sent; nothing here is what keeps the rest from them.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 import { glintPattern } from '/js/shared/mcicons.js';
 
@@ -26,7 +31,15 @@ const slots = new Map();
 const actions = [];
 const seenActions = new Set();
 const root = document.getElementById('view-live');
-const $ = (id) => document.getElementById('lv-' + id);
+const DEMO = window.MCS_LIVE_DEMO ?? null; // the landing page's hooks, or null on a dashboard
+// The landing page leaves out much of the markup below: whatever isn't there is a loose element nobody sees.
+const loose = new Map();
+const $ = (id) => {
+  const el = document.getElementById('lv-' + id);
+  if (el || !DEMO) return el;
+  if (!loose.has(id)) loose.set(id, document.createElement('div'));
+  return loose.get(id);
+};
 const app = $('app');
 
 // ---------- networks: which server's world (src/stats/backends.js) ----------
@@ -41,7 +54,7 @@ const lvBackend = (() => {
   try { v = localStorage.getItem(NET_KEY) ?? localStorage.getItem('mcs-backend:' + (window.MCS?.slug || '')); } catch { /* the first, then */ }
   return NET.some((b) => b.id === v) ? v : NET[0].id;
 })();
-const lvUrl = (u) => (lvBackend == null || typeof u !== 'string' || !u.startsWith('/api/liveview') ? u : u + (u.includes('?') ? '&' : '?') + 'backend=' + encodeURIComponent(lvBackend));
+const lvUrl = (u) => (DEMO ? DEMO.url(u) : lvBackend == null || typeof u !== 'string' || !u.startsWith('/api/liveview') ? u : u + (u.includes('?') ? '&' : '?') + 'backend=' + encodeURIComponent(lvBackend));
 const fetch = (u, o) => window.fetch(lvUrl(u), o);
 // Images (skins, capes, the files the atlas names) don't go through fetch, so tenant.js can't send them to this
 // server's /<server>/api/...: they're given its address here, or they'd be asked of the site's root and not found.
@@ -378,15 +391,27 @@ async function handleFrame(buffer, inflated) {
   const count = data.getUint32(0);
   const key = sectionKey(cx, sy, cz);
   dropSection(key);
+  DEMO?.onSection(key);
   // Flag 2: each vertex also carries sky and block light (10 floats); older frames are 8 floats and fully lit.
   const stride = (flags & 2) ? 10 : 8;
-  const emitAt = 4 + count * stride * 4;
+  // Flag 16: rounded, and a byte of every vertex at a time, 15 a vertex (FrameCodec.compact). What a landing page demo gets.
+  const packed = (flags & 16) !== 0;
+  const emitAt = 4 + count * (packed ? 15 : stride * 4);
   readEmitters(key, cx, sy, cz, data, emitAt);
   readSpecials(key, cx, sy, cz, data, emitAt + 4 + (data.byteLength >= emitAt + 4 ? data.getUint32(emitAt) * 4 : 0));
   if (count === 0) { sections.set(key, { meshes: [], vertices: 0 }); return; }
   // Flag 4: vertex floats are little-endian and can be viewed in place (raw starts at offset 0, so +4 is aligned).
   let f;
-  if ((flags & 4) && (raw.byteOffset + 4) % 4 === 0) {
+  if (packed) {
+    f = new Float32Array(count * 10);
+    const b = raw.subarray(4, 4 + count * 15);
+    for (let i = 0, o = 0; i < count; i++, o += 10) {
+      for (let k = 0; k < 3; k++) f[o + k] = ((b[count * k * 2 + i] << 8) | b[count * (k * 2 + 1) + i]) / 2048 - 8;
+      for (let k = 3; k < 5; k++) f[o + k] = ((b[count * k * 2 + i] << 8) | b[count * (k * 2 + 1) + i]) / 32768;
+      for (let k = 5; k < 8; k++) f[o + k] = b[count * (k + 5) + i] / 255;
+      f[o + 8] = b[count * 13 + i] / 16; f[o + 9] = b[count * 14 + i] / 16;
+    }
+  } else if ((flags & 4) && (raw.byteOffset + 4) % 4 === 0) {
     f = new Float32Array(raw.buffer, raw.byteOffset + 4, count * stride);
   } else {
     f = new Float32Array(count * stride);
@@ -2013,6 +2038,9 @@ function chestScreen(titleSegs, rows, slotList, base = 0) {
 // HopperMenu, and the ender chest's ChestMenu): main rows at invY, the hotbar 58 below. Slots move items (see slotDown).
 function containerScreen(view) {
   const title = Array.isArray(view.title) && view.title.length ? view.title : plain(prettyId(view.block));
+  // A chest the game fills when it's first opened: looking here never makes it decide, so there's nothing to show yet.
+  if (view.unopened) return Object.assign(document.createElement('div'), { className: 'empty', textContent: 'Not opened yet. The game decides what’s inside when a player first opens it.' });
+  if (DEMO) return chestScreen(title, Math.max(1, Math.min(6, view.rows || Math.ceil((view.slots || []).length / 9) || 3)), view.slots || []);
   let el, invY;
   if (view.kind === 'shulker') {
     el = screenBase('shulker_box', 176, [[0, 166]]);
@@ -2406,6 +2434,7 @@ function screenBar() {
   mode.className = 'screen-mode' + (controlsOn ? ' on' : '');
   mode.textContent = controlsOn ? 'Editing: moves happen in game' : 'Looking only';
   bar.append(mode);
+  if (DEMO) { demoScreenBar(bar); return bar; }
   if (!controlsOn) {
     const on = document.createElement('button');
     on.type = 'button'; on.className = 'btn'; on.textContent = 'Turn on controls';
@@ -2445,6 +2474,21 @@ function screenBar() {
   });
   bar.append(keysBtn);
   return bar;
+}
+
+// The landing page's: whose it is, their other screen, and following them, which starts from here.
+function demoScreenBar(bar) {
+  if (screen.kind === 'container') return;
+  const { uuid, kind } = screen;
+  const p = players.get(uuid);
+  const button = (text, fn, cls = '') => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn' + cls, textContent: text });
+    b.addEventListener('click', fn);
+    bar.append(b);
+  };
+  bar.append(Object.assign(document.createElement('span'), { className: 'screen-who', textContent: (p ? p.name || 'Player' : 'Player') + (kind === 'ender' ? '’s ender chest' : '’s inventory') }));
+  button(kind === 'ender' ? 'Inventory' : 'Ender chest', () => openInventory(uuid, kind !== 'ender'));
+  button('Follow', () => { closeScreen(); startFollow(uuid); canvas.focus({ preventScroll: true }); }, ' btn-primary');
 }
 
 // The paper-doll player in the inventory screen, drawn with the same model as the world view.
@@ -3377,7 +3421,7 @@ function updateSky(dt) {
     if (sky.clouds.visible) {
       const range = Math.max(160, (view.cameraChunkRadius || 8) * 16 * 1.5);
       const u = sky.clouds.material.uniforms;
-      sky.clouds.position.set(eye.x, 192.33, eye.z);
+      sky.clouds.position.set(eye.x, DEMO ? DEMO.cloudsAt() : 192.33, eye.z);
       sky.clouds.scale.set(range * 2, 1, range * 2);
       u.range.value = range;
       u.eye.value.copy(eye);
@@ -3688,7 +3732,7 @@ canvas.addEventListener('click', (event) => {
     openInventory(hit);
     return;
   }
-  canvas.requestPointerLock();
+  canvas.requestPointerLock?.();
 });
 document.addEventListener('pointerlockchange', () => {
   stage.classList.toggle('flying', document.pointerLockElement === canvas);
@@ -3767,6 +3811,7 @@ function move(dt) {
   if (velocity.lengthSq() < 1e-6) velocity.set(0, 0, 0);
   camera.position.addScaledVector(velocity, dt);
   camera.position.y = Math.max(-2100, Math.min(2100, camera.position.y));
+  DEMO?.keepInside(camera.position, velocity);
   camera.rotation.set(pitch, yaw, 0);
   movedTo.copy(camera.position);
 }
@@ -3798,6 +3843,7 @@ function frame(now) {
   move(dt);
   sendCamera(false);
   syncActors(dt);
+  DEMO?.onFrame(dt);
   updateSky(dt);
   updateChests(dt);
   updateParticles(dt);
@@ -3806,8 +3852,8 @@ function frame(now) {
   if (now - hudAt > 250) {
     hudAt = now;
     const p = camera.position;
-    hudPos.textContent = p.x.toFixed(1) + '  ' + p.y.toFixed(1) + '  ' + p.z.toFixed(1);
-    hudMore.textContent = dimName(cameraDim) + (now - speedShownAt < 2000 ? ', flying at ' + settings.speed + ' blocks a second' : '');
+    hudPos.textContent = DEMO ? DEMO.placeName() : p.x.toFixed(1) + '  ' + p.y.toFixed(1) + '  ' + p.z.toFixed(1);
+    hudMore.textContent = (DEMO ? 'Overworld' : dimName(cameraDim)) + (now - speedShownAt < 2000 ? ', flying at ' + settings.speed + ' blocks a second' : '');
   }
   if (active) frameRequest = requestAnimationFrame(frame);
   else frameRequest = 0;
@@ -3958,7 +4004,7 @@ async function fetchAccess() {
 
 // Finds out what's allowed, then shows the gate or the view. Safe to call again at any time.
 async function openView() {
-  if (!active || opening) return;
+  if (DEMO || !active || opening) return;
   opening = true;
   clearTimeout(retryTimer);
   try {
@@ -4061,6 +4107,7 @@ function readBatch(buffer) {
     at += 5;
     if (at + length > buffer.byteLength) break;
     if (kind === 1) {
+      if (DEMO && !DEMO.takesTerrain()) { at += length; continue; }
       const frame = buffer.slice(at, at + length);
       const inflated = startInflate(frame);
       inflated.catch(() => {});
@@ -4121,11 +4168,13 @@ function connect() {
 function onServerMessage(msg) {
   if (msg.type === 'hello' && msg.view) {
     view = msg.view;
+    DEMO?.onHello(msg);
     itemMoves = Number(msg.itemMoves) || 1;
     applySky();
   } else if (msg.type === 'status') {
     lastStatus = msg;
     syncSkyClock(msg);
+    DEMO?.onStatus(msg);
     if (controlsOn && msg.control !== true) {
       // not switched off here: a new control key was made in game, or controls were turned off in the mod's settings
       controlsWanted = false;
@@ -4165,7 +4214,7 @@ function onServerMessage(msg) {
   } else if (msg.type === 'player_deltas' && Array.isArray(msg.players)) {
     for (const delta of msg.players) merge(delta);
   } else if (msg.type === 'player_remove' && Array.isArray(msg.uuids)) {
-    for (const uuid of msg.uuids) players.delete(uuid);
+    for (const uuid of msg.uuids) { DEMO?.onGone(players.get(uuid), following === uuid); players.delete(uuid); }
   } else if (msg.type === 'inventory' && typeof msg.uuid === 'string') {
     if (msg.uuid !== inventoryUuid) return;
     slots.clear();
@@ -4241,7 +4290,7 @@ function applySlots(rows) {
 const liveHash = (path) => '#/live' + (path ? '/' + path : '');
 function route() {
   const parts = location.hash.replace(/^#\/live\/?/, '').split('/');
-  let name = parts[0] || 'map';
+  let name = DEMO ? 'map' : parts[0] || 'map';
   if (name === 'player' && parts[1]) {
     subscribe(parts[1]);
   } else if (!['map', 'players', 'log', 'console'].includes(name)) {
@@ -4281,13 +4330,13 @@ function schedulePaint() {
   requestAnimationFrame(() => { paintQueued = false; paintAll(); });
 }
 function paintAll() {
-  paintStats();
+  if (DEMO) DEMO.paint(); else paintStats();
   paintSide(false);
   if (screen && (screen.kind !== 'container' || (screen.player && screen.view))) {
     const sig = (atlas.ready ? atlas.url : '') + files.ready + inventoryUnavailable + controlsOn + [...slots.values()].map((x) => x.slot + x.item + x.count + JSON.stringify(x.tooltip || '') + (x.foil ? 'f' : '')).join('|') + (players.get(screen.uuid || screen.player) || {}).selectedSlot;
     if (sig !== screen.sig) { screen.sig = sig; paintScreen(); }
   }
-  if (currentView === 'map') { paintPlayerTable($('map-players'), true); paintFeedMini(); }
+  if (currentView === 'map' && !DEMO) { paintPlayerTable($('map-players'), true); paintFeedMini(); }
   if (currentView === 'players') paintPlayerTable($('players-table'), false);
   if (currentView === 'player') paintPlayer();
   if (currentView === 'log') paintLog();
@@ -4992,6 +5041,7 @@ new ResizeObserver(() => {
   chatResizeTimer = setTimeout(() => { if (chatEntries.length && chatWidth() !== chatDrawnWidth) redrawChat(); }, 150);
 }).observe(stage);
 function openChat(prefix = '') {
+  if (DEMO && !DEMO.mayTalk()) return;
   if (document.pointerLockElement === canvas) document.exitPointerLock();
   chatOpen = true;
   chatLines.classList.add('open');
@@ -5020,6 +5070,7 @@ chatForm.addEventListener('submit', async (event) => {
   closeChat();
   if (!text) return;
   chatHistory.push(text);
+  if (DEMO) { const wrong = await DEMO.say(text); if (wrong) pushChat(plain(wrong, 0xFF5555)); return; }
   if (text.startsWith('/')) await spectatorCommand(text.slice(1).trim());
   else await sendChat(text);
 });
@@ -5233,6 +5284,7 @@ let sideSig = '';
 // which changes the player or the world, is only there while controls are on.
 function paintSide(force) {
   if (side.hidden) return;
+  if (DEMO) { DEMO.paintPlaces($('side-list'), force); return; }
   const rows = sortedPlayers();
   const sig = faceVersion + (controlsOn ? 'c' : 'w') + rows.map((p) => [p.uuid, p.name, p.dimension, p.gameMode, Math.round(p.health || 0), Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)].join(',')).join('|');
   if (!force && sig === sideSig) return;
@@ -5343,7 +5395,7 @@ function nearestPlayer(x, y, z) {
 function openContainerAt(x, y, z) {
   if (!socket || socket.readyState !== WebSocket.OPEN) return;
   // The inventory underneath: the player you follow, else the nearest one in this dimension.
-  const player = following && players.get(following) ? following : nearestPlayer(x, y, z);
+  const player = DEMO ? null : following && players.get(following) ? following : nearestPlayer(x, y, z);
   showScreen({ kind: 'container', at: [x, y, z], player });
   if (player) subscribe(player);
   socket.send(JSON.stringify({ type: 'open_container', dimension: cameraDim, x, y, z }));
@@ -5354,7 +5406,7 @@ function paintScreen() {
   let el = null;
   if (screen.kind === 'inventory' || screen.kind === 'ender') {
     const p = players.get(screen.uuid);
-    if (inventoryUnavailable || !p) el = Object.assign(document.createElement('div'), { className: 'empty', textContent: 'This inventory is hidden: the player left the server.' });
+    if (inventoryUnavailable || !p) el = Object.assign(document.createElement('div'), { className: 'empty', textContent: DEMO ? 'This player isn’t in this location any more.' : 'This inventory is hidden: the player left the server.' });
     else if (screen.kind === 'ender') el = enderScreen();
     else {
       el = inventoryScreen(p, slots, (index, x, y, opts) => editSlot('p', index, x, y, opts));
@@ -5379,7 +5431,7 @@ function paintScreen() {
       close.className = 'btn btn-quiet'; close.textContent = 'Close'; close.removeAttribute('aria-label');
       screen.bar.append(close);
       screen.keys = null;
-      if (screenKeysOpen) {
+      if (screenKeysOpen && !DEMO) { // (they're all for moving items)
         screen.keys = document.createElement('div');
         screen.keys.className = 'screen-keys';
         screen.keys.append(keysList(SCREEN_KEYS));
@@ -5465,14 +5517,14 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && following) { stopFollow(); return; }
   if ((event.key === 'v' || event.key === 'V') && following) { event.preventDefault(); cycleFollow(); return; }
   if (event.key === 't' || event.key === 'T' || event.key === 'Enter') { event.preventDefault(); openChat(''); }
-  else if (event.key === '/') { event.preventDefault(); openChat('/'); }
+  else if (event.key === '/' && !DEMO) { event.preventDefault(); openChat('/'); }
   else if (event.key === 'm' || event.key === 'M') { event.preventDefault(); toggleSide(); }
   else if (event.key === 'f' || event.key === 'F') { event.preventDefault(); toggleFullscreen(); }
   else if (event.key === 'e' || event.key === 'E') {
     event.preventDefault();
     const c = camera.position;
     const uuid = following && players.get(following) ? following : nearestPlayer(c.x, c.y, c.z);
-    if (uuid) openInventory(uuid); else toast('Nobody is in this dimension to open an inventory for.', true);
+    if (uuid) openInventory(uuid); else toast(DEMO ? 'Nobody is in this location to open an inventory for.' : 'Nobody is in this dimension to open an inventory for.', true);
   }
 }, true);
 // Keys while a screen is open go to it and nowhere else (no flying, no chat), as in the game.
@@ -5631,6 +5683,7 @@ export function hide() {
 }
 
 document.addEventListener('visibilitychange', () => {
+  if (DEMO) return; // it has its own (homelivedemo.js)
   clearTimeout(hiddenTimer);
   if (document.hidden) {
     hiddenTimer = setTimeout(() => { if (document.hidden) { disconnect(); setStatus('Paused', ''); } }, HIDDEN_MS);
@@ -5641,3 +5694,36 @@ document.addEventListener('visibilitychange', () => {
 
 // How many chat messages and deaths arrived while the log wasn't being looked at, for the tab's badge.
 export const unseenCount = () => unseen;
+
+// What the landing page's Liveview (public/js/home/homelivedemo.js) works this with.
+export const parts = DEMO && {
+  THREE, scene, camera, canvas, players, sections, queueSection, dropSection, clearSections, loadAtlas, readBatch, pushChat, plain, toast, redrawChat,
+  closeScreen, toggleSide, toggleKeys, stopFollow, applySky, sendCamera,
+  // the socket to send looks to, or null while there's nobody to send them to
+  use(ws) {
+    socket = ws;
+    lastCameraSent = { t: 0, x: NaN, y: NaN, z: NaN, dim: '' };
+    if (!ws) failPending();
+  },
+  // nothing of the real server's is left: players, mobs, what was open, its time and weather
+  alone() {
+    cameraPlaced = true; // by the landing page, never by who's online
+    stopFollow();
+    if (screen) closeScreen();
+    players.clear(); entities.clear(); slots.clear();
+    inventoryUuid = null;
+    lastStatus = null;
+    Object.assign(weather, { rainTarget: 0, thunderTarget: 0 });
+    skyClock.last = -1;
+    skyClock.time = DEMO.TIME; skyClock.at = performance.now(); skyClock.rate = 0;
+    applyLighting();
+  },
+  look(y, p) { yaw = y; pitch = p; velocity.set(0, 0, 0); },
+  draw(on) {
+    active = on;
+    if (on) { app.hidden = false; route(); resize(); startFrames(); }
+    else if (document.pointerLockElement === canvas) document.exitPointerLock();
+  },
+  entityCount: () => entities.size,
+  following: () => following,
+};

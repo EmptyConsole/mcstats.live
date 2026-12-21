@@ -24,10 +24,19 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-21 · mod 2.21.0, 2.22.0
+## 2026-12-21 · mod 2.21.0, 2.22.0, 2.23.0
 
 ### Website
 
+- **The home page shows a real server**, PLEX SMP, instead of a made-up one: who's online, the players chart, a player's
+  page, the chat log, busiest times, the week's top fights and the death log. Anyone can read the chat; PLEX SMP's own players can
+  talk in it once they're signed in with their Minecraft account linked.
+- **The home page's Liveview is PLEX SMP's own world** (needs mod 2.23.0, on that server): eight visitors at a time watch it
+  live, and the rest see a copy and move up as places open. Pick from eight locations and look around up to 1,000 blocks from each.
+  Visitors can only look: commands, controls, teleporting to players and coordinates are left out. Until the server
+  runs that version, the made-up world stays there.
+- **Liveview**: a loot chest nobody has opened says "Not opened yet", and looking no longer makes the game pick its loot (needs
+  mod 2.23.0).
 - **Liveview** no longer asks for a key (needs mod 2.22.0): everyone with the Liveview tick on **Admin → Roles** can watch,
   and everyone with Liveview controls can use the controls. Owners and admins have both unless they're unticked, so check
   who has Liveview controls: it runs commands as the server console. Taking a tick away ends an open view, or its
@@ -45,6 +54,11 @@ Nothing yet.
   so on. **Admin → Teams → Call them** picks teams or groups whatever they come from.
 - The chat log's online list keeps showing who was on last when nothing new has come in for a while, saying "No live
   data since …" instead of a bare "No recent data", as the Activity page does. The Online now tile says the same.
+
+### Mod 2.23.0
+
+Looking into a loot chest from Liveview no longer makes the game pick what's in it, as if a player had opened it. Adds a public demo mode, used only for Plex SMP on the mcstats.live home page.
+[Details](mod/CHANGELOG.md#2230-2026-12-21)
 
 ### Mod 2.22.0
 

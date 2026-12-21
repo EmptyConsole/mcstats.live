@@ -2,7 +2,7 @@
 
 **A free stats page for your Minecraft server.** It shows you who played and for how long, with a chat log, combat page for every death and kill. Also tracks advancements and has every player's gear in 3D! There's also a discord bot which can show the stats on discord. Plus Liveview: for admins, hop into spectator mode from your browser!
 
-**[Try it at mcstats.live](https://mcstats.live/?utm_source=github-readme)**: the home page shows a full example server.
+**[Try it at mcstats.live](https://mcstats.live/?utm_source=github-readme)**: the home page shows a real server's stats, live.
 
 Your server gets its own page at `mcstats.live/<your-server>`. Players open it in a browser and don't install
 anything. You add one mod or plugin to the server, and it works on **Fabric, Paper and Forge, for every Minecraft

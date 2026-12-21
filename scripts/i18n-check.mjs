@@ -64,9 +64,9 @@ for (const file of fs.readdirSync('public/i18n').filter((f) => f.endsWith('.js')
 }
 
 // The landing page (/): the words in public/index.html (all but what's marked data-l10n-skip: the Liveview example,
-// names, addresses) and L() and Ln() in public/js/home/home.js. Each language has them in its landing page dictionary
+// names, addresses) and L() and Ln() in public/js/home/home.js and what it loads for the Liveview. Each language has them in its landing page dictionary
 // (public/i18n/home/<code>.js) or, for the words it shares with the dashboard, in the dashboard's.
-const homeJs = fs.readFileSync('public/js/home/home.js', 'utf8');
+const homeJs = ['home', 'homedemo', 'homelivedemo'].map((f) => fs.readFileSync(`public/js/home/${f}.js`, 'utf8')).join('\n'); // (the notes and boxes around the Liveview, not the view itself)
 const homeKeys = new Map();
 for (const m of homeJs.matchAll(/\bL\('((?:[^'\\]|\\.)*)'/g)) homeKeys.set(unq(m[1]), null);
 for (const m of homeJs.matchAll(/\bLn\([^,]+,\s*'((?:[^'\\]|\\.)*)',\s*'((?:[^'\\]|\\.)*)'/g)) homeKeys.set(unq(m[2]), [unq(m[1]), unq(m[2])]);

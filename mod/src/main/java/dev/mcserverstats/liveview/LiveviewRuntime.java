@@ -155,6 +155,9 @@ public final class LiveviewRuntime implements KeyController {
 		keyId(out, store, KeyStore.Level.CONTROL);
 		// 2.22.0: the dashboard's own permissions decide who may watch and use controls; keys and the list aren't checked
 		out.append(",\"roles\":true");
+		// 2.23.0: the home page of mcstats.live can show this server without giving anything away (hub.Demo). Said so
+		// that the dashboard never asks an older mod, which would send a demo everything an admin gets.
+		out.append(",\"demo\":true");
 		// the server's list from before that, which a dashboard that doesn't know "roles" still goes by
 		out.append(",\"access\":{");
 		if (store != null) {
@@ -190,6 +193,36 @@ public final class LiveviewRuntime implements KeyController {
 				nanos < 0 ? Double.NaN : nanos / 1_000_000.0,
 				sky,
 				spawn);
+	}
+
+	/** The status a home page demo gets (Messages.demoStatus). */
+	public String demoStatus(dev.mcserverstats.liveview.hub.Outbound viewer) {
+		PlayerHub current = hub;
+		long nanos = tickNanos;
+		return Messages.demoStatus(
+				current == null ? 0 : current.demoCount(),
+				current != null && current.atlasReady(),
+				nanos < 0 ? Double.NaN : nanos / 1_000_000.0,
+				sky,
+				current == null ? 0 : current.demoPending(viewer));
+	}
+
+	/** The average tick in ms, or -1 when it isn't known. */
+	public double mspt() {
+		long nanos = tickNanos;
+		return nanos < 0 ? -1 : nanos / 1_000_000.0;
+	}
+
+	public boolean hasDemos() {
+		PlayerHub current = hub;
+		return current != null && current.demoCount() > 0;
+	}
+
+	public void demoChunksPending(long viewerId, int chunks) {
+		PlayerHub current = hub;
+		if (current != null) {
+			current.demoChunksPending(viewerId, chunks);
+		}
 	}
 
 	/** Server thread: the world spawn as JSON (see ServerChecks.spawn), told to viewers with the status. */

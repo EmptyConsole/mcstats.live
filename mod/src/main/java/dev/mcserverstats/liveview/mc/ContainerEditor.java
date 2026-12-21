@@ -78,6 +78,9 @@ public final class ContainerEditor {
 				if (chest == null) {
 					return fail("There is no container there any more.");
 				}
+				if (ContainerSampler.unopened(level, pos)) {
+					return fail("Nobody has opened that yet, so what's in it isn't decided. Someone has to open it in the game first.");
+				}
 				shulker = level.getBlockEntity(pos) instanceof ShulkerBoxBlockEntity;
 			}
 			ServerPlayer player = null;

@@ -13,7 +13,9 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 
 // under this server's address: images don't go through public/js/dashboard/tenant.js's fetch
-const TEX = (path) => `${window.MCS?.base ?? ''}/api/mc/textures/${path}.png`;
+// The server whose textures these are: the one whose page this is, or the one the home page shows (src/site/home.js).
+const BASE = () => window.MCS?.base ?? window.MCS_HOME?.base ?? '';
+const TEX = (path) => `${BASE()}/api/mc/textures/${path}.png`;
 const BASE_YAW = 0.42; // turned a little to show the weapon side
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -62,10 +64,10 @@ async function loadSkin(name, uuid, preset, own) {
     img = await loadImage(TEX(preset.path));
     model = preset.slim ? 'slim' : 'classic';
   } else if (own?.hash && /^[0-9a-f]{16,80}$/.test(own.hash)
-    && (img = await loadImage(`${window.MCS?.base ?? ''}/api/skull/${own.hash}`))) {
+    && (img = await loadImage(`${BASE()}/api/skull/${own.hash}`))) {
     model = own.slim ? 'slim' : 'classic';
   } else try {
-    const res = await fetch(`/api/skin/${encodeURIComponent(name)}${uuid ? `?uuid=${uuid}` : ''}`);
+    const res = await fetch(`${BASE()}/api/skin/${encodeURIComponent(name)}${uuid ? `?uuid=${uuid}` : ''}`);
     if (res.ok) {
       model = res.headers.get('X-Skin-Model') || 'unknown';
       const url = URL.createObjectURL(await res.blob());
@@ -195,7 +197,7 @@ async function trimLayer(layer, trim) {
 
 // A picture the server's resource pack names: the game's own ("mc:item/stick") or one of the pack's files.
 const REF_RE = /^(mc:[a-z0-9_/]{1,96}|[0-9a-f]{40})$/;
-const REF = (ref) => (ref.startsWith('mc:') ? TEX(ref.slice(3)) : `${window.MCS?.base ?? ''}/api/pack/${ref}`);
+const REF = (ref) => (ref.startsWith('mc:') ? TEX(ref.slice(3)) : `${BASE()}/api/pack/${ref}`);
 const refImage = (ref) => (REF_RE.test(ref || '') ? loadImage(REF(ref)) : Promise.resolve(null));
 
 // A picture multiplied by a color, as the game dyes leather (and any dyeable layer of a custom set).
@@ -426,7 +428,7 @@ function headMatrix(d, size) {
 const models = new Map();
 const loadModel = (ref) => {
   if (!/^[0-9a-f]{40}$/.test(ref || '')) return Promise.resolve(null);
-  if (!models.has(ref)) models.set(ref, fetch(`/api/pack/${ref}`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  if (!models.has(ref)) models.set(ref, fetch(`${BASE()}/api/pack/${ref}`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
   return models.get(ref);
 };
 const FACE_CORNERS = { // top-left, top-right, bottom-right, bottom-left, as seen from outside
@@ -820,7 +822,7 @@ export async function buildModel(spec, keep, cancelled = () => spec.signal?.abor
   const blockItem = async (item) => {
     const id = ID_RE.test(item?.model || '') ? item.model : item?.id;
     if (!ID_RE.test(id || '')) return null;
-    const def = await fetch(`/api/mc/item/${id}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const def = await fetch(`${BASE()}/api/mc/item/${id}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const part = def?.parts?.find((p) => p.elements);
     if (!part) return null;
     const ref = (t) => (part.textures?.[String(t).replace(/^#/, '')] ? `mc:${part.textures[String(t).replace(/^#/, '')]}` : null);
@@ -911,10 +913,10 @@ export async function buildModel(spec, keep, cancelled = () => spec.signal?.abor
       zombie_head: ['entity/zombie/zombie', 64, 64], creeper_head: ['entity/creeper/creeper', 64, 32],
     };
     let skullImg = null, skullH = 64;
-    if (hat.skull && /^[0-9a-f]{16,80}$/.test(hat.skull)) skullImg = await loadImage(`${window.MCS?.base ?? ''}/api/skull/${hat.skull}`);
+    if (hat.skull && /^[0-9a-f]{16,80}$/.test(hat.skull)) skullImg = await loadImage(`${BASE()}/api/skull/${hat.skull}`);
     // a head that only names its player: the game looks the name up, and so does this
     else if (hat.id === 'player_head' && /^[A-Za-z0-9_]{1,16}$/.test(hat.skullName || '')) {
-      skullImg = await loadImage(`${window.MCS?.base ?? ''}/api/skin/${hat.skullName}`) ?? await loadImage(TEX('entity/player/wide/steve'));
+      skullImg = await loadImage(`${BASE()}/api/skin/${hat.skullName}`) ?? await loadImage(TEX('entity/player/wide/steve'));
     } else if (hat.id === 'player_head' && !hat.look) skullImg = await loadImage(TEX('entity/player/wide/steve'));
     else if (SKULLS[hat.id]) { skullImg = await loadImage(TEX(SKULLS[hat.id][0])); skullH = SKULLS[hat.id][2]; }
     // a skin (not a mob's texture) as the game prepares it: an old one's solid hat layer left out

@@ -1,0 +1,530 @@
+// The landing page's Liveview of the real server (HOME_SERVER, src/site/home.js): eight visitors at a time watch it live, the
+// rest see a copy of its world until one of them leaves (src/live/demoseats.js). homedemo.js loads this when there's
+// something to show.
+//
+// The world is drawn by the dashboard's own Liveview (public/js/dashboard/liveview.js), given a smaller page to draw in (page()
+// below) and the hooks at the bottom of it (window.MCS_LIVE_DEMO). Here is what's particular to the landing page:
+//   Locations     the few places there are to look at, with a barrier `radius` blocks out from each
+//   the line      one WebSocket (/api/site/demo/ws) that says whether this page is live or on the copy, and takes a place
+//                 when it's offered one; it's let go when nobody's looking
+//   the copy      tiles of terrain (/api/site/demo/copy/…), kept until the real server's has come in their place
+//   around it     what a demo leaves out, the four boxes (live only), who's on and what just happened
+// Everything is measured from the location itself. Where that is in the server's world is never sent here.
+const VIEW_CHUNKS = 8; // how far the copy is shown, the same as the real one, so that changing over is hardly seen
+const TILE = 4; // columns along a tile's side (src/live/democopy.js)
+const TILES_AT_ONCE = 4;
+const AWAY_MS = 30_000; // not looking for this long lets the place go
+const ACTIVE_MS = 25_000; // how often at most to say someone's here
+const WAIT_LIVE_MS = 1_500; // the real server's world gets this long to begin before the copy fills in
+const ROWS = 4; // players listed under the view, and the height of both lists
+
+const icon = (d) => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">${d}</svg>`;
+const CLOSE = '<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+
+// The page liveview.js draws in: the World part of a server's own (public/stats.html, #view-live), without what a demo hasn't got.
+const page = (words) => `
+<div class="ld-notes" id="ld-notes"></div>
+<div id="view-live"><div id="lv-app">
+  <section class="card lv-world">
+    <div class="card-head">
+      <div class="card-title"><h2>World</h2><span class="card-sub" id="lv-terrain">Waiting for the game’s textures</span><span class="data-note" id="lv-throttle" hidden>Mob updates slowed down</span></div>
+      <div class="range-ctl">
+        <div class="live lv-status" id="lv-status-pill" role="status"><span class="dot"></span><span id="lv-status">Connecting</span></div>
+        <div class="seg"><button type="button" id="lv-fullbright" aria-pressed="false" title="Light everything fully, like night vision">Fullbright</button></div>
+      </div>
+    </div>
+    <div class="lv-stage ld-stage ld-real" id="lv-stage" data-view="map">
+      <canvas id="lv-view" class="ld-view" tabindex="0" aria-label="3D view of the server’s world"></canvas>
+      <div class="lv-hud" id="lv-hud"><b id="lv-hud-pos"></b><span id="lv-hud-more"></span></div>
+      <div class="lv-cross"></div>
+      <div class="lv-help">Click the view to fly, or drag to look around.</div>
+      <div class="ld-nudge" id="ld-nudge" role="status" hidden>
+        <svg class="ld-nudge-mouse" width="14" height="20" viewBox="0 0 7 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 0h5v1H1zM0 1h1v8H0zM6 1h1v8H6zM1 9h5v1H1zM1 4h5v1H1zM3 1h1v3H3z"/><path class="ld-nudge-btn" d="M1 1h2v3H1z"/></svg>
+        <span id="ld-nudge-text">Click inside the world to look around and fly</span>
+      </div>
+      <div class="lv-banner" id="lv-banner" hidden></div>
+      <div class="lv-banner" id="lv-notice" hidden></div>
+      <div class="lv-follow" id="lv-follow-bar" hidden>
+        <span>Following <strong id="lv-follow-name"></strong></span>
+        <div class="seg" role="group" aria-label="View">
+          <button type="button" data-follow="first" title="What they see">First person</button>
+          <button type="button" data-follow="back" title="Behind them">Behind</button>
+          <button type="button" data-follow="front" title="In front, facing them">In front</button>
+        </div>
+        <button type="button" class="btn" id="lv-follow-stop" title="Stop following (Esc)">Stop</button>
+      </div>
+      <div class="lv-tools">
+        <button type="button" id="lv-menu-btn" title="Locations to look at (M)">${icon('<path d="M8 14.2S3.4 9.9 3.4 6.4a4.6 4.6 0 0 1 9.2 0C12.6 9.9 8 14.2 8 14.2z"/><circle cx="8" cy="6.4" r="1.5"/>')}<span>Locations</span></button>
+        <button type="button" id="lv-chat-btn" title="Chat (T or Enter)">${icon('<path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/>')}<span>Chat</span></button>
+        <button type="button" id="lv-keys-btn" title="What the keys and mouse do" aria-expanded="false" aria-controls="lv-keys">${icon('<rect x="1.5" y="4" width="13" height="8"/><path d="M4 6.5h1M7.5 6.5h1M11 6.5h1M4.5 9.5h7"/>')}<span>Keys</span></button>
+        <button type="button" id="lv-settings-btn" title="Fly speed, mouse, field of view, sky and weather" aria-expanded="false" aria-controls="lv-settings">${icon('<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/><path d="M5.5 3v3M10.5 6.5v3M7 10v3"/>')}<span>Settings</span></button>
+        <button type="button" id="lv-full-btn" title="Fullscreen (F)">${icon('<path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>')}<span>Fullscreen</span></button>
+      </div>
+      <form class="lv-pop lv-settings" id="lv-settings" hidden autocomplete="off">
+        <div class="lv-pop-head"><h3>Settings</h3><button type="button" class="btn btn-quiet" id="lv-settings-reset">Reset</button></div>
+        <label class="lv-range"><span>Fly speed</span><output id="lv-set-speed-out"></output><input type="range" id="lv-set-speed" min="0" max="100" step="1" aria-label="Fly speed"></label>
+        <label class="lv-range"><span>Ctrl speeds up by</span><output id="lv-set-sprint-out"></output><input type="range" id="lv-set-sprint" min="1" max="10" step="0.5" aria-label="How much faster Ctrl flies"></label>
+        <label class="lv-range"><span>Mouse sensitivity</span><output id="lv-set-sens-out"></output><input type="range" id="lv-set-sens" min="10" max="300" step="5" aria-label="Mouse sensitivity"></label>
+        <label class="lv-range"><span>Field of view</span><output id="lv-set-fov-out"></output><input type="range" id="lv-set-fov" min="30" max="110" step="1" aria-label="Field of view"></label>
+        <label class="adm-check"><input type="checkbox" id="lv-set-invert"> Invert mouse up and down</label>
+        <label class="adm-check"><input type="checkbox" id="lv-set-sky"> Sun, moon and stars</label>
+        <label class="adm-check"><input type="checkbox" id="lv-set-clouds"> Clouds</label>
+        <label class="adm-check"><input type="checkbox" id="lv-set-weather"> Rain, thunder and lightning</label>
+      </form>
+      <div class="lv-pop lv-keys" id="lv-keys" hidden>
+        <div class="lv-pop-head"><h3>Keys and mouse</h3><button type="button" class="icon-btn" id="lv-keys-close" aria-label="Close" title="Close (Esc)">${CLOSE}</button></div>
+        <h4>Moving around</h4>
+        <dl>
+          <dt><kbd>Click</kbd></dt><dd>Fly: the mouse looks around. <kbd>Esc</kbd> lets go.</dd>
+          <dt><kbd>Drag</kbd></dt><dd>Look around without flying.</dd>
+          <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Move.</dd>
+          <dt><kbd>Space</kbd><kbd>Shift</kbd></dt><dd>Up and down.</dd>
+          <dt><kbd>Ctrl</kbd></dt><dd>Faster. Scroll while flying to set the speed.</dd>
+          <dt><kbd>M</kbd></dt><dd>Locations.</dd>
+        </dl>
+        <h4>Players and blocks</h4>
+        <dl>
+          <dt><kbd>Click</kbd> a player</dt><dd>See what they carry, or follow them.</dd>
+          <dt><kbd>E</kbd></dt><dd>Inventory of the player you follow, or the nearest one.</dd>
+          <dt><kbd>Right-click</kbd> a block</dt><dd>Look in a chest, barrel, shulker box, hopper, dispenser or dropper.</dd>
+          <dt><kbd>V</kbd></dt><dd>Switch the view while following. <kbd>Esc</kbd> stops.</dd>
+        </dl>
+        <h4>Chat and the page</h4>
+        <dl>
+          <dt><kbd>T</kbd><kbd>Enter</kbd></dt><dd>Chat.</dd>
+          <dt><kbd>F</kbd></dt><dd>Fullscreen.</dd>
+        </dl>
+      </div>
+      <div class="lv-chat" id="lv-chat-lines" aria-live="polite"></div>
+      <form class="lv-chat-input" id="lv-chat-form" hidden><input id="lv-chat-input" autocomplete="off" spellcheck="false" maxlength="256" aria-label="Chat message"></form>
+      <aside class="lv-pop ld-places" id="lv-side" hidden>
+        <div class="lv-pop-head"><h3>Locations</h3><button type="button" class="icon-btn" id="lv-side-close" aria-label="Close" title="Close (Esc)">${CLOSE}</button></div>
+        <div id="lv-side-list"></div>
+      </aside>
+      <div class="lv-screen-wrap" id="lv-screen-wrap" hidden><div id="lv-screen-host"></div></div>
+    </div>
+  </section>
+  <div class="toast lv-toast" id="lv-toast" role="status" hidden></div>
+</div></div>
+<div class="tiles" id="ld-tiles" hidden>
+  <div class="tile"><div class="tile-label">${words.online}</div><div class="tile-value" id="ld-s-online">–</div><div class="tile-sub">${words.onlineSub}</div></div>
+  <div class="tile"><div class="tile-label">${words.tick}</div><div class="tile-value" id="ld-s-mspt">–</div><div class="tile-sub">${words.tickSub}</div></div>
+  <div class="tile"><div class="tile-label">${words.mobs}</div><div class="tile-value" id="ld-s-mobs">–</div><div class="tile-sub">${words.mobsSub}</div></div>
+  <div class="tile"><div class="tile-label">${words.watching}</div><div class="tile-value" id="ld-s-viewers">–</div><div class="tile-sub">${words.watchingSub}</div></div>
+</div>
+<div class="grid2 ld-lists">
+  <section class="card"><div class="card-head"><div class="card-title"><h2>${words.players}</h2><span class="card-sub" id="ld-online-sub"></span></div></div><div id="ld-players"></div></section>
+  <section class="card"><div class="card-head"><div class="card-title"><h2>${words.activity}</h2></div></div><div class="ld-feed" id="ld-feed"></div></section>
+</div>`;
+
+const $ = (id) => document.getElementById(`ld-${id}`);
+const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+
+// home: what home.js shares; state: the answer of GET /api/site/demo.
+export async function mountDemo(home, state) {
+  const { L, Ln } = home;
+  const server = home.data.name;
+  const body = document.getElementById('lv-demo');
+  body.innerHTML = page({
+    online: L('Online now'), onlineSub: L('players on the server'), tick: L('Tick time'), tickSub: L('ms per tick, 50 is the limit'),
+    mobs: L('Mobs nearby'), mobsSub: L('around players and your camera'), watching: L('Watching'), watchingSub: L('visitors on the real server'),
+    players: L('Players online'), activity: L('Recent activity'),
+  });
+  body.classList.add('ld-demo');
+
+  /* ---------------- which location, and which world is shown ---------------- */
+  let place = state.places.find((p) => p.copy) && !state.live ? state.places.find((p) => p.copy) : state.places[0];
+  let middle = null; // { x, y, z, radius } of the location, from the server or the copy
+  let seat = null; // { live, why } as the line last said, null until it has
+  let used = 0;
+  let showing = 'none'; // 'copy', or 'live' once the real server's world is on its way in
+  let placed = false; // the camera has been put at this location
+  let accept = false; // terrain on the socket is this location's
+  let feeding = false; // what's being read is the copy's
+  let looking = false; // the view is on screen, in a tab someone's looking at
+  const stale = new Set(); // sections drawn from the other world, until this one's are there instead
+  let lv = null; // liveview.js's parts
+
+  /* ---------------- the barrier ---------------- */
+  // As the game's world border: a wall that shows as you come near, and that nobody gets past.
+  let barrier = null;
+  let toldAt = 0;
+  function buildBarrier() {
+    const { THREE } = lv;
+    const material = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.BackSide,
+      uniforms: { eye: { value: new THREE.Vector3() }, slide: { value: 0 } },
+      vertexShader: 'varying vec3 p; void main() { vec4 w = modelMatrix * vec4(position, 1.0); p = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `precision highp float; varying vec3 p; uniform vec3 eye; uniform float slide;
+void main() {
+  float near = 1.0 - smoothstep(12.0, 44.0, distance(p, eye));
+  vec3 q = floor(p * 4.0) / 4.0;
+  float band = mod(floor((q.x + q.y + q.z + slide) * 2.0), 8.0);
+  float a = near * (band < 2.0 ? 0.62 : 0.2);
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(0.13, 0.63, 1.0, a);
+}`,
+    });
+    barrier = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
+    barrier.renderOrder = 5;
+    barrier.frustumCulled = false;
+    barrier.visible = false;
+    lv.scene.add(barrier);
+  }
+  // Stops the camera at the barrier. Called for every frame, whatever moved it. (The server holds it there too.)
+  function keepInside(at, velocity) {
+    if (!middle) return;
+    let hit = false;
+    for (const axis of ['x', 'y', 'z']) {
+      const to = Math.max(middle[axis] - middle.radius + 0.3, Math.min(middle[axis] + middle.radius - 0.3, at[axis]));
+      if (to === at[axis]) continue;
+      at[axis] = to;
+      velocity[axis] = 0;
+      hit = true;
+    }
+    if (hit && performance.now() - toldAt > 8000) {
+      toldAt = performance.now();
+      lv.toast(`That’s as far as this demo goes from ${place.name}. Press M for another location.`);
+    }
+  }
+  function onFrame(dt) {
+    if (!barrier) return;
+    const at = lv.camera.position;
+    barrier.visible = !!middle && ['x', 'y', 'z'].some((axis) => middle.radius - Math.abs(at[axis] - middle[axis]) < 44);
+    if (!barrier.visible) return;
+    barrier.position.set(middle.x, middle.y, middle.z);
+    barrier.scale.setScalar(middle.radius * 2);
+    barrier.material.uniforms.eye.value.copy(at);
+    barrier.material.uniforms.slide.value = (barrier.material.uniforms.slide.value + dt * 0.8) % 1000;
+  }
+
+  // Puts the camera at the location, once for each visit to it: changing between the copy and the real server leaves it be.
+  function settleAt(where) {
+    middle = where;
+    if (placed) return;
+    placed = true;
+    lv.camera.position.set(where.x, where.y + 1.6, where.z);
+    lv.look(Math.PI - (place.yaw ?? 180) * Math.PI / 180, -(place.pitch ?? 5) * Math.PI / 180);
+  }
+
+  /* ---------------- the copy ---------------- */
+  const tiles = new Map(); // "tx.tz" -> 'asked' | 'here', of the copy as it's shown now
+  let asking = 0, copyRun = 0, copyTimer = 0;
+  const columnOf = (key) => { const [cx, , cz] = key.split(',').map(Number); return [cx, cz]; };
+  const tileOf = (key) => { const [cx, cz] = columnOf(key); return `${Math.floor(cx / TILE)}.${Math.floor(cz / TILE)}`; };
+  const mapped = (u) => u.replace('/api/liveview/assets/', '/api/site/demo/assets/');
+
+  function showCopy() {
+    clearTimeout(copyTimer);
+    const c = place.copy;
+    if (showing !== 'copy') {
+      const was = showing;
+      showing = 'copy';
+      copyRun++;
+      tiles.clear();
+      lv.alone();
+      if (was === 'live') lv.queueSection(async () => { for (const key of lv.sections.keys()) stale.add(key); });
+    }
+    if (!c) {
+      if (seat && !seat.live) { lv.queueSection(async () => { lv.clearSections(); stale.clear(); }); say('This location isn’t in the copy yet'); }
+      return;
+    }
+    settleAt({ x: c.x, y: c.y, z: c.z, radius: c.radius });
+    if (state.atlas) lv.queueSection(() => lv.loadAtlas(state.atlas));
+    loadTiles();
+  }
+  // Asks for what's around the camera and lets go of what's far behind it. Looked at again as the camera moves.
+  function loadTiles() {
+    if (showing !== 'copy' || !place.copy || !looking) return;
+    const at = lv.camera.position, run = copyRun, { v } = place.copy;
+    const near = (tx, tz) => {
+      const dx = Math.max(tx * 64 - at.x, 0, at.x - (tx * 64 + 64)), dz = Math.max(tz * 64 - at.z, 0, at.z - (tz * 64 + 64));
+      return Math.hypot(dx, dz);
+    };
+    const reach = VIEW_CHUNKS * 16;
+    const want = [];
+    for (let tx = Math.floor((at.x - reach) / 64); tx * 64 <= at.x + reach; tx++) {
+      for (let tz = Math.floor((at.z - reach) / 64); tz * 64 <= at.z + reach; tz++) {
+        const d = near(tx, tz);
+        if (d <= reach && !tiles.has(`${tx}.${tz}`)) want.push([d, tx, tz]);
+      }
+    }
+    want.sort((a, b) => a[0] - b[0]);
+    for (const [, tx, tz] of want.slice(0, Math.max(0, TILES_AT_ONCE - asking))) {
+      const id = `${tx}.${tz}`;
+      tiles.set(id, 'asked');
+      asking++;
+      fetch(`/api/site/demo/copy/${place.id}/${v}/${id}`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then((buffer) => {
+        if (run !== copyRun) return;
+        tiles.set(id, 'here');
+        feeding = true;
+        lv.readBatch(buffer);
+        feeding = false;
+        lv.queueSection(async () => { if (run === copyRun) for (const key of [...stale]) if (tileOf(key) === id) { stale.delete(key); lv.dropSection(key); } });
+      }).catch(() => { if (run === copyRun) setTimeout(() => { if (tiles.get(id) === 'asked') tiles.delete(id); }, 5000); })
+        .finally(() => { asking--; loadTiles(); });
+    }
+    for (const id of [...tiles.keys()]) {
+      const [tx, tz] = id.split('.').map(Number);
+      if (tiles.get(id) === 'here' && near(tx, tz) > reach + 80) {
+        tiles.delete(id);
+        lv.queueSection(async () => { if (run === copyRun) for (const key of [...lv.sections.keys()]) if (tileOf(key) === id) lv.dropSection(key); });
+      }
+    }
+  }
+
+  /* ---------------- the line ---------------- */
+  let socket = null, token = '', dialed = 0, wait = 1000, activeAt = 0;
+  const send = (m) => { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m)); };
+
+  function connect() {
+    if (socket || !looking) return;
+    clearTimeout(dialed);
+    pill('Connecting', 'wait');
+    const url = new URL(`/api/site/demo/ws?${new URLSearchParams({ place: place.id, token })}`, location.href);
+    url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(url);
+    const asked = place;
+    ws.binaryType = 'arraybuffer';
+    socket = ws;
+    ws.addEventListener('open', () => { if (place !== asked && socket === ws) send({ type: 'place', id: place.id }); });
+    ws.addEventListener('message', (e) => {
+      if (socket !== ws) return;
+      if (typeof e.data !== 'string') { if (seat?.live) lv.readBatch(e.data); return; }
+      let m;
+      try { m = JSON.parse(e.data); } catch { return; }
+      wait = 1000;
+      if (m.type === 'token') token = m.token;
+      else if (m.type === 'offer') send({ type: 'take' });
+      else if (m.type === 'seats') { used = m.used; paint(); }
+      else if (m.type === 'seat' && m.live) goLive(ws, m);
+      else if (m.type === 'seat') goCopy(m.why);
+    });
+    ws.addEventListener('close', (e) => {
+      if (socket !== ws) return;
+      socket = null;
+      goCopy(e.code === 4429 ? 'full' : 'lost');
+      if (looking) dialed = setTimeout(connect, wait);
+      wait = Math.min(60_000, wait * 2);
+    });
+  }
+  function letGo() {
+    const ws = socket;
+    socket = null;
+    token = '';
+    clearTimeout(dialed);
+    if (ws) try { ws.close(1000, 'left'); } catch { /* closed already */ }
+    if (seat) goCopy('lost');
+  }
+
+  // On the real server: its world comes in over what's there (terrain is in the same place in both), and what's left of the
+  // copy goes once all of it has.
+  function goLive(ws, m) {
+    seat = { live: true };
+    used = m.used;
+    accept = false;
+    lv.use(ws);
+    pill('Live', 'up');
+    clearTimeout(copyTimer);
+    if (showing === 'none') copyTimer = setTimeout(() => { if (showing === 'none') showCopy(); }, WAIT_LIVE_MS);
+    paint();
+    paintNotes();
+  }
+  function goCopy(why) {
+    const same = seat && !seat.live;
+    seat = { live: false, why };
+    accept = false;
+    lv.use(null);
+    pill('A copy', 'wait');
+    if (!same || showing !== 'copy') showCopy();
+    paint();
+    paintNotes();
+  }
+  let doneAt = 0;
+  function onHello(m) {
+    if (!seat?.live || !m.demo) return;
+    accept = true;
+    doneAt = 0;
+    clearTimeout(copyTimer);
+    const was = showing;
+    showing = 'live';
+    copyRun++;
+    tiles.clear();
+    settleAt(m.demo);
+    lv.queueSection(async () => { if (was === 'none') lv.clearSections(); else for (const key of lv.sections.keys()) stale.add(key); });
+    lv.sendCamera(true);
+  }
+  function onStatus(m) {
+    if (!seat?.live) return;
+    // "pending": how much of the terrain around the camera is still to come. None, twice: what's still the copy's can go.
+    if (m.pending > 0) doneAt = 0;
+    else if (!doneAt) doneAt = performance.now();
+    else if (stale.size) lv.queueSection(async () => { for (const key of stale) lv.dropSection(key); stale.clear(); });
+  }
+
+  function goTo(next) {
+    lv.toggleSide(false);
+    if (next === place && placed) { placed = false; settleAt(middle); lv.stopFollow(); lv.sendCamera(true); return; }
+    place = next;
+    placed = false;
+    middle = null;
+    accept = false;
+    showing = 'none';
+    copyRun++;
+    tiles.clear();
+    lv.alone();
+    lv.use(null); // nothing is looked for at the last place while this one's opened
+    lv.queueSection(async () => { lv.clearSections(); stale.clear(); });
+    send({ type: 'place', id: place.id });
+    if (seat?.live) {
+      lv.use(socket);
+      copyTimer = setTimeout(() => { if (showing === 'none') showCopy(); }, WAIT_LIVE_MS);
+    } else showCopy();
+    paint();
+    lv.canvas.focus({ preventScroll: true });
+  }
+
+  /* ---------------- what's around the view ---------------- */
+  const pill = (text, state) => { document.getElementById('lv-status').textContent = text; document.getElementById('lv-status-pill').dataset.state = state; };
+  const say = (text) => { document.getElementById('lv-terrain').textContent = text; };
+  const REASONS = {
+    full: () => L('All {n} live spots are taken. You’ll switch to the real server automatically when one opens.', { n: state.of }),
+    two: () => L('This internet connection already has its two live views open. You’ll switch to the real server when one of them closes.'),
+    idle: () => L('You were away while others were waiting, so your live spot went to one of them. Move the view to get back in line.'),
+    busy: () => L('The real server is busy right now.'),
+    lost: () => '',
+  };
+  function paintNotes() {
+    const notes = [el('p', { textContent: L('Along with current allowed features, admins can usually run commands, teleport to players, switch dimensions, move as far as they want, and view coordinates. These have been disabled for this demo at the server owner’s request.') })];
+    if (seat && !seat.live) {
+      notes.push(el('p', { className: 'ld-note-copy', textContent: `${L('This is a copy of {server}’s world, not the real server, so there are no players, inventories or chests to open.', { server })} ${(REASONS[seat.why] ?? (() => L('The real server can’t be reached right now.')))()}`.trim() }));
+    }
+    $('notes').replaceChildren(...notes);
+  }
+  let mspt = -1;
+  function paint() {
+    $('tiles').hidden = !seat?.live;
+    const now = home.data.now;
+    if (seat?.live) {
+      $('s-online').textContent = String(now.online);
+      $('s-mspt').textContent = mspt >= 0 ? mspt.toFixed(1) : '–';
+      $('s-mobs').textContent = String(lv.entityCount());
+      $('s-viewers').textContent = L('{n} of {max}', { n: used, max: state.of });
+    }
+  }
+  let listed = '';
+  function paintLists() {
+    const now = home.data.now;
+    const last = now.feed.slice(-12).reverse();
+    const sig = JSON.stringify([now.players.map((p) => [p.uuid, Math.floor((now.now - p.since) / 60)]), last.map((m) => m.id)]);
+    if (sig === listed) return;
+    listed = sig;
+    const more = now.players.length - ROWS;
+    $('online-sub').textContent = now.players.length ? String(now.players.length) : '';
+    $('players').replaceChildren(...(now.players.length ? now.players.slice(0, ROWS).map((p) => el('div', { className: 'ld-who' },
+      home.head(p.name, 24), home.playerLink(p.name, p.uuid), el('small', { textContent: L('on for {time}', { time: home.length(now.now - p.since) }) })))
+      : [el('div', { className: 'empty', textContent: L('Nobody is online right now') })]),
+    ...(more > 0 ? [el('a', { className: 'ld-more', href: `${home.data.base}#/`, textContent: Ln(more, '+{n} more', '+{n} more') })] : []));
+    $('feed').replaceChildren(...(last.length ? last.map((m) => el('div', { className: 'lv-feed-row' },
+      el('time', { textContent: home.clock(m.ts / 1000) }), el('div', { className: 'log-msg' }, ...home.lineParts(m)))) : [el('div', { className: 'empty', textContent: L('Nothing has happened yet') })]));
+  }
+
+  // the game's chat in the view: what's said while someone watches
+  let newest = Math.max(0, ...home.data.now.chat.map((m) => m.id));
+  function chatLines(messages) {
+    for (const m of messages) {
+      if (m.id <= newest) continue;
+      newest = m.id;
+      const line = el('div', {}, ...home.lineParts(m)).textContent;
+      const talk = m.kind === 'chat' || m.kind === 'say';
+      lv.pushChat(lv.plain(talk ? `<${m.name || 'Server'}> ${m.text}` : line, talk ? -1 : 0xFFFF55));
+    }
+  }
+
+  /* ---------------- the renderer ---------------- */
+  window.MCS_LIVE_DEMO = {
+    TIME: 5000, // a copy is always in the late morning
+    url: (u) => (typeof u === 'string' ? mapped(u) : u),
+    onSection: (key) => { stale.delete(key); },
+    cloudsAt: () => (middle ? middle.y + 70 : 192),
+    keepInside, onFrame, onHello,
+    onStatus: (m) => { mspt = Number(m.mspt); onStatus(m); },
+    placeName: () => place.name,
+    takesTerrain: () => feeding || accept,
+    onGone: (player, followed) => {
+      if (!player || !followed) return;
+      lv.stopFollow();
+      lv.toast(`${player.name || 'That player'} left this location, so you stopped following.`);
+    },
+    paint: () => paint(),
+    mayTalk() {
+      const c = home.chat();
+      if (c.state !== 'ok') lv.toast(c.why || c.hint || 'The server isn’t connected right now.', true);
+      else document.getElementById('lv-chat-input').placeholder = `${c.hint}. Esc closes.`;
+      return c.state === 'ok';
+    },
+    say: (text) => home.say(text),
+    paintPlaces: (host) => host.replaceChildren(...state.places.map((p) => {
+      const there = p === place, can = seat?.live || p.copy;
+      const b = el('button', { type: 'button', className: 'ld-place', disabled: !can },
+        el('span', { textContent: p.name }), ...(there ? [el('small', { textContent: 'You’re here' })] : !can ? [el('small', { textContent: 'Only live for now' })] : []));
+      b.setAttribute('aria-current', String(there));
+      b.addEventListener('click', () => goTo(p));
+      return b;
+    })),
+  };
+  try {
+    ({ parts: lv } = await import('/js/dashboard/liveview.js'));
+  } catch (err) {
+    console.error('Liveview:', err);
+    document.getElementById('lv-stage').replaceChildren(el('div', { className: 'ld-fail', textContent: 'The 3D view needs WebGL, which this browser has switched off. The rest of the page works without it.' }));
+  }
+  if (lv) {
+    lv.alone();
+    buildBarrier();
+    document.getElementById('lv-stage').classList.add('ld-ready');
+    setInterval(() => { if (looking) loadTiles(); }, 400);
+  }
+  paintNotes();
+  paintLists();
+  home.onNow = (n) => {
+    if (lv && looking) chatLines(n.chat); else newest = Math.max(newest, ...n.chat.map((m) => m.id));
+    paintLists();
+    if (lv) paint();
+  };
+  if (!lv) return;
+
+  /* ---------------- only while someone's looking ---------------- */
+  let onScreen = false, awayTimer = 0;
+  const stage = document.getElementById('lv-stage');
+  function look() {
+    const now = !document.hidden && (onScreen || document.fullscreenElement === stage);
+    if (now === looking) return;
+    looking = now;
+    lv.draw(now);
+    clearTimeout(awayTimer);
+    if (now) connect(); else awayTimer = setTimeout(letGo, AWAY_MS);
+  }
+  new IntersectionObserver((es) => { onScreen = es.at(-1).isIntersecting; look(); }, { threshold: 0.15 }).observe(stage);
+  document.addEventListener('visibilitychange', look);
+  document.addEventListener('fullscreenchange', look);
+  addEventListener('pagehide', letGo);
+  const here = () => {
+    if (performance.now() - activeAt < ACTIVE_MS && activeAt && seat?.why !== 'idle') return;
+    activeAt = performance.now();
+    send({ type: 'active' });
+  };
+  for (const kind of ['pointerdown', 'pointermove', 'keydown', 'wheel']) stage.addEventListener(kind, here, { capture: true, passive: true });
+  document.addEventListener('mousemove', () => { if (document.pointerLockElement === lv.canvas) here(); }, { passive: true });
+
+  // after a few seconds of looking without touching it: the world is there to be flown around
+  const nudge = $('nudge');
+  if (matchMedia('(pointer: coarse)').matches) {
+    $('nudge-text').textContent = 'Drag inside the world to look around';
+    stage.querySelector('.lv-help').textContent = 'Drag to look around.';
+  }
+  let nudgeTimer = setInterval(() => { if (looking && lv.sections.size) { clearInterval(nudgeTimer); nudgeTimer = setTimeout(() => { nudge.hidden = false; }, 3500); } }, 500);
+  const found = () => { clearInterval(nudgeTimer); clearTimeout(nudgeTimer); if (nudge.hidden) return; nudge.classList.add('gone'); setTimeout(() => { nudge.hidden = true; }, 320); };
+  stage.addEventListener('pointerdown', found, { capture: true, once: true });
+  stage.addEventListener('keydown', found, { capture: true, once: true });
+}

@@ -24,7 +24,8 @@ public final class PlayerSampler {
 	// Player.getPlainTextName, ServerPlayer.level, Level.dimension, ResourceKey.identifier, Identifier.toString,
 	// LivingEntity.getHealth/getMaxHealth, Player.getFoodData, FoodData.getFoodLevel/getSaturationLevel,
 	// ServerPlayer.gameMode, GameType.getName, Player.getInventory, Inventory.getSelectedSlot/getSelectedItem/getItem.
-	public static Optional<List<PlayerSample>> sample(MinecraftServer server) {
+	/** @param hidden also work out who others aren't meant to see, which only a home page demo needs */
+	public static Optional<List<PlayerSample>> sample(MinecraftServer server, boolean hidden) {
 		List<ServerPlayer> players;
 		try {
 			players = List.copyOf(server.getPlayerList().getPlayers());
@@ -65,12 +66,43 @@ public final class PlayerSampler {
 						texturesProperty(player),
 						null,
 						null,
-						Looks.of(player)));
+						Looks.of(player),
+						hidden && concealed(player, players)));
 			} catch (Throwable thrown) {
 				LogOnce.warn("player-read", "Liveview could not read a player", thrown);
 			}
 		}
 		return Optional.of(List.copyOf(samples));
+	}
+
+	/**
+	 * Whether a player is one others aren't meant to see: a spectator, someone invisible, or (on Paper) someone a vanish
+	 * plugin hides. Plugins say so with a "vanished" mark or by hiding the player from the others, so both are asked.
+	 * When it can't be told, the player counts as hidden.
+	 */
+	private static boolean concealed(ServerPlayer player, List<ServerPlayer> players) {
+		try {
+			if (player.isSpectator() || player.isInvisible()) {
+				return true;
+			}
+			//#if PAPER
+			//$$ org.bukkit.entity.Player bukkit = player.getBukkitEntity();
+			//$$ for (org.bukkit.metadata.MetadataValue mark : bukkit.getMetadata("vanished")) {
+			//$$ 	if (mark.asBoolean()) {
+			//$$ 		return true;
+			//$$ 	}
+			//$$ }
+			//$$ for (ServerPlayer other : players) {
+			//$$ 	if (other != player && !other.getBukkitEntity().canSee(bukkit)) {
+			//$$ 		return true;
+			//$$ 	}
+			//$$ }
+			//#endif
+			return false;
+		} catch (Throwable thrown) {
+			LogOnce.warn("player-concealed", "Liveview could not tell whether a player is hidden, so the demo leaves them out", thrown);
+			return true;
+		}
 	}
 
 	// Player.getGameProfile() returns the authlib 9.0.75 record GameProfile(id, name, properties); PropertyMap is a

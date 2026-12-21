@@ -17,6 +17,7 @@ import net.minecraft.world.Nameable;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 
 /**
  * Reads the container at a block, the way its screen would show it. Server thread only, loaded chunks only.
@@ -47,18 +48,34 @@ public final class ContainerSampler {
 				title = Component.translatable("container.chestDouble");
 			}
 			int size = Math.min(container.getContainerSize(), 54);
+			// Reading a slot of a loot chest nobody has opened makes the game decide its loot there and then, as if someone
+			// had opened it. Looking must not do that, so such a chest is only said to be unopened.
+			boolean unopened = unopened(level, pos);
 			List<SlotSample> slots = new ArrayList<>(size);
-			for (int i = 0; i < size; i++) {
+			for (int i = 0; i < size && !unopened; i++) {
 				slots.add(Stacks.slot(i, container.getItem(i), level, null));
 			}
 			String block = Ids.block(state);
 			String kind = kind(block, size);
 			int rows = "generic".equals(kind) ? Math.max(1, (size + 8) / 9) : 0;
-			return new ContainerView(dimension, x, y, z, block, kind, Stacks.line(title), rows, slots, false);
+			return new ContainerView(dimension, x, y, z, block, kind, Stacks.line(title), rows, slots, false, unopened);
 		} catch (Throwable thrown) {
 			LogOnce.warn("container-read", "Liveview could not read a container", thrown);
 			return ContainerView.missing(dimension, x, y, z);
 		}
+	}
+
+	/** Whether this is a loot chest (or half of a double one) whose loot hasn't been decided. Server thread. */
+	public static boolean unopened(ServerLevel level, BlockPos pos) {
+		if (dev.mcserverstats.compat.Compat.lootUndecided(level.getBlockEntity(pos))) {
+			return true;
+		}
+		BlockState state = level.getBlockState(pos);
+		if (state.getBlock() instanceof ChestBlock && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
+			BlockPos other = pos.relative(ChestBlock.getConnectedDirection(state));
+			return level.isLoaded(other) && dev.mcserverstats.compat.Compat.lootUndecided(level.getBlockEntity(other));
+		}
+		return false;
 	}
 
 	/** The container a screen at this block would show (a double chest joined), or null. Server thread. */

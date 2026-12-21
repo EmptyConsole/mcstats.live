@@ -293,6 +293,14 @@ addresses) and says the rest through its own `L()` and `Ln()`; the top bar's acc
 no-cache` and `Vary: Cookie`. `scripts/i18n-check.mjs` checks the landing page's words too, and that the menu in
 index.html lists `LANGS`.
 
+**The home page's example is a real server**: a public one, with its owner's agreement, named by `HOME_SERVER` in wrangler.jsonc
+(and `HOME_PLAYER`, the player whose page it shows). The Worker puts a small summary of it on the page (`window.MCS_HOME`;
+`src/site/home.js`), worked out inside that server's own object from what its pages show someone who isn't signed in
+(`src/stats/homesummary.js`), kept for a couple of minutes, with who's on and the newest chat asked for again every few seconds. If the
+server can't be read the last good copy stands in for up to a week; if it stops being public it stops being shown. Talking in
+its chat goes through the same checks as on its own page, and only as the account's own linked player (never `[Admin]`, no
+`/` commands). Its Liveview is under [Liveview on the home page](#liveview-on-the-home-page).
+
 The look (on Layout & UI) is tried on the page as you pick, and put back if you leave without saving. Once saved, the Worker writes it
 on the page's `<html>` before anything is drawn (`data-accent`, `data-tabs`; `src/pages/look.js`), so there's no flash of
 another color. DESIGN.md has the tokens.
@@ -760,7 +768,7 @@ It used to be a separate mod with its own web page and passwords, and is now par
   shulker box looks inside. Items show the game's own tooltips.
 - A player's page there has their health, food, game mode and position as they change, and their inventory.
 - T or Enter types a chat message, sent the same way as from the Chat log (`[Web] <you> message`).
-- Watching never changes the world. A player can hide from it in game with `/liveview optout`.
+- Watching never changes the world.
 
 **Who gets in** is set on Admin → [Roles](#roles-who-may-do-what): the **Liveview** permission to watch, whatever the
 account's role, and **Liveview controls** for the controls. Owners and admins have both unless someone unticks them.
@@ -799,6 +807,27 @@ kept in Cloudflare's cache and the browser after that.
 GB-seconds a day. A page left on another tab of the dashboard lets go of its connection after 30 seconds, and one
 in a background browser tab after 2 minutes; both pick it up again when you come back. At most 8 pages can watch
 at once.
+
+### Liveview on the home page
+
+The home page shows the real world of its example server (above) to anyone, near a few chosen locations. Visitors can look,
+read the chat, follow players and look into inventories and chests; the server's mod (2.23.0 or newer) ignores everything else
+they could send (mod/PROTOCOL.md → The home page's demo).
+
+- **Eight live places**, beside the server's own eight for its admins (`src/live/demoseats.js`, in the same `LiveRelay`). Everyone
+  after that sees a copy, in line, and changes over by themselves when a place opens. A place is let go when the page
+  closes, after 30 seconds out of sight, and after 5 minutes untouched if anyone's waiting; one internet
+  connection gets two at most. If the server is offline or its ticks run over 45 ms for 30 seconds, everyone sees the copy.
+- **The copy** (`src/live/democopy.js`): the terrain around each location as the mod drew it, in a Durable Object for each
+  (`LiveCopy`), with no players, mobs, inventories or chest contents. It's made once, by itself, a location at a time from the middle outward: while more than four
+  visitors are watching live it waits, and it goes on from where it was each hour until it's finished.
+- **Where the locations are is private.** They're only in the directory database's `site_settings`, key `home_demo`
+  (`src/live/democonfig.js` has its shape), go only to that server's mod, and never reach a page: everything a page is sent is
+  measured from the location itself. Never write them in the repository. `"live": false` there is the off switch (everyone
+  gets the copy); raising `"rev"` makes the copy again.
+- **Without the setting**, on a dev server for example, or until there's a mod or a copy to show, the page has a small
+  made-up world instead (`public/js/home/homelive.js`).
+- The page draws with the dashboard's own `public/js/dashboard/liveview.js`, given hooks by `public/js/home/homelivedemo.js`.
 
 ## Live online list
 
@@ -862,7 +891,7 @@ keyboard, and shows who's AFK now (`src/stats/afk.js`; mod 2.17.0).
   Players online: **Hide AFK** beside the key (off at first) draws active players only, and the tooltip always lists
   the AFK players apart. Daily activity and a player's Activity chart: the paler top of each bar, with "active" and
   "AFK" in the tooltip. A player's page: AFK stretches on the Online strip, the total split under the tile, and each
-  recent session's AFK time. The landing page's made-up server has none.
+  recent session's AFK time. The landing page doesn't show it.
 
 ## Cracked or premium
 

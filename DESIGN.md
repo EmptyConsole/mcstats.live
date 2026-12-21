@@ -316,11 +316,11 @@ lines up.
 
 The home page (`/`, [public/index.html](public/index.html), [public/js/home/home.js](public/js/home/home.js), [public/js/home/homesky.js](public/js/home/homesky.js),
 [public/js/home/home3d.js](public/js/home/home3d.js)) introduces mcstats with its own dashboard, not with paragraphs. Each server's
-stats stay at `/<server>`. Nothing on it calls a server; the only requests are the game textures its example
-players wear (`/api/mc/`, the few `src/pages/mcassets.js` allows without a sign-in).
+stats stay at `/<server>`. What it shows is one real public server's own stats (docs/HOW-IT-WORKS.md → The home page's
+example), put on the page by the Worker so it's drawn complete from the start.
 
 **The examples are the dashboard, not pictures of it.** Each one is built from the dashboard's own classes and
-markup, fed by one made-up server (Birchwood SMP, nine players) so every number agrees with every other. When the
+markup, fed by one server so every number agrees with every other. When the
 dashboard changes, the example changes with it; a look-alike `.home-*` class for something the dashboard already
 has is a bug.
 
@@ -335,17 +335,22 @@ has is a bug.
 - **A player's page**: the real layout (3D model card, head and status, the four tiles, Combat; the
   rest of the page is left out to keep the example short). The model is `player3d.js`'s, in the game's textures. Under it the held weapon is named in its
   game colours with the game's tooltip (enchantments included) on hover, focus or tap, and the list beside it puts
-  another carried item in the hand. Gear is written out per player so it makes sense together: late-game players in
-  enchanted, trimmed netherite with named weapons, new ones in leather and iron with stone tools.
+  another carried item in the hand. It's always the same one player (`HOME_PLAYER`); other names lead to their own pages.
 - **The chat log**: real rows (grouping, join and leave lines, deaths in the red band, advancements and kill weapons
-  in game colours with tooltips), the message box, which adds your line and gets a reply, and the who's-online bar.
-- **More**: three panels: Busiest times (the real `.weekgrid`), Fights (the real sortable `.cb-table`, updated as
-  deaths happen in the chat), and the join form. Then a closing call to action, and a footer of grass over dirt.
+  in game colours with tooltips), the message box, and the who's-online bar. The box is off for anyone who can't talk
+  there, and a line under it (`.home-chat-note`) says why, with a button to where that's put right.
+- **More**: three panels: Busiest times (the real `.weekgrid`), Fights (the top five of the last 7 days in the real
+  `.cb-table`) and the death log, cut to the height of the other two and fading out at the bottom.
+- **Liveview**: the dashboard's own view with the notes above it (`.ld-notes`): what the demo leaves out, as plain text, and on
+  the copy a second one on an amber tint with an amber edge (`.ld-note-copy`). Locations take the place of Players on
+  the view. The four boxes under it are only there while the view is live; Players online and Recent activity below them
+  are always as tall as four players (`.ld-lists`). The edge of a location is drawn like the game's world border.
+  Then a closing call to action, and a footer of grass over dirt.
 - **Our partners**: a banner per server in its own art, then a dashed open spot for the next one. Its chips (the
   banner's addresses, our Discord name and email) copy on a click: they lift a shade when pointed at, and a small
   "Copied" label (`.copied`: `--surface`, frame + lift, a `--good` pixel tick) rises a step over the chip and fades.
   The email chip also opens the mail app; the address is copied either way, for browsers with no mail app.
-- Clicking a player anywhere opens the dashboard's player card (`.pcard`).
+- Clicking a player anywhere leads to their page on the server's own site.
 - **In the visitor's language**: the language menu at the right of the top bar puts the whole page in one of 16
   languages (all but the Liveview example, the players' chat and the game's own messages), dates and numbers too.
   Under 860px the top bar's right-hand group (buttons, the switch and the language) stays together at the right

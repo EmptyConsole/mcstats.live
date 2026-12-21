@@ -28,7 +28,7 @@ Worker ── web chat connection (/api/ingest/link) ──► mod      "someone
 - **Mod → relay**, binary `0x02`: a piece of an asset: `u32` request id, `u8` flags (1 last piece, 2 no such
   asset), `u16` content type length, content type, bytes.
 - **Mod → relay**, text: `ping`; `x{"v":3,"code":"bad_message"}` to drop a viewer (`code`: `bad_message`,
-  `oversize`, `protocol_mismatch`, `off`).
+  `oversize`, `protocol_mismatch`, `off`, and for a [home page demo](#the-home-pages-demo-2230) `busy`).
 - **Relay → mod**, text, told apart by the first character: `o{"v":3,"who":"a@b.c","control":false}` a viewer
   opened the page; `g3` viewer 3 left; `c{"v":3,"on":true}` viewer 3 switched controls on or off;
   `m3 {…}` a message from viewer 3's page, as the page sent it; `a{"id":7,"name":"<sha256>.png"}` an asset
@@ -78,6 +78,36 @@ entering a key, or by an operator's `/liveview access` command:
   on for each connection: the page sends `arm`, the relay checks the account may use controls, and tells
   the mod with `c`. The mod only then accepts `command` and `container_move` from that viewer, and reports
   `control` in every `status`. A new connection always starts with controls off.
+
+## The home page's demo (2.23.0)
+
+mcstats.live's home page shows one server's world to its visitors. They are viewers like any other on the mod's socket,
+opened with a box they're held to:
+
+```
+o{"v":1000,"who":"mcstats.live home page","control":false,
+  "demo":{"dimension":"minecraft:overworld","x":0,"y":64,"z":0,"radius":1000}}
+```
+
+The mod says it can do this with `"demo":true` in `{"type":"liveview",…}`; the Worker never sends a `demo` to one that
+hasn't, since it would show an older mod's whole world. A `demo` the mod can't read is refused (`bad_message`), never
+opened without its box. `hub/Demo.java` is the whole of it:
+
+- **What the page may send**: `camera`, `subscribe_inventory`, `unsubscribe_inventory`, `open_container` and
+  `close_container`. Anything else is ignored, and `c` never gives a demo controls. The Worker has the same list.
+- **Where**: the camera stops at the box's edge (`radius`, at most 1000 blocks each way from the place, up and down too), and
+  players, entities, particles, containers and inventories outside it aren't sent. Neither are players who are spectators,
+  invisible or vanished.
+- **Coordinates**: positions both ways are measured from the corner of the chunk section the place is in, so
+  the page never learns where in the world it is. `hello` carries `"demo":{"radius","x","y","z"}` (the place itself, 0 to 16 on each
+  axis), and `status` has no `spawn` but `"pending"`, how much terrain round the camera is still to come.
+- **The server comes first**: chunks around a demo's camera are only read, never generated or ticked. All demos together get at
+  most 128 KiB in a batch, after the admins. When ticks have averaged over 45 ms for 30 seconds, every demo is dropped with `busy`.
+- **Moving to another place** is another `o` with the same number.
+- With `"copy":true` in `demo` the viewer is the dashboard making the copy it shows when the places are full (src/live/democopy.js):
+  faces no light reaches are left out, except within 32 blocks of the place and on sea and lake beds.
+
+Section frames for a demo are compact: see `FLAG_COMPACT` under [Items, containers, motion](#items-containers-motion-stage-4-10-november-2026).
 
 ## Status
 
@@ -484,9 +514,10 @@ The models file adds `variants` (climate → layer, for example `cold_pig#main`)
 ### Items, containers, motion (stage 4, 10 November 2026)
 
 - Section frame flag bit 8 (`FLAG_SHADED`): vanilla face shading and each element's `shade` flag are already in the vertex color; models with `"ambientocclusion": false` (cross plants) get flat light and no occlusion. The page must not shade again.
+- Section frame flag 16 (`FLAG_COMPACT`, 2.23.0, demos only): after the vertex count the mesh is 15 bytes a vertex instead of floats, stored a byte position at a time (every vertex's byte 0, then every vertex's byte 1, …) so that it compresses well. In order: `x`, `y`, `z` as `(value + 8) * 2048`, and `u`, `v` as `value * 32768`, each a u16, high byte first; `r`, `g`, `b` times 255; sky light; block light times 16.
 - Atlas meta gains `files`: `{name: url}` for `items` (resolved item models, see `ItemModels.java`), the glint textures, the default font and its glyph table, the tooltip sprites and the container screens.
 - Inventory slots gain `foil`, `color` (dye or potion tint), `damage`/`maxDamage`, `tooltip` (lines of `[text, rgb|-1, flags]` exactly as `ItemStack.getTooltipLines` builds them) and `contents` (shulker box, chest item or bundle contents).
-- Page → server `{"type":"open_container","dimension","x","y","z"}` and `{"type":"close_container"}`; server → page `{"type":"container",...,"kind","title","rows","slots","missing"}`, resent whenever the contents change (checked every 10 ticks).
+- Page → server `{"type":"open_container","dimension","x","y","z"}` and `{"type":"close_container"}`; server → page `{"type":"container",...,"kind","title","rows","slots","missing"}`, resent whenever the contents change (checked every 10 ticks). `"unopened":true` (2.23.0) says it's a loot container nobody has opened, whose contents the game hasn't picked yet.
 - `action` messages for `chat` and `system_message` gain `line`: the message as the game's chat shows it (for chat, `ChatType.Bound.decorate`, so "<Name> text" with team colors; for /say and /me their own forms), as `[text, rgb|-1, flags]` segments like tooltips. Action bar (overlay) messages are no longer sent as `system_message`. Since 2.1.0.
 - Page → server `{"type":"container_move","id","dimension"?,"x"?,"y"?,"z"?,"player","from","fromSlot","to","toSlot","amount","count"?,"item"?}` moves items between three sides: `c` the open container (needs the position), `p` an online player's inventory (0–8 hotbar, 9–35 main, 36–39 feet to head, 40 off hand) and `e` their ender chest (0–26). `toSlot` -1 is a shift-click, filled in the order the vanilla screen uses; `amount` 0 is the whole stack (swapping if the target holds something else), 1 one item, 2 half, 3 a plain swap (the number keys and F); `count` above 0 moves exactly that many and never swaps; `item`, when sent, must still be the item in the source slot or nothing moves. Armor slots take one matching piece, shulker boxes refuse what can't go in them, and other slots use `canPlaceItem`. The page draws a held stack on its cursor but nothing is held on the server: each move is one atomic step on the server thread, needs controls on (see Controls), and is written to the server log with the account that made it. Server → page `{"type":"container_result","id","ok","message","locked"?}`; `locked` means controls are off. Since 2.1.0 the `hello` message carries `"itemMoves":2`; the page only moves items when it sees that.
 - Chunks around each viewer's camera now simulate (`FLAG_SIMULATION`), so mobs there move; mobs within 128 blocks of a camera do not despawn for lack of a nearby player while a page is open.

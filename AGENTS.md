@@ -53,6 +53,7 @@ src/accounts/           who someone is and what they may do
 src/site/               the site's own API and pages, not any one server's
   site.js               /api/site/*: joining, making servers (/new wizard), keys, discard (Start over)
   status.js             the landing page's server status lookup
+  home.js               the landing page's real example server (HOME_SERVER): its summary, and its chat's "may I talk"
   seo.js                search engines: sitemap, robots, which server pages may be indexed (INDEXABLE)
   siteanalytics.js, sitecounts.js, census.js      the site's own analytics (operators only), hourly cron
   ops.js                operator-only routes (OPS_TOKEN) for scripts/legacy/copy-tenant.mjs and scripts/dev/fake-*.mjs
@@ -66,12 +67,16 @@ src/stats/              what a server records and reads back: ingest + reads per
   seasons.js            seasons (SEASONn_START settings split the data by time; nothing is copied)
   aliases.js, hidden.js   merging a player's accounts; hidden players (taken out of the numbers when read)
   chatrules.js          the chat log's hide and show rules
+  homesummary.js        what the landing page shows of its example server, worked out in that server's own object
   silences.js           when nothing was recorded (hatched on charts) and when the server was known to be off
 
 src/live/               the Durable Objects that hold WebSockets
   link.js               ServerLink DO: the mod's WebSocket, web chat into the game (chatRefusal, sendWebChat)
   presence.js           Presence DO: live online list pushed to open pages
   liveview.js           LiveRelay DO: Liveview between mod and admins
+  demo.js, demoseats.js the landing page's Liveview: its routes; eight live places and the line for them (in LiveRelay)
+  democopy.js           LiveCopy DO: the copy of the world everyone else sees, and making it
+  democonfig.js         the private home_demo setting (where the locations are: never in the repo) and shared numbers
 
 src/admin/              the Admin page's own routes
   admin.js, serveradmin.js, seasonadmin.js        Admin page actions
@@ -108,8 +113,9 @@ public/js/dashboard/    a server's pages
   admin-data.js         Admin → Import data and Export data (sql.js, fflate), loaded only when an admin opens them
   liveview.js           Liveview's page (three.js)
   dummy.js              made-up activity for /?dummydata
-public/js/home/         the landing page: home.js, home3d.js, homelive.js, homeworld.js, homefoot.js, and
-                        homesky.js, its sky (day and night), also behind /join, which wears its footer too
+public/js/home/         the landing page: home.js, home3d.js, homefoot.js, and homesky.js, its sky (day and night), also
+                        behind /join, which wears its footer too. Its Liveview: homedemo.js picks between the real
+                        server's (homelivedemo.js) and a made-up world (homelive.js, homeworld.js, homeexample.js)
 public/js/site/         site.js, the site pages (/join, /new, /account, /servers); site-analytics.js, the
                         operators' analytics page's script (served only to operators: wrangler.jsonc says how)
 public/js/shared/       used by more than one of those: ui.js (shared helpers), player3d.js (the 3D player),
@@ -236,9 +242,12 @@ old single-server database, which nothing reads any more.
   `teamViews()` in app.js.
 - Follow DESIGN.md for colours (tokens on `:root`, light and dark), the 2px shape system, type and motion.
   Respect `prefers-reduced-motion`.
-- The landing page (`/`) is all made up: one fictional server (Birchwood SMP) defined in home.js, and every
-  number, chart, chat line, fight and Liveview event is derived from that one dataset so they agree. Change the
-  data there, not in individual widgets. It reuses app.js's classes and builds pieces the way app.js does.
+- The landing page (`/`) shows one real public server (`HOME_SERVER` in wrangler.jsonc), with its owner's agreement:
+  every number, chart, chat line and fight comes from one summary of it (src/stats/homesummary.js) holding only what a
+  signed-out visitor sees on its own pages. It reuses app.js's classes and builds pieces the way app.js does, but never sets `window.MCS`
+  (its data is `window.MCS_HOME`). Its Liveview is the dashboard's liveview.js in demo mode (`window.MCS_LIVE_DEMO`), so a
+  change there reaches both. **The locations' coordinates are private**: they're only in the live DIRECTORY's
+  `home_demo` setting; never put them in code, tests, docs, commits or anything a page is sent.
   Its game textures come only through the allowlists in src/pages/mcassets.js (`TEXTURE_RE`, `FOOT_BLOCKS`, the home
   list); a new texture 404s until it's allowed there.
 - three.js is loaded from jsDelivr at a pinned version (`three@0.170.0`). Keep versions pinned.

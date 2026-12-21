@@ -1317,7 +1317,7 @@ export async function mount(ctx) {
   syncTime();
   // with a finger there's no flying: say what does work
   if (matchMedia('(pointer: coarse)').matches) $('help').textContent = 'Drag sideways to look around. Tap a player for their inventory.';
-  $('terrain').textContent = atlas.missing ? 'Some of the game’s textures didn’t load' : 'Birchwood SMP, an example';
+  $('terrain').textContent = atlas.missing ? 'Some of the game’s textures didn’t load' : 'An example world';
   $('s-mspt').textContent = mspt.toFixed(1);
   $('s-mobs').textContent = String(mobs.length + 11);
   stage.classList.add('ld-ready');

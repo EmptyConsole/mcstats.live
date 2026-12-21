@@ -31,6 +31,22 @@ public final class Messages {
 				+ "}}";
 	}
 
+	/**
+	 * The hello a home page demo gets: the same, plus the box its camera is held to and the place's middle, in the page's
+	 * own coordinates (hub.Demo). The world's own are never sent.
+	 */
+	public static String demoHello(long serverTime, int cameraChunkRadius, int entityRadiusBlocks, Demo demo) {
+		String hello = hello(serverTime, cameraChunkRadius, 0, entityRadiusBlocks);
+		return hello.substring(0, hello.length() - 1) + ",\"demo\":{\"radius\":" + demo.radius()
+				+ ",\"x\":" + round2(demo.centerX()) + ",\"y\":" + round2(demo.centerY()) + ",\"z\":" + round2(demo.centerZ()) + "}}";
+	}
+
+	/** The status a home page demo gets: no spawn (it says where things are), and how much terrain is still to come. */
+	public static String demoStatus(int viewers, boolean atlasReady, double mspt, dev.mcserverstats.liveview.snapshot.WorldSky sky, int pending) {
+		String status = status(viewers, 0, atlasReady, false, false, mspt, sky, null);
+		return status.substring(0, status.length() - 1) + ",\"pending\":" + pending + "}";
+	}
+
 	public static String players(List<PlayerSample> samples) {
 		StringBuilder out = new StringBuilder();
 		out.append("{\"type\":\"players\",\"players\":[");
@@ -280,6 +296,9 @@ public final class Messages {
 		out.append(",\"title\":").append(view.title() == null ? "[]" : view.title());
 		out.append(",\"rows\":").append(view.rows());
 		out.append(",\"missing\":").append(view.missing());
+		if (view.unopened()) {
+			out.append(",\"unopened\":true");
+		}
 		out.append(",\"slots\":");
 		slots(out, view.slots(), true);
 		return out.append('}').toString();

@@ -69,7 +69,10 @@
       { "name": "LIMITER", "class_name": "Limiter" },
       // DISCORD_RELAY is one per server too: everything the Discord bot posts by itself goes out through it
       // (src/discord/relay.js). See DISCORD.md.
-      { "name": "DISCORD_RELAY", "class_name": "DiscordRelay" }
+      { "name": "DISCORD_RELAY", "class_name": "DiscordRelay" },
+      // LIVE_COPY is one per location in the home page's Liveview: a copy of its terrain, for visitors who don't fit
+      // on the real server (src/live/democopy.js).
+      { "name": "LIVE_COPY", "class_name": "LiveCopy" }
     ]
   },
   "migrations": [
@@ -77,7 +80,8 @@
     { "tag": "v2", "new_sqlite_classes": ["Presence"] },
     { "tag": "v3", "new_sqlite_classes": ["LiveRelay"] },
     { "tag": "v4", "new_sqlite_classes": ["Tenant", "Limiter"] },
-    { "tag": "v5", "new_sqlite_classes": ["DiscordRelay"] }
+    { "tag": "v5", "new_sqlite_classes": ["DiscordRelay"] },
+    { "tag": "v6", "new_sqlite_classes": ["LiveCopy"] }
   ],
 
   // Secrets (npx wrangler secret put NAME), never put here:
@@ -101,6 +105,10 @@
     "SITE_ORIGIN": "https://mcstats.live",
     "EMAIL_FROM": "\"mcstats.live\" <noreply@emptyconsole.com>",
     "MAX_SERVERS_PER_OWNER": "3",
+    // The home page's example: a public server's own stats, with its owner's agreement (src/site/home.js), and the player
+    // whose page it shows (their Minecraft account's uuid).
+    "HOME_SERVER": "plex-smp",
+    "HOME_PLAYER": "fe4578b6-7067-44c1-9ebe-ddfcbfc77bea",
     // The Discord app (DISCORD.md, "Operator setup"): its Application ID and Public Key from the Developer
     // Portal. Both are public. Left empty, the bot is off and Admin → Discord says so.
     "DISCORD_APP_ID": "1575764612098428962",

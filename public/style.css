@@ -2406,7 +2406,7 @@ a.pcb-who:hover { text-decoration: underline; }
 .now { display: grid; gap: 1px; margin: 0 0 14px; background: var(--edge); box-shadow: var(--frame); }
 .now > .tiles { margin: 0; box-shadow: none; grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)); }
 .now > .now-online { padding: 10px 16px 12px; background: var(--surface); }
-.now-online[hidden] { display: none; }
+.now-online[hidden], .now-online:has(#w-chips:empty) { display: none; }
 /* a small heading over the list, with each viewer's Heads beside it */
 .now-online-head { display: flex; align-items: center; gap: 16px; margin-bottom: 10px; }
 .now-online-k { font-size: 13px; font-weight: 500; color: var(--ink-2); }
@@ -3310,9 +3310,6 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .home-ftext p { margin: 0; font-size: 15.5px; line-height: 1.5; color: var(--ink-2); }
 .home-ftext .home-try { margin-top: 18px; font-size: 13px; color: var(--muted); }
 .home-fvis { margin: 0; }
-.home-pick { display: flex; flex-wrap: wrap; gap: 14px 16px; margin-top: 22px; }
-.home-pick .chip { border: 0; font: inherit; font-size: 13px; font-weight: 550; color: var(--ink); cursor: pointer; }
-.home-pick .chip:focus-visible, .home-window .chip:focus-visible, .home-chat .chip:focus-visible { outline: 2px solid var(--series-1); outline-offset: 4px; }
 
 /* the example player's page: the page itself is the dashboard's (.player-top, .card, …) */
 .home-swap > * { animation: rise-in 0.3s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
@@ -3340,12 +3337,25 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .home-mini .cb-table td { padding-left: 4px; padding-right: 6px; }
 .home-mini .cb-table .pname { gap: 6px; }
 .home-mini .cb-table .pname img { width: 16px; height: 16px; }
-/* the join page's form, already filled in */
-.home-join { margin: 0; }
-.home-join .site-input { display: flex; align-items: center; min-height: 36px; }
-.home-pass { letter-spacing: 0.15em; }
-.home-pass i { width: 1px; height: 16px; margin-left: 2px; background: var(--series-1); }
-.home-join .site-go { text-decoration: none; }
+/* who's on, in the hero window: a few rows, then it scrolls */
+.home-window .now-online-scroll { overflow-y: auto; }
+/* the death log beside the other two: as many rows as their height leaves room for, fading out at the bottom */
+.home-mini { min-height: 0; }
+.home-deaths { flex: 1 1 0; min-height: 260px; overflow: hidden; margin: 0 -6px; mask-image: linear-gradient(#000 calc(100% - 48px), transparent); }
+.home-deaths .dl-day { margin: 8px 6px 4px; }
+.home-deaths .dl-day:first-child { margin-top: 0; }
+.dl-time-plain, .dl-time-plain:hover { cursor: default; color: var(--muted); text-decoration: none; }
+.home-mini-all { align-self: flex-start; margin-top: 14px; }
+.home-mini > #m-week { margin-bottom: auto; }
+.home-mini > #m-fights { margin-bottom: auto; }
+/* why this visitor can't talk in the example server's chat, and the way there */
+.home-chat-note { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px 10px 14px; border-top: 1px solid var(--edge); background: var(--surface-2); font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.home-chat-note[hidden] { display: none; }
+.home-chat-note > span { flex: 1 1 240px; }
+.home-chat-note .btn { text-decoration: none; }
+.home-chat .chat-compose:has(+ .home-chat-note:not([hidden])) ~ .chat-online .online-pill { bottom: 130px; }
+.home-wbrand a, .home-pname a { color: inherit; text-decoration: none; }
+.home-wbrand a:hover, .home-pname a:hover { text-decoration: underline; }
 
 /* ---- Liveview, as an example to fly around (public/js/home/homelive.js): the real one's World tab, with its own classes (.lv-…) ---- */
 .home-live { --gap: 100px; }
@@ -3473,7 +3483,32 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .home .mc-held { left: 0; top: 0; }
 .home .mc-held .ld-item, .home .mc-held .ld-glint { left: 0; top: 0; }
 .home .mc-held[hidden] { display: none; }
-/* who's online, under the world */
+/* the real server's (public/js/home/homelivedemo.js): what a demo leaves out, said above it, and the locations to pick from */
+.ld-notes { display: grid; gap: 8px; margin: 0 0 14px; max-width: 860px; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.ld-notes p { margin: 0; }
+.ld-note-copy { padding: 9px 12px; color: var(--ink); background: color-mix(in srgb, var(--warning) 12%, var(--surface)); box-shadow: inset 3px 0 0 var(--warning); }
+.ld-real > .ld-view { cursor: crosshair; }
+.ld-real .lv-chat { width: auto; }
+.ld-places { width: min(260px, calc(100% - 24px)); }
+#lv-side-list { display: grid; gap: 2px; margin: 0 -6px -4px; }
+.ld-place { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 8px; border: 0; font: inherit; font-size: 13.5px; font-weight: 600; text-align: left; color: var(--ink); background: none; cursor: pointer; }
+.ld-place small { font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.ld-place:hover:not(:disabled) { background: var(--surface-2); }
+.ld-place[aria-current="true"] { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--series-1); }
+.ld-place:disabled { color: var(--muted); cursor: default; }
+.ld-place:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
+.ld-demo .lv-toast { z-index: 90; }
+/* the two lists are as tall as four players, whatever has been going on */
+.ld-lists { --rows: 178px; }
+#ld-players, .ld-feed { height: var(--rows); overflow: hidden; }
+.ld-who { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 10px; height: 38px; border-top: 1px solid var(--grid); font-size: 13.5px; }
+.ld-who:first-child { border-top: 0; }
+.ld-who > a, .ld-who > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ld-who small { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ld-more { display: inline-block; margin-top: 3px; font-size: 12.5px; color: var(--muted); text-underline-offset: 2px; }
+.ld-more:hover { color: var(--ink); }
+#ld-players > .empty, .ld-feed > .empty { height: 100%; display: grid; place-items: center; }
+/* who's online, under the made-up world */
 .ld-prow { display: grid; grid-template-columns: 24px auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--grid); font-size: 13.5px; }
 .ld-prow:first-child { border-top: 0; padding-top: 0; }
 .ld-prow .lv-face { width: 24px; height: 24px; }
@@ -3724,7 +3759,6 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
 .home-end h2 { font-size: 46px; text-shadow: 4px 4px 0 var(--title-shadow); }
 .home-end p { font-size: 17px; color: color-mix(in srgb, var(--ink) 50%, var(--ink-2)); }
 @media (max-width: 600px) { .home-end h2 { font-size: 34px; text-shadow: 3px 3px 0 var(--title-shadow); } }
-.home-pick .chip[aria-pressed="true"] { --pc: var(--picked); background: var(--picked); color: var(--ink); box-shadow: var(--pixel), var(--picked-line), var(--drop-sm); }
 .home .chat-send, .home .chat-send:not(:disabled) { --pc: var(--edge); background: var(--raise); color: var(--ink); box-shadow: var(--frame); }
 .home .chat-send:disabled { background: var(--surface-2); color: var(--muted); }
 
