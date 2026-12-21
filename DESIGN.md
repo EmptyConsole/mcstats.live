@@ -350,6 +350,9 @@ has is a bug.
   banner's addresses, our Discord name and email) copy on a click: they lift a shade when pointed at, and a small
   "Copied" label (`.copied`: `--surface`, frame + lift, a `--good` pixel tick) rises a step over the chip and fades.
   The email chip also opens the mail app; the address is copied either way, for browsers with no mail app.
+- **Real data is said to be real**: every part drawn from the example server has "Real data from PLEX SMP!" (`.home-real`: 13.5px/600 `--ink`
+  after an 8px `--good` square) under its description, in the first window's bar, and over Liveview while that's the server's
+  own world. Nothing made up ever has it.
 - Clicking a player anywhere leads to their page on the server's own site.
 - **In the visitor's language**: the language menu at the right of the top bar puts the whole page in one of 16
   languages (all but the Liveview example, the players' chat and the game's own messages), dates and numbers too.

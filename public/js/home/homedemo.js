@@ -8,7 +8,8 @@ export async function mount(home) {
   const real = await fetch('/api/site/demo').then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const what = document.getElementById('live-what');
   if (real?.places?.length) {
-    what.textContent = L('Below is {server}, one of the servers on mcstats.', { server: home.data.name });
+    what.className = 'home-real';
+    what.textContent = L('Real data from PLEX SMP!');
     const { mountDemo } = await import('/js/home/homelivedemo.js');
     return mountDemo(home, real);
   }

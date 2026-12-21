@@ -1266,6 +1266,7 @@
     (async () => {
       for (let wait = 2000; !D; wait = Math.min(60000, wait * 2)) {
         D = await fetch('/api/site/home').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        document.documentElement.classList.toggle('home-nodata', !D); // nothing real to show yet, so nothing says it's real
         if (!D) {
           $('w-chart').replaceChildren(h('div', { class: 'empty-chart', text: L('The example server’s stats can’t be reached right now.') }));
           await new Promise((r) => { setTimeout(r, wait); });

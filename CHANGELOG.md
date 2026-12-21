@@ -52,6 +52,7 @@ Nothing yet.
   or point is a week instead of a day. The dates under them no longer run into each other, here or on the Activity page's daily chart, and
   big numbers beside them aren't cut off.
 - A finished season longer than 400 days shows its real **Season length**.
+- Each part of the home page that shows PLEX SMP's own stats says so: "Real data from PLEX SMP!"
 - The home page's first example no longer has Activity, Combat and Chat log buttons at its top: it only shows Activity.
 - **The home page in Arabic** is no longer wider than a phone's screen.
 - **Combat** starts on the last 7 days instead of all time.
