@@ -24,7 +24,7 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-22 · mod 2.25.0
+## 2026-12-22 · mod 2.25.0, 2.25.1
 
 ### Website
 
@@ -33,6 +33,11 @@ Nothing yet.
   from the server (needs mod 2.25.0).
 - **Liveview** stops asking the server for the world while you're on the player list, the log or the console, or in another
   tab (needs mod 2.25.0).
+
+### Mod 2.25.1
+
+- Players are told about the server's mcstats page 5 seconds after they join, instead of a minute.
+  [Details](mod/CHANGELOG.md#2251-2026-12-22)
 
 ### Mod 2.25.0
 

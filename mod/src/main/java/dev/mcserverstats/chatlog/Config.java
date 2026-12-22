@@ -22,7 +22,7 @@ import dev.mcserverstats.liveview.LiveSettings;
 // backend (2.18.0): on a network (several servers behind a proxy on one mcstats page), which of them this is, sent
 // with every upload and connection as X-MCS-Backend. "" on a single server, and when backend= isn't a good name.
 // noticeEvery15Minutes (2.20.0): false stops the "tracked by mcstats.live" message everyone on hears every 15 minutes
-// (TrackingNotice). The one each player hears a minute after joining is sent either way.
+// (TrackingNotice). The one each player hears 5 seconds after joining is sent either way.
 // noticeFirstJoinOnly (2.24.0): true sends that one after joining only the first time a player joins, not every time.
 // Off unless the file says so. It's left out of TEMPLATE on purpose, so it's in no new config file or the dashboard's
 // config file builder, and out of the README and release notes: owners who need it are told to add the line.
@@ -72,7 +72,7 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 			# true = on, false = off. Liveview works either way.
 			web_chat=true
 
-			# Players are told this server's stats are on mcstats.live, with a link to its page: each one a minute after
+			# Players are told this server's stats are on mcstats.live, with a link to its page: each one 5 seconds after
 			# joining, and everyone on every 15 minutes. false = no message every 15 minutes (2.20.0); the one after
 			# joining is still sent. A file without this line has it on.
 			notice_every_15_minutes=true

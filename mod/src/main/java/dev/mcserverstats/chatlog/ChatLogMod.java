@@ -161,7 +161,7 @@ public final class ChatLogMod {
 		McstatsCommands.load(dir.resolve("mcstats-commands-off.txt")); // the ones switched off on the dashboard (2.4.0)
 		menus = new McstatsMenus(profiles, this::page, new Accounts(link));
 		advancements = new AdvancementReporter(uploader);
-		// "this server's stats are tracked by mcstats", a minute after each join and every 15 minutes (unless
+		// "this server's stats are tracked by mcstats", 5 seconds after each join and every 15 minutes (unless
 		// notice_every_15_minutes=false; notice_first_join_only=true keeps the one after a join to a player's first)
 		notice = new TrackingNotice(this::page, this::unlogged, this::noticeToEveryone, () -> uploader.config().noticeEvery15Minutes(),
 				() -> uploader.config().noticeFirstJoinOnly());

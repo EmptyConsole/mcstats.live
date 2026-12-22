@@ -16,7 +16,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 
 // Lets players know this server's stats are tracked by mcstats, with a link to the server's page: each player hears
-// it a minute after they join (2.20.0; two seconds after before that), and
+// it 5 seconds after they join (2.25.1; a minute after from 2.20.0, two seconds before that), and
 // everyone on hears it every 15 minutes the server is up, unless notice_every_15_minutes=false (2.20.0). The one after
 // joining can't be turned off, but notice_first_join_only=true (2.24.0) sends it only on a player's first join. Only once the dashboard has said where the server's page is: the web chat connection's
 // hello, or any upload that got in (2.7.1; before that a server with web_chat=false never sent it). Until then
@@ -25,10 +25,10 @@ import net.minecraft.stats.Stats;
 // since only the player who joined saw it.
 final class TrackingNotice {
 	private static final long EVERY_NANOS = 15L * 60 * 1_000_000_000L;
-	// after a join, once they've settled in, rather than among the join message and whatever else greets them
-	private static final long AFTER_JOIN_NANOS = 60L * 1_000_000_000L;
-	// the same minute in ticks, as the game counts time played
-	private static final int AFTER_JOIN_TICKS = 60 * 20;
+	// after a join, just behind the join message and whatever else greets them
+	private static final long AFTER_JOIN_NANOS = 5L * 1_000_000_000L;
+	// the same time in ticks, as the game counts time played
+	private static final int AFTER_JOIN_TICKS = 5 * 20;
 
 	private final Supplier<String> page; // the server's dashboard page, ending in "/", or null
 	private final BiConsumer<Component, Runnable> unlogged;
@@ -56,14 +56,14 @@ final class TrackingNotice {
 		joins.clear();
 	}
 
-	// Server thread: a player joined. They hear it a minute from now, if they're still on.
+	// Server thread: a player joined. They hear it in 5 seconds, if they're still on.
 	void joined(ServerPlayer player) {
 		if (joins.size() < 500) joins.add(new Pending(player.getUUID(), System.nanoTime() + AFTER_JOIN_NANOS, isFirst(player)));
 	}
 
 	// Whether this counts as a player's first join, by the time played in the game's own statistics, which are kept with
 	// the world: so nobody who already plays here is taken for new when the setting is switched on, and there's no list
-	// to keep. Someone who left before their minute was up hasn't heard it yet, so their next join still counts.
+	// to keep. Someone who left before those 5 seconds were up hasn't heard it yet, so their next join still counts.
 	private static boolean isFirst(ServerPlayer player) {
 		return player.getStats().getValue(Stats.CUSTOM, Stats.PLAY_TIME) < AFTER_JOIN_TICKS;
 	}

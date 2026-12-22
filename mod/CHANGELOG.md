@@ -23,6 +23,13 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.25.1 (2026-12-22)
+
+### Changed
+
+- **The message after joining comes sooner.** Each player is told about the server's mcstats page 5 seconds after they join,
+  instead of a minute.
+
 ## 2.25.0 (2026-12-22)
 
 ### Fixed
