@@ -4760,6 +4760,25 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .cfg-head { margin: 8px 0 0; font-size: 14px; }
 .cfg-out { max-height: 320px; overflow: auto; }
 
+/* the foot of every page: what we could make for it, and how to reach us (app.js paintReach) */
+.reach { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 28px; }
+.reach-say { flex: 1 1 340px; min-width: 0; }
+.reach h2 { margin: 0 0 4px; }
+.reach p { margin: 0; max-width: 72ch; font-size: 14px; color: var(--ink-2); }
+/* the chat log fills the window exactly, so there it's one line */
+body.chat-mode .reach { flex: none; flex-wrap: nowrap; margin: 10px 0 0; padding: 6px 12px; }
+body.chat-mode .reach-say { display: flex; flex: 1 1 0; align-items: baseline; gap: 10px; }
+body.chat-mode .reach :is(h2, p) { margin: 0; font-size: 13px; white-space: nowrap; }
+body.chat-mode .reach p { overflow: hidden; text-overflow: ellipsis; }
+body.chat-mode .reach .home-partner-reach { flex-wrap: nowrap; margin: 0; }
+body.chat-mode .reach .home-partner-chip { padding-block: 3px; }
+@media (max-width: 1100px) { body.chat-mode .reach code { display: none; } }
+@media (max-width: 700px) {
+  body.chat-mode .reach :is(p, .home-partner-via) { display: none; }
+  body.chat-mode .reach h2 { overflow: hidden; text-overflow: ellipsis; }
+  body.chat-mode .reach .home-partner-chip { padding-inline: 10px; }
+}
+
 /* Admin → Moderation (public/js/dashboard/moderation.js): the list of rewinds, one rewind's page, and what gets recorded */
 .adm-mod .afind, .adm-mod .adm-rail-list > :not(#adm-tab-rewinds) { display: none; } /* all a mod has of Admin */
 .rw-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }

@@ -594,4 +594,14 @@ window.MCS_I18N = { lang: 'vi', strings: {
   // the in-game commands of Moderation
   "Report a player you think is cheating; the moment is recorded for the mods": "Báo cáo người chơi mà bạn nghĩ đang gian lận; khoảnh khắc đó được ghi lại cho kiểm duyệt viên",
   "Record a player for a while (mods and admins)": "Ghi hình một người chơi trong một lúc (kiểm duyệt viên và quản trị viên)",
+  // the foot of every page: need something custom
+  "Need something custom?": "Cần thứ gì đó riêng?",
+  "Want your own numbers, charts or sections on this page?": "Bạn muốn có số liệu, biểu đồ hoặc mục riêng trên trang này?",
+  "Want player pages to show something more, like ranks, levels or money?": "Bạn muốn trang người chơi hiện thêm thứ khác, như cấp bậc, cấp độ hay tiền?",
+  "Want the chat log to do something more?": "Bạn muốn nhật ký chat làm được nhiều hơn?",
+  "Want your own fight stats, bounties or leaderboards here?": "Bạn muốn có thống kê chiến đấu, tiền thưởng hoặc bảng xếp hạng riêng ở đây?",
+  "Want Liveview to show something from your own mods or plugins?": "Bạn muốn Liveview hiện thứ gì đó từ mod hoặc plugin của riêng bạn?",
+  "Want a page like this for your own plugin or game mode?": "Bạn muốn một trang như thế này cho plugin hoặc chế độ chơi của riêng bạn?",
+  "The mcstats team can build it for your server. Message us on Discord or send us an email.": "Đội ngũ mcstats có thể làm điều đó cho máy chủ của bạn. Hãy nhắn cho chúng tôi trên Discord hoặc gửi email.",
+  "Email": "Email",
 } };

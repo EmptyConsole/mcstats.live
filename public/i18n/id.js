@@ -594,4 +594,14 @@ window.MCS_I18N = { lang: 'id', strings: {
   // the in-game commands of Moderation
   "Report a player you think is cheating; the moment is recorded for the mods": "Laporkan pemain yang menurutmu curang; momennya direkam untuk para moderator",
   "Record a player for a while (mods and admins)": "Rekam seorang pemain selama beberapa waktu (moderator dan admin)",
+  // the foot of every page: need something custom
+  "Need something custom?": "Butuh sesuatu yang khusus?",
+  "Want your own numbers, charts or sections on this page?": "Ingin angka, grafik, atau bagianmu sendiri di halaman ini?",
+  "Want player pages to show something more, like ranks, levels or money?": "Ingin halaman pemain menampilkan hal lain, seperti pangkat, level, atau uang?",
+  "Want the chat log to do something more?": "Ingin log chat bisa melakukan lebih banyak?",
+  "Want your own fight stats, bounties or leaderboards here?": "Ingin statistik pertarungan, hadiah buronan, atau papan peringkatmu sendiri di sini?",
+  "Want Liveview to show something from your own mods or plugins?": "Ingin Liveview menampilkan sesuatu dari mod atau plugin-mu sendiri?",
+  "Want a page like this for your own plugin or game mode?": "Ingin halaman seperti ini untuk plugin atau mode permainanmu sendiri?",
+  "The mcstats team can build it for your server. Message us on Discord or send us an email.": "Tim mcstats bisa membuatnya untuk servermu. Hubungi kami di Discord atau lewat email.",
+  "Email": "Email",
 } };

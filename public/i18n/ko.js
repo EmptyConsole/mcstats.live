@@ -594,4 +594,14 @@ window.MCS_I18N = { lang: 'ko', strings: {
   // the in-game commands of Moderation
   "Report a player you think is cheating; the moment is recorded for the mods": "치트를 쓴다고 생각되는 플레이어를 신고합니다. 그 순간이 중재자를 위해 녹화됩니다",
   "Record a player for a while (mods and admins)": "플레이어를 한동안 녹화합니다(중재자와 관리자)",
+  // the foot of every page: need something custom
+  "Need something custom?": "맞춤 기능이 필요하신가요?",
+  "Want your own numbers, charts or sections on this page?": "이 페이지에 나만의 수치, 차트 또는 섹션을 넣고 싶으신가요?",
+  "Want player pages to show something more, like ranks, levels or money?": "플레이어 페이지에 등급, 레벨, 돈 같은 것도 표시하고 싶으신가요?",
+  "Want the chat log to do something more?": "채팅 로그에 더 많은 기능이 필요하신가요?",
+  "Want your own fight stats, bounties or leaderboards here?": "여기에 나만의 전투 통계, 현상금 또는 순위표를 넣고 싶으신가요?",
+  "Want Liveview to show something from your own mods or plugins?": "Liveview에 직접 쓰는 모드나 플러그인의 내용을 표시하고 싶으신가요?",
+  "Want a page like this for your own plugin or game mode?": "직접 만든 플러그인이나 게임 모드를 위한 이런 페이지가 필요하신가요?",
+  "The mcstats team can build it for your server. Message us on Discord or send us an email.": "mcstats 팀이 서버에 맞게 만들어 드릴 수 있습니다. Discord나 이메일로 연락해 주세요.",
+  "Email": "이메일",
 } };

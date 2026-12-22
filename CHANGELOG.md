@@ -33,7 +33,8 @@ Nothing yet.
   tick, with their turning, clicks, reach, speed and time in the air drawn underneath. Search and sort them, say whether
   it was cheating, and leave notes for the other mods. Rewinds are 10 seconds long and kept for 7 days; partner servers can
   save up to 2 minutes for 30 days, and record a player for up to 15 minutes. Coordinates are hidden unless an admin shows them (needs mod 2.26.0).
-- **Moderation** says how to reach us if you'd like your own anticheat or flagging system connected to it.
+- **Every page and Admin section** ends with how to reach us if you'd like something made for your server there, from a page for your own
+  plugin to your own anticheat connected to Moderation.
 - **Roles** has a **Mod** role, which gets Moderation and nothing else of the admin page, and **staff by Minecraft name**:
   mods and admins who can flag and record players in game, and review rewinds once their account is connected.
 

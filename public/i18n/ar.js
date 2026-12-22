@@ -595,4 +595,14 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   // the in-game commands of Moderation
   "Report a player you think is cheating; the moment is recorded for the mods": "أبلغ عن لاعب تظن أنه يغش؛ تُسجَّل تلك اللحظة للمراقبين",
   "Record a player for a while (mods and admins)": "سجّل لاعبًا لبعض الوقت (المراقبون والمشرفون)",
+  // the foot of every page: need something custom
+  "Need something custom?": "هل تحتاج إلى شيء مخصص؟",
+  "Want your own numbers, charts or sections on this page?": "هل تريد أرقامك أو رسومك البيانية أو أقسامك الخاصة في هذه الصفحة؟",
+  "Want player pages to show something more, like ranks, levels or money?": "هل تريد أن تعرض صفحات اللاعبين المزيد، كالرتب أو المستويات أو المال؟",
+  "Want the chat log to do something more?": "هل تريد أن يفعل سجل الدردشة المزيد؟",
+  "Want your own fight stats, bounties or leaderboards here?": "هل تريد هنا إحصاءات قتال أو مكافآت أو لوحات صدارة خاصة بك؟",
+  "Want Liveview to show something from your own mods or plugins?": "هل تريد أن يعرض Liveview شيئًا من موداتك أو إضافاتك الخاصة؟",
+  "Want a page like this for your own plugin or game mode?": "هل تريد صفحة كهذه لإضافتك أو نمط لعبك الخاص؟",
+  "The mcstats team can build it for your server. Message us on Discord or send us an email.": "يمكن لفريق mcstats بناء ذلك لخادمك. راسلنا على Discord أو عبر البريد الإلكتروني.",
+  "Email": "البريد",
 } };

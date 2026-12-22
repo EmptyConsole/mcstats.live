@@ -594,4 +594,14 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   // the in-game commands of Moderation
   "Report a player you think is cheating; the moment is recorded for the mods": "举报你认为在作弊的玩家;那一刻会录下来给版主查看",
   "Record a player for a while (mods and admins)": "录制某个玩家一段时间(版主和管理员)",
+  // the foot of every page: need something custom
+  "Need something custom?": "需要定制功能?",
+  "Want your own numbers, charts or sections on this page?": "想在此页面加入自己的数据、图表或版块吗?",
+  "Want player pages to show something more, like ranks, levels or money?": "想让玩家页面显示更多内容,比如头衔、等级或金钱吗?",
+  "Want the chat log to do something more?": "想让聊天记录有更多功能吗?",
+  "Want your own fight stats, bounties or leaderboards here?": "想在这里加入自己的战斗统计、悬赏或排行榜吗?",
+  "Want Liveview to show something from your own mods or plugins?": "想让 Liveview 显示你自己的模组或插件的内容吗?",
+  "Want a page like this for your own plugin or game mode?": "想为自己的插件或游戏模式做一个这样的页面吗?",
+  "The mcstats team can build it for your server. Message us on Discord or send us an email.": "mcstats 团队可以为你的服务器制作。请在 Discord 上联系我们或发送电子邮件。",
+  "Email": "邮件",
 } };
