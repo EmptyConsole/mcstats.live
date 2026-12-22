@@ -23,6 +23,22 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.26.3 (2026-12-22)
+
+### Fixed
+
+- **Armor shows on every version.** In Liveview and rewinds, players and mobs looked unarmored on Minecraft 1.21.8 and older, on Fabric,
+  Paper and Forge alike. From 1.20.1 on they now wear what they have on, with dyed leather in its color and the
+  enchantment glint. Baby mobs' armor fits them, on 1.21.9 to 1.21.11 too, where it was an adult's size.
+- **Animals have their own looks.** Before 1.21.5 every cat was black, every horse brown and every parrot blue. Cats, wolves, horses, llamas,
+  rabbits, parrots, foxes, frogs, axolotls and mooshrooms now look as they do in the game. On 1.21.5 to 1.21.11 this also
+  fixes dark brown horses, trader llamas, and the cats, rabbits and llamas that were drawn in the wrong color.
+
+### Good to know
+
+- **Nothing to set up.** It all comes from the client jar the mod already keeps, and nothing changes on 26.1 and newer. Armor from other
+  mods shows if its textures are where Minecraft keeps its own.
+
 ## 2.26.2 (2026-12-22)
 
 ### Fixed

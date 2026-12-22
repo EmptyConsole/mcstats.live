@@ -50,6 +50,7 @@ public final class AssetPipeline {
 	//$$ 	to.put("minecraft:mannequin", "minecraft:entity/player/wide/steve");
 	//$$ 	to.put("minecraft:polar_bear", "minecraft:entity/bear/polarbear");
 	//$$ 	to.put("minecraft:skeleton_horse", "minecraft:entity/horse/horse_skeleton");
+	//$$ 	to.put("minecraft:trader_llama", "minecraft:entity/llama/creamy");
 	//$$ 	to.put("minecraft:tropical_fish", "minecraft:entity/fish/tropical_a");
 	//$$ 	to.put("minecraft:zombie_horse", "minecraft:entity/horse/horse_zombie");
 	//$$ 	for (String kind : List.of("chest", "command_block", "furnace", "hopper", "spawner", "tnt")) {
@@ -66,6 +67,11 @@ public final class AssetPipeline {
 	/** Second textures some projectiles switch to: tipped arrows and the blue (dangerous) wither skull. */
 	private static final List<String> EXTRA_ENTITY_TEXTURES = List.of(
 			"minecraft:entity/projectiles/arrow_tipped", "minecraft:entity/wither/wither_invulnerable");
+	/**
+	 * Animals whose looks were in files named only for the look until 26.1 (cat/white, rabbit/white, llama/white), where
+	 * {@link #entityTextures} keeps one file of each name.
+	 */
+	private static final Set<String> LOOK_FOLDERS = Set.of("cat", "llama", "rabbit");
 	private static final String WIDE_SKIN = "minecraft:entity/player/wide/steve";
 	private static final String SLIM_SKIN = "minecraft:entity/player/slim/alex";
 
@@ -146,6 +152,9 @@ public final class AssetPipeline {
 			Map<String, String> equipmentTextures = source.list("textures/entity/equipment", ".png", true);
 			textures.putAll(prefixed(equipmentTextures, "entity/equipment/"));
 			Map<String, byte[]> equipment = readAll(source, source.list("equipment", ".json", false));
+			if (equipment.isEmpty()) {
+				equipment = oldEquipment(source, textures);
+			}
 			Map<String, List<String>> particles = particleSprites(source);
 			Map<String, byte[]> itemDefinitions = readAll(source, source.list("items", ".json", false));
 			for (String key : ItemModels.specialTextures(source)) {
@@ -164,6 +173,12 @@ public final class AssetPipeline {
 			Map<String, String> entityTextures = entityTextures(foundEntityTextures);
 			for (String key : new TreeSet<>(entityTextures.values())) {
 				textures.putIfAbsent(key, texturePath(key));
+			}
+			for (String key : foundEntityTextures.keySet()) {
+				String path = key.substring(key.indexOf(':') + 1);
+				if (key.startsWith("minecraft:") && path.indexOf('/') == path.lastIndexOf('/') && LOOK_FOLDERS.contains(path.split("/")[0])) {
+					textures.putIfAbsent("minecraft:entity/" + path, texturePath("minecraft:entity/" + path));
+				}
 			}
 			// Every chest texture (single and double halves, trapped, ender, copper stages): the page draws placed chests.
 			for (String key : foundEntityTextures.keySet()) {
@@ -402,6 +417,43 @@ public final class AssetPipeline {
 			}
 		}
 		return out;
+	}
+
+	/**
+	 * What armor looks like before 1.21.4, as the equipment files it has had since. 1.21.2 and 1.21.3 kept the same files in
+	 * {@code models/equipment}. Before that there were none: a material's textures were
+	 * {@code textures/models/armor/<material>_layer_1.png} (2 for leggings), and one with an {@code _overlay} beside it was
+	 * dyed under that. Those go in the atlas by the names they have now. (1.20.1, 1.21.1 and 1.21.3 jar listings.)
+	 */
+	private static Map<String, byte[]> oldEquipment(AssetSource source, Map<String, String> textures) {
+		Map<String, byte[]> moved = readAll(source, source.list("models/equipment", ".json", false));
+		if (!moved.isEmpty()) {
+			return moved;
+		}
+		Map<String, String> found = source.list("textures/models/armor", ".png", false);
+		Map<String, StringBuilder> layers = new TreeMap<>();
+		for (String key : new TreeSet<>(found.keySet())) {
+			boolean leggings = key.endsWith("_layer_2");
+			if (!leggings && !key.endsWith("_layer_1")) {
+				continue;
+			}
+			String material = key.substring(0, key.length() - "_layer_1".length());
+			String kind = leggings ? "humanoid_leggings" : "humanoid";
+			String atlasKey = material.replaceFirst(":", ":entity/equipment/" + kind + "/");
+			textures.putIfAbsent(atlasKey, found.get(key));
+			StringBuilder out = layers.computeIfAbsent(material, k -> new StringBuilder());
+			out.append(out.length() == 0 ? "" : ",").append('"').append(kind).append("\":[{\"texture\":\"").append(material).append('"');
+			String overlay = found.get(key + "_overlay");
+			if (overlay != null) {
+				textures.putIfAbsent(atlasKey + "_overlay", overlay);
+				// undyed leather's brown (DyeableLeatherItem.DEFAULT_LEATHER_COLOR, DyedItemColor.LEATHER_COLOR)
+				out.append(",\"dyeable\":{\"color_when_undyed\":").append(0xA06540).append("}},{\"texture\":\"").append(material).append("_overlay\"");
+			}
+			out.append("}]");
+		}
+		Map<String, byte[]> equipment = new HashMap<>();
+		layers.forEach((material, kinds) -> equipment.put(material, ("{\"layers\":{" + kinds + "}}").getBytes(StandardCharsets.UTF_8)));
+		return equipment;
 	}
 
 	/**

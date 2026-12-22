@@ -569,13 +569,15 @@ Entity samples and player samples carry `"look":{"light","texture"?,"model"?,"va
 - `light`: sky light × 16 + block light, at the entity's block. The page tints the model with the same lightmap as the terrain.
 - `texture`: the exact texture id of a data-driven variant (wolf, cat, pig, cow, chicken, frog), already picked for baby, tame and so on.
 - `model`: the variant's model type (`normal`, `cold`, `warm`).
-- `variant`: the serialized name of an enum variant (fox, rabbit, parrot, llama, axolotl, horse, mooshroom).
+- `variant`: the serialized name of an enum variant (fox, rabbit, parrot, llama, axolotl, horse, mooshroom). Before 26.1 a dark brown horse is `darkbrown`, as its texture is named (2.26.3).
 - `wool`: sheep wool color as 0xRRGGBB, -2 when sheared, -1 otherwise.
 - `armor` and `dye`: equipment asset ids for head, chest, legs and feet (`""` for none), and the dyed color per slot (-1 when undyed).
 - `main` and `off`: the held item ids.
 - `cape`: the hashed cape asset path, for players only.
 
 The models file adds `variants` (climate → layer, for example `cold_pig#main`), `armor` (the `#helmet`, `#chestplate`, `#leggings` and `#boots` layers per mob), and on `player`: `cape`, `wideArmor` and `slimArmor`. The atlas meta adds `equipment`, an object of the form `{asset:{kind:[[textureKey, undyedColor|null]]}}`, read from `assets/*/equipment/*.json`.
+
+Older versions send the same (2.26.3), though they kept it differently. Before 1.21.9 there were two armor layers, `#inner_armor` and `#outer_armor`, which the mod splits into the four. 1.21.2 and 1.21.3 have the equipment files in `models/equipment`; before that there were none, so the mod makes `equipment` from `textures/models/armor/<material>_layer_1.png` and `_layer_2.png`. Before 26.1 an entity also has `babyArmor`, the four layers fitted to its `baby` model.
 
 ### Items, containers, motion (stage 4, 10 November 2026)
 

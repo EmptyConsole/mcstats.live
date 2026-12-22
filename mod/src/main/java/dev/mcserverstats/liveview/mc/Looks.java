@@ -31,6 +31,9 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
  * StringRepresentable; {@code Sheep.getColor/isSheared}, {@code DyeColor.getTextureDiffuseColor};
  * {@code DataComponents.EQUIPPABLE} ({@code Equippable.assetId()}), {@code DYED_COLOR} ({@code DyedItemColor.rgb()});
  * {@code LivingEntity.getItemBySlot/getMainHandItem}; {@code LightEventListener.getLightValue(BlockPos)}.
+ *
+ * <p>Before 1.21.5 the animals say it themselves ({@code getVariant()}: VERIFIED by javap on 1.20.1, 1.20.4, 1.20.6, 1.21.1,
+ * 1.21.3 and 1.21.4): a texture for cats, frogs and, from 1.20.5, wolves, and a StringRepresentable enum for the rest.
  */
 public final class Looks {
 	private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
@@ -112,7 +115,26 @@ public final class Looks {
 		//$$ 	texture = frog.value().assetInfo().id().toString();
 		//$$ }
 		//#else
-		//$$ // before 1.21.5 mobs had no variant components: Liveview draws their default look
+		//$$ // before 1.21.5 there were no variant components: the animals themselves say which texture they have
+		//$$ if (entity instanceof net.minecraft.world.entity.animal.Wolf wolf) {
+		//#if MC >= 1.20.5
+		//$$ 	texture = textureId((wolf.isTame() ? wolf.getVariant().value().tameTexture() : wolf.getVariant().value().wildTexture()).toString());
+		//#else
+		//$$ 	texture = wolf.isTame() ? "minecraft:entity/wolf/wolf_tame" : "minecraft:entity/wolf/wolf";
+		//#endif
+		//$$ } else if (entity instanceof net.minecraft.world.entity.animal.Cat cat) {
+		//#if MC >= 1.20.5
+		//$$ 	texture = textureId(cat.getVariant().value().texture().toString());
+		//#else
+		//$$ 	texture = textureId(cat.getVariant().texture().toString());
+		//#endif
+		//$$ } else if (entity instanceof net.minecraft.world.entity.animal.frog.Frog frog) {
+		//#if MC >= 1.20.5
+		//$$ 	texture = textureId(frog.getVariant().value().texture().toString());
+		//#else
+		//$$ 	texture = textureId(frog.getVariant().texture().toString());
+		//#endif
+		//$$ }
 		//#endif
 		String variant = null;
 		//#if MC >= 1.21.5
@@ -123,6 +145,30 @@ public final class Looks {
 				break;
 			}
 		}
+		//#else
+		//$$ // (each asked itself, not as a VariantHolder: Forge's MushroomCow isn't one before 1.20.6)
+		//$$ StringRepresentable named = null;
+		//$$ if (entity instanceof net.minecraft.world.entity.animal.Fox fox) {
+		//$$ 	named = fox.getVariant();
+		//$$ } else if (entity instanceof net.minecraft.world.entity.animal.Rabbit rabbit) {
+		//$$ 	named = rabbit.getVariant();
+		//$$ } else if (entity instanceof net.minecraft.world.entity.animal.Parrot parrot) {
+		//$$ 	named = parrot.getVariant();
+		//$$ } else if (entity instanceof net.minecraft.world.entity.animal.horse.Llama llama) {
+		//$$ 	named = llama.getVariant();
+		//$$ } else if (entity instanceof net.minecraft.world.entity.animal.axolotl.Axolotl axolotl) {
+		//$$ 	named = axolotl.getVariant();
+		//$$ } else if (entity instanceof net.minecraft.world.entity.animal.horse.Horse horse) {
+		//$$ 	named = horse.getVariant();
+		//$$ } else if (entity instanceof net.minecraft.world.entity.animal.MushroomCow mooshroom) {
+		//$$ 	named = mooshroom.getVariant();
+		//$$ }
+		//$$ variant = named == null ? null : named.getSerializedName();
+		//#endif
+		//#if MC < 26.1
+		//$$ if ("dark_brown".equals(variant)) {
+		//$$ 	variant = "darkbrown"; // a horse's: the page looks for the texture by this, and its file is horse_darkbrown.png
+		//$$ }
 		//#endif
 		int wool = -1;
 		if (entity instanceof net.minecraft.world.entity.animal.sheep.Sheep sheep) {
@@ -195,6 +241,13 @@ public final class Looks {
 		}
 		return new Look(light(entity), texture, model, variant, wool, armor, dye, main, off, null, foil, mainTint, offTint, motion(entity));
 	}
+
+	//#if MC < 1.21.5
+	//$$ /** {@code minecraft:textures/entity/cat/tabby.png} as Liveview names it, {@code minecraft:entity/cat/tabby}. */
+	//$$ private static String textureId(String file) {
+	//$$ 	return file.replace(":textures/", ":").replace(".png", "");
+	//$$ }
+	//#endif
 
 	private static int tint(ItemStack stack) {
 		if (stack == null || stack.isEmpty()) {

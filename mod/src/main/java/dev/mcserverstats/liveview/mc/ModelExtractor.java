@@ -113,19 +113,15 @@ public final class ModelExtractor {
 				}
 			}
 			Map<String, String[]> armorLayers = new LinkedHashMap<>();
+			Map<String, String[]> babyArmorLayers = new LinkedHashMap<>();
 			for (Map.Entry<String, String[]> entry : entities.entrySet()) {
-				String base = entry.getValue()[0].substring(0, entry.getValue()[0].length() - "#main".length());
-				String[] pieces = new String[ARMOR_PIECES.length];
-				boolean any = false;
-				for (int i = 0; i < ARMOR_PIECES.length; i++) {
-					if (layers.containsKey(base + ARMOR_PIECES[i])) {
-						pieces[i] = base + ARMOR_PIECES[i];
-						wanted.add(pieces[i]);
-						any = true;
-					}
-				}
-				if (any) {
+				String[] pieces = armorPieces(entry.getValue()[0], layers, wanted);
+				if (pieces != null) {
 					armorLayers.put(entry.getKey(), pieces);
+				}
+				String[] babyPieces = obfuscated && entry.getValue()[1] != null ? armorPieces(entry.getValue()[1], layers, wanted) : null;
+				if (babyPieces != null) {
+					babyArmorLayers.put(entry.getKey(), babyPieces);
 				}
 			}
 			for (String[] pair : entities.values()) {
@@ -198,21 +194,8 @@ public final class ModelExtractor {
 					}
 					out.append('}');
 				}
-				String[] pieces = armorLayers.get(entry.getKey());
-				if (pieces != null) {
-					out.append(",\"armor\":[");
-					for (int i = 0; i < pieces.length; i++) {
-						if (i > 0) {
-							out.append(',');
-						}
-						if (pieces[i] == null) {
-							out.append("null");
-						} else {
-							string(out, pieces[i]);
-						}
-					}
-					out.append(']');
-				}
+				armorJson(out, "armor", armorLayers.get(entry.getKey()));
+				armorJson(out, "babyArmor", babyArmorLayers.get(entry.getKey()));
 				if (entry.getValue().length > 2) {
 					out.append(",\"overlays\":[");
 					for (int i = 2; i < entry.getValue().length; i++) {
@@ -263,6 +246,39 @@ public final class ModelExtractor {
 			LogOnce.warn("model-extract", "Liveview could not read entity models from the client jar; mobs stay boxes", thrown);
 			return null;
 		}
+	}
+
+	/** The armor layers that go with a mob's main (or baby) layer, in slot order, and adds them to those wanted; null if it wears none. */
+	private static String[] armorPieces(String main, Map<String, ModelTree> layers, Set<String> wanted) {
+		String base = main.substring(0, main.length() - "#main".length());
+		String[] pieces = new String[ARMOR_PIECES.length];
+		boolean any = false;
+		for (int i = 0; i < ARMOR_PIECES.length; i++) {
+			if (layers.containsKey(base + ARMOR_PIECES[i])) {
+				pieces[i] = base + ARMOR_PIECES[i];
+				wanted.add(pieces[i]);
+				any = true;
+			}
+		}
+		return any ? pieces : null;
+	}
+
+	private static void armorJson(StringBuilder out, String name, String[] pieces) {
+		if (pieces == null) {
+			return;
+		}
+		out.append(",\"").append(name).append("\":[");
+		for (int i = 0; i < pieces.length; i++) {
+			if (i > 0) {
+				out.append(',');
+			}
+			if (pieces[i] == null) {
+				out.append("null");
+			} else {
+				string(out, pieces[i]);
+			}
+		}
+		out.append(']');
 	}
 
 	/** Entity type id -> {main layer, baby layer or null}, by name, then by the alias table. */

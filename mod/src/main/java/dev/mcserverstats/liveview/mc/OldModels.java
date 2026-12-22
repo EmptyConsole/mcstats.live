@@ -10,7 +10,7 @@ import java.util.Set;
  * Finishes the entity models of the versions before 26.1, whose shape was partly in the code that drew them.
  *
  * <p>Mojang moved that into the models a piece at a time: 1.21.2 took in most mobs' sizes, how they stand and what a baby looks
- * like, 1.21.4 the horses' sizes, and 1.21.5 made saddles models of their own. The page draws a model as it is, so this
+ * like, 1.21.4 the horses' sizes, 1.21.5 made saddles models of their own, and 1.21.9 each piece of armor. The page draws a model as it is, so this
  * does the same to an older one, and what the page is sent means the same whatever the version.
  *
  * <p>VERIFIED by javap on the 1.20.1 and 1.21.1 renderers and models ({@code scale}, {@code setupAnim} and the numbers
@@ -79,6 +79,18 @@ final class OldModels {
 		return out;
 	}
 
+	/**
+	 * Armor was two models with every part in each, and the game showed some of them for each piece (HumanoidArmorLayer's
+	 * {@code setPartVisibility}): the piece's name since 1.21.9, the model it's drawn from, and its parts.
+	 */
+	private record Piece(String name, String from, Set<String> parts) {
+	}
+
+	private static final List<Piece> PIECES = List.of(new Piece("#helmet", "#outer_armor", Set.of("head", "hat")),
+			new Piece("#chestplate", "#outer_armor", Set.of("body", "left_arm", "right_arm")),
+			new Piece("#leggings", "#inner_armor", Set.of("body", "left_leg", "right_leg")),
+			new Piece("#boots", "#outer_armor", Set.of("left_leg", "right_leg")));
+
 	private OldModels() {
 	}
 
@@ -86,6 +98,7 @@ final class OldModels {
 	static void finish(Map<String, ModelTree> layers) {
 		// 1.21.2 is when babies got models of their own, along with everything else that's done here but the horses' sizes.
 		boolean before1212 = layers.keySet().stream().noneMatch(key -> key.contains("_baby#"));
+		armor(layers); // first, so that what's done to a mob's model is done to its armor too
 		if (before1212) {
 			cape(layers);
 			arrow(layers);
@@ -114,6 +127,22 @@ final class OldModels {
 				size(root, HORSE_SIZES.get(adult));
 			}
 		}
+	}
+
+	/** One model for each piece of armor, as it's been since 1.21.9. */
+	private static void armor(Map<String, ModelTree> layers) {
+		Map<String, ModelTree> added = new LinkedHashMap<>();
+		for (Map.Entry<String, ModelTree> layer : layers.entrySet()) {
+			for (Piece piece : PIECES) {
+				if (layer.getKey().endsWith(piece.from())) {
+					ModelTree model = layer.getValue().copy();
+					model.root.children.keySet().retainAll(piece.parts());
+					added.put(layer.getKey().replace(piece.from(), piece.name()), model);
+				}
+			}
+		}
+		layers.keySet().removeIf(key -> key.endsWith("#inner_armor") || key.endsWith("#outer_armor"));
+		layers.putAll(added);
 	}
 
 	private static String type(String key) {

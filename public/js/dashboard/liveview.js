@@ -957,7 +957,7 @@ function buildEntity(entity) {
         root.add(extra.turn);
         extras.push({ turn: extra.turn, material: extra.material, model: { parts: extra.parts, walk: 0, zombie } });
       }
-      extras.push(...dress(root, built, look, { armor: map.armor, scale, baby: !!entity.baby, type: entity.type, zombie }));
+      extras.push(...dress(root, built, look, { armor: (useBabyLayer && map.babyArmor) || map.armor, scale, baby: !!entity.baby, type: entity.type, zombie }));
       root.userData = { kind: 'entity', id: entity.id, type: entity.type, baby: !!entity.baby, hasTexture: true, hasModel: true,
         model: { parts: built.parts, walk: 0, zombie }, turn: built.turn, extras, last: null,
         materials: [built.material, ...extras.map((e) => e.material)], lookKey: lookKey(look) };

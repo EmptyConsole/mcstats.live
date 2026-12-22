@@ -333,8 +333,9 @@ that list beside it, named the same but ending in `.txt`, to skip this download 
 from Mojang. Without it mobs are drawn as boxes, and the console says why. Nothing of Mojang's is in the mod itself. Reading
 the models takes about a fifth of a second and 4 to 7 MB of memory, once, and not on the server's own thread.
 
-What older versions still don't show: before 1.21.5, which look an animal has (every cat is black and every horse brown),
-and before 1.21.9, the armor that players and mobs wear.
+Armor and animals' looks (a tabby cat, a snowy wolf, a dark brown horse) show on every version too (2.26.3; before that, no
+armor before 1.21.9, and one look for each animal before 1.21.5). What older versions still don't show is armor from other mods
+that keep its textures anywhere but Minecraft's own place for them (`textures/models/armor/<material>_layer_1.png` before 1.21.2).
 
 **An empty server.** Minecraft pauses a server 60 seconds after the last player leaves
 (`pause-when-empty-seconds` in `server.properties`), and a paused server stops updating the view. Set it to `0`
