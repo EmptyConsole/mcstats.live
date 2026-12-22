@@ -60,6 +60,8 @@ public final class TerrainHub {
 	private static final int ALONE_REPORTS = 4;
 	/** A demo sees no further than this, whatever the server lets its own admins see. */
 	private static final int MAX_DEMO_RADIUS = 8;
+	/** And a recording: enough round a player to see what they did and to whom, at a megabyte or so. */
+	private static final int RECORD_RADIUS = 4;
 
 	private final int cameraRadius;
 	private final Object lock = new Object();
@@ -142,7 +144,7 @@ public final class TerrainHub {
 
 	/** How many chunks around its camera a viewer is sent. */
 	int radius(Demo demo) {
-		return demo == null ? cameraRadius : Math.min(cameraRadius, MAX_DEMO_RADIUS);
+		return demo == null ? cameraRadius : Math.min(cameraRadius, demo.record() ? RECORD_RADIUS : MAX_DEMO_RADIUS);
 	}
 
 	/** Sections a viewer is still to be sent, for a demo's status; at least 1 while it isn't known yet. */
@@ -151,6 +153,9 @@ public final class TerrainHub {
 			View view = views.get(viewerId);
 			if (view == null || view.copied()) {
 				return 0;
+			}
+			if (assetError != null && assets == null) {
+				return 0; // there will be none
 			}
 			if (!view.atlasSent || view.dimension == null || columns.get(view.dimension) == null) {
 				return 1;

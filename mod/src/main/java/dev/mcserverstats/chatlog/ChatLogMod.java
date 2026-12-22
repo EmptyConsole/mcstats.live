@@ -70,6 +70,7 @@ public final class ChatLogMod {
 	private final McstatsMenus menus;
 	private final AdvancementReporter advancements;
 	private final TrackingNotice notice;
+	private final dev.mcserverstats.rewind.Rewinds rewinds;
 	private final AutoUpdater updater;
 	private volatile MinecraftServer server;
 	private static volatile MinecraftServer current; // the same, for the static helpers
@@ -107,6 +108,28 @@ public final class ChatLogMod {
 			@Override
 			public void update(JsonObject m) {
 				newUpdate(m);
+			}
+
+			@Override
+			public void moderation(JsonObject m) {
+				rewinds().settings(m, server);
+			}
+
+			@Override
+			public CompletableFuture<String> record(String player, int minutes, String who) {
+				MinecraftServer s = server;
+				if (s == null) return CompletableFuture.completedFuture("The server is starting or stopping.");
+				CompletableFuture<String> done = new CompletableFuture<>();
+				s.execute(() -> {
+					String why = rewinds().record(s, null, who, player, minutes);
+					done.complete(why == null ? "" : why);
+				});
+				return done;
+			}
+
+			@Override
+			public void connected() {
+				rewinds().connected(server);
 			}
 
 			@Override
@@ -149,6 +172,14 @@ public final class ChatLogMod {
 			}
 		});
 
+		// Moderation (dev.mcserverstats.rewind, 2.26.0): players flagged for cheating are recorded in 3D, for the dashboard's
+		// Moderation page. It borrows Liveview's view of the world, so liveview=false means none of this either.
+		rewinds = new dev.mcserverstats.rewind.Rewinds(dir.resolve("mcstats-moderation.json"), liveview, () -> {
+			Config c = uploader.config();
+			return c.ready() ? new String[] {c.url().replaceFirst("/chat/?$", "/"), c.token(), agent, c.backend()} : null;
+		}, this::page, () -> uploader.config().ready() && uploader.config().liveview().enabled(), link::tell);
+		rewinds.say((p, message) -> unlogged(message, () -> p.sendSystemMessage(message)));
+
 		online = new OnlineReporter(uploader);
 		// /mcstats: menus for stats, and for players to choose how they look on the dashboard (sent with the gear)
 		ProfileStore profiles = new ProfileStore(dir.resolve("mcstats-profiles.json"));
@@ -175,6 +206,10 @@ public final class ChatLogMod {
 		return p != null ? p : uploader.page();
 	}
 
+	dev.mcserverstats.rewind.Rewinds rewinds() {
+		return rewinds;
+	}
+
 	public LiveviewMod liveview() {
 		return liveview;
 	}
@@ -198,11 +233,13 @@ public final class ChatLogMod {
 		advancements.sendTree(s);
 		notice.started();
 		startRestartClock(s);
+		rewinds.started();
 	}
 
 	// When it starts to stop (Fabric SERVER_STOPPING; Paper: onDisable).
 	public void stopping(MinecraftServer s) {
 		stopRestartClock();
+		rewinds.stopping();
 		liveview.stopping(s);
 		link.stop();
 		uploader.add("server", null, null, null, null, "Server stopped");
@@ -227,6 +264,7 @@ public final class ChatLogMod {
 			if (p.containerMenu instanceof ChestGui) p.closeContainer();
 		}
 		stopRestartClock();
+		rewinds.stopping();
 		liveview.stopping(s);
 		link.stop();
 		uploader.stop(false);
@@ -250,6 +288,7 @@ public final class ChatLogMod {
 		advancements.sendTree(s);
 		notice.started();
 		startRestartClock(s);
+		rewinds.started();
 		MutableComponent msg = Component.empty()
 				.append(Component.literal("[mcstats] ").withStyle(ChatFormatting.GRAY))
 				.append(Component.literal("Now running " + version + ", started without a restart.").withStyle(ChatFormatting.GREEN));
@@ -261,7 +300,7 @@ public final class ChatLogMod {
 	// The commands are being built (at start and on /reload).
 	public void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
 		liveview.registerCommands(dispatcher);
-		McstatsCommands.register(dispatcher, menus);
+		McstatsCommands.register(dispatcher, menus, rewinds);
 	}
 
 	// A player joined: they're told the server's stats are tracked by mcstats (TrackingNotice), and operators
@@ -274,6 +313,7 @@ public final class ChatLogMod {
 
 	// The end of every server tick.
 	public void tick(MinecraftServer s) {
+		rewinds.tick(s); // (first: a rewind's clock is the tick Liveview's samples are then from)
 		liveview.tick(s);
 		online.tick(s);
 		gear.tick(s);

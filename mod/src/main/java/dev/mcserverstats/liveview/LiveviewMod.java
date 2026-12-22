@@ -63,6 +63,19 @@ public final class LiveviewMod {
 		this.infoChanged = infoChanged;
 	}
 
+	/** The current run of it, or null before the server has started and once it's stopping. */
+	public LiveviewRuntime runtime() {
+		return runtime;
+	}
+
+	/** Everything the action feed hears, for the rewinds' tape; null for nobody. Set before {@link ActionHooks#taped}. */
+	private volatile Consumer<ActionEvent> tape;
+
+	public void tape(Consumer<ActionEvent> next) {
+		tape = next;
+		actions.taped(next != null);
+	}
+
 	/** What the dashboard is told about Liveview here, as a JSON message; null before the server has started. */
 	public String info() {
 		LiveviewRuntime current = runtime;
@@ -174,11 +187,16 @@ public final class LiveviewMod {
 				if (runtime.resetTick()) { // the last one has just left
 					ParticleTap.sink(null, Interest.NONE);
 					runtime.clearEntityShed();
-					actions.reset();
+					if (!actions.taped()) {
+						actions.reset();
+					}
 					TerrainSampler.nobody();
 					CameraChunks.nobody();
 					PlayerSampler.clearCaches();
 					EntitySampler.clearCaches();
+				}
+				if (actions.taped()) {
+					actions.onEndTick(server);
 				}
 				return;
 			}
@@ -278,8 +296,15 @@ public final class LiveviewMod {
 
 	private void onAction(ActionEvent event) {
 		LiveviewRuntime current = runtime;
-		// record_chat=false (2.16.0): players' chat, /say and /me aren't shown to viewers either
-		if (current != null && (!"chat".equals(event.kind()) || settings.get().chat())) {
+		// record_chat=false (2.16.0): players' chat, /say and /me aren't shown to viewers either, nor kept in a rewind
+		if (current == null || ("chat".equals(event.kind()) && !settings.get().chat())) {
+			return;
+		}
+		Consumer<ActionEvent> kept = tape;
+		if (kept != null) {
+			kept.accept(event);
+		}
+		if (current.hasViewers()) {
 			current.onAction(event);
 		}
 	}

@@ -230,4 +230,23 @@ public final class Compat {
 		//$$ return info == null ? null : info.getItemStack();
 		//#endif
 	}
+
+	/* ---------- a player's connection ---------- */
+
+	public static int latency(ServerPlayer player) {
+		//#if MC >= 1.20.2
+		return player.connection == null ? 0 : player.connection.latency();
+		//#else
+		//$$ return player.latency;
+		//#endif
+	}
+
+	// What their client calls itself ("vanilla", "fabric", …). Only Paper keeps it; null elsewhere.
+	public static String brand(ServerPlayer player) {
+		//#if PAPER
+		//$$ return player.getBukkitEntity().getClientBrandName();
+		//#else
+		return null;
+		//#endif
+	}
 }

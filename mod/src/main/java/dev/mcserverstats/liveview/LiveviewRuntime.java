@@ -512,6 +512,16 @@ public final class LiveviewRuntime implements KeyController {
 		}
 	}
 
+	/** The hub, for a recording to be a viewer of (dev.mcserverstats.rewind); null until it's there, and once stopping. */
+	public PlayerHub hub() {
+		return running ? hub : null;
+	}
+
+	/** The textures, models and skins a recording is drawn with. */
+	public AssetStore assets() {
+		return assetStore;
+	}
+
 	/** Null until the hub exists or when nobody is watching terrain. */
 	public TerrainHub terrain() {
 		PlayerHub current = hub;

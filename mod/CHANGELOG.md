@@ -23,6 +23,26 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.26.0 (2026-12-22)
+
+### Added
+
+- **Rewinds.** When a player is flagged for cheating, the mod saves the moment as a 3D recording: the seconds before and after,
+  with the world, players, mobs, inventories and chests around them. Your mods and admins watch it on your mcstats page, under
+  Admin → Moderation, which is also where you choose what's recorded. Coordinates are hidden there unless you show them.
+- **Works with your anticheat.** On Paper it hears Grim, Vulcan, Matrix, Spartan, Themis, Intave, Polar, Karhu, Kauri, Verus, NoCheatPlus and
+  more by itself, and on Fabric Grim and Praxic. For any other, have it run `mcstats flag <player> <check>` from the console,
+  or paste the line it prints on the Moderation page. Minecraft's own checks count too, so it works without an anticheat.
+- **`/mcstats flag <player> [why]`** lets players report someone they think is cheating, once an hour each. You can keep it for mods and
+  admins, or switch it off, on the Moderation page.
+- **`/mcstats record <player> <minutes>`** lets the mods and admins of partner servers record a player for up to 15 minutes. Mods and
+  admins are set by Minecraft name on Admin → Roles, and hear in chat when someone is flagged.
+
+### Good to know
+
+- **It's light.** Keeping the last seconds takes about 0.02 ms of a 50 ms tick on a small server and about 0.1 ms with 100 players.
+  Recording adds about 0.1 ms while it lasts. It never loads chunks, and with `liveview=false` in the config it's all off.
+
 ## 2.25.1 (2026-12-22)
 
 ### Changed

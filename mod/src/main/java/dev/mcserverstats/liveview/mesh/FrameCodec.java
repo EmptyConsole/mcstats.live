@@ -7,7 +7,7 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.zip.Deflater;
 
-/** Binary section frame, kind 1, exactly as {@code mod/PROTOCOL.md} lays it out. Always zlib-wrapped. */
+/** Binary section frame, kind 1, exactly as {@code mod/PROTOCOL.md} lays it out. Zlib-wrapped, except in a recording. */
 public final class FrameCodec {
 	public static final byte KIND_SECTION = 1;
 	public static final byte FLAG_ZLIB = 1;
@@ -41,7 +41,7 @@ public final class FrameCodec {
 	private FrameCodec() {
 	}
 
-	private static byte[] frame(SectionId id, int flags, int count, byte[] vertices, SectionMesher.Mesh mesh) {
+	private static byte[] frame(SectionId id, int flags, int count, byte[] vertices, SectionMesher.Mesh mesh, boolean zip) {
 		byte[] emitters = mesh.emitters() == null ? new byte[0] : mesh.emitters();
 		byte[] specials = mesh.specials() == null ? new byte[0] : mesh.specials();
 		ByteBuffer body = ByteBuffer.allocate(4 + vertices.length + 4 + emitters.length + 4 + specials.length).order(ByteOrder.BIG_ENDIAN);
@@ -53,11 +53,11 @@ public final class FrameCodec {
 		// Then block entities the page draws itself (chests): count, then 5 bytes each (x, y, z, kind, light).
 		body.putInt(specials.length / 5);
 		body.put(specials);
-		byte[] compressed = deflate(body.array(), Deflater.DEFAULT_COMPRESSION);
+		byte[] compressed = zip ? deflate(body.array(), Deflater.DEFAULT_COMPRESSION) : body.array();
 		byte[] dimension = id.dimension().getBytes(StandardCharsets.UTF_8);
 		ByteBuffer frame = ByteBuffer.allocate(16 + dimension.length + compressed.length).order(ByteOrder.BIG_ENDIAN);
 		frame.put(KIND_SECTION);
-		frame.put((byte) (FLAG_ZLIB | flags));
+		frame.put((byte) ((zip ? FLAG_ZLIB : 0) | flags));
 		frame.putInt(id.cx());
 		frame.putInt(id.cz());
 		frame.putInt(id.sy());
@@ -79,6 +79,11 @@ public final class FrameCodec {
 
 	/** A section in the compact form ({@link #FLAG_COMPACT}). {@code faces} leaves some of it out, or is null for all. */
 	public static byte[] compact(SectionId id, SectionMesher.Mesh mesh, Faces faces) {
+		return compact(id, mesh, faces, true);
+	}
+
+	/** @param zip false for a recording, which is compressed as a whole: smaller, and one stream for a page to open */
+	public static byte[] compact(SectionId id, SectionMesher.Mesh mesh, Faces faces, boolean zip) {
 		float[] data = mesh.data();
 		int quad = MeshBuffer.FLOATS * 4, quads = mesh.vertexCount() / 4, kept = 0;
 		boolean[] keep = new boolean[quads];
@@ -115,7 +120,7 @@ public final class FrameCodec {
 				}
 			}
 		}
-		return frame(id, FLAG_LIT | FLAG_SHADED | FLAG_COMPACT, n, planes, mesh);
+		return frame(id, FLAG_LIT | FLAG_SHADED | FLAG_COMPACT, n, planes, mesh, zip);
 	}
 
 	/** Along one axis, the block in front of the middle of the quad at {@code at}. */

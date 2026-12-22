@@ -10,11 +10,13 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 
 import dev.mcserverstats.chatlog.PlayerRecords.Entry;
 import dev.mcserverstats.chatlog.PlayerRecords.Sort;
+import dev.mcserverstats.rewind.Rewinds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -34,8 +36,10 @@ import net.minecraft.server.level.ServerPlayer;
 //   /mcstats disconnect            stop it chatting as you on the website
 //   /mcstats particle <name|none>  set your particles without the menu
 //   /mcstats reset                 back to the automatic look
+//   /mcstats flag <player> [why]   record a player you think is cheating, for the server's mods (2.26.0); once an hour
+//   /mcstats record <player> <minutes|stop>   mods and admins, on partner servers: record a player for up to 15 minutes
 //   /mcstats help                  this list
-// Everything here is open to every player; nothing changes the world.
+// Everything here but record is open to every player; nothing changes the world.
 //
 // The dashboard's admins can switch any of them off but help (2.4.0; Admin, Mod and commands): the dashboard
 // sends the ids that are off over the web chat connection (WebChatLink), and such a command is then gone for
@@ -47,6 +51,7 @@ final class McstatsCommands {
 	}
 
 	private static McstatsMenus menus;
+	private static Rewinds rewinds;
 
 	// Also listed on the dashboard's Activity page and README. The third column is the id the dashboard
 	// switches the command off by (src/mod/commands.js there); help has none, and stays.
@@ -61,9 +66,11 @@ final class McstatsCommands {
 			{"/mcstats disconnect", "Disconnect your mcstats account", "disconnect"},
 			{"/mcstats particle <name>", "Set your particles (or none)", "particle"},
 			{"/mcstats reset", "Go back to the automatic look", "reset"},
+			{"/mcstats flag <player>", "Report a player you think is cheating; the moment is recorded for the mods", "flag"},
+			{"/mcstats record <player> <minutes>", "Record a player for a while (mods and admins)", "record"},
 			{"/mcstats help", "This list", null},
 	};
-	private static final Set<String> IDS = Set.of("view", "profile", "stats", "top", "link", "connect", "disconnect", "particle", "reset");
+	private static final Set<String> IDS = Set.of("view", "profile", "stats", "top", "link", "connect", "disconnect", "particle", "reset", "flag", "record");
 
 	// the commands the dashboard's admins switched off, and the file they're kept in
 	private static volatile Set<String> off = Set.of();
@@ -112,8 +119,9 @@ final class McstatsCommands {
 		}
 	}
 
-	static void register(CommandDispatcher<CommandSourceStack> dispatcher, McstatsMenus m) {
+	static void register(CommandDispatcher<CommandSourceStack> dispatcher, McstatsMenus m, Rewinds r) {
 		menus = m;
+		rewinds = r;
 		dispatcher.register(Commands.literal("mcstats")
 				.executes(c -> on("view") ? openOrHelp(c, "main") : help(c.getSource()))
 				.then(Commands.literal("help").executes(c -> help(c.getSource())))
@@ -148,6 +156,20 @@ final class McstatsCommands {
 										java.util.stream.Stream.concat(java.util.stream.Stream.of("none"),
 												McstatsMenus.PARTICLES.stream().map(McstatsMenus.Particle::id)), b))
 								.executes(McstatsCommands::particle)))
+				.then(Commands.literal("flag")
+						.requires(s -> on("flag") && rewinds.mayFlag(s.getPlayer()))
+						.then(Commands.argument("player", StringArgumentType.word())
+								.suggests(McstatsCommands::others)
+								.executes(c -> flag(c, ""))
+								.then(Commands.argument("why", StringArgumentType.greedyString())
+										.executes(c -> flag(c, StringArgumentType.getString(c, "why"))))))
+				.then(Commands.literal("record")
+						.requires(s -> on("record") && rewinds.mayRecord(s.getPlayer()))
+						.then(Commands.argument("player", StringArgumentType.word())
+								.suggests(McstatsCommands::others)
+								.then(Commands.literal("stop").executes(c -> record(c, 0)))
+								.then(Commands.argument("minutes", IntegerArgumentType.integer(1, 15))
+										.executes(c -> record(c, IntegerArgumentType.getInteger(c, "minutes"))))))
 				.then(Commands.literal("reset").requires(s -> on("reset")).executes(McstatsCommands::reset)));
 	}
 
@@ -155,6 +177,7 @@ final class McstatsCommands {
 		source.sendSuccess(() -> Component.literal("mcstats commands").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
 		for (String[] line : HELP) {
 			if (line[2] != null && !on(line[2])) continue; // switched off on the dashboard
+			if ("flag".equals(line[2]) && !rewinds.mayFlag(source.getPlayer()) || "record".equals(line[2]) && !rewinds.mayRecord(source.getPlayer())) continue;
 			String command = line[0];
 			String typed = command.contains("<") ? command.substring(0, command.indexOf('<')) : command;
 			Component c = Component.literal("  " + command).withStyle(s -> s.withColor(ChatFormatting.AQUA)
@@ -165,6 +188,38 @@ final class McstatsCommands {
 		source.sendSuccess(() -> Component.literal("  /liveview help").withStyle(s -> s.withColor(ChatFormatting.AQUA)
 						.withClickEvent(dev.mcserverstats.compat.Compat.suggestCommand("/liveview help")))
 				.append(Component.literal("  Liveview's commands").withStyle(ChatFormatting.GRAY)), false);
+		return 1;
+	}
+
+	// Everyone on but whoever's typing.
+	private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> others(CommandContext<CommandSourceStack> c,
+			com.mojang.brigadier.suggestion.SuggestionsBuilder b) {
+		ServerPlayer me = c.getSource().getPlayer();
+		return SharedSuggestionProvider.suggest(c.getSource().getServer().getPlayerList().getPlayers().stream().filter(p -> p != me)
+				.map(ServerPlayer::getScoreboardName), b);
+	}
+
+	private static int flag(CommandContext<CommandSourceStack> c, String why) {
+		String name = StringArgumentType.getString(c, "player");
+		String no = rewinds.flag(c.getSource().getServer(), c.getSource().getPlayer(), name, why);
+		return answer(c, no, "Thanks. The last few seconds of " + name + " are being saved for the server’s mods to look at.");
+	}
+
+	private static int record(CommandContext<CommandSourceStack> c, int minutes) {
+		String name = StringArgumentType.getString(c, "player");
+		int most = rewinds.recordMax();
+		if (minutes > most && most > 0) return answer(c, "A player can be recorded for up to " + most + " minutes.", null);
+		String no = rewinds.record(c.getSource().getServer(), c.getSource().getPlayer(), c.getSource().getTextName(), name, minutes);
+		return answer(c, no, minutes == 0 ? "Stopped recording " + name + ". It’ll be on the Moderation page in a moment."
+				: "Recording " + name + " for " + minutes + (minutes == 1 ? " minute" : " minutes") + ". /mcstats record " + name + " stop ends it sooner.");
+	}
+
+	private static int answer(CommandContext<CommandSourceStack> c, String no, String yes) {
+		if (no != null) {
+			c.getSource().sendFailure(Component.literal(no));
+			return 0;
+		}
+		c.getSource().sendSuccess(() -> Component.literal(yes).withStyle(ChatFormatting.GREEN), false);
 		return 1;
 	}
 

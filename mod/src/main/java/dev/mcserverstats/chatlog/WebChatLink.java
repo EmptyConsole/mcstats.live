@@ -63,6 +63,19 @@ final class WebChatLink {
 		// auto (2.14.0): the jar to update to by itself (AutoUpdater).
 		default void update(JsonObject m) {}
 
+		// Moderation (2.26.0): what to record, for how long and who the staff are ({ type: "moderation" }), each time the
+		// connection opens and whenever any of it changes.
+		default void moderation(JsonObject m) {}
+
+		// Someone on the Moderation page wants a player recorded for that many minutes, or no longer (0). Answers "" when
+		// it's done, else why not.
+		default CompletableFuture<String> record(String player, int minutes, String who) {
+			return CompletableFuture.completedFuture("this server can't record");
+		}
+
+		// The connection is up.
+		default void connected() {}
+
 		// The /mcstats commands the dashboard's admins switched off (2.4.0): their ids, all of them each time.
 		// Said in the hello (commands_off) and whenever the list changes ({ type: "commands", off }).
 		default void commands(java.util.List<String> off) {}
@@ -251,6 +264,7 @@ final class WebChatLink {
 					: "Connected to the dashboard for Liveview (web chat is off, so messages from the dashboard won't show in game)");
 			lastWarning = null;
 			sendLiveInfo();
+			handler.connected();
 		});
 	}
 
@@ -424,6 +438,21 @@ final class WebChatLink {
 			}
 			return;
 		}
+		if (type.equals("moderation")) { // what to record, and who the staff are (2.26.0)
+			handler.moderation(m);
+			return;
+		}
+		if (type.equals("rewind_record") && m.has("id") && m.has("player")) { // the Moderation page's Record (2.26.0)
+			String id = m.get("id").getAsString(), player = m.get("player").getAsString();
+			String who = m.has("who") ? clean(m.get("who").getAsString()) : "";
+			if (!NAME.matcher(player).matches()) {
+				ack(ws, id, "bad message");
+				return;
+			}
+			handler.record(player, m.has("minutes") ? m.get("minutes").getAsInt() : 0, who)
+					.whenComplete((error, err) -> ack(ws, id, err != null ? "the server couldn't record them" : error));
+			return;
+		}
 		if (type.equals("update")) { // a newer mod is out (2.1.0)
 			handler.update(m);
 			return;
@@ -555,7 +584,8 @@ final class WebChatLink {
 			if (last) {
 				String message = parts.toString();
 				parts.setLength(0);
-				if (message.length() <= 8192) handle(ws, message);
+				// (the staff of a big server is the longest there is: a hundred names)
+				if (message.length() <= 65_536) handle(ws, message);
 			}
 			ws.request(1);
 			return null;

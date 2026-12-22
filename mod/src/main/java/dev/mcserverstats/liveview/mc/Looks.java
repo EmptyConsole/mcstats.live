@@ -235,6 +235,32 @@ public final class Looks {
 				entity.isPassenger(), radius);
 	}
 
+	/** The poses a rewind knows, by their place in a motion number ({@link #bits}); anything else counts as standing. */
+	public static final List<String> POSES = List.of("standing", "fall_flying", "sleeping", "swimming", "spin_attack", "crouching", "long_jumping", "dying", "sitting");
+	private static final java.util.Map<net.minecraft.world.entity.Pose, Integer> POSE_AT = new java.util.EnumMap<>(net.minecraft.world.entity.Pose.class);
+
+	/**
+	 * How a player is moving, as one number with no garbage left behind, since the tape reads it for everyone every tick:
+	 * bits 0-3 pose, 4-7 the swing's tick + 1 (0 none), 8 it's the off hand's, 9 sprinting, 10 using an item, 11 in the off
+	 * hand, 12-15 hurt ticks, 16 on the ground, 17 riding, 18-21 the hotbar slot, 22-29 health in quarter hearts.
+	 */
+	public static int bits(net.minecraft.world.entity.player.Player player, int slot) {
+		int pose = POSE_AT.computeIfAbsent(player.getPose(), p -> Math.max(0, POSES.indexOf(p.name().toLowerCase(java.util.Locale.ROOT))));
+		//#if MC >= 26.3
+		//$$ LivingEntity.SwingDescription current = player.isSwinging() ? player.getCurrentSwing() : null;
+		//$$ int swing = current == null ? 0 : 1 + Math.round(player.getSwingAnimation(0f) * current.durationTicks());
+		//$$ boolean swingOff = current != null && current.hand() == net.minecraft.world.InteractionHand.OFF_HAND;
+		//#else
+		int swing = player.swinging ? 1 + Math.max(0, player.swingTime) : 0;
+		boolean swingOff = player.swinging && player.swingingArm == net.minecraft.world.InteractionHand.OFF_HAND;
+		//#endif
+		boolean using = player.isUsingItem();
+		return pose | Math.min(15, swing) << 4 | (swingOff ? 1 << 8 : 0) | (player.isSprinting() ? 1 << 9 : 0) | (using ? 1 << 10 : 0)
+				| (using && player.getUsedItemHand() == net.minecraft.world.InteractionHand.OFF_HAND ? 1 << 11 : 0) | Math.max(0, Math.min(15, player.hurtTime)) << 12
+				| (player.onGround() ? 1 << 16 : 0) | (player.isPassenger() ? 1 << 17 : 0) | (slot & 15) << 18
+				| Math.max(0, Math.min(255, Math.round(player.getHealth() * 4))) << 22;
+	}
+
 	private static int light(Entity entity) {
 		BlockPos pos = entity.blockPosition();
 		LevelLightEngine engine = entity.level().getLightEngine();

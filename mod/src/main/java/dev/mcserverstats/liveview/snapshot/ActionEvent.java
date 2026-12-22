@@ -27,6 +27,11 @@ public record ActionEvent(
 		return new ActionEvent(nextId, time, kind, actor, dimension, x, y, z, target, message, line);
 	}
 
+	/** The same thing somewhere else: in a recording's own coordinates, or nowhere in particular (nulls). */
+	public ActionEvent at(Integer nx, Integer ny, Integer nz) {
+		return new ActionEvent(id, time, kind, actor, dimension, nx, ny, nz, target, message, line);
+	}
+
 	/** {@code line} is the message as the game's chat shows it, as JSON segments ({@code Stacks.line}), or null. */
 	public ActionEvent withLine(String json) {
 		return new ActionEvent(id, time, kind, actor, dimension, x, y, z, target, message, json);

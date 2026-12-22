@@ -270,6 +270,8 @@ Choices are kept in `config/mcstats-profiles.json`.
 | `/mcstats disconnect` | Stop that account chatting as you |
 | `/mcstats particle <name\|none>` | Set your particle effect without the menu |
 | `/mcstats reset` | Back to the automatic look |
+| `/mcstats flag <player> [why]` | Report a player you think is cheating: the last seconds and the next are recorded for the mods (2.26.0; once an hour, mods and admins without a wait) |
+| `/mcstats record <player> <minutes\|stop>` | Mods and admins of partner servers: record a player for up to 15 minutes (2.26.0) |
 | `/mcstats help` | Lists these in game |
 
 The dashboard's admins can switch any of these off but `/mcstats help` (2.4.0 or newer; Admin → Mod and
@@ -344,6 +346,34 @@ average, Liveview reads less and less often until they don't.
 Liveview uses two more mixins (`mcstats_liveview.mixins.json`): one watches the particles and effects the game
 sends to players, so the page can show them; the other keeps mobs near a viewer's camera from despawning. Like
 the others, if one can't apply, only that part stops working.
+
+## Moderation (2.26.0)
+
+When a player is flagged for cheating, the mod saves what happened around them as a **rewind**: a 3D recording your mods and admins
+watch on the dashboard, under Admin → Moderation. There's nothing to set up in the mod. Everything about it is chosen on that
+page (how much is saved, whose flags count, who may use `/mcstats flag`) and kept in `config/mcstats-moderation.json`, so it holds from
+the start of the server. Rewinds use Liveview's recorder, so they need `liveview=true` (the default) in the config.
+
+**What's in one**: the world around the player, every player and mob with what they wear and hold, dropped items, arrows,
+particles, blocks breaking, chat, each player's inventory and ender chest nearby, and what's in every chest,
+barrel and shulker box within 24 blocks.
+
+**Anticheats it hears by itself.** On Paper: Grim, Vulcan, Matrix, Spartan, Vacan, Themis, Intave, Polar, Karhu, Kauri, Verus, NoCheatPlus,
+LightAntiCheat, TotemGuard, AntiCheatAddition, Negativity (1), Sparky, GodsEye, AntiCheatReloaded, AntiHaxerman, AstroAC, FlappyAnticheat, Gladiator,
+Reflex and Soaroma. On Fabric: Grim and Praxic. Everywhere: Minecraft's own checks ("moved too quickly", "moved wrongly", and being
+kicked for flying). The ones found on your server are named on the Moderation page and in the server's log at the start.
+
+**Any other anticheat**, either of these:
+
+- Have its config run a console command when it punishes or alerts: `mcstats flag <player> <check>`.
+- Paste the line it prints in the console on the Moderation page, with `{player}`, `{check}` and `{vl}` where those go, such as
+  `{player} failed {check} (VL {vl})`. It has to be the whole start of the line (a tag like `[Matrix]` before it can be left out), so nobody
+  can set it off by typing it in chat.
+
+**What it costs.** The last seconds are always in memory, for everyone: with 100 players and 1,500 mobs that took about
+0.05 to 0.15 ms of each 50 ms tick, and about 0.02 ms with a handful of players. Recording someone adds about 0.1 ms a tick while it
+lasts, reads chunks that are loaded already and never loads or makes any. Zipping and sending are on other threads. When the
+server is struggling, the tape thins out before the server does. A 10-second rewind is one or two megabytes.
 
 ## Paper
 

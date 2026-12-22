@@ -60,6 +60,10 @@ public final class PlayerHub {
 	private final AtomicInteger authenticated = new AtomicInteger();
 	/** How many of those are home page demos (hub.Demo). */
 	private final AtomicInteger demos = new AtomicInteger();
+	/** And recordings being made for the Moderation page (Demo.Terrain.RECORD). */
+	private final AtomicInteger recorders = new AtomicInteger();
+	/** Players further than this from a recording's camera aren't in it. */
+	private static final double RECORD_BLOCKS = 80;
 	private final AtomicLong droppedDeltas = new AtomicLong();
 	private final AtomicBoolean closed = new AtomicBoolean();
 	private final AtomicBoolean inventorySoon = new AtomicBoolean();
@@ -126,7 +130,7 @@ public final class PlayerHub {
 				cameras.add(viewer.camera);
 				with.add(new Watch(viewer.outbound, viewer.camera, viewer.demo));
 			}
-			if (viewer.inventoryUuid != null) {
+			if (viewer.inventoryUuid != null && !viewer.record()) {
 				followed.add(viewer.inventoryUuid);
 			}
 			if (viewer.container != null) {
@@ -144,7 +148,7 @@ public final class PlayerHub {
 
 	/** Admins watching from the dashboard; the home page's demo viewers are counted apart ({@link #demoCount}). */
 	public int viewerCount() {
-		return Math.max(0, authenticated.get() - demos.get());
+		return Math.max(0, authenticated.get() - demos.get() - recorders.get());
 	}
 
 	public int demoCount() {
@@ -237,8 +241,10 @@ public final class PlayerHub {
 			}
 			id = viewer.id;
 			Demo demo = viewer.demo;
-			boolean loads = demo == null || demo.terrain() != Demo.Terrain.COPIED;
-			if (demo != null) {
+			boolean loads = demo == null || (demo.terrain() != Demo.Terrain.COPIED && !demo.record());
+			if (demo != null && demo.record()) {
+				demo.eye(x, y, z); // (from this side, in the world's own coordinates, and anywhere)
+			} else if (demo != null) {
 				// the page may name any place: it is held to its own box, in its own dimension
 				dimension = demo.dimension();
 				x = demo.cameraX(x);
@@ -327,7 +333,7 @@ public final class PlayerHub {
 	}
 
 	public void submitAction(ActionEvent event) {
-		if (closed.get() || event == null || viewerCount() == 0) {
+		if (closed.get() || event == null || (viewerCount() == 0 && recorders.get() == 0)) {
 			return; // (a home page demo is never told what anyone does)
 		}
 		synchronized (actions) {
@@ -353,9 +359,9 @@ public final class PlayerHub {
 				outbound.enqueue(Messages.hello(now, cameraChunkRadius, entityRadiusBlocks), false);
 			} else {
 				outbound.enqueue(Messages.demoHello(now, terrain.radius(demo), entityRadiusBlocks, demo), false);
-				demos.incrementAndGet();
+				(demo.record() ? recorders : demos).incrementAndGet();
 			}
-			if (!viewer.blind()) {
+			if (!viewer.blind() && !viewer.record()) { // (a recording has no camera yet, so there's nobody near it)
 				List<PlayerSample> seen = seenBy(viewer, latestList);
 				outbound.enqueue(Messages.players(shown(viewer, seen)), false);
 				viewer.known.putAll(byId(seen));
@@ -383,8 +389,9 @@ public final class PlayerHub {
 			return all;
 		}
 		List<PlayerSample> out = new ArrayList<>();
+		CameraPoint camera = viewer.record() ? viewer.camera : null;
 		for (PlayerSample sample : all) {
-			if (viewer.demo.sees(sample)) {
+			if (viewer.record() ? camera != null && Interest.near(camera, sample.dimension(), sample.x(), sample.z(), RECORD_BLOCKS) : viewer.demo.sees(sample)) {
 				out.add(sample);
 			}
 		}
@@ -417,10 +424,20 @@ public final class PlayerHub {
 			if (viewer != null) {
 				authenticated.decrementAndGet();
 				if (viewer.demo != null) {
-					demos.decrementAndGet();
+					(viewer.record() ? recorders : demos).decrementAndGet();
 				}
 				terrain.detach(viewer.id);
 				watching();
+			}
+		}
+	}
+
+	/** Whose recording this is: what they do is always in it. Its inventories are read by the recording itself. */
+	public void about(Outbound outbound, UUID uuid) {
+		synchronized (lock) {
+			Viewer viewer = viewers.get(outbound);
+			if (viewer != null) {
+				viewer.inventoryUuid = uuid;
 			}
 		}
 	}
@@ -558,6 +575,7 @@ public final class PlayerHub {
 			watching();
 			authenticated.set(0);
 			demos.set(0);
+			recorders.set(0);
 		}
 		for (Outbound outbound : open) {
 			outbound.close();
@@ -733,7 +751,7 @@ public final class PlayerHub {
 				}
 				List<PlayerSample> seen = seenBy(viewer, ordered);
 				sendPlayers(viewer, seen, now);
-				if (viewer.demo != null && viewer.inventoryUuid != null && !viewer.known.containsKey(viewer.inventoryUuid)) {
+				if (viewer.demo != null && !viewer.record() && viewer.inventoryUuid != null && !viewer.known.containsKey(viewer.inventoryUuid)) {
 					// they left the box (or hid): their inventory stops with them
 					viewer.inventoryUuid = null;
 					viewer.knownSlots = new LinkedHashMap<>();
@@ -777,7 +795,7 @@ public final class PlayerHub {
 			}
 			latestInventories = Map.copyOf(next);
 			for (Viewer viewer : viewers.values()) {
-				if (viewer.inventoryUuid == null) {
+				if (viewer.inventoryUuid == null || viewer.record()) {
 					continue;
 				}
 				InventorySample sample = next.get(viewer.inventoryUuid);
@@ -804,12 +822,20 @@ public final class PlayerHub {
 	}
 
 	private void publishAction(ActionEvent event) {
-		boolean busy = BUSY.contains(event.kind());
+		boolean busy = BUSY.contains(event.kind()), screens = event.kind().startsWith("container_"); // (screens are only for rewinds)
 		String json = null;
 		synchronized (lock) {
 			for (Viewer viewer : viewers.values()) {
+				if (viewer.record()) {
+					// a recording has what was done near its camera, and everyone's chat; its own player's doings always
+					boolean near = watches(viewer, event);
+					if (!busy || near && (event.actor() != null && event.actor().equals(viewer.inventoryUuid) || viewer.mayTellBusy())) {
+						viewer.outbound.enqueue(Messages.action(viewer.demo.action(event, near)), false);
+					}
+					continue;
+				}
 				// the feed says where things happened, so a demo never gets it
-				if (viewer.demo != null || (busy && !(watches(viewer, event) && viewer.mayTellBusy()))) {
+				if (viewer.demo != null || screens || (busy && !(watches(viewer, event) && viewer.mayTellBusy()))) {
 					continue;
 				}
 				json = json == null ? Messages.action(event) : json;
@@ -1015,6 +1041,11 @@ public final class PlayerHub {
 		/** The dashboard's own copy being made or kept, which wants terrain and nothing else. */
 		private boolean blind() {
 			return demo != null && demo.blind();
+		}
+
+		/** A recording being made here (Demo.Terrain.RECORD). */
+		private boolean record() {
+			return demo != null && demo.record();
 		}
 
 		/** A crowd breaking blocks right by the camera is more than anyone reads: past a point the feed skips some. */

@@ -126,6 +126,38 @@ the server. A mod that can do this says `"keeps":true` beside `"demo"`. Then (sr
 
 Section frames are compact (for demos from 2.23.0, for everyone from 2.25.0): see `FLAG_COMPACT` under [Items, containers, motion](#items-containers-motion-stage-4-10-november-2026).
 
+## Rewinds (2.26.0)
+
+A rewind is a recording of these same messages, so the page that plays one is Liveview's (public/js/dashboard/rewind.js). The recorder
+(`rewind/Recording.java`) is a viewer inside the mod, with `Demo.Terrain.RECORD`: its box is around the player instead of a place on
+the home page, its camera is their eyes, and what it's sent is written down.
+
+**On the web chat socket** (src/live/link.js):
+
+- to the mod, `{"type":"moderation","v":1,"on","before","after","max","record_max","bytes","at_once","flag":{"who","cooldown"},"tell","off":[…],"patterns":[…],"staff":[{"n","u","l"}]}`
+  (staff by name, uuid or null, and level) when it connects and whenever any of it changes. The mod keeps it in `config/mcstats-moderation.json`.
+- to the mod, `{"type":"rewind_record","id","player","minutes","who"}`; `minutes` 0 stops one. It answers with an `ack`, like a chat message, with an `error` if it couldn't.
+- from the mod, `{"type":"moderation_info","v":1,"on","liveview","anticheats":[{"id","name"}],"recording":[{"name","until"}]}`, when any of it changes.
+
+**Uploads**, with the mod's key like every other: `POST /api/ingest/moderation` takes events (a rewind started, a flag, a
+rewind ended), `/api/ingest/rewind/part?id=&n=` one part, `/api/ingest/rewind/needs` which textures the dashboard hasn't got, and
+`/api/ingest/rewind/asset?name=` one of those.
+
+**A part** is a zlib stream of at most about 900 KB, holding records one after another:
+
+```
+u8 kind, i32 milliseconds from the flag (before it: negative), u32 length, payload
+```
+
+| Kind | Payload |
+| --- | --- |
+| 0 | a JSON message as below (`players`, `entities`, `inventory`, `container`, `action`, `atlas`, …) |
+| 1 | a [section frame](#binary-section-frame) with its body not zipped (no `FLAG_ZLIB`), since the part is |
+| 2 | where everyone was in one tick (`rewind/PoseWriter.java`): place, rotation, and their pose, arm swing, health and slot in one number |
+
+Positions are measured from the corner of a chunk section near the player. That corner's own coordinates are only in the event
+that starts the rewind, and the dashboard doesn't pass them on while coordinates are hidden.
+
 ## Status
 
 Sent to each viewer when it connects, every two seconds, and whenever its controls change:

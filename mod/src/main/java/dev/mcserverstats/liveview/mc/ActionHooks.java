@@ -45,6 +45,8 @@ public final class ActionHooks {
 	private final Consumer<BlockTouch> touches;
 	private final Watched watched;
 	private int tick;
+	/** Rewinds keep the last seconds of what everyone does (dev.mcserverstats.rewind.Tape), so nothing goes unseen meanwhile. */
+	private volatile boolean taped;
 
 	public ActionHooks(Consumer<ActionEvent> sink, Consumer<BlockTouch> touches, Watched watched) {
 		this.sink = sink;
@@ -52,8 +54,21 @@ public final class ActionHooks {
 		this.watched = watched;
 	}
 
+	public void taped(boolean on) {
+		taped = on;
+	}
+
+	/** Whether anyone would be told of something said to everyone. */
+	private boolean heard() {
+		return taped || watched.anyone();
+	}
+
+	public boolean taped() {
+		return taped;
+	}
+
 	private boolean unseen(Level level, double x, double z, Player player) {
-		return !watched.here(Ids.dimension(level), x, z, player == null ? null : player.getUUID());
+		return !taped && !watched.here(Ids.dimension(level), x, z, player == null ? null : player.getUUID());
 	}
 
 	// One method per event Liveview's feed is built from. The platform calls each on the server thread:
@@ -83,7 +98,7 @@ public final class ActionHooks {
 	/** Something died; only players are reported. */
 	public void died(LivingEntity entity, DamageSource source) {
 		try {
-			if (!(entity instanceof ServerPlayer player) || !watched.anyone()) {
+			if (!(entity instanceof ServerPlayer player) || !heard()) {
 				return;
 			}
 			String message = "";
@@ -127,7 +142,7 @@ public final class ActionHooks {
 	public void gameMessage(Component message, boolean overlay) {
 		try {
 			// overlay messages are the action bar above the hotbar, not chat
-			if (message == null || overlay || !watched.anyone()) {
+			if (message == null || overlay || !heard()) {
 				return;
 			}
 			emitLine("system_message", null, "", null, null, null, "", message.getString(), message);
@@ -160,7 +175,7 @@ public final class ActionHooks {
 	/** A player's chat, /say or /me, as its text and the whole line as players see it (Paper). */
 	public void chatLine(ServerPlayer sender, String text, Component shown) {
 		try {
-			if (sender == null || !watched.anyone()) {
+			if (sender == null || !heard()) {
 				return;
 			}
 			emitLine("chat", sender.getUUID(), Ids.dimension(sender.level()), sender.getBlockX(), sender.getBlockY(), sender.getBlockZ(), "",
@@ -222,6 +237,9 @@ public final class ActionHooks {
 			}
 			UUID uuid = player.getUUID();
 			BlockPos pos = hit.getBlockPos();
+			if (player instanceof ServerPlayer opener && level.getBlockEntity(pos) instanceof net.minecraft.world.Container && !opening.containsKey(uuid)) {
+				opening.put(uuid, new Opening(opener, Ids.dimension(level), pos.immutable(), Ids.block(level.getBlockState(pos)), tick, false));
+			}
 			Direction face = hit.getDirection();
 			String dimension = Ids.dimension(level);
 			remember(uuid, dimension, pos, level.getBlockState(pos));
@@ -234,14 +252,42 @@ public final class ActionHooks {
 		}
 	}
 
+	/** A chest or the like a player has right-clicked, and whether its screen has come up since. */
+	private record Opening(ServerPlayer player, String dimension, BlockPos pos, String block, int since, boolean open) {
+	}
+
+	private final java.util.Map<UUID, Opening> opening = new java.util.HashMap<>();
+
+	/** Says when a container's screen comes up for a player and when it's gone, for rewinds (container_open, container_close). */
+	private void openings() {
+		for (Iterator<java.util.Map.Entry<UUID, Opening>> all = opening.entrySet().iterator(); all.hasNext();) {
+			java.util.Map.Entry<UUID, Opening> entry = all.next();
+			Opening was = entry.getValue();
+			boolean open = !was.player.hasDisconnected() && was.player.containerMenu != was.player.inventoryMenu;
+			if (open && !was.open) {
+				entry.setValue(new Opening(was.player, was.dimension, was.pos, was.block, was.since, true));
+				emit("container_open", entry.getKey(), was.dimension, was.pos.getX(), was.pos.getY(), was.pos.getZ(), was.block, "");
+			} else if (!open && (was.open || tick - was.since > 5)) {
+				all.remove();
+				if (was.open) {
+					emit("container_close", entry.getKey(), was.dimension, was.pos.getX(), was.pos.getY(), was.pos.getZ(), was.block, "");
+				}
+			}
+		}
+	}
+
 	/** Server thread only. Drops pending place checks from before (a server start, or a stretch with nobody watching). */
 	public void reset() {
 		pendingPlaces.clear();
+		opening.clear();
 		tick = 0;
 	}
 
 	public void onEndTick(MinecraftServer server) {
 		tick++;
+		if (!opening.isEmpty()) {
+			openings();
+		}
 		if (pendingPlaces.isEmpty()) {
 			return;
 		}
@@ -285,7 +331,7 @@ public final class ActionHooks {
 	}
 
 	private void emitChat(PlayerChatMessage message, ServerPlayer sender, net.minecraft.network.chat.ChatType.Bound params) {
-		if (sender == null || !watched.anyone()) {
+		if (sender == null || !heard()) {
 			return;
 		}
 		String text = "";

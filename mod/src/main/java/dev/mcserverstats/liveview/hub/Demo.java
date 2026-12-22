@@ -2,6 +2,7 @@ package dev.mcserverstats.liveview.hub;
 
 import dev.mcserverstats.liveview.mesh.FrameCodec;
 import dev.mcserverstats.liveview.mesh.SectionMesher;
+import dev.mcserverstats.liveview.snapshot.ActionEvent;
 import dev.mcserverstats.liveview.snapshot.ContainerView;
 import dev.mcserverstats.liveview.snapshot.EntitySample;
 import dev.mcserverstats.liveview.snapshot.ParticleEvent;
@@ -20,6 +21,9 @@ import java.util.List;
  * {@link #oz} taken off first, so the page is never told where in the world it is; what the page sends has them put
  * back here. The three are whole chunk sections (multiples of 16), so terrain moves by whole sections.
  *
+ * <p>A recording (dev.mcserverstats.rewind, 2.26.0) is one too, with {@link Terrain#RECORD}: it isn't held to the box and sees
+ * everyone near its camera, but is written in its own coordinates in the same way, so that a rewind doesn't say where it was.
+ *
  * <p>A demo viewer can't do anything to the world: RelayLink takes only a camera, an inventory or a container to look
  * at from it, and the chunks around its camera are loaded without ticking and only if they already exist (CameraChunks).
  */
@@ -30,6 +34,8 @@ public final class Demo {
 	private static final int LIT_BLOCKS = 128;
 	/** And everything this near, lit or not. */
 	private static final int ALL_BLOCKS = 32;
+	/** In a recording, further off than this, a tree is drawn from outside only: what's between its leaves is most of a forest. */
+	private static final int LEAF_BLOCKS = 24;
 	/** Sea and lake beds are kept however dark, from this height up: they are seen through the water. */
 	private static final int BEDS_FROM = 16;
 
@@ -42,6 +48,8 @@ public final class Demo {
 	private final int ox;
 	private final int oy;
 	private final int oz;
+	/** A recording's camera, which what's left out of its terrain goes by; the place itself for everyone else. */
+	private volatile double[] eye;
 
 	/** Whose terrain this viewer draws. */
 	public enum Terrain {
@@ -58,7 +66,9 @@ public final class Demo {
 		 * This is the dashboard keeping its copy up to date around the place while anyone watches there (2.25.0). It says
 		 * what it has, by each section's hash, and is sent only the sections that differ and those that change after.
 		 */
-		KEEP
+		KEEP,
+		/** A recording of a player being made here, for the Moderation page (2.26.0). Its camera goes wherever they do. */
+		RECORD
 	}
 
 	public Demo(String dimension, double x, double y, double z, int radius, Terrain terrain) {
@@ -71,6 +81,21 @@ public final class Demo {
 		this.ox = Math.floorDiv((int) Math.floor(x), 16) * 16;
 		this.oy = Math.floorDiv((int) Math.floor(y), 16) * 16;
 		this.oz = Math.floorDiv((int) Math.floor(z), 16) * 16;
+		this.eye = new double[] {x, y, z};
+	}
+
+	public boolean record() {
+		return terrain == Terrain.RECORD;
+	}
+
+	/** A recording's camera moved. */
+	void eye(double ex, double ey, double ez) {
+		eye = new double[] {ex, ey, ez};
+	}
+
+	/** What was taken off, in blocks: where in the world the recording's own coordinates start. Never in the recording. */
+	public int[] origin() {
+		return new int[] {ox, oy, oz};
 	}
 
 	public String dimension() {
@@ -117,7 +142,7 @@ public final class Demo {
 	}
 
 	public boolean inside(String where, double px, double pz) {
-		return dimension.equals(where) && Math.abs(px - x) <= radius && Math.abs(pz - z) <= radius;
+		return record() || dimension.equals(where) && Math.abs(px - x) <= radius && Math.abs(pz - z) <= radius;
 	}
 
 	/* ---------- what the page sent, as the world's own coordinates ---------- */
@@ -151,7 +176,7 @@ public final class Demo {
 
 	/** Whether this viewer may see a player: in the box, and not a spectator, invisible or vanished. */
 	public boolean sees(PlayerSample sample) {
-		return !sample.concealed() && !"spectator".equals(sample.gameMode()) && inside(sample.dimension(), sample.x(), sample.z());
+		return record() || !sample.concealed() && !"spectator".equals(sample.gameMode()) && inside(sample.dimension(), sample.x(), sample.z());
 	}
 
 	/** A player it may see, as it's sent to it. */
@@ -165,6 +190,11 @@ public final class Demo {
 
 	public ParticleEvent particle(ParticleEvent event) {
 		return event.at(event.x() - ox, event.y() - oy, event.z() - oz);
+	}
+
+	/** What someone did. Where, only when that's part of the picture ({@code near}). */
+	public ActionEvent action(ActionEvent event, boolean near) {
+		return event.at(near && event.x() != null ? event.x() - ox : null, near && event.y() != null ? event.y() - oy : null, near && event.z() != null ? event.z() - oz : null);
 	}
 
 	public ContainerView container(ContainerView view) {
@@ -184,19 +214,25 @@ public final class Demo {
 
 	private byte[] frame(SectionSnapshot snapshot, SectionMesher.Mesh mesh) {
 		SectionId id = snapshot.id();
-		double far = Math.max(Math.abs(id.blockY() + 8 - y), Math.max(Math.abs(id.blockX() + 8 - x), Math.abs(id.blockZ() + 8 - z)));
-		boolean all = !blind() || far <= ALL_BLOCKS, lamps = far <= LIT_BLOCKS;
-		if (all || snapshot.empty()) {
-			return FrameCodec.compact(section(id), mesh, null);
+		double[] from = eye;
+		double far = Math.max(Math.abs(id.blockY() + 8 - from[1]), Math.max(Math.abs(id.blockX() + 8 - from[0]), Math.abs(id.blockZ() + 8 - from[2])));
+		boolean all = !(blind() || record()) || far <= ALL_BLOCKS, lamps = far <= LIT_BLOCKS;
+		boolean leaves = record() && far > LEAF_BLOCKS;
+		if ((all && !leaves) || snapshot.empty()) {
+			return FrameCodec.compact(section(id), mesh, null, !record());
 		}
-		boolean[] wet = new boolean[snapshot.palette().length];
+		boolean[] wet = new boolean[snapshot.palette().length], leaf = new boolean[wet.length];
 		for (int i = 0; i < wet.length; i++) {
 			String block = snapshot.palette()[i];
+			int state = block.indexOf('[');
+			leaf[i] = leaves && (state < 0 ? block : block.substring(0, state)).endsWith("_leaves");
 			wet[i] = id.blockY() >= BEDS_FROM && (block.startsWith("minecraft:water") || block.contains("waterlogged=true")
 					|| block.startsWith("minecraft:kelp") || block.endsWith("seagrass") || block.startsWith("minecraft:tall_seagrass"));
 		}
-		return FrameCodec.compact(section(id), mesh, (sky, block, x, y, z) -> sky > 0 || (lamps && block > 0)
-				|| wet[snapshot.blocks()[SectionSnapshot.index(x, y, z)]]);
+		return FrameCodec.compact(section(id), mesh, (sky, block, x, y, z) -> {
+			int out = snapshot.blocks()[SectionSnapshot.index(x, y, z)]; // the block the face looks out on
+			return !leaf[out] && (all || sky > 0 || (lamps && block > 0) || wet[out]);
+		}, !record());
 	}
 
 	public SectionId section(SectionId id) {

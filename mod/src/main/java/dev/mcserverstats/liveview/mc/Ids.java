@@ -10,7 +10,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** The game's things by name. Each name is made once and kept: these are asked for thousands of times a second. */
-final class Ids {
+public final class Ids {
 	private static final Map<Object, String> NAMES = new ConcurrentHashMap<>();
 
 	private Ids() {
@@ -18,7 +18,7 @@ final class Ids {
 
 	// VERIFIED by compiling against minecraft-merged-a8e9c7b123-26.2.jar: ItemStack.isEmpty/getItem/getCount, BuiltInRegistries.ITEM.getKey,
 	// Identifier.toString.
-	static String item(ItemStack stack) {
+	public static String item(ItemStack stack) {
 		if (stack == null || stack.isEmpty()) {
 			return "minecraft:air";
 		}
@@ -28,14 +28,14 @@ final class Ids {
 		});
 	}
 
-	static int count(ItemStack stack) {
+	public static int count(ItemStack stack) {
 		if (stack == null || stack.isEmpty()) {
 			return 0;
 		}
 		return stack.getCount();
 	}
 
-	static String customName(ItemStack stack) {
+	public static String customName(ItemStack stack) {
 		if (stack == null || stack.isEmpty()) {
 			return null;
 		}
@@ -52,7 +52,7 @@ final class Ids {
 
 	// VERIFIED by compiling against minecraft-merged-a8e9c7b123-26.2.jar: BlockState.getBlock, BlockBehaviour.BlockStateBase.isAir,
 	// BuiltInRegistries.BLOCK.getKey.
-	static String block(BlockState state) {
+	public static String block(BlockState state) {
 		if (state == null || state.isAir()) {
 			return "minecraft:air";
 		}
@@ -62,7 +62,7 @@ final class Ids {
 		});
 	}
 
-	static String entityType(Entity entity) {
+	public static String entityType(Entity entity) {
 		if (entity == null) {
 			return "";
 		}
@@ -72,7 +72,7 @@ final class Ids {
 		});
 	}
 
-	static String dimension(net.minecraft.world.level.Level level) {
+	public static String dimension(net.minecraft.world.level.Level level) {
 		if (level == null) {
 			return "";
 		}
