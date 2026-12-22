@@ -16,7 +16,8 @@ import java.util.List;
  * @param offHand  off-hand item id, or "minecraft:air"
  * @param cape     hashed cape asset path for players with a cape, or null
  * @param foil     enchantment glint bits: 1 head, 2 chest, 4 legs, 8 feet, 16 main hand, 32 off hand; on projectiles,
- *                 {@link #FOIL_CRIT} for a crit arrow and {@link #FOIL_DANGEROUS} for a blue wither skull
+ *                 {@link #FOIL_CRIT} for a crit arrow and {@link #FOIL_DANGEROUS} for a blue wither skull; on mobs,
+ *                 {@link #FOIL_EXTRA} for a part they only sometimes have
  * @param mainTint the main-hand stack's dye or potion color (0xRRGGBB), or -1; for a thrown potion or an effect
  *                 cloud, the potion's color
  * @param offTint  the same for the off hand
@@ -41,6 +42,11 @@ public record Look(
 	public static final int FOIL_CRIT = 64;
 	/** Foil bit: a dangerous (blue) wither skull. */
 	public static final int FOIL_DANGEROUS = 128;
+	/**
+	 * Foil bit: a part of its model the game shows only at times is showing (2.26.4). A donkey's, mule's or llama's chests, a turtle's
+	 * eggs, an armor stand's arms, and an illager's arms when they aren't crossed.
+	 */
+	public static final int FOIL_EXTRA = 256;
 
 	public Look {
 		armor = armor == null ? List.of() : List.copyOf(armor);

@@ -20,50 +20,40 @@ import java.util.TreeSet;
  * Builds the atlas and block models from the client jar plus installed mod jars. Runs once on a worker thread.
  */
 public final class AssetPipeline {
-	private static final Map<String, String> ENTITY_ALIASES = Map.ofEntries(
-			Map.entry("minecraft:ender_dragon", "minecraft:entity/enderdragon/dragon"),
-			Map.entry("minecraft:elder_guardian", "minecraft:entity/guardian/guardian_elder"),
-			Map.entry("minecraft:mooshroom", "minecraft:entity/cow/red_mooshroom"),
-			Map.entry("minecraft:player", "minecraft:entity/player/wide/steve"),
-			// Projectiles whose texture is not named after the entity (26.2 jar listing, and the renderers'
-			// texture fields: WitherSkullRenderer, ShulkerBulletRenderer, SpectralArrowRenderer, FishingHookRenderer).
-			Map.entry("minecraft:spectral_arrow", "minecraft:entity/projectiles/arrow_spectral"),
-			Map.entry("minecraft:wither_skull", "minecraft:entity/wither/wither"),
-			Map.entry("minecraft:shulker_bullet", "minecraft:entity/shulker/spark"),
-			Map.entry("minecraft:breeze_wind_charge", "minecraft:entity/projectiles/wind_charge"),
-			Map.entry("minecraft:fishing_bobber", "minecraft:entity/fishing/fishing_hook"));
 	/**
-	 * And before 26.1, where those mobs had no model to put a texture on (ModelExtractor), the others whose texture isn't
-	 * named after them (1.20.1, 1.21.4 and 1.21.11 jar listings, and the renderers' texture fields).
+	 * Mobs, projectiles and vehicles whose texture isn't named after them (1.20.1 to 26.3 jar listings, and the renderers' texture
+	 * fields): where it is, under textures/entity. The first the jar has counts, since 26.1 renamed some. Boats and rafts are by
+	 * their wood ({@link #entityTextures}).
 	 */
-	private static final Map<String, String> OLD_ENTITY_ALIASES = new HashMap<>();
-	//#if MC < 26.1
-	//$$ static {
-	//$$ 	Map<String, String> to = OLD_ENTITY_ALIASES;
-	//$$ 	to.put("minecraft:armor_stand", "minecraft:entity/armorstand/wood");
-	//$$ 	to.put("minecraft:elder_guardian", "minecraft:entity/guardian_elder");
-	//$$ 	to.put("minecraft:giant", "minecraft:entity/zombie/zombie");
-	//$$ 	to.put("minecraft:horse", "minecraft:entity/horse/horse_brown");
-	//$$ 	to.put("minecraft:leash_knot", "minecraft:entity/lead_knot");
-	//$$ 	to.put("minecraft:llama_spit", "minecraft:entity/llama/spit");
-	//$$ 	to.put("minecraft:magma_cube", "minecraft:entity/slime/magmacube");
-	//$$ 	to.put("minecraft:mannequin", "minecraft:entity/player/wide/steve");
-	//$$ 	to.put("minecraft:polar_bear", "minecraft:entity/bear/polarbear");
-	//$$ 	to.put("minecraft:skeleton_horse", "minecraft:entity/horse/horse_skeleton");
-	//$$ 	to.put("minecraft:trader_llama", "minecraft:entity/llama/creamy");
-	//$$ 	to.put("minecraft:tropical_fish", "minecraft:entity/fish/tropical_a");
-	//$$ 	to.put("minecraft:zombie_horse", "minecraft:entity/horse/horse_zombie");
-	//$$ 	for (String kind : List.of("chest", "command_block", "furnace", "hopper", "spawner", "tnt")) {
-	//$$ 		to.put("minecraft:" + kind + "_minecart", "minecraft:entity/minecart");
-	//$$ 	}
-	//$$ 	for (String wood : List.of("acacia", "birch", "cherry", "dark_oak", "jungle", "mangrove", "oak", "pale_oak", "spruce")) {
-	//$$ 		to.put("minecraft:" + wood + "_boat", "minecraft:entity/boat/" + wood);
-	//$$ 		to.put("minecraft:" + wood + "_chest_boat", "minecraft:entity/chest_boat/" + wood);
-	//$$ 	}
-	//$$ 	to.put("minecraft:bamboo_raft", "minecraft:entity/boat/bamboo");
-	//$$ 	to.put("minecraft:bamboo_chest_raft", "minecraft:entity/chest_boat/bamboo");
-	//$$ }
-	//#endif
+	private static final Map<String, List<String>> ENTITY_ALIASES = Map.ofEntries(
+			Map.entry("minecraft:ender_dragon", List.of("enderdragon/dragon")),
+			Map.entry("minecraft:elder_guardian", List.of("guardian/guardian_elder", "guardian_elder")),
+			Map.entry("minecraft:mooshroom", List.of("cow/mooshroom_red", "cow/red_mooshroom")),
+			Map.entry("minecraft:player", List.of("player/wide/steve")),
+			Map.entry("minecraft:mannequin", List.of("player/wide/steve")),
+			Map.entry("minecraft:armor_stand", List.of("armorstand/armorstand", "armorstand/wood")),
+			Map.entry("minecraft:giant", List.of("zombie/zombie")),
+			Map.entry("minecraft:horse", List.of("horse/horse_brown")),
+			Map.entry("minecraft:skeleton_horse", List.of("horse/horse_skeleton")),
+			Map.entry("minecraft:zombie_horse", List.of("horse/horse_zombie")),
+			Map.entry("minecraft:magma_cube", List.of("slime/magmacube")),
+			Map.entry("minecraft:polar_bear", List.of("bear/polarbear")),
+			Map.entry("minecraft:sulfur_cube", List.of("sulfur_cube/sulfur_cube_outer")),
+			Map.entry("minecraft:trader_llama", List.of("llama/llama_creamy", "llama/creamy")),
+			Map.entry("minecraft:tropical_fish", List.of("fish/tropical_a")),
+			Map.entry("minecraft:leash_knot", List.of("lead_knot/lead_knot", "lead_knot")),
+			Map.entry("minecraft:chest_minecart", List.of("minecart/minecart", "minecart")),
+			Map.entry("minecraft:command_block_minecart", List.of("minecart/minecart", "minecart")),
+			Map.entry("minecraft:furnace_minecart", List.of("minecart/minecart", "minecart")),
+			Map.entry("minecraft:hopper_minecart", List.of("minecart/minecart", "minecart")),
+			Map.entry("minecraft:spawner_minecart", List.of("minecart/minecart", "minecart")),
+			Map.entry("minecraft:tnt_minecart", List.of("minecart/minecart", "minecart")),
+			Map.entry("minecraft:llama_spit", List.of("llama/llama_spit", "llama/spit")),
+			Map.entry("minecraft:spectral_arrow", List.of("projectiles/arrow_spectral")),
+			Map.entry("minecraft:wither_skull", List.of("wither/wither")),
+			Map.entry("minecraft:shulker_bullet", List.of("shulker/spark")),
+			Map.entry("minecraft:breeze_wind_charge", List.of("projectiles/wind_charge")),
+			Map.entry("minecraft:fishing_bobber", List.of("fishing/fishing_hook")));
 	/** Second textures some projectiles switch to: tipped arrows and the blue (dangerous) wither skull. */
 	private static final List<String> EXTRA_ENTITY_TEXTURES = List.of(
 			"minecraft:entity/projectiles/arrow_tipped", "minecraft:entity/wither/wither_invulnerable");
@@ -195,7 +185,7 @@ public final class AssetPipeline {
 			// Baby mobs have their own texture next to the adult one: <adult>_baby.png (26.2 jar listing).
 			Map<String, String> babyCandidates = new TreeMap<>();
 			for (Map.Entry<String, String> entry : entityTextures.entrySet()) {
-				String baby = entry.getValue() + "_baby";
+				String baby = entry.getValue() + (entry.getKey().equals("minecraft:sulfur_cube") ? "_small" : "_baby");
 				String foundKey = "minecraft:" + baby.substring(baby.indexOf(':') + 1 + "entity/".length());
 				if (baby.startsWith("minecraft:entity/") && foundEntityTextures.containsKey(foundKey)) {
 					babyCandidates.put(entry.getKey(), baby);
@@ -374,11 +364,21 @@ public final class AssetPipeline {
 		chosen.putAll(basename);
 		chosen.putAll(top);
 		chosen.putAll(exact);
-		for (Map<String, String> aliases : List.of(ENTITY_ALIASES, OLD_ENTITY_ALIASES)) {
-			for (Map.Entry<String, String> alias : aliases.entrySet()) {
-				String path = alias.getValue().substring(alias.getValue().indexOf(':') + "entity/".length() + 1);
+		for (Map.Entry<String, List<String>> alias : ENTITY_ALIASES.entrySet()) {
+			for (String path : alias.getValue()) {
 				if (found.containsKey("minecraft:" + path)) {
-					chosen.put(alias.getKey(), alias.getValue());
+					chosen.put(alias.getKey(), "minecraft:entity/" + path);
+					break;
+				}
+			}
+		}
+		// boat/oak is an oak_boat's, chest_boat/bamboo a bamboo_chest_raft's (each wood's boat is its own entity from 1.21.2)
+		for (String key : found.keySet()) {
+			for (String kind : new String[] {"boat", "chest_boat"}) {
+				if (key.startsWith("minecraft:" + kind + "/")) {
+					String wood = key.substring(key.indexOf('/') + 1);
+					String type = wood + "_" + (wood.equals("bamboo") ? kind.replace("boat", "raft") : kind);
+					chosen.put("minecraft:" + type, "minecraft:entity/" + kind + "/" + wood);
 				}
 			}
 		}

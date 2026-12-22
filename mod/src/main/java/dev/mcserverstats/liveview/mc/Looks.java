@@ -209,6 +209,9 @@ public final class Looks {
 			}
 			mainTint = tint(mainStack);
 			offTint = tint(offStack);
+			if (showsExtra(living)) {
+				foil |= Look.FOIL_EXTRA;
+			}
 		} else if (entity instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow arrow) {
 			// Crit arrows trail crit particles; tipped arrows use arrow_tipped.png and trail their potion color
 			// (AbstractArrow.isCritArrow, Arrow.getColor: VERIFIED by javap on the 26.2 merged jar; -1 is untipped).
@@ -248,6 +251,21 @@ public final class Looks {
 	//$$ 	return file.replace(":textures/", ":").replace(".png", "");
 	//$$ }
 	//#endif
+
+	/** {@link Look#FOIL_EXTRA}. VERIFIED by javap on the 1.20.1 to 26.3 jars, as is what their models hide without it. */
+	private static boolean showsExtra(LivingEntity living) {
+		if (living instanceof net.minecraft.world.entity.animal.equine.AbstractChestedHorse carrier) {
+			return carrier.hasChest();
+		}
+		if (living instanceof net.minecraft.world.entity.animal.turtle.Turtle turtle) {
+			return turtle.hasEgg();
+		}
+		if (living instanceof net.minecraft.world.entity.decoration.ArmorStand stand) {
+			return stand.showArms();
+		}
+		return living instanceof net.minecraft.world.entity.monster.illager.AbstractIllager illager
+				&& illager.getArmPose() != net.minecraft.world.entity.monster.illager.AbstractIllager.IllagerArmPose.CROSSED;
+	}
 
 	private static int tint(ItemStack stack) {
 		if (stack == null || stack.isEmpty()) {

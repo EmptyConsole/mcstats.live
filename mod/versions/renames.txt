@@ -11,6 +11,11 @@ MC < 1.21.11 | Identifier -> ResourceLocation
 MC < 1.21.11 | .identifier -> .location
 MC < 1.21.11 | net.minecraft.world.entity.projectile.arrow -> net.minecraft.world.entity.projectile
 MC < 1.21.11 | net.minecraft.world.entity.projectile.hurtingprojectile -> net.minecraft.world.entity.projectile
+MC < 1.21.11 | net.minecraft.world.entity.animal.equine -> net.minecraft.world.entity.animal.horse
+MC < 1.21.11 | net.minecraft.world.entity.animal.turtle.Turtle -> net.minecraft.world.entity.animal.Turtle
+MC < 1.21.11 | net.minecraft.world.entity.monster.illager -> net.minecraft.world.entity.monster
+# 1.21.2 dropped the "is"
+MC < 1.21.2 | .showArms -> .isShowArms
 # 1.21.9 made the profile a record (authlib 7): names were got through the player before
 MC < 1.21.9 | .getPlainTextName -> .getScoreboardName
 # 1.21.5 sorted some animals into packages

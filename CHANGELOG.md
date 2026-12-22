@@ -24,10 +24,12 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-22 · mod 2.25.0, 2.25.1, 2.26.0, 2.26.1, 2.26.2, 2.26.3
+## 2026-12-22 · mod 2.25.0, 2.25.1, 2.26.0, 2.26.1, 2.26.2, 2.26.3, 2.26.4
 
 ### Website
 
+- **Liveview and rewinds** draw slimes, magma cubes, phantoms and withers at their real size, minecarts with what's in them
+  (Minecraft 1.21.4 and newer), boats on the ground or the water instead of above it, and end crystals turning.
 - **Moderation** on the admin page: when a player is flagged for cheating, the moment is saved as a **rewind**, a 3D recording with the
   world, players, mobs, inventories and chests around them. Watch it from their eyes or from anywhere, at any speed or tick by
   tick, with their turning, clicks, reach, speed and time in the air drawn underneath. Search and sort them, say whether
@@ -47,6 +49,11 @@ Nothing yet.
 ### Discord bot
 
 - The bot shows as **online**, with a status under its name: “📊 mcstats.live · try /online”.
+
+### Mod 2.26.4
+
+- The last mobs, boats and minecarts that were boxes in Liveview and rewinds have their real shapes, on 26.x too, and babies have their own
+  colors there. Donkeys carry chests only when they have them. [Details](mod/CHANGELOG.md#2264-2026-12-22)
 
 ### Mod 2.26.3
 

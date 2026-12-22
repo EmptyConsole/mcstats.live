@@ -672,7 +672,10 @@ const isWool = (layerKey) => layerKey.endsWith('#wool') || layerKey.endsWith('#f
 function overlayTexture(type, layerKey) {
   const body = atlas.ready && atlas.meta.entities ? atlas.meta.entities[type] : null;
   if (!body) return null;
-  const suffixes = isWool(layerKey) ? ['_wool', '_fur'] : ['_overlay', '_outer_layer'];
+  if (layerKey.endsWith('#inner')) return atlasTexture(body.replace(/_outer$/, '_inner') + (layerKey.includes('_small#') ? '_small' : ''));
+  let suffixes = isWool(layerKey) ? ['_wool', '_fur'] : ['_overlay', '_outer_layer'];
+  // from 26.1 a baby's has a texture of its own (sheep_wool_baby); before, it's the adult's
+  if (layerKey.includes('_baby#')) suffixes = [...suffixes.map((s) => s + '_baby'), ...suffixes];
   for (const suffix of suffixes) {
     const cacheKey = 'overlay:' + body + suffix;
     if (entityTextures.has(cacheKey)) { const hit = entityTextures.get(cacheKey); if (hit) return hit; continue; }
@@ -717,8 +720,10 @@ function atlasTexture(key) {
 }
 
 // Data-driven variants name their texture exactly; enum variants (fox, rabbit, parrot, llama, axolotl, horse,
-// mooshroom) follow the jar's file naming next to the default texture: <type>_<v>, <v>, or <v>_<type>.
-function variantTexture(type, look) {
+// mooshroom) follow the jar's file naming next to the default texture: <type>_<v>, <v>, or <v>_<type>. From 26.1 a baby's
+// has the suffix _baby (rabbit_brown_baby); an exact texture is already the baby's.
+const VARIANT_FILES = { gray: ['gray', 'grey'], evil: ['caerbannog'], dark_brown: ['darkbrown', 'dark_brown'] };
+function variantTexture(type, look, suffix = '') {
   if (!look || !atlas.ready) return null;
   if (look.texture) {
     const hit = atlasTexture(look.texture);
@@ -727,11 +732,10 @@ function variantTexture(type, look) {
   if (look.variant && atlas.meta.entities && atlas.meta.entities[type]) {
     const def = atlas.meta.entities[type];
     const dir = def.slice(0, def.lastIndexOf('/') + 1);
-    const name = type.slice(type.indexOf(':') + 1);
-    const names = look.variant === 'gray' ? ['gray', 'grey'] : look.variant === 'evil' ? ['caerbannog'] : [look.variant];
-    for (const v of names) {
+    const name = type === 'minecraft:trader_llama' ? 'llama' : type.slice(type.indexOf(':') + 1);
+    for (const v of VARIANT_FILES[look.variant] || [look.variant]) {
       for (const candidate of [dir + name + '_' + v, dir + v, dir + v + '_' + name]) {
-        const hit = atlasTexture(candidate);
+        const hit = atlasTexture(candidate + suffix);
         if (hit) return hit;
       }
     }
@@ -760,7 +764,7 @@ function dress(root, built, look, opts) {
     for (let i = 0; i < 4; i++) {
       const asset = look.armor[i], layerKey = opts.armor[i];
       if (!asset || !layerKey || !equipment[asset]) continue;
-      const kinds = i === 2 ? ['humanoid_leggings'] : opts.baby ? ['humanoid_baby', 'humanoid'] : ['humanoid'];
+      const kinds = [...(opts.baby ? ['humanoid_baby'] : []), i === 2 ? 'humanoid_leggings' : 'humanoid'];
       const layers = kinds.map((k) => equipment[asset][k]).find(Boolean);
       if (!layers) continue;
       for (const [textureKey, undyed] of layers) {
@@ -806,6 +810,74 @@ function lightActor(root, light) {
     const base = m.userData.tint === undefined ? 0xffffff : m.userData.tint;
     m.color.setRGB(((base >> 16) & 255) / 255 * t[0], ((base >> 8) & 255) / 255 * t[1], (base & 255) / 255 * t[2]);
   }
+}
+
+// What a renderer adds to its model (26.2 client jar, javap). Most mobs' sizes are in their models; a wither is drawn at twice
+// its, and slimes, magma cubes and phantoms by their size, which their width tells (the game grows both together).
+// A sulfur cube's model is twice its size, but a small one's isn't.
+const CUBE_WIDTH = 0.52, PHANTOM_WIDTH = 0.9;
+function actorSize(type, width, baby) {
+  if (type === 'minecraft:wither') return 2;
+  if (!(width > 0)) return 1;
+  if (type === 'minecraft:slime' || type === 'minecraft:magma_cube') return width / CUBE_WIDTH;
+  if (type === 'minecraft:sulfur_cube') return width / CUBE_WIDTH * (baby ? 1 : 0.5);
+  return type === 'minecraft:phantom' ? width / PHANTOM_WIDTH : 1;
+}
+// Layers you can see through: a slime's gel, with its face inside, and a sulfur cube's.
+const SEE_THROUGH = new Set(['minecraft:slime#outer', 'minecraft:sulfur_cube#main', 'minecraft:sulfur_cube_small#main']);
+// Where the ones that aren't standing mobs go: minecarts and boats sit 0.375 up (a boat's model points along its side, hence
+// the turn), a leash knot hangs from its middle, a phantom flies lower than its model stands, a sulfur cube's model is about
+// its middle, and an end crystal is upright, twice the size and starts a block down.
+const isCart = (type) => type === 'minecraft:minecart' || type.endsWith('_minecart');
+const isBoat = (type) => /[:_](boat|raft)$/.test(type);
+function actorPlace(type, size, baby) {
+  const flipped = (y, turn = 0, z = 0) => ({ y, z, turn, sx: -size / 16, sy: -size / 16, sz: size / 16 });
+  if (isCart(type)) return flipped(0.375);
+  if (isBoat(type)) return flipped(0.375, -Math.PI / 2);
+  if (type === 'minecraft:leash_knot') return flipped(0);
+  if (type === 'minecraft:phantom') return flipped((1.501 - 1.3125) * size, 0, 0.1875 * size);
+  if (type === 'minecraft:sulfur_cube') return flipped((1.501 + 1 / 16 - (baby ? 1.24 : 0.98)) * size);
+  if (type === 'minecraft:end_crystal') return { y: -1, sx: 2 / 16, sy: 2 / 16, sz: 2 / 16 };
+  return undefined;
+}
+// Parts the game shows only at times. The server says when with foil's 256 (mod 2.26.4; Look.FOIL_EXTRA), and without it
+// they're hidden, as they mostly are in game: chests on a donkey, eggs in a turtle, arms on an armor stand. An illager has its
+// arms twice, crossed and free, and shows one or the other; a pillager's are always free.
+const EXTRA_PARTS = {
+  'minecraft:donkey': ['left_chest', 'right_chest'], 'minecraft:mule': ['left_chest', 'right_chest'], 'minecraft:llama': ['left_chest', 'right_chest'],
+  'minecraft:trader_llama': ['left_chest', 'right_chest'], 'minecraft:turtle': ['egg_belly'], 'minecraft:armor_stand': ['left_arm', 'right_arm'],
+  'minecraft:evoker': ['left_arm', 'right_arm'], 'minecraft:vindicator': ['left_arm', 'right_arm'], 'minecraft:illusioner': ['left_arm', 'right_arm'],
+  'minecraft:pillager': []
+};
+function hideExtras(type, parts, foil) {
+  const names = EXTRA_PARTS[type];
+  if (!names) return;
+  const shown = type === 'minecraft:pillager' || !!((foil || 0) & 256);
+  if (parts.arms) parts.arms.node.visible = !shown;
+  for (const name of names) {
+    if (!parts[name]) continue;
+    // (an armor stand holds things in arms it doesn't show)
+    if (type === 'minecraft:armor_stand') { for (const mesh of parts[name].node.children) if (mesh.isMesh) mesh.visible = shown; }
+    else parts[name].node.visible = shown;
+  }
+}
+// What's in a minecart, and how many sixteenths up (AbstractMinecart.getDefaultDisplayOffset): the block, at 3/4 size.
+const CART_BLOCKS = {
+  'minecraft:chest_minecart': ['minecraft:chest', 8], 'minecraft:furnace_minecart': ['minecraft:furnace', 6], 'minecraft:tnt_minecart': ['minecraft:tnt', 6],
+  'minecraft:hopper_minecart': ['minecraft:hopper', 1], 'minecraft:spawner_minecart': ['minecraft:spawner', 6], 'minecraft:command_block_minecart': ['minecraft:command_block', 6]
+};
+// EndCrystalModel.setupAnim: the glass bobs and turns, the inner one and the core the other way about.
+const CRYSTAL_TILT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 1).normalize(), Math.PI / 3);
+const crystalSpin = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+function turnCrystal(parts, age) {
+  const { outer_glass: outer, inner_glass: inner, cube } = parts;
+  if (!outer || !inner || !cube) return;
+  const f = Math.sin(age * 0.2) / 2 + 0.5;
+  outer.node.position.y = outer.pos[1] + ((f * f + f) * 0.4 - 1.4) * 8;
+  crystalSpin.setFromAxisAngle(UP, age * 3 * DEG);
+  outer.node.quaternion.copy(crystalSpin).multiply(CRYSTAL_TILT);
+  inner.node.quaternion.copy(CRYSTAL_TILT).multiply(crystalSpin);
+  cube.node.quaternion.copy(inner.node.quaternion);
 }
 
 // Projectiles are not living entities, so they skip LivingEntityRenderer's flip and lift and use their own
@@ -935,29 +1007,40 @@ function buildEntity(entity) {
     const climate = look.model && look.model !== 'normal' && map.variants ? look.model : null;
     let mainLayer = climate && map.variants[climate] ? map.variants[climate] : map.main;
     let babyLayer = climate && map.variants[climate + '_baby'] ? map.variants[climate + '_baby'] : map.baby;
-    const variantTex = variantTexture(entity.type, look);
+    const suffix = entity.baby && !map.babyWearsAdult ? '_baby' : '';
+    const variantTex = variantTexture(entity.type, look, suffix);
     const babyTex = entity.baby ? (variantTex || babyEntityTexture(entity.type) || (map.babyWearsAdult ? entityTexture(entity.type) : null)) : null;
     const useBabyLayer = entity.baby && babyLayer && babyTex;
-    const tex = useBabyLayer ? babyTex : (variantTex || entityTexture(entity.type));
-    const scale = entity.baby && !useBabyLayer ? 0.5 : 1;
-    const built = tex ? modelActor(useBabyLayer ? babyLayer : mainLayer, tex.texture, scale) : null;
+    const tex = useBabyLayer ? babyTex : (variantTexture(entity.type, look) || entityTexture(entity.type));
+    const scale = (entity.baby && !useBabyLayer ? 0.5 : 1) * actorSize(entity.type, entity.width, entity.baby);
+    const place = actorPlace(entity.type, scale, entity.baby);
+    const built = tex ? modelActor(useBabyLayer ? babyLayer : mainLayer, tex.texture, scale, place) : null;
     if (built) {
       const root = new THREE.Group();
       root.add(built.turn);
+      hideExtras(entity.type, built.parts, look.foil);
       const zombie = ZOMBIE_ARMS.has(entity.type);
       const extras = [];
-      // (a baby's own model wears its overlays only before 26.1; since then its texture has them)
       for (const layerKey of (useBabyLayer ? map.babyOverlays : map.overlays) || []) {
         const wool = isWool(layerKey);
         if (wool && look.wool === -2) continue;
         const tex2 = overlayTexture(entity.type, layerKey) || tex;
-        const extra = modelActor(layerKey, tex2.texture, scale);
+        const extra = modelActor(layerKey, tex2.texture, scale, place);
         if (!extra) continue;
         if (wool && look.wool >= 0) tint(extra.material, look.wool);
         root.add(extra.turn);
         extras.push({ turn: extra.turn, material: extra.material, model: { parts: extra.parts, walk: 0, zombie } });
       }
-      extras.push(...dress(root, built, look, { armor: (useBabyLayer && map.babyArmor) || map.armor, scale, baby: !!entity.baby, type: entity.type, zombie }));
+      extras.push(...dress(root, built, look, { armor: (useBabyLayer && map.babyArmor) || map.armor, scale, baby: !!useBabyLayer, type: entity.type, zombie }));
+      const [cargo, up] = CART_BLOCKS[entity.type] || [];
+      const block = cargo && files.items ? buildItem(cargo, 'none') : null;
+      if (block) {
+        block.scale.setScalar(0.75);
+        block.rotation.y = Math.PI / 2;
+        block.position.y = 0.375 + 0.75 * ((up - 8) / 16 + 0.5);
+        built.turn.add(block);
+        extras.push(...block.userData.materials.map((material) => ({ material })));
+      }
       root.userData = { kind: 'entity', id: entity.id, type: entity.type, baby: !!entity.baby, hasTexture: true, hasModel: true,
         model: { parts: built.parts, walk: 0, zombie }, turn: built.turn, extras, last: null,
         materials: [built.material, ...extras.map((e) => e.material)], lookKey: lookKey(look) };
@@ -1100,11 +1183,13 @@ function modelActor(layerKey, texture, scale, place) {
   const layer = models.data && models.data.layers[layerKey];
   if (!layer || !texture) return null;
   const material = shadeEntity(new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.1, side: THREE.DoubleSide }));
+  if (SEE_THROUGH.has(layerKey)) material.transparent = true;
   const parts = {};
   const model = buildParts(layerKey, layer.root, '', material, parts, layer.tw, layer.th);
   const holder = new THREE.Group();
   const at = place || { y: 1.501 * scale, sx: -scale / 16, sy: -scale / 16, sz: scale / 16 };
-  holder.position.y = at.y;
+  holder.position.set(0, at.y, at.z || 0);
+  holder.rotation.y = at.turn || 0;
   holder.scale.set(at.sx, at.sy, at.sz);
   holder.add(model);
   const turn = new THREE.Group();
@@ -1320,6 +1405,7 @@ function syncActors(dt) {
       animateModel(root.userData.model, s.limbPos, s.limbAmt, net * DEG, pitch);
       if (attack > 0 && root.userData.model.parts.right_arm) root.userData.model.parts.right_arm.node.rotation.x -= Math.sin(attack * Math.PI) * 1.2;
       root.userData.turn.rotation.y = (180 - body) * DEG;
+      if (entity.type === 'minecraft:end_crystal') turnCrystal(root.userData.model.parts, s.age);
       for (const extra of root.userData.extras || []) {
         if (!extra.turn) continue;
         animateModel(extra.model, s.limbPos, s.limbAmt, net * DEG, pitch);
@@ -2862,7 +2948,7 @@ const SHADOW_RADIUS = { 'minecraft:item': 0.15, 'minecraft:experience_orb': 0.15
   'minecraft:silverfish': 0.3, 'minecraft:endermite': 0.3, 'minecraft:rabbit': 0.3, 'minecraft:ghast': 2.5, 'minecraft:happy_ghast': 2.5,
   'minecraft:ender_dragon': 0, 'minecraft:wither': 1.0, 'minecraft:iron_golem': 0.7, 'minecraft:ravager': 1.1, 'minecraft:warden': 0.9,
   'minecraft:sniffer': 1.0, 'minecraft:spider': 1.0, 'minecraft:cave_spider': 0.7, 'minecraft:horse': 0.75, 'minecraft:cow': 0.7,
-  'minecraft:pig': 0.7, 'minecraft:sheep': 0.7, 'minecraft:slime': 0.25, 'minecraft:magma_cube': 0.25 };
+  'minecraft:pig': 0.7, 'minecraft:sheep': 0.7, 'minecraft:slime': 0.25, 'minecraft:magma_cube': 0.25, 'minecraft:phantom': 0.75, 'minecraft:end_crystal': 0.5 };
 const NO_SHADOW = new Set(['minecraft:area_effect_cloud', 'minecraft:marker', 'minecraft:interaction', 'minecraft:block_display',
   'minecraft:item_display', 'minecraft:text_display', 'minecraft:lightning_bolt', 'minecraft:arrow', 'minecraft:spectral_arrow',
   'minecraft:item_frame', 'minecraft:glow_item_frame', 'minecraft:painting', 'minecraft:leash_knot', 'minecraft:fishing_bobber',
@@ -2884,6 +2970,7 @@ function groundBelow(x, y, z) {
 }
 function shadowRadiusOf(type, width, baby) {
   let r = SHADOW_RADIUS[type];
+  if (r !== undefined && type !== 'minecraft:wither') r *= actorSize(type, width);
   if (r === undefined) r = type === 'minecraft:player' ? 0.5 : Math.min(2.5, Math.max(0.2, (width || 0.6) * 0.8));
   return baby ? r * 0.5 : r;
 }

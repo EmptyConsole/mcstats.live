@@ -119,7 +119,7 @@ public final class ModelExtractor {
 				if (pieces != null) {
 					armorLayers.put(entry.getKey(), pieces);
 				}
-				String[] babyPieces = obfuscated && entry.getValue()[1] != null ? armorPieces(entry.getValue()[1], layers, wanted) : null;
+				String[] babyPieces = entry.getValue()[1] != null ? armorPieces(entry.getValue()[1], layers, wanted) : null;
 				if (babyPieces != null) {
 					babyArmorLayers.put(entry.getKey(), babyPieces);
 				}
@@ -132,9 +132,7 @@ public final class ModelExtractor {
 				for (int i = 2; i < pair.length; i++) {
 					wanted.add(pair[i]);
 				}
-				if (obfuscated) {
-					wanted.addAll(babyOverlays(pair, layers));
-				}
+				wanted.addAll(babyOverlays(pair, layers));
 			}
 			// Item special renderers (chests, shulker boxes, heads, shields, tridents, conduits, decorated pots, bells)
 			// draw these block-entity layers in inventories and hands.
@@ -206,7 +204,7 @@ public final class ModelExtractor {
 					}
 					out.append(']');
 				}
-				List<String> babyOverlays = obfuscated ? babyOverlays(entry.getValue(), layers) : List.of();
+				List<String> babyOverlays = babyOverlays(entry.getValue(), layers);
 				if (!babyOverlays.isEmpty()) {
 					out.append(",\"babyOverlays\":[");
 					for (int i = 0; i < babyOverlays.size(); i++) {
@@ -288,7 +286,8 @@ public final class ModelExtractor {
 		for (Identifier id : BuiltInRegistries.ENTITY_TYPE.keySet()) {
 			String type = id.toString();
 			String base = ALIASES.getOrDefault(type, type);
-			if (type.endsWith("_boat") || type.endsWith("_raft")) {
+			// (before 1.21.2 there was one boat and one chest_boat, whatever the wood: those are aliases)
+			if (!ALIASES.containsKey(type) && (type.endsWith("_boat") || type.endsWith("_raft"))) {
 				String wood = id.getPath().replace("_chest_boat", "").replace("_chest_raft", "").replace("_boat", "").replace("_raft", "");
 				base = id.getNamespace() + ":" + (id.getPath().contains("chest") ? "chest_boat/" : "boat/") + wood;
 			}
@@ -296,12 +295,13 @@ public final class ModelExtractor {
 			if (!keys.contains(main)) {
 				continue;
 			}
-			String baby = base + "_baby#main";
+			// (a small sulfur cube is its baby)
+			String baby = base + (type.equals("minecraft:sulfur_cube") ? "_small" : "_baby") + "#main";
 			// Layers vanilla draws on top of the body with their own texture: sheep wool (its fur, before 1.21.2), slime gel, the
-			// clothing overlay of drowned, strays, bogged and parched.
+			// clothing overlay of drowned, strays, bogged and parched, and what's inside a sulfur cube.
 			List<String> layers = new java.util.ArrayList<>(List.of(main));
 			layers.add(keys.contains(baby) ? baby : null);
-			for (String overlay : new String[] {"#wool", "#fur", "#outer"}) {
+			for (String overlay : new String[] {"#wool", "#fur", "#outer", "#inner"}) {
 				if (keys.contains(base + overlay)) {
 					layers.add(base + overlay);
 				}
@@ -311,14 +311,11 @@ public final class ModelExtractor {
 		return out;
 	}
 
-	/**
-	 * Before 26.1 a baby wears what the adult does (a lamb its wool), in the adult's textures ("babyWearsAdult"); since
-	 * then babies have textures of their own that include it.
-	 */
+	/** What a baby with a model of its own wears over it: a lamb its wool, a small drowned its clothes. */
 	private static List<String> babyOverlays(String[] entity, Map<String, ModelTree> layers) {
 		List<String> out = new java.util.ArrayList<>();
 		for (int i = 2; entity[1] != null && i < entity.length; i++) {
-			String baby = entity[i].replace("#", "_baby#");
+			String baby = entity[1].replace("#main", entity[i].substring(entity[i].indexOf('#')));
 			if (layers.containsKey(baby)) {
 				out.add(baby);
 			}

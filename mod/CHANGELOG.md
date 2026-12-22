@@ -23,6 +23,19 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.26.4 (2026-12-22)
+
+### Fixed
+
+- **No more boxes on 26.x.** Polar bears, skeleton and zombie horses, magma cubes, mooshrooms, armor stands, tropical fish, boats, rafts and
+  minecarts were still drawn as boxes in Liveview and rewinds on 26.1 and newer. So were chest boats on 1.21.1 and older.
+- **Sulfur cubes can be seen.** On 26.2 and newer only their shadow was. Slimes have their faces back too.
+- **Chests, eggs and arms only when they're there.** Donkeys, mules and llamas always carried chests, turtles always carried eggs, armor
+  stands always had arms, and evokers, vindicators and illusioners had two pairs.
+- **Babies as they are.** On 26.1 and newer, baby rabbits, horses, foxes, axolotls, llamas and mooshrooms wore the adult's
+  texture, lambs had no wool, small drowned no clothes, and armor on baby mobs was an adult's size.
+- **Dark brown horses and trader llamas** have the right colors on 26.1 and newer.
+
 ## 2.26.3 (2026-12-22)
 
 ### Fixed
