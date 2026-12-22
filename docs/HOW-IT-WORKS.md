@@ -751,8 +751,10 @@ the slowest tick of the minute's reports win), for 90 days (dropped by the hourl
 hour, 6 or 24 hours, 7 days or 30 days (a minute a point up to two days, then ten minutes, then an hour), and its four
 charts zoom and scroll as the Activity page's do (`pinchZoom` with a range control, `PERF_PRESETS`; at most 31 days,
 `data-no-swipe` so a sideways scroll doesn't go Back), one server of a network at a time, with tiles for
-the latest figures, four charts and **Lag spikes**: the stretches below 15 ticks per second (minutes 3 or fewer
-apart join into one), with the players on, entities and chunks at the time.
+what it's doing now, four charts and **Lag spikes**: the stretches below 15 ticks per second (minutes 3 or fewer
+apart join into one), with the players on, entities and chunks at the time. The tiles' big numbers are the latest report as it
+came (`backend_online.perf`; nothing for 75 seconds, or a server that said it was stopping, shows as offline), asked for
+every 15 seconds while the page is open (`?live=1`), with the picked range's average under each.
 
 ## Liveview
 
@@ -773,12 +775,18 @@ It used to be a separate mod with its own web page and passwords, and is now par
 **Watching** (the World, Players and Log sections):
 
 - Click the view to fly (WASD, Space and Shift for up and down, Ctrl to go faster, Esc to stop), or drag to look
-  around. **Keys** on the view lists everything; **Settings** has fly speed, mouse sensitivity, field of view, sky
-  and weather. With nobody online the camera starts over the world spawn.
+  around. **Keys** on the view lists everything; **Settings** has fly speed and how much
+  scrolling changes it, mouse sensitivity, field of view, render distance, sky and weather. Render distance goes up to what the
+  server sends (`liveview_camera_chunks` in the mod's config: 8 chunks unless changed, 12 at most); a shorter one is easier on the
+  browser. With nobody online the camera starts over the world spawn.
 - **Players** (or M) lists who's on: go to one, follow them in first person or from behind, open their inventory
   or ender chest. Clicking a player in the world opens their inventory too; right-clicking a chest, barrel or
   shulker box looks inside. Items show the game's own tooltips.
 - A player's page there has their health, food, game mode and position as they change, and their inventory.
+- **Keys** can be changed: click an outlined one there and press another. They're kept on the mcstats account
+  (`/api/account/keys`, `accounts.liveview_keys`: only what differs from the usual ones), with a copy in the browser for
+  anyone who isn't signed in to one. If another action had the key, it's left without one. The home page and rewinds keep the usual keys.
+- Clicking the coordinates in the corner lets you type where to go (`X Y Z`, or `X Z`; `~` works as in `/tp`).
 - T or Enter types a chat message, sent the same way as from the Chat log (`[Web] <you> message`).
 - Watching never changes the world.
 

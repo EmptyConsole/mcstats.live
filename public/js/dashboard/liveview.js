@@ -68,7 +68,7 @@ const fetch = (u, o) => window.fetch(lvUrl(u), o);
 const lvImg = (u) => { const s = lvUrl(u); return typeof s === 'string' && s.startsWith('/api/') && window.MCS?.base ? window.MCS.base + s : s; };
 {
   const pick = $('backend');
-  if (pick && lvBackend != null) {
+  if (pick && lvBackend != null && !DEMO) { // (a rewind on a network has no menu: it says which server itself)
     pick.replaceChildren(...NET.map((b) => Object.assign(document.createElement('option'), { value: b.id, textContent: b.name })));
     pick.value = lvBackend;
     pick.hidden = false;
@@ -487,6 +487,7 @@ async function handleFrame(buffer, inflated) {
     meshes.push(mesh);
   });
   sections.set(key, { meshes, vertices: count, tops: new Float32Array(tops), cx, sy, cz });
+  farAt = ''; // (looked at again: it may be past the render distance)
   noteColumn(cx, cz, key, true);
   vertexTotal += count;
 }
@@ -2513,18 +2514,17 @@ const SCREEN_KEYS = [
   [['Shift', 'Click'], 'Send to the other side.'],
   [['1', '–', '9'], 'Over a slot: swap it with that hotbar slot.'],
   [['F'], 'Over a slot: swap it with the off hand.'],
-  [['Esc', 'E'], 'Close. A held stack is still in its slot.'],
+  [['Esc', 'inventory'], 'Close. A held stack is still in its slot.'],
 ];
 function keysList(rows) {
   const dl = document.createElement('dl');
   for (const [caps, text] of rows) {
     const dt = document.createElement('dt');
-    for (const cap of caps) dt.append(cap === '–' ? document.createTextNode('–') : Object.assign(document.createElement('kbd'), { textContent: cap }));
+    for (const cap of caps) dt.append(cap === '–' ? document.createTextNode('–') : Object.assign(document.createElement('kbd'), { textContent: cap === 'inventory' ? keyLabel('inventory') || '–' : cap }));
     dl.append(dt, Object.assign(document.createElement('dd'), { textContent: text }));
   }
   return dl;
 }
-$('keys-screen').replaceChildren(keysList(SCREEN_KEYS));
 let screenKeysOpen = true;
 try { screenKeysOpen = localStorage.getItem('liveview-screen-keys') !== '0'; } catch (error) { screenKeysOpen = true; }
 
@@ -3664,6 +3664,7 @@ function buildChest(c) {
   c.root = root;
   c.parts = built.parts;
   blockEntityRoot.add(root);
+  farAt = '';
   return true;
 }
 function updateChests(dt) {
@@ -3692,8 +3693,11 @@ function updateChests(dt) {
 
 // ---------- camera ----------
 // Per-viewer camera settings, kept in this browser only.
-const SETTINGS_DEFAULT = { speed: 12, sprint: 3.5, sensitivity: 1, fov: 70, invertY: false, sky: true, clouds: true, weather: true };
-const SETTINGS_RANGE = { speed: [1, 100], sprint: [1, 10], sensitivity: [0.1, 3], fov: [30, 110] };
+// scroll: how much a notch of the wheel changes the fly speed, in percent. distance: the render distance in chunks; the server
+// decides how far it sends (liveview_camera_chunks in the mod's config, 8 unless it's changed), so FAR is "all of it".
+const FAR = 32;
+const SETTINGS_DEFAULT = { speed: 12, sprint: 3.5, scroll: 5, sensitivity: 1, fov: 70, distance: FAR, invertY: false, sky: true, clouds: true, weather: true };
+const SETTINGS_RANGE = { speed: [1, 100], sprint: [1, 10], scroll: [0, 25], sensitivity: [0.1, 3], fov: [30, 110], distance: [2, FAR] };
 const settings = { ...SETTINGS_DEFAULT };
 try {
   const saved = JSON.parse(localStorage.getItem('liveview-settings') || '{}');
@@ -3710,7 +3714,16 @@ function saveSettings() {
 const speedFromSlider = (v) => Math.round(Math.pow(100, v / 100) * 10) / 10;
 const sliderFromSpeed = (speed) => Math.round(Math.log(speed) / Math.log(100) * 100);
 const settingsEl = $('settings');
+// How far the world is drawn, in chunks. Only the Liveview tab has the setting: a demo or a rewind draws all it has.
+const sentChunks = () => view.cameraChunkRadius || 8;
+const drawnChunks = () => (DEMO ? sentChunks() : Math.min(settings.distance, sentChunks()));
 function paintSettings() {
+  $('set-scroll').value = settings.scroll;
+  $('set-scroll-out').textContent = settings.scroll ? settings.scroll + '%' : 'Off';
+  $('set-distance').max = sentChunks();
+  $('set-distance').value = drawnChunks();
+  $('set-distance-out').textContent = drawnChunks() + ' chunks';
+  $('set-distance').title = 'This server sends up to ' + sentChunks() + ' chunks';
   $('set-speed').value = sliderFromSpeed(settings.speed);
   $('set-speed-out').textContent = settings.speed.toFixed(settings.speed < 10 ? 1 : 0) + ' blocks/s';
   $('set-sprint').value = settings.sprint;
@@ -3725,11 +3738,13 @@ function paintSettings() {
   $('set-weather').checked = settings.weather;
 }
 function applySettings() {
+  if (fog.far !== drawnChunks() * 16) applySky();
   if (camera.fov !== settings.fov) { camera.fov = settings.fov; camera.updateProjectionMatrix(); }
   paintSettings();
   saveSettings();
 }
 function toggleSettings(open = settingsEl.hidden) {
+  if (open) { toggleKeys(false); toggleSide(false); } // (one at a time: they open in the same place)
   settingsEl.hidden = !open;
   $('settings-btn').setAttribute('aria-expanded', String(open));
   if (open) { if (document.pointerLockElement === canvas) document.exitPointerLock(); paintSettings(); }
@@ -3741,6 +3756,8 @@ settingsEl.addEventListener('input', (event) => {
   const id = event.target.id.replace(/^lv-/, '');
   if (id === 'set-speed') settings.speed = speedFromSlider(Number(event.target.value));
   else if (id === 'set-sprint') settings.sprint = Number(event.target.value);
+  else if (id === 'set-scroll') settings.scroll = Number(event.target.value);
+  else if (id === 'set-distance') settings.distance = Number(event.target.value) >= sentChunks() ? FAR : Number(event.target.value);
   else if (id === 'set-sens') settings.sensitivity = Number(event.target.value) / 100;
   else if (id === 'set-fov') settings.fov = Number(event.target.value);
   else if (id === 'set-invert') settings.invertY = event.target.checked;
@@ -3753,7 +3770,51 @@ $('settings-reset').addEventListener('click', () => { Object.assign(settings, SE
 camera.fov = settings.fov;
 camera.updateProjectionMatrix();
 
-const keys = new Set();
+// What's past the render distance isn't drawn: terrain and chests by chunk, when the camera enters another chunk or
+// something new arrives (farAt = ''), and players and mobs as they move.
+let farAt = '';
+function hideFar() {
+  const r = drawnChunks(), limited = r < sentChunks();
+  const cx = Math.floor(camera.position.x / 16), cz = Math.floor(camera.position.z / 16);
+  const at = limited ? cx + ',' + cz + ',' + r : 'all';
+  if (at !== farAt) {
+    farAt = at;
+    const near = (o) => !limited || (Math.abs(Math.floor(o.position.x / 16) - cx) <= r && Math.abs(Math.floor(o.position.z / 16) - cz) <= r);
+    for (const mesh of terrainRoot.children) mesh.visible = near(mesh);
+    for (const chest of blockEntityRoot.children) chest.visible = near(chest);
+  }
+  for (const actor of actorRoot.children) {
+    const far = limited && Math.hypot(actor.position.x - camera.position.x, actor.position.z - camera.position.z) > r * 16;
+    if (far) {
+      actor.visible = false;
+      if (actor.userData.shadow) actor.userData.shadow.visible = false;
+    } else if (actor.userData.far) actor.visible = true;
+    actor.userData.far = far;
+  }
+}
+
+// ---------- which key does what ----------
+// The Keys panel's boxes can be clicked to change their key (Liveview tab only: the landing page and rewinds keep the usual
+// ones, which their own words name). Keys that are held to fly go by where they are on the keyboard (event.code, left
+// and right Shift or Ctrl alike), so W A S D sit together on any layout; the rest go by what they type (event.key).
+// Only what differs from KEYS_DEFAULT is kept: on the mcstats account (/api/account/keys, src/accounts/account.js), with a
+// copy in this browser for the start of the next visit and for anyone who isn't signed in to one.
+const HELD = new Set(['forward', 'left', 'back', 'right', 'up', 'down', 'fast']);
+const KEYS_DEFAULT = {
+  forward: ['KeyW'], left: ['KeyA'], back: ['KeyS'], right: ['KeyD'], up: ['Space'], down: ['Shift'], fast: ['Control'],
+  inventory: ['e'], players: ['m'], view: ['v'], chat: ['t', 'enter'], command: ['/'], fullscreen: ['f'],
+};
+const KEYS_NAME = {
+  forward: 'Forward', left: 'Left', back: 'Back', right: 'Right', up: 'Up', down: 'Down', fast: 'Faster',
+  inventory: 'Inventory', players: 'Players', view: 'Switch the view', chat: 'Chat', command: 'Command', fullscreen: 'Fullscreen',
+};
+const binds = structuredClone(KEYS_DEFAULT); // action -> its keys; null where another action took one
+const codeOf = (event) => event.code.replace(/^(Shift|Control|Alt)(Left|Right)$/, '$1');
+const keyOf = (event) => (event.key === ' ' ? 'space' : event.key.toLowerCase());
+const isKey = (event, action) => binds[action].includes(HELD.has(action) ? codeOf(event) : keyOf(event));
+
+const keys = new Set(); // held down now, as codeOf says them
+const held = (action) => binds[action].some((code) => keys.has(code));
 let yaw = 0, pitch = -0.3;
 let lastCameraSent = { t: 0, x: NaN, y: NaN, z: NaN, dim: '' };
 
@@ -3773,7 +3834,7 @@ function applySky() {
   scene.background = new THREE.Color(color);
   scene.fog.color.setHex(color);
   if (lightingReady) applyLighting();
-  const far = (view.cameraChunkRadius || 8) * 16;
+  const far = drawnChunks() * 16;
   fog.near = far * 0.6; fog.far = far;
   scene.fog.near = fog.near; scene.fog.far = fog.far;
   for (const m of [opaqueMaterial, translucentMaterial]) { m.uniforms.fogNear.value = fog.near; m.uniforms.fogFar.value = fog.far; }
@@ -3861,24 +3922,28 @@ document.addEventListener('mousemove', (event) => {
   yaw -= event.movementX * 0.0025 * settings.sensitivity;
   pitch = Math.max(-1.55, Math.min(1.55, pitch - event.movementY * 0.0025 * settings.sensitivity * (settings.invertY ? -1 : 1)));
 });
-// Spectator mode's scroll wheel: each notch changes the fly speed by about 15%.
+// Spectator mode's scroll wheel: each notch changes the fly speed by settings.scroll percent. A trackpad sends many small
+// scrolls instead of notches, so each counts for its length, up to a notch.
 let speedShownAt = 0;
 canvas.addEventListener('wheel', (event) => {
   if (document.pointerLockElement !== canvas) return;
   event.preventDefault();
-  if (!event.deltaY) return;
+  if (!event.deltaY || !settings.scroll) return;
   const [lo, hi] = SETTINGS_RANGE.speed;
-  settings.speed = Math.round(Math.min(hi, Math.max(lo, settings.speed * (event.deltaY < 0 ? 1.15 : 1 / 1.15))) * 10) / 10;
+  const notch = event.deltaMode ? 1 : Math.min(1, Math.max(0.2, Math.abs(event.deltaY) / 100));
+  const by = Math.pow(1 + settings.scroll / 100, event.deltaY < 0 ? notch : -notch);
+  settings.speed = Math.round(Math.min(hi, Math.max(lo, settings.speed * by)) * 1000) / 1000;
   speedShownAt = performance.now();
   applySettings();
 }, { passive: false });
 document.addEventListener('keydown', (event) => {
   if (document.pointerLockElement !== canvas && document.activeElement !== canvas) return;
   if (chatOpen) return;
-  keys.add(event.code);
-  if (event.code === 'Space') event.preventDefault();
+  keys.add(codeOf(event));
+  // (nor does a key that flies scroll the page, or save it with Ctrl held to go faster)
+  if (event.code === 'Space' || (!event.metaKey && [...HELD].some((action) => isKey(event, action)))) event.preventDefault();
 });
-document.addEventListener('keyup', (event) => keys.delete(event.code));
+document.addEventListener('keyup', (event) => keys.delete(codeOf(event)));
 window.addEventListener('blur', () => keys.clear());
 
 const raycaster = new THREE.Raycaster();
@@ -3886,7 +3951,7 @@ function pick(event) {
   const rect = canvas.getBoundingClientRect();
   const ndc = new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
-  for (const hit of raycaster.intersectObjects(actorRoot.children, true)) {
+  for (const hit of raycaster.intersectObjects(actorRoot.children.filter((a) => !a.userData.far), true)) {
     let node = hit.object;
     while (node && !node.userData.kind) node = node.parent;
     if (node && node.userData.kind === 'player') return node.userData.uuid;
@@ -3907,16 +3972,16 @@ const UP_SPEED = 0.675; // up and down is about two thirds of the sideways speed
 function move(dt) {
   // anything else that put the camera somewhere (go to, follow, /tp) also stopped it
   if (!(camera.position.distanceToSquared(movedTo) < 1e-6)) velocity.set(0, 0, 0);
-  const fast = keys.has('ControlLeft') || keys.has('ControlRight') ? settings.sprint : 1;
+  const fast = held('fast') ? settings.sprint : 1;
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
   const rx = Math.cos(yaw), rz = -Math.sin(yaw);
   let ix = 0, iz = 0, iy = 0;
-  if (keys.has('KeyW')) { ix += fx; iz += fz; }
-  if (keys.has('KeyS')) { ix -= fx; iz -= fz; }
-  if (keys.has('KeyD')) { ix += rx; iz += rz; }
-  if (keys.has('KeyA')) { ix -= rx; iz -= rz; }
-  if (keys.has('Space')) iy += 1;
-  if (keys.has('ShiftLeft') || keys.has('ShiftRight')) iy -= 1;
+  if (held('forward')) { ix += fx; iz += fz; }
+  if (held('back')) { ix -= fx; iz -= fz; }
+  if (held('right')) { ix += rx; iz += rz; }
+  if (held('left')) { ix -= rx; iz -= rz; }
+  if (held('up')) iy += 1;
+  if (held('down')) iy -= 1;
   const len = Math.hypot(ix, iz) || 1;
   const top = settings.speed * fast;
   const targetX = ix / len * top, targetZ = iz / len * top;
@@ -3963,6 +4028,7 @@ function frame(now) {
   move(dt);
   sendCamera(false);
   syncActors(going);
+  hideFar();
   DEMO?.onFrame(dt);
   updateSky(going);
   updateChests(REWIND ? dt : going);
@@ -3973,7 +4039,7 @@ function frame(now) {
     hudAt = now;
     const p = camera.position;
     hudPos.textContent = DEMO ? DEMO.placeName(p) : p.x.toFixed(1) + '  ' + p.y.toFixed(1) + '  ' + p.z.toFixed(1);
-    hudMore.textContent = (HOME ? 'Overworld' : dimName(cameraDim)) + (now - speedShownAt < 2000 ? ', flying at ' + settings.speed + ' blocks a second' : '');
+    hudMore.textContent = (HOME ? 'Overworld' : dimName(cameraDim)) + (now - speedShownAt < 2000 ? ', flying at ' + settings.speed.toFixed(settings.speed < 10 ? 1 : 0) + ' blocks a second' : '');
   }
   if (active) frameRequest = requestAnimationFrame(frame);
   else frameRequest = 0;
@@ -4293,6 +4359,7 @@ function onServerMessage(msg) {
     DEMO?.onHello(msg);
     itemMoves = Number(msg.itemMoves) || 1;
     applySky();
+    paintSettings();
   } else if (msg.type === 'status') {
     lastStatus = msg;
     syncSkyClock(msg);
@@ -5167,25 +5234,97 @@ new ResizeObserver(() => {
 function openChat(prefix = '') {
   if (DEMO && !DEMO.mayTalk()) return;
   if (document.pointerLockElement === canvas) document.exitPointerLock();
+  toggleSide(false); // (it would cover it)
   chatOpen = true;
+  $('chat-btn').setAttribute('aria-expanded', 'true');
   chatLines.classList.add('open');
   chatForm.hidden = false;
   layoutChat();
   chatInput.value = prefix;
+  paintCommand();
   chatHistoryAt = chatHistory.length;
   setTimeout(() => { chatInput.focus(); chatInput.setSelectionRange(prefix.length, prefix.length); }, 0);
 }
 function closeChat() {
   chatOpen = false;
+  $('chat-btn').setAttribute('aria-expanded', 'false');
   chatLines.classList.remove('open');
   chatForm.hidden = true;
   layoutChat();
   canvas.focus();
 }
+// A command in the box is drawn as the game's own chat draws one: the command and its fixed words in white and grey, and what's
+// filled in (numbers, players, coordinates, items) in the game's argument colors, in turn. The input's own text goes clear,
+// and the same text in color lies right under it. The page doesn't have the server's list of commands, so which words are
+// fixed ones goes by COMMAND_WORDS, the game's own common ones.
+const COMMAND_WORDS = new Set(('run as at in positioned rotated facing align anchored if unless store on result success entity block blocks score data biome '
+  + 'predicate storage bossbar set add remove query get give clear list reset enable operation objectives players modify merge append '
+  + 'insert prepend from value grant revoke everything only through until title subtitle actionbar times day night noon midnight daytime gametime '
+  + 'rain thunder destroy keep replace masked filtered force move normal outline hollow eyes feet join leave empty center damage buffer warning time').split(' '));
+const ARG_COLORS = 5; // .lv-arg-0 … in style.css: aqua, yellow, green, light purple, gold
+const COORDISH = /^([~^]-?\d*\.?\d*|-?\d+\.?\d*)$/;
+// Words and the spaces between them; quotes, [selectors] and {data} stay whole.
+function commandParts(text) {
+  const out = [];
+  let word = '', quote = '', depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === ' ' && !quote && depth <= 0) {
+      if (word) out.push(word);
+      word = '';
+      out.push(' ');
+      continue;
+    }
+    word += ch;
+    if (quote) {
+      if (ch === '\\' && i + 1 < text.length) word += text[++i];
+      else if (ch === quote) quote = '';
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '[' || ch === '{') depth++;
+    else if (ch === ']' || ch === '}') depth--;
+  }
+  if (word) out.push(word);
+  return out;
+}
+// The text as [part, class]
+function colorCommand(text) {
+  const parts = commandParts(text);
+  const words = parts.map((part, i) => i).filter((i) => parts[i] !== ' ');
+  const out = parts.map((part) => [part, '']);
+  let arg = 0, command = true;
+  for (let n = 0; n < words.length; n++) {
+    const i = words[n];
+    if (command) { out[i][1] = 'lv-word-command'; command = false; continue; }
+    if (COMMAND_WORDS.has(parts[i])) { out[i][1] = 'lv-word'; command = parts[i] === 'run'; continue; }
+    const color = 'lv-arg-' + (arg++ % ARG_COLORS);
+    out[i][1] = color;
+    // x y z is one thing to the game, so it's one color
+    if (COORDISH.test(parts[i]) && [1, 2].every((k) => COORDISH.test(parts[words[n + k]] ?? ''))) {
+      out[words[n + 1]][1] = out[words[n + 2]][1] = color;
+      n += 2;
+    }
+  }
+  return out;
+}
+const chatColors = $('chat-colors');
+function paintCommand() {
+  if (DEMO) return; // (no commands there)
+  const text = chatInput.value, command = text.startsWith('/');
+  chatForm.classList.toggle('command', command);
+  chatColors.replaceChildren(...(command ? colorCommand(text).map(([part, cls]) => Object.assign(document.createElement('span'), { textContent: part, className: cls })) : []));
+  followCommand();
+}
+// a command longer than the box scrolls in the input, and the colors with it
+const followCommand = () => { chatColors.scrollLeft = chatInput.scrollLeft; };
+chatInput.addEventListener('input', paintCommand);
+chatInput.addEventListener('scroll', followCommand);
+chatInput.addEventListener('select', followCommand);
+chatInput.addEventListener('keyup', followCommand);
 chatInput.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') { event.preventDefault(); closeChat(); }
   else if (event.key === 'ArrowUp' && chatHistoryAt > 0) { chatHistoryAt--; chatInput.value = chatHistory[chatHistoryAt]; event.preventDefault(); }
   else if (event.key === 'ArrowDown') { chatHistoryAt = Math.min(chatHistory.length, chatHistoryAt + 1); chatInput.value = chatHistory[chatHistoryAt] || ''; event.preventDefault(); }
+  if (event.key === 'ArrowUp' || event.key === 'ArrowDown') paintCommand();
   event.stopPropagation();
 });
 chatForm.addEventListener('submit', async (event) => {
@@ -5198,7 +5337,7 @@ chatForm.addEventListener('submit', async (event) => {
   if (text.startsWith('/')) await spectatorCommand(text.slice(1).trim());
   else await sendChat(text);
 });
-$('chat-btn').addEventListener('click', () => openChat(''));
+$('chat-btn').addEventListener('click', () => (chatOpen ? closeChat() : openChat('')));
 
 // Plain text goes out as dashboard chat (the same as typing on the Chat log page: "[Web] <you> text"), which
 // doesn't need controls: it's a message, not a command.
@@ -5266,13 +5405,13 @@ function eyeHeight(pose) {
 function clearDistance(from, dir, want) {
   followRay.set(from, dir);
   followRay.far = want + 0.2;
-  const near = terrainRoot.children.filter((m) => m.material === opaqueMaterial
+  const near = terrainRoot.children.filter((m) => m.visible && m.material === opaqueMaterial
     && Math.abs(m.position.x + 8 - from.x) < 14 && Math.abs(m.position.y + 8 - from.y) < 14 && Math.abs(m.position.z + 8 - from.z) < 14);
   const hit = near.length ? followRay.intersectObjects(near, false)[0] : null;
   return hit ? Math.max(0.1, hit.distance - 0.2) : want;
 }
 function updateFollow() {
-  const moving = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft'].some((k) => keys.has(k));
+  const moving = ['forward', 'left', 'back', 'right', 'up', 'down'].some(held);
   const target = players.get(following);
   if (moving || !target) { stopFollow(); return; }
   if (target.dimension !== cameraDim) setCameraDimension(target.dimension);
@@ -5351,7 +5490,7 @@ async function spectatorCommand(command) {
     if (!target) { stopFollow(); pushChat(plain('Stopped spectating')); return; }
     // Like /spectate in game: their own view. V switches to behind or in front.
     startFollow(target.uuid, 'first');
-    pushChat(plain('Now seeing what ' + target.name + ' sees. V switches the view, move or Esc to stop.'));
+    pushChat(plain('Now seeing what ' + target.name + ' sees. ' + switchesView() + 'move or press Esc to stop.'));
     return;
   }
   if (verb === 'gamemode' && (args.length === 1 || (args[1] && self(args[1])))) {
@@ -5375,7 +5514,9 @@ async function serverCommand(command) {
 // ---------- the players menu: teleport, spectate, inventories, edit ----------
 const side = $('side');
 function toggleSide(open = side.hidden) {
+  if (open) { toggleSettings(false); toggleKeys(false); if (chatOpen) closeChat(); }
   side.hidden = !open;
+  $('menu-btn').setAttribute('aria-expanded', String(open));
   if (open) { if (document.pointerLockElement === canvas) document.exitPointerLock(); paintSide(true); }
 }
 $('menu-btn').addEventListener('click', () => toggleSide());
@@ -5403,6 +5544,36 @@ $('goto-here').addEventListener('click', () => {
   $('goto-x').value = Math.floor(c.x); $('goto-y').value = Math.floor(c.y); $('goto-z').value = Math.floor(c.z);
   $('goto-dim').value = cameraDim;
 });
+// The coordinates in the corner are a button: click them and type where to go, as "x y z" (or "x z", which keeps the height;
+// ~ works as in /tp, and a pasted /tp does too).
+const hudForm = $('hud-form'), hudGo = $('hud-go');
+function toggleHud(open) {
+  hudForm.hidden = !open;
+  hudPos.hidden = open;
+  if (!open) return;
+  const c = camera.position;
+  hudGo.value = [c.x, c.y, c.z].map(Math.floor).join(' ');
+  hudGo.focus();
+  hudGo.select();
+}
+if (!DEMO) {
+  hudPos.addEventListener('click', () => toggleHud(true));
+  hudGo.addEventListener('blur', () => toggleHud(false));
+  hudGo.addEventListener('keydown', (event) => {
+    event.stopPropagation();
+    if (event.key === 'Escape') { event.preventDefault(); toggleHud(false); canvas.focus(); }
+  });
+  hudForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const at = hudGo.value.trim().replace(/^\/?(tp|teleport)\s+/i, '').replace(/^@s\s+/, '').split(/[\s,]+/);
+    if (at.length === 2) at.splice(1, 0, '~');
+    if (at.length !== 3 || !at.every((t) => COORD.test(t))) { toast('Type X Y Z, like 100 64 -200 (or only X Z; ~ means from here).', true); return; }
+    const c = camera.position;
+    teleportCamera(resolveCoord(at[0], c.x), resolveCoord(at[1], c.y), resolveCoord(at[2], c.z));
+    toggleHud(false);
+    canvas.focus();
+  });
+}
 let sideSig = '';
 // One row per player. The first line of buttons only looks (it moves your camera or opens a screen); the second,
 // which changes the player or the world, is only there while controls are on.
@@ -5435,7 +5606,7 @@ function paintSide(force) {
     look.className = 'lv-acts';
     look.append(
       button('Go to', () => { stopFollow(); flyTo(players.get(p.uuid)); toggleSide(false); }, 'btn-primary'),
-      button('Follow', () => { startFollow(p.uuid, 'first'); toggleSide(false); canvas.focus(); toast('Seeing what ' + p.name + ' sees. V switches the view; move or press Esc to stop.'); }),
+      button('Follow', () => { startFollow(p.uuid, 'first'); toggleSide(false); canvas.focus(); toast('Seeing what ' + p.name + ' sees. ' + switchesView() + 'move or press Esc to stop.'); }),
       button('Follow behind', () => { startFollow(p.uuid, 'back'); toggleSide(false); canvas.focus(); }),
       button('Inventory', () => openInventory(p.uuid)),
       button('Ender chest', () => openInventory(p.uuid, true)),
@@ -5601,8 +5772,8 @@ function pickBlock(event) {
   if (document.pointerLockElement === canvas) ndc.set(0, 0);
   raycaster.setFromCamera(ndc, camera);
   raycaster.far = 64;
-  const near = terrainRoot.children.filter((m) => m.position.distanceTo(camera.position) < 90);
-  const chests = blockEntityRoot.children.filter((m) => m.position.distanceTo(camera.position) < 64);
+  const near = terrainRoot.children.filter((m) => m.visible && m.position.distanceTo(camera.position) < 90);
+  const chests = blockEntityRoot.children.filter((m) => m.visible && m.position.distanceTo(camera.position) < 64);
   const hits = raycaster.intersectObjects(near, false).concat(raycaster.intersectObjects(chests, true)).sort((a, b) => a.distance - b.distance);
   raycaster.far = Infinity;
   if (!hits.length || !hits[0].face) return null;
@@ -5637,7 +5808,7 @@ document.addEventListener('fullscreenchange', () => {
 });
 
 // Keys in the world view: T / Enter chat, / command, M players, F fullscreen, E inventory of the followed or nearest
-// player, Esc closes. The full list is in the Keys panel (stats.html) and SCREEN_KEYS.
+// player (or what they've been changed to: binds), Esc closes. The full list is in the Keys panel (stats.html) and SCREEN_KEYS.
 document.addEventListener('keydown', (event) => {
   if (!mapVisible() || chatOpen) return;
   const inField = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName);
@@ -5645,16 +5816,18 @@ document.addEventListener('keydown', (event) => {
   const inWorld = document.activeElement === canvas || document.pointerLockElement === canvas || stage.contains(document.activeElement) || document.fullscreenElement === stage;
   if (!inWorld) return;
   if (screen && !screenWrap.hidden) { screenKey(event); return; }
+  // Enter and Space press the button they're on, as anywhere
+  if ((event.key === 'Enter' || event.key === ' ') && document.activeElement?.tagName === 'BUTTON') return;
   if (event.key === 'Escape' && !side.hidden) { toggleSide(false); return; }
   if (event.key === 'Escape' && !settingsEl.hidden) { toggleSettings(false); return; }
   if (event.key === 'Escape' && !keysEl.hidden) { toggleKeys(false); return; }
   if (event.key === 'Escape' && following) { stopFollow(); return; }
-  if ((event.key === 'v' || event.key === 'V') && following) { event.preventDefault(); cycleFollow(); return; }
-  if (event.key === 't' || event.key === 'T' || event.key === 'Enter') { event.preventDefault(); openChat(''); }
-  else if (event.key === '/' && !DEMO) { event.preventDefault(); openChat('/'); }
-  else if (event.key === 'm' || event.key === 'M') { event.preventDefault(); toggleSide(); }
-  else if (event.key === 'f' || event.key === 'F') { event.preventDefault(); toggleFullscreen(); }
-  else if (event.key === 'e' || event.key === 'E') {
+  if (isKey(event, 'view') && following) { event.preventDefault(); cycleFollow(); return; }
+  if (isKey(event, 'chat')) { event.preventDefault(); openChat(''); }
+  else if (isKey(event, 'command') && !DEMO) { event.preventDefault(); openChat('/'); }
+  else if (isKey(event, 'players')) { event.preventDefault(); toggleSide(); }
+  else if (isKey(event, 'fullscreen')) { event.preventDefault(); toggleFullscreen(); }
+  else if (isKey(event, 'inventory')) {
     event.preventDefault();
     const c = camera.position;
     const uuid = following && players.get(following) ? following : nearestPlayer(c.x, c.y, c.z);
@@ -5667,7 +5840,7 @@ function screenKey(event) {
   event.preventDefault();
   event.stopPropagation();
   if (event.repeat) return;
-  if (event.key === 'Escape' || event.key === 'e' || event.key === 'E') { closeScreen(); return; }
+  if (event.key === 'Escape' || isKey(event, 'inventory')) { closeScreen(); return; }
   if (/^Digit[1-9]$/.test(event.code)) { keySwap(Number(event.code.slice(5)) - 1); return; }
   if (event.key === 'f' || event.key === 'F') keySwap(40);
 }
@@ -5778,12 +5951,137 @@ function hash(text) {
 // ---------- the keys panel ----------
 const keysEl = $('keys');
 function toggleKeys(open = keysEl.hidden) {
+  if (open) { toggleSettings(false); toggleSide(false); }
+  else stopAsking();
   keysEl.hidden = !open;
   $('keys-btn').setAttribute('aria-expanded', String(open));
   if (open && document.pointerLockElement === canvas) document.exitPointerLock();
 }
 $('keys-btn').addEventListener('click', () => toggleKeys());
 $('keys-close').addEventListener('click', () => { toggleKeys(false); canvas.focus(); });
+
+// What a key is called on its box
+const KEY_LABELS = { Control: 'Ctrl', control: 'Ctrl', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→' };
+let layout = null; // what each code types on this keyboard, where the browser says (Chrome and Edge)
+function keyLabel(action, slot = 0) {
+  const key = binds[action][slot];
+  if (!key) return '';
+  if (KEY_LABELS[key]) return KEY_LABELS[key];
+  const text = HELD.has(action) ? layout?.get(key) || key.replace(/^(Key|Digit)(?=.$)/, '') : key;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+const switchesView = () => (keyLabel('view') ? keyLabel('view') + ' switches the view; ' : '');
+const keysSaid = $('keys-said');
+const KEYS_HINT = 'Click an outlined key to change it.';
+function paintKeys() {
+  $('keys-screen').replaceChildren(keysList(SCREEN_KEYS));
+  if (DEMO) return;
+  for (const b of keysEl.querySelectorAll('[data-bind]')) {
+    const action = b.dataset.bind, label = keyLabel(action, Number(b.dataset.slot) || 0);
+    const on = asking?.button === b;
+    b.textContent = on ? 'Press a key' : label || 'Not set';
+    b.classList.toggle('asking', on);
+    b.classList.toggle('unset', !on && !label);
+    b.setAttribute('aria-label', KEYS_NAME[action] + ': ' + (label || 'not set') + '. Change this key');
+    b.title = KEYS_NAME[action] + ': click to change';
+  }
+  const said = (action, slot) => keyLabel(action, slot);
+  const list = (...names) => { const have = names.filter(Boolean); return have.length ? ' (' + (have.length > 1 ? have.slice(0, -1).join(', ') + ' or ' + have.at(-1) : have[0]) + ')' : ''; };
+  $('menu-btn').title = 'Players: go to them, follow them, open inventories' + list(said('players'));
+  $('chat-btn').title = 'Chat and commands' + list(said('chat'), said('chat', 1), said('command'));
+  $('full-btn').title = 'Fullscreen' + list(said('fullscreen'));
+}
+
+// Changing one: click its box, then press the new key. Esc, or a click anywhere else, leaves it as it was. If another
+// action had the key, that one is left without and says so, so no key ever does two things.
+let asking = null; // { action, slot, button }
+let swallow = ''; // the key just taken: its keyup would press the box again (Space does, on a button)
+function stopAsking() {
+  if (!asking) return;
+  asking = null;
+  keysSaid.textContent = KEYS_HINT;
+  paintKeys();
+}
+keysEl.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-bind]');
+  if (!button || DEMO) return;
+  if (asking?.button === button) { stopAsking(); return; }
+  asking = { action: button.dataset.bind, slot: Number(button.dataset.slot) || 0, button };
+  keysSaid.textContent = 'Press the new key for ' + KEYS_NAME[asking.action] + '. Esc cancels.';
+  paintKeys();
+});
+// (on the window, before anything else hears the key)
+window.addEventListener('pointerdown', (event) => { if (asking && !asking.button.contains(event.target)) stopAsking(); }, true);
+window.addEventListener('keyup', (event) => { if (swallow && event.code === swallow) { swallow = ''; event.preventDefault(); } }, true);
+window.addEventListener('keydown', (event) => {
+  if (!asking) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (event.repeat) return;
+  swallow = event.code;
+  if (event.key === 'Escape') { stopAsking(); return; }
+  if (!event.code || /^(Tab|Meta|OS|CapsLock|NumLock|ScrollLock|Dead|Process|Unidentified|ContextMenu|AltGraph|Fn|F\d+)$/.test(event.key)) {
+    keysSaid.textContent = 'That key can’t be used here. Press another, or Esc to cancel.';
+    return;
+  }
+  const { action, slot } = asking;
+  const lost = [];
+  for (const other of Object.keys(binds)) {
+    binds[other].forEach((key, i) => {
+      if (!key || (other === action && i === slot) || key !== (HELD.has(other) ? codeOf(event) : keyOf(event))) return;
+      binds[other][i] = null;
+      if (other !== action && !binds[other].some(Boolean)) lost.push(KEYS_NAME[other]);
+    });
+  }
+  binds[action][slot] = HELD.has(action) ? codeOf(event) : keyOf(event);
+  asking = null;
+  keys.clear();
+  saveKeys(lost.length ? lost.join(' and ') + ' had that key and has none now.' : '');
+  paintKeys();
+}, true);
+
+const KEYS_STORE = 'liveview-keys';
+const changedKeys = () => Object.fromEntries(Object.entries(binds).filter(([action, list]) => list.join() !== KEYS_DEFAULT[action].join()));
+// Kept keys -> binds: whatever isn't an action or a key is left at its default.
+function useKeys(saved) {
+  for (const [action, usual] of Object.entries(KEYS_DEFAULT)) {
+    const list = saved && Array.isArray(saved[action]) ? saved[action] : usual;
+    binds[action] = usual.map((key, i) => (list[i] === null || typeof list[i] === 'string' ? list[i] || null : key));
+  }
+  keys.clear();
+  paintKeys();
+}
+let keysTouched = false; // changed on this page: the account's answer, if it's still coming, is older
+let keysSaving = Promise.resolve();
+const accountKeys = async (body) => {
+  const response = await fetch('/api/account/keys', { credentials: 'same-origin', headers: { Accept: 'application/json', ...(body && { 'Content-Type': 'application/json' }) }, ...(body && { method: 'POST', body: JSON.stringify(body) }) });
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  return response.json();
+};
+function saveKeys(note) {
+  keysTouched = true;
+  const changed = changedKeys();
+  try { localStorage.setItem(KEYS_STORE, JSON.stringify(changed)); } catch (error) { /* the account, then */ }
+  const say = (text) => { if (!asking) keysSaid.textContent = (note ? note + ' ' : '') + text; };
+  say('Saving…');
+  keysSaving = keysSaving.then(() => accountKeys({ keys: changed })).then(() => say('Saved to your account.'), () => say('Saved in this browser only.'));
+}
+$('keys-reset').addEventListener('click', () => { stopAsking(); useKeys(null); saveKeys('Every key is back to its default.'); });
+if (!DEMO) {
+  let kept = null;
+  try { kept = JSON.parse(localStorage.getItem(KEYS_STORE) || 'null'); } catch (error) { /* the usual ones */ }
+  keysSaid.textContent = KEYS_HINT;
+  useKeys(kept);
+  // The account's own win. An account with none yet takes the ones set in this browser.
+  accountKeys().then(({ keys: saved }) => {
+    if (keysTouched) return;
+    if (saved) {
+      useKeys(saved);
+      try { localStorage.setItem(KEYS_STORE, JSON.stringify(saved)); } catch (error) { /* asked for again next time */ }
+    } else if (Object.keys(changedKeys()).length) accountKeys({ keys: changedKeys() }).catch(() => {});
+  }).catch(() => {}); // nobody signed in, or no answer: this browser's
+  navigator.keyboard?.getLayoutMap?.().then((map) => { layout = map; paintKeys(); }).catch(() => {});
+} else paintKeys();
 
 // ---------- shown and hidden by app.js ----------
 // A view that's left open in a tab nobody is looking at would keep the server streaming to it, so the

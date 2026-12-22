@@ -12,7 +12,7 @@ import { linkStatus } from '../live/link.js';
 import { noteGroups, syncTeams } from './teamsync.js';
 import { AFK_AFTER_MAX, AFK_AFTER_MIN, AFK_SLACK, afkOn } from './afk.js';
 import { ingestStats } from './gamestats.js';
-import { ingestPerf } from './perf.js';
+import { cleanPerf, ingestPerf } from './perf.js';
 import { cleanHost } from './joins.js';
 
 const MAX_PLAYERS = 500;
@@ -89,11 +89,12 @@ export async function ingestOnline(request, env) {
   const stopping = body.stopping === true;
   // (a list sent on the way down says nothing of AFK: what the last one said about afk_after stays)
   const backend = env.BACKEND || '';
+  const perf = stopping ? null : cleanPerf(body.perf);
   await env.DB.prepare(
-    `INSERT INTO backend_online (backend, ts, players, stopping, afk_after) VALUES (?5, ?1, ?2, ?3, ?4)
-     ON CONFLICT(backend) DO UPDATE SET ts = excluded.ts, players = excluded.players, stopping = excluded.stopping,
+    `INSERT INTO backend_online (backend, ts, players, stopping, afk_after, perf) VALUES (?5, ?1, ?2, ?3, ?4, ?6)
+     ON CONFLICT(backend) DO UPDATE SET ts = excluded.ts, players = excluded.players, stopping = excluded.stopping, perf = excluded.perf,
        afk_after = CASE WHEN excluded.stopping = 1 THEN afk_after ELSE excluded.afk_after END`
-  ).bind(now, JSON.stringify(stopping ? [] : players), stopping ? 1 : 0, afkAfter, backend).run();
+  ).bind(now, JSON.stringify(stopping ? [] : players), stopping ? 1 : 0, afkAfter, backend, perf && JSON.stringify(perf)).run();
   // the game's own counts (mod 2.19.0): blocks mined and placed and mobs killed, for whoever's changed (src/stats/gamestats.js);
   // and how the server is running (src/stats/perf.js). Neither is worth refusing the list over.
   if (Array.isArray(body.stats) && body.stats.length) await ingestStats(env.DB, body.stats, now).catch((err) => console.error('stats:', err.message));

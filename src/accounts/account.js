@@ -12,6 +12,8 @@
 //   POST /api/account/change    { current, password, confirm }  a new password; signed out everywhere else
 //   GET  /api/account/me        { email, picture, google }  who's signed in (email: null if nobody), their picture
 //                                                           (src/accounts/picture.js), and whether Google sign-in is set up
+//   GET  /api/account/keys      { keys }                    the Liveview keys the account has changed (null: none)
+//   POST /api/account/keys      { keys }                    keeps them: { action: [key or null, …] }; {} is the usual ones
 //   GET  /api/account/google/…, POST /api/account/google/unlink   signing in with Google (src/accounts/google.js)
 //   …/api/account/picture…                                  the account's picture (src/accounts/picture.js)
 //
@@ -98,6 +100,16 @@ export async function endSessions(env, accountId, keep = null) {
   for (const [hash, hit] of cache) if (hit.account?.id === accountId && hash !== keep) cache.delete(hash);
 }
 
+// Liveview's changed keys (public/js/dashboard/liveview.js, "which key does what"): a few actions, each with a key or two,
+// null for one that's been taken away. Only the shape is checked: which actions there are is the page's business.
+export function cleanKeys(keys) {
+  if (!keys || typeof keys !== 'object' || Array.isArray(keys)) return null;
+  const entries = Object.entries(keys);
+  const isKey = (k) => k === null || (typeof k === 'string' && k.length > 0 && k.length <= 20 && !/[\s\p{Cc}]/u.test(k));
+  if (entries.length > 40 || !entries.every(([action, list]) => /^[a-z]{1,20}$/.test(action) && Array.isArray(list) && list.length > 0 && list.length <= 4 && list.every(isKey))) return null;
+  return Object.fromEntries(entries);
+}
+
 const answer = (body, cookies = [], status = 200) => {
   const headers = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   for (const c of cookies) headers.append('Set-Cookie', c);
@@ -132,6 +144,13 @@ export async function handleAccount(request, env, url) {
     if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
     const me = await accountOf(request, env);
     return json({ email: me?.email ?? null, picture: me ? await pictureOf(env, me.id) : null, google: googleReady(env) });
+  }
+
+  if (path === '/keys' && request.method === 'GET') {
+    const me = await accountOf(request, env);
+    if (!me) return json({ error: 'Sign in first.', reason: 'signed_out' }, 401);
+    const row = await env.DIRECTORY.prepare('SELECT liveview_keys FROM accounts WHERE id = ?').bind(me.id).first();
+    return json({ keys: row?.liveview_keys ? JSON.parse(row.liveview_keys) : null });
   }
 
   // Google's sign-in screen and its way back (GET), and the picture's images and upload (not JSON)
@@ -232,6 +251,15 @@ export async function handleAccount(request, env, url) {
   if (path === '/logout-all') {
     await endSessions(env, me.id);
     return answer({ ok: true }, [signedOut()]);
+  }
+
+  if (path === '/keys') {
+    const keys = cleanKeys(b.keys);
+    if (!keys) return json({ error: 'Those aren’t keys.' }, 400);
+    const lim = await limit(env, [[`keys:${me.id}`, 60, 600]]);
+    if (!lim.ok) return tooMany(lim.retry);
+    await env.DIRECTORY.prepare('UPDATE accounts SET liveview_keys = ? WHERE id = ?').bind(Object.keys(keys).length ? JSON.stringify(keys) : null, me.id).run();
+    return json({ ok: true });
   }
 
   if (path === '/google/unlink') return unlinkGoogle(env, me);

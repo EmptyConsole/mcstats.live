@@ -1839,6 +1839,8 @@ function keepInside(tx, x, W) {
 // Charts sized to their container re-render on resize.
 const redraws = new Map();
 
+// A figure on a line chart's scale
+const tickText = (opts, v) => String(opts.fmtTick ? opts.fmtTick(v) : Number.isInteger(v) ? num(v) : v.toFixed(1));
 function lineTarget(opts) {
   let vmax = opts.yMin || 0;
   // (points past the edges, drawn for scrolling into view, don't set the scale)
@@ -1848,7 +1850,10 @@ function lineTarget(opts) {
   let ymax = Math.max(4, Math.ceil(vmax / ystep) * ystep);
   let ytop = ymax;
   if (opts.yScale) ({ ymax, ystep, ytop = ymax } = opts.yScale(vmax));
-  return { from: opts.from, to: opts.to, ymax, ystep, ytop, vals: opts.series.map((s) => s.pts.map((p) => p.v)) };
+  // the room its figures need at the left, worked out once so it holds still while the scale changes
+  const figures = [];
+  for (let v = 0; v <= ymax + 1e-9; v += ystep) figures.push(tickText(opts, v));
+  return { from: opts.from, to: opts.to, ymax, ystep, ytop, left: axisRoom(figures, opts.fmtTick ? 40 : 30), vals: opts.series.map((s) => s.pts.map((p) => p.v)) };
 }
 
 // opts: { key, from, to, step, series: [{ name, cls, color, area, pts: [{t, v, down}] }], fmtValue, fmtTime,
@@ -1887,6 +1892,7 @@ function renderLineChart(root, opts, { animate = false, slide = 0 } = {}) {
     ymax: lerp(start.ymax, target.ymax, e),
     ytop: lerp(start.ytop ?? start.ymax, target.ytop ?? target.ymax, e),
     ystep: e < 0.5 ? start.ystep : target.ystep,
+    left: target.left,
     vals: target.vals.map((vs, k) => vs.map((v, i) => lerp(start.vals[k][i], v, e))),
   }));
 }
@@ -1907,7 +1913,7 @@ function drawLineChart(root, opts, f) {
 
   const W = Math.max(opts.minW ?? 280, root.clientWidth);
   const H = root.clientHeight || 240;
-  const m = { l: opts.fmtTick ? 40 : 30, r: 10, t: 10, b: 24 };
+  const m = { l: f.left, r: 10, t: 10, b: 24 };
   root.plotBox = { l: m.l, r: m.r }; // for pinch zoom
   const pw = W - m.l - m.r, ph = H - m.t - m.b;
 
@@ -1930,7 +1936,7 @@ function drawLineChart(root, opts, f) {
     tick.dataset.v = v;
     if (v > 0) tick.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: 'gridline' }));
     const t = sv('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'axis-text' });
-    t.textContent = opts.fmtTick ? opts.fmtTick(v) : Number.isInteger(v) ? v : v.toFixed(1);
+    t.textContent = tickText(opts, v);
     tick.append(t);
     yaxis.append(tick);
   }
@@ -13119,8 +13125,52 @@ async function showPerfAdmin({ refresh = false } = {}) {
   if (!perf.data && !refresh) root.replaceChildren(el('div', { class: 'card empty', text: L('Loading…') }));
   const r = resolveWindow(perfCtl().get());
   const to = Math.min(r.to, nowSec()), from = r.from;
+  watchPerf();
   perf.data = await api(`/api/admin/perf?from=${from}&to=${to}${perf.backend != null ? `&backend=${encodeURIComponent(perf.backend)}` : ''}`);
   renderPerfAdmin();
+}
+
+// The tiles are what the server is doing now, with the picked range's average under each. The mod measures every 15
+// seconds, so they're asked for as often while the page is open and looked at; the rest waits for refresh().
+const PERF_LIVE_MS = 15_000;
+let perfTimer = 0;
+function watchPerf() {
+  if (perfTimer) return;
+  perfTimer = setInterval(async () => {
+    if (location.hash !== '#/admin/performance') { clearInterval(perfTimer); perfTimer = 0; return; }
+    if (document.hidden || !perf.data) return;
+    const { backend } = perf.data;
+    const r = await api(`/api/admin/perf?live=1&backend=${encodeURIComponent(backend)}`).catch(() => null);
+    if (!r || perf.data.backend !== backend) return;
+    perf.data.now = r.now;
+    const old = $('#perf-admin .pf-now');
+    if (old) old.replaceWith(perfTiles(perf.data));
+  }, PERF_LIVE_MS);
+}
+const perfGb = (mb) => (mb == null ? '–' : mb >= 1024 ? LA('{n} GB', { n: (mb / 1024).toFixed(1) }) : LA('{n} MB', { n: num(Math.round(mb)) }));
+const perfFixed = (v, n = 1) => (v == null ? '–' : num(Number(v.toFixed(n))));
+function perfTiles(d) {
+  const now = d.now ?? {};
+  const avg = (k) => {
+    const at = d.cols.indexOf(k), v = d.rows.map((r) => r[at]).filter((x) => x != null);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  };
+  const whole = (v) => (v == null ? '–' : num(Math.round(v)));
+  const ms = (v) => LA('{n} ms', { n: perfFixed(v) });
+  const tile = (label, value, k, show, cls = '') => {
+    const mean = avg(k);
+    const sub = [k === 'ram' && now.ram_max ? LA('of {n}', { n: perfGb(now.ram_max) }) : null, mean == null ? null : LA('average {n}', { n: show(mean) })].filter(Boolean);
+    return el('div', { class: `tile ${cls}` }, el('div', { class: 'tile-label', text: label }), el('div', { class: 'tile-value', text: value }),
+      el('div', { class: 'tile-sub' }, ...sub.map((text, i) => el('span', { text: i < sub.length - 1 ? `${text} · ` : text }))));
+  };
+  return el('div', { class: 'pf-now' },
+    el('div', { class: 'live pf-live', 'data-state': d.now ? 'up' : 'off' }, el('span', { class: 'dot' }), el('span', { text: d.now ? LA('Live') : LA('Offline: nothing from the server right now') })),
+    el('div', { class: 'tiles pf-tiles' },
+      tile(LA('Ticks per second'), perfFixed(now.tps), 'tps', perfFixed, now.tps != null && now.tps < 18 ? 'pf-warn' : ''),
+      tile(LA('Milliseconds per tick'), perfFixed(now.mspt), 'mspt', ms, now.mspt > 50 ? 'pf-warn' : ''),
+      tile(LA('Memory'), perfGb(now.ram), 'ram', perfGb),
+      tile(LA('Entities'), whole(now.entities), 'entities', whole),
+      tile(LA('Chunks loaded'), whole(now.chunks), 'chunks', whole)));
 }
 
 function renderPerfAdmin() {
@@ -13137,26 +13187,15 @@ function renderPerfAdmin() {
     pick.addEventListener('change', () => { perf.backend = pick.value; showPerfAdmin({ refresh: true }).catch((e) => showError(e.message)); });
     controls.append(pick);
   }
-  const intro = el('p', { class: 'adm-intro', text: LA('How the Minecraft server itself is running, as the mod measures it every 15 seconds: ticks per second (20 is full speed), how long each tick takes (under 50 ms keeps up), memory, and what’s loaded. Kept for 90 days.') });
+  const intro = el('p', { class: 'adm-intro', text: LA('How well your Minecraft server is keeping up. History is kept for 90 days.') });
   if (!d.rows.length) {
-    root.replaceChildren(controls, el('section', { class: 'card' }, el('div', { class: 'empty' },
+    root.replaceChildren(controls, ...(d.now ? [perfTiles(d)] : []), el('section', { class: 'card' }, el('div', { class: 'empty' },
       d.since ? LA('No figures in this range: the server wasn’t running.') : LA('No figures yet. The mod sends them from version 2.19.0; once the server runs it, they start within a minute.'),
       d.since ? null : el('div', {}, el('a', { href: '#/admin/mod', text: LA('Update the mod') })))), intro);
     return;
   }
   const col = (k) => d.cols.indexOf(k);
-  const vals = (k) => d.rows.map((r) => r[col(k)]).filter((v) => v != null);
-  const avg = (k) => { const v = vals(k); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-  const gb = (mb) => (mb == null ? '–' : mb >= 1024 ? LA('{n} GB', { n: (mb / 1024).toFixed(1) }) : LA('{n} MB', { n: num(Math.round(mb)) }));
-  const fixed = (v, n = 1) => (v == null ? '–' : num(Number(v.toFixed(n))));
-  const tile = (label, value, sub, cls = '') => el('div', { class: `tile ${cls}` }, el('div', { class: 'tile-label', text: label }), el('div', { class: 'tile-value', text: value }), el('div', { class: 'tile-sub', text: sub }));
-  const tpsAvg = avg('tps'), lowest = Math.min(...vals('tps_min'));
-  const latest = d.rows.at(-1);
-  const tiles = el('div', { class: 'tiles' },
-    tile(LA('Ticks per second'), fixed(tpsAvg), LA('lowest {n}', { n: fixed(lowest) }), tpsAvg != null && tpsAvg < 18 ? 'pf-warn' : ''),
-    tile(LA('Milliseconds per tick'), fixed(avg('mspt')), LA('worst {n} ms', { n: fixed(Math.max(...vals('mspt_max'))) })),
-    tile(LA('Memory'), gb(latest[col('ram')]), latest[col('ram_max')] ? LA('of {n} · peak {peak}', { n: gb(latest[col('ram_max')]), peak: gb(Math.max(...vals('ram'))) }) : ''),
-    tile(LA('Entities'), num(Math.round(latest[col('entities')] ?? 0)), LA('{n} chunks loaded', { n: num(Math.round(latest[col('chunks')] ?? 0)) })));
+  const gb = perfGb, fixed = perfFixed;
 
   const onlineAt = new Map(d.rows.map((r) => [r[0], r[col('online')]]));
   const when = (t) => {
@@ -13193,7 +13232,7 @@ function renderPerfAdmin() {
         el('td', { class: 'num', text: x.chunks == null ? '–' : num(x.chunks) })))))) :
       el('div', { class: 'muted adm-empty', text: LA('None in this range: it kept up the whole time.') }));
 
-  root.replaceChildren(controls, tiles, el('div', { class: 'grid2' }, charts[0].node, charts[1].node), el('div', { class: 'grid2' }, charts[2].node, charts[3].node), spikes, intro);
+  root.replaceChildren(controls, perfTiles(d), el('div', { class: 'grid2' }, charts[0].node, charts[1].node), el('div', { class: 'grid2' }, charts[2].node, charts[3].node), spikes, intro);
   for (const c of charts) {
     const scaleMb = c.keys[0][0] === 'ram' ? 1 / 1024 : 1;
     renderLineChart(c.chart, {

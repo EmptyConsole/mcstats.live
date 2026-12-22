@@ -630,7 +630,7 @@
             </div>
             <div class="lv-stage" id="lv-stage">
               <canvas id="lv-view" tabindex="0" aria-label="3D view of the world"></canvas>
-              <div class="lv-hud" id="lv-hud"><b id="lv-hud-pos"></b><span id="lv-hud-more"></span></div>
+              <div class="lv-hud" id="lv-hud"><button type="button" id="lv-hud-pos" title="Click to type coordinates to go to" aria-label="Go to coordinates"></button><form id="lv-hud-form" hidden autocomplete="off"><input id="lv-hud-go" spellcheck="false" autocomplete="off" maxlength="80" placeholder="X Y Z" aria-label="Coordinates to go to: X Y Z"></form><span id="lv-hud-more"></span></div>
               <div class="lv-cross"></div>
               <div class="lv-help">Click the view to fly, or drag to look around.</div>
               <div class="lv-banner" id="lv-banner" hidden></div>
@@ -644,46 +644,49 @@
                 <button type="button" class="btn" id="lv-follow-stop" title="Stop following (Esc)">Stop</button>
               </div>
               <div class="lv-tools">
-                <button type="button" id="lv-menu-btn" title="Players: go to them, follow them, open inventories (M)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="5" r="2.6"/><path d="M3 14c.6-2.9 2.6-4.4 5-4.4s4.4 1.5 5 4.4"/></svg><span>Players</span></button>
-                <button type="button" id="lv-chat-btn" title="Chat and commands (T, Enter or /)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></svg><span>Chat</span></button>
+                <button type="button" id="lv-menu-btn" title="Players: go to them, follow them, open inventories (M)" aria-expanded="false" aria-controls="lv-side"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="5" r="2.6"/><path d="M3 14c.6-2.9 2.6-4.4 5-4.4s4.4 1.5 5 4.4"/></svg><span>Players</span></button>
+                <button type="button" id="lv-chat-btn" title="Chat and commands (T, Enter or /)" aria-expanded="false" aria-controls="lv-chat-form"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></svg><span>Chat</span></button>
                 <button type="button" id="lv-keys-btn" title="What the keys and mouse do" aria-expanded="false" aria-controls="lv-keys"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8"/><path d="M4 6.5h1M7.5 6.5h1M11 6.5h1M4.5 9.5h7"/></svg><span>Keys</span></button>
-                <button type="button" id="lv-settings-btn" title="Fly speed, mouse, field of view, sky and weather" aria-expanded="false" aria-controls="lv-settings"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/><path d="M5.5 3v3M10.5 6.5v3M7 10v3"/></svg><span>Settings</span></button>
+                <button type="button" id="lv-settings-btn" title="Fly speed, mouse, field of view, render distance, sky and weather" aria-expanded="false" aria-controls="lv-settings"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/><path d="M5.5 3v3M10.5 6.5v3M7 10v3"/></svg><span>Settings</span></button>
                 <button type="button" id="lv-full-btn" title="Fullscreen (F)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg><span>Fullscreen</span></button>
               </div>
               <form class="lv-pop lv-settings" id="lv-settings" hidden autocomplete="off">
                 <div class="lv-pop-head"><h3>Settings</h3><button type="button" class="btn btn-quiet" id="lv-settings-reset">Reset</button></div>
                 <label class="lv-range"><span>Fly speed</span><output id="lv-set-speed-out"></output><input type="range" id="lv-set-speed" min="0" max="100" step="1" aria-label="Fly speed"></label>
                 <label class="lv-range"><span>Ctrl speeds up by</span><output id="lv-set-sprint-out"></output><input type="range" id="lv-set-sprint" min="1" max="10" step="0.5" aria-label="How much faster Ctrl flies"></label>
+                <label class="lv-range"><span>Scrolling changes speed by</span><output id="lv-set-scroll-out"></output><input type="range" id="lv-set-scroll" min="0" max="25" step="1" aria-label="How much scrolling changes the fly speed"></label>
                 <label class="lv-range"><span>Mouse sensitivity</span><output id="lv-set-sens-out"></output><input type="range" id="lv-set-sens" min="10" max="300" step="5" aria-label="Mouse sensitivity"></label>
                 <label class="lv-range"><span>Field of view</span><output id="lv-set-fov-out"></output><input type="range" id="lv-set-fov" min="30" max="110" step="1" aria-label="Field of view"></label>
+                <label class="lv-range"><span>Render distance</span><output id="lv-set-distance-out"></output><input type="range" id="lv-set-distance" min="2" max="8" step="1" aria-label="Render distance in chunks"></label>
                 <label class="adm-check"><input type="checkbox" id="lv-set-invert"> Invert mouse up and down</label>
                 <label class="adm-check"><input type="checkbox" id="lv-set-sky"> Sun, moon and stars</label>
                 <label class="adm-check"><input type="checkbox" id="lv-set-clouds"> Clouds</label>
                 <label class="adm-check"><input type="checkbox" id="lv-set-weather"> Rain, thunder and lightning</label>
               </form>
               <div class="lv-pop lv-keys" id="lv-keys" hidden>
-                <div class="lv-pop-head"><h3>Keys and mouse</h3><button type="button" class="icon-btn" id="lv-keys-close" aria-label="Close" title="Close (Esc)"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
+                <div class="lv-pop-head"><h3>Keys and mouse</h3><button type="button" class="btn btn-quiet" id="lv-keys-reset" title="Put every key back to its default">Reset</button><button type="button" class="icon-btn" id="lv-keys-close" aria-label="Close" title="Close (Esc)"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
+                <p class="lv-keys-note" id="lv-keys-said" role="status"></p>
                 <h4>Moving around</h4>
                 <dl>
                   <dt><kbd>Click</kbd></dt><dd>Fly: the mouse looks around. <kbd>Esc</kbd> lets go.</dd>
                   <dt><kbd>Drag</kbd></dt><dd>Look around without flying.</dd>
-                  <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Move.</dd>
-                  <dt><kbd>Space</kbd><kbd>Shift</kbd></dt><dd>Up and down.</dd>
-                  <dt><kbd>Ctrl</kbd></dt><dd>Faster. Scroll while flying to set the speed.</dd>
+                  <dt><button type="button" class="lv-cap" data-bind="forward">W</button><button type="button" class="lv-cap" data-bind="left">A</button><button type="button" class="lv-cap" data-bind="back">S</button><button type="button" class="lv-cap" data-bind="right">D</button></dt><dd>Move.</dd>
+                  <dt><button type="button" class="lv-cap" data-bind="up">Space</button><button type="button" class="lv-cap" data-bind="down">Shift</button></dt><dd>Up and down.</dd>
+                  <dt><button type="button" class="lv-cap" data-bind="fast">Ctrl</button></dt><dd>Faster. Scroll while flying to set the speed.</dd>
                 </dl>
                 <h4>Players and blocks</h4>
                 <dl>
                   <dt><kbd>Click</kbd> a player</dt><dd>Open their inventory.</dd>
-                  <dt><kbd>E</kbd></dt><dd>Inventory of the player you follow, or the nearest one.</dd>
+                  <dt><button type="button" class="lv-cap" data-bind="inventory">E</button></dt><dd>Inventory of the player you follow, or the nearest one.</dd>
                   <dt><kbd>Right-click</kbd> a block</dt><dd>Open a chest, barrel, shulker box, hopper, dispenser or dropper.</dd>
-                  <dt><kbd>M</kbd></dt><dd>Players: go to one, follow them, open an inventory or ender chest.</dd>
-                  <dt><kbd>V</kbd></dt><dd>Switch the view while following. <kbd>Esc</kbd> stops.</dd>
+                  <dt><button type="button" class="lv-cap" data-bind="players">M</button></dt><dd>Players: go to one, follow them, open an inventory or ender chest.</dd>
+                  <dt><button type="button" class="lv-cap" data-bind="view">V</button></dt><dd>Switch the view while following. <kbd>Esc</kbd> stops.</dd>
                 </dl>
                 <h4>Chat and the page</h4>
                 <dl>
-                  <dt><kbd>T</kbd><kbd>Enter</kbd></dt><dd>Chat.</dd>
-                  <dt><kbd>/</kbd></dt><dd>A command. /tp and /spectate move your camera; anything else needs controls on.</dd>
-                  <dt><kbd>F</kbd></dt><dd>Fullscreen.</dd>
+                  <dt><button type="button" class="lv-cap" data-bind="chat">T</button><button type="button" class="lv-cap" data-bind="chat" data-slot="1">Enter</button></dt><dd>Chat.</dd>
+                  <dt><button type="button" class="lv-cap" data-bind="command">/</button></dt><dd>A command. /tp and /spectate move your camera; anything else needs controls on.</dd>
+                  <dt><button type="button" class="lv-cap" data-bind="fullscreen">F</button></dt><dd>Fullscreen.</dd>
                   <dt><kbd>Esc</kbd></dt><dd>Close whatever is open.</dd>
                 </dl>
                 <h4>In an inventory or chest</h4>
@@ -691,7 +694,7 @@
                 <div id="lv-keys-screen"></div>
               </div>
               <div class="lv-chat" id="lv-chat-lines" aria-live="polite"></div>
-              <form class="lv-chat-input" id="lv-chat-form" hidden><input id="lv-chat-input" autocomplete="off" spellcheck="false" maxlength="256" aria-label="Chat message or command" placeholder="Chat from the dashboard, or / for a command (/tp and /spectate move your camera). Esc closes."></form>
+              <form class="lv-chat-input" id="lv-chat-form" hidden><div class="lv-chat-colors" id="lv-chat-colors" aria-hidden="true"></div><input id="lv-chat-input" autocomplete="off" spellcheck="false" maxlength="256" aria-label="Chat message or command" placeholder="Chat from the dashboard, or / for a command (/tp and /spectate move your camera). Esc closes."></form>
               <aside class="lv-side" id="lv-side" hidden>
                 <header>
                   <h3>Players</h3>

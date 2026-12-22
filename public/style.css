@@ -2495,10 +2495,16 @@ a.pcb-who:hover { text-decoration: underline; }
 .lv-stage:fullscreen { height: 100vh; }
 /* where the camera is, the way the game's own debug text looks: pixel digits with a flat shadow */
 .lv-hud { position: absolute; left: 12px; top: 10px; z-index: 1; display: grid; gap: 1px; color: #fff; pointer-events: none; }
-.lv-hud b { font: 400 20px/1.1 var(--px-20); letter-spacing: 0.02em; white-space: pre; text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6); }
+.lv-hud :is(b, button, input) { font: 400 20px/1.1 var(--px-20); letter-spacing: 0.02em; white-space: pre; text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6); }
+/* in the Liveview tab they're a button: click, and type where to go */
+.lv-hud button { justify-self: start; min-height: 22px; margin: -2px -5px; padding: 2px 5px; border: 0; color: inherit; background: none; cursor: text; pointer-events: auto; }
+.lv-hud button:hover, .lv-hud button:focus-visible { background: rgba(0, 0, 0, 0.45); outline: none; box-shadow: inset 0 -2px 0 rgba(255, 255, 255, 0.7); }
+.lv-hud form { margin: -2px -5px; pointer-events: auto; }
+.lv-hud input { width: 260px; max-width: 60vw; padding: 2px 5px; border: 0; outline: none; color: #fff; caret-color: #fff; background: rgba(0, 0, 0, 0.65); box-shadow: inset 0 -2px 0 var(--series-1); }
+.lv-hud input::placeholder { color: rgba(255, 255, 255, 0.55); }
 .lv-hud span { font-size: 12px; font-weight: 600; text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.7); }
 .lv-help { position: absolute; left: 12px; bottom: 10px; z-index: 1; font-size: 12.5px; font-weight: 600; color: #fff; text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.7); pointer-events: none; }
-.lv-stage.flying .lv-help { display: none; }
+.lv-stage.flying .lv-help, .lv-stage:has(.lv-chat-input:not([hidden])) .lv-help { display: none; } /* (nor under the chat box) */
 /* The game's crosshair: hud/crosshair.png (15x15) at the GUI scale, drawn inverting what is behind it the way the
    game blends it, so it stays visible on any background. A plain cross until the game's textures are in. */
 .lv-cross { position: absolute; left: 50%; top: 50%; width: var(--cross, 30px); height: var(--cross, 30px); transform: translate(-50%, -50%); pointer-events: none; mix-blend-mode: difference; z-index: 1;
@@ -2540,6 +2546,15 @@ a.pcb-who:hover { text-decoration: underline; }
 .lv-keys h4 { margin: 4px 0 -2px; font-size: 13px; font-weight: 700; color: var(--ink); }
 .lv-keys-note { margin: -4px 0 0; color: var(--muted); font-size: 12.5px; }
 .lv-keys kbd, .screen-keys kbd { padding: 0 6px; font: inherit; font-size: 11.5px; font-weight: 700; line-height: 18px; color: var(--ink); background: var(--raise); box-shadow: 0 0 0 1px var(--edge), 0 2px 0 var(--pit); }
+/* one that can be changed is a button with an accent edge; it says so while it waits for the new key */
+.lv-keys .lv-pop-head h3 { margin-right: auto; }
+.lv-keys .lv-keys-note:empty { display: none; }
+.lv-cap { padding: 0 6px; border: 0; font: inherit; font-size: 11.5px; font-weight: 700; line-height: 18px; cursor: pointer; color: var(--ink); background: var(--raise);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--series-1) 65%, var(--edge)), 0 2px 0 var(--pit); }
+.lv-cap:hover { background: color-mix(in srgb, var(--series-1) 22%, var(--raise)); }
+.lv-cap:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+.lv-cap.asking { color: var(--accent-ink); background: var(--series-1); }
+.lv-cap.unset { color: var(--critical); box-shadow: 0 0 0 1px var(--critical), 0 2px 0 var(--pit); }
 .lv-follow { position: absolute; left: 50%; top: 52px; z-index: 3; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 12px;
   width: max-content; max-width: calc(100% - 24px); padding: 6px 8px 6px 12px; font-size: 13px; color: var(--ink); background: var(--surface); box-shadow: var(--frame), var(--lift); }
 .lv-follow .btn { padding: 4px 10px; }
@@ -2556,9 +2571,22 @@ a.pcb-who:hover { text-decoration: underline; }
 .lv-chat-input { position: absolute; left: 4px; right: 4px; bottom: 4px; z-index: 4; }
 .lv-chat-input input::placeholder { color: rgba(255, 255, 255, 0.55); }
 .lv-chat-input input { width: 100%; padding: 7px 9px; border: 0; outline: none; font: inherit; font-size: 15px; color: #fff; caret-color: #fff; background: rgba(0, 0, 0, 0.6); }
+/* a command: a fixed-width font, its words in the colors the game's chat gives them (.lv-chat-colors lies under the input, whose own text is clear) */
+.lv-chat-input.command { background: rgba(0, 0, 0, 0.72); }
+.lv-chat-input.command :is(input, .lv-chat-colors) { font: 14px/20px ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0; }
+.lv-chat-input.command input { position: relative; color: transparent; background: none; }
+.lv-chat-input.command input::selection { color: transparent; background: rgba(120, 170, 255, 0.4); }
+.lv-chat-colors { display: none; }
+.lv-chat-input.command .lv-chat-colors { position: absolute; inset: 7px 9px; display: block; overflow: hidden; white-space: pre; color: #fff; pointer-events: none; }
+.lv-chat-colors .lv-word { color: #b8b8b8; }
+.lv-chat-colors .lv-arg-0 { color: #5ff; }
+.lv-chat-colors .lv-arg-1 { color: #ff5; }
+.lv-chat-colors .lv-arg-2 { color: #5f5; }
+.lv-chat-colors .lv-arg-3 { color: #f7f; }
+.lv-chat-colors .lv-arg-4 { color: #fa0; }
 
-/* the players menu, over the whole stage */
-.lv-side { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; color: var(--ink); background: var(--surface); }
+/* the players menu, over the stage up to the buttons, so the one that opened it can close it */
+.lv-side { position: absolute; inset: 50px 0 0; z-index: 5; display: flex; flex-direction: column; color: var(--ink); background: var(--surface); }
 .lv-side > header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--edge); }
 .lv-side > header .icon-btn { margin-left: auto; }
 .lv-goto { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--ink-2); }
@@ -3516,7 +3544,7 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .ld-real > .ld-view { cursor: crosshair; }
 .ld-real .lv-chat { width: auto; }
 .ld-places { width: min(260px, calc(100% - 24px)); }
-#lv-side-list { display: grid; gap: 2px; margin: 0 -6px -4px; }
+.ld-places #lv-side-list { display: grid; gap: 2px; margin: 0 -6px -4px; }
 .ld-place { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 8px; border: 0; font: inherit; font-size: 13.5px; font-weight: 600; text-align: left; color: var(--ink); background: none; cursor: pointer; }
 .ld-place small { font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; }
 .ld-place:hover:not(:disabled) { background: var(--surface-2); }
@@ -4655,6 +4683,12 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 /* ---------- Admin → Performance ---------- */
 
 .pf-chart { height: 200px; }
+/* five figures as they are now; on a narrow screen the last has a row of its own */
+.pf-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.pf-live { margin: 0 0 8px; }
+.pf-tiles .tile-sub span { display: inline-block; white-space: pre; }
+@media (max-width: 1000px) { .pf-tiles .tile-value { font: 400 30px/1.15 var(--px-30); } }
+@media (max-width: 800px) { .pf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pf-tiles .tile:last-child { grid-column: 1 / -1; } }
 /* Admin → Performance's range sits first, its hint after it (both left, unlike a card's range at its right) */
 .an-controls .pf-range { margin-left: 0; justify-content: flex-start; }
 .pf-hint { font-size: 12px; }

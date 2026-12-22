@@ -49,12 +49,22 @@ export async function ingestPerf(db, perf, backend, now) {
 // The hourly clean-up: rows older than PERF_KEEP_DAYS go.
 export const prunePerf = (db, now) => db.prepare('DELETE FROM perf WHERE ts < ?').bind(now - PERF_KEEP_DAYS * 86400).run().catch(() => {});
 
+// The latest figures a backend's mod sent, as they were sent: { ts, tps, mspt, ram, ram_max, entities, chunks }, or null
+// when it's stopped, or hasn't been heard from for NOW_FRESH seconds (it reports at least every 20).
+const NOW_FRESH = 75;
+async function perfNow(db, backend, now) {
+  const r = await db.prepare('SELECT ts, perf FROM backend_online WHERE backend = ? AND stopping = 0 AND ts >= ?').bind(backend, now - NOW_FRESH).first();
+  if (!r?.perf) return null;
+  try { return { ts: r.ts, ...JSON.parse(r.perf) }; } catch { return null; }
+}
+
 // The step a range is shown in: each minute for up to two days, ten minutes for up to eight, then hours.
 const stepFor = (span) => (span <= 2 * 86400 ? 60 : span <= 8 * 86400 ? 600 : 3600);
 
 // GET /api/admin/perf?from=&to=[&backend=] (this server's admins only; checked by the caller)
 //   { from, to, step, cols, rows: [[ts, tps, tps_min, mspt, mspt_max, ram, ram_max, entities, chunks, online]],
-//     spikes: [{ start, end, tps, mspt, online, entities, chunks, ram }], backends: [ids with figures], since }
+//     spikes: [{ start, end, tps, mspt, online, entities, chunks, ram }], backends: [ids with figures], since, now }
+// With ?live=1, only { backend, now }: the page asks every 15 seconds while it's open.
 export async function readPerf(env, url) {
   const db = env.DB;
   const now = Math.floor(Date.now() / 1000);
@@ -65,6 +75,8 @@ export async function readPerf(env, url) {
   const backends = (await db.prepare('SELECT DISTINCT backend FROM perf').all()).results.map((r) => r.backend);
   let backend = url.searchParams.has('backend') ? cleanBackend(url.searchParams.get('backend')) : null;
   if (backend == null) backend = backends.includes('') || !backends.length ? '' : backends.sort()[0];
+  const latest = await perfNow(db, backend, now);
+  if (url.searchParams.has('live')) return json({ backend, now: latest });
   const step = stepFor(to - from);
   const rows = await db.prepare(
     `SELECT ts - ts % ?3 AS t, AVG(tps), MIN(tps), AVG(mspt), MAX(mspt), AVG(ram), MAX(ram_max), AVG(entities), AVG(chunks)
@@ -101,6 +113,6 @@ export async function readPerf(env, url) {
   return json({
     from, to, step, backend, backends,
     cols: ['ts', 'tps', 'tps_min', 'mspt', 'mspt_max', 'ram', 'ram_max', 'entities', 'chunks', 'online'],
-    rows: out, spikes: spikes.reverse().slice(0, 100), spike_tps: SPIKE_TPS, since: first?.ts ?? null,
+    rows: out, spikes: spikes.reverse().slice(0, 100), spike_tps: SPIKE_TPS, since: first?.ts ?? null, now: latest,
   });
 }

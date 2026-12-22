@@ -290,10 +290,12 @@ Everything that floats over it follows the floating-layer recipe, so it reads ov
 | Tool buttons (top right) | `.lv-tools button` | 28px tall, `padding: 0 9px`, 13px/600, 14px icon; `--surface` with cut corners in its own colour + lift; hover and open: `--raise`. Icons only under 640px |
 | Popover (settings, keys) | `.lv-pop` | 300px (keys 340px), 12px in from the stage's edge, `padding: 12px 14px 14px`, 10px gap, frame + lift |
 | Following bar, error banner | `.lv-follow`, `.lv-banner` | centred, 52px from the top, frame + lift; the banner adds `inset 3px 0 0 var(--critical)` |
-| Camera position | `.lv-hud b` | `400 20px/1.1 var(--px-20)`, white, `text-shadow: 2px 2px 0 rgba(0,0,0,.6)`: the game's debug text |
+| Camera position | `.lv-hud b`, `.lv-hud button` | `400 20px/1.1 var(--px-20)`, white, `text-shadow: 2px 2px 0 rgba(0,0,0,.6)`: the game's debug text. In the Liveview tab it's a button that turns into a field to type coordinates in, on 65% black with a 2px accent underline |
 | Slider | `.lv-range input` | 6px set-in track (`--surface-2`, 1px `--edge`), 10×18px square blue handle |
 | Key cap | `.lv-keys kbd` | 11.5px/700, 18px tall, `--raise`, `0 0 0 1px var(--edge), 0 2px 0 var(--pit)` |
-| Players menu | `.lv-side` | covers the stage in solid `--surface`; rows divided by 1px `--grid` |
+| Key that can be changed | `.lv-cap` | the same cap with a 65% accent edge; solid accent while it waits for a key, `--critical` when it has none |
+| Command being typed | `.lv-chat-input.command` | `14px/20px ui-monospace` on 72% black; the command white, fixed words `#b8b8b8`, arguments in turn the game's aqua, yellow, green, light purple, gold |
+| Players menu | `.lv-side` | covers the stage from 50px down (under the tool buttons, so they stay in reach) in solid `--surface`; rows divided by 1px `--grid` |
 
 White text straight on the world (the position, the hint, chat) always has a flat 1–2px black shadow, never a blur.
 
@@ -313,8 +315,8 @@ On a page (a player's inventory) they sit on a `--stage` backdrop. The controls 
 The gate card (`.lv-gate`, max 480px, centred) is what shows when something is in the way of watching: one pixel-art
 eye, a title, one or two sentences, and at most one field and one button.
 
-The console (`.lv-console`) is the one place with a fixed-width face (`ui-monospace`, 12.5px), so command output
-lines up.
+The console (`.lv-console`) and commands typed over the world are the only places with a fixed-width face (`ui-monospace`), so
+command output lines up.
 
 ## Moderation
 

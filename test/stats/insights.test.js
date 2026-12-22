@@ -79,6 +79,15 @@ describe('server performance', () => {
     expect(d.rows.length).toBe(1);
     expect(d.spikes).toHaveLength(1);
     expect(d.spikes[0].tps).toBe(6.1);
+    // now is the latest report as it came, not the minute's worst; a report without usable figures says nothing of now
+    expect(d.now).toBe(null);
+    expect((await online(key, { players: [], perf: perf(19.5, 20) })).status).toBe(200);
+    const live = await (await call(`${path}?live=1`, { cookie: a.cookie })).json();
+    expect(live).toMatchObject({ backend: '', now: { tps: 19.5, mspt: 20, entities: 1800, chunks: 1100 } });
+    expect(live.rows).toBeUndefined();
+    expect((await call(`${path}?live=1`, { cookie: await viewerCookie(a) })).status).toBe(403);
+    expect((await online(key, { players: [], stopping: true })).status).toBe(200);
+    expect((await (await call(`${path}?live=1`, { cookie: a.cookie })).json()).now).toBe(null);
     expect((await call(path, { cookie: await invite(a, 'perf-admin@example.org', 'admin') })).status).toBe(200);
     // refused: a member, a viewer, a stranger, and another server's owner
     expect((await call(path, { cookie: await invite(a, 'perf-member@example.org', 'member') })).status).toBe(403);

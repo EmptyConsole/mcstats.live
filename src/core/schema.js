@@ -714,6 +714,14 @@ export const MIGRATIONS = [
       sql.exec('CREATE INDEX IF NOT EXISTS flags_rewind ON flags (rewind, at_ms)');
     },
   },
+  {
+    // Each backend's latest performance figures as its mod sent them (src/stats/perf.js), beside its list of who's on:
+    // what Admin → Performance shows as "now". The perf table's rows are a minute's worst.
+    v: 21,
+    up(sql) {
+      if (!hasColumn(sql, 'backend_online', 'perf')) sql.exec('ALTER TABLE backend_online ADD COLUMN perf TEXT');
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the

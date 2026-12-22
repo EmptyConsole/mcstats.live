@@ -24,6 +24,20 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
+## 2026-12-23
+
+### Website
+
+- **Performance** on the admin page shows what the server is doing right now, updated every 15 seconds, with the average for the period
+  under each number. Chunks loaded has a number of its own, and big numbers beside the charts are no longer cut off.
+- **Liveview: change the keys.** Click a key in the Keys menu and press the one you want. They're saved to your mcstats account
+  (or in your browser if you aren't signed in to one), and Reset puts them all back.
+- **Liveview settings** has render distance, up to what your server sends, and how much scrolling changes the fly speed. Scrolling changes it less than before.
+- **Liveview: go to coordinates** by clicking the ones in the corner and typing.
+- **Commands in Liveview** are typed in a fixed-width font, with numbers, players and coordinates in color as in the game.
+- **Liveview's buttons** close what they opened when clicked again, and opening one closes the others. The hint about flying no longer shows through the chat box.
+- **Rewinds** open on networks again; there they stopped with an error.
+
 ## 2026-12-22 · mod 2.25.0, 2.25.1, 2.26.0, 2.26.1, 2.26.2, 2.26.3, 2.26.4, 2.26.5, 2.26.6, 2.26.7
 
 ### Website
