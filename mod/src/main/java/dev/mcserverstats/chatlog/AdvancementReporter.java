@@ -33,17 +33,31 @@ import net.minecraft.world.item.ItemStackTemplate;
 // and again after a data pack reload, so advancements added by data packs are included.
 //
 // Each online player's progress (which they have and when they got each, and for the ones they're
-// partway through, which criteria are done) is checked every few seconds on the server thread and
-// sent only when it changed, at most twice a minute per player.
+// partway through, which criteria are done) is checked every fifteen seconds or so on the server thread, a
+// player at a time (Rounds), and sent only when it changed, at most twice a minute per player.
 final class AdvancementReporter {
 	private static final int CHECK_TICKS = 15 * 20;
+	// The server thread's time this may take, averaged over the ticks: half a percent of a tick.
+	private static final long BUDGET_NANOS = 250_000L;
+	// How long a player who left is remembered, so coming straight back doesn't send the same report again.
+	private static final long FORGET_MS = 10 * 60_000;
 	private static final long MIN_GAP_MS = 30_000;
 	private static final int MAX_CRITERIA = 120;
 
 	private final Uploader uploader;
-	private final Map<UUID, String> lastSent = new HashMap<>();
-	private final Map<UUID, Long> lastSentAt = new HashMap<>();
-	private int ticks;
+	private final Map<UUID, Seen> seen = new HashMap<>();
+	private final Rounds rounds = new Rounds(CHECK_TICKS, BUDGET_NANOS);
+	// The advancements the screen can show, found once for each time the data packs are loaded (shownOf: the
+	// server's advancements they came from, a new object after every reload).
+	private List<AdvancementHolder> shown;
+	private Object shownOf;
+
+	// What's remembered of a player between looks.
+	private static final class Seen {
+		JsonObject sent;
+		long sentAt;
+		long onAt;
+	}
 
 	AdvancementReporter(Uploader uploader) {
 		this.uploader = uploader;
@@ -101,7 +115,7 @@ final class AdvancementReporter {
 			tree.addProperty("ts", System.currentTimeMillis());
 			tree.add("list", list);
 			uploader.setAdvancementTree(tree);
-			lastSent.clear(); // a reload can change what counts; report everyone again
+			for (Seen s : seen.values()) s.sent = null; // a reload can change what counts; report everyone again
 		} catch (RuntimeException e) {
 			ChatLogMod.LOG.warn("Couldn't read the advancement tree", e);
 		}
@@ -109,33 +123,45 @@ final class AdvancementReporter {
 
 	// Called at the end of every server tick.
 	void tick(MinecraftServer server) {
-		if (++ticks < CHECK_TICKS) return;
-		ticks = 0;
+		rounds.tick(server, player -> check(server, player), this::forgetLeavers);
+	}
+
+	private void forgetLeavers(java.util.Set<UUID> online) {
 		long now = System.currentTimeMillis();
-		List<AdvancementHolder> shown = null;
-		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-			UUID id = player.getUUID();
-			if (now - lastSentAt.getOrDefault(id, 0L) < MIN_GAP_MS) continue;
-			if (shown == null) {
-				shown = server.getAdvancements().getAllAdvancements().stream()
-						.filter(h -> display(value(h)) != null).toList();
-			}
-			JsonObject report;
-			try {
-				report = report(player, shown);
-			} catch (RuntimeException e) {
-				ChatLogMod.LOG.debug("Couldn't read {}'s advancements", player.getScoreboardName(), e);
-				continue;
-			}
-			String json = report.toString();
-			if (json.equals(lastSent.get(id))) continue;
-			lastSent.put(id, json);
-			lastSentAt.put(id, now);
-			report.addProperty("uuid", id.toString());
-			report.addProperty("name", player.getScoreboardName());
-			report.addProperty("ts", now);
-			uploader.addAdvancements(id, report);
+		seen.entrySet().removeIf(e -> {
+			if (online.contains(e.getKey())) e.getValue().onAt = now;
+			return now - e.getValue().onAt > FORGET_MS;
+		});
+	}
+
+	private void check(MinecraftServer server, ServerPlayer player) {
+		UUID id = player.getUUID();
+		long now = System.currentTimeMillis();
+		Seen s = seen.computeIfAbsent(id, u -> new Seen());
+		s.onAt = now;
+		if (now - s.sentAt < MIN_GAP_MS) return;
+		if (shown == null || shownOf != server.getAdvancements()) {
+			shown = server.getAdvancements().getAllAdvancements().stream()
+					.filter(h -> display(value(h)) != null).toList();
+			shownOf = server.getAdvancements();
 		}
+		JsonObject report;
+		try {
+			report = report(player, shown);
+		} catch (RuntimeException e) {
+			ChatLogMod.LOG.debug("Couldn't read {}'s advancements", player.getScoreboardName(), e);
+			return;
+		}
+		if (report.equals(s.sent)) return;
+		s.sent = report;
+		s.sentAt = now;
+		JsonObject out = new JsonObject();
+		out.add("done", report.get("done"));
+		out.add("part", report.get("part"));
+		out.addProperty("uuid", id.toString());
+		out.addProperty("name", player.getScoreboardName());
+		out.addProperty("ts", now);
+		uploader.addAdvancements(id, out);
 	}
 
 	// { done: { id: unix seconds it was completed }, part: { id: { n, of, got: [criteria done] } } }

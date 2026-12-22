@@ -24,17 +24,36 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
+/**
+ * What Liveview's action feed is built from. Chat, deaths, joins, leaves and changes of dimension are told wherever they
+ * happen. Blocks broken and placed, fights and items used are only told near a viewer's camera, or when a picked player
+ * does them (2.25.0): on a busy server there are hundreds of those a second, and each used to go to every viewer.
+ */
 public final class ActionHooks {
 	private static final int PLACE_CHECK_TICKS = 1;
+
+	/** Whether anyone is watching this spot, or this player. Asked first, so what nobody sees costs nothing. */
+	public interface Watched {
+		boolean here(String dimension, double x, double z, UUID actor);
+
+		/** Whether there's anyone to tell at all. */
+		boolean anyone();
+	}
 
 	private final List<PendingPlace> pendingPlaces = new ArrayList<>();
 	private final Consumer<ActionEvent> sink;
 	private final Consumer<BlockTouch> touches;
+	private final Watched watched;
 	private int tick;
 
-	public ActionHooks(Consumer<ActionEvent> sink, Consumer<BlockTouch> touches) {
+	public ActionHooks(Consumer<ActionEvent> sink, Consumer<BlockTouch> touches, Watched watched) {
 		this.sink = sink;
 		this.touches = touches;
+		this.watched = watched;
+	}
+
+	private boolean unseen(Level level, double x, double z, Player player) {
+		return !watched.here(Ids.dimension(level), x, z, player == null ? null : player.getUUID());
 	}
 
 	// One method per event Liveview's feed is built from. The platform calls each on the server thread:
@@ -43,7 +62,7 @@ public final class ActionHooks {
 	/** A player broke a block (after it's gone). */
 	public void blockBroken(Level level, Player player, BlockPos pos, BlockState state) {
 		try {
-			if (level.isClientSide()) {
+			if (level.isClientSide() || unseen(level, pos.getX(), pos.getZ(), player)) {
 				return;
 			}
 			touch(level, pos);
@@ -64,7 +83,7 @@ public final class ActionHooks {
 	/** Something died; only players are reported. */
 	public void died(LivingEntity entity, DamageSource source) {
 		try {
-			if (!(entity instanceof ServerPlayer player)) {
+			if (!(entity instanceof ServerPlayer player) || !watched.anyone()) {
 				return;
 			}
 			String message = "";
@@ -108,7 +127,7 @@ public final class ActionHooks {
 	public void gameMessage(Component message, boolean overlay) {
 		try {
 			// overlay messages are the action bar above the hotbar, not chat
-			if (message == null || overlay) {
+			if (message == null || overlay || !watched.anyone()) {
 				return;
 			}
 			emitLine("system_message", null, "", null, null, null, "", message.getString(), message);
@@ -141,7 +160,7 @@ public final class ActionHooks {
 	/** A player's chat, /say or /me, as its text and the whole line as players see it (Paper). */
 	public void chatLine(ServerPlayer sender, String text, Component shown) {
 		try {
-			if (sender == null) {
+			if (sender == null || !watched.anyone()) {
 				return;
 			}
 			emitLine("chat", sender.getUUID(), Ids.dimension(sender.level()), sender.getBlockX(), sender.getBlockY(), sender.getBlockZ(), "",
@@ -154,7 +173,7 @@ public final class ActionHooks {
 	/** A player swung at an entity. */
 	public void attacked(Player player, Level level, Entity entity) {
 		try {
-			if (level.isClientSide()) {
+			if (level.isClientSide() || unseen(level, entity.getX(), entity.getZ(), player)) {
 				return;
 			}
 			emit(
@@ -174,7 +193,7 @@ public final class ActionHooks {
 	/** A player used the item in a hand (right-click, not on a block). */
 	public void usedItem(Player player, Level level, InteractionHand hand) {
 		try {
-			if (level.isClientSide()) {
+			if (level.isClientSide() || unseen(level, player.getX(), player.getZ(), player)) {
 				return;
 			}
 			emit(
@@ -194,7 +213,7 @@ public final class ActionHooks {
 	/** A player right-clicked a block: checked a tick later for a block placed there or next to it. */
 	public void usedBlock(Player player, Level level, BlockHitResult hit) {
 		try {
-			if (level.isClientSide() || hit == null) {
+			if (level.isClientSide() || hit == null || unseen(level, hit.getBlockPos().getX(), hit.getBlockPos().getZ(), player)) {
 				return;
 			}
 			touch(level, hit.getBlockPos());
@@ -266,7 +285,7 @@ public final class ActionHooks {
 	}
 
 	private void emitChat(PlayerChatMessage message, ServerPlayer sender, net.minecraft.network.chat.ChatType.Bound params) {
-		if (sender == null) {
+		if (sender == null || !watched.anyone()) {
 			return;
 		}
 		String text = "";

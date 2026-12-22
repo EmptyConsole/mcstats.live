@@ -38,14 +38,31 @@ public final class Demo {
 	private final double y;
 	private final double z;
 	private final int radius;
-	private final boolean copy;
+	private final Terrain terrain;
 	private final int ox;
 	private final int oy;
 	private final int oz;
 
-	/** @param copy this viewer is the dashboard making the copy it shows when every live place is taken */
-	public Demo(String dimension, double x, double y, double z, int radius, boolean copy) {
-		this.copy = copy;
+	/** Whose terrain this viewer draws. */
+	public enum Terrain {
+		/** This server's, sent like an admin's. */
+		SENT,
+		/**
+		 * The dashboard's copy of it (2.25.0): Cloudflare has it already, so nothing of the terrain is sent to the page
+		 * from here and no chunk is loaded for it. What has changed reaches it through a {@link #KEEP} viewer.
+		 */
+		COPIED,
+		/** This is the dashboard making that copy, not someone watching. */
+		COPY,
+		/**
+		 * This is the dashboard keeping its copy up to date around the place while anyone watches there (2.25.0). It says
+		 * what it has, by each section's hash, and is sent only the sections that differ and those that change after.
+		 */
+		KEEP
+	}
+
+	public Demo(String dimension, double x, double y, double z, int radius, Terrain terrain) {
+		this.terrain = terrain;
 		this.dimension = dimension;
 		this.x = x;
 		this.y = y;
@@ -58,6 +75,28 @@ public final class Demo {
 
 	public String dimension() {
 		return dimension;
+	}
+
+	public Terrain terrain() {
+		return terrain;
+	}
+
+	/** The dashboard itself rather than a visitor: it is shown no players, mobs or particles. */
+	public boolean blind() {
+		return terrain == Terrain.COPY || terrain == Terrain.KEEP;
+	}
+
+	/** The place itself, in the world's own coordinates. For this side only. */
+	public double placeX() {
+		return x;
+	}
+
+	public double placeY() {
+		return y;
+	}
+
+	public double placeZ() {
+		return z;
 	}
 
 	public int radius() {
@@ -110,15 +149,14 @@ public final class Demo {
 
 	/* ---------- what the page is sent ---------- */
 
-	/** The players this viewer may see: in the box, and not a spectator, invisible or vanished. */
-	public List<PlayerSample> players(List<PlayerSample> samples) {
-		List<PlayerSample> out = new ArrayList<>();
-		for (PlayerSample sample : samples) {
-			if (!sample.concealed() && !"spectator".equals(sample.gameMode()) && inside(sample.dimension(), sample.x(), sample.z())) {
-				out.add(sample.at(round(sample.x() - ox), round(sample.y() - oy), round(sample.z() - oz)));
-			}
-		}
-		return out;
+	/** Whether this viewer may see a player: in the box, and not a spectator, invisible or vanished. */
+	public boolean sees(PlayerSample sample) {
+		return !sample.concealed() && !"spectator".equals(sample.gameMode()) && inside(sample.dimension(), sample.x(), sample.z());
+	}
+
+	/** A player it may see, as it's sent to it. */
+	public PlayerSample player(PlayerSample sample) {
+		return sample.at(round(sample.x() - ox), round(sample.y() - oy), round(sample.z() - oz));
 	}
 
 	public EntitySample entity(EntitySample entity) {
@@ -136,11 +174,18 @@ public final class Demo {
 	/**
 	 * A section as this viewer gets it: in its own coordinates, and compact. A copy leaves out the faces no light
 	 * reaches, which are nearly all of a world's (its caves) and would otherwise be a gigabyte to send and keep.
+	 *
+	 * @param hash the section's {@code contentHash}, which goes with the dashboard's own copy so it can say what it has
 	 */
-	public byte[] frame(SectionSnapshot snapshot, SectionMesher.Mesh mesh) {
+	public byte[] frame(SectionSnapshot snapshot, SectionMesher.Mesh mesh, long hash) {
+		byte[] frame = frame(snapshot, mesh);
+		return blind() ? FrameCodec.withHash(frame, hash) : frame;
+	}
+
+	private byte[] frame(SectionSnapshot snapshot, SectionMesher.Mesh mesh) {
 		SectionId id = snapshot.id();
 		double far = Math.max(Math.abs(id.blockY() + 8 - y), Math.max(Math.abs(id.blockX() + 8 - x), Math.abs(id.blockZ() + 8 - z)));
-		boolean all = !copy || far <= ALL_BLOCKS, lamps = far <= LIT_BLOCKS;
+		boolean all = !blind() || far <= ALL_BLOCKS, lamps = far <= LIT_BLOCKS;
 		if (all || snapshot.empty()) {
 			return FrameCodec.compact(section(id), mesh, null);
 		}
@@ -156,6 +201,11 @@ public final class Demo {
 
 	public SectionId section(SectionId id) {
 		return new SectionId(id.dimension(), id.cx() - (ox >> 4), id.sy() - (oy >> 4), id.cz() - (oz >> 4));
+	}
+
+	/** The other way: a section the page or the dashboard named, as the world's own. */
+	public SectionId real(int cx, int sy, int cz) {
+		return new SectionId(dimension, cx + (ox >> 4), sy + (oy >> 4), cz + (oz >> 4));
 	}
 
 	public List<SectionId> sections(List<SectionId> ids) {

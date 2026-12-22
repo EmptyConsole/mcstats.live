@@ -42,8 +42,9 @@ import { json, ingestDenied } from '../core/util.js';
 import { webChatOff } from './link.js';
 import { compareVersions } from '../mod/modupdate.js';
 import { backendParam, linkName, liveName } from '../stats/backends.js';
-import { FIRST_V } from './democonfig.js';
-import { CAPTURE_V, DemoCapture } from './democopy.js';
+import { CAPTURE_V, FIRST_V, KEEP_V } from './democonfig.js';
+import { DemoCapture } from './democopy.js';
+import { DemoKeeper } from './demokeep.js';
 import { DemoSeats } from './demoseats.js';
 
 const MAX_VIEWERS = 8;
@@ -279,7 +280,7 @@ const CLOSE = {
 // Passes frames between the mod's socket and the pages' sockets. Holds nothing about the world.
 //
 // The home page's server also has visitors here, apart from its admins (tag 'demo', attachment { demo: true, … }):
-// demoseats.js looks after them, and democopy.js after the copy for those who don't fit.
+// demoseats.js looks after them, democopy.js after the copy for those who don't fit, and demokeep.js keeps that up to date.
 //
 // Sockets are told apart by their attachment: { mod: true } for the mod's, { v, email, armed } for a page's
 // (v: its number on the mod's socket; armed: this page has controls switched on). Attachments survive the
@@ -300,6 +301,7 @@ export class LiveRelay extends DurableObject {
     this.checked = Date.now(); // when its viewers' permissions were last looked at (recheck)
     this.seats = new DemoSeats(this);
     this.capture = new DemoCapture(this, this.seats);
+    this.keep = new DemoKeeper(this, this.seats, this.capture);
   }
 
   // Someone whose Liveview permission was taken away stops watching, and someone who lost Liveview controls goes back
@@ -376,8 +378,13 @@ export class LiveRelay extends DurableObject {
   // Whether the server's mod can show the home page's visitors round without giving anything away (mod 2.23.0). Never
   // assumed: an older mod would send them all an admin sees.
   async demoAble() {
+    return !!(await this.demoLive());
+  }
+
+  // What such a mod said about itself, or null.
+  async demoLive() {
     const { live } = await serverState(this.env);
-    return !!(live?.enabled && live.demo);
+    return live?.enabled && live.demo ? live : null;
   }
 
   // { type, bytes }, or { missing: true }, or {} when the server isn't connected or didn't answer.
@@ -416,6 +423,8 @@ export class LiveRelay extends DurableObject {
         try { ws.close(CLOSE.SERVER_GONE, 'the server was closed'); } catch {}
       }
       this.pages = null;
+      this.keep.closeAll();
+      await Promise.all(this.keep.closing.values());
       await this.capture.forget();
       return new Response(null, { status: 204 });
     }
@@ -437,6 +446,7 @@ export class LiveRelay extends DurableObject {
       console.log(`liveview relay: the server connected (${this.pageSockets().size} page(s) waiting)`);
       await this.ctx.storage.delete('mod_due');
       this.capture.stop();
+      this.keep.closeAll();
       this.ctx.waitUntil(this.seats.modUp().then(() => this.capture.begin()));
       return new Response(null, { status: 101, webSocket: client });
     }
@@ -546,6 +556,7 @@ export class LiveRelay extends DurableObject {
         let m;
         try { m = JSON.parse(message.slice(1)); } catch { return; }
         if (m?.v === CAPTURE_V) return this.capture.stop();
+        if (m?.v >= KEEP_V) return this.keep.refused(m.v);
         if (m?.v >= FIRST_V) return this.seats.refused(m.v, m.code);
         const page = this.pageSockets().get(m?.v);
         if (page) {
@@ -573,6 +584,7 @@ export class LiveRelay extends DurableObject {
         if (page) {
           try { page.send(bytes.subarray(at, at + length)); } catch { from.delete(v); }
         } else if (v === CAPTURE_V) this.capture.frames(bytes.subarray(at, at + length));
+        else if (v >= KEEP_V) this.keep.frames(v, bytes.subarray(at, at + length));
         at += length;
       }
     } else if (bytes[0] === 2 && bytes.length >= 8) {
@@ -630,6 +642,7 @@ export class LiveRelay extends DurableObject {
       for (const job of this.assets.values()) job.resolve(null);
       this.closeAll(CLOSE.SERVER_GONE, String(reason || 'the server disconnected').slice(0, 100));
       this.capture.stop();
+      this.keep.closeAll();
       await this.seats.modGone();
       return;
     }

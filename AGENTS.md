@@ -76,6 +76,7 @@ src/live/               the Durable Objects that hold WebSockets
   liveview.js           LiveRelay DO: Liveview between mod and admins
   demo.js, demoseats.js the landing page's Liveview: its routes; eight live places and the line for them (in LiveRelay)
   democopy.js           LiveCopy DO: the copy of the world everyone else sees, and making it
+  demokeep.js           keeps that copy up to date while someone's there, so live visitors get their ground from it too
   democonfig.js         the private home_demo setting (where the locations are: never in the repo) and shared numbers
 
 src/admin/              the Admin page's own routes

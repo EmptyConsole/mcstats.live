@@ -12,6 +12,8 @@
 //                                              'busy' (the game is lagging), 'offline' or 'off'
 //   { type: 'offer' }                          a place opened and you're first: answer { type: 'take' } within OFFER_MS
 //   { type: 'seats', used, of }                how many are watching the real server, when that changes
+//   { type: 'tiles', place, v, edits }         (to a page that asked with ?tiles=1) you're live, but the terrain here comes from the
+//                                              copy's tiles, numbered so (demokeep.js); what changes follows. v: 0, it doesn't after all
 // and it sends { type: 'place', id }, { type: 'take' }, { type: 'active' } (someone moved the mouse or pressed a key), and on
 // the real server what an admin's page would for looking: camera, inventories and containers.
 //
@@ -72,7 +74,10 @@ export class DemoSeats {
     if (!cfg) out = { ok: false, why: 'offline' };
     else if (!cfg.live) out = { ok: false, why: 'off' };
     else if (cool && Date.now() < cool.until) out = { ok: false, why: cool.why };
-    else out = (await this.relay.demoAble()) ? { ok: true } : { ok: false, why: 'offline' };
+    else {
+      const live = await this.relay.demoLive();
+      out = live ? { ok: true, keeps: !!live.keeps } : { ok: false, why: 'offline' };
+    }
     this.able = { ...out, at: Date.now() };
     return this.able;
   }
@@ -89,7 +94,7 @@ export class DemoSeats {
     return this.work;
   }
 
-  // GET /demo/watch?place=&token=, X-Demo: { ip }
+  // GET /demo/watch?place=&token=&tiles=, X-Demo: { ip }
   async watch(request, url) {
     let who;
     try { who = JSON.parse(request.headers.get('X-Demo') || ''); } catch { who = null; }
@@ -104,7 +109,7 @@ export class DemoSeats {
       return new Response(null, { status: 101, webSocket: client });
     }
     const now = Date.now();
-    server.serializeAttachment({ demo: true, v: 0, place: place.id, ip: who.ip, since: now, active: now, offer: 0, fresh: true, token: crypto.randomUUID() });
+    server.serializeAttachment({ demo: true, v: 0, place: place.id, ip: who.ip, since: now, active: now, offer: 0, fresh: true, token: crypto.randomUUID(), tiles: url.searchParams.get('tiles') === '1' });
     this.ctx.acceptWebSocket(server, ['demo']);
     const token = url.searchParams.get('token') || '';
     await this.turn(async () => {
@@ -193,8 +198,14 @@ export class DemoSeats {
     const cfg = await this.config();
     const place = cfg?.places.find((p) => p.id === a.place);
     if (!a.v || !place) return;
-    this.set(ws, { on: this.relay.modAt() });
-    this.relay.toMod(`o${JSON.stringify(openMessage(a.v, place))}`);
+    const kept = a.tiles && await this.relay.keep.ready(place);
+    const now = ws.deserializeAttachment();
+    if (now.v !== a.v || now.place !== a.place) return; // gone, or somewhere else, by now
+    this.set(ws, { on: this.relay.modAt(), kept });
+    if (kept) this.relay.keep.welcome(ws, place.id);
+    else if (a.tiles) this.relay.tell(ws, { type: 'tiles', place: place.id, v: 0 });
+    this.relay.toMod(`o${JSON.stringify(openMessage(a.v, place, kept ? 'copied' : null))}`);
+    this.relay.keep.look();
   }
 
   // Off the real server and onto the copy.
@@ -208,12 +219,13 @@ export class DemoSeats {
   }
 
   wait(ws, why, change = {}) {
-    this.set(ws, { v: 0, offer: 0, fresh: false, why, ...change });
+    this.set(ws, { v: 0, offer: 0, fresh: false, kept: false, why, ...change });
     this.relay.tell(ws, { type: 'seat', live: false, why });
   }
 
   // How many are on the real server, told to them when it changes ("Watching" beside the view).
   count() {
+    this.relay.keep.look();
     const used = this.liveSockets().size;
     if (used === this.said) return;
     this.said = used;
@@ -245,7 +257,7 @@ export class DemoSeats {
         try { ws.close(BAD, 'bad place'); } catch {}
         return;
       }
-      this.set(ws, { place: place.id, active: Date.now(), minute, moves });
+      this.set(ws, { place: place.id, active: Date.now(), minute, moves, kept: false });
       if (ws.deserializeAttachment().v && this.relay.mod()) await this.open(ws);
     } else {
       try { ws.close(BAD, 'bad message'); } catch {}

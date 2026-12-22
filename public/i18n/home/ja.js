@@ -120,7 +120,7 @@ window.MCS_HOME_I18N = { lang: 'ja', strings: {
   "Tick time": "ティック時間",
   "ms per tick, 50 is the limit": "1 ティックあたりの ms、上限は 50",
   "Mobs nearby": "近くのモブ",
-  "around players and your camera": "プレイヤーとあなたのカメラの周り",
+  "around your camera": "あなたのカメラの周り",
   "Watching": "視聴中",
   "visitors on the real server": "実際のサーバーを見ている人",
   "Recent activity": "最近の出来事",

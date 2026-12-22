@@ -35,9 +35,14 @@ export async function homeDemo(raw) {
   return value;
 }
 
-// What the mod is told to show one viewer (mod/…/relay/RelayLink.java): a place, and how far from it. copy: it's for making
-// the copy, so the mod leaves out the faces no light reaches.
-export const openMessage = (v, place, copy) => ({
+// The numbers of the relay's own viewers on the mod's socket: one making the copy, and one for each place keeping it up to date.
+export const CAPTURE_V = FIRST_V + 1000;
+export const KEEP_V = FIRST_V + 2000;
+
+// What the mod is told to show one viewer (mod/…/relay/RelayLink.java): a place, and how far from it. how: 'copy' to make the
+// copy, for which the mod leaves out the faces no light reaches; 'keep' to keep it up to date; 'copied' for a visitor whose
+// terrain comes from it (both from mod 2.25.0); nothing for one who's sent it all by the mod.
+export const openMessage = (v, place, how) => ({
   v, who: 'mcstats.live home page', control: false,
-  demo: { dimension: 'minecraft:overworld', x: place.x, y: place.y, z: place.z, radius: RADIUS, ...(copy && { copy: true }) },
+  demo: { dimension: 'minecraft:overworld', x: place.x, y: place.y, z: place.z, radius: RADIUS, ...(how === 'copy' ? { copy: true } : how && { terrain: how }) },
 });

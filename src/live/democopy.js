@@ -9,12 +9,13 @@
 //              the middle outward in square rings, waiting at each stop until everything around it has come. A location can
 //              be visited once its first rings are in, and reaches as far as they do.
 //
-// It's made once. To make it afresh, raise "rev" in the home_demo setting (src/live/democonfig.js).
+// It's made once, and what's built around a location after that is brought in whenever someone watches there live
+// (src/live/demokeep.js). To make it afresh, raise "rev" in the home_demo setting (src/live/democonfig.js).
 import { DurableObject } from 'cloudflare:workers';
-import { FIRST_V, openMessage, RADIUS, SEATS } from './democonfig.js';
+import { CAPTURE_V, openMessage, RADIUS, SEATS } from './democonfig.js';
 
-export const CAPTURE_V = FIRST_V + 1000;
 export const TILE = 4; // columns along a tile's side
+export const KEPT_CHUNKS = 10; // around a location, what's kept up to date and a little over: the mod shows 8 at most
 const VIEW_BLOCKS = 80; // the copy's edge is kept this far inside what was captured, so there's something to see from it
 const MIN_RADIUS = 200; // a copy reaching less far than this isn't offered yet
 const MAX_PLACE_BYTES = 300 * 1024 * 1024;
@@ -32,19 +33,34 @@ export class LiveCopy extends DurableObject {
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS section (tx INTEGER, tz INTEGER, cx INTEGER, cz INTEGER, sy INTEGER, frame BLOB, PRIMARY KEY (tx, tz, cx, cz, sy)) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS asset (name TEXT, part INTEGER, type TEXT, data BLOB, PRIMARY KEY (name, part)) WITHOUT ROWID;`);
+    // the mod's own hash of what's in a section, from 2.25.0
+    if (![...this.sql.exec("SELECT 1 FROM pragma_table_info('section') WHERE name = 'hash'")].length) this.sql.exec('ALTER TABLE section ADD COLUMN hash BLOB');
   }
 
-  // [{ cx, cz, sy, frame }]
+  // [{ cx, cz, sy, frame, hash }]: hash is 8 bytes, or null from an older mod; frame null for a section with nothing to draw
   put(rows) {
     for (const r of rows) {
-      this.sql.exec('INSERT OR REPLACE INTO section (tx, tz, cx, cz, sy, frame) VALUES (?, ?, ?, ?, ?, ?)',
-        Math.floor(r.cx / TILE), Math.floor(r.cz / TILE), r.cx, r.cz, r.sy, r.frame);
+      this.sql.exec('INSERT OR REPLACE INTO section (tx, tz, cx, cz, sy, frame, hash) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        Math.floor(r.cx / TILE), Math.floor(r.cz / TILE), r.cx, r.cz, r.sy, r.frame, r.hash ?? null);
     }
+  }
+
+  // What's here around the location, for the mod to say what has changed since: for each section i16 x, y, z and its hash.
+  hashes(reach = KEPT_CHUNKS) {
+    const t = Math.ceil(reach / TILE);
+    const rows = [...this.sql.exec('SELECT cx, sy, cz, hash FROM section WHERE tx BETWEEN ? AND ? AND tz BETWEEN ? AND ? AND hash IS NOT NULL', -t, t, -t, t)]
+      .filter((r) => Math.abs(r.cx) <= reach && Math.abs(r.cz) <= reach);
+    const out = new Uint8Array(rows.length * 14), view = new DataView(out.buffer);
+    rows.forEach((r, i) => {
+      view.setInt16(i * 14, r.cx); view.setInt16(i * 14 + 2, r.sy); view.setInt16(i * 14 + 4, r.cz);
+      out.set(new Uint8Array(r.hash), i * 14 + 6);
+    });
+    return out;
   }
 
   // A tile's sections, as the relay would send them to a page: u8 kind 1, u32 length, frame, one after another.
   tile(tx, tz) {
-    const frames = [...this.sql.exec('SELECT frame FROM section WHERE tx = ? AND tz = ? ORDER BY sy DESC', tx, tz)].map((r) => new Uint8Array(r.frame));
+    const frames = [...this.sql.exec('SELECT frame FROM section WHERE tx = ? AND tz = ? AND frame IS NOT NULL ORDER BY sy DESC', tx, tz)].map((r) => new Uint8Array(r.frame));
     const out = new Uint8Array(frames.reduce((n, f) => n + 5 + f.length, 0));
     const view = new DataView(out.buffer);
     let at = 0;
@@ -89,6 +105,22 @@ export class LiveCopy extends DurableObject {
 // raw: the Worker's own env. Named by the server first, so one server's copy can never be another's.
 export const copyStub = (raw, server, what) => raw.LIVE_COPY.get(raw.LIVE_COPY.idFromName(`${server}:copy:${what}`));
 
+// A section as the mod sent it, taken apart: where it is (from the location), its hash if the mod put it in (flag 32), and the
+// frame as a page is to have it, without that. empty: there's nothing in it to draw.
+export function readSection(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const body = 16 + view.getUint16(14);
+  let frame = bytes, hash = null;
+  if (bytes[1] & 32) {
+    hash = bytes.slice(body, body + 8);
+    frame = new Uint8Array(bytes.length - 8);
+    frame.set(bytes.subarray(0, body));
+    frame.set(bytes.subarray(body + 8), body);
+    frame[1] &= ~32;
+  }
+  return { cx: view.getInt32(2), cz: view.getInt32(6), sy: view.getInt32(10), frame, hash, empty: frame.length - body < EMPTY_BYTES };
+}
+
 // The stops around a location, middle first: ring after ring of a square grid, `step` columns apart. A viewer sees
 // `half` columns each way whole from a stop.
 export function captureStops(viewRadius) {
@@ -124,11 +156,22 @@ export class DemoCapture {
     this.ctx = relay.ctx;
     this.run = null;
     this.work = Promise.resolve();
+    this.all = null; // copies(), once read
   }
 
-  // { <place id>: { rev, stop, ring, radius, done, bytes, center: { x, y, z } } }, and the textures' { url, meta, size }.
+  // { <place id>: { rev, stop, ring, radius, done, bytes, edits, center: { x, y, z } } }, and the textures' { url, meta, size }.
+  // The one object, kept: the keeper of a place (demokeep.js) changes it too.
   async copies() {
-    return (await this.ctx.storage.get('demo_copies')) || {};
+    const saved = await this.ctx.storage.get('demo_copies');
+    return (this.all ??= saved || {});
+  }
+
+  // Some of a copy's tiles were changed: { "<x>.<z>": how many times }, for their addresses.
+  async edited(id, rev, edits) {
+    const all = await this.copies();
+    if (all[id]?.rev !== rev) return;
+    all[id].edits = { ...edits };
+    await this.ctx.storage.put('demo_copies', all);
   }
 
   async state() {
@@ -139,7 +182,7 @@ export class DemoCapture {
       atlas,
       places: (cfg?.places || []).map(({ id, name, yaw, pitch }) => {
         const c = have[id];
-        return { id, name, ...(Number.isFinite(yaw) && { yaw }), ...(Number.isFinite(pitch) && { pitch }), copy: atlas && c && c.rev === cfg.rev && c.radius >= MIN_RADIUS ? { v: c.rev, radius: c.radius, done: !!c.done, ...c.center } : null };
+        return { id, name, ...(Number.isFinite(yaw) && { yaw }), ...(Number.isFinite(pitch) && { pitch }), copy: atlas && c && c.rev === cfg.rev && c.radius >= MIN_RADIUS ? { v: c.rev, radius: c.radius, done: !!c.done, ...(c.edits && { edits: c.edits }), ...c.center } : null };
       }),
     };
   }
@@ -170,12 +213,12 @@ export class DemoCapture {
     const next = await this.todo();
     if (!next || !this.relay.mod() || !(await this.seats.can()).ok || this.run) return;
     const { cfg, place, have } = next;
-    const kept = have[place.id]?.rev === cfg.rev ? have[place.id] : { rev: cfg.rev, stop: 0, ring: -1, radius: 0, done: false, bytes: 0 };
+    const kept = have[place.id]?.rev === cfg.rev ? { ...have[place.id] } : { rev: cfg.rev, stop: 0, ring: -1, radius: 0, done: false, bytes: 0 };
     this.run = {
       place, rev: cfg.rev, kept, plan: null, height: 0, heights: captureHeights(place.y), oy: Math.floor(place.y / 16) * 16,
       rows: [], size: 0, heard: Date.now(), stopAt: 0, quiet: 0, ready: false,
     };
-    this.relay.toMod(`o${JSON.stringify(openMessage(CAPTURE_V, place, true))}`);
+    this.relay.toMod(`o${JSON.stringify(openMessage(CAPTURE_V, place, 'copy'))}`);
     console.log(`liveview copy: capturing ${place.id} from stop ${kept.stop}`);
   }
 
@@ -190,6 +233,7 @@ export class DemoCapture {
     this.run = null;
     const { RAW, TENANT } = this.relay.env;
     const all = await this.copies();
+    this.all = null;
     for (const [id, c] of Object.entries(all)) await copyStub(RAW, TENANT.id, `${id}:${c.rev}`).drop();
     if (await this.ctx.storage.get('demo_atlas')) await copyStub(RAW, TENANT.id, 'textures').drop();
     await this.ctx.storage.delete(['demo_copies', 'demo_atlas']);
@@ -212,9 +256,13 @@ export class DemoCapture {
 
   section(frame) {
     const run = this.run;
-    const view = new DataView(frame.buffer);
-    if (frame.length - 16 - view.getUint16(14) < EMPTY_BYTES) return;
-    run.rows.push({ cx: view.getInt32(2), cz: view.getInt32(6), sy: view.getInt32(10), frame });
+    const { empty, ...row } = readSection(frame);
+    if (empty) {
+      // only near the location is it worth remembering that there's nothing: that's what is asked about again (demokeep.js)
+      if (!row.hash || Math.abs(row.cx) > KEPT_CHUNKS || Math.abs(row.cz) > KEPT_CHUNKS) return;
+      row.frame = null;
+    }
+    run.rows.push(row);
     run.size += frame.length;
     if (run.size >= FLUSH_BYTES) this.flush();
   }

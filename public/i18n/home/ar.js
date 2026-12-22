@@ -120,7 +120,7 @@ window.MCS_HOME_I18N = { lang: 'ar', strings: {
   "Tick time": "زمن النبضة",
   "ms per tick, 50 is the limit": "مللي ثانية لكل نبضة، والحد 50",
   "Mobs nearby": "كائنات قريبة",
-  "around players and your camera": "حول اللاعبين والكاميرا الخاصة بك",
+  "around your camera": "حول الكاميرا الخاصة بك",
   "Watching": "يشاهدون",
   "visitors on the real server": "زوار على الخادم الحقيقي",
   "Recent activity": "النشاط الأخير",

@@ -87,10 +87,9 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 			# ticked only for people you'd make an operator. true = on, false = off (watching still works).
 			liveview_control=true
 
-			# How much of the world a viewer is sent: chunks around the camera (2-12), chunks kept ready around
-			# each player (0-4), and how far from a player or camera mobs are sent, in blocks (0-128).
+			# How much of the world a viewer is sent: chunks around their camera (2-12), and how far from it mobs
+			# are sent, in blocks (0-128). Lower numbers are less work for the server while someone watches.
 			liveview_camera_chunks=8
-			liveview_player_chunks=2
 			liveview_entity_blocks=64
 
 			# A Minecraft client jar to read the game's textures from. Leave blank to download the official one
@@ -147,7 +146,6 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 						!get(p, "liveview").equalsIgnoreCase("false"),
 						!get(p, "liveview_control").equalsIgnoreCase("false"),
 						LiveSettings.number(get(p, "liveview_camera_chunks")),
-						LiveSettings.number(get(p, "liveview_player_chunks")),
 						LiveSettings.number(get(p, "liveview_entity_blocks")),
 						-1,
 						get(p, "liveview_client_jar"),

@@ -120,7 +120,7 @@ window.MCS_HOME_I18N = { lang: 'zh-CN', strings: {
   "Tick time": "Tick 时间",
   "ms per tick, 50 is the limit": "每 tick 毫秒数，上限为 50",
   "Mobs nearby": "附近的生物",
-  "around players and your camera": "玩家和你的镜头周围",
+  "around your camera": "你的镜头周围",
   "Watching": "正在观看",
   "visitors on the real server": "位访客在真实服务器上",
   "Recent activity": "最近动态",

@@ -1,146 +1,127 @@
 package dev.mcserverstats.liveview.mc;
 
 import dev.mcserverstats.liveview.LogOnce;
-import dev.mcserverstats.liveview.snapshot.Anchor;
 import dev.mcserverstats.liveview.snapshot.CameraPoint;
 import dev.mcserverstats.liveview.snapshot.EntityFrame;
 import dev.mcserverstats.liveview.snapshot.EntitySample;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
 
+/**
+ * The mobs and things around each viewer's camera, and nowhere else (2.25.0: before that, around every player on the
+ * server too, which on a busy one was thousands of mobs read ten times a second whoever was looking at what).
+ */
 public final class EntitySampler {
+	/** Most things sent around one camera: the nearest. A mob farm can have thousands in one place. */
+	private static final int MAX_PER_CAMERA = 400;
+	/** Things further from every camera than this are read half as often; the page draws them moving smoothly all the same. */
+	private static final double OFTEN_BLOCKS = 24;
+
+	/** The last frame's, to use again for what isn't due. Server thread only. */
+	private static Map<Integer, EntitySample> last = Map.of();
+	private static int turn;
+
 	private EntitySampler() {
 	}
 
+	/** Server thread, when nobody's watching: nothing is kept. */
+	public static void clearCaches() {
+		last = Map.of();
+	}
+
 	// VERIFIED by javap and by compiling against minecraft-merged-a8e9c7b123-26.2.jar (listed in DESIGN.md "Sampler names"):
-	// MinecraftServer.getPlayerList/getAllLevels, PlayerList.getPlayers, ServerPlayer.level,
-	// Level.getEntities(EntityTypeTest, AABB, Predicate), EntityTypeTest.forClass, AABB(double, double, double, double, double, double),
+	// MinecraftServer.getAllLevels, Level.getEntities(EntityTypeTest, AABB, Predicate), EntityTypeTest.forClass,
+	// AABB(double, double, double, double, double, double),
 	// Entity.getId/getUUID/getX/getY/getZ/getYRot/getXRot/getType, LivingEntity.getHealth,
 	// Entity.getBbWidth/getBbHeight (Phase 4, javap: both public final float),
 	// BuiltInRegistries.ENTITY_TYPE.getKey via Ids.entityType.
-	public static Optional<EntityFrame> sample(
-			MinecraftServer server,
-			int radiusBlocks,
-			List<CameraPoint> cameras) {
-		int radius = Math.max(0, radiusBlocks);
-		int cameraRadius = EntityFrame.cameraRadius(radius);
-		List<CameraPoint> cameraPoints = cameras == null ? List.of() : cameras;
+	public static Optional<EntityFrame> sample(MinecraftServer server, int radius, List<CameraPoint> cameras) {
 		try {
-			List<ServerPlayer> players = List.copyOf(server.getPlayerList().getPlayers());
-			Map<ServerLevel, List<Probe>> probes = new LinkedHashMap<>();
-			List<Anchor> anchors = new ArrayList<>();
-			for (ServerPlayer player : players) {
-				try {
-					ServerLevel level = dev.mcserverstats.compat.Compat.level(player);
-					double x = player.getX();
-					double y = player.getY();
-					double z = player.getZ();
-					anchors.add(new Anchor(Ids.dimension(level), x, y, z));
-					probes.computeIfAbsent(level, key -> new ArrayList<>()).add(new Probe(x, y, z, radius));
-				} catch (Throwable thrown) {
-					LogOnce.warn("entity-anchor", "Liveview skipped a player while building entity interest", thrown);
+			turn++;
+			Map<Integer, EntitySample> found = new LinkedHashMap<>();
+			Map<String, List<CameraPoint>> byDimension = new HashMap<>();
+			for (CameraPoint camera : cameras) {
+				if (camera.sees() && !camera.dimension().isBlank()) {
+					byDimension.computeIfAbsent(camera.dimension(), key -> new ArrayList<>()).add(camera);
 				}
 			}
-			if (!cameraPoints.isEmpty()) {
-				addCameras(server, probes, cameraPoints, cameraRadius);
+			if (!byDimension.isEmpty()) {
+				for (ServerLevel level : server.getAllLevels()) {
+					String dimension = Ids.dimension(level);
+					List<CameraPoint> here = byDimension.get(dimension);
+					if (here != null) {
+						for (CameraPoint camera : here) {
+							copyAround(level, dimension, camera, EntityFrame.radius(radius, camera.demo()), found);
+						}
+					}
+				}
 			}
-			Map<Integer, EntitySample> found = new LinkedHashMap<>();
-			for (Map.Entry<ServerLevel, List<Probe>> entry : probes.entrySet()) {
-				copyLevel(entry.getKey(), entry.getValue(), found);
-			}
-			return Optional.of(new EntityFrame(List.copyOf(found.values()), anchors, cameraPoints, radius, false));
+			last = found;
+			return Optional.of(new EntityFrame(List.copyOf(found.values()), radius, false));
 		} catch (Throwable thrown) {
 			LogOnce.warn("entity-sample", "Liveview could not sample nearby entities", thrown);
 			return Optional.empty();
 		}
 	}
 
-	private static void addCameras(
-			MinecraftServer server,
-			Map<ServerLevel, List<Probe>> probes,
-			List<CameraPoint> cameras,
-			int cameraRadius) {
-		Map<String, List<CameraPoint>> byDimension = new LinkedHashMap<>();
-		for (CameraPoint camera : cameras) {
-			if (camera.dimension().isBlank()) {
-				continue;
-			}
-			byDimension.computeIfAbsent(camera.dimension(), key -> new ArrayList<>()).add(camera);
-		}
-		if (byDimension.isEmpty()) {
+	private static void copyAround(ServerLevel level, String dimension, CameraPoint camera, double radius, Map<Integer, EntitySample> found) {
+		List<Entity> nearby;
+		try {
+			nearby = level.getEntities(
+					EntityTypeTest.forClass(Entity.class),
+					new AABB(camera.x() - radius, camera.y() - radius, camera.z() - radius,
+							camera.x() + radius, camera.y() + radius, camera.z() + radius),
+					entity -> !(entity instanceof Player) && distance(entity, camera) <= radius * radius);
+		} catch (Throwable thrown) {
+			LogOnce.warn("entity-query", "Liveview skipped an entity query", thrown);
 			return;
 		}
-		try {
-			for (ServerLevel level : server.getAllLevels()) {
-				List<CameraPoint> points = byDimension.get(Ids.dimension(level));
-				if (points == null) {
+		double limit = Double.MAX_VALUE;
+		if (nearby.size() > MAX_PER_CAMERA) {
+			double[] far = new double[nearby.size()];
+			for (int i = 0; i < far.length; i++) {
+				far[i] = distance(nearby.get(i), camera);
+			}
+			Arrays.sort(far);
+			limit = far[MAX_PER_CAMERA - 1];
+		}
+		for (Entity entity : nearby) {
+			try {
+				int id = entity.getId();
+				double away = distance(entity, camera);
+				EntitySample had = found.get(id);
+				if (away > limit) {
 					continue;
 				}
-				List<Probe> levelProbes = probes.computeIfAbsent(level, key -> new ArrayList<>());
-				for (CameraPoint point : points) {
-					levelProbes.add(new Probe(point.x(), point.y(), point.z(), cameraRadius));
+				EntitySample before = last.get(id);
+				boolean often = away <= OFTEN_BLOCKS * OFTEN_BLOCKS;
+				if (had != null && !(often && had == before)) {
+					continue; // another camera has it already, as fresh as this one wants it
 				}
-			}
-		} catch (Throwable thrown) {
-			LogOnce.warn("entity-camera", "Liveview skipped camera interest while sampling entities", thrown);
-		}
-	}
-
-	private static void copyLevel(ServerLevel level, List<Probe> probes, Map<Integer, EntitySample> found) {
-		String dimension;
-		try {
-			dimension = Ids.dimension(level);
-		} catch (Throwable thrown) {
-			LogOnce.warn("entity-dimension", "Liveview skipped a dimension while sampling entities", thrown);
-			return;
-		}
-		for (Probe probe : probes) {
-			List<Entity> nearby;
-			try {
-				nearby = level.getEntities(
-						EntityTypeTest.forClass(Entity.class),
-						new AABB(
-								probe.x - probe.radius,
-								probe.y - probe.radius,
-								probe.z - probe.radius,
-								probe.x + probe.radius,
-								probe.y + probe.radius,
-								probe.z + probe.radius),
-						entity -> true);
+				if (!often && before != null && ((turn + id) & 1) != 0 && before.dimension().equals(dimension)) {
+					found.put(id, before);
+					continue;
+				}
+				found.put(id, copy(entity, id, dimension));
 			} catch (Throwable thrown) {
-				LogOnce.warn("entity-query", "Liveview skipped an entity query", thrown);
-				continue;
-			}
-			for (Entity entity : nearby) {
-				try {
-					if (entity == null || entity instanceof Player || found.containsKey(entity.getId())) {
-						continue;
-					}
-					if (!within(entity, probe)) {
-						continue;
-					}
-					copy(entity, dimension, found);
-				} catch (Throwable thrown) {
-					LogOnce.warn("entity-read", "Liveview skipped an entity that disappeared mid-copy", thrown);
-				}
+				LogOnce.warn("entity-read", "Liveview skipped an entity that disappeared mid-copy", thrown);
 			}
 		}
 	}
 
-	private static void copy(Entity entity, String dimension, Map<Integer, EntitySample> found) {
+	private static EntitySample copy(Entity entity, int id, String dimension) {
 		Double health = null;
 		boolean baby = false;
 		// Living mobs face their body yaw and turn the head separately (LivingEntity.yBodyRot, getYHeadRot, isBaby:
@@ -155,8 +136,7 @@ public final class EntitySampler {
 			baby = living.isBaby();
 			yaw = living.yBodyRot;
 		}
-		int id = entity.getId();
-		found.put(id, new EntitySample(
+		return new EntitySample(
 				id,
 				entity.getUUID(),
 				Ids.entityType(entity),
@@ -172,17 +152,13 @@ public final class EntitySampler {
 				baby,
 				headYaw,
 				item,
-				Looks.of(entity)));
+				Looks.of(entity));
 	}
 
-	private static boolean within(Entity entity, Probe probe) {
-		double dx = entity.getX() - probe.x;
-		double dy = entity.getY() - probe.y;
-		double dz = entity.getZ() - probe.z;
-		double radius = probe.radius;
-		return dx * dx + dy * dy + dz * dz <= radius * radius;
-	}
-
-	private record Probe(double x, double y, double z, double radius) {
+	private static double distance(Entity entity, CameraPoint camera) {
+		double dx = entity.getX() - camera.x();
+		double dy = entity.getY() - camera.y();
+		double dz = entity.getZ() - camera.z();
+		return dx * dx + dy * dy + dz * dz;
 	}
 }

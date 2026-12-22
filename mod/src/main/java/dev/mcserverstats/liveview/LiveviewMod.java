@@ -17,9 +17,8 @@ import dev.mcserverstats.liveview.mc.ServerChecks;
 import dev.mcserverstats.liveview.mc.TerrainSampler;
 import dev.mcserverstats.liveview.snapshot.ActionEvent;
 import dev.mcserverstats.liveview.snapshot.BlockTouch;
-import dev.mcserverstats.liveview.snapshot.CameraPoint;
+import dev.mcserverstats.liveview.snapshot.Interest;
 import dev.mcserverstats.liveview.snapshot.InventorySample;
-import dev.mcserverstats.liveview.snapshot.SectionId;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -39,14 +38,17 @@ import net.minecraft.server.MinecraftServer;
  * {@link #stopping}). Every method reads the current one through {@link #runtime} and does nothing while it is null.
  */
 public final class LiveviewMod {
-	private static final int SECTIONS_PER_TICK = 48;
-	private static final long SECTION_BUDGET_NANOS = 3_000_000L;
+	/** What terrain may take of one tick: copying sections for viewers, and looking for ones that have changed. */
+	private static final long COPY_NANOS = 1_200_000L;
+	private static final long LOOK_NANOS = 300_000L;
+	/** Players nobody is near are read once in this many times, so about once a second. */
+	private static final int FAR_PLAYERS_EVERY = 10;
 
 	private final Supplier<LiveSettings> settings;
 	private final Supplier<RelayLink.Target> target;
 	private final Runnable infoChanged;
 	private volatile LiveviewRuntime runtime;
-	private final ActionHooks actions = new ActionHooks(this::onAction, this::onTouch);
+	private final ActionHooks actions = new ActionHooks(this::onAction, this::onTouch, new Watching());
 	private final Controls controls = new Controls();
 	private int settingsTick;
 
@@ -125,7 +127,7 @@ public final class LiveviewMod {
 	public void stopping(MinecraftServer server) {
 		LiveviewRuntime current = runtime;
 		runtime = null;
-		ParticleTap.sink(null);
+		ParticleTap.sink(null, Interest.NONE);
 		try {
 			if (current != null) {
 				current.stop();
@@ -137,6 +139,8 @@ public final class LiveviewMod {
 			actions.reset();
 			TerrainSampler.clearCaches();
 			CameraChunks.clearCaches();
+			PlayerSampler.clearCaches();
+			EntitySampler.clearCaches();
 		} catch (Throwable thrown) {
 			LogOnce.warn("stop-caches", "Liveview failed to clear its per-world caches", thrown);
 		}
@@ -144,13 +148,17 @@ public final class LiveviewMod {
 		LogOnce.reset();
 	}
 
-	/** Whether someone is watching right now (the Paper plugin only copies particles then). */
+	/** Whether someone is looking at the world right now (the Paper plugin only copies particles then). */
 	public boolean watched() {
 		LiveviewRuntime current = runtime;
-		return current != null && current.hasViewers();
+		return current != null && current.hasViewers() && current.interest().anyoneSees();
 	}
 
-	/** The end of every server tick. */
+	/**
+	 * The end of every server tick. Everything read off the game for Liveview is read here, and only what's near a
+	 * viewer's camera ({@link Interest}). When ticks take longer than they should, whatever the reason, Liveview does
+	 * less of it: the game comes first.
+	 */
 	public void tick(MinecraftServer server) {
 		LiveviewRuntime runtime = this.runtime;
 		if (runtime == null) {
@@ -163,45 +171,52 @@ public final class LiveviewMod {
 				runtime.checkSettings();
 			}
 			if (!runtime.hasViewers()) {
-				ParticleTap.sink(null);
-				runtime.resetTick();
-				runtime.clearEntityShed();
-				// UseBlockCallback keeps recording while nobody watches; without this, the first viewer would get
-				// up to 256 stale right-clicks reported as block_place.
-				actions.reset();
+				if (runtime.resetTick()) { // the last one has just left
+					ParticleTap.sink(null, Interest.NONE);
+					runtime.clearEntityShed();
+					actions.reset();
+					TerrainSampler.nobody();
+					CameraChunks.nobody();
+					PlayerSampler.clearCaches();
+					EntitySampler.clearCaches();
+				}
 				return;
 			}
-			ParticleTap.sink(runtime::onParticle);
+			Interest watched = runtime.interest();
+			boolean looking = watched.anyoneSees();
+			ParticleTap.sink(looking ? runtime::onParticle : null, watched);
 			runtime.flushParticles();
 			int tick = runtime.advanceTick();
 			if (tick == 1) {
 				ServerChecks.onFirstViewer(server);
 			}
-			if (tick % 20 == 0) {
+			if (tick == 1 || tick % 20 == 0) {
 				runtime.setTickNanos(ServerChecks.averageTickNanos(server));
 				runtime.setSky(ServerChecks.sky(server));
 				runtime.setSpawn(ServerChecks.spawn(server));
 			}
+			boolean behind = runtime.behind();
 			try {
 				actions.onEndTick(server);
 			} catch (Throwable thrown) {
 				LogOnce.warn("place-tick", "Liveview failed a block_place check", thrown);
 			}
-			if (tick % 2 == 0) {
+			if (tick % (behind ? 4 : 2) == 0) {
 				try {
-					PlayerSampler.sample(server, runtime.hasDemos()).ifPresent(runtime::onSamples);
+					PlayerSampler.sample(server, runtime.hasDemos(), watched, runtime.watchedBlocks(), behind ? FAR_PLAYERS_EVERY / 2 : FAR_PLAYERS_EVERY)
+							.ifPresent(runtime::onSamples);
 				} catch (Throwable thrown) {
 					LogOnce.warn("player-tick", "Liveview failed a player sample", thrown);
 				}
 			}
 			// view.entity-hz sets the base rate; load-shed skips one sample on top of that when queues are full.
-			if (tick % runtime.entityInterval() == 0) {
+			if (looking && tick % (runtime.entityInterval() * (behind ? 2 : 1)) == 0) {
 				try {
 					if (runtime.consumeEntitySkip()) {
 						runtime.armEntityThrottled();
 					} else {
 						boolean throttled = runtime.consumeEntityThrottled();
-						EntitySampler.sample(server, runtime.entityRadius(), runtime.cameraInterest())
+						EntitySampler.sample(server, runtime.entityRadius(), watched.cameras())
 								.ifPresent(frame -> runtime.onEntities(frame.withThrottled(throttled)));
 						if (runtime.entityQueuesFull()) {
 							runtime.armEntitySkip();
@@ -211,17 +226,13 @@ public final class LiveviewMod {
 					LogOnce.warn("entity-tick", "Liveview failed an entity sample", thrown);
 				}
 			}
-			if (tick % 10 == 3) {
-				try {
-					List<CameraPoint> cameras = runtime.cameraInterest();
-					CameraChunks.refresh(server, cameras.stream().filter(c -> !c.demo()).toList(), runtime.cameraChunkRadius());
-					List<CameraPoint> demos = cameras.stream().filter(CameraPoint::demo).toList();
-					if (!demos.isEmpty()) {
-						CameraChunks.refreshDemos(server, demos, runtime.cameraChunkRadius()).forEach(runtime::demoChunksPending);
-					}
-				} catch (Throwable thrown) {
-					LogOnce.warn("camera-chunk-tick", "Liveview failed to load chunks around a camera", thrown);
+			try {
+				if (tick % CameraChunks.REFRESH_TICKS == 3) {
+					CameraChunks.refresh(server, watched.cameras(), runtime.cameraChunkRadius(), behind).forEach(runtime::demoChunksPending);
 				}
+				CameraChunks.load();
+			} catch (Throwable thrown) {
+				LogOnce.warn("camera-chunk-tick", "Liveview failed to load chunks around a camera", thrown);
 			}
 			if (runtime.containerDue()) {
 				try {
@@ -234,7 +245,7 @@ public final class LiveviewMod {
 			}
 			if (runtime.inventoryDue()) {
 				try {
-					Set<UUID> wanted = runtime.subscribedPlayers();
+					Set<UUID> wanted = watched.followed();
 					if (!wanted.isEmpty()) {
 						List<InventorySample> samples = InventorySampler.sample(server, wanted);
 						runtime.onInventories(samples);
@@ -245,13 +256,16 @@ public final class LiveviewMod {
 			}
 			try {
 				TerrainHub terrain = runtime.terrain();
-				if (terrain != null) {
-					if (tick % 10 == 1) {
-						terrain.onColumns(TerrainSampler.columns(server, terrain.columnQueries()));
+				TerrainHub.Plan plan = terrain == null ? null : terrain.takePlan();
+				if (plan != null) {
+					if (!plan.columns().isEmpty()) {
+						terrain.onColumns(TerrainSampler.columns(server, plan.columns()));
 					}
-					List<SectionId> wanted = terrain.takeRequests(SECTIONS_PER_TICK);
-					if (!wanted.isEmpty()) {
-						terrain.onBatch(TerrainSampler.snapshot(server, wanted, SECTION_BUDGET_NANOS));
+					if (!plan.copy().isEmpty()) {
+						terrain.onBatch(TerrainSampler.snapshot(server, plan.copy(), behind ? COPY_NANOS / 4 : COPY_NANOS));
+					}
+					if (!plan.look().isEmpty() || plan.all() != null) {
+						terrain.changed(TerrainSampler.changed(server, plan.look(), plan.all(), behind ? LOOK_NANOS / 4 : LOOK_NANOS));
 					}
 				}
 			} catch (Throwable thrown) {
@@ -267,6 +281,25 @@ public final class LiveviewMod {
 		// record_chat=false (2.16.0): players' chat, /say and /me aren't shown to viewers either
 		if (current != null && (!"chat".equals(event.kind()) || settings.get().chat())) {
 			current.onAction(event);
+		}
+	}
+
+	/** What the action feed asks before it looks at anything. */
+	private final class Watching implements ActionHooks.Watched {
+		@Override
+		public boolean here(String dimension, double x, double z, UUID actor) {
+			LiveviewRuntime current = runtime;
+			if (current == null || !current.hasViewers()) {
+				return false;
+			}
+			Interest watched = current.interest();
+			return watched.drawn(dimension, x, z, current.watchedBlocks()) || (actor != null && watched.followed().contains(actor));
+		}
+
+		@Override
+		public boolean anyone() {
+			LiveviewRuntime current = runtime;
+			return current != null && current.hasAdmins();
 		}
 	}
 

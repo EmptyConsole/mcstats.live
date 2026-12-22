@@ -394,7 +394,7 @@ async function handleFrame(buffer, inflated) {
   DEMO?.onSection(key);
   // Flag 2: each vertex also carries sky and block light (10 floats); older frames are 8 floats and fully lit.
   const stride = (flags & 2) ? 10 : 8;
-  // Flag 16: rounded, and a byte of every vertex at a time, 15 a vertex (FrameCodec.compact). What a landing page demo gets.
+  // Flag 16: rounded, and a byte of every vertex at a time, 15 a vertex (FrameCodec.compact). Older mods send it to landing page demos only.
   const packed = (flags & 16) !== 0;
   const emitAt = 4 + count * (packed ? 15 : stride * 4);
   readEmitters(key, cx, sy, cz, data, emitAt);
@@ -3690,6 +3690,18 @@ function flyTo(player) {
   sendCamera(true);
 }
 
+// Whether the world is on screen here, told to the mod (2.25.0; an older one takes no notice). While it isn't, on the
+// player list, the log or the console, or in a tab nobody's looking at, the server reads and sends nothing for this camera.
+let worldShown = true;
+function tellView() {
+  if (DEMO || !socket || socket.readyState !== WebSocket.OPEN) return;
+  const world = mapVisible() && !document.hidden;
+  if (world === worldShown) return;
+  worldShown = world;
+  socket.send(JSON.stringify({ type: 'view', world }));
+  if (world) sendCamera(true);
+}
+
 function sendCamera(force) {
   if (!socket || socket.readyState !== WebSocket.OPEN) return;
   const now = performance.now();
@@ -4152,9 +4164,11 @@ function connect() {
       setStatus('Live', 'up');
       retryDelay = 2000;
       lastCameraSent = { t: 0, x: NaN, y: NaN, z: NaN, dim: '' };
+      worldShown = true; // what the mod takes a new viewer to be doing
       // Ask for terrain right away rather than on the first rendered frame (a background tab may not render for a while).
       const first = [...players.values()].find((p) => Number.isFinite(p.x));
       if (!cameraPlaced && first) flyTo(first); else if (cameraPlaced) sendCamera(true);
+      tellView();
       if (inventoryUuid) ws.send(JSON.stringify({ type: 'subscribe_inventory', uuid: inventoryUuid }));
       // controls that were on before a reconnect come back on; a page that has just opened starts with them off
       if (controlsWanted) armControls(true);
@@ -4303,6 +4317,7 @@ function route() {
   if (name === 'log') { unseen = 0; paintBadge(); }
   if (name === 'map') requestAnimationFrame(resize);
   if (name === 'console' && controlsOn) $('cmd').focus();
+  tellView();
   paintAll();
 }
 
@@ -5667,6 +5682,7 @@ export function show() {
   startFrames();
   if (!app.hidden) route();
   if (!was || !socket) openView();
+  tellView();
 }
 
 // Another page of the dashboard was opened.
@@ -5678,12 +5694,14 @@ export function hide() {
   if (document.fullscreenElement === stage) document.exitFullscreen().catch(() => {});
   if (chatOpen) closeChat();
   hideTooltip();
+  tellView();
   clearTimeout(leaveTimer);
   leaveTimer = setTimeout(() => { if (!active) disconnect(); }, LEAVE_MS);
 }
 
 document.addEventListener('visibilitychange', () => {
   if (DEMO) return; // it has its own (homelivedemo.js)
+  tellView();
   clearTimeout(hiddenTimer);
   if (document.hidden) {
     hiddenTimer = setTimeout(() => { if (document.hidden) { disconnect(); setStatus('Paused', ''); } }, HIDDEN_MS);

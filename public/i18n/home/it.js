@@ -120,7 +120,7 @@ window.MCS_HOME_I18N = { lang: 'it', strings: {
   "Tick time": "Durata del tick",
   "ms per tick, 50 is the limit": "ms per tick, il limite è 50",
   "Mobs nearby": "Mob nelle vicinanze",
-  "around players and your camera": "intorno ai giocatori e alla tua visuale",
+  "around your camera": "intorno alla tua visuale",
   "Watching": "Spettatori",
   "visitors on the real server": "visitatori sul server vero",
   "Recent activity": "Attività recente",

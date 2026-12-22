@@ -5,7 +5,7 @@
 //   GET  /api/site/demo                       { live, places: [{ id, name, copy: { v, radius, x, y, z } | null }], atlas, of }
 //   GET  /api/site/demo/ws?place=&token=      the page's WebSocket (demoseats.js says what goes over it)
 //   GET  /api/site/demo/assets/<name>         a texture, model file or skin
-//   GET  /api/site/demo/copy/<place>/<v>/<x>.<z>   a tile of the copy: 4 by 4 columns
+//   GET  /api/site/demo/copy/<place>/<v>/<x>.<z>[.<n>]   a tile of the copy: 4 by 4 columns; n: as it was changed for the nth time
 //
 // Which places, and where they are, is a private setting: src/live/democonfig.js.
 import { ipKey, limit, tooMany } from '../core/limiter.js';
@@ -21,8 +21,8 @@ const relay = (env, cfg) => env.LIVEVIEW.get(env.LIVEVIEW.idFromName(cfg.server)
 let state = { at: 0, for: '', value: null };
 export const demoStateFresh = () => { state = { at: 0, for: '', value: null }; }; // for the tests
 
-async function demoState(env, cfg) {
-  if (state.for !== cfg.server || Date.now() - state.at > 10_000) {
+async function demoState(env, cfg, ms = 10_000) {
+  if (state.for !== cfg.server || Date.now() - state.at > ms) {
     const res = await relay(env, cfg).fetch('https://relay/demo/state');
     state = { at: Date.now(), for: cfg.server, value: await res.json() };
   }
@@ -56,6 +56,7 @@ export async function handleDemo(request, env, url, ctx) {
     const to = new URL('https://relay/demo/watch');
     to.searchParams.set('place', url.searchParams.get('place') || '');
     to.searchParams.set('token', (url.searchParams.get('token') || '').slice(0, 64));
+    if (url.searchParams.get('tiles') === '1') to.searchParams.set('tiles', '1');
     const watch = new Request(to, request);
     watch.headers.delete('Cookie'); // who they are makes no difference here
     watch.headers.set('X-Demo', JSON.stringify({ ip }));
@@ -82,10 +83,14 @@ export async function handleDemo(request, env, url, ctx) {
       body = await res.arrayBuffer();
     }
   } else {
-    const m = /^\/copy\/([a-z0-9-]{1,24})\/(\d{1,9})\/(-?\d{1,3})\.(-?\d{1,3})$/.exec(p);
+    const m = /^\/copy\/([a-z0-9-]{1,24})\/(\d{1,9})\/(-?\d{1,3})\.(-?\d{1,3})(?:\.([1-9]\d{0,8}))?$/.exec(p);
     if (!m || Number(m[2]) !== cfg.rev) return json({ error: 'not found' }, 404);
-    const place = (await demoState(env, cfg)).places.find((x) => x.id === m[1]);
-    if (!place?.copy) return json({ error: 'not found' }, 404);
+    const find = async (ms) => (await demoState(env, cfg, ms)).places.find((x) => x.id === m[1]);
+    // A number that hasn't been reached is refused: what's there now would be kept under it, and shown when it has.
+    const early = (at) => Number(m[5] || 0) > (at?.copy?.edits?.[`${m[3]}.${m[4]}`] || 0);
+    let place = await find();
+    if (place?.copy && early(place)) place = await find(1_000); // it may be newer than what's remembered here
+    if (!place?.copy || early(place)) return json({ error: 'not found' }, 404);
     body = await copyStub(env, cfg.server, `${place.id}:${cfg.rev}`).tile(Number(m[3]), Number(m[4]));
     // at the edge of a copy still being made, a tile may be missing some of its columns yet
     if (!whole(place.copy, Number(m[3]), Number(m[4]))) keep = 'public, max-age=60';

@@ -16,8 +16,8 @@ import dev.mcserverstats.liveview.mc.ModelExtractor;
 import dev.mcserverstats.liveview.relay.RelayLink;
 import dev.mcserverstats.liveview.snapshot.ActionEvent;
 import dev.mcserverstats.liveview.snapshot.BlockTouch;
-import dev.mcserverstats.liveview.snapshot.CameraPoint;
 import dev.mcserverstats.liveview.snapshot.EntityFrame;
+import dev.mcserverstats.liveview.snapshot.Interest;
 import dev.mcserverstats.liveview.snapshot.InventorySample;
 import dev.mcserverstats.liveview.snapshot.ParticleEvent;
 import dev.mcserverstats.liveview.snapshot.WorldSky;
@@ -27,8 +27,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -41,6 +39,9 @@ import java.util.function.Supplier;
  * and packed when the first viewer arrives.
  */
 public final class LiveviewRuntime implements KeyController {
+	/** A tick has 50 ms before the game slows down. */
+	private static final long BEHIND_NANOS = 42_000_000L;
+
 	private final ExecutorService tasks = dev.mcserverstats.compat.Compat.taskExecutor("mcstats-liveview");
 	private final AssetStore assetStore = new AssetStore();
 	private final Supplier<LiveSettings> settings;
@@ -158,6 +159,9 @@ public final class LiveviewRuntime implements KeyController {
 		// 2.23.0: the home page of mcstats.live can show this server without giving anything away (hub.Demo). Said so
 		// that the dashboard never asks an older mod, which would send a demo everything an admin gets.
 		out.append(",\"demo\":true");
+		// 2.25.0: such a visitor's terrain can come from the dashboard's own copy, which this keeps up to date
+		// (hub.Demo.Terrain), so what Cloudflare has already isn't sent there again
+		out.append(",\"keeps\":true");
 		// the server's list from before that, which a dashboard that doesn't know "roles" still goes by
 		out.append(",\"access\":{");
 		if (store != null) {
@@ -389,8 +393,11 @@ public final class LiveviewRuntime implements KeyController {
 		}
 	}
 
-	public void resetTick() {
+	/** Nobody is watching. Returns whether somebody was, the last time a tick was counted. */
+	public boolean resetTick() {
+		boolean was = tick != 0;
 		tick = 0;
+		return was;
 	}
 
 	public int advanceTick() {
@@ -398,9 +405,26 @@ public final class LiveviewRuntime implements KeyController {
 		return tick;
 	}
 
-	public Set<UUID> subscribedPlayers() {
+	/** What is being watched right now: the only things worth reading off the game. Never waits. */
+	public Interest interest() {
 		PlayerHub current = hub;
-		return current == null ? Set.of() : current.subscribedPlayers();
+		return current == null ? Interest.NONE : current.interest();
+	}
+
+	public double watchedBlocks() {
+		PlayerHub current = hub;
+		return current == null ? 0 : current.watchedBlocks();
+	}
+
+	/** Whether any of those watching is an admin on the dashboard, who is told what players do. */
+	public boolean hasAdmins() {
+		PlayerHub current = hub;
+		return running && current != null && current.viewerCount() > 0;
+	}
+
+	/** Whether ticks take so long that the game is slowing down, or nearly: Liveview then does less. */
+	public boolean behind() {
+		return tickNanos > BEHIND_NANOS;
 	}
 
 	public boolean inventoryDue() {
@@ -446,25 +470,6 @@ public final class LiveviewRuntime implements KeyController {
 	public int entityRadius() {
 		PlayerHub current = hub;
 		return current == null ? 64 : current.entityRadius();
-	}
-
-	public List<CameraPoint> cameraInterest() {
-		PlayerHub current = hub;
-		return current == null ? List.of() : current.cameraInterest();
-	}
-
-	public void setCameraInterest(long viewerId, String dimension, double x, double y, double z) {
-		PlayerHub current = hub;
-		if (current != null) {
-			current.setCameraInterest(viewerId, dimension, x, y, z);
-		}
-	}
-
-	public void clearCameraInterest(long viewerId) {
-		PlayerHub current = hub;
-		if (current != null) {
-			current.clearCameraInterest(viewerId);
-		}
 	}
 
 	public boolean entityQueuesFull() {
@@ -581,7 +586,7 @@ public final class LiveviewRuntime implements KeyController {
 			} catch (IOException thrown) {
 				LogOnce.logger().warn("Liveview's old keys file couldn't be read: {}. Liveview works without it.", thrown.getMessage());
 			}
-			PlayerHub createdHub = new PlayerHub(config.cameraChunkRadius(), config.playerChunkRadius(), config.entityRadiusBlocks(), assetStore);
+			PlayerHub createdHub = new PlayerHub(config.cameraChunkRadius(), config.entityRadiusBlocks(), assetStore);
 			createdHub.start();
 			hub = createdHub;
 			relay = new RelayLink(target, this, createdHub, assetStore);

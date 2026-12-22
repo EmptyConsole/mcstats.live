@@ -804,6 +804,12 @@ over the web chat connection (which mods from 2.8.0 open for Liveview even with 
 packs them from Mojang's client jar the first time someone watches) come through the same socket once and are
 kept in Cloudflare's cache and the browser after that.
 
+**Only what's looked at (mod 2.25.0).** The mod reads and sends what's near each viewer's camera: the terrain once and then
+the sections that change, the mobs and particles around it, players there as they move and everyone else about once a
+second. While a page shows the player list, the log or the console it says so, and no terrain or mobs are
+sent. Older mods sent the terrain, mobs and actions around every player to everyone watching, which on a
+busy server was megabytes a second (mod/PROTOCOL.md → Only what's being looked at).
+
 **Cost.** Nothing while nobody watches. While someone does, the relay is awake and the mod sends it one frame every
 50 ms for all viewers together (a Durable Object is billed per frame received, 20 frames to a request): about
 3,600 requests and 460 GB-seconds per hour of watching, against the free plan's 100,000 requests and 13,000
@@ -824,6 +830,14 @@ they could send (mod/PROTOCOL.md → The home page's demo).
 - **The copy** (`src/live/democopy.js`): the terrain around each location as the mod drew it, in a Durable Object for each
   (`LiveCopy`), with no players, mobs, inventories or chest contents. It's made once, by itself, a location at a time from the middle outward: while more than four
   visitors are watching live it waits, and it goes on from where it was each hour until it's finished.
+- **The ground is only sent once** (`src/live/demokeep.js`, mod 2.25.0). Someone on the real server gets players, mobs and
+  particles from it, and the terrain from the copy's tiles, which come out of Cloudflare's cache. While anyone
+  watches a location, one more viewer, the relay's own, keeps the copy there up to date: it tells the mod a hash of each section
+  the copy has around the location (8 chunks each way), and the mod sends those that differ and then those that change, once
+  however many are watching. They go to the visitors there at once and into the copy within 30 seconds, and the tile's
+  address gets a new number, so tiles can be cached for a year. Further out, the copy is as it was when it was made.
+  With an older mod, a copy that isn't finished, or a server whose textures aren't the ones the copy was made
+  with (a Minecraft update, say; raise `"rev"`), the mod sends visitors the terrain itself, as before.
 - **Where the locations are is private.** They're only in the directory database's `site_settings`, key `home_demo`
   (`src/live/democonfig.js` has its shape), go only to that server's mod, and never reach a page: everything a page is sent is
   measured from the location itself. Never write them in the repository. `"live": false` there is the off switch (everyone

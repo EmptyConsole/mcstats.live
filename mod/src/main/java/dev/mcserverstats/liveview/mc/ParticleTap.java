@@ -1,6 +1,7 @@
 package dev.mcserverstats.liveview.mc;
 
 import dev.mcserverstats.liveview.LogOnce;
+import dev.mcserverstats.liveview.snapshot.Interest;
 import dev.mcserverstats.liveview.snapshot.ParticleEvent;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -28,15 +29,27 @@ public final class ParticleTap {
 	private static final int POTION_SPLASH_EVENT = 2002;
 	private static final int INSTANT_SPLASH_EVENT = 2007;
 
+	/** How far from a camera particles are sent. */
+	public static final double BLOCKS = 64;
+
 	private static volatile Consumer<ParticleEvent> sink;
+	private static volatile Interest watched = Interest.NONE;
 	private static int thisTick;
 
 	private ParticleTap() {
 	}
 
-	/** Set while someone is watching; null turns the tap into a no-op. */
-	public static void sink(Consumer<ParticleEvent> next) {
+	/**
+	 * Set while someone is watching; null turns the tap into a no-op. Only what's near one of the cameras is copied, so
+	 * a server's particles elsewhere cost nothing, and don't use up what may be copied in a tick.
+	 */
+	public static void sink(Consumer<ParticleEvent> next, Interest where) {
+		watched = where;
 		sink = next;
+	}
+
+	private static boolean unseen(ServerLevel level, double x, double z) {
+		return !watched.near(Ids.dimension(level), x, z, BLOCKS);
 	}
 
 	/** Server thread, once per tick. */
@@ -47,7 +60,7 @@ public final class ParticleTap {
 	public static void onParticles(ServerLevel level, ParticleOptions options, double x, double y, double z,
 			int count, double dx, double dy, double dz, double speed) {
 		Consumer<ParticleEvent> out = sink;
-		if (out == null || options == null || thisTick >= PER_TICK) {
+		if (out == null || options == null || thisTick >= PER_TICK || unseen(level, x, z)) {
 			return;
 		}
 		try {
@@ -83,7 +96,7 @@ public final class ParticleTap {
 
 	public static void onLevelEvent(ServerLevel level, int type, BlockPos pos, int data) {
 		Consumer<ParticleEvent> out = sink;
-		if (out == null || pos == null || thisTick >= PER_TICK) {
+		if (out == null || pos == null || thisTick >= PER_TICK || unseen(level, pos.getX(), pos.getZ())) {
 			return;
 		}
 		// 2002 splash potion and 2007 instant splash: LevelRenderer draws the bottle shards and a burst of colored
@@ -116,7 +129,7 @@ public final class ParticleTap {
 	 */
 	public static void onExplosion(ServerLevel level, double x, double y, double z, float power, boolean breaks) {
 		Consumer<ParticleEvent> out = sink;
-		if (out == null || thisTick >= PER_TICK) {
+		if (out == null || thisTick >= PER_TICK || unseen(level, x, z)) {
 			return;
 		}
 		try {
@@ -133,7 +146,7 @@ public final class ParticleTap {
 	 */
 	public static void onEntityEvent(ServerLevel level, net.minecraft.world.entity.Entity entity, byte event) {
 		Consumer<ParticleEvent> out = sink;
-		if (out == null || entity == null || thisTick >= PER_TICK) {
+		if (out == null || entity == null || thisTick >= PER_TICK || unseen(level, entity.getX(), entity.getZ())) {
 			return;
 		}
 		try {

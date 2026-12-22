@@ -28,6 +28,12 @@ import java.util.Map;
  * there is no flow.
  */
 public final class SectionMesher {
+	/**
+	 * Goes with each section's hash. Raise it when the same blocks come out drawn another way, so that the dashboard's
+	 * copy of a place (hub.Demo.Terrain) is sent what it has afresh.
+	 */
+	public static final int VERSION = 1;
+
 	private static final int[][] OFFSETS = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
 	private static final String WATER = "minecraft:block/water_still";
 	private static final String LAVA = "minecraft:block/lava_still";

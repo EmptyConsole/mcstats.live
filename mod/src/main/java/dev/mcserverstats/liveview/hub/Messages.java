@@ -18,15 +18,14 @@ public final class Messages {
 	private Messages() {
 	}
 
-	public static String hello(long serverTime, int cameraChunkRadius, int playerChunkRadius, int entityRadiusBlocks) {
-		// itemMoves 2: container_move takes the 'e' side, an exact count, amount 3 (swap) and the item check
+	public static String hello(long serverTime, int cameraChunkRadius, int entityRadiusBlocks) {
+		// itemMoves 2: container_move takes the 'e' side, an exact count, amount 3 (swap) and the item check.
+		// playerChunkRadius: terrain used to be sent around every player as well (before 2.25.0); a page doesn't use it.
 		return "{\"type\":\"hello\",\"protocol\":1,\"itemMoves\":2,\"serverTime\":"
 				+ serverTime
 				+ ",\"view\":{\"cameraChunkRadius\":"
 				+ cameraChunkRadius
-				+ ",\"playerChunkRadius\":"
-				+ playerChunkRadius
-				+ ",\"entityRadiusBlocks\":"
+				+ ",\"playerChunkRadius\":0,\"entityRadiusBlocks\":"
 				+ entityRadiusBlocks
 				+ "}}";
 	}
@@ -36,7 +35,7 @@ public final class Messages {
 	 * own coordinates (hub.Demo). The world's own are never sent.
 	 */
 	public static String demoHello(long serverTime, int cameraChunkRadius, int entityRadiusBlocks, Demo demo) {
-		String hello = hello(serverTime, cameraChunkRadius, 0, entityRadiusBlocks);
+		String hello = hello(serverTime, cameraChunkRadius, entityRadiusBlocks);
 		return hello.substring(0, hello.length() - 1) + ",\"demo\":{\"radius\":" + demo.radius()
 				+ ",\"x\":" + round2(demo.centerX()) + ",\"y\":" + round2(demo.centerY()) + ",\"z\":" + round2(demo.centerZ()) + "}}";
 	}
@@ -60,23 +59,15 @@ public final class Messages {
 		return out.toString();
 	}
 
-	public static String deltas(Map<UUID, PlayerSample> known, Map<UUID, PlayerSample> next) {
+	/** What changed about some players: each as it was last sent, and as it is now. */
+	public static String deltas(List<PlayerSample> before, List<PlayerSample> after) {
 		StringBuilder out = new StringBuilder();
 		out.append("{\"type\":\"player_deltas\",\"players\":[");
-		boolean any = false;
-		for (PlayerSample sample : next.values()) {
-			PlayerSample previous = known.get(sample.uuid());
-			if (previous == null || samePose(previous, sample)) {
-				continue;
-			}
-			if (any) {
+		for (int i = 0; i < after.size(); i++) {
+			if (i > 0) {
 				out.append(',');
 			}
-			any = true;
-			delta(out, previous, sample);
-		}
-		if (!any) {
-			return null;
+			delta(out, before.get(i), after.get(i));
 		}
 		out.append("]}");
 		return out.toString();
@@ -355,7 +346,7 @@ public final class Messages {
 		return out.toString();
 	}
 
-	private static boolean samePose(PlayerSample previous, PlayerSample sample) {
+	static boolean samePose(PlayerSample previous, PlayerSample sample) {
 		return previous.name().equals(sample.name())
 				&& previous.dimension().equals(sample.dimension())
 				&& previous.x() == sample.x()
@@ -646,7 +637,7 @@ public final class Messages {
 	}
 
 	private static boolean sameEntity(EntitySample previous, EntitySample sample) {
-		return same(previous.uuid(), sample.uuid())
+		return previous == sample || same(previous.uuid(), sample.uuid())
 				&& previous.type().equals(sample.type())
 				&& previous.dimension().equals(sample.dimension())
 				&& previous.x() == sample.x()
@@ -742,18 +733,32 @@ public final class Messages {
 		rawField(out, name, number(value));
 	}
 
-	private static String number(double value) {
+	/** To a thousandth: a page needs no more, and the digits after that were half of what was sent. */
+	static String number(double value) {
 		if (!Double.isFinite(value)) {
 			return "0.0";
 		}
-		if (value == Math.rint(value) && Math.abs(value) < 1.0e15) {
-			return Long.toString((long) value) + ".0";
+		if (Math.abs(value) >= 1.0e15) {
+			return String.format(Locale.ROOT, "%.1f", value);
 		}
-		String text = Double.toString(value);
-		if (text.indexOf('E') >= 0 || text.indexOf('e') >= 0) {
-			return String.format(Locale.ROOT, "%.4f", value);
+		long thousandths = Math.round(value * 1000.0);
+		long whole = Math.abs(thousandths) / 1000;
+		int rest = (int) (Math.abs(thousandths) % 1000);
+		StringBuilder out = new StringBuilder(16);
+		if (thousandths < 0) {
+			out.append('-');
 		}
-		return text;
+		out.append(whole);
+		if (rest != 0) {
+			out.append('.').append((char) ('0' + rest / 100));
+			if (rest % 100 != 0) {
+				out.append((char) ('0' + rest / 10 % 10));
+				if (rest % 10 != 0) {
+					out.append((char) ('0' + rest % 10));
+				}
+			}
+		}
+		return out.toString();
 	}
 
 	/** Appends {@code value} as a JSON string. */

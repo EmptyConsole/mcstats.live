@@ -267,6 +267,7 @@ public final class ChatLogMod {
 	// A player joined: they're told the server's stats are tracked by mcstats (TrackingNotice), and operators
 	// hear about a newer mod each time they join (UpdateNotice).
 	public void joined(ServerPlayer player) {
+		gear.joined(player);
 		notice.joined(player);
 		tellUpdate(player);
 	}
@@ -330,9 +331,10 @@ public final class ChatLogMod {
 		Shell.restart(s);
 	}
 
-	// Data packs were reloaded (/reload), which can change the advancements.
+	// Data packs were reloaded (/reload), which can change the advancements and what items' tooltips say.
 	public void dataPacksReloaded(MinecraftServer s) {
 		advancements.sendTree(s);
+		gear.readAgain();
 	}
 
 	// A player's chat message. name: their name as chat shows it (team prefix, colors, click-to-insert).

@@ -120,7 +120,7 @@ window.MCS_HOME_I18N = { lang: 'ko', strings: {
   "Tick time": "틱 시간",
   "ms per tick, 50 is the limit": "틱당 ms, 한계는 50",
   "Mobs nearby": "주변 몹",
-  "around players and your camera": "플레이어와 내 카메라 주변",
+  "around your camera": "내 카메라 주변",
   "Watching": "보는 중",
   "visitors on the real server": "실제 서버를 보는 방문자",
   "Recent activity": "최근 활동",

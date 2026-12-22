@@ -42,12 +42,18 @@ import java.util.regex.Pattern;
  *                                            with "demo":{"dimension","x","y","z","radius"} it is a visitor to the
  *                                            mcstats.live home page, held to that box (hub.Demo, 2.23.0). The same
  *                                            number opened again is that viewer at another place. With "copy":true in
- *                                            it, the dashboard is making its copy: terrain comes without unlit faces
+ *                                            it, the dashboard is making its copy: terrain comes without unlit faces.
+ *                                            With "terrain":"copied" (2.25.0) the page has the terrain from that copy, and
+ *                                            with "terrain":"keep" this is the dashboard keeping the copy up to date
  *   g3                                       viewer 3 left
  *   c{"v":3,"on":true}                       viewer 3 switched controls on or off (the dashboard checked its permission)
  *   m3 {...}                                 a message from viewer 3's page, as the page sent it
  *   a{"id":7,"name":"&lt;sha256&gt;.png"}          the dashboard wants an asset (texture atlas, models, a skin)
  *   pong
+ * </pre>
+ * and, for a viewer opened with "terrain":"keep", binary ones saying what the copy has:
+ * <pre>
+ *   0x03, u16 viewer, u8 flags (1 last), then for each section: i16 x, i16 y, i16 z (in sections, from the place's own), i64 hash
  * </pre>
  * To the relay: {@code ping}; {@code x{"v":3,"code":"bad_message"}} to drop a viewer (for a demo also {@code busy},
  * when the server is struggling); and binary frames:
@@ -72,7 +78,8 @@ public final class RelayLink {
 	}
 
 	private static final int BATCH_MS = 50;
-	private static final int MAX_BATCH_BYTES = 512 * 1024;
+	/** Enough for terrain to come quickly (3 MB/s) and little enough that it doesn't fill the server's connection. */
+	private static final int MAX_BATCH_BYTES = 160 * 1024;
 	private static final int ASSET_CHUNK_BYTES = 256 * 1024;
 	/**
 	 * Asset bytes sent between two batch frames. A page asks for a few dozen small files at once (the font, the GUI
@@ -90,8 +97,11 @@ public final class RelayLink {
 	private static final long CAMERA_INTERVAL_MS = 100;
 	private static final long SEND_TIMEOUT_SECONDS = 20;
 	private static final int COMMANDS_PER_10S = 40;
-	/** What all demos together may be sent in one batch: about 2.5 MB/s, so they can't crowd the server's connection. */
-	private static final int MAX_DEMO_BATCH_BYTES = 128 * 1024;
+	/** What all demos together may be sent in one batch: about 1.3 MB/s, so they can't crowd the server's connection. */
+	private static final int MAX_DEMO_BATCH_BYTES = 64 * 1024;
+	/** What the dashboard's copy has of a place is a hash for each of a few thousand sections. */
+	private static final int MAX_BINARY_BYTES = 512 * 1024;
+	private static final int HAS_BYTES = 14;
 	/** Demos stop when ticks have taken longer than this for {@link #BUSY_MS}; a tick has 50 ms before the game slows. */
 	private static final double BUSY_MSPT = 45;
 	private static final long BUSY_MS = 30_000;
@@ -202,6 +212,9 @@ public final class RelayLink {
 		long since = Long.MAX_VALUE;
 		for (Viewer viewer : viewers.values()) {
 			if (viewer.demo != null) {
+				if (viewer.demo.blind()) {
+					continue; // the dashboard itself, not someone watching
+				}
 				demos++;
 				since = Math.min(since, viewer.since);
 				continue;
@@ -344,7 +357,30 @@ public final class RelayLink {
 				|| !finite(z, MAX_HORIZONTAL) || !finite(radius, Demo.MAX_RADIUS) || radius <= 0) {
 			return null;
 		}
-		return new Demo(dimension, x, y, z, radius.intValue(), Boolean.TRUE.equals(box.bool("copy")));
+		String from = box.string("terrain");
+		Demo.Terrain terrain = Boolean.TRUE.equals(box.bool("copy")) ? Demo.Terrain.COPY
+				: "copied".equals(from) ? Demo.Terrain.COPIED
+				: "keep".equals(from) ? Demo.Terrain.KEEP
+				: Demo.Terrain.SENT;
+		return new Demo(dimension, x, y, z, radius.intValue(), terrain);
+	}
+
+	/** What the dashboard's copy already has around a place, so only the rest is sent. */
+	private void has(ByteBuffer in) {
+		if (in.remaining() < 4 || in.get() != 3) {
+			return;
+		}
+		Viewer viewer = viewers.get(in.getShort() & 0xFFFF);
+		boolean last = (in.get() & 1) != 0;
+		if (viewer == null || viewer.demo == null || viewer.demo.terrain() != Demo.Terrain.KEEP) {
+			return;
+		}
+		Map<SectionId, Long> hashes = new java.util.HashMap<>();
+		while (in.remaining() >= HAS_BYTES) {
+			int cx = in.getShort(), sy = in.getShort(), cz = in.getShort();
+			hashes.put(viewer.demo.real(cx, sy, cz), in.getLong());
+		}
+		hub.has(viewer.queue, hashes, last);
 	}
 
 	private String status(Viewer viewer) {
@@ -431,6 +467,7 @@ public final class RelayLink {
 				}
 			}
 			case "camera" -> camera(viewer, obj);
+			case "view" -> hub.showing(queue, !Boolean.FALSE.equals(obj.bool("world")));
 			case "open_container" -> {
 				String dimension = obj.string("dimension");
 				Integer x = obj.integer("x"), y = obj.integer("y"), z = obj.integer("z");
@@ -946,6 +983,7 @@ public final class RelayLink {
 
 	private final class Listener implements WebSocket.Listener {
 		private final StringBuilder parts = new StringBuilder();
+		private final ByteArrayOutputStream binary = new ByteArrayOutputStream();
 
 		@Override
 		public CompletionStage<?> onText(WebSocket ws, CharSequence data, boolean last) {
@@ -966,6 +1004,21 @@ public final class RelayLink {
 
 		@Override
 		public CompletionStage<?> onBinary(WebSocket ws, ByteBuffer data, boolean last) {
+			lastHeard = System.currentTimeMillis();
+			if (binary.size() + data.remaining() <= MAX_BINARY_BYTES) {
+				byte[] bytes = new byte[data.remaining()];
+				data.get(bytes);
+				binary.writeBytes(bytes);
+			}
+			if (last) {
+				byte[] message = binary.toByteArray();
+				binary.reset();
+				try {
+					has(ByteBuffer.wrap(message));
+				} catch (Throwable thrown) {
+					LogOnce.warn("relay-binary", "Liveview ignored a malformed message from the dashboard", thrown);
+				}
+			}
 			ws.request(1);
 			return null;
 		}

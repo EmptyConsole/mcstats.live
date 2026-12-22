@@ -1,13 +1,15 @@
 package dev.mcserverstats.liveview.mc;
 
 import dev.mcserverstats.liveview.LogOnce;
+import dev.mcserverstats.liveview.snapshot.Interest;
 import dev.mcserverstats.liveview.snapshot.PlayerSample;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -16,16 +18,35 @@ import net.minecraft.world.food.FoodData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 
+/**
+ * Everyone on the server. Players someone is looking at (near a camera, or picked on the page) are read every time;
+ * the rest only once every {@code farEvery} times, a few of them each time, which is all their place in the player
+ * list and on the map needs.
+ */
 public final class PlayerSampler {
+	/** Each player as last read, to use again until they're due. Server thread only. */
+	private static Map<UUID, PlayerSample> last = Map.of();
+	private static int turn;
+	/** Whether {@link #last} says who's hidden; a demo must never be shown a sample from before anyone looked. */
+	private static boolean lastHidden;
+
 	private PlayerSampler() {
+	}
+
+	/** Server thread, when nobody's watching: nothing is kept. */
+	public static void clearCaches() {
+		last = Map.of();
 	}
 
 	// VERIFIED by compiling against minecraft-merged-a8e9c7b123-26.2.jar (listed in DESIGN.md "Sampler names"): MinecraftServer.getPlayerList, PlayerList.getPlayers, Entity.getX/getY/getZ/getYRot/getXRot/getUUID,
 	// Player.getPlainTextName, ServerPlayer.level, Level.dimension, ResourceKey.identifier, Identifier.toString,
 	// LivingEntity.getHealth/getMaxHealth, Player.getFoodData, FoodData.getFoodLevel/getSaturationLevel,
 	// ServerPlayer.gameMode, GameType.getName, Player.getInventory, Inventory.getSelectedSlot/getSelectedItem/getItem.
-	/** @param hidden also work out who others aren't meant to see, which only a home page demo needs */
-	public static Optional<List<PlayerSample>> sample(MinecraftServer server, boolean hidden) {
+	/**
+	 * @param hidden also work out who others aren't meant to see, which only a home page demo needs
+	 * @param near   how many blocks from a camera a player counts as looked at
+	 */
+	public static Optional<List<PlayerSample>> sample(MinecraftServer server, boolean hidden, Interest watched, double near, int farEvery) {
 		List<ServerPlayer> players;
 		try {
 			players = List.copyOf(server.getPlayerList().getPlayers());
@@ -34,18 +55,33 @@ public final class PlayerSampler {
 			return Optional.empty();
 		}
 		List<PlayerSample> samples = new ArrayList<>(players.size());
+		Map<UUID, PlayerSample> now = new HashMap<>();
+		int i = turn++;
+		if (hidden && !lastHidden) {
+			last = Map.of();
+		}
+		lastHidden = hidden;
 		for (ServerPlayer player : players) {
 			try {
+				i++;
 				UUID uuid = player.getUUID();
+				String dimension = Ids.dimension(player.level());
+				PlayerSample was = last.get(uuid);
+				if (was != null && i % farEvery != 0 && was.dimension().equals(dimension) && !watched.followed().contains(uuid)
+						&& !watched.near(dimension, player.getX(), player.getZ(), near)) {
+					samples.add(was);
+					now.put(uuid, was);
+					continue;
+				}
 				String name = player.getPlainTextName();
 				Inventory inventory = player.getInventory();
 				FoodData food = player.getFoodData();
 				GameType mode = dev.mcserverstats.compat.Compat.gameMode(player);
 				ItemStack held = dev.mcserverstats.compat.Compat.selectedItem(inventory);
-				samples.add(new PlayerSample(
+				PlayerSample sample = new PlayerSample(
 						uuid,
 						name == null ? "" : name,
-						player.level().dimension().identifier().toString(),
+						dimension,
 						player.getX(),
 						player.getY(),
 						player.getZ(),
@@ -67,11 +103,14 @@ public final class PlayerSampler {
 						null,
 						null,
 						Looks.of(player),
-						hidden && concealed(player, players)));
+						hidden && concealed(player, players));
+				samples.add(sample);
+				now.put(uuid, sample);
 			} catch (Throwable thrown) {
 				LogOnce.warn("player-read", "Liveview could not read a player", thrown);
 			}
 		}
+		last = now;
 		return Optional.of(List.copyOf(samples));
 	}
 

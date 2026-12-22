@@ -33,6 +33,8 @@ Worker ── web chat connection (/api/ingest/link) ──► mod      "someone
   opened the page; `g3` viewer 3 left; `c{"v":3,"on":true}` viewer 3 switched controls on or off;
   `m3 {…}` a message from viewer 3's page, as the page sent it; `a{"id":7,"name":"<sha256>.png"}` an asset
   is wanted; `pong`.
+- **Relay → mod**, binary `0x03` (2.25.0): what the dashboard's copy of a place has; see
+  [the home page's demo](#the-home-pages-demo-2230).
 - **Page → relay**, text: JSON messages of at most 8 KiB. `{"type":"arm","on":true}` is answered by the relay
   itself (`{"type":"armed","on","reason"?}`); everything else is passed to the mod.
 - **Relay → page**, text: `{"type":"relay","state":"waiting"|"up"}` and `armed`. Close codes: 4400 the mod
@@ -102,12 +104,27 @@ opened without its box. `hub/Demo.java` is the whole of it:
   the page never learns where in the world it is. `hello` carries `"demo":{"radius","x","y","z"}` (the place itself, 0 to 16 on each
   axis), and `status` has no `spawn` but `"pending"`, how much terrain round the camera is still to come.
 - **The server comes first**: chunks around a demo's camera are only read, never generated or ticked. All demos together get at
-  most 128 KiB in a batch, after the admins. When ticks have averaged over 45 ms for 30 seconds, every demo is dropped with `busy`.
+  most 64 KiB in a batch, after the admins. When ticks have averaged over 45 ms for 30 seconds, every demo is dropped with `busy`.
 - **Moving to another place** is another `o` with the same number.
 - With `"copy":true` in `demo` the viewer is the dashboard making the copy it shows when the places are full (src/live/democopy.js):
   faces no light reaches are left out, except within 32 blocks of the place and on sea and lake beds.
 
-Section frames for a demo are compact: see `FLAG_COMPACT` under [Items, containers, motion](#items-containers-motion-stage-4-10-november-2026).
+**The ground from the copy (2.25.0).** The dashboard has the terrain already, in that copy, so a visitor needn't be sent it from
+the server. A mod that can do this says `"keeps":true` beside `"demo"`. Then (src/live/demokeep.js):
+
+- a visitor is opened with `"terrain":"copied"` in `demo`. It is sent players, mobs, particles, containers and inventories as
+  before, and no `window` or section frames; no chunks are loaded for it, and its `"pending"` is 0. Its page draws
+  the copy's tiles.
+- the dashboard opens one more viewer for the place, with `"terrain":"keep"`, and tells the mod what the copy has in binary
+  frames: `0x03`, `u16` viewer, `u8` flags (1 last), then for each section `i16` x, y and z (in sections, measured as
+  above) and its `i64` hash. The mod reads nothing for it until the last has come. It then sends the section frames
+  around the place whose hash is another one or isn't there, and after that each one that changes. It's sent no players or mobs.
+- section frames for `keep` and for `"copy":true` have flag 32 (`FLAG_HASH`) and the section's `i64` hash between the dimension
+  and the body. The dashboard takes both off before a page is sent the frame. The hash is of the blocks, biomes and light the
+  section is drawn from, and changes with `SectionMesher.VERSION`; which textures there are isn't in it, so
+  the dashboard compares the `atlas` message's `url` with the copy's before it trusts it.
+
+Section frames are compact (for demos from 2.23.0, for everyone from 2.25.0): see `FLAG_COMPACT` under [Items, containers, motion](#items-containers-motion-stage-4-10-november-2026).
 
 ## Status
 
@@ -133,6 +150,21 @@ most 40 commands in 10 seconds per viewer. Every command is written to the serve
 
 Moving items in an open container is `container_move` (below), under the same rule.
 
+## Only what's being looked at (2.25.0)
+
+Everything below is sent for the viewer's camera, not for the whole server:
+
+- **Players**: `players` lists everyone, and so do its changes, but only those within the terrain's distance of the camera
+  (and the one whose inventory is subscribed to) are in `player_deltas` as they move. The rest are in it about once a
+  second, without `look`, which comes when they're near.
+- **Entities**: those within `entityRadiusBlocks` of the camera, the 400 nearest at most. With no camera, none.
+- **Terrain**: around the camera only (`playerChunkRadius` in `hello` is 0). A section is sent again only when it has changed.
+- **Actions**: `block_break`, `block_place`, `attack` and `item_use` only near the camera or by the player whose inventory
+  is subscribed to, and at most about 12 a second. The others from everywhere.
+- Page → mod `{"type":"view","world":false}`: the page is showing something other than the world (the player list, the log, the
+  console, or it's in the background). No terrain, entities or particles are read for it until `"world":true` and a `camera`.
+- Numbers are written to a thousandth.
+
 # Messages
 
 The rest of this file is the standalone Liveview mod's protocol notes, kept because they are still exact about
@@ -142,7 +174,7 @@ each message. "Phase 1" to "Phase 4" and "stage 2" to "stage 4" are the steps it
 once the textures are ready:
 
 ```json
-{"type":"hello","protocol":1,"serverTime":0,"view":{"cameraChunkRadius":8,"playerChunkRadius":2,"entityRadiusBlocks":64}}
+{"type":"hello","protocol":1,"serverTime":0,"view":{"cameraChunkRadius":8,"playerChunkRadius":0,"entityRadiusBlocks":64}}
 ```
 
 ## Players
@@ -514,7 +546,7 @@ The models file adds `variants` (climate → layer, for example `cold_pig#main`)
 ### Items, containers, motion (stage 4, 10 November 2026)
 
 - Section frame flag bit 8 (`FLAG_SHADED`): vanilla face shading and each element's `shade` flag are already in the vertex color; models with `"ambientocclusion": false` (cross plants) get flat light and no occlusion. The page must not shade again.
-- Section frame flag 16 (`FLAG_COMPACT`, 2.23.0, demos only): after the vertex count the mesh is 15 bytes a vertex instead of floats, stored a byte position at a time (every vertex's byte 0, then every vertex's byte 1, …) so that it compresses well. In order: `x`, `y`, `z` as `(value + 8) * 2048`, and `u`, `v` as `value * 32768`, each a u16, high byte first; `r`, `g`, `b` times 255; sky light; block light times 16.
+- Section frame flag 16 (`FLAG_COMPACT`, 2.23.0 for demos, 2.25.0 for everyone): after the vertex count the mesh is 15 bytes a vertex instead of floats, stored a byte position at a time (every vertex's byte 0, then every vertex's byte 1, …) so that it compresses well. In order: `x`, `y`, `z` as `(value + 8) * 2048`, and `u`, `v` as `value * 32768`, each a u16, high byte first; `r`, `g`, `b` times 255; sky light; block light times 16.
 - Atlas meta gains `files`: `{name: url}` for `items` (resolved item models, see `ItemModels.java`), the glint textures, the default font and its glyph table, the tooltip sprites and the container screens.
 - Inventory slots gain `foil`, `color` (dye or potion tint), `damage`/`maxDamage`, `tooltip` (lines of `[text, rgb|-1, flags]` exactly as `ItemStack.getTooltipLines` builds them) and `contents` (shulker box, chest item or bundle contents).
 - Page → server `{"type":"open_container","dimension","x","y","z"}` and `{"type":"close_container"}`; server → page `{"type":"container",...,"kind","title","rows","slots","missing"}`, resent whenever the contents change (checked every 10 ticks). `"unopened":true` (2.23.0) says it's a loot container nobody has opened, whose contents the game hasn't picked yet.

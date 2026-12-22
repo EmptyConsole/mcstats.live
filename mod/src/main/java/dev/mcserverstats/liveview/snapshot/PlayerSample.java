@@ -64,6 +64,12 @@ public record PlayerSample(
 				concealed);
 	}
 
+	/** The same player with another look: one far from the camera keeps the look it was last sent with. */
+	public PlayerSample withLook(Look other) {
+		return other == look ? this : new PlayerSample(uuid, name, dimension, x, y, z, yaw, pitch, health, maxHealth, hunger, saturation, gameMode,
+				selectedSlot, heldItem, armor, skinTextures, skin, skinModel, other, concealed);
+	}
+
 	/** The same player at other coordinates (a demo viewer's own, hub.Demo). */
 	public PlayerSample at(double nx, double ny, double nz) {
 		return new PlayerSample(uuid, name, dimension, nx, ny, nz, yaw, pitch, health, maxHealth, hunger, saturation, gameMode,

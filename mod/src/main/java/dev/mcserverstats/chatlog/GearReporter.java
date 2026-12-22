@@ -11,6 +11,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.properties.Property;
@@ -36,11 +37,21 @@ import net.minecraft.world.scores.Scoreboard;
 // What each online player is wearing and carrying, for the 3D model on their dashboard page:
 // armor (with trims and dye), both hands, the weapons, tools and eggs in their inventory, and
 // their Egg SMP egg's type, level and energy; on Paper with PlaceholderAPI, their RPG stats (Platform.rpg).
-// Checked every few seconds on the server thread; a player's report is only sent when it changed,
-// and at most once a minute, so the dashboard's database sees few writes.
+// Checked every ten seconds or so on the server thread, a player at a time (Rounds); a player's report is only sent
+// when it changed, and at most once a minute, so the dashboard's database sees few writes.
+//
+// Reading an item is the slow part (its tooltip above all), and most items are the same as ten seconds ago, so each
+// is kept with what was made of it (Drawn) and only read again once the stack itself has changed.
 final class GearReporter {
 	private static final int CHECK_TICKS = 10 * 20;
+	// The server thread's time this may take, averaged over the ticks: 1% of a tick.
+	private static final long BUDGET_NANOS = 500_000L;
 	private static final long MIN_GAP_MS = 60_000;
+	// PlaceholderAPI is the slowest of all (hundreds of placeholders, each another plugin's code), so a player's RPG
+	// stats are read at most this often.
+	private static final long RPG_MS = 30_000;
+	// How long a player who left is remembered, so coming straight back doesn't send the same report again.
+	private static final long FORGET_MS = 10 * 60_000;
 	private static final int MAX_ITEMS = 40;
 	// Weapons and tools worth showing in a hand; everything else in the inventory is left out. Sticks and rods
 	// are in it because RPG plugins (MMOItems) make staffs and wands out of them.
@@ -57,73 +68,155 @@ final class GearReporter {
 	// Where custom items' looks come from (the server's resource pack); set by ChatLogMod, null until then.
 	static volatile PackLooks looks;
 
+	// An item as it was last read, and its part of the report. None of the JSON here is changed once it's made: the
+	// reports waiting to be sent share it.
+	private static final class Drawn {
+		final ItemStack stack; // a copy: the game changes the real one in place
+		final boolean worn;
+		final boolean listed; // a weapon, a tool or an egg: it's in "items"
+		private JsonObject plain; // without its look from the resource pack, which can come later
+		private PackLooks.Sig sig;
+		private JsonObject look;
+		private JsonObject whole;
+
+		Drawn(ItemStack real, boolean worn) {
+			this.stack = real.copy();
+			this.worn = worn;
+			this.listed = !worn && listed(stack);
+		}
+
+		JsonObject json() {
+			if (plain == null) {
+				plain = plain(stack, worn);
+				whole = plain;
+			}
+			PackLooks pack = looks;
+			if (pack == null) return whole;
+			if (sig == null) sig = PackLooks.sig(stack);
+			JsonObject now = pack.look(sig);
+			if (now != look) {
+				look = now;
+				whole = withLook(plain, now);
+			}
+			return whole;
+		}
+	}
+
+	// What's remembered of a player between looks. The first SLOTS_ARMOR places are their inventory's own slots.
+	private static final int SLOTS_ARMOR = 60;
+	private static final int SLOTS_OFFHAND = 64;
+	private static final int SLOTS_MAINHAND = 65;
+
+	private static final class Seen {
+		final Drawn[] items = new Drawn[66];
+		String skinFrom;
+		JsonObject skin;
+		JsonObject rpg;
+		long rpgAt;
+		JsonObject sent;
+		long sentAt;
+		long onAt;
+	}
+
 	private final Uploader uploader;
 	private final ProfileStore profiles;
-	private final Map<UUID, String> lastSent = new HashMap<>();
-	private final Map<UUID, Long> lastSentAt = new HashMap<>();
-	private int ticks;
+	private final Map<UUID, Seen> seen = new HashMap<>();
+	private final Rounds rounds = new Rounds(CHECK_TICKS, BUDGET_NANOS);
 
 	GearReporter(Uploader uploader, ProfileStore profiles) {
 		this.uploader = uploader;
 		this.profiles = profiles;
 		// a player changed how they're shown (/mcstats): send their report within a second, not the next minute
 		profiles.onChange(id -> {
-			lastSentAt.remove(id);
-			ticks = Math.max(ticks, CHECK_TICKS - 20);
+			Seen s = seen.get(id);
+			if (s != null) s.sentAt = 0;
+			rounds.soon(id, 20);
 		});
 	}
 
 	// Called at the end of every server tick.
 	void tick(MinecraftServer server) {
-		if (++ticks < CHECK_TICKS) return;
-		ticks = 0;
-		long now = System.currentTimeMillis();
-		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-			UUID id = player.getUUID();
-			if (now - lastSentAt.getOrDefault(id, 0L) < MIN_GAP_MS) continue;
-			JsonObject gear;
-			try {
-				gear = report(player);
-				// what they picked to be shown with (/mcstats view → Your Profile), if anything
-				ProfileStore.Display display = profiles.get(id);
-				if (!display.isEmpty()) gear.add("display", display.toJson());
-			} catch (RuntimeException e) {
-				ChatLogMod.LOG.debug("Couldn't read {}'s gear", player.getScoreboardName(), e);
-				continue;
-			}
-			String json = gear.toString();
-			if (json.equals(lastSent.get(id))) continue;
-			lastSent.put(id, json);
-			lastSentAt.put(id, now);
-			gear.addProperty("uuid", id.toString());
-			gear.addProperty("name", player.getScoreboardName());
-			gear.addProperty("ts", now);
-			uploader.addGear(id, gear);
-		}
+		rounds.tick(server, this::check, this::forgetLeavers);
 	}
 
-	private static JsonObject report(ServerPlayer player) {
+	// A player joined: look at them in a few seconds, once whatever else sets up their inventory has.
+	void joined(ServerPlayer player) {
+		rounds.soon(player.getUUID(), 5 * 20);
+	}
+
+	// Data packs were reloaded, which can change what an item's tooltip says: read every item again.
+	void readAgain() {
+		for (Seen s : seen.values()) java.util.Arrays.fill(s.items, null);
+	}
+
+	private void forgetLeavers(Set<UUID> online) {
+		long now = System.currentTimeMillis();
+		seen.entrySet().removeIf(e -> {
+			if (online.contains(e.getKey())) e.getValue().onAt = now;
+			return now - e.getValue().onAt > FORGET_MS;
+		});
+	}
+
+	private void check(ServerPlayer player) {
+		UUID id = player.getUUID();
+		long now = System.currentTimeMillis();
+		Seen s = seen.computeIfAbsent(id, u -> new Seen());
+		s.onAt = now;
+		if (now - s.sentAt < MIN_GAP_MS) return;
+		JsonObject gear;
+		try {
+			gear = report(player, s, now);
+			// what they picked to be shown with (/mcstats view → Your Profile), if anything
+			ProfileStore.Display display = profiles.get(id);
+			if (!display.isEmpty()) gear.add("display", display.toJson());
+		} catch (RuntimeException e) {
+			ChatLogMod.LOG.debug("Couldn't read {}'s gear", player.getScoreboardName(), e);
+			return;
+		}
+		// (what didn't change is the very same JSON as last time, so this is quick)
+		if (gear.equals(s.sent)) return;
+		s.sent = gear;
+		s.sentAt = now;
+		JsonObject report = new JsonObject();
+		for (Map.Entry<String, JsonElement> e : gear.entrySet()) report.add(e.getKey(), e.getValue());
+		report.addProperty("uuid", id.toString());
+		report.addProperty("name", player.getScoreboardName());
+		report.addProperty("ts", now);
+		uploader.addGear(id, report);
+	}
+
+	private static JsonObject report(ServerPlayer player, Seen s, long now) {
 		JsonObject out = new JsonObject();
 		JsonObject armor = new JsonObject();
-		put(armor, "head", player.getItemBySlot(EquipmentSlot.HEAD), true);
-		put(armor, "chest", player.getItemBySlot(EquipmentSlot.CHEST), true);
-		put(armor, "legs", player.getItemBySlot(EquipmentSlot.LEGS), true);
-		put(armor, "feet", player.getItemBySlot(EquipmentSlot.FEET), true);
+		put(armor, "head", s, SLOTS_ARMOR, player.getItemBySlot(EquipmentSlot.HEAD), true);
+		put(armor, "chest", s, SLOTS_ARMOR + 1, player.getItemBySlot(EquipmentSlot.CHEST), true);
+		put(armor, "legs", s, SLOTS_ARMOR + 2, player.getItemBySlot(EquipmentSlot.LEGS), true);
+		put(armor, "feet", s, SLOTS_ARMOR + 3, player.getItemBySlot(EquipmentSlot.FEET), true);
 		out.add("armor", armor);
-		put(out, "mainhand", player.getMainHandItem(), false);
-		put(out, "offhand", player.getOffhandItem(), false);
+		var main = dev.mcserverstats.compat.Compat.mainItems(player.getInventory());
+		// what's in their hand is one of the inventory's slots, so it's read once for both
+		ItemStack held = player.getMainHandItem();
+		int slot = dev.mcserverstats.compat.Compat.selectedSlot(player.getInventory());
+		boolean own = slot >= 0 && slot < main.size() && slot < SLOTS_ARMOR && main.get(slot) == held;
+		put(out, "mainhand", s, own ? slot : SLOTS_MAINHAND, held, false);
+		put(out, "offhand", s, SLOTS_OFFHAND, player.getOffhandItem(), false);
 
 		JsonArray items = new JsonArray();
-		for (ItemStack stack : dev.mcserverstats.compat.Compat.mainItems(player.getInventory())) {
+		for (int i = 0; i < main.size() && i < SLOTS_ARMOR; i++) {
 			if (items.size() >= MAX_ITEMS) break;
-			if (stack.isEmpty()) continue;
-			if (WEAPON.matcher(short_(id(stack))).matches() || isEgg(stack) || mmoHeld(stack)) items.add(item(stack));
+			ItemStack stack = main.get(i);
+			if (stack.isEmpty()) {
+				s.items[i] = null;
+				continue;
+			}
+			Drawn d = drawn(s, i, stack, false);
+			if (d.listed) items.add(d.json());
 		}
 		out.add("items", items);
 
 		// The skin the server gives them, from their own game profile: what other players see, a skin plugin's
 		// included. The dashboard's 3D model wears it; an offline-mode server's players have none at Mojang to look up.
-		JsonObject skin = skinOf(ItemData.properties(player.getGameProfile()));
+		JsonObject skin = skin(player, s);
 		if (skin != null) out.add("skin", skin);
 
 		JsonObject egg = eggState(player);
@@ -133,10 +226,38 @@ final class GearReporter {
 		// report still only differs when something about the player really changed.
 		Function<ServerPlayer, JsonObject> rpg = Platform.rpg();
 		if (rpg != null) {
-			JsonObject stats = rpg.apply(player);
-			if (stats != null && stats.size() != 0) out.add("rpg", stats);
+			if (now - s.rpgAt >= RPG_MS) {
+				s.rpgAt = now;
+				s.rpg = rpg.apply(player);
+			}
+			if (s.rpg != null && s.rpg.size() != 0) out.add("rpg", s.rpg);
 		}
 		return out;
+	}
+
+	private static Drawn drawn(Seen s, int slot, ItemStack stack, boolean worn) {
+		Drawn d = s.items[slot];
+		if (d == null || d.worn != worn || !ItemStack.matches(d.stack, stack)) {
+			d = new Drawn(stack, worn);
+			s.items[slot] = d;
+		}
+		return d;
+	}
+
+	private static JsonObject skin(ServerPlayer player, Seen s) {
+		PropertyMap properties = ItemData.properties(player.getGameProfile());
+		String from = null;
+		if (properties != null) {
+			for (Property p : properties.get("textures")) {
+				String value = ItemData.value(p);
+				from = from == null ? value : from + '\n' + value;
+			}
+		}
+		if (from == null || !from.equals(s.skinFrom)) {
+			s.skinFrom = from;
+			s.skin = skinOf(properties);
+		}
+		return s.skin;
 	}
 
 	// Egg SMP keeps each player's egg in scoreboard objectives: which egg (egg.type, its number in
@@ -167,19 +288,40 @@ final class GearReporter {
 		//#endif
 	}
 
-	private static void put(JsonObject into, String key, ItemStack stack, boolean worn) {
-		if (!stack.isEmpty()) into.add(key, item(stack, worn));
+	private static void put(JsonObject into, String key, Seen s, int slot, ItemStack stack, boolean worn) {
+		if (stack.isEmpty()) s.items[slot] = null;
+		else into.add(key, drawn(s, slot, stack, worn).json());
 	}
 
+	// One item on its own, read there and then (the /mcstats menus).
 	static JsonObject item(ItemStack stack) {
-		return item(stack, false);
+		PackLooks pack = looks;
+		return withLook(plain(stack, false), pack == null ? null : pack.look(stack));
 	}
 
-	// { id, n?, glint?, model?, egg?, name?, tip?, mmo?, skull?, skullName?, asset?, trim?: { pattern, palette }, dye?, look? }
-	// worn: it's in an armor slot, which always gets its tooltip.
-	static JsonObject item(ItemStack stack, boolean worn) {
+	// How the server's resource pack draws it goes last, once that's been worked out in the background; until then
+	// it's left out, and the report that first has it differs, so it's sent.
+	private static JsonObject withLook(JsonObject plain, JsonObject look) {
+		if (look == null) return plain;
+		JsonObject o = new JsonObject();
+		for (Map.Entry<String, JsonElement> e : plain.entrySet()) o.add(e.getKey(), e.getValue());
+		o.add("look", look);
+		return o;
+	}
+
+	// Whether it's one of the things in an inventory worth showing in a hand.
+	private static boolean listed(ItemStack stack) {
+		if (WEAPON.matcher(short_(id(stack))).matches()) return true;
+		CompoundTag tag = ItemData.customData(stack);
+		return tag != null && (isEgg(tag) || mmoHeld(tag));
+	}
+
+	// { id, n?, glint?, model?, egg?, name?, tip?, mmo?, skull?, skullName?, asset?, trim?: { pattern, palette }, dye? },
+	// and look? from withLook. worn: it's in an armor slot, which always gets its tooltip.
+	private static JsonObject plain(ItemStack stack, boolean worn) {
 		JsonObject o = new JsonObject();
 		String id = id(stack);
+		CompoundTag tag = ItemData.customData(stack);
 		o.addProperty("id", short_(id));
 		if (stack.getCount() > 1) o.addProperty("n", stack.getCount());
 		if (stack.hasFoil()) o.addProperty("glint", true);
@@ -187,10 +329,10 @@ final class GearReporter {
 		// Items that look like something else (Egg SMP's eggs are echo shards drawn as spawn eggs).
 		var model = ItemData.itemModel(stack);
 		if (model != null && !model.toString().equals(id)) o.addProperty("model", short_(model.toString()));
-		if (isEgg(stack)) o.addProperty("egg", true);
+		if (isEgg(tag)) o.addProperty("egg", true);
 		Component name = ItemData.customName(stack);
 		if (name != null) o.addProperty("name", clip(name.getString(), 50));
-		JsonObject mmo = mmo(stack);
+		JsonObject mmo = mmo(tag);
 		// The tooltip as the game shows it (its name in its colors, enchantments, attributes, lore), the same as
 		// for a weapon in a death message: for weapons and tools, what's worn, and anything named, with lore or
 		// made by MMOItems (whose stats are all in the lore). Not for plain eggs.
@@ -214,21 +356,12 @@ final class GearReporter {
 		if (trim != null) o.add("trim", trim);
 		int dye = ItemData.dye(stack);
 		if (dye != -1) o.addProperty("dye", dye);
-
-		// How the server's resource pack draws it, once that's been worked out in the background; until then
-		// it's left out, and the report that first has it differs, so it's sent.
-		PackLooks pack = looks;
-		if (pack != null) {
-			JsonObject look = pack.look(stack);
-			if (look != null) o.add("look", look);
-		}
 		return o;
 	}
 
 	// MMOItems marks its items with their type, id and tier in custom_data: MMOITEMS_ITEM_TYPE, MMOITEMS_ITEM_ID,
 	// MMOITEMS_TIER. Read by name, so nothing here depends on that plugin.
-	private static JsonObject mmo(ItemStack stack) {
-		CompoundTag tag = ItemData.customData(stack);
+	private static JsonObject mmo(CompoundTag tag) {
 		if (tag == null) return null;
 		String type = ItemData.string(tag, "MMOITEMS_ITEM_TYPE");
 		String itemId = ItemData.string(tag, "MMOITEMS_ITEM_ID");
@@ -242,8 +375,8 @@ final class GearReporter {
 	}
 
 	// An MMOItems item of a kind that's held (a weapon, a tool, a staff), not worn or used up.
-	private static boolean mmoHeld(ItemStack stack) {
-		JsonObject mmo = mmo(stack);
+	private static boolean mmoHeld(CompoundTag tag) {
+		JsonObject mmo = mmo(tag);
 		return mmo != null && !MMO_NOT_HELD.contains(mmo.get("type").getAsString());
 	}
 
@@ -286,8 +419,7 @@ final class GearReporter {
 	}
 
 	// Egg SMP marks its egg items with custom_data { egg: { … } }.
-	private static boolean isEgg(ItemStack stack) {
-		CompoundTag tag = ItemData.customData(stack);
+	private static boolean isEgg(CompoundTag tag) {
 		return tag != null && ItemData.hasCompound(tag, "egg");
 	}
 

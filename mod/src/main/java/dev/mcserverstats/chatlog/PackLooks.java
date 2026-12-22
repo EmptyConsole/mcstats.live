@@ -158,11 +158,16 @@ final class PackLooks {
 
 	// The item's look from the pack, or null: when the pack leaves it as the game draws it, when there's no pack,
 	// and while it's still being worked out.
+	// Shared between everyone asking, so it's never to be changed.
 	JsonObject look(ItemStack stack) {
+		return closed || !ready || none ? null : look(sig(stack));
+	}
+
+	// The same, for an item whose sig is already known.
+	JsonObject look(Sig sig) {
 		if (closed || !ready || none) return null;
-		Sig sig = sig(stack);
 		Optional<JsonObject> done = looks.get(sig);
-		if (done != null) return done.map(JsonObject::deepCopy).orElse(null);
+		if (done != null) return done.orElse(null);
 		if (pending.size() < 256 && pending.add(sig)) {
 			try {
 				exec.execute(() -> {

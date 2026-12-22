@@ -1,5 +1,6 @@
 package dev.mcserverstats.chatlog;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -46,7 +47,8 @@ import net.minecraft.world.level.block.Block;
 //     block items used, which is blocks placed, and mobs killed), every STATS_MS for the players whose numbers
 //     changed, and for a player who just left their last numbers. The dashboard works out what each grew by, so a
 //     report that gets lost (a newer one replaces it before it's sent) costs nothing; for that reason the same stats
-//     ride on every report for STATS_RIDE_MS after they're taken.
+//     ride on every report for STATS_RIDE_MS after they're taken. A player's totals add up a couple of thousand
+//     numbers, so they're read a player a tick rather than everyone's at once.
 final class OnlineReporter {
 	private static final int CHECK_TICKS = 20;
 	private static final long HEARTBEAT_MS = 20_000;
@@ -78,6 +80,10 @@ final class OnlineReporter {
 	private JsonArray stats;
 	private long statsAt;
 	private long statsUntil;
+	// the players whose numbers are still to be read for the stats being taken, and the ones read so far
+	private final ArrayDeque<ServerPlayer> toRead = new ArrayDeque<>();
+	private final Map<UUID, int[]> read = new HashMap<>();
+	private boolean taking;
 
 	OnlineReporter(Uploader uploader) {
 		this.uploader = uploader;
@@ -94,14 +100,22 @@ final class OnlineReporter {
 		lastTickNs = ns;
 		if (perfFrom == 0) { perfFrom = ns; perfTicks = 0; }
 		else perfTicks++;
+		if (!toRead.isEmpty()) readOne(toRead.poll());
 		if (++ticks < CHECK_TICKS) return;
 		ticks = 0;
 		List<ServerPlayer> online = new ArrayList<>(server.getPlayerList().getPlayers());
 		online.sort(Comparator.comparing(ServerPlayer::getUUID));
 		long t = System.currentTimeMillis();
 		noteLeavers(online);
-		boolean statsDue = t - statsAt >= STATS_MS;
-		if (statsDue) takeStats(online, t);
+		boolean statsDue = taking && toRead.isEmpty();
+		if (statsDue) {
+			taking = false;
+			takeStats(t);
+		} else if (!taking && t - statsAt >= STATS_MS) {
+			statsAt = t;
+			taking = true;
+			toRead.addAll(online);
+		}
 		if (t - perfAt >= PERF_MS) measure(server, ns, t);
 		Config config = uploader.config();
 		long afkAfter = config.afk() ? config.afkAfterSeconds() * 1000L : 0;
@@ -186,15 +200,19 @@ final class OnlineReporter {
 		was = now;
 	}
 
+	private void readOne(ServerPlayer p) {
+		int[] n = numbers(p);
+		if (n == null) return;
+		read.put(p.getUUID(), n);
+		leftWith.remove(p.getUUID()); // they left and came back: these are newer
+	}
+
 	// Everyone's numbers that changed since they were last sent, to go with the next reports.
-	private void takeStats(List<ServerPlayer> online, long t) {
-		statsAt = t;
-		Map<UUID, int[]> all = new HashMap<>(leftWith);
+	private void takeStats(long t) {
+		Map<UUID, int[]> all = new HashMap<>(read);
+		read.clear();
+		all.putAll(leftWith); // (read as they left, so after any reading above)
 		leftWith.clear();
-		for (ServerPlayer p : online) {
-			int[] n = numbers(p);
-			if (n != null) all.put(p.getUUID(), n);
-		}
 		JsonArray out = new JsonArray();
 		for (Map.Entry<UUID, int[]> e : all.entrySet()) {
 			int[] n = e.getValue();
@@ -256,7 +274,10 @@ final class OnlineReporter {
 		try {
 			List<ServerPlayer> online = new ArrayList<>(server.getPlayerList().getPlayers());
 			noteLeavers(online);
-			takeStats(online, System.currentTimeMillis());
+			toRead.clear();
+			taking = false;
+			for (ServerPlayer p : online) readOne(p);
+			takeStats(System.currentTimeMillis());
 			if (stats != null) report.add("stats", stats);
 		} catch (RuntimeException e) {
 			// best effort, like the rest of this report

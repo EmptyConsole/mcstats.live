@@ -23,6 +23,39 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.25.0 (2026-12-22)
+
+### Fixed
+
+- **Lag spikes every few seconds.** The mod read every player's gear in one tick, every 10 seconds, and did the same with
+  advancements every 15 seconds and block totals every 5 minutes. With many players on, or a plugin that takes
+  a while to answer for each of them (a PlaceholderAPI placeholder, for example), that one tick could take long enough to pull the TPS
+  down, over and over. Now it reads a few players each tick, and stops for that tick once it has used its small share of it.
+- **Liveview doing far more than anyone could see.** While someone watched, the mod read and sent the terrain and mobs around
+  every player on the server, everyone's movements 10 times a second or more, and every block broken, block placed, hit and item used by anyone. It now
+  reads and sends only what's near a watcher's camera, so what it costs depends on how many are watching, not on how
+  many are playing.
+
+### Changed
+
+- **Terrain is sent once.** Liveview sends a piece of the world again only when something in it changes. Before, it copied and drew
+  everything again and again to find out.
+- **Players far from the camera** are updated about once a second, for the player list and the map. The one you've picked in the list is
+  always followed closely.
+- **Block and fight messages in Liveview's log** come only from near the camera, or from the player you've picked. Chat,
+  joins, deaths and commands still come from everywhere.
+- **Nothing is read for a page that isn't showing the world**: the player list, the log, the console, or a page in the background.
+- **Liveview never makes new land.** Moving the camera past the edge of the explored world used to make the game generate it. Now
+  there's nothing to see there until a player has been.
+- **Liveview gives way when the server is busy.** When ticks take over 42 ms on average, it reads less until they don't.
+- **`liveview_player_chunks` does nothing any more**, since terrain isn't kept around players. You can leave it in your config file or
+  take it out.
+
+### Added
+
+- **The home page's live view takes its terrain from the website's own copy.** This only matters for the server shown on
+  mcstats.live's home page: its world is sent once, then only what changes, however many people are looking.
+
 ## 2.24.0 (2026-12-21)
 
 ### Changed

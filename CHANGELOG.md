@@ -24,6 +24,21 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
+## 2026-12-22 · mod 2.25.0
+
+### Website
+
+- **The home page's Liveview** loads its world from Cloudflare instead of from the Minecraft server. The server sends what
+  has changed since, and then each change once, however many people are watching. Players, animals and everything they do still come straight
+  from the server (needs mod 2.25.0).
+- **Liveview** stops asking the server for the world while you're on the player list, the log or the console, or in another
+  tab (needs mod 2.25.0).
+
+### Mod 2.25.0
+
+- Fixes lag spikes that came back every few seconds on servers with many players, and Liveview now reads and sends only what's near a
+  watcher's camera instead of everything around every player. [Details](mod/CHANGELOG.md#2250-2026-12-22)
+
 ## 2026-12-21 · mod 2.21.0, 2.22.0, 2.23.0, 2.24.0
 
 ### Website

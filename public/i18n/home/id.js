@@ -120,7 +120,7 @@ window.MCS_HOME_I18N = { lang: 'id', strings: {
   "Tick time": "Waktu tick",
   "ms per tick, 50 is the limit": "ms per tick, batasnya 50",
   "Mobs nearby": "Mob di sekitar",
-  "around players and your camera": "di sekitar pemain dan kameramu",
+  "around your camera": "di sekitar kameramu",
   "Watching": "Menonton",
   "visitors on the real server": "pengunjung di server asli",
   "Recent activity": "Aktivitas terbaru",

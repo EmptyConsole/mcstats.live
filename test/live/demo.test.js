@@ -33,6 +33,7 @@ async function startMod(live = { enabled: true, demo: true, roles: true, control
   m.connect = () => (m.sock ? null : connecting ??= (async () => { // one at a time, as the mod does
     const sock = await open('/api/ingest/liveview');
     m.sock = sock;
+    m.sock.binaryType = 'arraybuffer';
     m.sock.addEventListener('message', (e) => { m.got.push(e.data); });
     m.sock.addEventListener('close', () => { m.sock = null; connecting = null; });
   })());
@@ -54,10 +55,11 @@ async function startMod(live = { enabled: true, demo: true, roles: true, control
   return m;
 }
 
-async function page(ip, { place = 'one', token = '' } = {}) {
-  const res = await call(`/api/site/demo/ws?place=${place}&token=${token}`, { headers: { Upgrade: 'websocket', Origin: 'https://mcstats.test', 'CF-Connecting-IP': ip } });
+async function page(ip, { place = 'one', token = '', tiles = false } = {}) {
+  const res = await call(`/api/site/demo/ws?place=${place}&token=${token}${tiles ? '&tiles=1' : ''}`, { headers: { Upgrade: 'websocket', Origin: 'https://mcstats.test', 'CF-Connecting-IP': ip } });
   expect(res.status).toBe(101);
   const p = { got: [], bytes: [], sock: res.webSocket, closed: null };
+  p.sock.binaryType = 'arraybuffer';
   p.sock.addEventListener('message', (e) => { if (typeof e.data === 'string') p.got.push(JSON.parse(e.data)); else p.bytes.push(new Uint8Array(e.data)); });
   p.sock.addEventListener('close', (e) => { p.closed = e.code; });
   p.sock.accept();
@@ -77,7 +79,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   pages = [];
   await setting({ server: env.HOME_SERVER, live: true, rev: 1, places: PLACES });
-  await runInDurableObject(relay(), async (o, st) => { o.seats.able = null; o.capture.begin = async () => {}; await st.storage.delete(['demo_cool', 'demo_held', 'demo_copies', 'demo_atlas']); });
+  await runInDurableObject(relay(), async (o, st) => { o.seats.able = null; o.capture.begin = async () => {}; o.capture.all = null; await st.storage.delete(['demo_cool', 'demo_held', 'demo_copies', 'demo_atlas']); });
   mod = await startMod();
   await scheduler.wait(50); // the last test's mod may still be saying goodbye
   await runInDurableObject(relay(), (o) => { o.seats.able = null; });
@@ -238,16 +240,18 @@ describe('the home page’s Liveview', () => {
   });
 });
 
+// a section frame as FrameCodec writes it: kind, flags, cx, cz, sy, dimension, then its hash if asked for, and the (compressed) mesh
+function frame(cx, cz, sy, size = 60, { hash = null, fill = 7 } = {}) {
+  const dim = new TextEncoder().encode('minecraft:overworld');
+  const out = new Uint8Array(16 + dim.length + (hash ? 8 : 0) + size).fill(fill), view = new DataView(out.buffer);
+  out[0] = 1; out[1] = 15 + (hash ? 32 : 0);
+  view.setInt32(2, cx); view.setInt32(6, cz); view.setInt32(10, sy); view.setUint16(14, dim.length);
+  out.set(dim, 16);
+  if (hash) view.setBigInt64(16 + dim.length, hash);
+  return out;
+}
+
 describe('the copy', () => {
-  // a section frame as FrameCodec writes it: kind, flags, cx, cz, sy, dimension, then the (compressed) mesh
-  const frame = (cx, cz, sy, size = 60) => {
-    const dim = new TextEncoder().encode('minecraft:overworld');
-    const out = new Uint8Array(16 + dim.length + size).fill(7), view = new DataView(out.buffer);
-    out[0] = 1; out[1] = 15;
-    view.setInt32(2, cx); view.setInt32(6, cz); view.setInt32(10, sy); view.setUint16(14, dim.length);
-    out.set(dim, 16);
-    return out;
-  };
   const NAME = `${'a'.repeat(64)}.png`, META = `${'b'.repeat(64)}.json`, MORE = `${'c'.repeat(64)}.json`;
 
   it('covers the box, middle first', () => {
@@ -312,5 +316,123 @@ describe('the copy', () => {
     for (const bad of ['one/2/0.0', 'two/1/0.0', 'three/1/0.0', 'one/1/0']) expect((await call(`/api/site/demo/copy/${bad}`)).status).toBe(404);
     expect(await (await call(`/api/site/demo/assets/${MORE}`)).text()).toBe(`bytes of ${MORE}`);
     expect((await call(`/api/site/demo/assets/${'d'.repeat(64)}.png`)).status).toBe(503);
+  });
+});
+
+describe('the copy under those watching live', () => {
+  const URL = `/api/liveview/assets/${'e'.repeat(64)}.png`, atlas = (url = URL) => JSON.stringify({ type: 'atlas', url, meta: '/m.json', size: 256 });
+  const copyOf = (rev = 1) => env.LIVE_COPY.get(env.LIVE_COPY.idFromName(`${s.id}:copy:one:${rev}`));
+  const hashes = () => mod.got.filter((m) => typeof m !== 'string').map((m) => new Uint8Array(m));
+  const flush = () => runInDurableObject(relay(), async (o) => { for (const k of o.keep.open.values()) await o.keep.flush(k); });
+  const keeps = { enabled: true, demo: true, keeps: true, roles: true, control: true };
+
+  beforeEach(async () => {
+    mod.stop();
+    await until(() => runInDurableObject(relay(), (o) => !o.mod()));
+    await runInDurableObject(copyOf(), (o) => { o.sql.exec('DELETE FROM section'); });
+    await copyOf().put([{ cx: 0, cz: 0, sy: 1, frame: frame(0, 0, 1), hash: new Uint8Array([0, 0, 0, 0, 0, 0, 1, 2]) }, { cx: 1, cz: 0, sy: 1, frame: frame(1, 0, 1), hash: null }]);
+    await runInDurableObject(relay(), async (o, st) => {
+      o.keep.bad.clear();
+      o.capture.all = null;
+      await st.storage.put({ demo_copies: { one: { rev: 1, radius: 1000, done: true, center: { x: 1.5, y: 6, z: 3 } } }, demo_atlas: { url: URL, meta: '/m.json', size: 256 } });
+    });
+    mod = await startMod(keeps);
+    await scheduler.wait(50);
+    await runInDurableObject(relay(), (o) => { o.seats.able = null; });
+    (await import('../../src/live/demo.js')).demoStateFresh();
+  });
+
+  it('leaves a visitor’s ground to the tiles, and asks the mod only for what has changed', async () => {
+    const a = await page('10.0.0.1', { tiles: true });
+    await until(() => mod.opened().length === 2);
+    const [keeper, visitor] = mod.opened();
+    expect(keeper).toMatchObject({ v: 3000, demo: { x: 4321.5, terrain: 'keep' } });
+    expect(visitor).toMatchObject({ v: 1000, demo: { x: 4321.5, terrain: 'copied' } });
+    expect(a.last('tiles')).toEqual({ type: 'tiles', place: 'one', v: 1, edits: {} });
+    // what the copy has: only the section whose hash is known
+    await until(() => hashes().length);
+    expect([...hashes()[0]]).toEqual([3, 3000 >> 8, 3000 & 255, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2]);
+    // a second visitor needs no second keeper
+    const b = await page('10.0.0.2', { tiles: true });
+    await until(() => mod.opened().length === 3);
+    expect(mod.opened()[2]).toMatchObject({ v: 1001, demo: { terrain: 'copied' } });
+
+    // one that changed goes to both of them, without its hash; and into the copy, whose tile gets another address
+    mod.frames(3000, atlas(), frame(0, 0, 1, 60, { hash: 77n, fill: 9 }), frame(-1, 0, 2, 12, { hash: 5n }));
+    await until(() => a.bytes.length && b.bytes.length);
+    const plain = frame(0, 0, 1, 60, { fill: 9 });
+    expect(a.bytes[0].slice(5, 5 + plain.length)).toEqual(plain);
+    expect(b.bytes[0]).toEqual(a.bytes[0]);
+    expect((await call('/api/site/demo/copy/one/1/0.0.1')).status).toBe(404); // not yet: it would be kept under that address
+
+    // someone who comes before it's in there is sent it
+    const c = await page('10.0.0.3', { tiles: true });
+    await until(() => c.bytes.length);
+    expect(c.last('tiles').edits).toEqual({});
+    expect(c.bytes[0].slice(5, 5 + plain.length)).toEqual(plain);
+
+    await flush();
+    const d = await page('10.0.0.4', { tiles: true });
+    await until(() => mod.opened().length === 5);
+    expect(d.last('tiles').edits).toEqual({ '0.0': 1, '-1.0': 1 });
+    expect(d.bytes).toHaveLength(0);
+    await scheduler.wait(1100);
+    const tile = await call('/api/site/demo/copy/one/1/0.0.1');
+    expect(tile.headers.get('Cache-Control')).toContain('immutable');
+    const bytes = new Uint8Array(await tile.arrayBuffer());
+    expect(bytes.length).toBe(2 * (5 + plain.length));
+    expect(new Uint8Array(await (await call('/api/site/demo/copy/one/1/-1.0.1')).arrayBuffer())).toHaveLength(0); // it has nothing in it now
+    expect((await call('/api/site/demo/copy/one/1/0.0.2')).status).toBe(404);
+    // and the mod is told all of it next time
+    expect((await copyOf().hashes()).length).toBe(2 * 14);
+  });
+
+  it('lets the mod send everything when the page, the mod or the copy can’t do that', async () => {
+    await page('10.0.0.1'); // a page from before
+    await until(() => mod.opened().length === 1);
+    expect(mod.opened()[0].demo.terrain).toBeUndefined();
+    const b = await page('10.0.0.2', { tiles: true, place: 'two' }); // no copy of this one
+    await until(() => mod.opened().length === 2);
+    expect(mod.opened()[1].demo.terrain).toBeUndefined();
+    expect(b.last('tiles')).toMatchObject({ place: 'two', v: 0 });
+    b.send({ type: 'place', id: 'one' });
+    await until(() => mod.opened().length === 4);
+    expect(mod.opened().slice(2).map((o) => o.demo.terrain)).toEqual(['keep', 'copied']);
+
+    mod.stop();
+    await until(() => runInDurableObject(relay(), (o) => !o.mod()));
+    mod = await startMod();
+    await runInDurableObject(relay(), (o) => { o.seats.able = null; });
+    await page('10.0.0.3', { tiles: true });
+    await until(() => mod.opened().length);
+    expect(mod.opened().every((o) => !o.demo.terrain)).toBe(true);
+  });
+
+  it('goes back to that when the server’s textures aren’t the copy’s', async () => {
+    const a = await page('10.0.0.1', { tiles: true });
+    await until(() => mod.opened().length === 2);
+    mod.frames(3000, atlas('/api/liveview/assets/other.png'), frame(0, 0, 1, 60, { hash: 77n }));
+    await until(() => mod.opened().length === 3);
+    expect(mod.opened()[2]).toMatchObject({ v: 1000, demo: { x: 4321.5 } });
+    expect(mod.opened()[2].demo.terrain).toBeUndefined();
+    expect(a.last('tiles').v).toBe(0);
+    expect(a.bytes).toHaveLength(0);
+    expect(mod.got).toContain('g3000');
+    await page('10.0.0.2', { tiles: true });
+    await until(() => mod.opened().length === 4);
+    expect(mod.opened()[3].demo.terrain).toBeUndefined();
+  });
+
+  it('lets the keeper go once nobody is there, with what it had put away', async () => {
+    const a = await page('10.0.0.1', { tiles: true });
+    await until(() => mod.opened().length === 2);
+    mod.frames(3000, atlas(), frame(2, 2, 2, 60, { hash: 9n }));
+    await until(() => a.bytes.length);
+    a.sock.close(1000, 'leaving');
+    await until(() => runInDurableObject(relay(), (o) => [...o.keep.open.values()].every((k) => k.linger)));
+    await runInDurableObject(relay(), async (o) => { o.keep.closeAll(); await Promise.all(o.keep.closing.values()); });
+    await until(() => mod.got.includes('g3000'));
+    expect(await runInDurableObject(relay(), (o, st) => st.storage.get('demo_copies'))).toMatchObject({ one: { edits: { '0.0': 1 } } });
+    expect((await copyOf().hashes()).length).toBe(2 * 14);
   });
 });

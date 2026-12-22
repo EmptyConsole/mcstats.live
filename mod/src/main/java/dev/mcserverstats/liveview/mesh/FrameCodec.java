@@ -13,17 +13,22 @@ public final class FrameCodec {
 	public static final byte FLAG_ZLIB = 1;
 	/** Vertices carry sky and block light after the color: 10 floats instead of 8. */
 	public static final byte FLAG_LIT = 2;
-	/** Vertex floats are little-endian, so the page can view them as a Float32Array without converting each one. */
+	/** Vertex floats are little-endian. Not used since {@link #FLAG_COMPACT}; pages still know it, for older mods. */
 	public static final byte FLAG_LITTLE_ENDIAN_VERTICES = 4;
 	/** Face shading (and the element's shade flag) is already in the vertex color; the page must not shade again. */
 	public static final byte FLAG_SHADED = 8;
 	/**
 	 * Vertices are rounded to whole numbers and written a byte of each at a time (2.23.0): the first byte of every x,
 	 * then the second byte of every x, and so on, 15 bytes a vertex. It packs to about a fifth of the size. Home page
-	 * demos get it, as there can be many of them.
+	 * demos got it first; every page does from 2.25.0.
 	 */
 	public static final byte FLAG_COMPACT = 16;
 	private static final int COMPACT_BYTES = 15;
+	/**
+	 * The section's hash, 8 bytes, comes after the dimension and before the body (2.25.0). Only in what the dashboard
+	 * keeps for itself (hub.Demo.Terrain): it takes the hash off before any page is sent the frame.
+	 */
+	public static final byte FLAG_HASH = 32;
 
 	/**
 	 * Which faces go in a frame: by the most sky and block light on any of their corners (0 to 15), and where in the
@@ -36,15 +41,7 @@ public final class FrameCodec {
 	private FrameCodec() {
 	}
 
-	public static byte[] section(SectionId id, SectionMesher.Mesh mesh) {
-		int floats = mesh.vertexCount() * MeshBuffer.FLOATS;
-		// (little-endian: see FLAG_LITTLE_ENDIAN_VERTICES)
-		ByteBuffer vertices = ByteBuffer.allocate(floats * 4).order(ByteOrder.LITTLE_ENDIAN);
-		vertices.asFloatBuffer().put(mesh.data(), 0, floats);
-		return frame(id, FLAG_LIT | FLAG_LITTLE_ENDIAN_VERTICES | FLAG_SHADED, mesh.vertexCount(), vertices.array(), mesh, Deflater.BEST_SPEED);
-	}
-
-	private static byte[] frame(SectionId id, int flags, int count, byte[] vertices, SectionMesher.Mesh mesh, int level) {
+	private static byte[] frame(SectionId id, int flags, int count, byte[] vertices, SectionMesher.Mesh mesh) {
 		byte[] emitters = mesh.emitters() == null ? new byte[0] : mesh.emitters();
 		byte[] specials = mesh.specials() == null ? new byte[0] : mesh.specials();
 		ByteBuffer body = ByteBuffer.allocate(4 + vertices.length + 4 + emitters.length + 4 + specials.length).order(ByteOrder.BIG_ENDIAN);
@@ -56,7 +53,7 @@ public final class FrameCodec {
 		// Then block entities the page draws itself (chests): count, then 5 bytes each (x, y, z, kind, light).
 		body.putInt(specials.length / 5);
 		body.put(specials);
-		byte[] compressed = deflate(body.array(), level);
+		byte[] compressed = deflate(body.array(), Deflater.DEFAULT_COMPRESSION);
 		byte[] dimension = id.dimension().getBytes(StandardCharsets.UTF_8);
 		ByteBuffer frame = ByteBuffer.allocate(16 + dimension.length + compressed.length).order(ByteOrder.BIG_ENDIAN);
 		frame.put(KIND_SECTION);
@@ -70,7 +67,17 @@ public final class FrameCodec {
 		return frame.array();
 	}
 
-	/** The same section in the compact form ({@link #FLAG_COMPACT}). {@code faces} leaves some of it out, or is null for all. */
+	/** The frame with its section's hash put in ({@link #FLAG_HASH}). */
+	public static byte[] withHash(byte[] frame, long hash) {
+		ByteBuffer from = ByteBuffer.wrap(frame);
+		int body = 16 + from.getShort(14);
+		ByteBuffer out = ByteBuffer.allocate(frame.length + 8);
+		out.put(frame, 0, body).putLong(hash).put(frame, body, frame.length - body);
+		out.put(1, (byte) (frame[1] | FLAG_HASH));
+		return out.array();
+	}
+
+	/** A section in the compact form ({@link #FLAG_COMPACT}). {@code faces} leaves some of it out, or is null for all. */
 	public static byte[] compact(SectionId id, SectionMesher.Mesh mesh, Faces faces) {
 		float[] data = mesh.data();
 		int quad = MeshBuffer.FLOATS * 4, quads = mesh.vertexCount() / 4, kept = 0;
@@ -108,7 +115,7 @@ public final class FrameCodec {
 				}
 			}
 		}
-		return frame(id, FLAG_LIT | FLAG_SHADED | FLAG_COMPACT, n, planes, mesh, Deflater.DEFAULT_COMPRESSION);
+		return frame(id, FLAG_LIT | FLAG_SHADED | FLAG_COMPACT, n, planes, mesh);
 	}
 
 	/** Along one axis, the block in front of the middle of the quad at {@code at}. */

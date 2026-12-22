@@ -120,7 +120,7 @@ window.MCS_HOME_I18N = { lang: 'tr', strings: {
   "Tick time": "Tick süresi",
   "ms per tick, 50 is the limit": "tick başına ms, sınır 50",
   "Mobs nearby": "Yakındaki moblar",
-  "around players and your camera": "oyuncuların ve kameranın çevresinde",
+  "around your camera": "kameranın çevresinde",
   "Watching": "İzleyen",
   "visitors on the real server": "gerçek sunucudaki ziyaretçi",
   "Recent activity": "Son etkinlikler",

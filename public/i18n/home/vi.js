@@ -120,7 +120,7 @@ window.MCS_HOME_I18N = { lang: 'vi', strings: {
   "Tick time": "Thời gian tick",
   "ms per tick, 50 is the limit": "ms mỗi tick, giới hạn là 50",
   "Mobs nearby": "Mob ở gần",
-  "around players and your camera": "quanh người chơi và góc nhìn của bạn",
+  "around your camera": "quanh góc nhìn của bạn",
   "Watching": "Đang xem",
   "visitors on the real server": "khách trên máy chủ thật",
   "Recent activity": "Hoạt động gần đây",

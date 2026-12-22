@@ -120,7 +120,7 @@ window.MCS_HOME_I18N = { lang: 'ru', strings: {
   "Tick time": "Время тика",
   "ms per tick, 50 is the limit": "мс на тик, предел — 50",
   "Mobs nearby": "Мобы рядом",
-  "around players and your camera": "вокруг игроков и вашей камеры",
+  "around your camera": "вокруг вашей камеры",
   "Watching": "Смотрят",
   "visitors on the real server": "посетителей на настоящем сервере",
   "Recent activity": "Недавние события",

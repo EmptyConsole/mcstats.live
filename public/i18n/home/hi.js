@@ -120,7 +120,7 @@ window.MCS_HOME_I18N = { lang: 'hi', strings: {
   "Tick time": "टिक का समय",
   "ms per tick, 50 is the limit": "ms प्रति टिक, सीमा 50 है",
   "Mobs nearby": "आसपास के मॉब",
-  "around players and your camera": "खिलाड़ियों और आपके कैमरे के आसपास",
+  "around your camera": "आपके कैमरे के आसपास",
   "Watching": "देख रहे हैं",
   "visitors on the real server": "असली सर्वर पर दर्शक",
   "Recent activity": "हाल की गतिविधि",

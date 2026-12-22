@@ -8,7 +8,7 @@ import dev.mcserverstats.liveview.mesh.Tints;
 import dev.mcserverstats.liveview.snapshot.BlockTouch;
 import dev.mcserverstats.liveview.snapshot.ColumnQuery;
 import dev.mcserverstats.liveview.snapshot.ColumnReport;
-import dev.mcserverstats.liveview.snapshot.PlayerSample;
+import dev.mcserverstats.liveview.snapshot.Columns;
 import dev.mcserverstats.liveview.snapshot.SectionBatch;
 import dev.mcserverstats.liveview.snapshot.SectionId;
 import dev.mcserverstats.liveview.snapshot.SectionSnapshot;
@@ -22,46 +22,71 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Supplier;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Per-viewer terrain windows. The server thread only calls {@link #columnQueries()}, {@link #takeRequests(int)},
- * {@link #onColumns(List)}, {@link #onBatch(SectionBatch)} and {@link #touch(BlockTouch)}; each is a short locked
- * copy or a hand-off to a worker. Window math, meshing, compression and sends run on virtual threads.
+ * Per-viewer terrain windows: the chunk sections around each viewer's camera. The server thread takes what it is to
+ * read next ({@link #takePlan()}), which a worker made ready, and hands back what it read ({@link #onColumns(List)},
+ * {@link #onBatch(SectionBatch)}, {@link #changed(List)}) and which blocks players touched ({@link #touch(BlockTouch)}).
+ * None of those waits for anything. Window math, reading the copied blocks, meshing, compression and sends are all done
+ * on workers.
+ *
+ * <p>A section is sent once and then only when it changes. A player's own digging and building marks what they touch;
+ * everything else (water, growth, explosions, pistons, other plugins) is found by looking over the sections in view, a
+ * few each tick, for a different fingerprint ({@link Plan#look}, TerrainSampler.changed). Until 2.25.0
+ * every section was copied and drawn again and again to find that out, and terrain was kept around every player on the
+ * server as well, which had it sent anew each time one of them moved on.
  */
 public final class TerrainHub {
 	private static final int MAX_INFLIGHT = 48;
 	private static final int MAX_QUEUED_FRAMES = 64;
-	private static final int RESCANS_PER_TAKE = 2;
-	private static final int PLAYER_SECTIONS_BELOW = 2;
-	private static final int PLAYER_SECTIONS_ABOVE = 1;
 	private static final long FLUSH_MS = 50;
+	/** A section that keeps changing (someone digging in it, a machine) is copied again at most this often. */
+	private static final long AGAIN_NANOS = 400_000_000L;
+	/** One look over everything in view starts at most this often. */
+	private static final long LOOK_NANOS = 5_000_000_000L;
+	private static final int LOOKS_PER_PLAN = 40;
+	private static final int COPIES_PER_PLAN = 48;
+	/** How often it is asked which chunks are loaded. */
+	private static final long COLUMNS_NANOS = 500_000_000L;
+	/** Touched blocks waiting for a worker; past this, the look over everything finds them. */
+	private static final int MAX_TOUCHES = 1024;
+	/** A chunk whose neighbours aren't there is drawn without them after this many column reports (half a second each). */
+	private static final int ALONE_REPORTS = 4;
 	/** A demo sees no further than this, whatever the server lets its own admins see. */
 	private static final int MAX_DEMO_RADIUS = 8;
 
 	private final int cameraRadius;
-	private final int playerRadius;
-	private final Supplier<List<PlayerSample>> players;
 	private final Object lock = new Object();
 	private final Map<Long, View> views = new LinkedHashMap<>();
-	private final Map<String, ColumnReport> columns = new HashMap<>();
+	private final Map<String, Loaded> columns = new HashMap<>();
 	private final Map<SectionId, Set<Long>> waiting = new HashMap<>();
+	private final Map<SectionId, Long> copiedAt = new HashMap<>();
+	/** Each section's outermost blocks and light, as last read (SectionBatch.Read): its neighbours are drawn with them. */
+	private final Map<SectionId, Long> edges = new HashMap<>();
+	private final ArrayDeque<SectionId> toLookAt = new ArrayDeque<>();
+	private long lookedAt;
+	private long columnsAt;
+	private final AtomicReference<Plan> plan = new AtomicReference<>();
+	private final ConcurrentLinkedQueue<BlockTouch> touches = new ConcurrentLinkedQueue<>();
+	private final AtomicInteger touching = new AtomicInteger();
 	private final ExecutorService tasks = dev.mcserverstats.compat.Compat.taskExecutor("mcstats-liveview-terrain");
-	private final Semaphore meshPermits = new Semaphore(Math.max(1, Runtime.getRuntime().availableProcessors() / 2));
+	/** Drawing sections takes a processor's whole attention: a quarter of them at most, so the game keeps the rest. */
+	private final Semaphore meshPermits = new Semaphore(Math.max(1, Math.min(3, Runtime.getRuntime().availableProcessors() / 4)));
 	private final AtomicBoolean closed = new AtomicBoolean();
 	private volatile AssetBundle assets;
 	private volatile Tints tints;
 	private volatile String assetError;
+	private volatile boolean wanted;
 	private long roundRobin;
 
-	public TerrainHub(int cameraRadius, int playerRadius, Supplier<List<PlayerSample>> players) {
+	public TerrainHub(int cameraRadius) {
 		this.cameraRadius = cameraRadius;
-		this.playerRadius = playerRadius;
-		this.players = players;
 	}
 
 	public void start() {
@@ -77,15 +102,18 @@ public final class TerrainHub {
 		return assets != null;
 	}
 
+	/** Whether any viewer's camera needs terrain read. Never waits. */
 	public boolean wantsTerrain() {
-		synchronized (lock) {
-			for (View view : views.values()) {
-				if (view.atlasSent && view.dimension != null) {
-					return true;
-				}
-			}
-			return false;
+		return wanted;
+	}
+
+	/** Holding the lock, after a view's camera or textures changed. */
+	private void wanting() {
+		boolean any = false;
+		for (View view : views.values()) {
+			any |= view.active();
 		}
+		wanted = any;
 	}
 
 	public void setAssets(AssetBundle bundle) {
@@ -98,6 +126,7 @@ public final class TerrainHub {
 					view.atlasSent = true;
 				}
 			}
+			wanting();
 		}
 	}
 
@@ -120,7 +149,7 @@ public final class TerrainHub {
 	int pending(long viewerId) {
 		synchronized (lock) {
 			View view = views.get(viewerId);
-			if (view == null) {
+			if (view == null || view.copied()) {
 				return 0;
 			}
 			if (!view.atlasSent || view.dimension == null || columns.get(view.dimension) == null) {
@@ -143,9 +172,39 @@ public final class TerrainHub {
 		}
 	}
 
+	/** Its page isn't showing the world: what it has is kept, and nothing more is read for it until its camera is back. */
+	void pause(long viewerId) {
+		synchronized (lock) {
+			View view = views.get(viewerId);
+			if (view != null) {
+				view.paused = true;
+				wanting();
+			}
+		}
+	}
+
+	/**
+	 * What the dashboard's copy has already: each section's hash. A {@link Demo.Terrain#KEEP} viewer is sent nothing until
+	 * the last of it is in, and then only the sections whose hash is another.
+	 */
+	void has(long viewerId, Map<SectionId, Long> hashes, boolean last) {
+		synchronized (lock) {
+			View view = views.get(viewerId);
+			if (view != null && view.keeps() && view.paused) {
+				view.hashes.putAll(hashes);
+				view.paused = !last;
+				if (last && view.dimension != null) {
+					recompute(view);
+				}
+				wanting();
+			}
+		}
+	}
+
 	void detach(long viewerId) {
 		synchronized (lock) {
 			views.remove(viewerId);
+			wanting();
 			for (Set<Long> waiters : waiting.values()) {
 				waiters.remove(viewerId);
 			}
@@ -153,11 +212,16 @@ public final class TerrainHub {
 	}
 
 	void camera(long viewerId, String dimension, double x, double y, double z) {
-		List<PlayerSample> online = players.get();
 		synchronized (lock) {
 			View view = views.get(viewerId);
-			if (view == null) {
+			if (view == null || view.copied()) {
 				return;
+			}
+			boolean back = view.paused && !view.keeps();
+			if (back) {
+				view.paused = false;
+				toLookAt.clear(); // what changed meanwhile is looked for at once
+				lookedAt = 0;
 			}
 			int sx = Math.floorDiv((int) Math.floor(x), 16);
 			int sy = Math.floorDiv((int) Math.floor(y), 16);
@@ -167,42 +231,91 @@ public final class TerrainHub {
 			view.z = z;
 			if (!dimension.equals(view.dimension)) {
 				view.resetFor(dimension);
-			} else if (sx == view.sx && sy == view.sy && sz == view.sz) {
+			} else if (sx == view.sx && sy == view.sy && sz == view.sz && !back) {
 				return;
 			}
 			view.sx = sx;
 			view.sy = sy;
 			view.sz = sz;
-			recompute(view, online);
+			columnsAt = 0; // there are chunks to ask about that nobody has yet
+			recompute(view);
+			wanting();
 		}
 	}
 
-	/** Server thread: which chunk columns to probe for loaded chunks. */
-	public List<ColumnQuery> columnQueries() {
-		List<PlayerSample> online = players.get();
+	/**
+	 * What the server thread is to do next: list the loaded chunks of {@code columns}, copy {@code copy}, and look at
+	 * {@code look} for changes. {@code all} is every section anyone has, now and then, else null.
+	 */
+	public record Plan(List<ColumnQuery> columns, List<SectionId> copy, List<SectionId> look, Set<SectionId> all) {
+	}
+
+	/** Server thread: what to read this tick, once; null when there's nothing. */
+	public Plan takePlan() {
+		return plan.getAndSet(null);
+	}
+
+	/** Worker: the next plan, or null when nobody needs anything. */
+	private Plan nextPlan() {
+		synchronized (lock) {
+			touched();
+			if (!wanted) {
+				return null;
+			}
+			long now = System.nanoTime();
+			List<ColumnQuery> columns = List.of();
+			if (columnsAt == 0 || now - columnsAt >= COLUMNS_NANOS) {
+				columnsAt = now;
+				columns = columnQueries();
+			}
+			List<SectionId> copy = takeRequests(COPIES_PER_PLAN, now);
+			Set<SectionId> all = null;
+			if (toLookAt.isEmpty() && (lookedAt == 0 || now - lookedAt >= LOOK_NANOS)) {
+				lookedAt = now;
+				all = lookOver();
+			}
+			List<SectionId> look = new ArrayList<>();
+			while (look.size() < LOOKS_PER_PLAN && !toLookAt.isEmpty()) {
+				look.add(toLookAt.pollFirst());
+			}
+			return columns.isEmpty() && copy.isEmpty() && look.isEmpty() && all == null ? null : new Plan(columns, copy, look, all);
+		}
+	}
+
+	private List<ColumnQuery> columnQueries() {
 		List<ColumnQuery> queries = new ArrayList<>();
 		Set<String> dimensions = new HashSet<>();
-		synchronized (lock) {
-			for (View view : views.values()) {
-				if (view.dimension == null) {
-					continue;
-				}
-				if (view.demo == null) {
-					dimensions.add(view.dimension);
-				}
-				queries.add(new ColumnQuery(view.dimension, view.sx, view.sz, radius(view.demo) + 1));
+		for (View view : views.values()) {
+			if (view.active()) {
+				queries.add(new ColumnQuery(view.dimension, view.sx, view.sz, radius(view.demo)));
+				dimensions.add(view.dimension);
 			}
 		}
-		for (PlayerSample player : online) {
-			if (dimensions.contains(player.dimension())) {
-				queries.add(new ColumnQuery(
-						player.dimension(),
-						Math.floorDiv((int) Math.floor(player.x()), 16),
-						Math.floorDiv((int) Math.floor(player.z()), 16),
-						playerRadius));
-			}
-		}
+		this.columns.keySet().retainAll(dimensions);
 		return queries;
+	}
+
+	/** Holding the lock: every section anyone has, and the ones being watched queued to be looked at, chunk by chunk. */
+	private Set<SectionId> lookOver() {
+		Set<SectionId> all = new HashSet<>();
+		Set<SectionId> watched = new HashSet<>();
+		for (View view : views.values()) {
+			all.addAll(view.added);
+			all.addAll(view.inflight);
+			for (Ready ready : view.ready) {
+				all.add(ready.id);
+			}
+			if (view.active()) {
+				watched.addAll(view.added);
+			}
+		}
+		copiedAt.keySet().retainAll(all);
+		edges.keySet().retainAll(all);
+		List<SectionId> order = new ArrayList<>(watched);
+		order.sort(Comparator.comparing(SectionId::dimension).thenComparingInt(SectionId::cx).thenComparingInt(SectionId::cz)
+				.thenComparingInt(SectionId::sy));
+		toLookAt.addAll(order);
+		return all;
 	}
 
 	/** Server thread: hands the reports to a worker. */
@@ -219,43 +332,59 @@ public final class TerrainHub {
 		});
 	}
 
-	/** Server thread: the sections to copy this tick, nearest first, bounded per viewer by queue depth. */
-	public List<SectionId> takeRequests(int max) {
-		if (assets == null) {
-			return List.of();
-		}
+	/** Holding the lock: the sections to copy next, nearest first, bounded per viewer by queue depth. */
+	private List<SectionId> takeRequests(int max, long now) {
 		List<SectionId> out = new ArrayList<>();
-		synchronized (lock) {
-			if (views.isEmpty()) {
-				return out;
-			}
-			List<View> order = new ArrayList<>(views.values());
-			int start = (int) (roundRobin++ % order.size());
-			boolean progress = true;
-			while (out.size() < max && progress) {
-				progress = false;
-				for (int i = 0; i < order.size() && out.size() < max; i++) {
-					View view = order.get((start + i) % order.size());
-					SectionId next = nextRequest(view);
-					if (next == null) {
-						continue;
-					}
-					progress = true;
-					view.inflight.add(next);
-					Set<Long> waiters = waiting.get(next);
-					if (waiters == null) {
-						waiters = new HashSet<>();
-						waiting.put(next, waiters);
-						out.add(next);
-					}
-					waiters.add(view.id);
+		if (assets == null || views.isEmpty()) {
+			return out;
+		}
+		List<View> order = new ArrayList<>(views.values());
+		int start = (int) (roundRobin++ % order.size());
+		boolean progress = true;
+		while (out.size() < max && progress) {
+			progress = false;
+			for (int i = 0; i < order.size() && out.size() < max; i++) {
+				View view = order.get((start + i) % order.size());
+				SectionId next = nextRequest(view, now);
+				if (next == null) {
+					continue;
 				}
-			}
-			for (View view : order) {
-				view.rescansThisTake = 0;
+				progress = true;
+				view.inflight.add(next);
+				Set<Long> waiters = waiting.get(next);
+				if (waiters == null) {
+					waiters = new HashSet<>();
+					waiting.put(next, waiters);
+					copiedAt.put(next, now);
+					out.add(next);
+				}
+				waiters.add(view.id);
 			}
 		}
 		return out;
+	}
+
+	/** Server thread: these sections aren't what they were. They're copied again for whoever has them. */
+	public void changed(List<SectionId> ids) {
+		if (ids.isEmpty() || closed.get()) {
+			return;
+		}
+		tasks.submit(() -> {
+			synchronized (lock) {
+				for (SectionId id : ids) {
+					again(id);
+				}
+			}
+		});
+	}
+
+	/** Holding the lock: copies a section again for whoever has it. If it turns out the same, it isn't sent. */
+	private void again(SectionId id) {
+		for (View view : views.values()) {
+			if (view.has(id)) {
+				view.dirty.add(id);
+			}
+		}
 	}
 
 	/** Server thread: hands the copied sections to a worker. */
@@ -274,28 +403,17 @@ public final class TerrainHub {
 
 	/** Server thread: a block at this position may have changed. */
 	public void touch(BlockTouch touch) {
-		int sx = Math.floorDiv(touch.x(), 16);
-		int sy = Math.floorDiv(touch.y(), 16);
-		int sz = Math.floorDiv(touch.z(), 16);
-		int lx = Math.floorMod(touch.x(), 16);
-		int ly = Math.floorMod(touch.y(), 16);
-		int lz = Math.floorMod(touch.z(), 16);
-		List<SectionId> ids = new ArrayList<>(4);
-		ids.add(new SectionId(touch.dimension(), sx, sy, sz));
-		if (lx == 0) ids.add(new SectionId(touch.dimension(), sx - 1, sy, sz));
-		if (lx == 15) ids.add(new SectionId(touch.dimension(), sx + 1, sy, sz));
-		if (ly == 0) ids.add(new SectionId(touch.dimension(), sx, sy - 1, sz));
-		if (ly == 15) ids.add(new SectionId(touch.dimension(), sx, sy + 1, sz));
-		if (lz == 0) ids.add(new SectionId(touch.dimension(), sx, sy, sz - 1));
-		if (lz == 15) ids.add(new SectionId(touch.dimension(), sx, sy, sz + 1));
-		synchronized (lock) {
-			for (View view : views.values()) {
-				for (SectionId id : ids) {
-					if (view.added.contains(id)) {
-						view.dirty.add(id);
-					}
-				}
-			}
+		if (wanted && touching.get() < MAX_TOUCHES) {
+			touching.incrementAndGet();
+			touches.add(touch);
+		}
+	}
+
+	/** Holding the lock: marks what players have touched since the last plan. (Neighbours: see {@link #read}.) */
+	private void touched() {
+		for (BlockTouch touch = touches.poll(); touch != null; touch = touches.poll()) {
+			touching.decrementAndGet();
+			again(new SectionId(touch.dimension(), Math.floorDiv(touch.x(), 16), Math.floorDiv(touch.y(), 16), Math.floorDiv(touch.z(), 16)));
 		}
 	}
 
@@ -313,8 +431,8 @@ public final class TerrainHub {
 		}
 	}
 
-	private SectionId nextRequest(View view) {
-		if (!view.atlasSent || view.dimension == null) {
+	private SectionId nextRequest(View view, long now) {
+		if (!view.active()) {
 			return null;
 		}
 		if (view.inflight.size() >= MAX_INFLIGHT || view.out.pendingSections() + view.ready.size() >= MAX_QUEUED_FRAMES) {
@@ -323,10 +441,16 @@ public final class TerrainHub {
 		var dirty = view.dirty.iterator();
 		while (dirty.hasNext()) {
 			SectionId id = dirty.next();
-			dirty.remove();
-			if (view.desired.contains(id) && !view.inflight.contains(id)) {
-				return id;
+			if (!view.desired.contains(id)) {
+				dirty.remove();
+				continue;
 			}
+			Long at = copiedAt.get(id);
+			if (view.inflight.contains(id) || (at != null && now - at < AGAIN_NANOS)) {
+				continue; // in a moment
+			}
+			dirty.remove();
+			return id;
 		}
 		while (!view.queue.isEmpty()) {
 			SectionId id = view.queue.pollFirst();
@@ -334,84 +458,72 @@ public final class TerrainHub {
 				return id;
 			}
 		}
-		if (view.rescansThisTake >= RESCANS_PER_TAKE) {
-			return null;
-		}
-		if (view.rescan.isEmpty()) {
-			view.rescan.addAll(sorted(view, view.added));
-		}
-		while (!view.rescan.isEmpty()) {
-			SectionId id = view.rescan.pollFirst();
-			if (view.added.contains(id) && view.desired.contains(id) && !view.inflight.contains(id)) {
-				view.rescansThisTake++;
-				return id;
-			}
-		}
 		return null;
 	}
 
 	private void applyColumns(List<ColumnReport> reports) {
-		List<PlayerSample> online = players.get();
 		synchronized (lock) {
 			for (ColumnReport report : reports) {
-				columns.put(report.dimension(), report);
-			}
-			for (View view : views.values()) {
-				if (view.dimension != null) {
-					recompute(view, online);
+				Loaded loaded = columns.computeIfAbsent(report.dimension(), key -> new Loaded());
+				Set<Long> fresh = loaded.update(report);
+				if (!loaded.moved) {
+					continue; // the same chunks as last time, and none still waiting for a neighbour
+				}
+				for (View view : views.values()) {
+					if (!view.active() || !report.dimension().equals(view.dimension)) {
+						continue;
+					}
+					// a section sent before the chunk beside it was there has bare edges: draw it again
+					if (!fresh.isEmpty()) {
+						for (Set<SectionId> had : List.of(view.added, view.inflight)) {
+							for (SectionId id : had) {
+								if (loaded.beside(id, fresh)) {
+									view.dirty.add(id);
+								}
+							}
+						}
+					}
+					recompute(view);
 				}
 			}
 		}
 	}
 
-	private void recompute(View view, List<PlayerSample> online) {
-		ColumnReport report = columns.get(view.dimension);
-		if (report == null) {
+	/** Which sections a view should have, by its camera and the chunks that are loaded; what's missing is queued, nearest first. */
+	private void recompute(View view) {
+		Loaded loaded = columns.get(view.dimension);
+		if (loaded == null) {
 			return;
 		}
+		ColumnReport report = loaded.report;
 		Set<SectionId> desired = new HashSet<>();
 		int r = radius(view.demo);
 		int minY = Math.max(report.minSectionY(), view.sy - r);
 		int maxY = Math.min(report.maxSectionY(), view.sy + r);
-		for (int dx = -r; dx <= r; dx++) {
-			for (int dz = -r; dz <= r; dz++) {
-				if (dx * dx + dz * dz > r * r + r || !report.isLoaded(view.sx + dx, view.sz + dz)) {
-					continue;
-				}
-				for (int sy = minY; sy <= maxY; sy++) {
-					desired.add(new SectionId(view.dimension, view.sx + dx, sy, view.sz + dz));
-				}
-			}
-		}
-		int pr = playerRadius;
-		for (PlayerSample player : online) {
-			// a demo gets only the terrain around its own camera
-			if (view.demo != null || !view.dimension.equals(player.dimension())) {
+		for (int[] d : Columns.view(r)) {
+			int cx = view.sx + d[0], cz = view.sz + d[1];
+			// (a chunk already drawn stays, whatever happens to the ones beside it)
+			if (!report.isLoaded(cx, cz) || !(loaded.settled(cx, cz) || view.columns.contains(ColumnReport.key(cx, cz)))) {
 				continue;
 			}
-			int px = Math.floorDiv((int) Math.floor(player.x()), 16);
-			int py = Math.floorDiv((int) Math.floor(player.y()), 16);
-			int pz = Math.floorDiv((int) Math.floor(player.z()), 16);
-			int low = Math.max(report.minSectionY(), py - PLAYER_SECTIONS_BELOW);
-			int high = Math.min(report.maxSectionY(), py + PLAYER_SECTIONS_ABOVE);
-			for (int dx = -pr; dx <= pr; dx++) {
-				for (int dz = -pr; dz <= pr; dz++) {
-					if (dx * dx + dz * dz > pr * pr + pr || !report.isLoaded(px + dx, pz + dz)) {
-						continue;
-					}
-					for (int sy = low; sy <= high; sy++) {
-						desired.add(new SectionId(view.dimension, px + dx, sy, pz + dz));
-					}
-				}
+			for (int sy = minY; sy <= maxY; sy++) {
+				desired.add(new SectionId(view.dimension, cx, sy, cz));
 			}
 		}
 		view.desired = desired;
+		view.columns.clear();
+		for (SectionId id : desired) {
+			view.columns.add(ColumnReport.key(id.cx(), id.cz()));
+		}
 		for (SectionId id : view.added) {
 			if (!desired.contains(id)) {
 				view.removes.add(id);
 			}
 		}
 		view.added.removeAll(view.removes);
+		if (view.keeps()) {
+			view.removes.clear(); // nobody draws these: the hashes stay, to compare with when the chunk is loaded again
+		}
 		for (SectionId id : view.removes) {
 			view.hashes.remove(id);
 		}
@@ -423,8 +535,64 @@ public final class TerrainHub {
 		}
 		view.queue.clear();
 		view.queue.addAll(sorted(view, missing));
-		view.rescan.clear();
 		view.dirty.retainAll(desired);
+	}
+
+	/** The chunks loaded in one dimension around its viewers, by the last report, and for how many reports each has been. */
+	private static final class Loaded {
+		private ColumnReport report = new ColumnReport("", 0, 0, Set.of());
+		private Map<Long, Integer> age = new HashMap<>();
+		/** Whether the last report changed what may be drawn. */
+		private boolean moved;
+		/** Chunks that turned out not to be loaded after all when they were to be copied. */
+		private final Set<Long> gone = new HashSet<>();
+
+		/** Takes in a report. Returns the chunks that weren't in the one before. */
+		private Set<Long> update(ColumnReport next) {
+			Set<Long> fresh = new HashSet<>();
+			Map<Long, Integer> ages = new HashMap<>();
+			moved = !gone.isEmpty() || !next.loaded().equals(report.loaded());
+			age.keySet().removeAll(gone);
+			gone.clear();
+			for (Long key : next.loaded()) {
+				Integer been = age.get(key);
+				if (been == null) {
+					fresh.add(key);
+				}
+				int now = been == null ? 0 : Math.min(ALONE_REPORTS, been + 1);
+				moved |= been != null && been < ALONE_REPORTS && now == ALONE_REPORTS;
+				ages.put(key, now);
+			}
+			age = ages;
+			report = next;
+			return fresh;
+		}
+
+		/** Whether a chunk can be drawn as it will stay: with all eight around it there, or having waited for them long enough. */
+		private boolean settled(int cx, int cz) {
+			if (age.getOrDefault(ColumnReport.key(cx, cz), 0) >= ALONE_REPORTS) {
+				return true;
+			}
+			for (int dx = -1; dx <= 1; dx++) {
+				for (int dz = -1; dz <= 1; dz++) {
+					if (!report.isLoaded(cx + dx, cz + dz)) {
+						return false;
+					}
+				}
+			}
+			return true;
+		}
+
+		private boolean beside(SectionId id, Set<Long> chunks) {
+			for (int dx = -1; dx <= 1; dx++) {
+				for (int dz = -1; dz <= 1; dz++) {
+					if (chunks.contains(ColumnReport.key(id.cx() + dx, id.cz() + dz))) {
+						return true;
+					}
+				}
+			}
+			return false;
+		}
 	}
 
 	private static List<SectionId> sorted(View view, java.util.Collection<SectionId> ids) {
@@ -454,6 +622,10 @@ public final class TerrainHub {
 						view.desired.remove(id);
 					}
 				}
+				Loaded loaded = columns.get(id.dimension());
+				if (loaded != null) {
+					loaded.gone.add(ColumnReport.key(id.cx(), id.cz()));
+				}
 			}
 			for (SectionId id : batch.deferred()) {
 				Set<Long> waiters = waiting.remove(id);
@@ -473,12 +645,12 @@ public final class TerrainHub {
 				}
 			}
 		}
-		for (SectionSnapshot snapshot : batch.snapshots()) {
-			tasks.submit(() -> meshOne(snapshot));
+		for (SectionBatch.Copied copied : batch.copies()) {
+			tasks.submit(() -> meshOne(copied));
 		}
 	}
 
-	private void meshOne(SectionSnapshot snapshot) {
+	private void meshOne(SectionBatch.Copied copied) {
 		try {
 			meshPermits.acquire();
 		} catch (InterruptedException e) {
@@ -486,11 +658,14 @@ public final class TerrainHub {
 			return;
 		}
 		try {
-			SectionId id = snapshot.id();
-			long hash = snapshot.contentHash();
+			SectionId id = copied.id();
+			SectionBatch.Read read = copied.read().get();
+			SectionSnapshot snapshot = read.snapshot();
+			long hash = snapshot.contentHash() * 31 + SectionMesher.VERSION;
 			List<View> needing = new ArrayList<>();
 			synchronized (lock) {
 				Set<Long> waiters = waiting.remove(id);
+				read(id, read.edge(), hash, waiters);
 				if (waiters == null) {
 					return;
 				}
@@ -504,8 +679,9 @@ public final class TerrainHub {
 						continue;
 					}
 					Long known = view.hashes.get(id);
-					if (view.added.contains(id) && known != null && known == hash) {
+					if (known != null && known == hash && (view.added.contains(id) || view.keeps())) {
 						view.inflight.remove(id);
+						view.added.add(id);
 						continue;
 					}
 					needing.add(view);
@@ -526,9 +702,9 @@ public final class TerrainHub {
 			Map<View, byte[]> frames = new HashMap<>();
 			for (View view : needing) {
 				if (view.demo != null) {
-					frames.put(view, view.demo.frame(snapshot, mesh));
+					frames.put(view, view.demo.frame(snapshot, mesh, hash));
 				} else {
-					shared = shared == null ? FrameCodec.section(id, mesh) : shared;
+					shared = shared == null ? FrameCodec.compact(id, mesh, null) : shared;
 					frames.put(view, shared);
 				}
 			}
@@ -541,8 +717,43 @@ public final class TerrainHub {
 					}
 				}
 			}
+		} catch (Throwable thrown) {
+			LogOnce.warn("terrain-mesh", "Liveview failed to read a copied section", thrown);
+			synchronized (lock) {
+				Set<Long> waiters = waiting.remove(copied.id());
+				for (Long viewerId : waiters == null ? Set.<Long>of() : waiters) {
+					View view = views.get(viewerId);
+					if (view != null) {
+						view.inflight.remove(copied.id());
+					}
+				}
+			}
 		} finally {
 			meshPermits.release();
+		}
+	}
+
+	/** Holding the lock: a section was read. What it shows of itself elsewhere, and to others who have it, may be old now. */
+	private void read(SectionId id, long edge, long hash, Set<Long> waiters) {
+		Long before = edges.put(id, edge);
+		if (before != null && before != edge) {
+			// the sections touching it are drawn with its outermost blocks and light
+			for (int dy = -1; dy <= 1; dy++) {
+				for (int dz = -1; dz <= 1; dz++) {
+					for (int dx = -1; dx <= 1; dx++) {
+						if (dx != 0 || dy != 0 || dz != 0) {
+							again(new SectionId(id.dimension(), id.cx() + dx, id.sy() + dy, id.cz() + dz));
+						}
+					}
+				}
+			}
+		}
+		for (View view : views.values()) {
+			// (its fingerprint was taken again with this copy, so the next look over it won't find it changed)
+			Long known = view.hashes.get(id);
+			if (known != null && known != hash && view.added.contains(id) && (waiters == null || !waiters.contains(view.id))) {
+				view.dirty.add(id);
+			}
 		}
 	}
 
@@ -556,6 +767,9 @@ public final class TerrainHub {
 			}
 			try {
 				flush();
+				if (plan.get() == null) { // the server thread has taken the last one
+					plan.set(nextPlan());
+				}
 			} catch (Throwable thrown) {
 				LogOnce.warn("terrain-flush", "Liveview failed to send terrain", thrown);
 			}
@@ -589,7 +803,7 @@ public final class TerrainHub {
 				if (adds.isEmpty() && removes.isEmpty() && frames.isEmpty()) {
 					continue;
 				}
-				String window = adds.isEmpty() && removes.isEmpty() ? null : view.demo == null
+				String window = (adds.isEmpty() && removes.isEmpty()) || view.keeps() ? null : view.demo == null
 						? Messages.window(view.dimension, adds, removes)
 						: Messages.window(view.dimension, view.demo.sections(adds), view.demo.sections(removes));
 				sends.add(new Send(view.out, window, frames));
@@ -630,25 +844,57 @@ public final class TerrainHub {
 		private final Set<SectionId> inflight = new HashSet<>();
 		private final LinkedHashSet<SectionId> dirty = new LinkedHashSet<>();
 		private final ArrayDeque<SectionId> queue = new ArrayDeque<>();
-		private final ArrayDeque<SectionId> rescan = new ArrayDeque<>();
 		private final Set<SectionId> removes = new LinkedHashSet<>();
 		private final List<Ready> ready = new ArrayList<>();
-		private int rescansThisTake;
+		/** The chunks it has been given sections of. */
+		private final Set<Long> columns = new HashSet<>();
+		/** Its page isn't showing the world; or, keeping the dashboard's copy, that hasn't said yet what it has. */
+		private boolean paused;
 
 		private View(long id, Outbound out, Demo demo) {
 			this.id = id;
 			this.out = out;
 			this.demo = demo;
+			this.paused = keeps();
+		}
+
+		/** Its terrain comes from the dashboard's own copy, not from here. */
+		private boolean copied() {
+			return demo != null && demo.terrain() == Demo.Terrain.COPIED;
+		}
+
+		private boolean keeps() {
+			return demo != null && demo.terrain() == Demo.Terrain.KEEP;
+		}
+
+		/** Whether it has been sent this section, or is about to be. */
+		private boolean has(SectionId section) {
+			if (added.contains(section) || inflight.contains(section)) {
+				return true;
+			}
+			for (Ready one : ready) {
+				if (one.id.equals(section)) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/** Whether sections are to be read for it now. */
+		private boolean active() {
+			return atlasSent && dimension != null && !paused && !copied();
 		}
 
 		private void resetFor(String nextDimension) {
 			dimension = nextDimension;
 			desired = new HashSet<>();
 			added.clear();
-			hashes.clear();
+			columns.clear();
+			if (!keeps()) {
+				hashes.clear(); // (a keeper's say what the dashboard has, and it has only the one dimension)
+			}
 			dirty.clear();
 			queue.clear();
-			rescan.clear();
 			removes.clear();
 			ready.clear();
 			sx = Integer.MIN_VALUE;

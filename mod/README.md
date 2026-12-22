@@ -26,8 +26,8 @@ works out the killer from the message.
 **Advancements** (1.6.0 or newer): the advancement tree as the game lays it out on its advancements screen (every
 advancement's title, description, icon, frame, parent and position, data packs' included), sent when the server starts
 and after a data pack reload; and each online player's progress in it (which they have and when they got each, and for
-the ones they're partway through, how far and which criteria are done), checked every 15 seconds and sent only when it
-changed, at most twice a minute per player. Both go to `/api/ingest/advancements` next to the chat url (same token, no
+the ones they're partway through, how far and which criteria are done), checked every 15 seconds (a few players at a time)
+and sent only when it changed, at most twice a minute per player. Both go to `/api/ingest/advancements` next to the chat url (same token, no
 extra setup). The dashboard draws them as the tree at the bottom of each player's page.
 **Who's online** (1.7.0 or newer): everyone in the server's tab list (UUID and name), sent to `/api/ingest/online` next
 to the chat url (same token, no extra setup) whenever it changes and every 20 seconds regardless, plus an empty list when
@@ -53,8 +53,8 @@ shows for it (name, enchantments, attributes, lore), so the dashboard can show i
 **Egg** (1.4.0 or newer): with the gear report, each player's Egg SMP egg type, level and energy, read from the egg
 mod's scoreboard scores (`egg.type`, `egg.tier`, `egg.energy`); nothing is sent if those don't exist.
 **Gear** (1.2.0 or newer): each online player's armor (with trims and dye), both hands, and the weapons, tools and Egg SMP
-eggs in their inventory (nothing else from it). Checked every 10 seconds and sent only when it changed, at most once a
-minute per player, to `/api/ingest/gear` next to the chat url (same token, no extra setup).
+eggs in their inventory (nothing else from it). Checked every 10 seconds, a few players at a time so that a full server
+isn't held up by it (2.25.0), and sent only when it changed, at most once a minute per player, to `/api/ingest/gear` next to the chat url (same token, no extra setup).
 From 2.5.0 each item also says its MMOItems type, id and tier (from its `MMOITEMS_ITEM_TYPE`, `MMOITEMS_ITEM_ID` and
 `MMOITEMS_TIER` tags) and a player head its skin; bows, crossbows, hoes, fishing rods, sticks, blaze and breeze rods and
 MMOItems weapons count as weapons; and worn armor and anything named, with lore or from MMOItems comes with its tooltip.
@@ -329,9 +329,17 @@ download.
 to keep the view live with nobody on. A host that puts the whole server to sleep when it's empty can't be
 watched until it wakes.
 
-**What it costs the server.** Nothing until someone watches. While they do, chunks around each viewer's camera
-are kept loaded and ticking, the way they would be for a spectator, and are let go two seconds after the camera
-moves on. Mobs near a camera don't despawn for lack of a nearby player. `liveview_camera_chunks` sets how far.
+**What it costs the server.** Nothing until someone watches. While they do, only what's near a viewer's camera is read
+and sent (2.25.0): the terrain, once, and then the parts of it that change; the mobs and particles around it; players
+there as they move, and everyone else about once a second, for the player list and the map. Blocks broken and placed,
+fights and items used are told only near a camera, or when it's the player a viewer has picked. On a page showing the
+player list, the log or the console, no terrain or mobs are read at all.
+
+The chunks around a camera are loaded from disk if they're saved, a few at a time, and let go two seconds after the camera
+moves on. New land is never generated for a camera (2.25.0), so flying past the edge of the explored world shows
+nothing there. The chunks nearest the camera tick, as they would near a player, and mobs near one don't despawn for lack
+of a nearby player. `liveview_camera_chunks` sets how far a viewer sees. When the server's ticks take over 42 ms on
+average, Liveview reads less and less often until they don't.
 
 Liveview uses two more mixins (`mcstats_liveview.mixins.json`): one watches the particles and effects the game
 sends to players, so the page can show them; the other keeps mobs near a viewer's camera from despawning. Like
@@ -523,15 +531,15 @@ or pass another file's path.
 | `liveview` | `false` to turn Liveview off (default `true`; who may watch is set on the website, Admin → Roles) |
 | `liveview_control` | `false` to refuse commands and item moves from the dashboard, whoever they're from (default `true`) |
 | `liveview_camera_chunks` | Chunks of terrain sent around a viewer's camera, 2 to 12 (default `8`) |
-| `liveview_player_chunks` | Chunks kept ready around each player, so jumping to them is instant, 0 to 4 (default `2`) |
-| `liveview_entity_blocks` | How far from a player or camera mobs are sent, in blocks, 0 to 128 (default `64`) |
+| `liveview_entity_blocks` | How far from a viewer's camera mobs are sent, in blocks, 0 to 128 (default `64`) |
 | `liveview_client_jar` | A Minecraft client jar to read textures from; blank downloads the official one |
 | `resource_pack` | Where custom items' looks come from (2.5.0): pack addresses (`https://…`) or paths on the server (a .zip or a folder), separated by commas, the first winning; blank uses server.properties' `resource-pack` plus Nexo's, Oraxen's or ItemsAdder's pack |
 | `url` | Not in the file, and not needed: uploads go to `https://mcstats.live/api/ingest/chat`. Only add `url=` to send them to another copy of the site (a test one on your own computer, say), ending in `/api/ingest/chat` |
 
 A properties file made by an older version has none of the `liveview` keys (or `resource_pack`); add the ones you want to change.
-The on/off switches are picked up within a few seconds, like the rest; the three sizes and the client jar
-are read when the server starts.
+The on/off switches are picked up within a few seconds, like the rest; the two sizes and the client jar
+are read when the server starts. `liveview_player_chunks`, in files made before 2.25.0, does nothing any more: terrain is
+only sent around cameras.
 
 ## Building
 
@@ -541,7 +549,7 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-fabric-2.24.0+mc<mc>.jar (Fabric)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-fabric-2.25.0+mc<mc>.jar (Fabric)
                                  #   paper/<mc>/build/libs/mcstats-paper-2.17.0+mc<mc>.jar (Paper)
                                  #   forge/<mc>/build/libs/mcstats-forge-2.17.0+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version

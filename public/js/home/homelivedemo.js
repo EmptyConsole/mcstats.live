@@ -7,7 +7,8 @@
 //   Locations     the few places there are to look at, with a barrier `radius` blocks out from each
 //   the line      one WebSocket (/api/site/demo/ws) that says whether this page is live or on the copy, and takes a place
 //                 when it's offered one; it's let go when nobody's looking
-//   the copy      tiles of terrain (/api/site/demo/copy/…), kept until the real server's has come in their place
+//   the copy      tiles of terrain (/api/site/demo/copy/…). On the real server the ground is drawn from them as well, with what
+//                 has changed since sent as it does (src/live/demokeep.js); with an older mod its own terrain takes their place
 //   around it     what a demo leaves out, the four boxes (live only), who's on and what just happened
 // Everything is measured from the location itself. Where that is in the server's world is never sent here.
 const VIEW_CHUNKS = 8; // how far the copy is shown, the same as the real one, so that changing over is hardly seen
@@ -127,7 +128,7 @@ export async function mountDemo(home, state) {
   const body = document.getElementById('lv-demo');
   body.innerHTML = page({
     online: L('Online now'), onlineSub: L('players on the server'), tick: L('Tick time'), tickSub: L('ms per tick, 50 is the limit'),
-    mobs: L('Mobs nearby'), mobsSub: L('around players and your camera'), watching: L('Watching'), watchingSub: L('visitors on the real server'),
+    mobs: L('Mobs nearby'), mobsSub: L('around your camera'), watching: L('Watching'), watchingSub: L('visitors on the real server'),
     players: L('Players online'), activity: L('Recent activity'),
   });
   body.classList.add('ld-demo');
@@ -140,6 +141,7 @@ export async function mountDemo(home, state) {
   let showing = 'none'; // 'copy', or 'live' once the real server's world is on its way in
   let placed = false; // the camera has been put at this location
   let accept = false; // terrain on the socket is this location's
+  let kept = false; // live, with the ground from the copy's tiles
   let feeding = false; // what's being read is the copy's
   let looking = false; // the view is on screen, in a tab someone's looking at
   const stale = new Set(); // sections drawn from the other world, until this one's are there instead
@@ -208,7 +210,8 @@ void main() {
   }
 
   /* ---------------- the copy ---------------- */
-  const tiles = new Map(); // "tx.tz" -> 'asked' | 'here', of the copy as it's shown now
+  const tiles = new Map(); // "tx.tz" -> { here, n } of the copy as it's shown now: whether it has come, and its number (place.copy.edits)
+  const changed = new Map(); // section -> its frame: what has changed at this location while it was watched, newer than any tile
   let asking = 0, copyRun = 0, copyTimer = 0;
   const columnOf = (key) => { const [cx, , cz] = key.split(',').map(Number); return [cx, cz]; };
   const tileOf = (key) => { const [cx, cz] = columnOf(key); return `${Math.floor(cx / TILE)}.${Math.floor(cz / TILE)}`; };
@@ -233,6 +236,55 @@ void main() {
     if (state.atlas) lv.queueSection(() => lv.loadAtlas(state.atlas));
     loadTiles();
   }
+  // Draws section frames, as they'd come from the relay: u8 kind 1, u32 length, frame, each.
+  function feed(buffer) {
+    feeding = true;
+    lv.readBatch(buffer);
+    feeding = false;
+  }
+  function feedFrames(frames) {
+    const out = new Uint8Array(frames.reduce((n, f) => n + 5 + f.length, 0)), view = new DataView(out.buffer);
+    let at = 0;
+    for (const f of frames) { out[at] = 1; view.setUint32(at + 1, f.length); out.set(f, at + 5); at += 5 + f.length; }
+    if (frames.length) feed(out.buffer);
+  }
+  // Sections that changed on the real server: drawn over the tiles that are here, and kept for those that come later.
+  function takeChanges(buffer) {
+    const view = new DataView(buffer), now = [];
+    for (let at = 0; at + 5 <= buffer.byteLength;) {
+      const length = view.getUint32(at + 1);
+      if (view.getUint8(at) === 1 && at + 5 + length <= buffer.byteLength) {
+        const key = `${view.getInt32(at + 7)},${view.getInt32(at + 15)},${view.getInt32(at + 11)}`;
+        const frame = new Uint8Array(buffer.slice(at + 5, at + 5 + length));
+        changed.delete(key);
+        changed.set(key, frame);
+        if (tiles.get(tileOf(key))?.here) now.push(frame);
+      }
+      at += 5 + length;
+    }
+    while (changed.size > 4000) changed.delete(changed.keys().next().value);
+    feedFrames(now);
+  }
+  // The relay says whether the ground comes from the tiles, and how often each has changed (their addresses).
+  async function onTiles(m) {
+    if (m.place !== place.id) return;
+    kept = !!m.v;
+    if (!kept) return;
+    const at = place;
+    if (at.copy?.v !== m.v) {
+      // the copy was finished, or made afresh, after this page was loaded
+      try {
+        const now = await (await fetch('/api/site/demo')).json();
+        for (const p of state.places) p.copy = now.places.find((x) => x.id === p.id)?.copy ?? p.copy;
+        state.atlas = now.atlas ?? state.atlas;
+      } catch { /* tried again with the next one */ }
+      if (place !== at || !at.copy) return;
+    }
+    at.copy.edits = m.edits;
+    clearTimeout(copyTimer);
+    for (const [id, t] of [...tiles]) if (t.here && t.n < (m.edits[id] || 0)) tiles.delete(id); // there's a newer one
+    showCopy();
+  }
   // Asks for what's around the camera and lets go of what's far behind it. Looked at again as the camera moves.
   function loadTiles() {
     if (showing !== 'copy' || !place.copy || !looking) return;
@@ -251,22 +303,23 @@ void main() {
     }
     want.sort((a, b) => a[0] - b[0]);
     for (const [, tx, tz] of want.slice(0, Math.max(0, TILES_AT_ONCE - asking))) {
-      const id = `${tx}.${tz}`;
-      tiles.set(id, 'asked');
+      const id = `${tx}.${tz}`, n = place.copy.edits?.[id] || 0, tile = { here: false, n };
+      tiles.set(id, tile);
       asking++;
-      fetch(`/api/site/demo/copy/${place.id}/${v}/${id}`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then((buffer) => {
+      fetch(`/api/site/demo/copy/${place.id}/${v}/${id}${n ? `.${n}` : ''}`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then((buffer) => {
         if (run !== copyRun) return;
-        tiles.set(id, 'here');
-        feeding = true;
-        lv.readBatch(buffer);
-        feeding = false;
+        tile.here = true;
+        // what's drawn here already goes unless it's in this one (nothing is said of a section that has nothing in it)
+        lv.queueSection(async () => { if (run === copyRun) for (const key of lv.sections.keys()) if (tileOf(key) === id) stale.add(key); });
+        feed(buffer);
+        feedFrames([...changed].filter(([key]) => tileOf(key) === id).map(([, frame]) => frame));
         lv.queueSection(async () => { if (run === copyRun) for (const key of [...stale]) if (tileOf(key) === id) { stale.delete(key); lv.dropSection(key); } });
-      }).catch(() => { if (run === copyRun) setTimeout(() => { if (tiles.get(id) === 'asked') tiles.delete(id); }, 5000); })
+      }).catch(() => { if (run === copyRun) setTimeout(() => { if (tiles.get(id) === tile) tiles.delete(id); }, 5000); })
         .finally(() => { asking--; loadTiles(); });
     }
     for (const id of [...tiles.keys()]) {
       const [tx, tz] = id.split('.').map(Number);
-      if (tiles.get(id) === 'here' && near(tx, tz) > reach + 80) {
+      if (tiles.get(id).here && near(tx, tz) > reach + 80) {
         tiles.delete(id);
         lv.queueSection(async () => { if (run === copyRun) for (const key of [...lv.sections.keys()]) if (tileOf(key) === id) lv.dropSection(key); });
       }
@@ -281,7 +334,7 @@ void main() {
     if (socket || !looking) return;
     clearTimeout(dialed);
     pill('Connecting', 'wait');
-    const url = new URL(`/api/site/demo/ws?${new URLSearchParams({ place: place.id, token })}`, location.href);
+    const url = new URL(`/api/site/demo/ws?${new URLSearchParams({ place: place.id, token, tiles: 1 })}`, location.href);
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(url);
     const asked = place;
@@ -290,13 +343,19 @@ void main() {
     ws.addEventListener('open', () => { if (place !== asked && socket === ws) send({ type: 'place', id: place.id }); });
     ws.addEventListener('message', (e) => {
       if (socket !== ws) return;
-      if (typeof e.data !== 'string') { if (seat?.live) lv.readBatch(e.data); return; }
+      if (typeof e.data !== 'string') {
+        if (!seat?.live) return;
+        if (kept) takeChanges(e.data);
+        lv.readBatch(e.data);
+        return;
+      }
       let m;
       try { m = JSON.parse(e.data); } catch { return; }
       wait = 1000;
       if (m.type === 'token') token = m.token;
       else if (m.type === 'offer') send({ type: 'take' });
       else if (m.type === 'seats') { used = m.used; paint(); }
+      else if (m.type === 'tiles') onTiles(m);
       else if (m.type === 'seat' && m.live) goLive(ws, m);
       else if (m.type === 'seat') goCopy(m.why);
     });
@@ -317,8 +376,8 @@ void main() {
     if (seat) goCopy('lost');
   }
 
-  // On the real server: its world comes in over what's there (terrain is in the same place in both), and what's left of the
-  // copy goes once all of it has.
+  // On the real server. The ground stays the copy's, kept up to date (onTiles); or, with an older mod, the server's own world
+  // comes in over what's there (terrain is in the same place in both), and what's left of the copy goes once all of it has.
   function goLive(ws, m) {
     seat = { live: true };
     used = m.used;
@@ -335,6 +394,8 @@ void main() {
     seat = { live: false, why };
     accept = false;
     lv.use(null);
+    if (kept) lv.alone(); // the ground stays, the players and animals go
+    kept = false;
     pill('A copy', 'wait');
     if (!same || showing !== 'copy') showCopy();
     paint();
@@ -343,6 +404,11 @@ void main() {
   let doneAt = 0;
   function onHello(m) {
     if (!seat?.live || !m.demo) return;
+    if (kept) {
+      settleAt(m.demo);
+      lv.sendCamera(true);
+      return;
+    }
     accept = true;
     doneAt = 0;
     clearTimeout(copyTimer);
@@ -355,7 +421,7 @@ void main() {
     lv.sendCamera(true);
   }
   function onStatus(m) {
-    if (!seat?.live) return;
+    if (!seat?.live || kept) return;
     // "pending": how much of the terrain around the camera is still to come. None, twice: what's still the copy's can go.
     if (m.pending > 0) doneAt = 0;
     else if (!doneAt) doneAt = performance.now();
@@ -369,9 +435,11 @@ void main() {
     placed = false;
     middle = null;
     accept = false;
+    kept = false;
     showing = 'none';
     copyRun++;
     tiles.clear();
+    changed.clear();
     lv.alone();
     lv.use(null); // nothing is looked for at the last place while this one's opened
     lv.queueSection(async () => { lv.clearSections(); stale.clear(); });

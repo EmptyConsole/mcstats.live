@@ -1,5 +1,7 @@
 package dev.mcserverstats.liveview.mc;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -7,7 +9,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
+/** The game's things by name. Each name is made once and kept: these are asked for thousands of times a second. */
 final class Ids {
+	private static final Map<Object, String> NAMES = new ConcurrentHashMap<>();
+
 	private Ids() {
 	}
 
@@ -17,8 +22,10 @@ final class Ids {
 		if (stack == null || stack.isEmpty()) {
 			return "minecraft:air";
 		}
-		Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-		return id == null ? "minecraft:air" : id.toString();
+		return NAMES.computeIfAbsent(stack.getItem(), item -> {
+			Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+			return id == null ? "minecraft:air" : id.toString();
+		});
 	}
 
 	static int count(ItemStack stack) {
@@ -49,22 +56,26 @@ final class Ids {
 		if (state == null || state.isAir()) {
 			return "minecraft:air";
 		}
-		Identifier id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
-		return id == null ? "minecraft:air" : id.toString();
+		return NAMES.computeIfAbsent(state.getBlock(), block -> {
+			Identifier id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+			return id == null ? "minecraft:air" : id.toString();
+		});
 	}
 
 	static String entityType(Entity entity) {
 		if (entity == null) {
 			return "";
 		}
-		Identifier id = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
-		return id == null ? "" : id.toString();
+		return NAMES.computeIfAbsent(entity.getType(), type -> {
+			Identifier id = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+			return id == null ? "" : id.toString();
+		});
 	}
 
 	static String dimension(net.minecraft.world.level.Level level) {
 		if (level == null) {
 			return "";
 		}
-		return level.dimension().identifier().toString();
+		return NAMES.computeIfAbsent(level.dimension(), key -> level.dimension().identifier().toString());
 	}
 }
