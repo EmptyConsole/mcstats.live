@@ -1427,4 +1427,7 @@ window.MCS_ADMIN_I18N = { lang: 'de', strings: {
   "Inventory": "Inventar",
   "The world around wasn’t saved, so only the players and mobs are shown.": "Die Welt drumherum wurde nicht gespeichert, darum sind nur die Spieler und Mobs zu sehen.",
   "{n} flags": { one: "{n} Meldung", other: "{n} Meldungen" },
+  "Need something custom?": "Brauchst du etwas Eigenes?",
+  "If your anticheat isn’t covered, or you flag cheaters with a system of your own, the mcstats team can connect it to Moderation for you. Message us on Discord or send us an email.": "Wenn dein Anticheat nicht dabei ist oder du Cheater mit einem eigenen System meldest, kann das mcstats-Team es für dich an die Moderation anbinden. Schreib uns auf Discord oder per E-Mail.",
+  "Email": "E-Mail",
 } };

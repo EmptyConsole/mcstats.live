@@ -1427,4 +1427,7 @@ window.MCS_ADMIN_I18N = { lang: 'zh-CN', strings: {
   "Inventory": "物品栏",
   "The world around wasn’t saved, so only the players and mobs are shown.": "周围的世界没有保存,因此只显示玩家和生物。",
   "{n} flags": { other: "{n} 次标记" },
+  "Need something custom?": "需要定制功能?",
+  "If your anticheat isn’t covered, or you flag cheaters with a system of your own, the mcstats team can connect it to Moderation for you. Message us on Discord or send us an email.": "如果你的反作弊尚未支持,或者你用自己的系统标记作弊者,mcstats 团队可以帮你把它接入审核。请在 Discord 上联系我们或发送电子邮件。",
+  "Email": "邮件",
 } };

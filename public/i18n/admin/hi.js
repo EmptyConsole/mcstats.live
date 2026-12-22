@@ -1425,4 +1425,7 @@ window.MCS_ADMIN_I18N = { lang: 'hi', strings: {
   "Inventory": "इन्वेंटरी",
   "The world around wasn’t saved, so only the players and mobs are shown.": "आसपास की दुनिया सहेजी नहीं गई, इसलिए सिर्फ़ खिलाड़ी और मॉब दिखते हैं।",
   "{n} flags": { one: "{n} फ़्लैग", other: "{n} फ़्लैग" },
+  "Need something custom?": "कुछ अपने हिसाब का चाहिए?",
+  "If your anticheat isn’t covered, or you flag cheaters with a system of your own, the mcstats team can connect it to Moderation for you. Message us on Discord or send us an email.": "अगर आपका एंटीचीट शामिल नहीं है, या आप चीटरों को अपने किसी सिस्टम से फ़्लैग करते हैं, तो mcstats टीम उसे आपके लिए मॉडरेशन से जोड़ सकती है। हमें Discord पर संदेश भेजें या ईमेल करें।",
+  "Email": "ईमेल",
 } };

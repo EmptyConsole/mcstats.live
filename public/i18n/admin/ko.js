@@ -1425,4 +1425,7 @@ window.MCS_ADMIN_I18N = { lang: 'ko', strings: {
   "Inventory": "인벤토리",
   "The world around wasn’t saved, so only the players and mobs are shown.": "주변 월드가 저장되지 않아 플레이어와 몹만 표시됩니다.",
   "{n} flags": { other: "신고 {n}건" },
+  "Need something custom?": "맞춤 기능이 필요하신가요?",
+  "If your anticheat isn’t covered, or you flag cheaters with a system of your own, the mcstats team can connect it to Moderation for you. Message us on Discord or send us an email.": "사용하는 안티치트가 지원되지 않거나 자체 시스템으로 치트 사용자를 신고한다면, mcstats 팀이 중재에 연결해 드릴 수 있습니다. Discord나 이메일로 연락해 주세요.",
+  "Email": "이메일",
 } };

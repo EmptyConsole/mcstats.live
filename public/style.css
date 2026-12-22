@@ -4799,6 +4799,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 /* (a column that can be narrower than the longest thing in it, so nothing pokes out on a phone) */
 .rw-fields { grid-template-columns: minmax(0, 1fr); }
 .rw-fields > * { min-width: 0; }
+.rw-fields .adm-check { white-space: normal; }
 .rw-other .imp-code { white-space: pre-wrap; }
 /* how much is saved: seconds before the flag, the flag itself, seconds after, and what's left of the most there can be */
 .rw-label { font-size: 13px; font-weight: 600; color: var(--ink-2); }

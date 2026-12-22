@@ -1425,4 +1425,7 @@ window.MCS_ADMIN_I18N = { lang: 'ru', strings: {
   "Inventory": "Инвентарь",
   "The world around wasn’t saved, so only the players and mobs are shown.": "Мир вокруг не сохранился, поэтому видны только игроки и мобы.",
   "{n} flags": { one: "{n} отметка", few: "{n} отметки", many: "{n} отметок", other: "{n} отметки" },
+  "Need something custom?": "Нужно что-то своё?",
+  "If your anticheat isn’t covered, or you flag cheaters with a system of your own, the mcstats team can connect it to Moderation for you. Message us on Discord or send us an email.": "Если ваш античит не поддерживается или вы отмечаете читеров собственной системой, команда mcstats может подключить её к Модерации. Напишите нам в Discord или на почту.",
+  "Email": "Почта",
 } };

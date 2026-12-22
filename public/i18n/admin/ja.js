@@ -1425,4 +1425,7 @@ window.MCS_ADMIN_I18N = { lang: 'ja', strings: {
   "Inventory": "インベントリ",
   "The world around wasn’t saved, so only the players and mobs are shown.": "まわりのワールドは保存されなかったため、プレイヤーとモブだけが表示されます。",
   "{n} flags": { other: "フラグ {n} 件" },
+  "Need something custom?": "独自の対応が必要ですか?",
+  "If your anticheat isn’t covered, or you flag cheaters with a system of your own, the mcstats team can connect it to Moderation for you. Message us on Discord or send us an email.": "お使いのアンチチートが対応していない場合や、独自の仕組みでチーターを検知している場合は、mcstats チームがモデレーションにつなぎます。Discord かメールでご連絡ください。",
+  "Email": "メール",
 } };

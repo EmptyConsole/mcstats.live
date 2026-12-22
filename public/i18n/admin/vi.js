@@ -1425,4 +1425,7 @@ window.MCS_ADMIN_I18N = { lang: 'vi', strings: {
   "Inventory": "Túi đồ",
   "The world around wasn’t saved, so only the players and mobs are shown.": "Thế giới xung quanh không được lưu, nên chỉ hiện người chơi và sinh vật.",
   "{n} flags": { other: "{n} cờ" },
+  "Need something custom?": "Cần thứ gì đó riêng?",
+  "If your anticheat isn’t covered, or you flag cheaters with a system of your own, the mcstats team can connect it to Moderation for you. Message us on Discord or send us an email.": "Nếu anticheat của bạn chưa được hỗ trợ, hoặc bạn gắn cờ người gian lận bằng hệ thống riêng, đội ngũ mcstats có thể kết nối nó với mục Kiểm duyệt cho bạn. Hãy nhắn cho chúng tôi trên Discord hoặc gửi email.",
+  "Email": "Email",
 } };

@@ -1425,4 +1425,7 @@ window.MCS_ADMIN_I18N = { lang: 'ar', strings: {
   "Inventory": "الحقيبة",
   "The world around wasn’t saved, so only the players and mobs are shown.": "لم يُحفظ العالم المحيط، لذلك لا يظهر سوى اللاعبين والكائنات.",
   "{n} flags": { zero: "{n} بلاغ", one: "بلاغ واحد", two: "بلاغان", few: "{n} بلاغات", many: "{n} بلاغًا", other: "{n} بلاغ" },
+  "Need something custom?": "هل تحتاج إلى شيء مخصص؟",
+  "If your anticheat isn’t covered, or you flag cheaters with a system of your own, the mcstats team can connect it to Moderation for you. Message us on Discord or send us an email.": "إذا لم يكن مانع الغش لديك مدعومًا، أو كنت تبلغ عن الغشاشين بنظام خاص بك، فيمكن لفريق mcstats ربطه بالمراقبة من أجلك. راسلنا على Discord أو عبر البريد الإلكتروني.",
+  "Email": "البريد",
 } };

@@ -1425,4 +1425,7 @@ window.MCS_ADMIN_I18N = { lang: 'id', strings: {
   "Inventory": "Inventaris",
   "The world around wasn’t saved, so only the players and mobs are shown.": "Dunia di sekitarnya tidak tersimpan, jadi hanya pemain dan mob yang tampil.",
   "{n} flags": { other: "{n} tanda" },
+  "Need something custom?": "Butuh sesuatu yang khusus?",
+  "If your anticheat isn’t covered, or you flag cheaters with a system of your own, the mcstats team can connect it to Moderation for you. Message us on Discord or send us an email.": "Kalau anticheat-mu belum didukung, atau kamu menandai pemain curang dengan sistem sendiri, tim mcstats bisa menghubungkannya ke Moderasi untukmu. Hubungi kami di Discord atau lewat email.",
+  "Email": "Email",
 } };

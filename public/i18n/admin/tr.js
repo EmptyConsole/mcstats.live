@@ -1425,4 +1425,7 @@ window.MCS_ADMIN_I18N = { lang: 'tr', strings: {
   "Inventory": "Envanter",
   "The world around wasn’t saved, so only the players and mobs are shown.": "Çevredeki dünya kaydedilmedi, bu yüzden yalnızca oyuncular ve yaratıklar görünüyor.",
   "{n} flags": { one: "{n} işaret", other: "{n} işaret" },
+  "Need something custom?": "Size özel bir şey mi lazım?",
+  "If your anticheat isn’t covered, or you flag cheaters with a system of your own, the mcstats team can connect it to Moderation for you. Message us on Discord or send us an email.": "Anticheat’in desteklenmiyorsa ya da hile yapanları kendi sisteminle işaretliyorsan, mcstats ekibi onu senin için Moderasyon’a bağlayabilir. Bize Discord’dan ya da e-postayla yaz.",
+  "Email": "E-posta",
 } };
