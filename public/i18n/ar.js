@@ -592,4 +592,7 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   "{team} players killed by their own group": "لاعبو {team} الذين قتلتهم مجموعتهم",
   "Killed by their own group": "قتلتهم مجموعتهم",
   "killed by their own group": "قتلتهم مجموعتهم",
+  // the in-game commands of Moderation
+  "Report a player you think is cheating; the moment is recorded for the mods": "أبلغ عن لاعب تظن أنه يغش؛ تُسجَّل تلك اللحظة للمراقبين",
+  "Record a player for a while (mods and admins)": "سجّل لاعبًا لبعض الوقت (المراقبون والمشرفون)",
 } };

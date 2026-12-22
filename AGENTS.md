@@ -79,6 +79,12 @@ src/live/               the Durable Objects that hold WebSockets
   demokeep.js           keeps that copy up to date while someone's there, so live visitors get their ground from it too
   democonfig.js         the private home_demo setting (where the locations are: never in the repo) and shared numbers
 
+src/moderation/         Admin → Moderation: players flagged for cheating, and a 3D recording (a rewind) of each
+  plan.js               what a free and a partner server get, and the server's own settings (PARTNER, MODERATION)
+  ingest.js, store.js   what the mod sends; RewindStore DO, where a server's recordings are kept, apart from its stats
+  moderation.js         the page's API; coordinates only leave when the server doesn't hide them
+  staff.js              mods and admins by Minecraft name (Admin → Roles)
+
 src/admin/              the Admin page's own routes
   admin.js, serveradmin.js, seasonadmin.js        Admin page actions
   analytics.js          a server's own page-view analytics (Admin → Analytics, Page); not the site's
@@ -112,7 +118,8 @@ public/js/dashboard/    a server's pages
   app.js                the whole server dashboard (~10k lines), one file, sections marked /* ---------- x ---------- */
   tenant.js             runs before app.js on a server's page (reads window.MCS, which the Worker puts there)
   admin-data.js         Admin → Import data and Export data (sql.js, fflate), loaded only when an admin opens them
-  liveview.js           Liveview's page (three.js)
+  liveview.js           Liveview's page (three.js); also draws the home page's demo and, as liveview.js?rewind=N, rewinds
+  moderation.js, rewind.js   Admin → Moderation and the player for its recordings, loaded when they're opened
   dummy.js              made-up activity for /?dummydata
 public/js/home/         the landing page: home.js, home3d.js, homefoot.js, and homesky.js, its sky (day and night), also
                         behind /join, which wears its footer too. Its Liveview: homedemo.js picks between the real
@@ -218,10 +225,11 @@ old single-server database, which nothing reads any more.
 
 ## Who may do what
 
-- Per-server roles: `owner`, `admin`, `member`, each a starting set of permissions (src/accounts/roles.js). Admin checks
+- Per-server roles: `owner`, `admin`, `mod`, `member`, each a starting set of permissions (src/accounts/roles.js). A mod has
+  Moderation and nothing else of Admin; staff by Minecraft name (src/moderation/staff.js) never get more than that either. Admin checks
   always ask "admin *of this server*".
 - Super admins (site operators) are `SUPER_ADMIN_EMAIL`. They alone see `/site-analytics`, switch `superOnly`
-  extensions, and change owners.
+  extensions, make a server a partner, and change owners.
 - Chat from the dashboard: `chatRefusal()` in src/live/link.js distinguishes `signed_out`, `not_member` and `blocked`;
   the composer shows a different message for each.
 

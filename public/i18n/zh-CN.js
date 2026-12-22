@@ -591,4 +591,7 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "{team} players killed by their own group": "被本组击杀的{team}玩家",
   "Killed by their own group": "被本组击杀",
   "killed by their own group": "被本组击杀",
+  // the in-game commands of Moderation
+  "Report a player you think is cheating; the moment is recorded for the mods": "举报你认为在作弊的玩家;那一刻会录下来给版主查看",
+  "Record a player for a while (mods and admins)": "录制某个玩家一段时间(版主和管理员)",
 } };

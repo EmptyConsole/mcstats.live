@@ -644,6 +644,76 @@ export const MIGRATIONS = [
       stageTables(sql);
     },
   },
+  {
+    // Moderation (src/moderation/): rewinds, the flags in them, and the server's mods and admins by Minecraft name. The
+    // recordings themselves are in the server's RewindStore (src/moderation/store.js), not here. x, y, z is where in the
+    // world a rewind's own coordinates start from, only read when the server doesn't hide coordinates. permission
+    // "moderation": the Moderation page (src/accounts/roles.js); whoever had the admin page has it.
+    v: 20,
+    up(sql) {
+      if (!hasColumn(sql, 'user_perms', 'moderation')) {
+        sql.exec('ALTER TABLE user_perms ADD COLUMN moderation INTEGER NOT NULL DEFAULT 0');
+        sql.exec('UPDATE user_perms SET moderation = 1 WHERE admin = 1');
+      }
+      sql.exec(`CREATE TABLE IF NOT EXISTS staff (
+        name      TEXT NOT NULL,
+        uuid      TEXT,
+        level     TEXT NOT NULL,
+        added_by  TEXT,
+        added_at  INTEGER NOT NULL
+      )`);
+      sql.exec('CREATE UNIQUE INDEX IF NOT EXISTS staff_name ON staff (lower(name))');
+      sql.exec(`CREATE TABLE IF NOT EXISTS rewinds (
+        id           TEXT PRIMARY KEY,
+        at_ms        INTEGER NOT NULL,
+        uuid         TEXT NOT NULL,
+        name         TEXT NOT NULL,
+        kind         TEXT NOT NULL,
+        source       TEXT,
+        source_name  TEXT,
+        check_name   TEXT,
+        detail       TEXT,
+        reason       TEXT,
+        by_uuid      TEXT,
+        by_name      TEXT,
+        backend      TEXT NOT NULL DEFAULT '',
+        dimension    TEXT,
+        x            REAL,
+        y            REAL,
+        z            REAL,
+        ctx          TEXT,
+        status       TEXT NOT NULL,
+        why          TEXT,
+        start_ms     INTEGER,
+        end_ms       INTEGER,
+        parts        INTEGER NOT NULL DEFAULT 0,
+        bytes        INTEGER NOT NULL DEFAULT 0,
+        flags        INTEGER NOT NULL DEFAULT 0,
+        vl           REAL,
+        verdict      TEXT,
+        verdict_by   TEXT,
+        verdict_at   INTEGER,
+        note         TEXT,
+        saved        INTEGER NOT NULL DEFAULT 0,
+        touched_at   INTEGER NOT NULL
+      )`);
+      sql.exec('CREATE INDEX IF NOT EXISTS rewinds_at ON rewinds (at_ms)');
+      sql.exec('CREATE INDEX IF NOT EXISTS rewinds_uuid ON rewinds (uuid, at_ms)');
+      sql.exec(`CREATE TABLE IF NOT EXISTS flags (
+        id           INTEGER PRIMARY KEY,
+        rewind       TEXT NOT NULL,
+        at_ms        INTEGER NOT NULL,
+        source       TEXT NOT NULL,
+        source_name  TEXT,
+        check_name   TEXT,
+        detail       TEXT,
+        vl           REAL,
+        by_name      TEXT,
+        n            INTEGER NOT NULL DEFAULT 1
+      )`);
+      sql.exec('CREATE INDEX IF NOT EXISTS flags_rewind ON flags (rewind, at_ms)');
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the

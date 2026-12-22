@@ -57,14 +57,15 @@ export { ServerLink } from './live/link.js';
 export { Presence } from './live/presence.js';
 export { LiveRelay } from './live/liveview.js';
 export { LiveCopy } from './live/democopy.js';
+export { RewindStore } from './moderation/store.js';
 export { Tenant } from './core/tenant.js';
 export { Limiter } from './core/limiter.js';
 export { DiscordRelay } from './discord/relay.js';
 
-const INGEST = /^\/api\/ingest\/(chat|gear|online|advancements|pack|link|liveview)$/;
+const INGEST = /^\/api\/ingest\/(chat|gear|online|advancements|pack|link|liveview|moderation|rewind\/(?:part|needs|asset))$/;
 // Handled here rather than in the server's object: WebSockets (passed straight to the server's Presence,
-// LiveRelay or ServerLink object) and game textures (kept in Cloudflare's cache).
-const HERE = (p) => p === '/api/live' || p === '/api/liveview/ws' || p.startsWith('/api/liveview/assets/') || p.startsWith('/api/mc/') || p.startsWith('/api/skin/') || p.startsWith('/api/skull/');
+// LiveRelay or ServerLink object), game textures (kept in Cloudflare's cache) and recordings (from the server's RewindStore).
+const HERE = (p) => p === '/api/live' || p === '/api/liveview/ws' || p.startsWith('/api/liveview/assets/') || p.startsWith('/api/mc/') || p.startsWith('/api/skin/') || p.startsWith('/api/skull/') || p.startsWith('/api/moderation/part/') || p.startsWith('/api/moderation/assets/');
 
 // What the cookies on a request to server `row` prove. who: { viewer, email }, what goes to the server's
 // object. viewer: they joined with this server's password. email: the mcstats account that's signed in
@@ -220,8 +221,9 @@ async function ingest(request, env, url, ctx, kind) {
   if (said == null) {
     return json({ error: 'backend= in the mod’s config is 1 to 24 lowercase letters, digits, _ or -, like survival or lobby-1.', reason: 'backend' }, 400);
   }
-  if (kind === 'link' || kind === 'liveview') {
-    // the mod's WebSockets go straight to the server's ServerLink or LiveRelay object (its backend's), once its key checks out
+  if (kind === 'link' || kind === 'liveview' || kind.startsWith('rewind/')) {
+    // the mod's WebSockets go straight to the server's ServerLink or LiveRelay object (its backend's), once its key checks
+    // out, and a recording's bytes to its RewindStore (src/moderation/ingest.js)
     const { ok, paused, backend } = await stub.verifyKey(token, said);
     if (!ok) return json({ error: 'unauthorized' }, 401);
     if (paused) return json({ error: 'paused' }, 503);
@@ -315,6 +317,8 @@ async function server(request, env, url, ctx, slug, rest) {
     // admin: whether they're one of its admins, so its admin-only sections show from the start (/api/me says for sure,
     // and the API itself leaves what those show out for everyone else)
     admin: !!g.admin,
+    // moderate: they may open Admin → Moderation, which is all of the admin page a mod gets (src/moderation/)
+    moderate: !!g.moderate,
     email: g.who.email, account: who.email, public: g.settings.PUBLIC === '1', accent: look.accent, tabs: look.tabs, lang, lang_menu: langMenu, extensions,
     // how its admins set its extensions' options ({ extension: { key: true|false } }), for the extensions' own scripts
     extension_options: extensionOptions(g.settings),
@@ -347,7 +351,7 @@ async function server(request, env, url, ctx, slug, rest) {
   const extras = [
     ...(lang === 'en' ? [] : [`<script src="/i18n/${lang}.js" defer></script>`]),
     // and the admin pages' own words, only for those who can open them
-    ...(lang === 'en' || !g.admin ? [] : [`<script src="/i18n/admin/${lang}.js" defer></script>`]),
+    ...(lang === 'en' || !(g.admin || g.moderate) ? [] : [`<script src="/i18n/admin/${lang}.js" defer></script>`]),
     ...extensions.flatMap((id) => [
       ...EXTENSIONS[id].styles.map((href) => `<link rel="stylesheet" href="${href}">`),
       ...EXTENSIONS[id].scripts.map((src) => `<script src="${src}" defer></script>`),

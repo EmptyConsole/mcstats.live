@@ -13,7 +13,7 @@
 // /mcstats help isn't here: it can't be switched off.
 import { compareVersions } from './modupdate.js';
 
-export const COMMAND_IDS = ['view', 'profile', 'stats', 'top', 'link', 'connect', 'disconnect', 'particle', 'reset'];
+export const COMMAND_IDS = ['view', 'profile', 'stats', 'top', 'link', 'connect', 'disconnect', 'particle', 'reset', 'flag', 'record'];
 export const COMMANDS_MOD = '2.4.0'; // the first mod that takes switched-off commands away
 
 // A list of ids (an array, or the setting's comma-separated text) as the setting keeps it; null if it isn't one.

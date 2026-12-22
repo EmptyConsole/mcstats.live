@@ -21,6 +21,11 @@
 // own hooks on window.MCS_LIVE_DEMO before loading this, and uses `parts` (at the end) to feed it the real server or a
 // copy of it. There's no gate, console, controls or coordinates there, and Locations instead of Players. The server
 // decides what a visitor is sent; nothing here is what keeps the rest from them.
+//
+// So is a rewind on Admin → Moderation (public/js/dashboard/rewind.js): it loads this file a second time, as
+// liveview.js?rewind, which gives it a copy of everything below with its own state, drawing in its own page (ids there start
+// with "rw-") beside the Liveview tab's. Its hooks are window.MCS_REWIND, and it has two more than the landing page: a clock
+// that can stop, go slowly and jump (dt, place), and what was in every chest and inventory (container, inventory).
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 import { glintPattern } from '/js/shared/mcicons.js';
 
@@ -30,12 +35,14 @@ const entities = new Map();
 const slots = new Map();
 const actions = [];
 const seenActions = new Set();
-const root = document.getElementById('view-live');
-const DEMO = window.MCS_LIVE_DEMO ?? null; // the landing page's hooks, or null on a dashboard
-// The landing page leaves out much of the markup below: whatever isn't there is a loose element nobody sees.
+const REWIND = new URL(import.meta.url).searchParams.has('rewind');
+const root = document.getElementById(REWIND ? 'view-rewind' : 'view-live');
+const DEMO = (REWIND ? window.MCS_REWIND : window.MCS_LIVE_DEMO) ?? null; // the landing page's or a rewind's hooks, or null in the Liveview tab
+const HOME = REWIND ? null : DEMO; // the landing page only
+// The landing page and rewinds leave out much of the markup below: whatever isn't there is a loose element nobody sees.
 const loose = new Map();
 const $ = (id) => {
-  const el = document.getElementById('lv-' + id);
+  const el = document.getElementById((REWIND ? 'rw-' : 'lv-') + id);
   if (el || !DEMO) return el;
   if (!loose.has(id)) loose.set(id, document.createElement('div'));
   return loose.get(id);
@@ -89,7 +96,7 @@ let lightingReady = false;
 let particlesReady = false;
 // Read-only handle for checking the renderer from the browser console.
 const debugState = {};
-window.liveviewDebug = debugState;
+window[REWIND ? 'rewindDebug' : 'liveviewDebug'] = debugState;
 
 // ---------- scene ----------
 // Atlas texels and hex colours are used as stored; nothing is converted to or from linear.
@@ -2040,7 +2047,7 @@ function containerScreen(view) {
   const title = Array.isArray(view.title) && view.title.length ? view.title : plain(prettyId(view.block));
   // A chest the game fills when it's first opened: looking here never makes it decide, so there's nothing to show yet.
   if (view.unopened) return Object.assign(document.createElement('div'), { className: 'empty', textContent: 'Not opened yet. The game decides what’s inside when a player first opens it.' });
-  if (DEMO) return chestScreen(title, Math.max(1, Math.min(6, view.rows || Math.ceil((view.slots || []).length / 9) || 3)), view.slots || []);
+  if (HOME) return chestScreen(title, Math.max(1, Math.min(6, view.rows || Math.ceil((view.slots || []).length / 9) || 3)), view.slots || []);
   let el, invY;
   if (view.kind === 'shulker') {
     el = screenBase('shulker_box', 176, [[0, 166]]);
@@ -2615,6 +2622,7 @@ function unwrapAngle(prev, next) {
 }
 // Called whenever a player or entity sample lands (full snapshot or delta) with the merged object.
 function recordSample(key, obj) {
+  if (REWIND) return; // it knows where everyone will be next (DEMO.place)
   if (!obj || !Number.isFinite(obj.x) || !Number.isFinite(obj.y) || !Number.isFinite(obj.z)) return;
   const t = performance.now();
   let tr = tracks.get(key);
@@ -2692,12 +2700,12 @@ function playTrack(tr, now) {
 function ease(root, key, obj, dt) {
   let tr = tracks.get(key);
   if (!tr) { recordSample(key, obj); tr = tracks.get(key); }
-  const p = tr && playTrack(tr, performance.now());
-  const s = root.userData.smooth || (root.userData.smooth = tr || {});
+  const p = REWIND ? DEMO.place(key) : tr && playTrack(tr, performance.now());
+  const s = root.userData.smooth || (root.userData.smooth = tr || { limbPos: 0, limbAmt: 0, age: 0 });
   if (tr && s !== tr) root.userData.smooth = tr;
   const st = tr || s;
   const x = p ? p.x : obj.x, y = p ? p.y : obj.y, z = p ? p.z : obj.z;
-  const fresh = !Number.isFinite(st.x) || st.snap;
+  const fresh = !Number.isFinite(st.x) || st.snap || (REWIND && DEMO.jumped());
   const px = fresh ? x : st.x, pz = fresh ? z : st.z;
   st.snap = false;
   st.x = x; st.y = y; st.z = z;
@@ -3217,7 +3225,7 @@ function syncSkyClock(status) {
   if (Number.isFinite(Number(status && status.rain))) weather.rainTarget = Math.max(0, Math.min(1, Number(status.rain)));
   if (Number.isFinite(Number(status && status.thunder))) weather.thunderTarget = Math.max(0, Math.min(1, Number(status.thunder)));
   if (!Number.isFinite(t) || t < 0) { skyClock.time = -1; return; }
-  skyClock.rate = skyClock.last >= 0 && t === skyClock.last ? 0 : 20;
+  skyClock.rate = REWIND || (skyClock.last >= 0 && t === skyClock.last) ? 0 : 20;
   skyClock.last = t;
   skyClock.time = t;
   skyClock.at = performance.now();
@@ -3564,7 +3572,9 @@ function buildChest(c) {
 }
 function updateChests(dt) {
   if (!atlas.ready || !models.data) return;
-  const at = screen && screen.kind === 'container' && screen.at;
+  const looking = screen && screen.kind === 'container' && screen.at;
+  // (in a rewind, the ones someone in it had open at the time too)
+  const open = [...(looking ? [looking] : []), ...(REWIND ? DEMO.openChests() : [])];
   let builds = 0;
   for (const list of sectionChests.values()) {
     for (const c of list) {
@@ -3573,8 +3583,8 @@ function updateChests(dt) {
       }
       lightActor(c.root, c.light);
       // Open while its screen is up here; a double chest's other half opens with it.
-      const near = at && at[1] === c.y && (at[0] === c.x && at[2] === c.z
-        || (c.type > 0 && Math.abs(at[0] - c.x) + Math.abs(at[2] - c.z) === 1));
+      const near = open.some((at) => at[1] === c.y && (at[0] === c.x && at[2] === c.z
+        || (c.type > 0 && Math.abs(at[0] - c.x) + Math.abs(at[2] - c.z) === 1)));
       const target = near ? 1 : 0;
       if (c.open === target && !c.dirty) continue;
       c.open = target > c.open ? Math.min(1, c.open + dt * 2) : Math.max(0, c.open - dt * 2);
@@ -3823,7 +3833,7 @@ function move(dt) {
   if (velocity.lengthSq() < 1e-6) velocity.set(0, 0, 0);
   camera.position.addScaledVector(velocity, dt);
   camera.position.y = Math.max(-2100, Math.min(2100, camera.position.y));
-  DEMO?.keepInside(camera.position, velocity);
+  HOME?.keepInside(camera.position, velocity);
   camera.rotation.set(pitch, yaw, 0);
   movedTo.copy(camera.position);
 }
@@ -3851,21 +3861,23 @@ let hudAt = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - lastFrame) / 1000);
   lastFrame = now;
+  // a rewind's own time: none while it's paused, a quarter of it in slow motion. The camera always moves in ours.
+  const going = REWIND ? DEMO.dt(dt) : dt;
   if (following) updateFollow();
   move(dt);
   sendCamera(false);
-  syncActors(dt);
+  syncActors(going);
   DEMO?.onFrame(dt);
-  updateSky(dt);
-  updateChests(dt);
-  updateParticles(dt);
+  updateSky(going);
+  updateChests(REWIND ? dt : going);
+  updateParticles(going);
   animateAtlas(now);
   if (mapVisible()) renderer.render(scene, camera);
   if (now - hudAt > 250) {
     hudAt = now;
     const p = camera.position;
-    hudPos.textContent = DEMO ? DEMO.placeName() : p.x.toFixed(1) + '  ' + p.y.toFixed(1) + '  ' + p.z.toFixed(1);
-    hudMore.textContent = (DEMO ? 'Overworld' : dimName(cameraDim)) + (now - speedShownAt < 2000 ? ', flying at ' + settings.speed + ' blocks a second' : '');
+    hudPos.textContent = DEMO ? DEMO.placeName(p) : p.x.toFixed(1) + '  ' + p.y.toFixed(1) + '  ' + p.z.toFixed(1);
+    hudMore.textContent = (HOME ? 'Overworld' : dimName(cameraDim)) + (now - speedShownAt < 2000 ? ', flying at ' + settings.speed + ' blocks a second' : '');
   }
   if (active) frameRequest = requestAnimationFrame(frame);
   else frameRequest = 0;
@@ -4327,6 +4339,7 @@ function subscribe(uuid) {
   inventoryUuid = uuid;
   slots.clear();
   inventoryUnavailable = false;
+  if (REWIND) DEMO.inventory(uuid);
   if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'subscribe_inventory', uuid }));
 }
 
@@ -5299,7 +5312,7 @@ let sideSig = '';
 // which changes the player or the world, is only there while controls are on.
 function paintSide(force) {
   if (side.hidden) return;
-  if (DEMO) { DEMO.paintPlaces($('side-list'), force); return; }
+  if (HOME) { DEMO.paintPlaces($('side-list'), force); return; }
   const rows = sortedPlayers();
   const sig = faceVersion + (controlsOn ? 'c' : 'w') + rows.map((p) => [p.uuid, p.name, p.dimension, p.gameMode, Math.round(p.health || 0), Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)].join(',')).join('|');
   if (!force && sig === sideSig) return;
@@ -5320,7 +5333,7 @@ function paintSide(force) {
     const label = document.createElement('div');
     label.append(Object.assign(document.createElement('span'), { className: 'lv-name', textContent: p.name || p.uuid.slice(0, 8) }),
       Object.assign(document.createElement('small'), { textContent: [Number.isFinite(p.health) ? (p.health / 2).toFixed(1) + ' ♥' : '', cap(p.gameMode || ''), dimName(p.dimension),
-        Number.isFinite(p.x) ? Math.floor(p.x) + ' ' + Math.floor(p.y) + ' ' + Math.floor(p.z) : ''].filter(Boolean).join(', ') }));
+        Number.isFinite(p.x) && !REWIND ? Math.floor(p.x) + ' ' + Math.floor(p.y) + ' ' + Math.floor(p.z) : ''].filter(Boolean).join(', ') }));
     head.append(faceCanvas(p, 'lv-face'), label);
     const look = document.createElement('div');
     look.className = 'lv-acts';
@@ -5330,7 +5343,7 @@ function paintSide(force) {
       button('Follow behind', () => { startFollow(p.uuid, 'back'); toggleSide(false); canvas.focus(); }),
       button('Inventory', () => openInventory(p.uuid)),
       button('Ender chest', () => openInventory(p.uuid, true)),
-      button('Details', () => { location.hash = liveHash('player/' + p.uuid); }));
+      ...(REWIND ? [] : [button('Details', () => { location.hash = liveHash('player/' + p.uuid); })]));
     row.append(head, look);
     const name = safeName(p);
     if (controlsOn && name) {
@@ -5408,9 +5421,18 @@ function nearestPlayer(x, y, z) {
   return uuid;
 }
 function openContainerAt(x, y, z) {
+  if (REWIND) {
+    const player = following && players.get(following) ? following : nearestPlayer(x, y, z);
+    const view = DEMO.container(cameraDim, x, y, z);
+    if (!view) { toast('Nothing to open there: right-click a chest, barrel, shulker box, hopper, dispenser or dropper near the player.', true); return; }
+    showScreen({ kind: 'container', at: [view.x, view.y, view.z], player });
+    if (player) subscribe(player);
+    onContainer(view);
+    return;
+  }
   if (!socket || socket.readyState !== WebSocket.OPEN) return;
   // The inventory underneath: the player you follow, else the nearest one in this dimension.
-  const player = DEMO ? null : following && players.get(following) ? following : nearestPlayer(x, y, z);
+  const player = HOME ? null : following && players.get(following) ? following : nearestPlayer(x, y, z);
   showScreen({ kind: 'container', at: [x, y, z], player });
   if (player) subscribe(player);
   socket.send(JSON.stringify({ type: 'open_container', dimension: cameraDim, x, y, z }));
@@ -5421,7 +5443,7 @@ function paintScreen() {
   let el = null;
   if (screen.kind === 'inventory' || screen.kind === 'ender') {
     const p = players.get(screen.uuid);
-    if (inventoryUnavailable || !p) el = Object.assign(document.createElement('div'), { className: 'empty', textContent: DEMO ? 'This player isn’t in this location any more.' : 'This inventory is hidden: the player left the server.' });
+    if (inventoryUnavailable || !p) el = Object.assign(document.createElement('div'), { className: 'empty', textContent: REWIND ? 'What they carried wasn’t recorded: they were too far away.' : DEMO ? 'This player isn’t in this location any more.' : 'This inventory is hidden: the player left the server.' });
     else if (screen.kind === 'ender') el = enderScreen();
     else {
       el = inventoryScreen(p, slots, (index, x, y, opts) => editSlot('p', index, x, y, opts));
@@ -5505,6 +5527,7 @@ canvas.addEventListener('contextmenu', (event) => {
 
 // ---------- fullscreen ----------
 function toggleFullscreen() {
+  if (REWIND) { DEMO.fullscreen(); return; } // with its timeline
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   else stage.requestFullscreen().catch(() => toast('This browser refused fullscreen.', true));
 }
@@ -5539,7 +5562,7 @@ document.addEventListener('keydown', (event) => {
     event.preventDefault();
     const c = camera.position;
     const uuid = following && players.get(following) ? following : nearestPlayer(c.x, c.y, c.z);
-    if (uuid) openInventory(uuid); else toast(DEMO ? 'Nobody is in this location to open an inventory for.' : 'Nobody is in this dimension to open an inventory for.', true);
+    if (uuid) openInventory(uuid); else toast(REWIND ? 'Nobody is here to open an inventory for.' : DEMO ? 'Nobody is in this location to open an inventory for.' : 'Nobody is in this dimension to open an inventory for.', true);
   }
 }, true);
 // Keys while a screen is open go to it and nowhere else (no flying, no chat), as in the game.
@@ -5744,4 +5767,38 @@ export const parts = DEMO && {
   },
   entityCount: () => entities.size,
   following: () => following,
+  // and a rewind (public/js/dashboard/rewind.js)
+  ...(REWIND && {
+    entities, slots, hermite, startInflate, handleFrame, onServerMessage, spawnServerParticles, startFollow, flyTo, setCameraDimension, toggleSide, subscribe, prettyId, uniforms,
+    cameraDim: () => cameraDim, followMode: () => followMode, applySlots, paintSide, openInventory, openContainerAt,
+    // a line of chat, as the game's chat showed it
+    said(m) { pushChat(chatSegmentsFor(m)); },
+    // a block on its own, where one stood (null until the textures are in, or for one with no item to draw it from)
+    blockAt(block, x, y, z) {
+      const made = buildItem(block, 'none');
+      made?.position.set(x + 0.5, y + 0.5, z + 0.5);
+      return made;
+    },
+    clearParticles() { particlePool.length = 0; },
+    clearChat() { chatEntries.length = 0; chatLines.replaceChildren(); },
+    // what an open screen shows has changed with the time
+    repaint() {
+      if (!screen) return;
+      if (screen.kind === 'container' && screen.at) { const view = DEMO.container(cameraDim, ...screen.at); if (view && view !== screen.view) onContainer(view); }
+      schedulePaint();
+    },
+    setInventory(rows) { slots.clear(); inventoryUnavailable = !rows; applySlots(rows || []); schedulePaint(); },
+    // between two rewinds: everything of the last one goes; the textures, models and shaders stay for the next
+    reset() {
+      this.alone();
+      toggleSide(false);
+      queueSection(async () => clearSections());
+      clearSections();
+      for (const [key, root] of actorMeshes) { actorRoot.remove(root); disposeActor(root); actorMeshes.delete(key); }
+      tracks.clear();
+      actions.length = 0; seenActions.clear();
+      this.clearParticles();
+      this.clearChat();
+    },
+  }),
 };

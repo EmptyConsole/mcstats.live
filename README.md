@@ -78,6 +78,18 @@ scores, and a live death log.
 A live 3D view of your world in the browser, just like spectator mode. Fly through the terrain, and click a player to look in their inventory. You can also look into any chest, and watch what happens as it happens. Admins can also run commands and move items. You choose who may do
 either on your server's Roles page.
 
+### Moderation
+
+- **Rewinds**: when your anticheat flags a player, mcstats saves the moment as a 3D recording. Watch it from their eyes or from
+  anywhere around, slow it down, step through it tick by tick, and look in their inventory and the chests nearby.
+- **Works with the anticheat you have**: Grim, Vulcan, Matrix, Spartan, Themis, NoCheatPlus and many more, on their own or
+  with one line of setup, and Minecraft's own movement checks if you have none.
+- **What to look for, under the picture**: how fast they turned and clicked, how far they hit from, their speed and time in the air.
+- **`/mcstats flag`** lets players report someone themselves, once an hour each.
+- **Mods and admins** by Minecraft name or by account. A mod sees Moderation and nothing else of your admin pages.
+- **Coordinates are hidden** unless you show them, so a recording can't give a base away.
+- Rewinds are 10 seconds long. Partner servers can save up to 2 minutes and record a player for up to 15.
+
 ### Discord bot
 
 Add it to your Discord server in two clicks from your admin page. It answers `/online`, `/player`, `/top`, `/seen`,

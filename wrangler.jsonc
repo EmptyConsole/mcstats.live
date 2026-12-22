@@ -72,7 +72,10 @@
       { "name": "DISCORD_RELAY", "class_name": "DiscordRelay" },
       // LIVE_COPY is one per location in the home page's Liveview: a copy of its terrain, for visitors who don't fit
       // on the real server (src/live/democopy.js).
-      { "name": "LIVE_COPY", "class_name": "LiveCopy" }
+      { "name": "LIVE_COPY", "class_name": "LiveCopy" },
+      // REWINDS is one per server: the recordings on Admin → Moderation and the textures they're drawn with
+      // (src/moderation/store.js). Apart from TENANT so megabytes of recording never slow the server's stats.
+      { "name": "REWINDS", "class_name": "RewindStore" }
     ]
   },
   "migrations": [
@@ -81,7 +84,8 @@
     { "tag": "v3", "new_sqlite_classes": ["LiveRelay"] },
     { "tag": "v4", "new_sqlite_classes": ["Tenant", "Limiter"] },
     { "tag": "v5", "new_sqlite_classes": ["DiscordRelay"] },
-    { "tag": "v6", "new_sqlite_classes": ["LiveCopy"] }
+    { "tag": "v6", "new_sqlite_classes": ["LiveCopy"] },
+    { "tag": "v7", "new_sqlite_classes": ["RewindStore"] }
   ],
 
   // Secrets (npx wrangler secret put NAME), never put here:

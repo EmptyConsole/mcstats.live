@@ -39,6 +39,11 @@ import { TEAM_SOURCES, TEAM_USES, TEAM_WORDS } from '../stats/teamsync.js';
 import { cleanBackend, handleNetwork, linkName, shownBackends } from '../stats/backends.js';
 import { configFor, uploadOrigin } from '../site/site.js';
 import { cleanAddress } from '../site/status.js';
+import { makeRoom } from '../moderation/ingest.js';
+import { canModerate } from '../moderation/moderation.js';
+import { forMod } from '../moderation/plan.js';
+import { staffList } from '../moderation/staff.js';
+import { tellModeration } from '../live/link.js';
 
 const ADDRESS_RE = /^[A-Za-z0-9.-]+(:\d{1,5})?$/;
 const MINUTE = 60_000;
@@ -91,7 +96,35 @@ export class Tenant extends DurableObject {
 
   serverEnv(extra = {}) {
     // (STORAGE: the object's own storage, for work too big for one batch: an import, src/admin/imports/plan.js)
-    return tenantEnv(this.env, this.tenant, this.db, this.settings, { MOD_HEARD: (wait) => this.modHeard(wait), STORAGE: this.ctx.storage, ...extra });
+    // (TENANT_SELF, STAFF_CHANGED: Moderation's own settings, and telling the mod when the staff changed: src/moderation/)
+    return tenantEnv(this.env, this.tenant, this.db, this.settings, {
+      MOD_HEARD: (wait) => this.modHeard(wait), STORAGE: this.ctx.storage, TENANT_SELF: this, STAFF_CHANGED: () => this.staffChanged(), ...extra });
+  }
+
+  // Admin → Moderation's settings (src/moderation/plan.js checked them). Returns the server's env as it now is.
+  setModeration(settings) {
+    this.put('MODERATION', JSON.stringify(settings));
+    this.load();
+    return this.serverEnv();
+  }
+
+  // What the mod is told of them, with who the staff are (src/live/link.js, each time it connects and when any of it changes).
+  async moderationForMod() {
+    return forMod(this.serverEnv(), await staffList(this.db));
+  }
+
+  // The staff by Minecraft name changed: the mod hears, and nobody's remembered permissions are from before.
+  async staffChanged() {
+    const env = this.serverEnv();
+    for (const r of this.ctx.storage.sql.exec('SELECT email FROM user_perms').toArray()) forgetPerms(env, r.email);
+    await tellModeration(env);
+  }
+
+  // Whether the site's operators have made this server a partner (src/moderation/plan.js). Only they set it (Admin → Server).
+  async setPartner(on) {
+    this.put('PARTNER', on ? '1' : '');
+    this.load();
+    await tellModeration(this.serverEnv());
   }
 
   // When the mod last got an upload in (any of /api/ingest/*), kept in memory only: { at (ms), path }, or null since
@@ -143,6 +176,7 @@ export class Tenant extends DurableObject {
         // once an hour, fill in minutes an outage kept from being recorded (src/stats/gapfill.js)
         if (Math.floor(now / 60) % 60 === 7) {
           await fillGaps(env, now);
+          await makeRoom(env); // rewinds past their time (src/moderation/ingest.js)
           await prunePerf(env.DB, now); // and drop performance figures past their time (src/stats/perf.js)
           expireStage(this.ctx.storage.sql); // and an import nobody finished (src/admin/imports/plan.js)
         }
@@ -631,11 +665,11 @@ export class Tenant extends DurableObject {
 
   // For the Worker's own handling of a request (WebSockets, textures): who it is, and what it needs.
   // member: the signed-in account has a role here (not just a super admin looking in). admin: it may open the
-  // admin pages here (so the page gets their dictionary too, src/index.js).
+  // admin pages here (so the page gets their dictionary too, src/index.js). moderate: it may open Admin → Moderation.
   async gate(proof) {
     const who = await this.access(proof);
     const perms = who?.email ? await loadPerms(this.serverEnv(), { email: who.email }) : null;
-    return { who, member: !!perms?.role, admin: !!(perms?.admin || perms?.super), tenant: this.tenant, settings: { ...this.settings }, backends: await this.shownBackends() };
+    return { who, member: !!perms?.role, admin: !!(perms?.admin || perms?.super), moderate: canModerate(perms), tenant: this.tenant, settings: { ...this.settings }, backends: await this.shownBackends() };
   }
 
   // One row of an account's "Your servers" list (src/accounts/myservers.js): what the account is here, and who's on now.
@@ -706,7 +740,7 @@ export class Tenant extends DurableObject {
     const members = { owner: [], admin: [], member: [] };
     for (const r of sql.exec('SELECT email, role FROM user_perms').toArray()) {
       if (!r.email) continue;
-      members[ROLES.includes(r.role) ? r.role : 'member'].push(await emailTag(this.env, r.email));
+      members[members[r.role] ? r.role : 'member'].push(await emailTag(this.env, r.email));
     }
     const since = (days) => now - days * 86400;
     const online = await this.onlineNow().catch(() => null);

@@ -591,4 +591,7 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "{team} players killed by their own group": "Kendi grubu tarafından öldürülen {team} oyuncuları",
   "Killed by their own group": "Kendi grubu tarafından öldürülenler",
   "killed by their own group": "kendi grubu tarafından öldürülenler",
+  // the in-game commands of Moderation
+  "Report a player you think is cheating; the moment is recorded for the mods": "Hile yaptığını düşündüğün bir oyuncuyu bildir; o an moderatörler için kaydedilir",
+  "Record a player for a while (mods and admins)": "Bir oyuncuyu bir süre kaydet (moderatörler ve yöneticiler)",
 } };

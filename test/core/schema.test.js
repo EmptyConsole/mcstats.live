@@ -23,13 +23,13 @@ describe('server schema', () => {
       for (const t of d1Tables) {
         expect(mine, `table ${t}`).toContain(t);
         const cols = shape(sql.exec(`PRAGMA table_info(${t})`).toArray());
-        // user_perms gains a role and a chat_admin column here, and the checks, hours and the mod's list their AFK
+        // user_perms gains a role, a chat_admin and a moderation column here, and the checks, hours and the mod's list their AFK
         // columns (src/stats/afk.js), what's recorded which of a network's servers it came from (src/stats/backends.js), and
         // (mod 2.19.0) a session the address its player joined with and a death the item it was done with, and
         // (imports, src/admin/imports/plan.js) where a row came from, a session's AFK time and a death's unknown time;
         // everything else is identical
         const added = {
-          user_perms: [['role', 'TEXT', true, "'member'", 0], ['chat_admin', 'INTEGER', true, '0', 0]],
+          user_perms: [['role', 'TEXT', true, "'member'", 0], ['chat_admin', 'INTEGER', true, '0', 0], ['moderation', 'INTEGER', true, '0', 0]],
           snapshots: [['afk', 'INTEGER', true, '0', 0], ['source', 'TEXT', false, null, 0]],
           players: [['source', 'TEXT', false, null, 0]],
           hourly: [['afk_sum', 'INTEGER', true, '0', 0], ['active_peak', 'INTEGER', false, null, 0]],

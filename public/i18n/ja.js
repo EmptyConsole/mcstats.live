@@ -591,4 +591,7 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "{team} players killed by their own group": "自分のグループに倒された{team}のプレイヤー",
   "Killed by their own group": "自分のグループに倒された",
   "killed by their own group": "自分のグループに倒された",
+  // the in-game commands of Moderation
+  "Report a player you think is cheating; the moment is recorded for the mods": "チートをしていると思うプレイヤーを報告します。その瞬間がモデレーター向けに記録されます",
+  "Record a player for a while (mods and admins)": "プレイヤーをしばらく記録します(モデレーターと管理者)",
 } };

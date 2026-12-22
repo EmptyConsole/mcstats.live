@@ -24,15 +24,28 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-22 · mod 2.25.0, 2.25.1
+## 2026-12-22 · mod 2.25.0, 2.25.1, 2.26.0
 
 ### Website
+
+- **Moderation** on the admin page: when a player is flagged for cheating, the moment is saved as a **rewind**, a 3D recording with the
+  world, players, mobs, inventories and chests around them. Watch it from their eyes or from anywhere, at any speed or tick by
+  tick, with their turning, clicks, reach, speed and time in the air drawn underneath. Search and sort them, say whether
+  it was cheating, and leave notes for the other mods. Rewinds are 10 seconds long and kept for 7 days; partner servers can
+  save up to 2 minutes for 30 days, and record a player for up to 15 minutes. Coordinates are hidden unless an admin shows them (needs mod 2.26.0).
+- **Roles** has a **Mod** role, which gets Moderation and nothing else of the admin page, and **staff by Minecraft name**:
+  mods and admins who can flag and record players in game, and review rewinds once their account is connected.
 
 - **The home page's Liveview** loads its world from Cloudflare instead of from the Minecraft server. The server sends what
   has changed since, and then each change once, however many people are watching. Players, animals and everything they do still come straight
   from the server (needs mod 2.25.0).
 - **Liveview** stops asking the server for the world while you're on the player list, the log or the console, or in another
   tab (needs mod 2.25.0).
+
+### Mod 2.26.0
+
+- Records rewinds when a player is flagged: by one of over 20 anticheats, by Minecraft's own checks, or by a player with
+  `/mcstats flag`. [Details](mod/CHANGELOG.md#2260-2026-12-22)
 
 ### Mod 2.25.1
 

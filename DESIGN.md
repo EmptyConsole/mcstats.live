@@ -312,6 +312,28 @@ eye, a title, one or two sentences, and at most one field and one button.
 The console (`.lv-console`) is the one place with a fixed-width face (`ui-monospace`, 12.5px), so command output
 lines up.
 
+## Moderation
+
+Admin → Moderation ([public/js/dashboard/moderation.js](public/js/dashboard/moderation.js)) is a list to work through, so it opens on what's
+left **to review**. A row (`.rw-row`) is a 32px head, the name over what they were flagged for, how many flags, a verdict, and
+when. Reviewed rows step back to 62% on the head and name. A verdict is a tag in its own colour on 14% of it
+(`.rw-verdict`: cheating `--critical`, not cheating `--good`, unsure `--admin-only`).
+
+**One rewind's page** puts the recording first, then two columns: what to decide (3 parts) and the figures (2 parts), one column under 800px.
+The player (`.rw-player`) is Liveview's stage with a bar and a strip under it, in one frame:
+
+| Part | Class | Exact values |
+| --- | --- | --- |
+| Stage | `.rw-stage` | `clamp(320px, 56vh, 640px)`; everything over it is Liveview's own recipe. The players list is a 300px panel at the right, so the world stays in view |
+| Play | `.rw-play` | 38×30px, solid `--series-1`: the one filled button in the bar |
+| Clock | `.rw-clock` | `400 30px/1 var(--px-30)`, counted from the flag: `−1.1s`, `+2.0s` |
+| Strip | `.rw-line` | five 26px lanes; bars 2px wide in `--series-1`, a hit from too far in `--critical` |
+| Flag | `.rw-flag` | a pixel pennant on a 2px `--critical` pole, standing where it was raised |
+| Playhead | `.rw-head` | 2px `--ink` with a 10×8px square head |
+
+The strip is the page's signature: the evidence and the scrubber are the same thing, so what looks wrong is where you
+click. **The before-and-after line** (`.rw-split`) in the settings is the same idea with the flag's red post standing in it.
+
 ## Landing page
 
 The home page (`/`, [public/index.html](public/index.html), [public/js/home/home.js](public/js/home/home.js), [public/js/home/homesky.js](public/js/home/homesky.js),

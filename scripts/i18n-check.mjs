@@ -8,8 +8,9 @@
 //   node scripts/i18n-check.mjs
 import fs from 'fs';
 import { LANGS } from '../src/pages/lang.js';
-// (and public/js/dashboard/admin-data.js, the Import and Export data pages, which say theirs the same way)
-const app = fs.readFileSync('public/js/dashboard/app.js', 'utf8') + fs.readFileSync('public/js/dashboard/admin-data.js', 'utf8');
+// (and what app.js loads when it's opened: admin-data.js, the Import and Export data pages, and moderation.js and
+// rewind.js, the Moderation page and its player, which say theirs the same way)
+const app = ['app', 'admin-data', 'moderation', 'rewind'].map((f) => fs.readFileSync(`public/js/dashboard/${f}.js`, 'utf8')).join('');
 const unq = (s) => s.replace(/\\'/g, "'").replace(/\\\\/g, '\\');
 const keys = new Map(); // English text -> null, or [one, other] for a count (Ln)
 for (const m of app.matchAll(/\bL(?:parts)?\('((?:[^'\\]|\\.)*)'/g)) keys.set(unq(m[1]), null);

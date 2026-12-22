@@ -2433,7 +2433,7 @@ a.pcb-who:hover { text-decoration: underline; }
    (frame + lift) so it reads over any sky. The game's own screens, chat lines and tooltips inside the
    stage copy the game, like item tooltips elsewhere. Amber marks controls: the button that turns them
    on, and anything that would change the world. */
-#view-live [hidden] { display: none !important; }
+:is(#view-live, #view-rewind) [hidden] { display: none !important; }
 #tab-live[hidden] { display: none; }
 /* names here are always the game's own, so the IGN / Name switch has nothing to do */
 .live-mode .name-toggle { display: none; }
@@ -2449,8 +2449,8 @@ a.pcb-who:hover { text-decoration: underline; }
   color: var(--ink-2); background: var(--surface-2); --pc: var(--surface-2); box-shadow: var(--pixel);
 }
 .lv-control:hover { color: var(--ink); --pc: var(--grid); background: var(--grid); }
-.lv-control:focus-visible, .lv-tools button:focus-visible, .lv-screen-close:focus-visible, #view-live .btn:focus-visible,
-#view-live .seg button:focus-visible, #view-live .adm-tabs a:focus-visible, #view-live .icon-btn:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+.lv-control:focus-visible, .lv-tools button:focus-visible, .lv-screen-close:focus-visible, :is(#view-live, #view-rewind) .btn:focus-visible,
+:is(#view-live, #view-rewind) .seg button:focus-visible, #view-live .adm-tabs a:focus-visible, :is(#view-live, #view-rewind) .icon-btn:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
 .lv-control[aria-pressed="true"] { color: #241b02; --pc: var(--warning); background: var(--warning); box-shadow: var(--pixel), var(--drop-sm); }
 .lv-control[aria-pressed="true"]:hover { filter: brightness(1.06); }
 .lv-lock { flex: none; overflow: visible; }
@@ -2490,8 +2490,8 @@ a.pcb-who:hover { text-decoration: underline; }
 
 /* the stage */
 .lv-stage { position: relative; height: clamp(360px, 62vh, 760px); overflow: hidden; background: var(--stage); }
-.lv-stage > #lv-view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; cursor: crosshair; }
-.lv-stage > #lv-view:focus-visible { box-shadow: inset 0 0 0 2px var(--series-1); }
+.lv-stage > :is(#lv-view, .lv-canvas) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; cursor: crosshair; }
+.lv-stage > :is(#lv-view, .lv-canvas):focus-visible { box-shadow: inset 0 0 0 2px var(--series-1); }
 .lv-stage:fullscreen { height: 100vh; }
 /* where the camera is, the way the game's own debug text looks: pixel digits with a flat shadow */
 .lv-hud { position: absolute; left: 12px; top: 10px; z-index: 1; display: grid; gap: 1px; color: #fff; pointer-events: none; }
@@ -2730,6 +2730,7 @@ a.pcb-who:hover { text-decoration: underline; }
 
 /* admin: roles (super admins) */
 .role-table th.role-box, .role-table td.role-box { width: 1%; padding: 4px 10px; text-align: center; white-space: nowrap; }
+.role-table th.role-box { white-space: normal; vertical-align: bottom; } /* two words, two lines */
 .role-table td.role-box input { width: 14px; height: 14px; margin: 0; vertical-align: middle; cursor: pointer; }
 .role-table td.role-box input:disabled { cursor: default; }
 .role-who { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 0; }
@@ -3449,7 +3450,7 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 /* closed, the last ten lines show, like the game's */
 .ld-chat:not(.open) .ld-line:nth-last-child(n + 11) { display: none; }
 /* no list of keys beside the screen here, so the screen sits in the middle */
-.ld-stage .lv-screen-wrap > div { grid-template-columns: 352px; grid-template-areas: "bar" "screen"; }
+:is(.ld-stage, .rw-stage) .lv-screen-wrap > div { grid-template-columns: 352px; grid-template-areas: "bar" "screen"; }
 /* the game's inventory screens, its own textures (inventory.png, and generic_54.png's top over its bottom for the
    barrel), 2 CSS pixels to each of the game's; the slots, labels and the player are laid over them where the game puts them */
 .ld-gui { width: 352px; height: 332px; background: #c6c6c6; image-rendering: pixelated; }
@@ -4758,3 +4759,149 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .cfg-field input[type="number"] { width: 80px; }
 .cfg-head { margin: 8px 0 0; font-size: 14px; }
 .cfg-out { max-height: 320px; overflow: auto; }
+
+/* Admin → Moderation (public/js/dashboard/moderation.js): the list of rewinds, one rewind's page, and what gets recorded */
+.adm-mod .afind, .adm-mod .adm-rail-list > :not(#adm-tab-rewinds) { display: none; } /* all a mod has of Admin */
+.rw-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.rw-search { flex: 1 1 200px; min-width: 0; }
+.rw-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) 82px auto 84px; align-items: center; gap: 12px; padding: 9px 8px; border-top: 1px solid var(--grid); color: var(--ink); text-decoration: none; }
+.rw-row:hover { background: var(--hover); }
+.rw-row:focus-visible, .rw-flagrow:focus-visible, .rw-pick:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
+.rw-row img, .rw-top img, .rw-now img, .rw-pick img, .staff-row img { image-rendering: pixelated; display: block; }
+.rw-row img { width: 32px; height: 32px; }
+.rw-done img, .rw-done .rw-who { opacity: 0.62; }
+.rw-who { display: grid; min-width: 0; }
+.rw-who strong { font-size: 14px; font-weight: 650; }
+.rw-who strong, .rw-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rw-what { font-size: 13px; color: var(--ink-2); }
+.rw-count { font-size: 12.5px; color: var(--muted); white-space: nowrap; text-align: end; }
+.rw-count b { font: 400 20px/1 var(--px-20); color: var(--ink); vertical-align: -1px; }
+.rw-tags { display: flex; justify-content: flex-end; gap: 6px; }
+.rw-tags .an-tag { margin: 0; }
+.rw-when { display: grid; justify-items: end; font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rw-empty { padding: 30px 12px; max-width: 62ch; margin: 0 auto; text-align: center; }
+.rw-list + .btn { margin-top: 10px; }
+.rw-verdict { display: inline-block; padding: 0 7px; font-size: 11.5px; font-weight: 650; line-height: 18px; white-space: nowrap; color: var(--rv); background: color-mix(in srgb, var(--rv) 14%, var(--surface-2)); }
+.rw-cheating { --rv: var(--critical); }
+.rw-clean { --rv: var(--good); }
+.rw-unsure { --rv: var(--admin-only); }
+.rw-live { color: var(--critical); }
+
+.rw-record { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 18px; }
+.rw-record .adm-input { width: 200px; }
+.rw-record .lv-range { width: 220px; font-size: 13px; }
+.rw-picks { display: flex; flex-wrap: wrap; gap: 8px 10px; margin: 12px 0 4px; }
+.rw-pick { display: inline-flex; align-items: center; gap: 8px; padding: 0 10px 0 0; border: 0; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; --pc: var(--raise); background: var(--raise); box-shadow: var(--pixel); }
+.rw-pick:hover { --pc: var(--surface-2); background: var(--surface-2); }
+.rw-now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 12px 0; padding: 7px 10px; background: var(--surface-2); font-size: 13.5px; }
+.rw-now .btn { margin-inline-start: auto; }
+
+/* (a column that can be narrower than the longest thing in it, so nothing pokes out on a phone) */
+.rw-fields { grid-template-columns: minmax(0, 1fr); }
+.rw-fields > * { min-width: 0; }
+.rw-other .imp-code { white-space: pre-wrap; }
+/* how much is saved: seconds before the flag, the flag itself, seconds after, and what's left of the most there can be */
+.rw-label { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.rw-span { gap: 8px; }
+.rw-split { display: flex; align-items: center; height: 18px; background: linear-gradient(var(--edge), var(--edge)) center / 100% 2px no-repeat; }
+.rw-split i { flex: var(--b) 0 0; height: 10px; background: color-mix(in srgb, var(--series-1) 45%, var(--surface)); transition: flex 0.2s; }
+.rw-split b { flex: none; width: 4px; height: 18px; background: var(--critical); }
+.rw-split u { flex: var(--a) 0 0; height: 10px; background: var(--series-1); transition: flex 0.2s; }
+.rw-split::after { content: ''; flex: var(--rest) 0 0; transition: flex 0.2s; }
+.rw-span .lv-range { font-size: 13px; }
+.rw-other summary { display: flex; align-items: center; gap: 8px; width: max-content; padding: 4px 0; font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer; list-style: none; }
+.rw-other summary::-webkit-details-marker { display: none; }
+.rw-other summary::before { content: ''; width: 6px; height: 10px; background: var(--muted); clip-path: polygon(0 0, 33% 0, 33% 20%, 66% 20%, 66% 40%, 100% 40%, 100% 60%, 66% 60%, 66% 80%, 33% 80%, 33% 100%, 0 100%); transition: transform 0.2s; }
+.rw-other[open] summary::before { transform: rotate(90deg); }
+.rw-other summary:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+.rw-other .imp-code { display: inline-block; margin: 0 0 10px; }
+.rw-patterns { width: 100%; max-width: 520px; font: 12.5px/1.5 ui-monospace, monospace; }
+
+/* one rewind's page */
+.rw-top { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+.rw-top img { width: 64px; height: 64px; }
+.rw-top h1 { margin: 0; font: 400 40px/1.05 var(--px-40); }
+.rw-top h1 a { color: inherit; text-decoration: none; }
+.rw-top h1 a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.rw-top p { margin: 2px 0 0; font-size: 15px; color: var(--ink-2); max-width: 76ch; }
+.rw-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; margin-top: 14px; align-items: start; }
+.rw-col > .card:first-child { margin-top: 0; }
+.rw-choice { display: flex; width: max-content; max-width: 100%; margin-bottom: 8px; }
+.rw-choice button { padding: 0 16px; }
+.rw-col textarea { width: 100%; margin: 10px 0 8px; resize: vertical; }
+.rw-keep { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--grid); }
+.rw-delete { margin-inline-start: auto; color: var(--critical); }
+.rw-delete.armed { color: #fff; --pc: var(--critical); background: var(--critical); box-shadow: var(--pixel); }
+.rw-flags { max-height: 320px; overflow: auto; scrollbar-width: thin; }
+.rw-flagrow { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; width: 100%; padding: 6px 6px; border: 0; border-top: 1px solid var(--grid); font: inherit; text-align: start; color: var(--ink); background: none; }
+button.rw-flagrow { cursor: pointer; }
+button.rw-flagrow:hover { background: var(--hover); }
+.rw-t { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.rw-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0; margin: 0; font-size: 13px; }
+.rw-facts + .rw-facts { margin-top: 10px; }
+.rw-facts :is(dt, dd) { margin: 0; padding: 5px 0; border-top: 1px solid var(--grid); }
+.rw-facts dt { padding-inline-end: 16px; color: var(--ink-2); }
+.rw-facts dd { text-align: end; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rw-earlier { display: grid; margin-top: 10px; font-size: 13px; }
+.rw-earlier a { display: flex; align-items: center; gap: 8px; padding: 6px; border-top: 1px solid var(--grid); color: var(--ink); text-decoration: none; }
+.rw-earlier a:hover { background: var(--hover); }
+.rw-earlier a > :last-child { margin-inline-start: auto; }
+.rw-chat { display: grid; gap: 3px; max-height: 260px; overflow: auto; font-size: 13.5px; }
+.rw-chat time { margin-inline-end: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rw-them { background: color-mix(in srgb, var(--warning) 14%, transparent); }
+
+/* the player (public/js/dashboard/rewind.js): the world, its controls, and the strip of what they did over time */
+.rw-player { display: flex; flex-direction: column; background: var(--surface); box-shadow: var(--frame), var(--drop); }
+.rw-stage { height: clamp(320px, 56vh, 640px); }
+.rw-player:fullscreen { box-shadow: none; }
+.rw-player:fullscreen .rw-stage { flex: 1; height: auto; min-height: 0; }
+.rw-stage .lv-side { left: auto; width: min(300px, 100%); box-shadow: -2px 0 0 var(--edge); }
+.rw-load { position: absolute; inset: 0; z-index: 8; display: grid; align-content: center; justify-items: center; gap: 12px; font-size: 14px; font-weight: 600; color: var(--ink-2); background: var(--stage); }
+.rw-load .imp-bar { width: min(260px, 60%); }
+.rw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px 8px; }
+.rw-go { display: flex; align-items: center; gap: 6px; }
+.rw-play { display: grid; place-items: center; width: 38px; height: 30px; padding: 0; border: 0; cursor: pointer; color: var(--accent-ink); --pc: var(--series-1); background: var(--series-1); box-shadow: var(--pixel); }
+.rw-play:hover { filter: brightness(1.08); }
+.rw-play:focus-visible, .rw-line:focus-visible { outline: 2px solid var(--series-1); outline-offset: 3px; }
+.rw-clock { min-width: 72px; font: 400 30px/1 var(--px-30); font-variant-numeric: tabular-nums; }
+.rw-bar > .icon-btn { margin-inline-start: auto; }
+/* figures with a sign or a unit read left to right in every language */
+.rw-clock, .rw-t, .rw-speeds { direction: ltr; }
+.rw-strip { display: grid; grid-template-columns: 74px minmax(0, 1fr) 96px; gap: 0 10px; padding: 16px 12px 12px; }
+.rw-lane-names, .rw-lane-now { display: grid; grid-auto-rows: 1fr; align-items: center; height: 130px; font-size: 12px; }
+.rw-lane-names { color: var(--ink-2); font-weight: 600; }
+.rw-lane-names span { cursor: help; }
+.rw-lane-now { text-align: end; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rw-line { position: relative; height: 130px; cursor: pointer; touch-action: none; direction: ltr; }
+.rw-lanes { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rw-head { position: absolute; top: -8px; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); pointer-events: none; }
+.rw-head::before { content: ''; position: absolute; left: -4px; top: -2px; width: 10px; height: 8px; background: var(--ink); }
+/* a flag: a pixel pennant standing on the strip where it was raised */
+.rw-flag { position: absolute; z-index: 1; top: -14px; bottom: 0; width: 14px; margin-left: -1px; padding: 0; border: 0; background: linear-gradient(var(--critical), var(--critical)) 0 0 / 2px 100% no-repeat; cursor: pointer; }
+.rw-flag::before { content: ''; position: absolute; left: 2px; top: 0; width: 8px; height: 8px; background: var(--critical); clip-path: polygon(0 0, 50% 0, 50% 25%, 100% 25%, 100% 75%, 50% 75%, 50% 100%, 0 100%); }
+.rw-none { padding: 40px 12px; }
+
+/* Admin → Roles: staff by Minecraft name */
+.staff-list { margin-bottom: 12px; }
+.staff-row { display: flex; align-items: center; gap: 10px; padding: 7px 4px; border-top: 1px solid var(--grid); }
+.staff-who { display: grid; flex: 1; min-width: 0; font-size: 13.5px; }
+.staff-who .muted { font-size: 12px; }
+.adm-note.staff-warn { margin: 8px 0 12px; }
+
+@media (max-width: 800px) {
+  .rw-cols { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .rw-row { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 4px 10px; }
+  .rw-row .rw-count { display: none; }
+  .rw-row .rw-tags { grid-column: 2; grid-row: 2; justify-content: flex-start; }
+  .rw-row .rw-when { grid-column: 3; grid-row: 1; }
+  .rw-row .rw-tags:empty { display: none; }
+}
+@media (max-width: 600px) {
+  .rw-top { align-items: flex-start; gap: 12px; }
+  .rw-top img { width: 48px; height: 48px; }
+  .rw-top h1 { font: 400 30px/1.05 var(--px-30); }
+  .rw-stage { height: 46vh; }
+  .rw-strip { grid-template-columns: 56px minmax(0, 1fr); padding-inline: 10px; }
+  .rw-lane-now { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .rw-split :is(i, u), .rw-split::after { transition: none; } }

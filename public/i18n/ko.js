@@ -591,4 +591,7 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "{team} players killed by their own group": "자기 그룹에게 죽은 {team} 플레이어",
   "Killed by their own group": "자기 그룹에게 죽음",
   "killed by their own group": "자기 그룹에게 죽음",
+  // the in-game commands of Moderation
+  "Report a player you think is cheating; the moment is recorded for the mods": "치트를 쓴다고 생각되는 플레이어를 신고합니다. 그 순간이 중재자를 위해 녹화됩니다",
+  "Record a player for a while (mods and admins)": "플레이어를 한동안 녹화합니다(중재자와 관리자)",
 } };

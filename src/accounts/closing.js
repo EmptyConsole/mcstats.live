@@ -95,6 +95,7 @@ export async function purgeClosed(env) {
       continue;
     }
     await dropSockets(env, r.id);
+    if (env.REWINDS) await env.REWINDS.get(env.REWINDS.idFromName(r.id)).wipe(); // its recordings (src/moderation/store.js)
     await deleteServerRows(env, r.id);
     forgetSlug(r.slug);
     console.log(`closing: ${r.slug} deleted, a week after it closed; its address is free`);

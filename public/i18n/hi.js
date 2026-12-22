@@ -591,4 +591,7 @@ window.MCS_I18N = { lang: 'hi', strings: {
   "{team} players killed by their own group": "अपने ही समूह द्वारा मारे गए {team} खिलाड़ी",
   "Killed by their own group": "अपने ही समूह द्वारा मारे गए",
   "killed by their own group": "अपने ही समूह द्वारा मारे गए",
+  // the in-game commands of Moderation
+  "Report a player you think is cheating; the moment is recorded for the mods": "जिस खिलाड़ी पर चीट करने का शक हो उसकी रिपोर्ट करें; वह पल मॉडरेटरों के लिए रिकॉर्ड हो जाता है",
+  "Record a player for a while (mods and admins)": "किसी खिलाड़ी को कुछ देर रिकॉर्ड करें (मॉडरेटर और एडमिन)",
 } };

@@ -36,6 +36,9 @@ import { readPerf } from '../stats/perf.js';
 import { currentImport, handleImport } from '../admin/imports/plan.js';
 import { handleExport } from '../admin/export.js';
 import { silences } from '../stats/silences.js';
+import { handleModeration } from '../moderation/moderation.js';
+import { ingestModeration, ingestRewind } from '../moderation/ingest.js';
+import { handleStaff } from '../moderation/staff.js';
 
 const DAY = 86400;
 
@@ -100,6 +103,12 @@ export async function handleApi(request, env, url, ctx) {
     return ingestAdvancements(request, env);
   }
   // files from the server's resource pack, for custom items and armor (src/stats/pack.js)
+  // who was flagged, and how their recording is going (src/moderation/ingest.js); the recording itself is ingestRewind's
+  if (url.pathname === '/api/ingest/moderation') {
+    if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+    return ingestModeration(request, env);
+  }
+  if (url.pathname.startsWith('/api/ingest/rewind/')) return ingestRewind(request, env, url);
   if (url.pathname === '/api/ingest/pack') {
     if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
     return ingestPack(request, env);
@@ -119,6 +128,8 @@ export async function handleApi(request, env, url, ctx) {
   if (url.pathname === '/api/me') return me(env, who);
   if (!who.perms.view) return json({ error: 'no_access' }, 403);
   // Roles: the server's owners set its members' roles and permissions.
+  if (url.pathname === '/api/admin/staff') return handleStaff(request, env, url, who, () => env.STAFF_CHANGED?.());
+  if (url.pathname === '/api/moderation' || url.pathname.startsWith('/api/moderation/')) return handleModeration(request, env, url, who, env.TENANT_SELF ?? null);
   if (url.pathname === '/api/admin/roles') return handleRoles(request, env, url, who, () => serverAccess(env));
 
   // Chat from the dashboard, for accounts Roles lets chat: as their player (Admin → Players), or as Admin.

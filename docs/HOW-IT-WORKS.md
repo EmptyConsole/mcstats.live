@@ -224,7 +224,7 @@ log is left empty.
 
 `#/admin` (linked in the footer for admins only) is one page with a menu down the left: **Players**, **Teams**,
 **Layout**, **Server**, **Extensions**, **Chat and deaths**, **Mod and commands**, **Connection and data**, **Analytics**, and, for
-owners and admins, **Roles**. On a
+owners and admins, **Roles**. **Moderation** is there too, and is all a mod sees. On a
 phone the menu is a strip that scrolls sideways. One Save bar at the bottom covers every section. It only
 appears when something is unsaved, lists each change, and puts a count on the section it belongs to. Reset
 puts that draft back. Nothing on the site changes until Save, and Save applies all of it or none of it.
@@ -583,7 +583,7 @@ tracked by mcstats" notice and `/mcstats` menus, so those work with web chat off
 ### Roles (who may do what)
 
 `#/admin/roles` (**Roles**, super admins only) is a table of everyone the site knows about (whoever has
-opened it, is on the roster, or was added there by email) with five permissions each, ticked independently and
+opened it, is on the roster, or was added there by email) with six permissions each, ticked independently and
 saved at once (table `user_perms`, `src/accounts/roles.js`):
 
 | Permission | Lets them |
@@ -591,11 +591,12 @@ saved at once (table `user_perms`, `src/accounts/roles.js`):
 | **View** | See the dashboard at all. Without it every page says the account has no access. |
 | **Chat** | Send chat and whispers from the Chat log, as whoever the row's **Chats as** says (below). |
 | **Admin page** | The admin page, except Roles. |
+| **Moderation** | Review [rewinds](#moderation), and nothing else of the admin page. |
 | **Liveview** | Watch through Liveview. |
 | **Liveview controls** | Run commands (as the server console) and move items from Liveview. |
 
-Everything here is per server. Each member has a **role**, which sets their ticks: **Owner** (all five, and this
-section), **Admin** (all five) and **Member** (View and Chat). Anyone who can look at the server becomes a member by
+Everything here is per server. Each member has a **role**, which sets their ticks: **Owner** (all six, and this
+section), **Admin** (all six), **Mod** (View, Chat and Moderation) and **Member** (View and Chat). Anyone who can look at the server becomes a member by
 signing in on it; owners add admins and members here (or on `/new`), switch single ticks, and remove members.
 
 **Making an owner**: the role dropdown's **Owner…** opens a dialog that says what an owner can do and asks for the
@@ -618,6 +619,14 @@ npx wrangler secret put SUPER_ADMIN_EMAIL
 ```
 
 For local development, add `SUPER_ADMIN_EMAIL=` with your `DEV_EMAIL` to `.dev.vars`.
+
+**Staff by Minecraft name** (the card under the table, `src/moderation/staff.js`) sets mods and admins by the name they play under. In
+game they can use `/mcstats flag` without the hour's wait and, on partner servers, `/mcstats record`. On the site they get
+[Moderation](#moderation), once an mcstats account is connected to that player (`/mcstats connect`), and only that, whichever of the two
+they are: a name is easier to come by than an account an owner picked, so it never gives Liveview or commands. An admin by name can also delete
+rewinds and change Moderation's settings. Players are kept by uuid once they've been on the server, so a new name
+doesn't lose them the role or give it to whoever takes the old one. On a [cracked](#cracked-or-premium) server a name proves
+nothing, so there it only counts in game.
 
 The old `ADMIN_EMAIL` secret only matters once: `scripts/legacy/copy-tenant.mjs` makes those emails admins of the first
 server. Players, teams, real names, chat emails and eggs are changed on the page; there is no roster file to keep in step any more.
@@ -845,6 +854,62 @@ they could send (mod/PROTOCOL.md → The home page's demo).
 - **Without the setting**, on a dev server for example, or until there's a mod or a copy to show, the page has a small
   made-up world instead (`public/js/home/homelive.js`).
 - The page draws with the dashboard's own `public/js/dashboard/liveview.js`, given hooks by `public/js/home/homelivedemo.js`.
+
+## Moderation
+
+`#/admin/rewinds` (**Moderation** on the admin page) lists the players who were flagged for cheating. Each has a **rewind**: a
+3D recording of the moment, from some seconds before the flag to some after, that can be paused, slowed down and
+looked at from anywhere. It needs mod 2.26.0 or newer with Liveview on in its config (`liveview`), since the recorder is part of Liveview.
+
+**What makes one** (`kind` in the `rewinds` table):
+
+- **An anticheat** (`anticheat`). The mod listens to the ones it knows by itself, and to Minecraft's own movement checks; for any
+  other there's a console command and a line to match. [mod/README.md](../mod/README.md#moderation-2260) has the list. Each can be switched off.
+- **A player** (`player`, or `staff` for a mod or admin) using `/mcstats flag <player> [why]`. A player can do that once an
+  hour; mods and admins as often as they like. It can be for staff only, or off.
+- **A recording** (`record`): mods and admins of a partner server record someone for 1 to 15 minutes, from the page or with
+  `/mcstats record <player> <minutes>`.
+
+Another flag on someone who's being recorded already is added to that rewind and never starts a second one.
+
+**Free and partner servers** (`src/moderation/plan.js`). A server is on the free plan unless a super admin ticks **Partner** on
+its Admin → Server page (the `PARTNER` setting, which nobody else can change or see the switch for):
+
+| | Free | Partner |
+| --- | --- | --- |
+| Length | 5 s before the flag, 5 s after | up to 120 s, split any way |
+| Recording a player | no | 1 to 15 minutes |
+| Kept | 7 days, 50 at most | 30 days, 500 at most |
+| Size of one, at most | 12 MB | 64 MB |
+
+A **saved** rewind is kept until someone deletes it (40 at most, or 450). Past the cap the oldest unsaved ones go first.
+
+**Who can use it**: whoever has the **Moderation** permission ([Roles](#roles-who-may-do-what)), and staff by Minecraft name whose
+account is connected. They review: say whether the player was cheating, leave a note, save a rewind, record a player. Deleting one and the
+settings are for the server's admins (`canRun`). A mod gets this page and nothing else of the admin page. Nothing here
+punishes anyone, and the player isn't told.
+
+**Coordinates are hidden** unless an admin switches that off (`coords_hidden`), so a mod can't use a rewind to find a base. A
+recording's own positions are measured from a point near where it was made. Where that point is in the world is a separate
+field, which the API leaves out while coordinates are hidden, for everyone.
+
+**How it's recorded** (`mod/src/main/java/dev/mcserverstats/rewind/`). The mod always keeps the last seconds in memory
+(`Tape`: where everyone is every tick, and what's within 24 blocks of them every fourth, as plain numbers in one ring). On
+a flag it opens a `Recording`, which is a viewer of Liveview's own hub whose camera is the player, and so gets the terrain, players, mobs,
+particles and actions a Liveview page would, plus every inventory nearby and what's in every chest around. It's sent
+here in zipped parts of about a megabyte while it's made. [mod/PROTOCOL.md](../mod/PROTOCOL.md#rewinds-2260) has the format.
+
+**Where it's kept.** The list, flags, verdicts and notes are in the server's own database (`rewinds`, `flags`, `staff`). The recordings
+are in a **RewindStore**, a Durable Object of their own for each server (`src/moderation/store.js`), so megabytes of terrain never slow
+down the pages' own database. The textures they're drawn with are kept there once and shared by every rewind.
+Uploads come in on `/api/ingest/moderation` and `/api/ingest/rewind/*` with the mod's key; what a server may keep is checked again there.
+
+**How it's played** (`public/js/dashboard/rewind.js`). The page unpacks the parts in the browser, then draws them with a second copy of
+Liveview's renderer (`liveview.js?rewind=N`), told by hooks where everyone is at the moment being shown. There's one such copy, handed
+from one rewind to the next, so going through a list of them is quick and their memory is let go. Under the picture a strip shows what a moderator
+looks for: how far the player turned each tick, their clicks, their hits (red past 3.3 blocks, measured from
+the eyes to the nearest edge of whoever was hit), their speed, and when they were off the ground. These are for a person to
+judge: a laggy connection can make an honest player look strange, which is why ping and tick time are beside them.
 
 ## Live online list
 

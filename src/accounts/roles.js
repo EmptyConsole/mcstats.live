@@ -1,12 +1,13 @@
 // Who may do what on one server's dashboard. Everything here is that server's: its user_perms table lives in
 // its own database, so being someone on one server means nothing on another.
 //
-// A member is a row in user_perms: an email with a role and five permissions, each on or off:
+// A member is a row in user_perms: an email with a role and six permissions, each on or off:
 //   view         see the dashboard at all
 //   chat         send chat and whispers from it, as the player Admin → Players links the email to, or as Admin
 //                for someone set to on the Roles tab (chat_admin). Owners and admins with no player send as
 //                Admin anyway; a member with none can't
 //   admin        the admin page: settings and analytics
+//   moderation   Admin → Moderation, and nothing else there: the rewinds of players flagged for cheating (src/moderation/)
 //   liveview     watch through Liveview
 //   liveview_op  Liveview's controls: commands and item moves
 // With a mod from 2.22.0 these alone decide who uses Liveview. An older one also keeps its own list of accounts
@@ -18,14 +19,18 @@
 //           changed or removed by anyone but a super admin.
 //   admin   everything an owner can do but make owners: the Roles tab (who's a member, and with what), the
 //           server's address, password and visibility, and Admin → Discord's linking and sharing too.
+//   mod     look, chat and Moderation: no Liveview, no commands, nothing else of the admin page.
 //   member  look and chat. Anyone who can see the server (its password, or it's public) becomes one by
 //           choosing to use their mcstats account on it (src/core/tenant.js, /api/auth/enter).
+// Mods and admins can also be named by their Minecraft name (src/moderation/staff.js), which gives an account connected to
+// that player Moderation and nothing more; loadPerms says so as staff: 'mod' or 'admin'.
 // Owners and admins can switch single permissions on or off for anyone but an owner, and remove members.
 //
 // Super admins (the SUPER_ADMIN_EMAIL secret) run the site: signed in to that account, they can do
 // everything there, owners' things included, and can't be locked out.
 //
 //   GET  /api/admin/roles   everyone known to this server, with their role and permissions
+//   GET, POST /api/admin/staff   mods and admins by Minecraft name (src/moderation/staff.js)
 //   POST /api/admin/roles   { email, role }                    add or change a member (role sets the permissions)
 //                           { email, role: 'owner', password } make them an owner; password is the account
 //                                                              password of whoever is asking
@@ -39,9 +44,10 @@ import { currentSeason } from '../stats/seasons.js';
 import { json } from '../core/util.js';
 import { limit, tooMany } from '../core/limiter.js';
 import { checkAccountPassword } from './password.js';
+import { staffLevel } from '../moderation/staff.js';
 
-export const PERMS = ['view', 'chat', 'admin', 'liveview', 'liveview_op'];
-export const ROLES = ['owner', 'admin', 'member'];
+export const PERMS = ['view', 'chat', 'admin', 'liveview', 'liveview_op', 'moderation'];
+export const ROLES = ['owner', 'admin', 'mod', 'member'];
 const EMAIL_RE = /^[^\s@"'<>]{1,64}@[^\s@"'<>]{1,180}$/;
 const ADMIN_IGN = '@admin'; // roster_email's stand-in IGN for someone the roster file says chats as Admin (src/live/link.js)
 const CACHE_MS = 30_000;
@@ -59,13 +65,14 @@ const ALL = Object.fromEntries(PERMS.map((p) => [p, true]));
 export const PRESETS = {
   owner: { ...ALL },
   admin: { ...ALL },
-  member: { view: true, chat: true, admin: false, liveview: false, liveview_op: false },
+  mod: { view: true, chat: true, admin: false, liveview: false, liveview_op: false, moderation: true },
+  member: { view: true, chat: true, admin: false, liveview: false, liveview_op: false, moderation: false },
 };
-const LOOK = { view: true, chat: false, admin: false, liveview: false, liveview_op: false };
+const LOOK = { view: true, chat: false, admin: false, liveview: false, liveview_op: false, moderation: false };
 const fromRow = (row) => Object.fromEntries(PERMS.map((p) => [p, !!row[p]]));
 const cacheKey = (env, email) => `${env.TENANT?.id || ''}\u0000${email}`;
 
-// { view, chat, admin, liveview, liveview_op, role, owner, super } for someone on this server. Without an
+// { view, chat, admin, liveview, liveview_op, moderation, role, owner, super, staff } for someone on this server. Without an
 // email (they can only look), or with one that isn't a member: look and nothing else.
 export async function loadPerms(env, who) {
   const email = who?.email?.toLowerCase();
@@ -81,7 +88,8 @@ export async function loadPerms(env, who) {
   } catch (err) {
     console.error('permissions:', err.message);
   }
-  perms = { ...perms, owner: perms.role === 'owner', super: false };
+  // (staff by Minecraft name: only for a member, and only as far as Moderation)
+  perms = { ...perms, owner: perms.role === 'owner', super: false, staff: perms.role ? await staffLevel(env, email) : null };
   cache.set(key, { at: Date.now(), perms });
   if (cache.size > 2000) cache.delete(cache.keys().next().value);
   return perms;
@@ -93,9 +101,9 @@ export const forgetPerms = (env, email) => cache.delete(cacheKey(env, email));
 export function setRoleStmt(db, email, role, by) {
   const p = PRESETS[role];
   return db.prepare(
-    `INSERT INTO user_perms (email, role, view, chat, admin, liveview, liveview_op, updated_at, updated_by) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+    `INSERT INTO user_perms (email, role, view, chat, admin, liveview, liveview_op, moderation, updated_at, updated_by) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
      ON CONFLICT(email) DO UPDATE SET role = excluded.role, view = excluded.view, chat = excluded.chat, admin = excluded.admin,
-       liveview = excluded.liveview, liveview_op = excluded.liveview_op, updated_at = excluded.updated_at, updated_by = excluded.updated_by`
+       liveview = excluded.liveview, liveview_op = excluded.liveview_op, moderation = excluded.moderation, updated_at = excluded.updated_at, updated_by = excluded.updated_by`
   ).bind(email, role, ...PERMS.map((k) => (p[k] ? 1 : 0)), Math.floor(Date.now() / 1000), by ?? null);
 }
 
@@ -147,9 +155,9 @@ async function rolesState(env, serverAccess) {
       : u.chat_admin ? ADMIN_IGN
       : u.player || (staff ? ADMIN_IGN : null);
   }
-  const order = { owner: 0, admin: 1, member: 2 };
+  const order = { owner: 0, admin: 1, mod: 2, member: 3 };
   return json({
-    users: [...users.values()].sort((a, b) => ((order[a.role] ?? 3) - (order[b.role] ?? 3)) || a.email.localeCompare(b.email)),
+    users: [...users.values()].sort((a, b) => ((order[a.role] ?? 4) - (order[b.role] ?? 4)) || a.email.localeCompare(b.email)),
     linked: !!serverAccess?.linked,
     chat_off: !!serverAccess?.chat_off, // not connected because web chat is turned off on the server (mod before 2.8.0)
     lv_off: !!serverAccess?.lv_off, // not connected, web chat off, mod from 2.8.0: Liveview is off in its config
@@ -215,7 +223,7 @@ export async function handleRoles(request, env, url, who, serverAccess) {
     await setRoleStmt(db, email, 'owner', who.email).run();
     console.log(`roles: ${who.email} made ${email} an owner of ${env.TENANT?.slug ?? 'this server'}`);
   } else if (typeof b.role === 'string') {
-    if (b.role !== 'admin' && b.role !== 'member') return json({ error: 'The role is owner, admin or member.' }, 400);
+    if (b.role !== 'admin' && b.role !== 'mod' && b.role !== 'member') return json({ error: 'The role is owner, admin, mod or member.' }, 400);
     await setRoleStmt(db, email, b.role, who.email).run();
   } else if (typeof b.chat_as === 'string') {
     if (b.chat_as !== 'admin' && b.chat_as !== 'player') return json({ error: 'They chat as admin or as their player.' }, 400);
@@ -232,11 +240,13 @@ export async function handleRoles(request, env, url, who, serverAccess) {
     await setRoleStmt(db, email, current.role, who.email).run();
   } else {
     const p = b.perms;
+    // (a page left open from before Moderation doesn't say: it stays as it is)
+    if (p && typeof p === 'object' && p.moderation === undefined) p.moderation = !!(await db.prepare('SELECT moderation FROM user_perms WHERE email = ?').bind(email).first())?.moderation;
     if (!p || typeof p !== 'object' || !PERMS.every((k) => typeof p[k] === 'boolean')) return json({ error: 'expected { email, perms }' }, 400);
     await db.prepare(
-      `INSERT INTO user_perms (email, role, view, chat, admin, liveview, liveview_op, updated_at, updated_by) VALUES (?1, 'member', ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+      `INSERT INTO user_perms (email, role, view, chat, admin, liveview, liveview_op, moderation, updated_at, updated_by) VALUES (?1, 'member', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
        ON CONFLICT(email) DO UPDATE SET view = excluded.view, chat = excluded.chat, admin = excluded.admin, liveview = excluded.liveview,
-         liveview_op = excluded.liveview_op, updated_at = excluded.updated_at, updated_by = excluded.updated_by`
+         liveview_op = excluded.liveview_op, moderation = excluded.moderation, updated_at = excluded.updated_at, updated_by = excluded.updated_by`
     ).bind(email, ...PERMS.map((k) => (p[k] ? 1 : 0)), now, who.email).run();
   }
   console.log(`roles: ${who.email} changed ${email} on ${env.TENANT?.slug ?? 'this server'}`);

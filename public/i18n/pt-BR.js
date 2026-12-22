@@ -591,4 +591,7 @@ window.MCS_I18N = { lang: 'pt-BR', strings: {
   "{team} players killed by their own group": "Jogadores de {team} mortos pelo próprio grupo",
   "Killed by their own group": "Mortos pelo próprio grupo",
   "killed by their own group": "mortos pelo próprio grupo",
+  // the in-game commands of Moderation
+  "Report a player you think is cheating; the moment is recorded for the mods": "Avise sobre um jogador que você acha que está trapaceando; o momento é gravado para os moderadores",
+  "Record a player for a while (mods and admins)": "Grave um jogador por um tempo (moderadores e admins)",
 } };

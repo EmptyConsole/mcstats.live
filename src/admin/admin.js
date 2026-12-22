@@ -6,6 +6,7 @@
 //                    each player's teams over time, hidden players, merged accounts) are saved
 //                    together by config.save, when the page's Save button is pressed; the rest
 //                    (restoring a message, counting a death again, …) happen at once.
+import { canModerate } from '../moderation/moderation.js';
 import { json } from '../core/util.js';
 import { canManage } from '../accounts/roles.js';
 import { fillGaps } from '../stats/gapfill.js';
@@ -146,6 +147,8 @@ export async function me(env, who) {
   return json({
     email: who.email, admin, super: canManage(who.perms), owner: !!(who.perms?.super || who.perms?.owner),
     role: who.perms?.role ?? null, perms: who.perms ?? null,
+    // Admin → Moderation: whether they may open it, which a mod may with nothing else of the admin page (src/moderation/)
+    moderate: canModerate(who.perms),
     server: env.TENANT ? { slug: env.TENANT.slug, name: env.TENANT.name } : null,
     // edition null: the page asks which software the server runs before offering a jar; from/software say how it knows
     // auto: how the mod's update of itself is going (autoField: 'soon' while it's left to do it), so a jar already in

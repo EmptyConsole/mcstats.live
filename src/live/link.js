@@ -28,6 +28,10 @@
 // The mod is also told here which /mcstats commands the server's admins switched off (src/mod/commands.js, mod
 // 2.4.0): in the hello each time it connects (commands_off), and with { type: 'commands', off } when that changes.
 //
+// Moderation (src/moderation/, mod 2.26.0): the mod is sent what to record, for how long and who the staff are, when it
+// connects and when any of it changes ({ type: 'moderation' }, src/moderation/plan.js forMod); it says which anticheats
+// it found ({ type: 'moderation_info' }); and it's asked here to record a player ({ type: 'rewind_record' }).
+//
 // The socket hibernates while idle, so an idle link costs next to nothing. The mod's pings (every 30
 // seconds) are answered by this object itself, not by Cloudflare's automatic reply: after a deploy
 // the automatic reply could keep answering for a connection this object no longer holds, so the mod
@@ -35,7 +39,7 @@
 // doesn't hold goes quiet, and the mod reconnects by itself within about 75 seconds.
 
 import { DurableObject } from 'cloudflare:workers';
-import { siblingEnv } from '../core/tenantenv.js';
+import { siblingEnv, tenantStub } from '../core/tenantenv.js';
 import { currentSeason } from '../stats/seasons.js';
 import { json, ingestDenied } from '../core/util.js';
 import { presence, tellPresence } from './presence.js';
@@ -158,6 +162,33 @@ export async function tellCommands(env, off) {
     }
   }));
   return told.some(Boolean);
+}
+
+// Moderation's settings, or the staff, changed (Admin → Moderation and Roles): every connected mod reads them again. It gets
+// them each time it connects, so nothing is lost when it isn't. Returns whether any was told.
+export async function tellModeration(env) {
+  if (!env.LINK) return false;
+  const told = await Promise.all((await linkIds(env)).map(async (b) => {
+    try {
+      return !!(await (await link(env, b).fetch('https://link/moderation', { method: 'POST' })).json()).told;
+    } catch (err) {
+      console.error('link moderation:', err.message);
+      return false;
+    }
+  }));
+  return told.some(Boolean);
+}
+
+// Asks the mod to record a player (minutes 0: to stop), on the backend of a network they're on. -> { status, body }
+export async function recordPlayer(env, { player, minutes, who }) {
+  let where = '';
+  try {
+    const st = await (await presence(env).fetch('https://presence/state')).json();
+    const name = (st.game || []).find((n) => n.toLowerCase() === player.toLowerCase());
+    if (name && st.where?.[name] != null) where = st.where[name];
+  } catch { /* the unnamed one */ }
+  const res = await link(env, where).fetch('https://link/record', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ player, minutes, who }) });
+  return { status: res.status, body: await res.json().catch(() => ({ error: 'Something went wrong.' })) };
 }
 
 // Whether the mod may update itself changed (Admin → Mod): send a connected mod the update message again, with or
@@ -532,6 +563,7 @@ export class ServerLink extends DurableObject {
       // For the dashboard's grace period (src/admin/admin.js updatingItself): the version that opened this connection, which
       // an update can come over.
       if (ua) this.ctx.waitUntil(this.ctx.storage.put('linked_version', ua[1]));
+      await this.sendModeration(server); // what to record, and who the staff are (src/moderation/)
       await this.releaseSeen();
       server.send(JSON.stringify({ type: 'web', names: await this.webList() }));
       // pages' message boxes: up only if messages can reach the game (a connection for Liveview only can't take them)
@@ -551,6 +583,23 @@ export class ServerLink extends DurableObject {
       if (ws) try { await this.offerUpdate(ws, !!on); told = true; } catch {}
       else if (!on) await this.ctx.storage.delete('update_offered');
       return json({ ok: true, told });
+    }
+
+    // Moderation's settings or the staff changed: the mod gets them again (tellModeration)
+    if (path === '/moderation' && request.method === 'POST') {
+      const ws = this.socket();
+      return json({ ok: true, told: !!ws && (await this.sendModeration(ws)) });
+    }
+
+    // a player to record, or to stop recording (minutes 0): { player, minutes, who }. The mod says whether it could
+    if (path === '/record' && request.method === 'POST') {
+      const { player, minutes, who } = await request.json();
+      const ws = this.socket();
+      if (!ws) return json({ error: 'The server isn’t connected right now.', reason: 'offline' }, 503);
+      if (!ws.deserializeAttachment()?.moderation) return json({ error: 'The server’s mod can’t record yet. It needs 2.26.0 or newer.', reason: 'old' }, 409);
+      const r = await this.ask(ws, { type: 'rewind_record', player, minutes, who });
+      if (!r || r.unsure) return json({ error: 'The server didn’t answer. Try again in a moment.', reason: 'offline' }, 503);
+      return r.ok ? json({ ok: true }) : json({ error: r.error || 'The server couldn’t record them.', reason: 'refused' }, 409);
     }
 
     // the /mcstats commands switched off changed (src/mod/commands.js): { off: [ids] }
@@ -686,6 +735,8 @@ export class ServerLink extends DurableObject {
         release_seen: await this.releaseSeen(),
         // what the mod said about Liveview: { enabled, control, viewer_key, control_key, access: { email: 'viewer' | 'control' } }
         liveview: a.live ? { ...a.live, access: await this.liveAccess() } : null,
+        // which anticheats the mod found and who it's recording ('moderation_info'), or null before 2.26.0
+        moderation: a.moderation ?? null,
         connected_ago: ago(a.at), heard_ago: ago(a.heard), started_ago: ago(this.started),
         log: this.log.slice(-12).map((e) => ({ ago: ago(e.at), what: e.what })),
         // how often a connection was replaced minutes after it came in, lately: two servers sending as one backend
@@ -783,6 +834,16 @@ export class ServerLink extends DurableObject {
       this.access = access;
       await this.ctx.storage.put('liveview_access', access);
     }
+    // Moderation (mod 2.26.0): the anticheats it listens to and who it's recording now for staff. Kept with the connection.
+    if (m?.type === 'moderation_info') {
+      const a = ws.deserializeAttachment() || {};
+      const list = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
+      ws.serializeAttachment({ ...a, moderation: {
+        anticheats: list(m.anticheats, 24).filter((x) => /^[a-z0-9_-]{1,32}$/.test(x?.id) && typeof x.name === 'string').map((x) => ({ id: x.id, name: cleanWebText(x.name).slice(0, 40) })),
+        recording: list(m.recording, 8).filter((x) => IGN_RE.test(x?.name) && Number.isFinite(x.until)).map((x) => ({ name: x.name, until: Math.round(x.until) })),
+      } });
+      return;
+    }
     // How the mod's update of itself went (mod 2.14.0, its AutoUpdater), after each { type: 'update' } it's sent:
     // { state: 'off' (auto_update=false) | 'downloading' | 'staged' (in place, starts at the next restart) | 'live'
     // (2.15.0: starting now, without a restart) | 'failed' | 'manual' (it can't replace its own jar here), version
@@ -856,6 +917,19 @@ export class ServerLink extends DurableObject {
       const was = await this.ctx.storage.get('update_offered');
       if (was?.version !== update.latest || was?.from !== a.version) await this.ctx.storage.put('update_offered', { version: update.latest, from: a.version, at: Date.now() });
     } else if (!selfUpdate) await this.ctx.storage.delete('update_offered');
+  }
+
+  // What the server's Tenant says the mod is to record and who its staff are. Older mods don't know the message and drop it.
+  async sendModeration(ws) {
+    try {
+      const { RAW, TENANT } = this.env;
+      if (!TENANT?.id || !RAW?.TENANT) return false;
+      ws.send(JSON.stringify(await tenantStub(RAW, TENANT.id).moderationForMod()));
+      return true;
+    } catch (err) {
+      console.error('link moderation:', err.message);
+      return false;
+    }
   }
 
   // When this object first knew of the newest mod release, { version, at }: after the deploy that brought it, at the

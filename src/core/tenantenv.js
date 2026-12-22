@@ -3,7 +3,7 @@
 // env.DB, env.MC_SERVER, env.LINK and so on as before, and gets this server's.
 //
 //   DB                      this server's SQLite (sql.js: local inside its Tenant object, remote elsewhere)
-//   LINK, PRESENCE, LIVEVIEW the Durable Object namespaces, scoped: idFromName('server') is this server's
+//   LINK, PRESENCE, LIVEVIEW, REWINDS the Durable Object namespaces, scoped: idFromName('server') is this server's
 //                           instance (named by the server's id), never another's
 //   MC_SERVER, TZ_NAME, CURRENT_SEASON, SEASONn_START, SEASONn_OPENS, CHAT_RESETS, PUBLIC, INDEXABLE, ACCENT, TAB_STYLE, LAYOUT, ABOUT, BANNER, BANNER_BG
 //                           this server's settings (ACCENT and TAB_STYLE are how its pages look: src/pages/look.js;
@@ -31,6 +31,9 @@
 //                           noteWebChat; read by src/live/link.js webChatOff). Not a setting anyone can change
 //   PING_SOFTWARE           the server software the status ping last named, { edition, name } as JSON (src/core/tenant.js
 //                           noteSoftware; read by src/admin/admin.js modEdition). Not a setting anyone can change
+//   PARTNER                 '1' on a server the site's operators made a partner (src/moderation/plan.js: longer rewinds, kept
+//                           longer). Not a setting its admins can change
+//   MODERATION              the server's choices on Admin → Moderation, as JSON (src/moderation/plan.js settingsOf)
 //   LAST_UPLOAD_AT          when the mod last uploaded anything (unix seconds), for telling admins it has gone quiet
 //   SEASONn_BACKEND         the one backend season n applies to on a network ('' or unset: every backend; src/stats/seasons.js)
 //   LOCKED_KEYS             '1' when only backends' own keys may upload, not the server's shared one (src/stats/backends.js)
@@ -62,6 +65,8 @@ export function tenantEnv(raw, tenant, db, settings = {}, extra = {}) {
   for (const [k, v] of Object.entries(settings)) if (SETTING_RE.test(k)) out[k] = v;
   if (settings.WEB_CHAT_OFF) out.WEB_CHAT_OFF = settings.WEB_CHAT_OFF;
   if (settings.PING_SOFTWARE) out.PING_SOFTWARE = settings.PING_SOFTWARE;
+  if (settings.PARTNER) out.PARTNER = settings.PARTNER;
+  if (settings.MODERATION) out.MODERATION = settings.MODERATION;
   if (settings.LAST_UPLOAD_AT) out.LAST_UPLOAD_AT = settings.LAST_UPLOAD_AT;
   out.TZ_NAME ||= 'UTC';
   out.CURRENT_SEASON ||= '1';
@@ -71,6 +76,7 @@ export function tenantEnv(raw, tenant, db, settings = {}, extra = {}) {
     LINK: scoped(raw.LINK, tenant.id),
     PRESENCE: scoped(raw.PRESENCE, tenant.id),
     LIVEVIEW: scoped(raw.LIVEVIEW, tenant.id),
+    REWINDS: scoped(raw.REWINDS, tenant.id),
     TENANT_NS: raw.TENANT,
     RAW: raw,
     TENANT: tenant,
@@ -86,7 +92,7 @@ export function siblingEnv(raw, ctx) {
   const m = /^([0-9a-f]{16})(?::(?:link|live):([a-z0-9_-]{1,24}))?$/.exec(ctx.id.name || '');
   if (!m) {
     // an instance from before servers had their own (named 'server'): nothing to reach
-    return { ...raw, DB: null, LINK: null, PRESENCE: null, LIVEVIEW: null, TENANT: null };
+    return { ...raw, DB: null, LINK: null, PRESENCE: null, LIVEVIEW: null, REWINDS: null, TENANT: null };
   }
   return tenantEnv(raw, { id: m[1] }, remoteDb(tenantStub(raw, m[1])), {}, { BACKEND: m[2] || '' });
 }

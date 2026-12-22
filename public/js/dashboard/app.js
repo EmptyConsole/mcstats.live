@@ -1055,6 +1055,8 @@ const MC_COMMANDS = [
   ['/mcstats disconnect', 'Disconnect your mcstats account', 'disconnect'],
   ['/mcstats particle <name>', 'Set your particles (or none)', 'particle'],
   ['/mcstats reset', 'Go back to the automatic look', 'reset'],
+  ['/mcstats flag <player>', 'Report a player you think is cheating; the moment is recorded for the mods', 'flag'],
+  ['/mcstats record <player> <minutes>', 'Record a player for a while (mods and admins)', 'record'],
   ['/mcstats help', 'This list, in game', null],
 ];
 // The mod's /liveview commands (LiveviewCommands.java), for Admin → Mod and commands. op: operators only.
@@ -4051,6 +4053,7 @@ function showView(name) {
   const extra = extensionPages().map((p) => p.id);
   for (const v of ['home', 'player', 'chat', 'combat', 'admin', 'live', ...extra]) $(`#view-${v}`).hidden = v !== name;
   if (name !== 'player') clearPlayerModel();
+  if (name !== 'admin') rewindsMod?.leave(); // a rewind stops playing
   if (name !== 'live') liveMod?.hide(); // Liveview stops drawing, and lets go of its connection after a while
   document.body.classList.toggle('chat-mode', name === 'chat');
   document.body.classList.toggle('live-mode', name === 'live'); // Liveview shows in-game names only: no IGN / Name switch
@@ -8572,7 +8575,7 @@ syncNameToggle();
 // set everyone's permissions, on Admin → Roles), owner (it can make owners) and perms (view, chat, admin,
 // liveview, liveview_op).
 // /api/me needs no database.
-const site = { admin: false, super: false, owner: false, perms: null };
+const site = { admin: false, super: false, owner: false, perms: null, moderate: false };
 function setMe(r) {
   const saw = seesAdminOnly();
   site.admin = !!r?.admin;
@@ -8581,6 +8584,7 @@ function setMe(r) {
   site.super = !!r?.super;
   site.owner = !!r?.owner;
   site.perms = r?.perms ?? null;
+  site.moderate = !!r?.moderate; // Admin → Moderation, which is all of Admin a mod has
   site.modUpdate = site.admin ? r?.mod_update ?? null : null;
   site.modQuiet = site.admin ? r?.mod_quiet ?? null : null;
   syncLiveTab();
@@ -8717,7 +8721,10 @@ if (!DUMMY) {
 // connection and its keys), loaded the first time the tab is opened, like the 3D player model.
 function syncLiveTab() {
   $('#tab-live').hidden = !site.perms?.liveview;
-  $('#tab-admin').hidden = !site.admin;
+  $('#tab-admin').hidden = !(site.admin || site.moderate);
+  // someone who only moderates has that one page of it, so the tab is called what the page is
+  if (site.moderate && !site.admin) { $('#tab-admin').textContent = LA('Moderation'); $('#tab-admin').href = '#/admin/rewinds'; }
+  $('#view-admin').classList.toggle('adm-mod', site.moderate && !site.admin);
 }
 const onLive = () => location.hash === '#/live' || location.hash.startsWith('#/live/');
 let liveLoad = null;
@@ -8911,10 +8918,11 @@ const ADMIN_SECTIONS = {
   players: ['admin', LA('Players')], teams: ['admin', LA('Teams')], layout: ['layout-admin', LA('Layout & UI')], server: ['server-admin', LA('Server')], extensions: ['extensions-admin', LA('Extensions')],
   roles: ['roles', LA('Roles')], moderation: ['admin', LA('Chat and deaths')], mod: ['admin', LA('Mod and commands')], data: ['admin', LA('Connection and data')], analytics: ['analytics', LA('Analytics')],
   discord: ['discord-admin', 'Discord'], network: ['network-admin', LA('Network')], performance: ['perf-admin', LA('Performance')],
-  import: ['import-admin', LA('Import data')], export: ['export-admin', LA('Export data')],
+  import: ['import-admin', LA('Import data')], export: ['export-admin', LA('Export data')], rewinds: ['rewinds-admin', LA('Moderation')],
 };
 function adminTab(name) {
   admin.tab = name;
+  if (name !== 'rewinds') rewindsMod?.leave();
   for (const box of new Set(Object.values(ADMIN_SECTIONS).map(([b]) => b))) $(`#${box}`).hidden = ADMIN_SECTIONS[name][0] !== box;
   $('#adm-tab-roles').hidden = !site.super;
   $('#adm-season-cap').textContent = L('Season {n}', { n: SEASON });
@@ -9021,6 +9029,8 @@ async function showAdmin(section = 'players', pick = null) {
     const r = DUMMY ? null : await api('/api/me').catch(() => null);
     if (r) setMe(r);
   }
+  // a mod has one page here
+  if (!site.admin && site.moderate) { location.replace('#/admin/rewinds'); return; }
   if (!site.admin) {
     root.replaceChildren(el('div', { class: 'card empty', text: L('This page is only for admins.') }));
     return;
@@ -9682,6 +9692,23 @@ function renderSeasons(card, redraw) {
       : LA('A new season gives the main page a fresh start and keeps this one as an archive. Nothing recorded is ever deleted by changing seasons.') }));
 }
 
+// Whether the server is a partner: only the site's operators see this and can change it (src/moderation/plan.js), so it's in English only. At once.
+function partnerCard(d) {
+  const box = el('input', { type: 'checkbox' });
+  box.checked = d.partner;
+  box.addEventListener('change', async () => {
+    box.disabled = true;
+    const res = await fetch('/api/admin/server', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ partner: box.checked }) }).catch(() => null);
+    box.disabled = false;
+    if (!res?.ok) { box.checked = !box.checked; toast('That wasn’t saved.', { error: true }); return; }
+    d.partner = box.checked;
+    toast(box.checked ? 'This server is a partner now.' : 'This server is on the free plan again.');
+  });
+  return el('section', { class: 'card adm-card' }, el('div', { class: 'card-head' }, el('h2', { text: 'Partner' }), el('span', { class: 'card-sub', text: 'only the site’s operators see this' })),
+    el('label', { class: 'adm-check adm-check-lg' }, box, ' ', 'Partner or paid server'),
+    el('p', { class: 'adm-note staff-warn', text: 'Rewinds up to 2 minutes, kept for 30 days and 500 at a time, and players recorded for up to 15 minutes. Without it: 10 seconds, 7 days and 50.' }));
+}
+
 function renderServerAdmin(focusKey) {
   const d = srv.data, f = srv.draft;
   if (!d || !f) return;
@@ -9845,7 +9872,7 @@ function renderServerAdmin(focusKey) {
   (seasonsCard?.querySelector('.srv-fields') || details.querySelector('.srv-fields')).append(noteField);
   const formErr = srv.errors.form ? el('div', { class: 'notice notice-error', role: 'alert', text: srv.errors.form }) : null;
   const builder = d.config_template ? configBuilder(d, card) : null;
-  root.replaceChildren(...(formErr ? [formErr] : []), details, access, ...(seasonsCard ? [seasonsCard] : []), ...(builder ? [builder] : []));
+  root.replaceChildren(...(formErr ? [formErr] : []), details, access, ...(seasonsCard ? [seasonsCard] : []), ...(builder ? [builder] : []), ...(d.can.super ? [partnerCard(d)] : []));
   if (focusKey) root.querySelector(`[data-fk="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
   renderAdminBar();
 }
@@ -10527,6 +10554,44 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
   renderAdminBar();
 }
 
+/* ---------- Admin → Roles: the server's mods and admins by Minecraft name (src/moderation/staff.js) ---------- */
+
+function staffCard() {
+  const s = roles.staff;
+  if (!s) return null;
+  const send = async (body) => {
+    try {
+      const res = await fetch('/api/admin/staff', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
+      const r = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(r?.error || LA('the server answered {status}', { status: res.status }));
+      roles.staff = r;
+      renderRoles();
+      return true;
+    } catch (err) {
+      toast(LA('That wasn’t saved: {why}', { why: err.message }), { error: true, ms: 5000 });
+      return false;
+    }
+  };
+  const level = (now) => { const pick = el('select', { class: 'adm-input', 'aria-label': LA('Mod or admin') }, el('option', { value: 'mod', text: LA('Mod') }), el('option', { value: 'admin', text: LA('Admin') })); pick.value = now; return pick; };
+  const rows = s.staff.map((x) => {
+    const pick = level(x.level);
+    pick.addEventListener('change', () => send({ name: x.name, level: pick.value }));
+    const off = el('button', { type: 'button', class: 'btn btn-quiet role-remove', text: LA('Remove'), 'aria-label': LA('Remove {name}', { name: x.name }) });
+    off.addEventListener('click', () => send({ name: x.name, level: null }));
+    return el('div', { class: 'staff-row' }, headImg(x.name, 24), el('span', { class: 'staff-who' }, el('strong', { text: x.name }),
+      el('span', { class: 'muted', text: s.cracked ? LA('in game only') : x.account ? LA('has Moderation here too') : LA('no mcstats account connected yet') })), pick, off);
+  });
+  const name = el('input', { class: 'adm-input', type: 'text', maxlength: '20', placeholder: LA('Minecraft name'), 'aria-label': LA('Minecraft name'), autocomplete: 'off', spellcheck: 'false' });
+  const add = level('mod');
+  const form = el('form', { class: 'adm-form role-add' }, name, add, el('button', { type: 'submit', class: 'btn', text: LA('Add') }));
+  form.addEventListener('submit', async (e) => { e.preventDefault(); if (name.value.trim()) await send({ name: name.value.trim(), level: add.value }); });
+  return el('section', { class: 'card adm-card' },
+    el('div', { class: 'card-head' }, el('h2', { text: LA('Staff by Minecraft name') }), el('span', { class: 'card-sub', text: LA('mods and admins as the game knows them') })),
+    el('p', { class: 'adm-note', text: LA('In game they can flag a player with /mcstats flag as often as they need to, and on partner servers record one with /mcstats record. On the website they get Moderation once they connect their mcstats account with /mcstats connect: no Liveview, no commands and nothing else of Admin. An admin here can also delete rewinds and change what gets recorded.') }),
+    s.cracked ? el('p', { class: 'adm-note staff-warn', text: LA('This server lets in cracked accounts, where a name proves nothing, so names only count in game here. For the website, give their account the Moderation tick above.') }) : null,
+    rows.length ? el('div', { class: 'staff-list' }, ...rows) : null, form);
+}
+
 /* ---------- website analytics ---------- */
 
 // Each page view, and each minute a page is open and visible, goes to /api/hit (src/admin/analytics.js).
@@ -10572,10 +10637,11 @@ const ROLE_PERMS = [
   ['view', LA('View'), LA('See the dashboard: Activity, Combat, the Chat log and player pages')],
   ['chat', LA('Chat'), LA('Send chat and whispers from the Chat log, as whoever “Chats as” says: the player their email is linked to on Players, or Admin')],
   ['admin', LA('Admin page'), LA('Settings and Analytics on the admin page (not Roles)')],
+  ['moderation', LA('Moderation'), LA('Review rewinds of players flagged for cheating, on Admin, then Moderation')],
   ['liveview', 'Liveview', LA('Watch the world live')],
   ['liveview_op', LA('Liveview controls'), LA('Run commands and move items from Liveview')],
 ];
-const roles = { data: null, busy: false };
+const roles = { data: null, staff: null, busy: false };
 
 async function rolesPost(body) {
   const res = await fetch('/api/admin/roles', {
@@ -10652,7 +10718,7 @@ async function showRoles() {
     return;
   }
   if (!roles.data) root.replaceChildren(el('div', { class: 'card empty', text: L('Loading…') }));
-  roles.data = await api('/api/admin/roles');
+  [roles.data, roles.staff] = await Promise.all([api('/api/admin/roles'), api('/api/admin/staff')]);
   renderRoles();
 }
 
@@ -10694,7 +10760,7 @@ function renderRoles() {
     if (u.super) return el('span', { class: 'an-tag', text: LA('Super admin') });
     if (u.role === 'owner') return el('span', { class: 'an-tag', text: LA('Owner') });
     const pick = el('select', { class: 'adm-input', 'aria-label': LA('Role for {email}', { email: u.email }) },
-      el('option', { value: '', text: LA('Not a member') }), el('option', { value: 'member', text: LA('Member') }), el('option', { value: 'admin', text: LA('Admin') }),
+      el('option', { value: '', text: LA('Not a member') }), el('option', { value: 'member', text: LA('Member') }), el('option', { value: 'mod', text: LA('Mod') }), el('option', { value: 'admin', text: LA('Admin') }),
       site.owner ? el('option', { value: 'owner', text: LA('Owner…') }) : null);
     pick.value = u.role || '';
     pick.addEventListener('change', () => {
@@ -10759,7 +10825,7 @@ function renderRoles() {
       el('td', { class: 'adm-act' }, actions(u)));
   });
   const email = el('input', { class: 'adm-input', type: 'email', placeholder: 'someone@example.org', 'aria-label': LA('Email to add'), autocomplete: 'off' });
-  const role = el('select', { class: 'adm-input', 'aria-label': LA('Role') }, el('option', { value: 'member', text: LA('Member') }), el('option', { value: 'admin', text: LA('Admin') }),
+  const role = el('select', { class: 'adm-input', 'aria-label': LA('Role') }, el('option', { value: 'member', text: LA('Member') }), el('option', { value: 'mod', text: LA('Mod') }), el('option', { value: 'admin', text: LA('Admin') }),
     site.owner ? el('option', { value: 'owner', text: LA('Owner…') }) : null);
   const add = el('form', { class: 'adm-form role-add' }, email, role, el('button', { type: 'submit', class: 'btn', text: LA('Add') }));
   add.addEventListener('submit', (e) => {
@@ -10775,6 +10841,7 @@ function renderRoles() {
     el('section', { class: 'card adm-card' },
       el('div', { class: 'card-head' }, el('h2', { text: LA('Roles') }), el('span', { class: 'card-sub', text: LA('who belongs to this server, and what they may do; a change is saved at once') })),
       el('p', { class: 'adm-note', text: LA('Members are people who signed in here with their email, or were added below. A role sets the ticks: Owner and Admin get everything, Member gets View and Chat. The difference: only an owner can make owners, and no one here can change or remove an owner; “Changed” means someone’s ticks differ from their role’s. Making someone an owner (owners only) asks for your account password, and can’t be undone here. “Chats as” is who their messages from the Chat log come from: their player (the one their email is linked to on Players) or Admin, with the yellow Admin tag instead of a name. Being a member here means nothing on any other server.') }),
+      el('p', { class: 'adm-note', text: LA('Mod gets View, Chat and Moderation: they review the rewinds of flagged players, and see nothing else of Admin.') }),
       el('p', { class: 'adm-note', text: LA('The Liveview tick lets someone watch, and Liveview controls lets them run commands as the server console, so tick it only for people you’d make an operator. If the mod is older than 2.22.0, the Minecraft server also has to let the account in (the viewer and control keys, or /liveview access in game).') }),
       el('div', { class: 'adm-table-wrap' }, el('table', { class: 'adm-table role-table' },
         el('thead', {}, el('tr', {},
@@ -10786,7 +10853,7 @@ function renderRoles() {
           el('th', {}))),
         el('tbody', {}, ...body))),
       el('p', { class: 'adm-note', text: LA('Add someone before they’ve signed in, to set what they can do when they do (they sign in with this email on this server):') }),
-      add));
+      add), ...[staffCard()].filter(Boolean));
 }
 
 async function showAnalytics() {
@@ -13086,6 +13153,38 @@ async function showDataAdmin(which) {
   admToc.refresh();
 }
 
+/* ---------- Admin → Moderation (public/js/dashboard/moderation.js, loaded the first time it's opened) ---------- */
+
+let rewindsLoad = null;
+let rewindsMod = null;
+// id: one rewind, or null for the list
+async function showModeration(id) {
+  showView('admin');
+  adminTab('rewinds');
+  const root = $('#rewinds-admin');
+  if (!site.perms) {
+    const r = DUMMY ? null : await api('/api/me').catch(() => null);
+    if (r) setMe(r);
+  }
+  if (!site.moderate || DUMMY) {
+    root.replaceChildren(el('div', { class: 'card empty', text: LA('This page is only for the server’s mods and admins.') }));
+    return;
+  }
+  if (!root.childElementCount) root.replaceChildren(el('div', { class: 'card empty', text: L('Loading…') }));
+  rewindsLoad ??= import('/js/dashboard/moderation.js');
+  try {
+    rewindsMod = await rewindsLoad;
+  } catch (err) {
+    console.error(err);
+    rewindsLoad = null;
+    root.replaceChildren(el('div', { class: 'card empty', text: LA('This page’s code couldn’t be fetched. Check the connection and open it again.') }));
+    return;
+  }
+  if (!location.hash.startsWith('#/admin/rewinds')) return;
+  await rewindsMod.showRewinds(root, id);
+  admToc.refresh();
+}
+
 /* ---------- admin search: every setting on the admin page, found by name (⌘F / Ctrl+F on the admin page) ---------- */
 
 // The box at the top of the admin rail. What it searches is put together each time it opens, from four places:
@@ -13164,6 +13263,11 @@ const AFIND_ITEMS = [
   ['discord', LA('Commands'), LA('Who may send chat into the game with /say'), 'say relay into game'],
   ['discord', LA('Linked players'), null, 'discord link connect members'],
   ['roles', LA('Roles'), null, 'members permissions owner admin access add member invite people users staff'],
+  ['rewinds', LA('Rewinds'), null, 'moderation cheating cheater hacks flags flagged anticheat grim vulcan recording replay rewind review mods'],
+  ['rewinds', LA('What gets recorded'), null, 'moderation rewind settings seconds before after length anticheat'],
+  ['rewinds', LA('What gets recorded'), LA('Hide coordinates'), 'coords hidden xyz location base'],
+  ['rewinds', LA('What gets recorded'), LA('Who can use /mcstats flag'), 'flag command report player cooldown'],
+  ['roles', LA('Staff by Minecraft name'), null, 'mods moderators admins username ign in game staff'],
   ['moderation', LA('Chat log rules'), null, 'filter hide messages spam moderation chat filter rules block words'],
   ['moderation', LA('Deleted messages'), null, 'restore message deleted chat removed'],
   ['moderation', LA('Left out of Combat'), null, 'deaths excluded deaths count again kills ignore'],
@@ -13635,6 +13739,7 @@ async function route() {
   const m = location.hash.match(/^#\/player\/([0-9a-fA-F-]{36})$/);
   // Admin's sections: #/admin (Players), #/admin/players/<name>, #/admin/teams, …
   const adm = location.hash.match(/^#\/admin(?:\/(players|teams|moderation|mod|data)(?:\/([^/]{1,40}))?)?$/);
+  const rew = location.hash.match(/^#\/admin\/rewinds(?:\/([0-9a-f]{16}))?$/);
   try {
     if (m) await showPlayer(m[1]);
     else if (location.hash === '#/chat') await showChat();
@@ -13648,6 +13753,7 @@ async function route() {
     else if (location.hash === '#/admin/discord') await showDiscordAdmin();
     else if (location.hash === '#/admin/network') await showNetworkAdmin();
     else if (location.hash === '#/admin/performance') await showPerfAdmin();
+    else if (rew) await showModeration(rew[1] || null);
     else if (location.hash === '#/admin/import') await showDataAdmin('import');
     else if (location.hash === '#/admin/export') await showDataAdmin('export');
     else if (onLive()) await showLive();

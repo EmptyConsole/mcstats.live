@@ -37,6 +37,8 @@
 //                                                                               the server than that out of the lists of
 //                                                                               players (src/stats/hidden.js; 0 is off, as it
 //                                                                               starts)
+//                            and { partner: bool }                              the site's operators: longer rewinds, kept
+//                                                                               longer (src/moderation/plan.js)
 //                            and { extensions: [ids] }                              owners (src/pages/extensions.js: an extension
 //                                                                               marked superOnly only the site's
 //                                                                               operators switch)
@@ -138,6 +140,8 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     // canManage) adds the address, password and visibility
     can: { owner: canManage(perms), super: !!perms.super },
     slug_locked: slugLock(t),
+    // whether the site's operators made it a partner (src/moderation/plan.js); only they see the switch (can.super)
+    partner: t.settings.PARTNER === '1',
     // the mod this site offers (src/mod/modinfo.gen.js, read from mod/)
     mod: { version: MOD.version, jar: MOD.jar, jar_url: `/downloads/${MOD.jar}`, minecraft: MOD.minecraft_built, downloads: MOD.downloads },
     // the extensions it could have, for those who switch them (owners and admins): one only the site's operators
@@ -307,6 +311,8 @@ export async function handleServerAdmin(t, request, url, who) {
       && Object.entries(opts).every(([key, v]) => EXTENSIONS[id]?.options?.[key] && cleanOption(EXTENSIONS[id].options[key], v) !== undefined));
     if (!ok) return bad('One of the extension settings isn’t one it can take (too long, or not a list of ids).', 'extension_options');
   }
+  if (has('partner') && !perms.super) return json({ error: 'Only the site’s operators can make a server a partner.' }, 403);
+  if (has('partner') && typeof b.partner !== 'boolean') return bad('expected partner: true or false', 'partner');
   if (has('join_link') && b.join_link !== 'new' && b.join_link !== 'off') return bad('expected join_link: "new" or "off"', 'join_link');
 
   // ---- then change it ----
@@ -333,6 +339,10 @@ export async function handleServerAdmin(t, request, url, who) {
   if (has('join_link')) {
     await t.setJoinLink(b.join_link === 'new');
     console.log(`server: ${who.email} ${b.join_link === 'new' ? 'made a new join link for' : 'turned off the join link of'} ${row.slug}`);
+  }
+  if (has('partner') && b.partner !== (t.settings.PARTNER === '1')) {
+    await t.setPartner(b.partner);
+    console.log(`server: ${who.email} ${b.partner ? 'made' : 'stopped'} ${row.slug} ${b.partner ? 'a partner' : 'being a partner'}`);
   }
   if (has('extensions')) await t.setExtensions(b.extensions);
   if (has('extension_options')) await t.setExtensionOptions(b.extension_options);

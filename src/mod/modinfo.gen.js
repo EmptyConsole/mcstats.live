@@ -2,8 +2,8 @@
 export const MOD = {
   "id": "mcstats_chat",
   "name": "mcstats",
-  "version": "2.25.1",
-  "jar": "mcstats-fabric-2.25.1+mc26.2.jar",
+  "version": "2.26.0",
+  "jar": "mcstats-fabric-2.26.0+mc26.2.jar",
   "environment": "server",
   "minecraft": "~26.2",
   "minecraft_built": "26.2",
@@ -13351,176 +13351,7 @@ export const MOD = {
       "loader": ">=0.18.4"
     }
   ],
-  "hashes": {
-    "mcstats-fabric-2.25.1+mc26.3.jar": {
-      "sha256": "7fd7fb4c1fe1675c23a8f5895367701de4429bf0053eee0f20334211bca0f0bc",
-      "size": 1135209
-    },
-    "mcstats-forge-2.25.1+mc26.3.jar": {
-      "sha256": "2af593774ddaf46def928a81459a73644213aa82311b6eea384bdaf519a2b668",
-      "size": 661027
-    },
-    "mcstats-paper-2.25.1+mc26.3.jar": {
-      "sha256": "041337a86b30b320182145458ae2e681e07be6240d919b3cb39caeb9b56b5262",
-      "size": 695031
-    },
-    "mcstats-fabric-2.25.1+mc26.2.jar": {
-      "sha256": "57b96fa77fb36a417e8243d124be06c5b226682f3d60f3fc7f338a2d40714497",
-      "size": 1123308
-    },
-    "mcstats-forge-2.25.1+mc26.2.jar": {
-      "sha256": "24ce8fd62bb2f2fd8e341bae5df38f27728bc333dae7be4080ce1cfc6a94cd2b",
-      "size": 661101
-    },
-    "mcstats-paper-2.25.1+mc26.2.jar": {
-      "sha256": "5de07eedded8358d062170048f7a4fc72c6d3568b4e1afd74d0c81269225f305",
-      "size": 695110
-    },
-    "mcstats-paper-2.25.1+mc26.1.2.jar": {
-      "sha256": "68a66a9baf9eb12d269becfa24fb7268919059d7937d1c1dce94a971d77bdf71",
-      "size": 695074
-    },
-    "mcstats-fabric-2.25.1+mc26.1.2.jar": {
-      "sha256": "f41e878ae13afd2549b04fbd3f152595f31a235ce28c88703a703be8c69120a1",
-      "size": 1118466
-    },
-    "mcstats-forge-2.25.1+mc26.1.2.jar": {
-      "sha256": "0ed1e7fcef2178bc6b0d365544e34aba3124b62eeaeac46474525f7b48269ed2",
-      "size": 661067
-    },
-    "mcstats-fabric-2.25.1+mc1.21.11.jar": {
-      "sha256": "54c052a9b912e0370087dc6de6cfb4b5a73ae5e6338033a7215412eb66dfdfd9",
-      "size": 1152515
-    },
-    "mcstats-forge-2.25.1+mc1.21.11.jar": {
-      "sha256": "04dde5c44619c8117e9f3509d054a1363a37d103d9f4707b8ef60a87066cb24e",
-      "size": 666177
-    },
-    "mcstats-paper-2.25.1+mc1.21.11.jar": {
-      "sha256": "af5aba19b7f354b049aa890261e0ab09dd58054fd52bd4bb506fbef05eab043c",
-      "size": 694311
-    },
-    "mcstats-fabric-2.25.1+mc1.21.10.jar": {
-      "sha256": "8af51709f1886085b1d04a3b70e8194fe6a0dfd33a9951b0fca7240bf97d798b",
-      "size": 1125262
-    },
-    "mcstats-forge-2.25.1+mc1.21.10.jar": {
-      "sha256": "40a16232fc15fb646074458e288ece6e6b00b9181fe2e85216ab732120823580",
-      "size": 666137
-    },
-    "mcstats-paper-2.25.1+mc1.21.10.jar": {
-      "sha256": "71a0e5966ddd443adf4a4a8ba5d6bc1ddcdf09e62e996cae331b16c8992645e6",
-      "size": 694268
-    },
-    "mcstats-fabric-2.25.1+mc1.21.8.jar": {
-      "sha256": "fbc88f8b5fa37fe706e53c5405dc26a2b7d0237466c8693c4c5f6c0f2219b89c",
-      "size": 1122783
-    },
-    "mcstats-forge-2.25.1+mc1.21.8.jar": {
-      "sha256": "c265a6c2f20a843008524a0ee48b32c0281ade66ba3e978d9536821c9c57691f",
-      "size": 665859
-    },
-    "mcstats-paper-2.25.1+mc1.21.8.jar": {
-      "sha256": "5fb32438976a649a55a2c0ce7056bf5ffac40cbbe53f964baae8f9a6a6a82bf8",
-      "size": 694084
-    },
-    "mcstats-fabric-2.25.1+mc1.21.5.jar": {
-      "sha256": "2a46b8208c884db9d4b45531a2d640b7b9115e195c0235e7558c492053c62600",
-      "size": 1100832
-    },
-    "mcstats-forge-2.25.1+mc1.21.5.jar": {
-      "sha256": "76ccaeb4f4ab504c1322b42c27b20bab9475a74fae5568c20011b07ac83f41b7",
-      "size": 665989
-    },
-    "mcstats-paper-2.25.1+mc1.21.5.jar": {
-      "sha256": "f137b6ba8e3165609b1aa52c58171a5d61b3cda2b0ee778322dd4a29605fa42e",
-      "size": 694322
-    },
-    "mcstats-fabric-2.25.1+mc1.21.4.jar": {
-      "sha256": "7ca2ff6b2b5da1d2767c2e78ae610a611befd36993c74438e686b09a5f38d219",
-      "size": 1102164
-    },
-    "mcstats-forge-2.25.1+mc1.21.4.jar": {
-      "sha256": "6cf2e849ffe1c29f18299bf43054081c49c6fdd69caac01c832083febeb6c474",
-      "size": 664537
-    },
-    "mcstats-paper-2.25.1+mc1.21.4.jar": {
-      "sha256": "719e5627b5568626734e2f13f12f53b61d4a428cdcc09c21d710be98a178a30c",
-      "size": 692825
-    },
-    "mcstats-forge-2.25.1+mc1.21.3.jar": {
-      "sha256": "09814bbaf9b79a800aa1751eafb1779f0efc4d00ab79dfbf4b06a6451d74e7a1",
-      "size": 664298
-    },
-    "mcstats-paper-2.25.1+mc1.21.3.jar": {
-      "sha256": "690e0910495f4fb8619c2f57118dd35ffde9663168e8cd82e0334deb9f320651",
-      "size": 692637
-    },
-    "mcstats-fabric-2.25.1+mc1.21.3.jar": {
-      "sha256": "f285782dfd604dfcc10db62035f67295c1b0b67ad82e7c4f0de5ebbbe0bb5a30",
-      "size": 1104470
-    },
-    "mcstats-fabric-2.25.1+mc1.21.1.jar": {
-      "sha256": "b4258fefde7f2a26305c8a837a527f88ff0a3d6eba655666469eaa254c137cfe",
-      "size": 1118794
-    },
-    "mcstats-forge-2.25.1+mc1.21.1.jar": {
-      "sha256": "220ac96e5565bc5f3512f8bd6f05ec0e366f93f997ee1f85b6e89b68c4137cce",
-      "size": 664347
-    },
-    "mcstats-paper-2.25.1+mc1.21.1.jar": {
-      "sha256": "4ef96185696494a97c76f8ef2ad4a3b7612a44ddc596e20b83c7c12e6b68c414",
-      "size": 692656
-    },
-    "mcstats-forge-2.25.1+mc1.20.6.jar": {
-      "sha256": "52ee98ead4fdee39efc0ff8173a47b4db401cfd3edf268cb079cbdcae18ccc9a",
-      "size": 664365
-    },
-    "mcstats-fabric-2.25.1+mc1.20.6.jar": {
-      "sha256": "bedb7ceba5025809254fd25c9225a52163d5a1d2556746e5aa46f0f3dce949b5",
-      "size": 1108618
-    },
-    "mcstats-paper-2.25.1+mc1.20.6.jar": {
-      "sha256": "d45e512fdb3d24a7bdf9b3ec276834295e7103c7740edfb909a41c135db647c0",
-      "size": 692885
-    },
-    "mcstats-paper-2.25.1+mc1.20.4.jar": {
-      "sha256": "15459599e0bcac2dc15250523789347660af0fc3cd8fca7034f5f84055b10226",
-      "size": 704045
-    },
-    "mcstats-fabric-2.25.1+mc1.20.4.jar": {
-      "sha256": "919ed2a634c1b366263543f6cb3a45627cf3971da3e82f43b2079da0b67189d7",
-      "size": 1110882
-    },
-    "mcstats-forge-2.25.1+mc1.20.4.jar": {
-      "sha256": "cf58b33ac0700026c74e828ad3e638f3d89f2da13175de357329c81f20b0f0e6",
-      "size": 665195
-    },
-    "mcstats-fabric-2.25.1+mc1.20.2.jar": {
-      "sha256": "ab37f5203a894d757b95adb92082e880455f9776943825bd414dae204df170a8",
-      "size": 1100090
-    },
-    "mcstats-forge-2.25.1+mc1.20.2.jar": {
-      "sha256": "0efaece8e453637e5c38e9e2d691a32f7d4e699952b74c760811fdae20cafa5f",
-      "size": 665109
-    },
-    "mcstats-paper-2.25.1+mc1.20.2.jar": {
-      "sha256": "06a516729677e7bd3f3168dcfbe92b685a85d31db338c16a53c06287087ddfd2",
-      "size": 704228
-    },
-    "mcstats-fabric-2.25.1+mc1.20.1.jar": {
-      "sha256": "b0646e72bdc3a942373a36d2ca9be60cf950e14b4fd77dcee00130e5ece5f1f2",
-      "size": 1044711
-    },
-    "mcstats-forge-2.25.1+mc1.20.1.jar": {
-      "sha256": "b5c8ab1d69ee01bba91ceb9c1b1beb51d3f6edb54b60139ad788f81654dc1b9a",
-      "size": 665140
-    },
-    "mcstats-paper-2.25.1+mc1.20.1.jar": {
-      "sha256": "91ca37771352b5cee97ae6843a4fe8fa78a28fd0942079694643848761478bab",
-      "size": 704251
-    }
-  },
+  "hashes": {},
   "fabric_api": {
     "version": "0.161.0+26.2",
     "bundled": true,
@@ -13537,7 +13368,7 @@ export const MOD = {
   "other_depends": {},
   "config_file": "config/mcstats-chat.properties",
   "paper": {
-    "jar": "mcstats-paper-2.25.1+mc26.2.jar",
+    "jar": "mcstats-paper-2.26.0+mc26.2.jar",
     "minecraft": [
       "1.20.1",
       "1.20.2",
@@ -13558,7 +13389,7 @@ export const MOD = {
     "config_file": "plugins/mcstats/mcstats-chat.properties"
   },
   "forge": {
-    "jar": "mcstats-forge-2.25.1+mc26.2.jar",
+    "jar": "mcstats-forge-2.26.0+mc26.2.jar",
     "minecraft": [
       "1.20.1",
       "1.20.2",
@@ -13582,6 +13413,45 @@ export const MOD = {
   "config_template": "# mcstats: sends this server's chat and stats to its page on mcstats.live.\n# Saved changes are picked up within a few seconds; no restart needed. Updating the mod\n# keeps this file as it is.\n\n# This server's key, from the dashboard's setup page (/new, \"Connect the mod\"). It starts with mcs_\n# and is shown once; making a new one there stops the old one at once.\ntoken=\n\n# Networks (2.18.0): running several servers behind a proxy (Velocity, BungeeCord) on one mcstats page? Use\n# the same token on each, and give each one a different name here, like lobby or survival (lowercase\n# letters, digits, _ and -). Leave it blank on a single server.\nbackend=\n\n# Log what players say in chat (and /say and /me), for the page's Chat log. false = players' messages\n# are never sent to mcstats.live; web chat is then off too. Private messages and commands are never\n# sent either way. A file without this line has it on.\nrecord_chat=true\n\n# Also log joins, leaves, deaths and advancements.\nsystem_messages=true\n\n# AFK detection (2.17.0): work out when a player is away from their keyboard, so the page can tell active\n# time from AFK time and show who's AFK now. A player is AFK after afk_after_minutes (1-60) without moving\n# the mouse, pressing a key, changing what they hold, chatting or running a command. Being carried by\n# water, pistons or a minecart, holding a key down and clicking in place don't count as being there.\n# Nobody is kicked or told anything in game. true = on, false = off. A file without these lines has it\n# on, after 5 minutes.\nafk_detection=true\nafk_after_minutes=5\n\n# Web chat: people on your server's mcstats page can send messages into the game, where they\n# show as \"[Web] Name: message\". Who may send is set on the page's Admin tab, under Roles.\n# true = on, false = off. Liveview works either way.\nweb_chat=true\n\n# Players are told this server's stats are on mcstats.live, with a link to its page: each one 5 seconds after\n# joining, and everyone on every 15 minutes. false = no message every 15 minutes (2.20.0); the one after\n# joining is still sent. A file without this line has it on.\nnotice_every_15_minutes=true\n\n# Liveview: admins can watch the world in 3D from the page's Liveview tab.\n# Who may watch is set on that page, under Admin > Roles: everyone with the Liveview tick,\n# which owners and admins have from the start. true = on, false = off for everyone.\nliveview=true\n\n# Liveview controls: everyone with the Liveview controls tick there (owners and admins have it\n# from the start) can run console commands and move items in chests from the website. Leave it\n# ticked only for people you'd make an operator. true = on, false = off (watching still works).\nliveview_control=true\n\n# How much of the world a viewer is sent: chunks around their camera (2-12), and how far from it mobs\n# are sent, in blocks (0-128). Lower numbers are less work for the server while someone watches.\nliveview_camera_chunks=8\nliveview_entity_blocks=64\n\n# A Minecraft client jar to read the game's textures from. Leave blank to download the official one\n# for this version from Mojang the first time someone watches (kept in mcstats-liveview-cache, next to this file).\nliveview_client_jar=\n\n# Where custom items' and armor's looks come from (2.5.0): the resource pack players get, so the 3D model on\n# the dashboard shows them as players see them. Leave blank to use server.properties' resource-pack (plus\n# Nexo's, Oraxen's or ItemsAdder's generated pack on Paper). Otherwise a pack's https:// address or its path\n# on this server (a .zip or a folder), or several separated by commas, the first winning where they overlap.\nresource_pack=\n\n# Updates (2.14.0): when a newer mcstats is out, download it and put it in place of this jar (the old one is\n# kept beside it as a .jar.old file until the next start). Turn it off if something else manages your mods\n# folder, such as a panel or script that puts back the jars it knows. true = on, false = off. A file without\n# this line has it on.\nauto_update=true\n\n# Start a downloaded update at once, while the server runs (2.15.0). Players stay on; Liveview viewers and the\n# website's connection reconnect. An update that changes how mcstats hooks into the game itself still needs a\n# restart. true = on, false = wait for the next restart. A file without this line has it on.\nupdate_without_restart=true\n\n# For an update that needs a restart: restart the server for it once nobody has been on for 5 minutes\n# (when_empty), or leave the restart to you (off). Only use when_empty if something starts the server again\n# after it stops: your host's automatic restart, a loop in the start script, Docker's restart policy, or\n# Paper's restart-script in spigot.yml. Otherwise the server stays stopped.\nauto_restart=off\n",
   "default_url": "https://mcstats.live/api/ingest/chat",
   "releases": [
+    {
+      "version": "2.26.0",
+      "date": "2026-12-22",
+      "urgent": false,
+      "urgent_why": null,
+      "summary": null,
+      "changes": [
+        {
+          "section": "Added",
+          "items": [
+            {
+              "title": "Rewinds",
+              "text": "When a player is flagged for cheating, the mod saves the moment as a 3D recording: the seconds before and after, with the world, players, mobs, inventories and chests around them. Your mods and admins watch it on your mcstats page, under Admin → Moderation, which is also where you choose what's recorded. Coordinates are hidden there unless you show them."
+            },
+            {
+              "title": "Works with your anticheat",
+              "text": "On Paper it hears Grim, Vulcan, Matrix, Spartan, Themis, Intave, Polar, Karhu, Kauri, Verus, NoCheatPlus and more by itself, and on Fabric Grim and Praxic. For any other, have it run mcstats flag <player> <check> from the console, or paste the line it prints on the Moderation page. Minecraft's own checks count too, so it works without an anticheat."
+            },
+            {
+              "title": "/mcstats flag <player> [why]",
+              "text": "lets players report someone they think is cheating, once an hour each. You can keep it for mods and admins, or switch it off, on the Moderation page."
+            },
+            {
+              "title": "/mcstats record <player> <minutes>",
+              "text": "lets the mods and admins of partner servers record a player for up to 15 minutes. Mods and admins are set by Minecraft name on Admin → Roles, and hear in chat when someone is flagged."
+            }
+          ]
+        },
+        {
+          "section": "Good to know",
+          "items": [
+            {
+              "title": "It's light",
+              "text": "Keeping the last seconds takes about 0.02 ms of a 50 ms tick on a small server and about 0.1 ms with 100 players. Recording adds about 0.1 ms while it lasts. It never loads chunks, and with liveview=false in the config it's all off."
+            }
+          ]
+        }
+      ]
+    },
     {
       "version": "2.25.1",
       "date": "2026-12-22",

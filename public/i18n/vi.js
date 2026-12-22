@@ -591,4 +591,7 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "{team} players killed by their own group": "Người chơi {team} bị chính nhóm mình hạ",
   "Killed by their own group": "Bị chính nhóm mình hạ",
   "killed by their own group": "bị chính nhóm mình hạ",
+  // the in-game commands of Moderation
+  "Report a player you think is cheating; the moment is recorded for the mods": "Báo cáo người chơi mà bạn nghĩ đang gian lận; khoảnh khắc đó được ghi lại cho kiểm duyệt viên",
+  "Record a player for a while (mods and admins)": "Ghi hình một người chơi trong một lúc (kiểm duyệt viên và quản trị viên)",
 } };
