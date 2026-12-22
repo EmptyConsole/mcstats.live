@@ -7,7 +7,8 @@ import java.util.List;
  *
  * @param light    sky light in the high nibble, block light in the low one, at the entity's block
  * @param texture  exact texture id from a data-driven variant (wolf, cat, pig, cow, chicken, frog), or null
- * @param model    the variant's model type ("normal", "cold", "warm"; "large" for a tropical fish) where it changes the
+ * @param model    the variant's model type ("normal", "cold", "warm"), or a fish's shape (a tropical fish's "large", a
+ *                 salmon's "small", "medium" or "large", a pufferfish's "small", "medium" or "big"), where it changes the
  *                 geometry, or null
  * @param variant  the serialized name of an enum variant (fox, rabbit, parrot, llama, axolotl, horse, mooshroom) or of a
  *                 tropical fish's pattern, or null

@@ -42,7 +42,7 @@ import org.joml.Vector3fc;
  */
 public final class ModelExtractor {
 	private static final Map<String, String> ALIASES = Map.ofEntries(
-			Map.entry("minecraft:pufferfish", "minecraft:pufferfish_big"),
+			Map.entry("minecraft:pufferfish", "minecraft:pufferfish_small"),
 			Map.entry("minecraft:tropical_fish", "minecraft:tropical_fish_small"),
 			Map.entry("minecraft:camel_husk", "minecraft:camel"),
 			Map.entry("minecraft:killer_bunny", "minecraft:rabbit"),
@@ -53,6 +53,12 @@ public final class ModelExtractor {
 			Map.entry("minecraft:chest_boat", "minecraft:chest_boat/oak"),
 			Map.entry("minecraft:bamboo_raft", "minecraft:boat/bamboo"),
 			Map.entry("minecraft:bamboo_chest_raft", "minecraft:chest_boat/bamboo"));
+
+	/** Fish with more than one model: what {@link Looks} calls the ones that aren't the main one, and their layers. */
+	private static final Map<String, Map<String, String>> FISH = Map.of(
+			"minecraft:tropical_fish", Map.of("large", "minecraft:tropical_fish_large"),
+			"minecraft:salmon", Map.of("small", "minecraft:salmon_small", "large", "minecraft:salmon_large"),
+			"minecraft:pufferfish", Map.of("medium", "minecraft:pufferfish_medium", "big", "minecraft:pufferfish_big"));
 
 	/** Vanilla's humanoid armor layers, in Liveview's slot order: head, chest, legs, feet. */
 	private static final String[] ARMOR_PIECES = {"#helmet", "#chestplate", "#leggings", "#boots"};
@@ -112,11 +118,16 @@ public final class ModelExtractor {
 					}
 				}
 			}
-			// And the other shape of tropical fish, with its pattern.
-			if (entities.containsKey("minecraft:tropical_fish") && layers.containsKey("minecraft:tropical_fish_large#main")) {
-				variantLayers.computeIfAbsent("minecraft:tropical_fish", k -> new LinkedHashMap<>()).put("large", "minecraft:tropical_fish_large#main");
-				wanted.add("minecraft:tropical_fish_large#main");
-				wanted.add("minecraft:tropical_fish_large#pattern");
+			for (Map.Entry<String, Map<String, String>> fish : FISH.entrySet()) {
+				// (sorted, so that the same jar always makes the same file)
+				for (Map.Entry<String, String> size : new TreeMap<>(fish.getValue()).entrySet()) {
+					String key = size.getValue() + "#main";
+					if (entities.containsKey(fish.getKey()) && layers.containsKey(key)) {
+						variantLayers.computeIfAbsent(fish.getKey(), k -> new LinkedHashMap<>()).put(size.getKey(), key);
+						wanted.add(key);
+						wanted.add(size.getValue() + "#pattern");
+					}
+				}
 			}
 			Map<String, String[]> armorLayers = new LinkedHashMap<>();
 			Map<String, String[]> babyArmorLayers = new LinkedHashMap<>();

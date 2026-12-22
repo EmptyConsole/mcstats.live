@@ -23,6 +23,13 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.26.6 (2026-12-22)
+
+### Fixed
+
+- **Pufferfish puff up, and salmon come in their sizes.** In Liveview and rewinds every pufferfish was fully puffed up; now they're small until
+  something scares them. Salmon are small, medium or large, as they are in the game from Minecraft 1.21.2.
+
 ## 2.26.5 (2026-12-22)
 
 ### Fixed

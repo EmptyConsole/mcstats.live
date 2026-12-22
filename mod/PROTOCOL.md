@@ -556,7 +556,7 @@ The entity models file is `{"layers":{"<ns:id#layer>":{"tw","th","root":part}},"
 
 It means the same whatever the server's version (2.26.2). Before 26.1 a mob's size, how it stands and what its baby looks like were partly in the client's drawing code; the mod puts them into the models (`OldModels.java`), as Mojang did later. `babyWearsAdult` in an entity's entry is only there for those versions: its `baby` is drawn in the adult's texture, unless `babyEntities` has one. `babyOverlays` are the baby's own `overlays` (on 26.1 and newer from 2.26.4), whose textures end in `_baby` where they have their own. Sheep's wool is the overlay `#wool`, or `#fur` before 1.21.2; a sulfur cube's overlay `#inner` is what's inside it, and its `baby` is the small one.
 
-A tropical fish (2.26.5) is `main` or, when its `look.model` is `large`, `variants.large`, in `look.mainTint`; `look.variant` names its pattern (`kob` to `clayfish`), which is drawn on the same shape's `#pattern` layer in `look.offTint`.
+A tropical fish (2.26.5) is `main` or, when its `look.model` is `large`, `variants.large`, in `look.mainTint`; `look.variant` names its pattern (`kob` to `clayfish`), which is drawn on the same shape's `#pattern` layer in `look.offTint`. Salmon and pufferfish have `variants` by size too (2.26.6), and `look.model` says which: `small`, `medium` or `large`, and `small`, `medium` or `big`. One that isn't in `variants` is `main`: the medium salmon and the small pufferfish.
 
 The rest of a mob's size and place is the page's (`actorSize` and `actorPlace` in `liveview.js`): slimes, magma cubes, sulfur cubes and phantoms by the sample's `width`, withers at twice their model, and minecarts, boats, leash knots and end crystals where their renderers put them.
 

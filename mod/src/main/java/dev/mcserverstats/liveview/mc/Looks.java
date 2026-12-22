@@ -223,6 +223,14 @@ public final class Looks {
 				mainTint = color(fish.getBaseColor());
 				offTint = color(fish.getPatternColor());
 			}
+			if (living instanceof net.minecraft.world.entity.animal.fish.Pufferfish puffer) {
+				model = puffer.getPuffState() == 0 ? "small" : puffer.getPuffState() == 1 ? "medium" : "big";
+			}
+			//#if MC >= 1.21.2
+			if (living instanceof net.minecraft.world.entity.animal.fish.Salmon salmon) {
+				model = salmon.getVariant().getSerializedName();
+			}
+			//#endif
 		} else if (entity instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow arrow) {
 			// Crit arrows trail crit particles; tipped arrows use arrow_tipped.png and trail their potion color
 			// (AbstractArrow.isCritArrow, Arrow.getColor: VERIFIED by javap on the 26.2 merged jar; -1 is untipped).
