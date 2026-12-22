@@ -427,10 +427,11 @@ uppercase section labels (12px/700, `--muted`). It wears the site's green, like 
   blindness in both themes; orange and amber next to green or each other are not, so a breakdown into more parts
   (what accounts are, versions in use) is a list of **labelled horizontal bars** (`.sa-hbars`: label, an 8px bar in the
   accent, the number, its share) rather than a stacked bar of many colours.
-- The **GitHub** half needs a colour per person, so it adds a third there only: pink (`--sa-3`, `#c2418c` light, `#d9569f`
-  dark), which passes next to green and blue in both themes. The three people with the most commits get one each, in the
-  order they joined; anyone else is "Others" in `--muted`. Never a fourth colour. The pie has 2px `--surface` gaps and its
-  names, numbers and shares in a list beside it.
+- The **GitHub** half gives each person a colour of their own (`GH_COLORS` in site-analytics.js): automagicle orange
+  (`--sa-orange`), ShyGuyGameDev purple (`--sa-purple`), HFang1012 yellow (`--sa-yellow`). The orange is deeper and the
+  yellow lighter than `--series-2` and `--series-3`, which are too alike side by side. Anyone else is "Others" in
+  `--muted`. The pie has 2px `--surface` gaps and its names, numbers and shares in a list beside it, since yellow is
+  faint on the light panel.
 - A **baseline** is a 2px dashed line in `--ink-2`, never a colour; an estimate drawn over bars is the same.
 - Bars have a 2px gap between neighbours and between stacked parts, square ends. The hover marker on a line is the
   usual round one, with a 2px `--surface` ring.

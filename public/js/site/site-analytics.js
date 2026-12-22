@@ -605,16 +605,13 @@
     });
   }
 
-  // Who gets a colour: the three people with the most commits ever, in the order they joined, so a person keeps
-  // theirs whatever range is picked. Everyone else is "Others", in grey: a fourth colour can't be told from these
-  // by everyone (DESIGN.md, "Site analytics").
+  // Each person's own colour, by GitHub login, whatever range is picked. Anyone not named here is "Others", in grey:
+  // more colours than these can't be told apart by everyone (DESIGN.md, "Site analytics").
+  const GH_COLORS = { automagicle: 'var(--sa-orange)', ShyGuyGameDev: 'var(--sa-purple)', HFang1012: 'var(--sa-yellow)' };
   function ghPeople(all) {
-    const n = new Map();
-    for (const c of all) n.set(c.who, (n.get(c.who) || 0) + 1);
-    const top = new Set([...n].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([who]) => who));
-    const people = [...n.keys()].filter((who) => top.has(who))
-      .map((who, i) => ({ label: who, color: ['var(--series-1)', 'var(--sa-2)', 'var(--sa-3)'][i], has: (c) => c.who === who }));
-    if (n.size > top.size) people.push({ label: 'Others', color: 'var(--muted)', has: (c) => !top.has(c.who) });
+    const people = Object.entries(GH_COLORS).filter(([who]) => all.some((c) => c.who === who))
+      .map(([who, color]) => ({ label: who, color, has: (c) => c.who === who }));
+    if (all.some((c) => !Object.hasOwn(GH_COLORS, c.who))) people.push({ label: 'Others', color: 'var(--muted)', has: (c) => !Object.hasOwn(GH_COLORS, c.who) });
     return people;
   }
 
