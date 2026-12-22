@@ -112,7 +112,6 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "Compare": "比較",
   "of {n} slots": "/ {n} 枠",
   "no recent data": "最近のデータなし",
-  "Played this week": "今週のプレイ時間",
   "Total played": "合計プレイ時間",
   "this season": "今シーズン",
   "Season length": "シーズンの長さ",

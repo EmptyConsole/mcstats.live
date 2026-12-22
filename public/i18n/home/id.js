@@ -89,6 +89,7 @@ window.MCS_HOME_I18N = { lang: 'id', strings: {
   "Mods and plugins": "Mod dan plugin",
   "Recorded by mcstats since {date}": "Dicatat mcstats sejak {date}",
   "player-hours": "jam pemain",
+  "Played this week": "Dimainkan minggu ini",
   "Most at once": "Terbanyak sekaligus",
   "players": "pemain",
   "Accounts": "Akun",

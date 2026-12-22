@@ -112,7 +112,6 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "Compare": "So sánh",
   "of {n} slots": "trên {n} chỗ",
   "no recent data": "không có dữ liệu gần đây",
-  "Played this week": "Đã chơi tuần này",
   "Total played": "Tổng thời gian chơi",
   "this season": "mùa này",
   "Season length": "Độ dài mùa",

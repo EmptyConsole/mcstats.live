@@ -112,7 +112,6 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "Compare": "比较",
   "of {n} slots": "共 {n} 个位置",
   "no recent data": "无近期数据",
-  "Played this week": "本周游戏时长",
   "Total played": "总游戏时长",
   "this season": "本赛季",
   "Season length": "赛季长度",

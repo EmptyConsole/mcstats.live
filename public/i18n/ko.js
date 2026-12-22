@@ -112,7 +112,6 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "Compare": "비교",
   "of {n} slots": "/ {n}자리",
   "no recent data": "최근 데이터 없음",
-  "Played this week": "이번 주 플레이 시간",
   "Total played": "총 플레이 시간",
   "this season": "이번 시즌",
   "Season length": "시즌 길이",

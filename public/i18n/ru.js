@@ -112,7 +112,6 @@ window.MCS_I18N = { lang: 'ru', strings: {
   "Compare": "Сравнить",
   "of {n} slots": "из {n} мест",
   "no recent data": "нет свежих данных",
-  "Played this week": "Сыграно за неделю",
   "Total played": "Всего сыграно",
   "this season": "в этом сезоне",
   "Season length": "Длина сезона",

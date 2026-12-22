@@ -89,6 +89,7 @@ window.MCS_HOME_I18N = { lang: 'hi', strings: {
   "Mods and plugins": "मॉड और प्लगइन",
   "Recorded by mcstats since {date}": "mcstats {date} से रिकॉर्ड कर रहा है",
   "player-hours": "खिलाड़ी-घंटे",
+  "Played this week": "इस हफ़्ते खेला",
   "Most at once": "एक साथ सबसे ज़्यादा",
   "players": "खिलाड़ी",
   "Accounts": "अकाउंट",

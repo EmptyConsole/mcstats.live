@@ -89,6 +89,7 @@ window.MCS_HOME_I18N = { lang: 'zh-CN', strings: {
   "Mods and plugins": "模组和插件",
   "Recorded by mcstats since {date}": "mcstats 自 {date} 起记录",
   "player-hours": "玩家小时",
+  "Played this week": "本周游戏时长",
   "Most at once": "最多同时在线",
   "players": "名玩家",
   "Accounts": "账号",

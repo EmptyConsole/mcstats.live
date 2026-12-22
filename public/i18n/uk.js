@@ -112,7 +112,6 @@ window.MCS_I18N = { lang: 'uk', strings: {
   "Compare": "Порівняти",
   "of {n} slots": "з {n} місць",
   "no recent data": "немає свіжих даних",
-  "Played this week": "Зіграно за тиждень",
   "Total played": "Усього зіграно",
   "this season": "цього сезону",
   "Season length": "Тривалість сезону",

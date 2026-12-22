@@ -28,8 +28,8 @@ Nothing yet.
 
 ### Website
 
-- **Players seen** on a server's main page has a menu for its period: the whole season (as before), or the last 30
-  days, 7 days or 24 hours. Each visitor's pick is remembered in their browser.
+- **Players seen** and **Total played** on a server's main page each have a menu for their period: the whole season
+  (as before), or the last 30 days, 7 days or 24 hours. Each visitor's picks are remembered in their browser.
 - **Liveview and rewinds** draw slimes, magma cubes, phantoms and withers at their real size, minecarts with what's in them
   (Minecraft 1.21.4 and newer), boats on the ground or the water instead of above it, and end crystals turning.
 - **Moderation** on the admin page: when a player is flagged for cheating, the moment is saved as a **rewind**, a 3D recording with the

@@ -3176,18 +3176,20 @@ function renderTiles() {
   }
 
   const today = todayStr();
-  const weekAgo = nowSec() - 7 * 86400;
-  let peak = 0, weekMinutes = 0;
+  // the played tile's shorter periods, added up from the page's hours (it keeps HOURLY_DAYS of them)
+  const mode = playedMode();
+  const since = mode === 'all' ? null : nowSec() - PERIOD_DAYS[mode] * 86400;
+  let peak = 0, periodMinutes = 0;
   for (const [ts, , , sum, pk] of state.hourly) {
     if (hourInfo(ts).date === today) peak = Math.max(peak, pk);
-    if (ts >= weekAgo) weekMinutes += sum;
+    if (since != null && ts >= since) periodMinutes += sum;
   }
   if (isLive && last.up) peak = Math.max(peak, last.online); // someone just joined: today's peak can't be less
   setCounter($('#t-peak'), String(peak), peak, animate);
-  // everyone's time added up: the whole season (from /api/status), or the last 7 days, as the tile's menu says
-  const week = playedMode() === '7d' || st.played_minutes == null;
-  const minutes = week ? weekMinutes : st.played_minutes;
-  $('#t-week-label').textContent = week ? L('Played this week') : L('Total played');
+  // everyone's time added up: the whole season (from /api/status), or the last 30 days, 7 days or 24 hours, as the
+  // tile's menu says
+  const minutes = since == null ? st.played_minutes ?? 0 : periodMinutes;
+  $('#t-week-label').textContent = L('Total played');
   setCounter($('#t-week'), fmtHours(minutes / 60), minutes, animate);
   // players seen: the whole season (the default), or the last 30 days, 7 days or 24 hours, as the tile's menu says
   // (no menu, only the season's count, when the Worker sends no periods: right after a deploy, from the cache)
@@ -3205,13 +3207,31 @@ function renderTiles() {
   $('#t-players-note').textContent = whole;
 }
 
-// The players-seen tile's period: 'all' (the default), '30d', '7d' or '1d', remembered in the browser.
-const SEEN_MODES = ['all', '30d', '7d', '1d'];
-const seenMode = () => { const v = $('#t-players-mode')?.value; return SEEN_MODES.includes(v) ? v : 'all'; };
+// The periods the Total played and Players seen tiles offer besides the whole season, in days. A finished season has
+// no menus, only its totals.
+const PERIOD_DAYS = { '30d': 30, '7d': 7, '1d': 1 };
+const PERIODS = ['all', ...Object.keys(PERIOD_DAYS)];
+const periodOf = (sel) => (PERIODS.includes(sel?.value) ? sel.value : 'all');
+
+// The played tile's period: 'all' (the default), '30d', '7d' or '1d', remembered in the browser.
+const playedMode = () => periodOf($('#t-week-mode'));
+{
+  const sel = $('#t-week-mode');
+  if (CURRENT_SEASON > 1) sel.options[0].textContent = L('this season'); // each season is counted on its own
+  const kept = recall('playedMode');
+  sel.value = PERIODS.includes(kept) ? kept : 'all';
+  sel.addEventListener('change', () => {
+    remember('playedMode', sel.value);
+    if (state.status) renderTiles();
+  });
+}
+
+// The players-seen tile's period, the same choices, remembered on its own.
+const seenMode = () => periodOf($('#t-players-mode'));
 {
   const sel = $('#t-players-mode');
   const kept = recall('seenMode');
-  sel.value = SEEN_MODES.includes(kept) ? kept : 'all';
+  sel.value = PERIODS.includes(kept) ? kept : 'all';
   sel.addEventListener('change', () => {
     remember('seenMode', sel.value);
     if (state.status) renderTiles();

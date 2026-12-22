@@ -89,6 +89,7 @@ window.MCS_HOME_I18N = { lang: 'vi', strings: {
   "Mods and plugins": "Mod và plugin",
   "Recorded by mcstats since {date}": "mcstats ghi lại từ {date}",
   "player-hours": "giờ chơi",
+  "Played this week": "Đã chơi tuần này",
   "Most at once": "Đông nhất cùng lúc",
   "players": "người chơi",
   "Accounts": "Tài khoản",

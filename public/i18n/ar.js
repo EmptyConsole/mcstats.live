@@ -113,7 +113,6 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   "Compare": "قارن",
   "of {n} slots": "من {n} مقعد",
   "no recent data": "لا بيانات حديثة",
-  "Played this week": "لُعب هذا الأسبوع",
   "Total played": "إجمالي اللعب",
   "this season": "هذا الموسم",
   "Season length": "مدة الموسم",

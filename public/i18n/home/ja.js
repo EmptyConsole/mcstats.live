@@ -89,6 +89,7 @@ window.MCS_HOME_I18N = { lang: 'ja', strings: {
   "Mods and plugins": "Mod とプラグイン",
   "Recorded by mcstats since {date}": "{date} から mcstats が記録",
   "player-hours": "プレイヤー時間",
+  "Played this week": "今週のプレイ時間",
   "Most at once": "最大同時接続",
   "players": "人",
   "Accounts": "アカウント",

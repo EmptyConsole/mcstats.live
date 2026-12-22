@@ -112,7 +112,6 @@ window.MCS_I18N = { lang: 'hi', strings: {
   "Compare": "तुलना करें",
   "of {n} slots": "{n} स्लॉट में से",
   "no recent data": "हाल का डेटा नहीं",
-  "Played this week": "इस हफ़्ते खेला",
   "Total played": "कुल खेला",
   "this season": "इस सीज़न",
   "Season length": "सीज़न की अवधि",

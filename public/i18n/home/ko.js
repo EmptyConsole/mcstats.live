@@ -89,6 +89,7 @@ window.MCS_HOME_I18N = { lang: 'ko', strings: {
   "Mods and plugins": "모드와 플러그인",
   "Recorded by mcstats since {date}": "{date}부터 mcstats가 기록 중",
   "player-hours": "플레이어 시간",
+  "Played this week": "이번 주 플레이 시간",
   "Most at once": "최대 동시 접속",
   "players": "명",
   "Accounts": "계정",

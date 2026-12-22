@@ -89,6 +89,7 @@ window.MCS_HOME_I18N = { lang: 'pl', strings: {
   "Mods and plugins": "Mody i pluginy",
   "Recorded by mcstats since {date}": "Zapisywane przez mcstats od {date}",
   "player-hours": "godziny graczy",
+  "Played this week": "Grano w tym tygodniu",
   "Most at once": "Najwięcej naraz",
   "players": "graczy",
   "Accounts": "Konta",

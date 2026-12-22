@@ -112,7 +112,6 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "Compare": "Karşılaştır",
   "of {n} slots": "/ {n} yer",
   "no recent data": "yakın zamanda veri yok",
-  "Played this week": "Bu hafta oynanan",
   "Total played": "Toplam oynanan",
   "this season": "bu sezon",
   "Season length": "Sezon uzunluğu",

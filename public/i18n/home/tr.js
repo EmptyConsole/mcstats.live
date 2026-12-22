@@ -89,6 +89,7 @@ window.MCS_HOME_I18N = { lang: 'tr', strings: {
   "Mods and plugins": "Modlar ve eklentiler",
   "Recorded by mcstats since {date}": "{date} tarihinden beri mcstats kaydediyor",
   "player-hours": "oyuncu-saat",
+  "Played this week": "Bu hafta oynanan",
   "Most at once": "Aynı anda en çok",
   "players": "oyuncu",
   "Accounts": "Hesaplar",

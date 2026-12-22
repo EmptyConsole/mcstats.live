@@ -112,7 +112,6 @@ window.MCS_I18N = { lang: 'de', strings: {
   "Compare": "Vergleichen",
   "of {n} slots": "von {n} Plätzen",
   "no recent data": "keine aktuellen Daten",
-  "Played this week": "Diese Woche gespielt",
   "Total played": "Insgesamt gespielt",
   "this season": "diese Saison",
   "Season length": "Saisondauer",

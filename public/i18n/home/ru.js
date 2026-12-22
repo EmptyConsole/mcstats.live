@@ -89,6 +89,7 @@ window.MCS_HOME_I18N = { lang: 'ru', strings: {
   "Mods and plugins": "Моды и плагины",
   "Recorded by mcstats since {date}": "Записывается mcstats с {date}",
   "player-hours": "игроко-часов",
+  "Played this week": "Сыграно за неделю",
   "Most at once": "Больше всего сразу",
   "players": "игроков",
   "Accounts": "Аккаунты",

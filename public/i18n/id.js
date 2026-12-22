@@ -112,7 +112,6 @@ window.MCS_I18N = { lang: 'id', strings: {
   "Compare": "Bandingkan",
   "of {n} slots": "dari {n} slot",
   "no recent data": "tidak ada data terbaru",
-  "Played this week": "Dimainkan minggu ini",
   "Total played": "Total dimainkan",
   "this season": "musim ini",
   "Season length": "Panjang musim",
