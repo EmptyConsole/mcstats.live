@@ -50,6 +50,8 @@ import net.minecraft.server.level.ServerPlayer;
 public final class Rewinds {
 	/** After an anticheat's flag has made a rewind of someone, its next ones only count towards that one for this long. */
 	private static final long AGAIN_MS = 60_000;
+	/** The same thing said again this soon is the alert for the flag just counted. */
+	private static final long TWICE_MS = 20;
 	/** Rewinds an anticheat may make in an hour, all players together: one that's set off by everything must not fill the page. */
 	private static final int PER_HOUR = 60;
 	/** Flags of a kind are gathered this long before they're sent. */
@@ -94,6 +96,8 @@ public final class Rewinds {
 	private final ExecutorService work = Compat.taskExecutor("mcstats-rewind");
 	private volatile ModerationSettings settings;
 	private AntiCheats anticheats;
+	/** The last flag counted of each player (twice). */
+	private final Map<UUID, Flag> lately = new HashMap<>();
 	private ConsoleWatch console;
 	private boolean running;
 	private int tick;
@@ -375,7 +379,9 @@ public final class Rewinds {
 			if (going != null && flag.alert) {
 				going.extend(now + settings.after() * 1000L);
 			}
-			note(id, flag);
+			if (!twice(uuid, flag)) {
+				note(id, flag);
+			}
 			return;
 		}
 		if (!flag.alert) {
@@ -397,8 +403,18 @@ public final class Rewinds {
 		String id = begin(server, runtime, player, start, flag.at, settings.before() * 1000L, settings.after() * 1000L, false, null);
 		if (id != null) {
 			hour.addLast(now);
+			twice(uuid, flag);
 			tellStaff(server, player, flag.sourceName + ": " + flag.check, id);
 		}
+	}
+
+	/** Whether it's only the alert for the flag before it: some anticheats say each thing twice, Grim for one. */
+	private boolean twice(UUID uuid, Flag flag) {
+		if (lately.size() > 200) {
+			lately.clear();
+		}
+		Flag before = lately.put(uuid, flag);
+		return before != null && flag.alert && flag.at - before.at <= TWICE_MS && before.source.equals(flag.source) && before.check.equals(flag.check);
 	}
 
 	/** Another flag for a rewind there is already: the same kind are put together for a moment. */

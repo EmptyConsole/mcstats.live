@@ -222,7 +222,8 @@ final class AntiCheats {
 	/**
 	 * Grim: its event bus takes a plugin (Paper) or a mod's id (Fabric) and a listener. CommandExecuteEvent is a line of its
 	 * punishments.yml being carried out, "[alert]" among them, which is when staff would hear of it; FlagEvent is every
-	 * single flag, most of which come to nothing. Both come on its own threads.
+	 * single flag, most of which come to nothing. "[log]" is its own diary, written at the first flag of anything, and
+	 * "[proxy]" only passes an alert on, so neither is one. Both come on its own threads.
 	 */
 	private void grim(ClassLoader loader) throws Exception {
 		Object api = call(null, Class.forName("ac.grim.grimac.api.GrimAPIProvider", true, loader).getMethod("get"));
@@ -239,7 +240,8 @@ final class AntiCheats {
 			boolean alert = type.equals("CommandExecuteEvent");
 			Class<?> event = Class.forName("ac.grim.grimac.api.event.events." + type, true, loader);
 			Object heard = proxy(listener, (name, args) -> {
-				if (name.equals("handle") && !Boolean.TRUE.equals(first(args[0], "isCancelled"))) {
+				String command = alert && name.equals("handle") ? string(first(args[0], "getCommand")).strip().toLowerCase(java.util.Locale.ROOT) : "";
+				if (name.equals("handle") && !command.startsWith("[log]") && !command.startsWith("[proxy]") && !Boolean.TRUE.equals(first(args[0], "isCancelled"))) {
 					Object check = first(args[0], "getCheck");
 					tell(first(args[0], "getUser|getPlayer"), "grim", "Grim", string(first(check, "getCheckName")), string(first(args[0], "getVerbose")),
 							number(first(check, "getViolations")), alert);
@@ -247,7 +249,7 @@ final class AntiCheats {
 				return null;
 			});
 			Method subscribe = null;
-			for (Method one : bus.getClass().getMethods()) {
+			for (Method one : methods(bus.getClass())) {
 				if (one.getName().equals("subscribe") && one.getParameterCount() == 3 && one.getParameterTypes()[0].isInstance(plugin)) {
 					subscribe = one;
 				}
@@ -258,7 +260,7 @@ final class AntiCheats {
 			call(bus, subscribe, plugin, event, heard);
 		}
 		undo.add(() -> {
-			for (Method one : bus.getClass().getMethods()) {
+			for (Method one : methods(bus.getClass())) {
 				if (one.getName().equals("unregisterAllListeners") && one.getParameterCount() == 1 && one.getParameterTypes()[0].isInstance(plugin)) {
 					call(bus, one, plugin);
 					return;
@@ -403,7 +405,7 @@ final class AntiCheats {
 				Object answer = heard.call(method.getName(), args);
 				return answer != null ? answer : nothing(method.getReturnType());
 			} catch (Throwable thrown) {
-				LogOnce.warn("anticheat-heard-" + type.getName(), "mcstats couldn't read a flag", thrown);
+				LogOnce.warn("anticheat-heard-" + type.getName(), "mcstats couldn't read a flag from an anticheat (" + type.getName() + "), so it may make no rewinds. Its config can run \"mcstats flag <player> <check>\" instead", thrown);
 				return nothing(method.getReturnType());
 			}
 		};
@@ -438,8 +440,26 @@ final class AntiCheats {
 		}
 	}
 
+	/**
+	 * A class's public methods. Java won't say any of them when one mentions a class that isn't there, as Grim's own player
+	 * does without ViaVersion on the server; then it's those of the interfaces it's known by, which is the anticheat's API.
+	 */
+	private static List<Method> methods(Class<?> type) {
+		try {
+			return Arrays.asList(type.getMethods());
+		} catch (LinkageError incomplete) {
+			List<Method> known = new ArrayList<>();
+			for (Class<?> one = type; one != null; one = one.getSuperclass()) {
+				for (Class<?> api : one.getInterfaces()) {
+					known.addAll(methods(api));
+				}
+			}
+			return known;
+		}
+	}
+
 	private static Method method(Class<?> type, String name, int args) {
-		for (Method one : type.getMethods()) {
+		for (Method one : methods(type)) {
 			if (one.getName().equals(name) && one.getParameterCount() == args && !one.isBridge()) {
 				return one;
 			}
@@ -463,8 +483,8 @@ final class AntiCheats {
 							method.setAccessible(true);
 							return method;
 						}
-					} catch (NoSuchMethodException | RuntimeException next) {
-						// the next one
+					} catch (NoSuchMethodException | RuntimeException | LinkageError next) {
+						// the next one (a LinkageError: see methods)
 					}
 				}
 			}
@@ -475,7 +495,7 @@ final class AntiCheats {
 		}
 		try {
 			return ((Method) getter).invoke(on);
-		} catch (ReflectiveOperationException | RuntimeException thrown) {
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError thrown) {
 			return null;
 		}
 	}

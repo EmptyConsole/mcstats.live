@@ -362,6 +362,9 @@ barrel and shulker box within 24 blocks.
 LightAntiCheat, TotemGuard, AntiCheatAddition, Negativity (1), Sparky, GodsEye, AntiCheatReloaded, AntiHaxerman, AstroAC, FlappyAnticheat, Gladiator,
 Reflex and Soaroma. On Fabric: Grim and Praxic. Everywhere: Minecraft's own checks ("moved too quickly", "moved wrongly", and being
 kicked for flying). The ones found on your server are named on the Moderation page and in the server's log at the start.
+What counts is what an anticheat alerts staff to, not every small slip it notes for itself; that's set in its own config (Grim's
+`punishments.yml`, for one). The hook for Grim has been run against the real plugin (2.3.75 on Paper 1.21.11). The others are
+written from their published APIs, so if yours is named but its alerts make no rewinds, use the command below.
 
 **Any other anticheat**, either of these:
 

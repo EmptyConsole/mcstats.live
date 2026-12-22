@@ -23,6 +23,14 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.26.1 (2026-12-22)
+
+### Fixed
+
+- **Rewinds with Grim.** 2.26.0 heard none of Grim's flags unless ViaVersion was on the server too, and there it could take any small
+  slip for an alert. Now a rewind is made when Grim alerts your staff, and each violation counts once. Other anticheats that
+  can work with a plugin you don't have could be missed the same way, and aren't any more.
+
 ## 2.26.0 (2026-12-22)
 
 ### Added
