@@ -30,8 +30,9 @@
   "build": { "command": "node scripts/mod-info.mjs" },
 
   // Each server checks itself on its own alarm (src/core/tenant.js), not on a cron. The one cron is the site analytics'
-  // hourly census of the servers (src/site/census.js). Said out loud, because leaving "triggers" out keeps whatever
-  // cron an earlier deploy set up.
+  // hourly census of the servers (src/site/census.js), which also starts the Discord bot's
+  // status if it's down (src/discord/gateway.js). Said out loud, because leaving "triggers" out keeps whatever cron an
+  // earlier deploy set up.
   "triggers": { "crons": ["17 * * * *"] },
 
   "d1_databases": [
@@ -70,6 +71,9 @@
       // DISCORD_RELAY is one per server too: everything the Discord bot posts by itself goes out through it
       // (src/discord/relay.js). See DISCORD.md.
       { "name": "DISCORD_RELAY", "class_name": "DiscordRelay" },
+      // DISCORD_GATEWAY is one for the whole app: the connection that shows the bot as online, with its status
+      // (src/discord/gateway.js).
+      { "name": "DISCORD_GATEWAY", "class_name": "DiscordGateway" },
       // LIVE_COPY is one per location in the home page's Liveview: a copy of its terrain, for visitors who don't fit
       // on the real server (src/live/democopy.js).
       { "name": "LIVE_COPY", "class_name": "LiveCopy" },
@@ -85,7 +89,8 @@
     { "tag": "v4", "new_sqlite_classes": ["Tenant", "Limiter"] },
     { "tag": "v5", "new_sqlite_classes": ["DiscordRelay"] },
     { "tag": "v6", "new_sqlite_classes": ["LiveCopy"] },
-    { "tag": "v7", "new_sqlite_classes": ["RewindStore"] }
+    { "tag": "v7", "new_sqlite_classes": ["RewindStore"] },
+    { "tag": "v8", "new_sqlite_classes": ["DiscordGateway"] }
   ],
 
   // Secrets (npx wrangler secret put NAME), never put here:

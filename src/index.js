@@ -46,6 +46,7 @@ import { homeLangOf, langOf, LANGS, pickedLang, RTL, serverLangOf } from './page
 import { layoutOf } from './pages/layout.js';
 import { commandsOf } from './mod/commands.js';
 import { handleDiscord } from './discord/index.js';
+import { keepOnline } from './discord/gateway.js';
 import { discordAdmin } from './discord/admin.js';
 import { uploadOrigin } from './site/site.js';
 import { handleSiteAnalytics, isSitePage, recordVisit, serveDownload, sitePage } from './site/siteanalytics.js';
@@ -61,6 +62,7 @@ export { RewindStore } from './moderation/store.js';
 export { Tenant } from './core/tenant.js';
 export { Limiter } from './core/limiter.js';
 export { DiscordRelay } from './discord/relay.js';
+export { DiscordGateway } from './discord/gateway.js';
 
 const INGEST = /^\/api\/ingest\/(chat|gear|online|advancements|pack|link|liveview|moderation|rewind\/(?:part|needs|asset))$/;
 // Handled here rather than in the server's object: WebSockets (passed straight to the server's Presence,
@@ -401,6 +403,7 @@ export default {
     ctx.waitUntil(hourlyCensus(env).catch((err) => console.error('census:', err.message)));
     ctx.waitUntil(purgeClosed(env).catch((err) => console.error('closing:', err.message)));
     ctx.waitUntil(continueCopy(env).catch((err) => console.error('home copy:', err.message)));
+    ctx.waitUntil(keepOnline(env).catch((err) => console.error('discord gateway:', err.message)));
   },
 
   async fetch(request, env, ctx) {

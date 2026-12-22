@@ -197,7 +197,7 @@ mod ──/api/ingest/chat, /online, /advancements──▶ Tenant ──tellRel
 
 /say, bridged channel ──▶ ServerLink (one per server) ──socket──▶ mod ──▶ "[Discord] Steve: hi" in game
 
-phase 3 only:  DiscordGateway (one for the app) ── Gateway WebSocket ── MESSAGE_CREATE in bridged channels
+DiscordGateway (one for the app) ── Gateway WebSocket ── online, with a status   (phase 3: MESSAGE_CREATE in bridged channels)
 ```
 
 ### Pieces
@@ -212,7 +212,7 @@ phase 3 only:  DiscordGateway (one for the app) ── Gateway WebSocket ── 
 | Install | `src/discord/install.js`, `src/discord/setup.js` | The OAuth callback and the account-linking page; presets, webhooks, channel permissions, unlinking. |
 | Discord API | `src/discord/api.js` | A small REST client: bot-token requests, webhook requests, rate-limit buckets, error kinds. |
 | `DiscordRelay` | `src/discord/relay.js` | A new DO class, one per server, named by the server id like LINK and PRESENCE. It holds the outbox, the status message, the daily summary, and post ↔ event ids for deletes. |
-| `DiscordGateway` | `src/discord/gateway.js` | Phase 3 only: one DO for the app, holding the Gateway WebSocket. |
+| `DiscordGateway` | `src/discord/gateway.js` | One DO for the app, holding the Gateway WebSocket. It shows the bot as online with its status (`STATUS`), asks for no intents, heartbeats on its alarm and resumes after a deploy. The hourly cron starts it. Phase 3 adds reading bridged channels. |
 | Admin → Discord | `src/discord/admin.js` and a section of the admin page | Link, presets, feeds and channels, what may be shared, health. |
 | Command registration | `scripts/discord/commands.mjs` | Puts the command definitions to Discord. |
 | Mod | `McstatsCommands.java`, `WebChatLink.java` | Phase 2: `/mcstats discord` (link code), and showing `via: 'discord'` chat with its own tag. |
@@ -627,9 +627,8 @@ Every ordinary message in one chosen channel goes to game chat, and with the cha
 channel, the channel becomes the game chat. Reading messages needs the Gateway and the **Message Content**
 privileged intent. Discord gives that freely below 100 guilds, and after that only with verification.
 
-- `DiscordGateway`: one DO for the app. It connects to the Gateway with intents `GUILDS | GUILD_MESSAGES |
-  MESSAGE_CONTENT`, handles heartbeats, `RESUME`, and reconnects, and keeps the session id and sequence in its
-  storage.
+- `DiscordGateway`: one DO for the app, which already holds the connection for the bot's status, with no
+  intents. Bridging adds the intents `GUILDS | GUILD_MESSAGES | MESSAGE_CONTENT`.
 - Each `MESSAGE_CREATE` in a channel listed as bridged (an in-memory map, refreshed from DIRECTORY when it
   changes) is handed to that server's ServerLink, exactly like `/say`. Messages from bots and webhooks are ignored,
   so there's no echo.
@@ -749,9 +748,9 @@ Discord straight away.
 - **Feeds**: a `DiscordRelay` wakes on an alarm only when there's something to post, and sleeps otherwise. A busy
   server might send a few thousand Discord requests a day. The status message's 10-minute refresh is 144
   edits a day.
-- **Bridged channel (phase 3)**: `DiscordGateway` never sleeps, since outbound WebSockets don't hibernate. That's
-  one object running all month: a few dollars at most on the Workers paid plan, and the reason it's last and
-  optional.
+- **Status**: `DiscordGateway` never sleeps, since outbound WebSockets don't hibernate. That's
+  one object running all month: a few dollars at most on the Workers paid plan. The bridged channel (phase 3)
+  would share it.
 
 ## Operator setup (once, for the site)
 
@@ -828,7 +827,8 @@ test Ed25519 key pair stands in for Discord's.
 
 ### Phase 3: bridged channel (if servers ask for it)
 
-- [ ] `DiscordGateway`, the Message Content intent (verification past 100 guilds), and the bridged-channel option
+- [x] `DiscordGateway`, for the bot's status
+- [ ] The Message Content intent (verification past 100 guilds), and the bridged-channel option
 
 ## Open questions
 

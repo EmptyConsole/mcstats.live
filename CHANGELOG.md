@@ -44,6 +44,10 @@ Nothing yet.
 - **Liveview** stops asking the server for the world while you're on the player list, the log or the console, or in another
   tab (needs mod 2.25.0).
 
+### Discord bot
+
+- The bot shows as **online**, with a status under its name: “📊 mcstats.live · try /online”.
+
 ### Mod 2.26.2
 
 - Mobs have their real shapes in Liveview and rewinds on Minecraft 1.20.1 to 1.21.11, where they were boxes.
