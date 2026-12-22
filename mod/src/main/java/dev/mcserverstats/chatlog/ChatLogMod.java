@@ -264,7 +264,7 @@ public final class ChatLogMod {
 			if (p.containerMenu instanceof ChestGui) p.closeContainer();
 		}
 		stopRestartClock();
-		rewinds.stopping();
+		rewinds.detach(); // (sends what was being recorded by itself: the game goes on meanwhile)
 		liveview.stopping(s);
 		link.stop();
 		uploader.stop(false);

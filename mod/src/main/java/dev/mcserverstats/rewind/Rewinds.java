@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -43,7 +44,9 @@ import net.minecraft.server.level.ServerPlayer;
  * that nobody may watch the world from the website, there are no rewinds either.
  *
  * <p>What it costs while nobody is flagged is the {@link Tape}. While someone is recorded it's about what one admin
- * watching in Liveview costs.
+ * watching in Liveview costs. All recordings together have one share of a tick to look into inventories and chests
+ * ({@link #LOOK_NANOS}), and when ticks are slow there's less of it, and no second recording for an anticheat: lag sets
+ * anticheats off, and a rewind of it mustn't make it worse.
  *
  * <p>Everything here is on the server's thread, but for {@link #flagged}, which anticheats call from their own.
  */
@@ -57,6 +60,10 @@ public final class Rewinds {
 	/** Flags of a kind are gathered this long before they're sent. */
 	private static final long GATHER_MS = 2_000;
 	private static final int MAX_WAITING = 512;
+	/** What looking into inventories and chests may take of one tick, for all recordings together. */
+	private static final long LOOK_NANOS = 400_000;
+	/** Ticks this long, in ms, leave the game no time to spare. */
+	private static final double BUSY_MSPT = 42;
 
 	/** The dashboard's connection, to say which anticheats there are. */
 	public interface Link {
@@ -84,6 +91,7 @@ public final class Rewinds {
 	private final Supplier<String> page;
 	private final BooleanSupplier watchable;
 	private final Tape tape = new Tape();
+	private final Contents contents = new Contents();
 	private final ConcurrentLinkedQueue<Flag> waiting = new ConcurrentLinkedQueue<>();
 	private final java.util.concurrent.atomic.AtomicInteger waitingCount = new java.util.concurrent.atomic.AtomicInteger();
 	private final Map<UUID, Recording> recordings = new LinkedHashMap<>();
@@ -93,7 +101,16 @@ public final class Rewinds {
 	private final Map<String, Gathered> gathered = new LinkedHashMap<>();
 	private final java.util.ArrayDeque<Long> hour = new java.util.ArrayDeque<>();
 	private final Map<UUID, Long> lastFlagged = new HashMap<>();
-	private final ExecutorService work = Compat.taskExecutor("mcstats-rewind");
+	/**
+	 * Writes the recordings: one thread for all of them, however many are being made, and after everything else where the
+	 * system goes by that, so that on a small machine the game keeps the rest.
+	 */
+	private final ExecutorService work = Executors.newSingleThreadExecutor(task -> {
+		Thread thread = new Thread(task, "mcstats-rewind");
+		thread.setDaemon(true);
+		thread.setPriority(Thread.MIN_PRIORITY);
+		return thread;
+	});
 	private volatile ModerationSettings settings;
 	private AntiCheats anticheats;
 	/** The last flag counted of each player (twice). */
@@ -124,8 +141,11 @@ public final class Rewinds {
 
 	private AssetStore assets() {
 		LiveviewRuntime runtime = liveview.runtime();
-		return runtime == null ? null : runtime.assets();
+		return runtime == null ? lastAssets : runtime.assets();
 	}
+
+	/** The textures once Liveview has stopped, for the last rewinds still being sent. */
+	private volatile AssetStore lastAssets;
 
 	/* ---------- the dashboard ---------- */
 
@@ -233,29 +253,51 @@ public final class Rewinds {
 		}
 	}
 
-	/** The server is stopping, or a newer mcstats is taking over: what's being recorded ends here, and is sent. */
+	/** The server is stopping: what's being recorded ends here, and there's a moment to send it in. */
 	public void stopping() {
+		List<Recording> last = end();
+		finish(last, last.isEmpty() ? 500 : 6_000);
+	}
+
+	/**
+	 * A newer mcstats is taking over while the server runs: the same, but the game goes on, so nobody waits for it. What was
+	 * being recorded is sent from a thread of its own while the newer one starts.
+	 */
+	public void detach() {
+		List<Recording> last = end();
+		Compat.startThread("mcstats-rewind-last", () -> finish(last, 60_000));
+	}
+
+	/** Server thread: ends every recording. Returns them, with the last of it still to be written and sent. */
+	private List<Recording> end() {
+		LiveviewRuntime runtime = liveview.runtime();
+		lastAssets = runtime == null ? null : runtime.assets();
 		long now = System.currentTimeMillis();
-		for (Recording recording : recordings.values()) {
+		List<Recording> last = new ArrayList<>(recordings.values());
+		last.addAll(ending);
+		for (Recording recording : last) {
 			recording.abandon(now);
 		}
-		for (Recording recording : ending) {
-			recording.abandon(now);
-		}
-		boolean any = !recordings.isEmpty() || !ending.isEmpty();
 		recordings.clear();
 		ending.clear();
+		contents.clear();
 		gather(true);
 		running = false;
 		apply();
-		if (any) {
-			try {
-				Thread.sleep(300); // for the workers to write the last of it
-			} catch (InterruptedException stop) {
-				Thread.currentThread().interrupt();
+		return last;
+	}
+
+	/** Waits for those to be written and for everything to be sent, up to this long, and stops the workers. */
+	private void finish(List<Recording> last, long ms) {
+		try {
+			long until = System.currentTimeMillis() + Math.min(ms, 4_000);
+			for (Recording recording : last) {
+				recording.await(until - System.currentTimeMillis());
 			}
+		} catch (InterruptedException stop) {
+			Thread.currentThread().interrupt();
 		}
-		uploader.stop(any ? 6_000 : 500);
+		uploader.stop(ms);
 		work.shutdown();
 	}
 
@@ -285,6 +327,8 @@ public final class Rewinds {
 		if (tick == 200 || tick % 6_000 == 0 && !server.getPlayerList().getPlayers().isEmpty()) {
 			prepare();
 		}
+		boolean flags = !waiting.isEmpty();
+		long began = System.nanoTime();
 		for (Flag flag = waiting.poll(); flag != null; flag = waiting.poll()) {
 			waitingCount.decrementAndGet();
 			try {
@@ -294,10 +338,14 @@ public final class Rewinds {
 			}
 		}
 		boolean staffs = false, any = !recordings.isEmpty() || !ending.isEmpty();
-		long began = any ? System.nanoTime() : 0;
+		contents.tick();
+		long left = mspt > BUSY_MSPT ? LOOK_NANOS / 2 : LOOK_NANOS;
+		int sharing = recordings.size() + ending.size();
 		for (Iterator<Recording> all = recordings.values().iterator(); all.hasNext();) {
 			Recording recording = all.next();
-			boolean gone = step(server, recording, now);
+			long from = System.nanoTime();
+			boolean gone = step(server, recording, now, from + left / sharing--);
+			left = Math.max(0, left - (System.nanoTime() - from));
 			if (gone || recording.over()) {
 				all.remove();
 				staffs |= recording.manual;
@@ -306,8 +354,17 @@ public final class Rewinds {
 				}
 			}
 		}
-		ending.removeIf(recording -> step(server, recording, now));
-		if (any) {
+		for (Iterator<Recording> all = ending.iterator(); sharing > 0 && all.hasNext();) {
+			long from = System.nanoTime();
+			if (step(server, all.next(), now, from + left / sharing--)) {
+				all.remove();
+			}
+			left = Math.max(0, left - (System.nanoTime() - from));
+		}
+		if (recordings.isEmpty() && ending.isEmpty()) {
+			contents.clear();
+		}
+		if (any || flags) {
 			busyTicks++;
 			busyNanos += System.nanoTime() - began;
 		}
@@ -336,9 +393,9 @@ public final class Rewinds {
 		return each;
 	}
 
-	private static boolean step(MinecraftServer server, Recording recording, long now) {
+	private static boolean step(MinecraftServer server, Recording recording, long now, long until) {
 		try {
-			return recording.tick(server, now);
+			return recording.tick(server, now, until);
 		} catch (Throwable thrown) {
 			LogOnce.warn("rewind-tick", "A rewind had to stop", thrown);
 			recording.abandon(now);
@@ -389,6 +446,10 @@ public final class Rewinds {
 		}
 		while (!hour.isEmpty() && now - hour.peekFirst() > 3_600_000) {
 			hour.removeFirst();
+		}
+		if (mspt > BUSY_MSPT && recordings.size() + ending.size() > 0) {
+			LogOnce.info("rewind-busy", "Rewinds: the server's ticks are slow, so an anticheat's flags make one rewind at a time until they aren't");
+			return;
 		}
 		if (hour.size() >= PER_HOUR) {
 			LogOnce.info("rewind-hour", "Rewinds: " + PER_HOUR + " made in an hour, so the next ones wait. An anticheat that flags everyone can be left out on the Moderation page");
@@ -507,7 +568,7 @@ public final class Rewinds {
 		String id = start.get("id").getAsString();
 		long longest = settings.max() * 1000L;
 		Recording recording = new Recording(id, tape, track, player, at, at - beforeMs, at + afterMs, manual ? at + afterMs : at - beforeMs + longest, manual,
-				runtime, hub, work, sink, settings.bytes());
+				runtime, hub, work, sink, settings.bytes(), contents);
 		int[] origin = recording.demo.origin();
 		JsonArray place = new JsonArray();
 		for (int one : origin) {
@@ -515,7 +576,7 @@ public final class Rewinds {
 		}
 		start.add("origin", place);
 		uploader.events(List.of(start)); // first, so its parts have something to belong to
-		recording.begin(server, player);
+		recording.begin(player);
 		recordings.put(player.getUUID(), recording);
 		made.put(player.getUUID(), new Made(id, at));
 		return id;

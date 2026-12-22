@@ -24,7 +24,7 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-22 · mod 2.25.0, 2.25.1, 2.26.0, 2.26.1, 2.26.2, 2.26.3, 2.26.4, 2.26.5, 2.26.6
+## 2026-12-22 · mod 2.25.0, 2.25.1, 2.26.0, 2.26.1, 2.26.2, 2.26.3, 2.26.4, 2.26.5, 2.26.6, 2.26.7
 
 ### Website
 
@@ -52,6 +52,11 @@ Nothing yet.
 ### Discord bot
 
 - The bot shows as **online**, with a status under its name: “checking out stats”.
+
+### Mod 2.26.7
+
+- Rewinds are easier on the server: no freeze when someone is flagged, less work in crowds, half the memory, and it holds back while the server
+  is slow. Updating the mod no longer waits for a rewind to be sent. [Details](mod/CHANGELOG.md#2267-2026-12-22)
 
 ### Mod 2.26.6
 

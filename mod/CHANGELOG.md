@@ -23,6 +23,30 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.26.7 (2026-12-22)
+
+Rewinds are easier on the server. The times here are from a test server (Fabric 26.2 on a fast computer, with made-up players), before
+and after; a slower server takes longer for both.
+
+### Changed
+
+- **No freeze when someone is flagged.** The seconds before a flag were written down in a single tick. With 100 players in one place and six
+  flagged at once on a partner server, that stopped the game for 250 to 580 ms. It's done on another thread now, and the same tick takes 7 to 15 ms.
+- **Crowds cost less.** Players who stand together share one look at the mobs around them: 0.1 to 0.15 ms a tick for 100 in one place, where it was
+  0.4 ms. With players spread out it's about 0.08 ms, a little less than before.
+- **It holds back when the server is slow.** All recordings together share one small part of a tick for looking into inventories and chests, and only
+  the slots that changed are read again. While ticks take more than 42 ms on average, an anticheat's flags make one rewind at a time, so someone
+  flagged while another player is being recorded may not get one. `/mcstats flag` from a player or a mod still makes one.
+- **Less memory.** The last seconds take about half of what they did: 16 MB instead of 32 MB for a partner server's whole minute with 100 players.
+  Rewinds with a longer time before the flag show mobs for the last 30 seconds of it, and players for all of it.
+
+### Fixed
+
+- **Updating doesn't wait for a rewind.** When mcstats updated itself while someone was being recorded, the game could stand still for up to 6
+  seconds until the rewind was sent. Now that goes on in the background. The version being replaced does the waiting, so this counts for updates after this one.
+- **Armor and held items on a slow server.** Under heavy lag, half of the players could have old armor or items in the seconds before a flag.
+- **Players who left** are no longer kept in memory after their last seconds are over.
+
 ## 2.26.6 (2026-12-22)
 
 ### Fixed

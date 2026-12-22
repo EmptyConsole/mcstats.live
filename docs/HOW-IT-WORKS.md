@@ -897,9 +897,12 @@ recording's own positions are measured from a point near where it was made. Wher
 field, which the API leaves out while coordinates are hidden, for everyone.
 
 **How it's recorded** (`mod/src/main/java/dev/mcserverstats/rewind/`). The mod always keeps the last seconds in memory
-(`Tape`: where everyone is every tick, and what's within 24 blocks of them every fourth, as plain numbers in one ring). On
+(`Tape`: where everyone is every tick, as plain numbers in one ring, and for the last 30 seconds at most the mobs and things near them every
+fourth tick, looked for once for players who stand together). On
 a flag it opens a `Recording`, which is a viewer of Liveview's own hub whose camera is the player, and so gets the terrain, players, mobs,
-particles and actions a Liveview page would, plus every inventory nearby and what's in every chest around. It's sent
+particles and actions a Liveview page would, plus every inventory nearby and what's in every chest around (`Contents`: read a few slots
+a tick, within one share of the tick for all recordings together, and again only where something changed). The server's thread only
+reads the game; one worker thread writes it all down, the seconds before the flag first. It's sent
 here in zipped parts of about a megabyte while it's made. [mod/PROTOCOL.md](../mod/PROTOCOL.md#rewinds-2260) has the format.
 
 **Where it's kept.** The list, flags, verdicts and notes are in the server's own database (`rewinds`, `flags`, `staff`). The recordings

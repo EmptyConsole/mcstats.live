@@ -19,7 +19,7 @@ import java.util.Map;
  * Actors are numbered as they turn up, and named in a JSON message before the frame that first has them:
  * {@code {"type":"actors","a":[[n,"p",uuid,name],[n,"e",entity id,type,width,height]]}}.
  *
- * <p>Server thread only. A standing player costs one map lookup and writes nothing.
+ * <p>One thread at a time: the recording's worker. A standing player costs one map lookup and writes nothing.
  */
 final class PoseWriter {
 	private static final class Actor {

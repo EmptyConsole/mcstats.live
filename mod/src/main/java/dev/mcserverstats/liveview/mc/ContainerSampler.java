@@ -37,32 +37,43 @@ public final class ContainerSampler {
 			if (level == null || !level.isLoaded(pos)) {
 				return ContainerView.missing(dimension, x, y, z);
 			}
-			BlockState state = level.getBlockState(pos);
-			BlockEntity entity = level.getBlockEntity(pos);
 			Container container = container(level, pos);
 			if (container == null) {
 				return ContainerView.missing(dimension, x, y, z);
 			}
-			Component title = entity instanceof Nameable named ? named.getDisplayName() : Component.literal("Container");
-			if (state.getBlock() instanceof ChestBlock && container.getContainerSize() > 27 && !(entity instanceof Nameable n && n.hasCustomName())) {
-				title = Component.translatable("container.chestDouble");
-			}
-			int size = Math.min(container.getContainerSize(), 54);
 			// Reading a slot of a loot chest nobody has opened makes the game decide its loot there and then, as if someone
 			// had opened it. Looking must not do that, so such a chest is only said to be unopened.
 			boolean unopened = unopened(level, pos);
+			int size = size(container);
 			List<SlotSample> slots = new ArrayList<>(size);
 			for (int i = 0; i < size && !unopened; i++) {
 				slots.add(Stacks.slot(i, container.getItem(i), level, null));
 			}
-			String block = Ids.block(state);
-			String kind = kind(block, size);
-			int rows = "generic".equals(kind) ? Math.max(1, (size + 8) / 9) : 0;
-			return new ContainerView(dimension, x, y, z, block, kind, Stacks.line(title), rows, slots, false, unopened);
+			return view(level, dimension, pos, container, slots, unopened);
 		} catch (Throwable thrown) {
 			LogOnce.warn("container-read", "Liveview could not read a container", thrown);
 			return ContainerView.missing(dimension, x, y, z);
 		}
+	}
+
+	/** How many of a container's slots are shown. */
+	public static int size(Container container) {
+		return Math.min(container.getContainerSize(), 54);
+	}
+
+	/** A container as its screen shows it, given what's in its slots. Server thread. */
+	public static ContainerView view(ServerLevel level, String dimension, BlockPos pos, Container container, List<SlotSample> slots, boolean unopened) {
+		BlockState state = level.getBlockState(pos);
+		BlockEntity entity = level.getBlockEntity(pos);
+		Component title = entity instanceof Nameable named ? named.getDisplayName() : Component.literal("Container");
+		if (state.getBlock() instanceof ChestBlock && container.getContainerSize() > 27 && !(entity instanceof Nameable n && n.hasCustomName())) {
+			title = Component.translatable("container.chestDouble");
+		}
+		int size = size(container);
+		String block = Ids.block(state);
+		String kind = kind(block, size);
+		int rows = "generic".equals(kind) ? Math.max(1, (size + 8) / 9) : 0;
+		return new ContainerView(dimension, pos.getX(), pos.getY(), pos.getZ(), block, kind, Stacks.line(title), rows, slots, false, unopened);
 	}
 
 	/** Whether this is a loot chest (or half of a double one) whose loot hasn't been decided. Server thread. */

@@ -8,7 +8,6 @@ import dev.mcserverstats.liveview.hub.Outbound;
 import dev.mcserverstats.liveview.hub.PlayerHub;
 import dev.mcserverstats.liveview.mc.ContainerSampler;
 import dev.mcserverstats.liveview.mc.Ids;
-import dev.mcserverstats.liveview.mc.InventorySampler;
 import dev.mcserverstats.liveview.snapshot.ActionEvent;
 import dev.mcserverstats.liveview.snapshot.ContainerView;
 import dev.mcserverstats.liveview.snapshot.InventorySample;
@@ -23,7 +22,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.Deflater;
@@ -32,7 +33,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 
@@ -41,9 +41,13 @@ import net.minecraft.world.level.chunk.LevelChunk;
  *
  * <p>From the flag on it's a viewer of Liveview's own hub, whose camera is the player ({@link Demo.Terrain#RECORD}): the world,
  * mobs, particles, who did what and what they look like come in as they would to a page, and are written down instead of
- * sent. On top of that, from the server's own thread and a little each tick: where everyone was, every tick ({@link
- * PoseWriter}, off the tape, which is also where the seconds before the flag come from), the inventories of the player and
- * those beside them, and what's in every chest around, so they can all be opened when it's watched.
+ * sent. On top of that: where everyone was, every tick ({@link PoseWriter}, off the tape, which is also where the seconds
+ * before the flag come from), and, read on the server's own thread a little each tick, the inventories of the player and
+ * those beside them and what's in every chest around, so they can all be opened when it's watched.
+ *
+ * <p>The server's thread only ever reads the game and hands things over. All of the writing is one queue ({@link #add},
+ * {@link #later}) that a worker empties, in order, the seconds before the flag first: with a minute of them and a crowd
+ * around, that used to stop the game for a quarter of a second (2.26.7).
  *
  * <p>It goes to the dashboard in parts of about a megabyte as it's made, so a long one needs no more memory than a short
  * one. A part is a zlib stream of records: u8 kind, i32 ms from the flag (before it: negative), u32 length, payload. Kinds:
@@ -56,11 +60,11 @@ final class Recording implements Outbound {
 	private static final int INVENTORIES = 10;
 	private static final int CONTAINER_BLOCKS = 24;
 	private static final int CONTAINERS = 128;
-	/** What looking into them may take of one tick. */
-	private static final long LOOK_NANOS = 400_000;
 	/** After the last moment, how long the world around may still be coming. The first ever has the textures to wait for too. */
 	private static final long LINGER_MS = 15_000;
 	private static final long LINGER_FIRST_MS = 60_000;
+	/** And how long there is for chests that haven't been looked into yet: on a slow server that takes a while. */
+	private static final long LINGER_UNREAD_MS = 30_000;
 	/** It's all there once nothing new has come for this long. (Sections go on changing, which is of no interest any more.) */
 	private static final long SETTLED_MS = 1_500;
 	private static final Pattern ASSET = Pattern.compile("[0-9a-f]{64}\\.(?:png|json)");
@@ -93,8 +97,9 @@ final class Recording implements Outbound {
 	private final Sink sink;
 	private final long maxBytes;
 
-	/** Server thread. */
+	/** The worker's ({@link #drain}). */
 	private final PoseWriter poses;
+	/** Server thread. */
 	private long taped;
 	private int tick;
 	/** It has come to its end, and only the last of the world around is still wanted. Workers look at it too. */
@@ -102,11 +107,16 @@ final class Recording implements Outbound {
 	private long overAt;
 	private double cameraX = Double.NaN, cameraY, cameraZ;
 	private String cameraDimension;
-	private final Map<UUID, Integer> inventories = new HashMap<>();
+	private final Contents contents;
+	/** Which version of each player's inventory was written last. */
+	private final Map<UUID, Integer> wrote = new HashMap<>();
+	/** Someone beside the player whose inventory there wasn't time for all of. */
+	private ServerPlayer reading;
 	private final List<Box> boxes = new ArrayList<>();
 	private int boxAt;
 	private double boxesX = Double.NaN, boxesZ;
 	private String boxesDimension;
+	private ServerLevel boxesLevel;
 
 	/** The parts of the world there are so far, and when the last new one came. */
 	private final Set<SectionId> sections = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -127,23 +137,32 @@ final class Recording implements Outbound {
 	private volatile long written;
 	private final Set<String> assets = new TreeSet<>();
 	private volatile String failed;
+	private final CountDownLatch done = new CountDownLatch(1);
 
-	private record Item(int kind, long at, byte[] bytes) {
+	/** Something to write; or, with {@code make}, something that takes some working out first, which then writes itself. */
+	private record Item(int kind, long at, byte[] bytes, Runnable make) {
 	}
 
-	/** A chest or the like nearby, and what was in it when last looked at. */
+	/** A chest or the like nearby, and which version of what's in it was written last. */
 	private static final class Box {
 		private final BlockPos pos;
-		private int print;
-		private boolean read;
+		private final Contents.Chest chest;
+		private int wrote;
+		/** Its chunk isn't loaded any more, so there's nothing to wait for. */
+		private boolean away;
 
-		private Box(BlockPos pos) {
+		private Box(BlockPos pos, Contents.Chest chest) {
 			this.pos = pos;
+			this.chest = chest;
+		}
+
+		private boolean read() {
+			return wrote > 0 || away;
 		}
 	}
 
 	Recording(String id, Tape tape, Tape.Track track, ServerPlayer about, long flagAt, long startAt, long endAt, long latest, boolean manual,
-			LiveviewRuntime runtime, PlayerHub hub, ExecutorService work, Sink sink, long maxBytes) {
+			LiveviewRuntime runtime, PlayerHub hub, ExecutorService work, Sink sink, long maxBytes, Contents contents) {
 		this.id = id;
 		this.tape = tape;
 		this.track = track;
@@ -159,80 +178,111 @@ final class Recording implements Outbound {
 		this.work = work;
 		this.sink = sink;
 		this.maxBytes = maxBytes;
+		this.contents = contents;
 		this.demo = new Demo(Ids.dimension(about.level()), about.getX(), about.getY(), about.getZ(), Demo.MAX_RADIUS, Demo.Terrain.RECORD);
 		this.poses = new PoseWriter(demo.origin());
 	}
 
 	/** Server thread, once: what the tape has of the time before, and from here on a camera on the player. */
-	void begin(MinecraftServer server, ServerPlayer about) {
-		past(server, about);
+	void begin(ServerPlayer about) {
+		past(about);
 		runtime.ensureAssets();
 		hub.attach(this, demo);
 		hub.about(this, player);
 		camera(about);
 	}
 
-	/** Who was there and what they had on, did and said since {@link #startAt}, and where they all were. */
-	private void past(MinecraftServer server, ServerPlayer about) {
+	/**
+	 * Who was there and what they had on, did and said since {@link #startAt}, and where they all were. The tape gives what it
+	 * has at once; making something of it is the worker's.
+	 */
+	private void past(ServerPlayer about) {
 		taped = tape.next();
-		if (startAt >= flagAt) {
-			taped = Math.max(0, taped - 1); // the tick of the flag itself
-		}
-		List<PlayerSample> first = new ArrayList<>();
-		List<Tape.Track> company = tape.company(track, startAt);
-		for (Tape.Track one : company) {
-			List<Tape.Seen> looks = tape.looks(one, startAt);
-			if (looks.isEmpty()) {
-				continue;
+		List<Tape.Moment> moments = tape.take(0, startAt, true);
+		Map<Tape.Track, List<Tape.Seen>> worn = tape.looks();
+		List<ActionEvent> actions = tape.actions();
+		double x = about.getX(), z = about.getZ();
+		later(() -> {
+			List<PlayerSample> first = new ArrayList<>();
+			for (Tape.Track one : Tape.company(moments, track)) {
+				List<Tape.Seen> looks = Tape.since(worn.get(one), startAt);
+				if (looks.isEmpty()) {
+					continue;
+				}
+				PlayerSample sample = PlayerSample.pose(one.uuid, one.name, demo.dimension(), 0, 0, 0, 0, 0).withLook(looks.get(0).look());
+				first.add(sample);
+				for (int i = 1; i < looks.size(); i++) {
+					PlayerSample next = sample.withLook(looks.get(i).look());
+					write(looks.get(i).at(), Messages.deltas(List.of(sample), List.of(next)));
+					sample = next;
+				}
 			}
-			PlayerSample sample = PlayerSample.pose(one.uuid, one.name, demo.dimension(), 0, 0, 0, 0, 0).withLook(looks.get(0).look());
-			first.add(sample);
-			for (int i = 1; i < looks.size(); i++) {
-				PlayerSample next = sample.withLook(looks.get(i).look());
-				json(looks.get(i).at(), Messages.deltas(List.of(sample), List.of(next)));
-				sample = next;
+			write(startAt, Messages.players(first));
+			for (ActionEvent event : Tape.near(actions, startAt, demo.dimension(), x, z, Tape.PLAYER_BLOCKS)) {
+				write(event.time(), Messages.action(demo.action(event, event.x() != null)));
 			}
-		}
-		json(startAt, Messages.players(first));
-		for (ActionEvent event : tape.actions(startAt, demo.dimension(), about.getX(), about.getZ(), Tape.PLAYER_BLOCKS)) {
-			json(event.time(), Messages.action(demo.action(event, event.x() != null)));
-		}
-		tape.write(poses, track, 0, startAt, true);
-		flushPoses();
+			Tape.write(moments, poses, track, true);
+			writePoses();
+		});
 	}
 
-	/** Server thread, every tick. Returns whether it's done and can be forgotten. */
-	boolean tick(MinecraftServer server, long now) {
+	/** Where everyone has been since this was last asked. */
+	private void poses() {
+		List<Tape.Moment> moments = tape.take(taped, startAt, false);
+		taped = tape.next();
+		if (!moments.isEmpty()) {
+			later(() -> {
+				Tape.write(moments, poses, track, false);
+				writePoses();
+			});
+		}
+	}
+
+	/**
+	 * Server thread, every tick. Returns whether it's done and can be forgotten.
+	 *
+	 * @param until when it has had its share of the tick: what it hasn't looked into by then waits for the next
+	 */
+	boolean tick(MinecraftServer server, long now, long until) {
 		tick++;
 		ServerPlayer about = server.getPlayerList().getPlayer(player);
 		if (!over && (now >= endAt || about == null || failed != null || written > maxBytes)) {
 			over = true;
 			overAt = now;
 			endAt = Math.min(endAt, now);
-			taped = tape.write(poses, track, taped, startAt, false);
-			flushPoses();
+			poses();
 		}
 		if (over) {
 			// the last of the world may still be on its way: it was there all along, so it counts for the whole of it
 			boolean first = !hub.atlasReady(), all = !first && now - Math.max(newest, overAt) > SETTLED_MS || hub.demoPending(this) == 0 && now - overAt > SETTLED_MS;
-			if (all || failed != null || now - overAt > (first ? LINGER_FIRST_MS : LINGER_MS)) {
+			boolean unread = unread();
+			if (all && !unread || failed != null || now - overAt > (first ? LINGER_FIRST_MS : unread ? LINGER_UNREAD_MS : LINGER_MS)) {
 				finish();
 				return true;
 			}
-			look(server, track.player, endAt, false); // the chests there wasn't time for
+			look(server, track.player, endAt, false, until); // the chests there wasn't time for
 			return false;
 		}
 		if (tick % 5 == 0 || !Ids.dimension(about.level()).equals(cameraDimension)) {
 			camera(about);
 		}
 		if (tick % 10 == 0) {
-			taped = tape.write(poses, track, taped, startAt, false);
-			flushPoses();
+			poses();
 		}
 		if (tick % 40 == 1) {
 			json(now, runtime.demoStatus(this));
 		}
-		look(server, about, now, true);
+		look(server, about, now, true, until);
+		return false;
+	}
+
+	/** Whether there's a chest around that there hasn't been time for yet. */
+	private boolean unread() {
+		for (Box box : boxes) {
+			if (!box.read()) {
+				return true;
+			}
+		}
 		return false;
 	}
 
@@ -269,43 +319,49 @@ final class Recording implements Outbound {
 		hub.camera(this, dimension, x, y, z);
 	}
 
-	private void flushPoses() {
+	/** The worker. */
+	private void writePoses() {
 		String names = poses.takeNames();
 		long at = poses.from();
 		if (names != null) {
-			json(Math.max(startAt, at), names);
+			write(Math.max(startAt, at), names);
 		}
 		byte[] bytes = poses.take();
 		if (bytes != null) {
-			add(2, at, bytes);
+			write(2, at, bytes);
 		}
 	}
 
 	/* ---------- inventories and chests: a little each tick, and again only when something in them has changed ---------- */
 
 	/** @param going false once it's over: then only what hasn't been looked into yet is */
-	private void look(MinecraftServer server, ServerPlayer about, long now, boolean going) {
-		long until = System.nanoTime() + LOOK_NANOS;
+	private void look(MinecraftServer server, ServerPlayer about, long now, boolean going, long until) {
 		try {
-			inventory(server, about, now, going && tick % 4 == 1);
-			if (going && tick % 4 == 3) {
-				List<ServerPlayer> near = beside(server, about);
-				if (!near.isEmpty()) {
-					inventory(server, near.get(tick / 4 % near.size()), now, true);
+			boolean unread = !wrote.containsKey(player); // (someone kicked at once is still looked through)
+			if (unread || going && tick % 4 == 1) {
+				inventory(about, now, until);
+			}
+			if (going && (tick % 4 == 3 || reading != null)) {
+				ServerPlayer next = reading;
+				if (next == null) {
+					List<ServerPlayer> near = beside(server, about);
+					next = near.isEmpty() ? null : near.get(tick / 4 % near.size());
 				}
+				reading = next != null && !next.isRemoved() && inventory(next, now, until) ? next : null;
 			}
 			ServerLevel level = dev.mcserverstats.compat.Compat.level(about);
 			String dimension = Ids.dimension(level);
-			if (!dimension.equals(boxesDimension) || Math.abs(about.getX() - boxesX) > 12 || Math.abs(about.getZ() - boxesZ) > 12 || going && tick % 200 == 0) {
+			// (once it's over, the ones to finish are those around where it ended, wherever the player has gone since)
+			if (boxesDimension == null || going && (!dimension.equals(boxesDimension) || Math.abs(about.getX() - boxesX) > 12 || Math.abs(about.getZ() - boxesZ) > 12 || tick % 200 == 0)) {
 				find(level, dimension, about);
 			}
 			// every one is looked into once, nearest first; after that they take turns, to see whether anything has changed
 			for (int n = 0; n < boxes.size() && n < 16 && System.nanoTime() < until; n++) {
-				Box box = boxes.get(boxAt++ % boxes.size());
-				if (!going && box.read) {
-					continue;
+				Box box = boxes.get(boxAt % boxes.size());
+				if ((going || !box.read()) && container(box, now, until)) {
+					break; // the rest of this one in the next tick
 				}
-				container(server, level, dimension, box, now);
+				boxAt++;
 			}
 		} catch (Throwable thrown) {
 			LogOnce.warn("rewind-look", "A rewind could not look into a chest or an inventory", thrown);
@@ -322,27 +378,25 @@ final class Recording implements Outbound {
 		return near;
 	}
 
-	private void inventory(MinecraftServer server, ServerPlayer who, long now, boolean due) {
-		if (!due) {
-			return;
+	/** Returns whether there's more of it to read than there was time for. */
+	private boolean inventory(ServerPlayer who, long now, long until) {
+		Contents.Pockets held = contents.inventory(who, until);
+		int version = held.version;
+		if (version > 0 && !Integer.valueOf(version).equals(wrote.put(who.getUUID(), version))) {
+			InventorySample sample = held.last;
+			later(() -> write(now, Messages.inventory(sample)));
 		}
-		int print = print(who.getInventory()) * 31 + print(who.getEnderChestInventory());
-		Integer had = inventories.put(who.getUUID(), print);
-		if (had != null && had == print) {
-			return;
-		}
-		for (InventorySample sample : InventorySampler.sample(server, Set.of(who.getUUID()))) {
-			later(() -> json(now, Messages.inventory(sample)));
-		}
+		return held.more;
 	}
 
-	/** Which chests and the like there are around, nearest first. Those known already stay as they were. */
+	/** Which chests and the like there are around: the ones still to be read first, by how near they are. Those known already stay as they were. */
 	private void find(ServerLevel level, String dimension, ServerPlayer about) {
 		boxesX = about.getX();
 		boxesZ = about.getZ();
 		if (!dimension.equals(boxesDimension)) {
 			boxes.clear();
 			boxesDimension = dimension;
+			boxesLevel = level;
 		}
 		BlockPos middle = about.blockPosition();
 		Map<BlockPos, Box> had = new HashMap<>();
@@ -360,56 +414,42 @@ final class Recording implements Outbound {
 				for (Map.Entry<BlockPos, BlockEntity> entry : chunk.getBlockEntities().entrySet()) {
 					if (entry.getValue() instanceof Container && entry.getKey().distSqr(middle) <= CONTAINER_BLOCKS * CONTAINER_BLOCKS) {
 						BlockPos pos = entry.getKey().immutable();
-						found.add(had.getOrDefault(pos, new Box(pos)));
+						found.add(had.containsKey(pos) ? had.get(pos) : new Box(pos, contents.chest(dimension, pos)));
 					}
 				}
 			}
 		}
-		found.sort(java.util.Comparator.comparing((Box box) -> box.read).thenComparingDouble(box -> box.pos.distSqr(middle)));
+		found.sort(java.util.Comparator.comparing(Box::read).thenComparingDouble(box -> box.pos.distSqr(middle)));
+		// the ones they've gone past before there was time for them come after those; a player on the move passes a lot of them
+		List<Box> passed = new ArrayList<>();
+		for (Box box : boxes) {
+			if (!box.read() && !found.contains(box) && passed.size() < CONTAINERS) {
+				passed.add(box);
+			}
+		}
+		int unread = 0;
+		while (unread < found.size() && !found.get(unread).read()) {
+			unread++;
+		}
 		boxes.clear();
 		boxes.addAll(found.size() > CONTAINERS ? found.subList(0, CONTAINERS) : found);
+		boxes.addAll(Math.min(unread, boxes.size()), passed);
 		boxAt = 0;
 	}
 
-	private void container(MinecraftServer server, ServerLevel level, String dimension, Box box, long now) {
-		BlockPos pos = box.pos;
-		if (!level.isLoaded(pos)) {
-			return;
+	/** Returns whether there's more in it to read than there was time for. */
+	private boolean container(Box box, long now, long until) {
+		box.away = !boxesLevel.isLoaded(box.pos);
+		if (box.away) {
+			return false;
 		}
-		Container container = ContainerSampler.container(level, pos);
-		// (reading a slot of loot nobody has found yet would have the game pick it there and then)
-		int print = container == null ? 0 : ContainerSampler.unopened(level, pos) ? 1 : print(container);
-		if (box.read && box.print == print) {
-			return;
+		boolean more = contents.look(box.chest, boxesLevel, boxesDimension, box.pos, until);
+		if (box.chest.version != box.wrote) {
+			box.wrote = box.chest.version;
+			ContainerView view = box.chest.last;
+			later(() -> write(now, Messages.container(demo.container(view))));
 		}
-		box.read = true;
-		box.print = print;
-		ContainerView view = ContainerSampler.read(server, dimension, pos.getX(), pos.getY(), pos.getZ());
-		later(() -> json(now, Messages.container(demo.container(view))));
-	}
-
-	/** A number that changes when anything in there does: next to nothing to work out, unlike what the items say. */
-	private static int print(Container container) {
-		int print = 17;
-		for (int i = 0, n = container.getContainerSize(); i < n; i++) {
-			ItemStack stack = container.getItem(i);
-			print = print * 31 + (stack.isEmpty() ? 0 : System.identityHashCode(stack.getItem()) * 31 + stack.getCount() * 7 + stack.getDamageValue());
-		}
-		return print;
-	}
-
-	private void later(Runnable task) {
-		try {
-			work.execute(() -> {
-				try {
-					task.run();
-				} catch (Throwable thrown) {
-					LogOnce.warn("rewind-write", "A rewind could not write down what was in a chest or an inventory", thrown);
-				}
-			});
-		} catch (RuntimeException stopping) {
-			// The server is stopping.
-		}
+		return more;
 	}
 
 	/* ---------- what Liveview's hub sends, written down ---------- */
@@ -443,11 +483,20 @@ final class Recording implements Outbound {
 	}
 
 	private void add(int kind, long at, byte[] bytes) {
+		add(new Item(kind, at, bytes, null));
+	}
+
+	/** Has the worker do this when it comes to it, after everything handed over before; it writes with {@link #write}. */
+	private void later(Runnable make) {
+		add(new Item(0, 0, null, make));
+	}
+
+	private void add(Item item) {
 		synchronized (lock) {
 			if (!open) {
 				return;
 			}
-			pending.add(new Item(kind, at, bytes));
+			pending.add(item);
 			if (draining) {
 				return;
 			}
@@ -485,12 +534,21 @@ final class Recording implements Outbound {
 					}
 				}
 				for (Item item : batch) {
-					write(item);
+					if (item.make == null) {
+						write(item.kind, item.at, item.bytes);
+						continue;
+					}
+					try {
+						item.make.run();
+					} catch (Exception thrown) {
+						LogOnce.warn("rewind-write", "A rewind could not write down a part of what happened", thrown);
+					}
 				}
 				if (batch.isEmpty()) {
 					cut();
 					deflater.end();
 					sink.finished(this);
+					done.countDown();
 					return;
 				}
 			}
@@ -502,13 +560,19 @@ final class Recording implements Outbound {
 			}
 			deflater.end();
 			sink.finished(this);
+			done.countDown();
 		}
 	}
 
-	private void write(Item item) {
-		if (item.kind == 0) {
+	/** The worker, as is all below. */
+	private void write(long at, String json) {
+		write(0, at, json.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private void write(int kind, long when, byte[] bytes) {
+		if (kind == 0) {
 			// the textures and skins it names, which have to go along with it
-			String text = new String(item.bytes, StandardCharsets.UTF_8);
+			String text = new String(bytes, StandardCharsets.UTF_8);
 			if (text.contains("/assets/")) {
 				Matcher names = ASSET.matcher(text);
 				while (names.find()) {
@@ -516,11 +580,11 @@ final class Recording implements Outbound {
 				}
 			}
 		}
-		int at = (int) (item.at - flagAt), length = item.bytes.length;
-		byte[] head = {(byte) item.kind, (byte) (at >> 24), (byte) (at >> 16), (byte) (at >> 8), (byte) at,
+		int at = (int) (when - flagAt), length = bytes.length;
+		byte[] head = {(byte) kind, (byte) (at >> 24), (byte) (at >> 16), (byte) (at >> 8), (byte) at,
 				(byte) (length >> 24), (byte) (length >> 16), (byte) (length >> 8), (byte) length};
 		deflate(head);
-		deflate(item.bytes);
+		deflate(bytes);
 		if (part.size() >= PART_BYTES) {
 			cut();
 		}
@@ -564,11 +628,15 @@ final class Recording implements Outbound {
 	void abandon(long now) {
 		if (!over) {
 			endAt = Math.min(endAt, now);
-			tape.write(poses, track, taped, startAt, false);
-			flushPoses();
+			poses();
 		}
 		over = true;
 		finish();
+	}
+
+	/** Waits up to this long for all of it to be written and handed on. */
+	void await(long ms) throws InterruptedException {
+		done.await(Math.max(0, ms), TimeUnit.MILLISECONDS);
 	}
 
 	/** Once it's finished: what it's drawn with, by name. */

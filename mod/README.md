@@ -384,10 +384,18 @@ written from their published APIs, so if yours is named but its alerts make no r
   `{player} failed {check} (VL {vl})`. It has to be the whole start of the line (a tag like `[Matrix]` before it can be left out), so nobody
   can set it off by typing it in chat.
 
-**What it costs.** The last seconds are always in memory, for everyone: with 100 players and 1,500 mobs that took about
-0.05 to 0.15 ms of each 50 ms tick, and about 0.02 ms with a handful of players. Recording someone adds about 0.1 ms a tick while it
-lasts, reads chunks that are loaded already and never loads or makes any. Zipping and sending are on other threads. When the
-server is struggling, the tape thins out before the server does. A 10-second rewind is one or two megabytes.
+**What it costs.** Measured with 2.26.7 on Fabric 26.2 and a fast computer (an Apple M5), with made-up players; a slower server takes longer.
+
+- **All the time**, to keep the last seconds in memory for everyone: about 0.02 ms of each 50 ms tick with 5 players, 0.08 ms with 40 spread
+  out, and 0.1 to 0.15 ms with 100 in one crowd among 1,300 mobs. For that crowd it's 2 MB of memory for the 5 seconds
+  before a flag, and 16 MB for a partner server's whole minute.
+- **While someone is recorded**: about 0.8 ms a tick with 40 players on, and 1.5 ms for two at once in that crowd. More than half of the second is
+  Liveview's own work, the same as an admin watching. It reads chunks that are loaded already and never loads or makes any.
+- **The tick of a flag**: 1 to 2 ms more, and 7 to 15 ms for the first after a start. Writing, zipping and sending are on other threads.
+- **When the server struggles** (ticks over 42 ms on average), the seconds before a flag leave out mobs, inventories and chests are read
+  more slowly, and an anticheat's flags make one rewind at a time. `/mcstats flag` from a player or a mod still makes one.
+
+A 10-second rewind is one to three megabytes.
 
 ## Paper
 
@@ -593,7 +601,7 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-fabric-2.25.1+mc<mc>.jar (Fabric)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-fabric-2.26.7+mc<mc>.jar (Fabric)
                                  #   paper/<mc>/build/libs/mcstats-paper-2.17.0+mc<mc>.jar (Paper)
                                  #   forge/<mc>/build/libs/mcstats-forge-2.17.0+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version
