@@ -112,6 +112,12 @@ public final class ModelExtractor {
 					}
 				}
 			}
+			// And the other shape of tropical fish, with its pattern.
+			if (entities.containsKey("minecraft:tropical_fish") && layers.containsKey("minecraft:tropical_fish_large#main")) {
+				variantLayers.computeIfAbsent("minecraft:tropical_fish", k -> new LinkedHashMap<>()).put("large", "minecraft:tropical_fish_large#main");
+				wanted.add("minecraft:tropical_fish_large#main");
+				wanted.add("minecraft:tropical_fish_large#pattern");
+			}
 			Map<String, String[]> armorLayers = new LinkedHashMap<>();
 			Map<String, String[]> babyArmorLayers = new LinkedHashMap<>();
 			for (Map.Entry<String, String[]> entry : entities.entrySet()) {
@@ -298,10 +304,10 @@ public final class ModelExtractor {
 			// (a small sulfur cube is its baby)
 			String baby = base + (type.equals("minecraft:sulfur_cube") ? "_small" : "_baby") + "#main";
 			// Layers vanilla draws on top of the body with their own texture: sheep wool (its fur, before 1.21.2), slime gel, the
-			// clothing overlay of drowned, strays, bogged and parched, and what's inside a sulfur cube.
+			// clothing overlay of drowned, strays, bogged and parched, what's inside a sulfur cube, and a tropical fish's pattern.
 			List<String> layers = new java.util.ArrayList<>(List.of(main));
 			layers.add(keys.contains(baby) ? baby : null);
-			for (String overlay : new String[] {"#wool", "#fur", "#outer", "#inner"}) {
+			for (String overlay : new String[] {"#wool", "#fur", "#outer", "#inner", "#pattern"}) {
 				if (keys.contains(base + overlay)) {
 					layers.add(base + overlay);
 				}

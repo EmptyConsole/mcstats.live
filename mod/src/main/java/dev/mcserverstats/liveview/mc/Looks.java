@@ -172,12 +172,7 @@ public final class Looks {
 		//#endif
 		int wool = -1;
 		if (entity instanceof net.minecraft.world.entity.animal.sheep.Sheep sheep) {
-			//#if MC >= 1.21
-			wool = sheep.isSheared() ? -2 : sheep.getColor().getTextureDiffuseColor() & 0xFFFFFF;
-			//#else
-			//$$ float[] c = sheep.getColor().getTextureDiffuseColors();
-			//$$ wool = sheep.isSheared() ? -2 : rgb(c[0], c[1], c[2]);
-			//#endif
+			wool = sheep.isSheared() ? -2 : color(sheep.getColor());
 		}
 		List<String> armor = new ArrayList<>(4);
 		List<Integer> dye = new ArrayList<>(4);
@@ -211,6 +206,22 @@ public final class Looks {
 			offTint = tint(offStack);
 			if (showsExtra(living)) {
 				foil |= Look.FOIL_EXTRA;
+			}
+			// A tropical fish is one of two shapes in one color, with a pattern over it in another (TropicalFishRenderer and
+			// TropicalFishPatternLayer: VERIFIED by javap on the 1.20.1 and 26.2 jars). It holds nothing, so the tints are free.
+			if (living instanceof net.minecraft.world.entity.animal.fish.TropicalFish fish) {
+				//#if MC >= 1.21.5
+				var pattern = fish.getPattern();
+				//#else
+				//$$ var pattern = fish.getVariant();
+				//#endif
+				variant = pattern.getSerializedName();
+				if (pattern.base() == net.minecraft.world.entity.animal.fish.TropicalFish.Base.LARGE) {
+					model = "large";
+					texture = "minecraft:entity/fish/tropical_b";
+				}
+				mainTint = color(fish.getBaseColor());
+				offTint = color(fish.getPatternColor());
 			}
 		} else if (entity instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow arrow) {
 			// Crit arrows trail crit particles; tipped arrows use arrow_tipped.png and trail their potion color
@@ -265,6 +276,15 @@ public final class Looks {
 		}
 		return living instanceof net.minecraft.world.entity.monster.illager.AbstractIllager illager
 				&& illager.getArmPose() != net.minecraft.world.entity.monster.illager.AbstractIllager.IllagerArmPose.CROSSED;
+	}
+
+	private static int color(net.minecraft.world.item.DyeColor dye) {
+		//#if MC >= 1.21
+		return dye.getTextureDiffuseColor() & 0xFFFFFF;
+		//#else
+		//$$ float[] c = dye.getTextureDiffuseColors();
+		//$$ return rgb(c[0], c[1], c[2]);
+		//#endif
 	}
 
 	private static int tint(ItemStack stack) {

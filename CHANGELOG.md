@@ -24,7 +24,7 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-22 · mod 2.25.0, 2.25.1, 2.26.0, 2.26.1, 2.26.2, 2.26.3, 2.26.4
+## 2026-12-22 · mod 2.25.0, 2.25.1, 2.26.0, 2.26.1, 2.26.2, 2.26.3, 2.26.4, 2.26.5
 
 ### Website
 
@@ -49,6 +49,11 @@ Nothing yet.
 ### Discord bot
 
 - The bot shows as **online**, with a status under its name: “checking out stats”.
+
+### Mod 2.26.5
+
+- Tropical fish have their own shapes, patterns and colors in Liveview and rewinds, instead of being plain white.
+  [Details](mod/CHANGELOG.md#2265-2026-12-22)
 
 ### Mod 2.26.4
 

@@ -719,6 +719,10 @@ function atlasTexture(key) {
   return value;
 }
 
+// A tropical fish's patterns, by name: which of the two shapes' textures (TropicalFishPatternLayer, in its order).
+const FISH_PATTERNS = Object.fromEntries(['kob', 'sunstreak', 'snooper', 'dasher', 'brinely', 'spotty', 'flopper', 'stripey', 'glitter', 'blockfish', 'betty', 'clayfish']
+  .map((name, i) => [name, 'minecraft:entity/fish/tropical_' + (i < 6 ? 'a' : 'b') + '_pattern_' + (i % 6 + 1)]));
+
 // Data-driven variants name their texture exactly; enum variants (fox, rabbit, parrot, llama, axolotl, horse,
 // mooshroom) follow the jar's file naming next to the default texture: <type>_<v>, <v>, or <v>_<type>. From 26.1 a baby's
 // has the suffix _baby (rabbit_brown_baby); an exact texture is already the baby's.
@@ -1019,14 +1023,19 @@ function buildEntity(entity) {
       const root = new THREE.Group();
       root.add(built.turn);
       hideExtras(entity.type, built.parts, look.foil);
+      const fish = entity.type === 'minecraft:tropical_fish';
+      if (fish && look.mainTint >= 0) tint(built.material, look.mainTint);
       const zombie = ZOMBIE_ARMS.has(entity.type);
       const extras = [];
       for (const layerKey of (useBabyLayer ? map.babyOverlays : map.overlays) || []) {
         const wool = isWool(layerKey);
         if (wool && look.wool === -2) continue;
-        const tex2 = overlayTexture(entity.type, layerKey) || tex;
-        const extra = modelActor(layerKey, tex2.texture, scale, place);
+        const pattern = fish && atlasTexture(FISH_PATTERNS[look.variant]);
+        if (fish && !pattern) continue;
+        const tex2 = pattern || overlayTexture(entity.type, layerKey) || tex;
+        const extra = modelActor(fish ? mainLayer.replace('#main', '#pattern') : layerKey, tex2.texture, scale, place);
         if (!extra) continue;
+        if (fish && look.offTint >= 0) tint(extra.material, look.offTint);
         if (wool && look.wool >= 0) tint(extra.material, look.wool);
         root.add(extra.turn);
         extras.push({ turn: extra.turn, material: extra.material, model: { parts: extra.parts, walk: 0, zombie } });

@@ -7,8 +7,10 @@ import java.util.List;
  *
  * @param light    sky light in the high nibble, block light in the low one, at the entity's block
  * @param texture  exact texture id from a data-driven variant (wolf, cat, pig, cow, chicken, frog), or null
- * @param model    the variant's model type ("normal", "cold", "warm") where it changes the geometry, or null
- * @param variant  the serialized name of an enum variant (fox, rabbit, parrot, llama, axolotl, horse, mooshroom), or null
+ * @param model    the variant's model type ("normal", "cold", "warm"; "large" for a tropical fish) where it changes the
+ *                 geometry, or null
+ * @param variant  the serialized name of an enum variant (fox, rabbit, parrot, llama, axolotl, horse, mooshroom) or of a
+ *                 tropical fish's pattern, or null
  * @param wool     sheep wool color 0xRRGGBB, -2 when sheared, -1 otherwise
  * @param armor    equipment asset ids for head, chest, legs, feet ("" for none)
  * @param dye      dyed color per armor slot, -1 for undyed
@@ -19,8 +21,8 @@ import java.util.List;
  *                 {@link #FOIL_CRIT} for a crit arrow and {@link #FOIL_DANGEROUS} for a blue wither skull; on mobs,
  *                 {@link #FOIL_EXTRA} for a part they only sometimes have
  * @param mainTint the main-hand stack's dye or potion color (0xRRGGBB), or -1; for a thrown potion or an effect
- *                 cloud, the potion's color
- * @param offTint  the same for the off hand
+ *                 cloud, the potion's color; a tropical fish's body color
+ * @param offTint  the same for the off hand; the color of a tropical fish's pattern
  * @param motion   how the body is moving right now, for the page's animation
  */
 public record Look(

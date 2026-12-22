@@ -23,6 +23,13 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.26.5 (2026-12-22)
+
+### Fixed
+
+- **Tropical fish have their colors.** In Liveview and rewinds they were all plain white and one shape. Now each has its own shape, pattern and two
+  colors, on every version from 1.20.1.
+
 ## 2.26.4 (2026-12-22)
 
 ### Fixed
