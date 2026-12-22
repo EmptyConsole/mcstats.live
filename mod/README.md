@@ -326,6 +326,16 @@ reach `piston-meta.mojang.com` and `piston-data.mojang.com` for that; if it can'
 show, without terrain, and the console says why. Set `liveview_client_jar` to a client jar's path to skip the
 download.
 
+**Mobs' shapes** come out of that jar too: the models are code in it, which the mod runs, apart from the server's own, to read
+them. Before 26.1 Mojang shipped the client with its names scrambled, so on 1.21.11 and older the mod also downloads Mojang's
+published list of them (8 to 12 MB, checked and kept the same way; 2.26.2). With your own `liveview_client_jar`, put
+that list beside it, named the same but ending in `.txt`, to skip this download as well: it's `client_mappings` in the version's JSON
+from Mojang. Without it mobs are drawn as boxes, and the console says why. Nothing of Mojang's is in the mod itself. Reading
+the models takes about a fifth of a second and 4 to 7 MB of memory, once, and not on the server's own thread.
+
+What older versions still don't show: before 1.21.5, which look an animal has (every cat is black and every horse brown),
+and before 1.21.9, the armor that players and mobs wear.
+
 **An empty server.** Minecraft pauses a server 60 seconds after the last player leaves
 (`pause-when-empty-seconds` in `server.properties`), and a paused server stops updating the view. Set it to `0`
 to keep the view live with nobody on. A host that puts the whole server to sleep when it's empty can't be
@@ -565,7 +575,7 @@ or pass another file's path.
 | `liveview_control` | `false` to refuse commands and item moves from the dashboard, whoever they're from (default `true`) |
 | `liveview_camera_chunks` | Chunks of terrain sent around a viewer's camera, 2 to 12 (default `8`) |
 | `liveview_entity_blocks` | How far from a viewer's camera mobs are sent, in blocks, 0 to 128 (default `64`) |
-| `liveview_client_jar` | A Minecraft client jar to read textures from; blank downloads the official one |
+| `liveview_client_jar` | A Minecraft client jar to read textures and mobs' shapes from; blank downloads the official one |
 | `resource_pack` | Where custom items' looks come from (2.5.0): pack addresses (`https://…`) or paths on the server (a .zip or a folder), separated by commas, the first winning; blank uses server.properties' `resource-pack` plus Nexo's, Oraxen's or ItemsAdder's pack |
 | `url` | Not in the file, and not needed: uploads go to `https://mcstats.live/api/ingest/chat`. Only add `url=` to send them to another copy of the site (a test one on your own computer, say), ending in `/api/ingest/chat` |
 

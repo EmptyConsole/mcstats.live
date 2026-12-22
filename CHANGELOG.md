@@ -24,7 +24,7 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-22 · mod 2.25.0, 2.25.1, 2.26.0, 2.26.1
+## 2026-12-22 · mod 2.25.0, 2.25.1, 2.26.0, 2.26.1, 2.26.2
 
 ### Website
 
@@ -43,6 +43,11 @@ Nothing yet.
   from the server (needs mod 2.25.0).
 - **Liveview** stops asking the server for the world while you're on the player list, the log or the console, or in another
   tab (needs mod 2.25.0).
+
+### Mod 2.26.2
+
+- Mobs have their real shapes in Liveview and rewinds on Minecraft 1.20.1 to 1.21.11, where they were boxes.
+  [Details](mod/CHANGELOG.md#2262-2026-12-22)
 
 ### Mod 2.26.1
 

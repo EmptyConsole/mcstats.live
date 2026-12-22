@@ -23,6 +23,8 @@ import java.util.Locale;
  * Finds a Minecraft client jar for the running version: the operator's {@code assets.client-jar}, a cached download
  * whose SHA-1 still matches the hash recorded when it was fetched, or a fresh download from Mojang's version manifest
  * checked against the SHA-1 the manifest publishes. Runs on a worker thread only.
+ *
+ * <p>Client jars before 26.1 are obfuscated; {@link #mappings} finds Mojang's list of their names the same way.
  */
 public final class ClientJar {
 	static final String MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
@@ -42,26 +44,56 @@ public final class ClientJar {
 			return path;
 		}
 		Path jar = cacheDir.resolve("client-" + safe(version) + ".jar");
-		Path hashFile = cacheDir.resolve("client-" + safe(version) + ".jar.sha1");
-		try {
-			if (Files.isRegularFile(jar) && Files.isRegularFile(hashFile)) {
-				String expected = Files.readString(hashFile, StandardCharsets.US_ASCII).trim().toLowerCase(Locale.ROOT);
-				String actual = sha1(jar);
-				if (expected.equals(actual)) {
-					return jar;
-				}
-				LogOnce.logger().warn("Liveview cached client jar {} has SHA-1 {} but {} was recorded; downloading again", jar, actual, expected);
-			}
-		} catch (IOException e) {
-			LogOnce.warn("client-cache-read", "Liveview could not read the cached client jar", e);
+		if (cached(jar)) {
+			return jar;
 		}
 		if (!download) {
 			throw new AssetException("no client jar: assets.client-jar is empty and assets.download-client-jar is false");
 		}
-		return download(cacheDir, jar, hashFile, version);
+		return download(cacheDir, jar, version, "client", "client jar");
 	}
 
-	private static Path download(Path cacheDir, Path jar, Path hashFile, String version) throws AssetException {
+	/**
+	 * Mojang's mappings for the version's client jar (8 to 12 MB of text). An operator who gave their own jar can give its
+	 * mappings too, as a file beside it named the same but ending in .txt.
+	 */
+	public static Path mappings(String configured, Path cacheDir, String version) throws AssetException {
+		if (configured != null && !configured.isBlank()) {
+			Path jar = Path.of(configured.trim());
+			Path beside = jar.resolveSibling(jar.getFileName().toString().replaceFirst("\\.jar$", "") + ".txt");
+			if (Files.isRegularFile(beside)) {
+				LogOnce.logger().info("Liveview using the operator's client mappings {} (not hash-checked)", beside);
+				return beside;
+			}
+		}
+		Path mappings = cacheDir.resolve("client-" + safe(version) + "-mappings.txt");
+		return cached(mappings) ? mappings : download(cacheDir, mappings, version, "client_mappings", "client mappings");
+	}
+
+	private static Path hashFile(Path file) {
+		return file.resolveSibling(file.getFileName() + ".sha1");
+	}
+
+	/** Whether the file is there and still what was downloaded. */
+	private static boolean cached(Path file) {
+		Path hashFile = hashFile(file);
+		try {
+			if (Files.isRegularFile(file) && Files.isRegularFile(hashFile)) {
+				String expected = Files.readString(hashFile, StandardCharsets.US_ASCII).trim().toLowerCase(Locale.ROOT);
+				String actual = sha1(file);
+				if (expected.equals(actual)) {
+					return true;
+				}
+				LogOnce.logger().warn("Liveview cached {} has SHA-1 {} but {} was recorded; downloading again", file, actual, expected);
+			}
+		} catch (IOException e) {
+			LogOnce.warn("client-cache-read", "Liveview could not read the cached " + file.getFileName(), e);
+		}
+		return false;
+	}
+
+	/** {@code kind} is the download's name in the version's JSON; {@code what} is what to call it in messages. */
+	private static Path download(Path cacheDir, Path target, String version, String kind, String what) throws AssetException {
 		HttpClient http = HttpClient.newBuilder()
 				.connectTimeout(Duration.ofSeconds(15))
 				.followRedirects(HttpClient.Redirect.NORMAL)
@@ -84,30 +116,30 @@ public final class ClientJar {
 			requireMojang(versionUrl);
 			Json.Obj meta = object(fetchText(http, versionUrl));
 			Json.Obj downloads = meta.object("downloads");
-			Json.Obj client = downloads == null ? null : downloads.object("client");
-			String url = client == null ? null : client.string("url");
-			String sha1 = client == null ? null : client.string("sha1");
+			Json.Obj entry = downloads == null ? null : downloads.object(kind);
+			String url = entry == null ? null : entry.string("url");
+			String sha1 = entry == null ? null : entry.string("sha1");
 			if (url == null || sha1 == null) {
-				throw new AssetException("version JSON " + versionUrl + " has no client download");
+				throw new AssetException("version JSON " + versionUrl + " has no " + kind + " download");
 			}
 			requireMojang(url);
 			Files.createDirectories(cacheDir);
-			Path partial = cacheDir.resolve(jar.getFileName() + ".part");
-			LogOnce.logger().info("Liveview downloading the {} client jar from {}", version, url);
+			Path partial = cacheDir.resolve(target.getFileName() + ".part");
+			LogOnce.logger().info("Liveview downloading the {} {} from {}", version, what, url);
 			String actual = fetchFile(http, url, partial);
 			if (!actual.equalsIgnoreCase(sha1)) {
 				Files.deleteIfExists(partial);
-				throw new AssetException("client jar hash mismatch for " + url + ": expected SHA-1 " + sha1 + ", got " + actual);
+				throw new AssetException(what + " hash mismatch for " + url + ": expected SHA-1 " + sha1 + ", got " + actual);
 			}
-			Files.move(partial, jar, StandardCopyOption.REPLACE_EXISTING);
-			Files.writeString(hashFile, sha1.toLowerCase(Locale.ROOT) + "\n", StandardCharsets.US_ASCII);
-			LogOnce.logger().info("Liveview cached the client jar at {} (SHA-1 {})", jar, sha1);
-			return jar;
+			Files.move(partial, target, StandardCopyOption.REPLACE_EXISTING);
+			Files.writeString(hashFile(target), sha1.toLowerCase(Locale.ROOT) + "\n", StandardCharsets.US_ASCII);
+			LogOnce.logger().info("Liveview cached the {} at {} (SHA-1 {})", what, target, sha1);
+			return target;
 		} catch (IOException e) {
-			throw new AssetException("client jar download failed (" + (versionUrl == null ? MANIFEST : versionUrl) + "): " + e.getMessage());
+			throw new AssetException(what + " download failed (" + (versionUrl == null ? MANIFEST : versionUrl) + "): " + e.getMessage());
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
-			throw new AssetException("client jar download interrupted");
+			throw new AssetException(what + " download interrupted");
 		} catch (Json.JsonException e) {
 			throw new AssetException("Mojang returned JSON that does not parse: " + e.getMessage());
 		}

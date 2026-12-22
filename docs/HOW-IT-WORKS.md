@@ -811,7 +811,9 @@ WebSocket to `/api/ingest/liveview` (same token as chat), opened only while some
 over the web chat connection (which mods from 2.8.0 open for Liveview even with `web_chat=false`). It lands in a Durable Object, `LiveRelay`, with the pages' own WebSockets
 (`/api/liveview/ws`), which passes frames between them (`src/live/liveview.js`). The game's textures and models (the mod
 packs them from Mojang's client jar the first time someone watches) come through the same socket once and are
-kept in Cloudflare's cache and the browser after that.
+kept in Cloudflare's cache and the browser after that. Mobs' shapes are code in that jar, which the mod runs apart from the
+server's to read them; before 26.1 it takes Mojang's published mappings too, since the jar's names are scrambled
+(`ClientClasses.java` and `OldModels.java` in `mod/`; mod 2.26.2).
 
 **Only what's looked at (mod 2.25.0).** The mod reads and sends what's near each viewer's camera: the terrain once and then
 the sections that change, the mobs and particles around it, players there as they move and everyone else about once a

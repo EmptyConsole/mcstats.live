@@ -636,18 +636,16 @@ public final class LiveviewRuntime implements KeyController {
 	private void buildAssets(LiveSettings config, Path configDir, TerrainHub terrain) {
 		try {
 			long started = System.nanoTime();
-			Path jar = ClientJar.resolve(
-					config.clientJar(),
-					true,
-					configDir.resolve("mcstats-liveview-cache"),
-					AssetEnvironment.minecraftVersion());
+			Path cache = configDir.resolve("mcstats-liveview-cache");
+			String version = AssetEnvironment.minecraftVersion();
+			Path jar = ClientJar.resolve(config.clientJar(), true, cache, version);
 			List<AssetSource.Root> roots = new ArrayList<>();
 			for (AssetEnvironment.ModRoot root : AssetEnvironment.modRoots()) {
 				roots.add(new AssetSource.Root(root.modId(), root.root()));
 			}
 			// Entity geometry first, so the meta can point at it. A failure only means mobs stay boxes.
 			String modelsUrl = null;
-			byte[] models = ModelExtractor.extract(jar);
+			byte[] models = ModelExtractor.extract(jar, () -> ClientJar.mappings(config.clientJar(), cache, version));
 			if (models != null) {
 				String hash = AssetPipeline.sha256(models);
 				assetStore.put(hash + ".json", models, "application/json", true);

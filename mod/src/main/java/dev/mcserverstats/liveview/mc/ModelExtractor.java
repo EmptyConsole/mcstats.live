@@ -3,12 +3,12 @@ package dev.mcserverstats.liveview.mc;
 import dev.mcserverstats.liveview.LogOnce;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.net.URL;
-import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -23,9 +23,11 @@ import org.joml.Vector3fc;
  * <p>Entity models are Java code ({@code createBodyLayer()} methods), not resource files. The client's
  * {@code LayerDefinitions.createRoots()} returns every model as plain data: a tree of {@code PartDefinition}s, each
  * with a {@code PartPose} and a list of {@code CubeDefinition}s, plus the texture size in a {@code MaterialDefinition}.
- * A dedicated server has none of those classes, so they load from the SHA-1-checked client jar through a child class
- * loader that asks the server's loader first and only defines what the server lacks. In single-player the client classes
- * are already loaded and come from the parent. Nothing from the jar is bundled in the mod.
+ * A dedicated server has none of those classes, so {@link ClientClasses} loads them from the SHA-1-checked client jar, which
+ * before 26.1 is obfuscated and takes Mojang's published mappings to read. In single-player the client classes are
+ * already loaded and come from the parent. Nothing from the jar or the mappings is bundled in the mod.
+ *
+ * <p>Versions before 26.1 also kept some of a mob's shape outside its model; {@link OldModels} puts it back.
  *
  * <p>VERIFIED by javap on the 26.2 merged jar, and by running this exact path against the 26.2 server jar plus its bundled
  * libraries (358 layers once {@code Bootstrap} has run, which it has on a running server):
@@ -35,7 +37,8 @@ import org.joml.Vector3fc;
  * {@code children}; {@code CubeDefinition} fields {@code origin}/{@code dimensions} (joml {@code Vector3fc}),
  * {@code grow} (CubeDeformation: {@code growX/Y/Z}), {@code mirror}, {@code texCoord}/{@code texScale} (UVPair record
  * {@code u()}, {@code v()}), {@code visibleFaces} (Set of Direction); {@code PartPose} record accessors x, y, z, xRot,
- * yRot, zRot, xScale, yScale, zScale. Only reflection is used, so the mod has no compile-time link to client classes.
+ * yRot, zRot, xScale, yScale, zScale. Before 1.21.2 PartPose has no scale. Only reflection is used, so the mod has no
+ * compile-time link to client classes.
  */
 public final class ModelExtractor {
 	private static final Map<String, String> ALIASES = Map.ofEntries(
@@ -61,16 +64,24 @@ public final class ModelExtractor {
 	private ModelExtractor() {
 	}
 
+	/** Mojang's mappings for the client jar, fetched only when they turn out to be needed. */
+	public interface Mappings {
+		Path get() throws Exception;
+	}
+
 	/** Returns the models JSON (see {@code mod/PROTOCOL.md}, "Rendering additions"), or null if extraction failed. */
-	public static byte[] extract(Path clientJar) {
-		long start = System.nanoTime();
-		ClassLoader parent = ModelExtractor.class.getClassLoader();
-		try (ClientFirstMissing loader = new ClientFirstMissing(new URL[] {clientJar.toUri().toURL()}, parent)) {
-			Class<?> definitions = Class.forName("net.minecraft.client.model.geom.LayerDefinitions", true, loader);
-			Map<?, ?> roots = (Map<?, ?>) definitions.getMethod("createRoots").invoke(null);
-			Map<String, Object> layers = new TreeMap<>();
-			for (Map.Entry<?, ?> entry : roots.entrySet()) {
-				layers.put(entry.getKey().toString(), entry.getValue());
+	public static byte[] extract(Path clientJar, Mappings mappings) {
+		try {
+			boolean obfuscated = ClientClasses.isObfuscated(clientJar);
+			Path names = obfuscated ? mappings.get() : null;
+			long start = System.nanoTime();
+			ClassLoader server = ModelExtractor.class.getClassLoader();
+			Map<String, ModelTree> layers;
+			try (ClientClasses client = obfuscated ? ClientClasses.obfuscated(clientJar, names, server) : ClientClasses.named(clientJar, server)) {
+				layers = read(client);
+			}
+			if (obfuscated) {
+				OldModels.finish(layers);
 			}
 			Map<String, String[]> entities = mapEntities(layers.keySet());
 			Set<String> wanted = new TreeSet<>(Set.of("minecraft:player#main", "minecraft:player_slim#main", "minecraft:player#cape"));
@@ -125,6 +136,9 @@ public final class ModelExtractor {
 				for (int i = 2; i < pair.length; i++) {
 					wanted.add(pair[i]);
 				}
+				if (obfuscated) {
+					wanted.addAll(babyOverlays(pair, layers));
+				}
 			}
 			// Item special renderers (chests, shulker boxes, heads, shields, tridents, conduits, decorated pots, bells)
 			// draw these block-entity layers in inventories and hands.
@@ -134,21 +148,13 @@ public final class ModelExtractor {
 					wanted.add(key);
 				}
 			}
-			Reflect reflect = new Reflect(loader);
 			StringBuilder out = new StringBuilder(256 * 1024);
 			out.append("{\"layers\":{");
 			boolean first = true;
 			int written = 0;
 			for (String key : wanted) {
-				Object layer = layers.get(key);
+				ModelTree layer = layers.get(key);
 				if (layer == null) {
-					continue;
-				}
-				StringBuilder one = new StringBuilder();
-				try {
-					reflect.layer(one, layer);
-				} catch (ReflectiveOperationException | RuntimeException e) {
-					LogOnce.warn("model-layer-" + key, "Liveview could not read model layer " + key + "; that mob stays a box", e);
 					continue;
 				}
 				if (!first) {
@@ -156,7 +162,8 @@ public final class ModelExtractor {
 				}
 				first = false;
 				string(out, key);
-				out.append(':').append(one);
+				out.append(':');
+				layer.write(out);
 				written++;
 			}
 			out.append("},\"entities\":{");
@@ -172,6 +179,9 @@ public final class ModelExtractor {
 				if (entry.getValue()[1] != null) {
 					out.append(",\"baby\":");
 					string(out, entry.getValue()[1]);
+					if (obfuscated) {
+						out.append(",\"babyWearsAdult\":true");
+					}
 				}
 				Map<String, String> climates = variantLayers.get(entry.getKey());
 				if (climates != null) {
@@ -210,6 +220,17 @@ public final class ModelExtractor {
 							out.append(',');
 						}
 						string(out, entry.getValue()[i]);
+					}
+					out.append(']');
+				}
+				List<String> babyOverlays = obfuscated ? babyOverlays(entry.getValue(), layers) : List.of();
+				if (!babyOverlays.isEmpty()) {
+					out.append(",\"babyOverlays\":[");
+					for (int i = 0; i < babyOverlays.size(); i++) {
+						if (i > 0) {
+							out.append(',');
+						}
+						string(out, babyOverlays.get(i));
 					}
 					out.append(']');
 				}
@@ -260,11 +281,11 @@ public final class ModelExtractor {
 				continue;
 			}
 			String baby = base + "_baby#main";
-			// Layers vanilla draws on top of the body with their own texture: sheep wool, slime gel, the clothing
-			// overlay of drowned, strays, bogged and parched.
-			java.util.List<String> layers = new java.util.ArrayList<>(java.util.List.of(main));
+			// Layers vanilla draws on top of the body with their own texture: sheep wool (its fur, before 1.21.2), slime gel, the
+			// clothing overlay of drowned, strays, bogged and parched.
+			List<String> layers = new java.util.ArrayList<>(List.of(main));
 			layers.add(keys.contains(baby) ? baby : null);
-			for (String overlay : new String[] {"#wool", "#outer"}) {
+			for (String overlay : new String[] {"#wool", "#fur", "#outer"}) {
 				if (keys.contains(base + overlay)) {
 					layers.add(base + overlay);
 				}
@@ -274,8 +295,41 @@ public final class ModelExtractor {
 		return out;
 	}
 
+	/**
+	 * Before 26.1 a baby wears what the adult does (a lamb its wool), in the adult's textures ("babyWearsAdult"); since
+	 * then babies have textures of their own that include it.
+	 */
+	private static List<String> babyOverlays(String[] entity, Map<String, ModelTree> layers) {
+		List<String> out = new java.util.ArrayList<>();
+		for (int i = 2; entity[1] != null && i < entity.length; i++) {
+			String baby = entity[i].replace("#", "_baby#");
+			if (layers.containsKey(baby)) {
+				out.add(baby);
+			}
+		}
+		return out;
+	}
+
+	/** Every model the client has, by layer ({@code minecraft:pig#main}). */
+	private static Map<String, ModelTree> read(ClientClasses client) throws ReflectiveOperationException {
+		Reflect reflect = new Reflect(client);
+		Map<String, ModelTree> layers = new TreeMap<>();
+		for (Map.Entry<?, ?> entry : ((Map<?, ?>) client.method("net.minecraft.client.model.geom.LayerDefinitions", "createRoots").invoke(null)).entrySet()) {
+			String key = entry.getKey().toString();
+			try {
+				layers.put(key, reflect.layer(entry.getValue()));
+			} catch (ReflectiveOperationException | RuntimeException e) {
+				LogOnce.warn("model-layer-" + key, "Liveview could not read model layer " + key + "; that mob stays a box", e);
+			}
+		}
+		return layers;
+	}
+
 	/** Reflection over the client model classes, resolved once. */
 	private static final class Reflect {
+		private static final String GEOMETRY = "net.minecraft.client.model.geom.";
+		private static final String BUILDERS = GEOMETRY + "builders.";
+		private static final String[] POSE = {"x", "y", "z", "xRot", "yRot", "zRot", "xScale", "yScale", "zScale"};
 		private final Field mesh;
 		private final Field material;
 		private final Field texW;
@@ -294,101 +348,78 @@ public final class ModelExtractor {
 		private final Field growX;
 		private final Field growY;
 		private final Field growZ;
-		private final Method u;
-		private final Method v;
-		private final Method[] pose;
+		private final Field u;
+		private final Field v;
+		private final Map<String, Field> pose = new HashMap<>();
 
-		Reflect(ClassLoader loader) throws ReflectiveOperationException {
-			Class<?> layer = Class.forName("net.minecraft.client.model.geom.builders.LayerDefinition", false, loader);
-			Class<?> meshClass = Class.forName("net.minecraft.client.model.geom.builders.MeshDefinition", false, loader);
-			Class<?> materialClass = Class.forName("net.minecraft.client.model.geom.builders.MaterialDefinition", false, loader);
-			Class<?> part = Class.forName("net.minecraft.client.model.geom.builders.PartDefinition", false, loader);
-			Class<?> cube = Class.forName("net.minecraft.client.model.geom.builders.CubeDefinition", false, loader);
-			Class<?> deformation = Class.forName("net.minecraft.client.model.geom.builders.CubeDeformation", false, loader);
-			Class<?> uv = Class.forName("net.minecraft.client.model.geom.builders.UVPair", false, loader);
-			Class<?> partPoseClass = Class.forName("net.minecraft.client.model.geom.PartPose", false, loader);
-			mesh = open(layer, "mesh");
-			material = open(layer, "material");
-			texW = open(materialClass, "xTexSize");
-			texH = open(materialClass, "yTexSize");
-			getRoot = meshClass.getMethod("getRoot");
-			cubes = open(part, "cubes");
-			partPose = open(part, "partPose");
-			children = open(part, "children");
-			origin = open(cube, "origin");
-			dimensions = open(cube, "dimensions");
-			grow = open(cube, "grow");
-			mirror = open(cube, "mirror");
-			texCoord = open(cube, "texCoord");
-			texScale = open(cube, "texScale");
-			visibleFaces = open(cube, "visibleFaces");
-			growX = open(deformation, "growX");
-			growY = open(deformation, "growY");
-			growZ = open(deformation, "growZ");
-			u = uv.getMethod("u");
-			v = uv.getMethod("v");
-			String[] names = {"x", "y", "z", "xRot", "yRot", "zRot", "xScale", "yScale", "zScale"};
-			pose = new Method[names.length];
-			for (int i = 0; i < names.length; i++) {
-				pose[i] = partPoseClass.getMethod(names[i]);
+		Reflect(ClientClasses client) throws ReflectiveOperationException {
+			mesh = field(client, BUILDERS + "LayerDefinition", "mesh");
+			material = field(client, BUILDERS + "LayerDefinition", "material");
+			texW = field(client, BUILDERS + "MaterialDefinition", "xTexSize");
+			texH = field(client, BUILDERS + "MaterialDefinition", "yTexSize");
+			getRoot = client.method(BUILDERS + "MeshDefinition", "getRoot");
+			cubes = field(client, BUILDERS + "PartDefinition", "cubes");
+			partPose = field(client, BUILDERS + "PartDefinition", "partPose");
+			children = field(client, BUILDERS + "PartDefinition", "children");
+			origin = field(client, BUILDERS + "CubeDefinition", "origin");
+			dimensions = field(client, BUILDERS + "CubeDefinition", "dimensions");
+			grow = field(client, BUILDERS + "CubeDefinition", "grow");
+			mirror = field(client, BUILDERS + "CubeDefinition", "mirror");
+			texCoord = field(client, BUILDERS + "CubeDefinition", "texCoord");
+			texScale = field(client, BUILDERS + "CubeDefinition", "texScale");
+			visibleFaces = field(client, BUILDERS + "CubeDefinition", "visibleFaces");
+			growX = field(client, BUILDERS + "CubeDeformation", "growX");
+			growY = field(client, BUILDERS + "CubeDeformation", "growY");
+			growZ = field(client, BUILDERS + "CubeDeformation", "growZ");
+			u = field(client, BUILDERS + "UVPair", "u");
+			v = field(client, BUILDERS + "UVPair", "v");
+			for (String name : POSE) {
+				Field found = client.field(GEOMETRY + "PartPose", name);
+				if (found == null && !name.endsWith("Scale")) {
+					throw new NoSuchFieldException("PartPose." + name);
+				}
+				pose.put(name, found);
 			}
 		}
 
-		void layer(StringBuilder out, Object layer) throws ReflectiveOperationException {
-			Object meshValue = mesh.get(layer);
-			Object materialValue = material.get(layer);
-			out.append("{\"tw\":").append(texW.getInt(materialValue)).append(",\"th\":").append(texH.getInt(materialValue));
-			out.append(",\"root\":");
-			part(out, getRoot.invoke(meshValue), 0);
-			out.append('}');
+		private static Field field(ClientClasses client, String owner, String name) throws ReflectiveOperationException {
+			Field field = client.field(owner, name);
+			if (field == null) {
+				throw new NoSuchFieldException(owner + '.' + name);
+			}
+			return field;
 		}
 
-		private void part(StringBuilder out, Object part, int depth) throws ReflectiveOperationException {
+		ModelTree layer(Object layer) throws ReflectiveOperationException {
+			Object materialValue = material.get(layer);
+			return new ModelTree(texW.getInt(materialValue), texH.getInt(materialValue), part(getRoot.invoke(mesh.get(layer)), 0));
+		}
+
+		private ModelTree.Part part(Object part, int depth) throws ReflectiveOperationException {
 			if (depth > 32) {
 				throw new IllegalStateException("model part tree deeper than 32");
 			}
-			out.append("{\"pose\":[");
 			Object poseValue = partPose.get(part);
-			for (int i = 0; i < pose.length; i++) {
-				if (i > 0) {
-					out.append(',');
-				}
-				number(out, ((Number) pose[i].invoke(poseValue)).floatValue());
+			float[] at = new float[POSE.length];
+			for (int i = 0; i < at.length; i++) {
+				Field field = pose.get(POSE[i]);
+				at[i] = field == null ? 1 : field.getFloat(poseValue);
 			}
-			out.append("],\"cubes\":[");
-			boolean first = true;
+			ModelTree.Part out = new ModelTree.Part(at);
 			for (Object cube : (Collection<?>) cubes.get(part)) {
-				if (!first) {
-					out.append(',');
-				}
-				first = false;
 				Vector3fc o = (Vector3fc) origin.get(cube);
 				Vector3fc d = (Vector3fc) dimensions.get(cube);
 				Object g = grow.get(cube);
 				Object tc = texCoord.get(cube);
 				Object ts = texScale.get(cube);
-				out.append('[');
-				number(out, o.x()); out.append(','); number(out, o.y()); out.append(','); number(out, o.z()); out.append(',');
-				number(out, d.x()); out.append(','); number(out, d.y()); out.append(','); number(out, d.z()); out.append(',');
-				number(out, (Float) u.invoke(tc)); out.append(','); number(out, (Float) v.invoke(tc)); out.append(',');
-				number(out, growX.getFloat(g)); out.append(','); number(out, growY.getFloat(g)); out.append(','); number(out, growZ.getFloat(g)); out.append(',');
-				out.append(mirror.getBoolean(cube) ? 1 : 0).append(',');
-				number(out, (Float) u.invoke(ts)); out.append(','); number(out, (Float) v.invoke(ts)); out.append(',');
-				out.append(faceMask((Set<?>) visibleFaces.get(cube)));
-				out.append(']');
+				out.cubes.add(new float[] {o.x(), o.y(), o.z(), d.x(), d.y(), d.z(), u.getFloat(tc), v.getFloat(tc),
+						growX.getFloat(g), growY.getFloat(g), growZ.getFloat(g), mirror.getBoolean(cube) ? 1 : 0,
+						u.getFloat(ts), v.getFloat(ts), faceMask((Set<?>) visibleFaces.get(cube))});
 			}
-			out.append("],\"children\":{");
-			first = true;
 			for (Map.Entry<?, ?> child : ((Map<?, ?>) children.get(part)).entrySet()) {
-				if (!first) {
-					out.append(',');
-				}
-				first = false;
-				string(out, String.valueOf(child.getKey()));
-				out.append(':');
-				part(out, child.getValue(), depth + 1);
+				out.children.put(String.valueOf(child.getKey()), part(child.getValue(), depth + 1));
 			}
-			out.append("}}");
+			return out;
 		}
 
 		/** Bits by Direction name: down 1, up 2, north 4, south 8, west 16, east 32. 63 is every face. */
@@ -410,25 +441,9 @@ public final class ModelExtractor {
 			}
 			return mask;
 		}
-
-		private static Field open(Class<?> owner, String name) throws NoSuchFieldException {
-			Field field = owner.getDeclaredField(name);
-			field.setAccessible(true);
-			return field;
-		}
 	}
 
-	private static void number(StringBuilder out, float value) {
-		if (!Float.isFinite(value)) {
-			out.append('0');
-		} else if (value == Math.rint(value) && Math.abs(value) < 1e7) {
-			out.append((long) value);
-		} else {
-			out.append(Math.round(value * 10000.0) / 10000.0);
-		}
-	}
-
-	private static void string(StringBuilder out, String value) {
+	static void string(StringBuilder out, String value) {
 		out.append('"');
 		for (int i = 0; i < value.length(); i++) {
 			char c = value.charAt(i);
@@ -441,35 +456,5 @@ public final class ModelExtractor {
 			}
 		}
 		out.append('"');
-	}
-
-	/** Parent first; only classes the server does not have are defined from the client jar. */
-	private static final class ClientFirstMissing extends URLClassLoader {
-		ClientFirstMissing(URL[] urls, ClassLoader parent) {
-			super(urls, parent);
-		}
-
-		@Override
-		protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-			synchronized (getClassLoadingLock(name)) {
-				Class<?> c = findLoadedClass(name);
-				if (c == null) {
-					try {
-						c = getParent().loadClass(name);
-					} catch (ClassNotFoundException missing) {
-						// A production dedicated server has no client classes at all.
-						c = findClass(name);
-					} catch (RuntimeException refused) {
-						// Fabric's loader in a dev server has them (merged jar) but refuses client-only classes with
-						// "Cannot load class ... in environment type SERVER".
-						c = findClass(name);
-					}
-				}
-				if (resolve) {
-					resolveClass(c);
-				}
-				return c;
-			}
-		}
 	}
 }

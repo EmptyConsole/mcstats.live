@@ -666,12 +666,13 @@ function babyEntityTexture(type) {
   return value;
 }
 
-// Overlay layers carry their own texture next to the body's: <body>_wool (sheep), <body>_overlay (stray, bogged),
-// <body>_outer_layer (drowned). Slime's outer gel reuses the body texture.
+// Overlay layers carry their own texture next to the body's: <body>_wool (sheep; <body>_fur before 1.21.2), <body>_overlay
+// (stray, bogged), <body>_outer_layer (drowned). Slime's outer gel reuses the body texture.
+const isWool = (layerKey) => layerKey.endsWith('#wool') || layerKey.endsWith('#fur');
 function overlayTexture(type, layerKey) {
   const body = atlas.ready && atlas.meta.entities ? atlas.meta.entities[type] : null;
   if (!body) return null;
-  const suffixes = layerKey.endsWith('#wool') ? ['_wool'] : ['_overlay', '_outer_layer'];
+  const suffixes = isWool(layerKey) ? ['_wool', '_fur'] : ['_overlay', '_outer_layer'];
   for (const suffix of suffixes) {
     const cacheKey = 'overlay:' + body + suffix;
     if (entityTextures.has(cacheKey)) { const hit = entityTextures.get(cacheKey); if (hit) return hit; continue; }
@@ -935,7 +936,7 @@ function buildEntity(entity) {
     let mainLayer = climate && map.variants[climate] ? map.variants[climate] : map.main;
     let babyLayer = climate && map.variants[climate + '_baby'] ? map.variants[climate + '_baby'] : map.baby;
     const variantTex = variantTexture(entity.type, look);
-    const babyTex = entity.baby ? (variantTex || babyEntityTexture(entity.type)) : null;
+    const babyTex = entity.baby ? (variantTex || babyEntityTexture(entity.type) || (map.babyWearsAdult ? entityTexture(entity.type) : null)) : null;
     const useBabyLayer = entity.baby && babyLayer && babyTex;
     const tex = useBabyLayer ? babyTex : (variantTex || entityTexture(entity.type));
     const scale = entity.baby && !useBabyLayer ? 0.5 : 1;
@@ -945,17 +946,16 @@ function buildEntity(entity) {
       root.add(built.turn);
       const zombie = ZOMBIE_ARMS.has(entity.type);
       const extras = [];
-      if (!useBabyLayer) {
-        for (const layerKey of map.overlays || []) {
-          const wool = layerKey.endsWith('#wool');
-          if (wool && look.wool === -2) continue;
-          const tex2 = overlayTexture(entity.type, layerKey) || tex;
-          const extra = modelActor(layerKey, tex2.texture, scale);
-          if (!extra) continue;
-          if (wool && look.wool >= 0) tint(extra.material, look.wool);
-          root.add(extra.turn);
-          extras.push({ turn: extra.turn, material: extra.material, model: { parts: extra.parts, walk: 0, zombie } });
-        }
+      // (a baby's own model wears its overlays only before 26.1; since then its texture has them)
+      for (const layerKey of (useBabyLayer ? map.babyOverlays : map.overlays) || []) {
+        const wool = isWool(layerKey);
+        if (wool && look.wool === -2) continue;
+        const tex2 = overlayTexture(entity.type, layerKey) || tex;
+        const extra = modelActor(layerKey, tex2.texture, scale);
+        if (!extra) continue;
+        if (wool && look.wool >= 0) tint(extra.material, look.wool);
+        root.add(extra.turn);
+        extras.push({ turn: extra.turn, material: extra.material, model: { parts: extra.parts, walk: 0, zombie } });
       }
       extras.push(...dress(root, built, look, { armor: map.armor, scale, baby: !!entity.baby, type: entity.type, zombie }));
       root.userData = { kind: 'entity', id: entity.id, type: entity.type, baby: !!entity.baby, hasTexture: true, hasModel: true,

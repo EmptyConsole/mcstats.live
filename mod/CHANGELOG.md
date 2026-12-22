@@ -23,6 +23,22 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.26.2 (2026-12-22)
+
+### Fixed
+
+- **Mobs have their real shapes on every version.** In Liveview and rewinds, mobs were boxes on Minecraft 1.21.11 and older, on Fabric,
+  Paper and Forge alike. From 1.20.1 on they're now drawn with the game's own models, at their own sizes, babies and
+  arrows included. Nothing changes on 26.1 and newer.
+
+### Good to know
+
+- **One more download, once.** To read those models on 1.21.11 and older, the mod fetches Mojang's list of the client's names (8 to
+  12 MB) next to the client jar it already keeps, and checks it the same way. Reading them takes about a fifth of a
+  second, away from the server's own thread. If the list can't be fetched, mobs stay boxes and the console says why.
+- **Still plain on older versions.** Before 1.21.5, animals that come in several looks (cats, horses, parrots) are all shown in one, and
+  before 1.21.9 armor isn't drawn.
+
 ## 2.26.1 (2026-12-22)
 
 ### Fixed
