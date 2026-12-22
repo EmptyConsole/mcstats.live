@@ -251,6 +251,8 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "played": "游戏时长",
   "played today": "今日时长",
   "last 7 days": "最近 7 天",
+  "last 30 days": "最近 30 天",
+  "last 24 hours": "最近 24 小时",
   "Past 24 hours": "过去 24 小时",
   "View profile": "查看资料",
   "Not seen on the server yet.": "尚未在服务器上出现。",

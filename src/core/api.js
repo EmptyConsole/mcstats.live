@@ -41,6 +41,8 @@ import { ingestModeration, ingestRewind } from '../moderation/ingest.js';
 import { handleStaff } from '../moderation/staff.js';
 
 const DAY = 86400;
+// The "Players seen" tile's periods besides the whole season, in days (players_recent in /api/status).
+const RECENT_DAYS = { '30d': 30, '7d': 7, '1d': 1 };
 
 // What the dashboard needs to know of an import: where from, and the time it covers (unix seconds), or null.
 function importedSpan(env) {
@@ -259,11 +261,23 @@ export async function handleApi(request, env, url, ctx) {
            WHERE s.end_ts >= ? AND s.start_ts < ? AND ${notHidden('p.name')}`
         ).bind(lo, hi).raw();
       const totals = { players: short.size ? seen.filter(([n]) => !short.has(n)).length : seen.length };
+      // the tile's other periods: who played in the last 30 days, 7 days and 24 hours (only while the season runs;
+      // a window never reaches back past the season's start)
+      const nowTs = Math.floor(Date.now() / 1000);
+      let recent = null;
+      if (hi > nowTs) {
+        const lastSeen = await db.prepare(
+          `SELECT lower(${canonName('p.name')}) AS n, MAX(s.end_ts) AS last FROM sessions s JOIN players p ON p.uuid = s.uuid
+           WHERE s.end_ts >= ? AND s.start_ts < ? AND ${notHidden('p.name')} GROUP BY 1`
+        ).bind(Math.max(lo, nowTs - 30 * DAY), hi).raw();
+        const counted = short.size ? lastSeen.filter(([n]) => !short.has(n)) : lastSeen;
+        recent = Object.fromEntries(Object.entries(RECENT_DAYS).map(([k, d]) => [k, counted.filter(([, last]) => last >= nowTs - d * DAY).length]));
+      }
       const done = await hourlyWithoutHidden(db, await db.prepare(
         'SELECT hour_ts, samples, up_samples, online_sum, peak FROM hourly WHERE hour_ts > ? AND hour_ts < ? ORDER BY hour_ts'
       ).bind(lo - 3600, Math.min(hi, hourNow)).raw());
       // online_sum is player-minutes: everyone's time on the server, added up
-      return { players: totals?.players ?? 0, peak: done.reduce((n, r) => Math.max(n, r[4]), 0), minutes: done.reduce((n, r) => n + r[3], 0) };
+      return { players: totals?.players ?? 0, recent, peak: done.reduce((n, r) => Math.max(n, r[4]), 0), minutes: done.reduce((n, r) => n + r[3], 0) };
     });
     const totals = { players: slow.players };
     const first = await db.prepare('SELECT MIN(ts) AS ts FROM snapshots WHERE ts >= ? AND ts < ?').bind(lo, hi).first();
@@ -282,6 +296,8 @@ export async function handleApi(request, env, url, ctx) {
       last: last ?? null,
       online,
       players_total: totals?.players ?? 0,
+      // players seen in the last 30 days, 7 days and 24 hours ({ '30d', '7d', '1d' }), null once the season is over
+      players_recent: slow.recent ?? null,
       data_start: first?.ts ?? null,
       peak_ever: peak?.n ?? 0,
       played_minutes: nowRows.reduce((n, r) => n + r[3], slow.minutes ?? 0), // the whole season so far

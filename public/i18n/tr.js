@@ -251,6 +251,8 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "played": "oynandı",
   "played today": "bugün oynandı",
   "last 7 days": "son 7 gün",
+  "last 30 days": "son 30 gün",
+  "last 24 hours": "son 24 saat",
   "Past 24 hours": "Son 24 saat",
   "View profile": "Profili gör",
   "Not seen on the server yet.": "Sunucuda henüz görülmedi.",

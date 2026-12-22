@@ -251,6 +251,8 @@ window.MCS_I18N = { lang: 'ru', strings: {
   "played": "сыграно",
   "played today": "сыграно сегодня",
   "last 7 days": "последние 7 дней",
+  "last 30 days": "последние 30 дней",
+  "last 24 hours": "последние 24 часа",
   "Past 24 hours": "Последние 24 часа",
   "View profile": "Открыть профиль",
   "Not seen on the server yet.": "На сервере ещё не появлялся.",

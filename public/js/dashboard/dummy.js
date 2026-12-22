@@ -431,6 +431,8 @@ window.createDummyApi = function createDummyApi({ roster = [], tz = 'America/Los
         last: { ts: now, up: down.has(now) ? 0 : 1, online: countAt(now), max: SLOTS, listed: countAt(now), afk: afkCountAt(now) },
         online: down.has(now) ? [] : online,
         players_total: people.filter((p) => p.sessions.some((x) => x.s <= now)).length,
+        players_recent: Object.fromEntries([['30d', 30], ['7d', 7], ['1d', 1]].map(([k, d]) => [k,
+          people.filter((p) => p.sessions.some((x) => x.s <= now && x.e >= now - d * 86400)).length])),
         data_start: seasonStart,
         peak_ever: peak,
         server_event: null,

@@ -251,6 +251,8 @@ window.MCS_I18N = { lang: 'hi', strings: {
   "played": "खेला",
   "played today": "आज खेला",
   "last 7 days": "पिछले 7 दिन",
+  "last 30 days": "पिछले 30 दिन",
+  "last 24 hours": "पिछले 24 घंटे",
   "Past 24 hours": "पिछले 24 घंटे",
   "View profile": "प्रोफ़ाइल देखें",
   "Not seen on the server yet.": "सर्वर पर अभी नहीं दिखा।",

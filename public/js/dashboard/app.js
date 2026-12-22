@@ -3189,22 +3189,31 @@ function renderTiles() {
   const minutes = week ? weekMinutes : st.played_minutes;
   $('#t-week-label').textContent = week ? L('Played this week') : L('Total played');
   setCounter($('#t-week'), fmtHours(minutes / 60), minutes, animate);
-  setCounter($('#t-players'), num(st.players_total), st.players_total, animate);
+  // players seen: the whole season (the default), or the last 30 days, 7 days or 24 hours, as the tile's menu says
+  // (no menu, only the season's count, when the Worker sends no periods: right after a deploy, from the cache)
+  const recent = st.players_recent;
+  const seen = recent && seenMode() !== 'all' ? recent[seenMode()] ?? st.players_total : st.players_total;
+  setCounter($('#t-players'), num(seen), seen, animate);
   // a server that was running before it was linked (Admin → Server → Before the data) counts players from when
   // mcstats started recording, not from the season's start: say so
-  $('#t-players-sub').textContent = MCS.data_note !== false && state.dataStart
+  const whole = MCS.data_note !== false && state.dataStart
     ? L('since {time}', { time: fmt(state.dataStart, { month: 'short', day: 'numeric', ...(fmt(state.dataStart, { year: 'numeric' }) !== fmt(nowSec(), { year: 'numeric' }) && { year: 'numeric' }) }) })
     : L('this season');
+  $('#t-players-mode').options[0].textContent = whole;
+  $('#t-players-mode').hidden = !recent;
+  $('#t-players-note').hidden = !!recent;
+  $('#t-players-note').textContent = whole;
 }
 
-// The played tile's period: 'all' (the default) or '7d'. A finished season has no menu, only its total.
-const playedMode = () => $('#t-week-mode')?.value ?? 'all';
+// The players-seen tile's period: 'all' (the default), '30d', '7d' or '1d', remembered in the browser.
+const SEEN_MODES = ['all', '30d', '7d', '1d'];
+const seenMode = () => { const v = $('#t-players-mode')?.value; return SEEN_MODES.includes(v) ? v : 'all'; };
 {
-  const sel = $('#t-week-mode');
-  if (CURRENT_SEASON > 1) sel.options[0].textContent = L('this season'); // each season is counted on its own
-  sel.value = recall('playedMode') === '7d' ? '7d' : 'all';
+  const sel = $('#t-players-mode');
+  const kept = recall('seenMode');
+  sel.value = SEEN_MODES.includes(kept) ? kept : 'all';
   sel.addEventListener('change', () => {
-    remember('playedMode', sel.value);
+    remember('seenMode', sel.value);
     if (state.status) renderTiles();
   });
 }
@@ -3224,6 +3233,10 @@ function renderArchiveTiles() {
   setCounter($('#t-week'), fmtHours(minutes / 60), minutes, false);
   $('#t-week-sub').textContent = L('player-hours, whole season');
   setCounter($('#t-players'), num(st.players_total), st.players_total, false);
+  // a season that's over has only its total: no menu
+  $('#t-players-mode').hidden = true;
+  $('#t-players-note').hidden = false;
+  $('#t-players-note').textContent = L('this season');
 }
 
 async function renderServerDaily(animate = false, slide = 0) {

@@ -251,6 +251,8 @@ window.MCS_I18N = { lang: 'uk', strings: {
   "played": "зіграно",
   "played today": "зіграно сьогодні",
   "last 7 days": "останні 7 днів",
+  "last 30 days": "останні 30 днів",
+  "last 24 hours": "останні 24 години",
   "Past 24 hours": "Останні 24 години",
   "View profile": "Відкрити профіль",
   "Not seen on the server yet.": "На сервері ще не з’являвся.",

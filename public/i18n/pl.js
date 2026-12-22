@@ -251,6 +251,8 @@ window.MCS_I18N = { lang: 'pl', strings: {
   "played": "grano",
   "played today": "grano dzisiaj",
   "last 7 days": "ostatnie 7 dni",
+  "last 30 days": "ostatnie 30 dni",
+  "last 24 hours": "ostatnie 24 godziny",
   "Past 24 hours": "Ostatnie 24 godziny",
   "View profile": "Zobacz profil",
   "Not seen on the server yet.": "Jeszcze nie był(a) na serwerze.",

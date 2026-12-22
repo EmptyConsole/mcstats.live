@@ -251,6 +251,8 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "played": "đã chơi",
   "played today": "chơi hôm nay",
   "last 7 days": "7 ngày qua",
+  "last 30 days": "30 ngày qua",
+  "last 24 hours": "24 giờ qua",
   "Past 24 hours": "24 giờ qua",
   "View profile": "Xem hồ sơ",
   "Not seen on the server yet.": "Chưa thấy trên máy chủ.",

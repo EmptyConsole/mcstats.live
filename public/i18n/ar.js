@@ -252,6 +252,8 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   "played": "لعب",
   "played today": "لعب اليوم",
   "last 7 days": "آخر 7 أيام",
+  "last 30 days": "آخر 30 يومًا",
+  "last 24 hours": "آخر 24 ساعة",
   "Past 24 hours": "آخر 24 ساعة",
   "View profile": "عرض الملف",
   "Not seen on the server yet.": "لم يظهر على الخادم بعد.",

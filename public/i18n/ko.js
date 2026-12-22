@@ -251,6 +251,8 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "played": "플레이",
   "played today": "오늘 플레이",
   "last 7 days": "최근 7일",
+  "last 30 days": "최근 30일",
+  "last 24 hours": "최근 24시간",
   "Past 24 hours": "최근 24시간",
   "View profile": "프로필 보기",
   "Not seen on the server yet.": "아직 서버에 접속한 적이 없습니다.",

@@ -251,6 +251,8 @@ window.MCS_I18N = { lang: 'id', strings: {
   "played": "dimainkan",
   "played today": "dimainkan hari ini",
   "last 7 days": "7 hari terakhir",
+  "last 30 days": "30 hari terakhir",
+  "last 24 hours": "24 jam terakhir",
   "Past 24 hours": "24 jam terakhir",
   "View profile": "Lihat profil",
   "Not seen on the server yet.": "Belum pernah terlihat di server.",

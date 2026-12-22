@@ -251,6 +251,8 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "played": "プレイ",
   "played today": "今日のプレイ",
   "last 7 days": "過去7日",
+  "last 30 days": "過去30日",
+  "last 24 hours": "過去24時間",
   "Past 24 hours": "過去24時間",
   "View profile": "プロフィールを見る",
   "Not seen on the server yet.": "まだサーバーに来ていません。",
