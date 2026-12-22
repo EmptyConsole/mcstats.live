@@ -48,7 +48,7 @@ Nothing yet.
 
 ### Discord bot
 
-- The bot shows as **online**, with a status under its name: “📊 mcstats.live · try /online”.
+- The bot shows as **online**, with a status under its name: “checking out stats”.
 
 ### Mod 2.26.4
 

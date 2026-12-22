@@ -26,7 +26,7 @@ const OP = { DISPATCH: 0, HEARTBEAT: 1, IDENTIFY: 2, PRESENCE: 3, RESUME: 6, REC
 // What's shown under the bot's name. Type 4 is a custom status: only `state` is shown, but Discord wants a name too.
 export const STATUS = {
   since: null, afk: false, status: 'online',
-  activities: [{ name: 'Custom Status', type: 4, state: '📊 mcstats.live · try /online' }],
+  activities: [{ name: 'Custom Status', type: 4, state: 'checking out stats' }],
 };
 
 export async function keepOnline(env) {
