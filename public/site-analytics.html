@@ -35,11 +35,14 @@
   </script>
   <style>
     /* Only this page uses these (DESIGN.md's tokens and shapes; the site's own green accent). */
-    body.sa { --sa-2: var(--accent-blue); }
+    body.sa { --sa-2: var(--accent-blue); --sa-3: #c2418c; }
+    [data-theme="dark"] body.sa { --sa-3: #d9569f; }
     .sa-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin: 4px 0 14px; }
     .sa-head .page-title { text-shadow: 3px 3px 0 var(--title-shadow); }
     .sa-head-sub { font-size: 13px; color: var(--muted); margin-top: 6px; display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
-    .sa-head-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .sa-head-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    #sa-census, #sa-gh { display: inline-flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
+    .sa-gh-err { color: var(--critical); }
     .sa-section { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 26px 0 8px; }
     .sa-section:first-of-type { margin-top: 0; }
     .tiles.sa-tiles { margin: 0 0 14px; }
@@ -83,6 +86,16 @@
     .sa-table .est { color: var(--series-1); font-weight: 700; }
     .sa-mark { color: var(--warning); font-weight: 700; cursor: help; }
     .sa-scroll { overflow-x: auto; }
+    .sa-jars { margin-top: 12px; }
+    .sa-jars > summary { cursor: pointer; width: fit-content; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+    .sa-jars > summary:hover { color: var(--ink); }
+    .sa-jars-list { max-height: 260px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; margin-top: 8px; padding-right: 10px; }
+    .sa-jars-list thead th { position: sticky; top: 0; background: var(--surface); }
+    .sa-pie { display: flex; align-items: center; gap: 16px 24px; flex-wrap: wrap; }
+    .sa-pie svg { width: 200px; height: 200px; flex: none; margin: 0 auto; }
+    .sa-pie .sa-table { flex: 1 1 200px; width: auto; }
+    .sa-pie tr:first-child td { border-top: 0; }
+    .sa-pie-who { display: inline-flex; align-items: center; gap: 8px; }
     .sa-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 10px 0 0; }
     .sa-form label { display: grid; gap: 3px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
     .sa-form .adm-input { min-width: 0; }
@@ -109,6 +122,7 @@
     }
     @media (max-width: 640px) {
       .grid2 { grid-template-columns: minmax(0, 1fr); }
+      .sa-head-right { align-items: flex-start; }
     }
   </style>
   <script src="/js/shared/ui.js" defer></script>

@@ -45,6 +45,9 @@ Nothing yet.
   from the server (needs mod 2.25.0).
 - **Liveview** stops asking the server for the world while you're on the player list, the log or the console, or in another
   tab (needs mod 2.25.0).
+- **Site analytics** (for the site's operators) has a **GitHub** side, switched to above the time range: who committed, and
+  commits over time by person. Agents like Claude aren't counted. The list of downloads by jar is folded away
+  until it's opened, and scrolls.
 
 ### Discord bot
 

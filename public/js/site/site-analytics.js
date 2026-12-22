@@ -1,6 +1,7 @@
 // /site-analytics: the site's own numbers, for its operators (src/site/siteanalytics.js serves this file to nobody else).
 // Everything comes from GET /api/site-analytics/data and is drawn here; the census of the servers is refreshed
-// a batch at a time with POST /api/site-analytics/census. Charts are drawn as SVG on the panel, as everywhere
+// a batch at a time with POST /api/site-analytics/census. The switch at the top goes to the GitHub half: who has been
+// committing to the repository, read from GitHub by the browser ("GitHub", below). Charts are drawn as SVG on the panel, as everywhere
 // on the site (DESIGN.md, "Charts"): the accent for the main series, blue for a second one, a dashed line in
 // --ink-2 for a baseline, gridlines in --grid and a tooltip on hover.
 (() => {
@@ -275,6 +276,9 @@
     devices: store.get('devices', 'd'),
     theme: store.get('theme-period', 'm'),
     window: store.get('people-window', '30'),
+    tab: store.get('tab', 'site') === 'github' ? 'github' : 'site',
+    commits: store.get('commits', 'd'),
+    jars: false, // the list of downloads by jar, folded away until it's opened
   };
   let census = { running: false, text: '' };
 
@@ -509,20 +513,226 @@
     return [h('span', { text: parts.join(' · ') }), btn];
   }
 
+  // ---------- GitHub: the other half of the page ----------
+  // Who has been committing to the repository and when. It's public, so this browser asks GitHub itself, with no
+  // token: GitHub allows 60 requests an hour from one address, and one request reads 100 commits. What was read is
+  // kept in this browser, so opening the page again only asks for the newest commits; once a week it reads them all
+  // again, in case history was rewritten. A commit belongs to its author; agents that commit as themselves are left
+  // out, and an agent named as a co-author never counts.
+  const REPO = 'EmptyConsole/mcstats.live';
+  const GH_PAGES = 40; // at most 4,000 commits in one go, to stay inside GitHub's hourly allowance
+  const GH_FRESH = 5 * 60; // seconds a reading is good for without asking again
+  const AGENT_LOGINS = new Set(['claude', 'cursoragent', 'copilot', 'codex', 'openai-codex', 'devin-ai-integration', 'google-labs-jules', 'gemini-code-assist']);
+  const isAgent = (c) => {
+    const login = (c.author?.login || '').toLowerCase();
+    if (login) return c.author.type === 'Bot' || login.endsWith('[bot]') || AGENT_LOGINS.has(login);
+    // no GitHub account behind the commit: go by the name and address it was made with
+    const { name = '', email = '' } = c.commit.author || {};
+    return /\[bot\]$|^(claude|cursor|copilot|codex|devin|gemini|jules)\b/i.test(name) || /@anthropic\.com$|@cursor\.com$/i.test(email);
+  };
+  // { at, full, truncated, repo: { stars, forks }, commits: [[sha, who, written, committed, agent]] }, times in unix seconds
+  let G = null;
+  let gh = { running: false, error: '' };
+  try {
+    const kept = JSON.parse(store.get('github', 'null'));
+    if (kept?.repo && Array.isArray(kept.commits)) G = kept;
+  } catch { /* read it again */ }
+
+  async function ghGet(path) {
+    const res = await fetch(`https://api.github.com/repos/${REPO}${path}`, { headers: { Accept: 'application/vnd.github+json' }, credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (res.ok) return res;
+    if ((res.status === 403 || res.status === 429) && res.headers.get('X-RateLimit-Remaining') === '0') {
+      const min = Math.max(1, Math.ceil((Number(res.headers.get('X-RateLimit-Reset')) - Date.now() / 1000) / 60)) || 60;
+      throw new Error(`GitHub allows 60 requests an hour from one address, and they’re used up. Try again in ${min} min.`);
+    }
+    throw new Error(`GitHub didn’t answer (HTTP ${res.status}).`);
+  }
+
+  async function loadGithub(force = false) {
+    const t = Math.floor(Date.now() / 1000);
+    if (gh.running || (!force && G && t - G.at < GH_FRESH)) return;
+    gh = { running: true, error: '' };
+    paintGh();
+    try {
+      const repo = await (await ghGet('')).json();
+      const again = !G || t - G.full > 7 * 86400;
+      // asked for again from three days before the newest one known: a commit can be pushed after a later one
+      const since = again ? '' : `&since=${new Date((Math.max(0, ...G.commits.map((c) => c[3])) - 3 * 86400) * 1000).toISOString()}`;
+      const secs = (d) => Math.floor(Date.parse(d) / 1000);
+      const seen = new Map(again ? [] : G.commits.map((c) => [c[0], c]));
+      let more = true;
+      for (let page = 1; more && page <= GH_PAGES; page++) {
+        const res = await ghGet(`/commits?per_page=100&page=${page}${since}`);
+        for (const c of await res.json()) {
+          const sha = c.sha.slice(0, 12);
+          seen.set(sha, [sha, c.author?.login || c.commit.author.name, secs(c.commit.author.date), secs(c.commit.committer.date), isAgent(c) ? 1 : 0]);
+        }
+        more = /rel="next"/.test(res.headers.get('Link') || '');
+      }
+      G = {
+        at: t, full: again ? t : G.full, truncated: again ? more : G.truncated,
+        repo: { stars: repo.stargazers_count, forks: repo.forks_count },
+        commits: [...seen.values()].sort((a, b) => a[2] - b[2]),
+      };
+      store.set('github', JSON.stringify(G));
+      gh = { running: false, error: '' };
+    } catch (err) {
+      gh = { running: false, error: err instanceof TypeError ? 'Couldn’t reach GitHub.' : err.message };
+    }
+    if (view.tab === 'github' && D) render();
+  }
+  function paintGh() {
+    const el = $('#sa-gh');
+    if (el) el.replaceChildren(...ghLine().filter(Boolean));
+  }
+  function ghLine() {
+    if (gh.running) return [h('span', { class: 'sa-progress', text: 'Reading commits from GitHub…' })];
+    return [
+      h('a', { href: `https://github.com/${REPO}`, target: '_blank', rel: 'noopener', text: REPO }),
+      G ? h('span', { text: `read ${ago(G.at)}` }) : null,
+      gh.error ? h('span', { class: 'sa-gh-err', text: gh.error }) : null,
+      h('button', { type: 'button', class: 'btn btn-quiet', text: 'Refresh', title: 'Ask GitHub for the newest commits', onclick: () => loadGithub(true) }),
+    ];
+  }
+
+  // The commits by people, each with its day, hour and weekday in the analytics' time zone.
+  function ghCommits() {
+    const f = new Intl.DateTimeFormat('en-US', { timeZone: D.tz || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
+    return G.commits.filter((c) => !c[4]).map(([, who, ts]) => {
+      const p = Object.fromEntries(f.formatToParts(new Date(ts * 1000)).map((x) => [x.type, x.value]));
+      const day = `${p.year}-${p.month}-${p.day}`;
+      return { who, ts, day, hour: Number(p.hour), weekday: (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7 };
+    });
+  }
+
+  // Who gets a colour: the three people with the most commits ever, in the order they joined, so a person keeps
+  // theirs whatever range is picked. Everyone else is "Others", in grey: a fourth colour can't be told from these
+  // by everyone (DESIGN.md, "Site analytics").
+  function ghPeople(all) {
+    const n = new Map();
+    for (const c of all) n.set(c.who, (n.get(c.who) || 0) + 1);
+    const top = new Set([...n].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([who]) => who));
+    const people = [...n.keys()].filter((who) => top.has(who))
+      .map((who, i) => ({ label: who, color: ['var(--series-1)', 'var(--sa-2)', 'var(--sa-3)'][i], has: (c) => c.who === who }));
+    if (n.size > top.size) people.push({ label: 'Others', color: 'var(--muted)', has: (c) => !top.has(c.who) });
+    return people;
+  }
+
+  // A pie of rows [{ label, color, value }], clockwise from the top, with who's who, their number and share beside it.
+  function pie(rows, label) {
+    const whole = rows.reduce((a, r) => a + r.value, 0);
+    const R = 80;
+    const svg = s('svg', { viewBox: '-82 -82 164 164', role: 'img', 'aria-label': `${label}: ${rows.map((r) => `${r.label} ${pct(r.value, whole)}`).join(', ')}` });
+    const at = (share) => `${R * Math.sin(share * 2 * Math.PI)},${-R * Math.cos(share * 2 * Math.PI)}`;
+    let from = 0;
+    for (const r of rows) {
+      if (!r.value) continue;
+      const share = r.value / whole;
+      const slice = share === 1
+        ? s('circle', { r: R, fill: r.color })
+        : s('path', { d: `M0,0L${at(from)}A${R},${R} 0 ${share > 0.5 ? 1 : 0} 1 ${at(from + share)}Z`, fill: r.color, stroke: 'var(--surface)', 'stroke-width': 2, 'stroke-linejoin': 'round' });
+      const show = (ev) => showTip(ev.clientX, ev.clientY, [tipRow(r.label, `${fmt(r.value)} · ${pct(r.value, whole)}`, r.color)]);
+      slice.addEventListener('pointermove', show);
+      slice.addEventListener('pointerdown', show);
+      slice.addEventListener('pointerleave', hideTip);
+      svg.append(slice);
+      from += share;
+    }
+    return h('div', { class: 'sa-pie' }, svg, h('table', { class: 'sa-table' }, h('tbody', {}, rows.map((r) => h('tr', {},
+      h('td', {}, h('span', { class: 'sa-pie-who' }, h('i', { class: 'sa-key', style: `background:${r.color}` }), r.label)),
+      h('td', { class: 'num', text: fmt(r.value) }), h('td', { class: 'num', text: pct(r.value, whole) }))))));
+  }
+
+  function githubSection() {
+    if (!G) return [card('Commits', null, h('p', { class: gh.error ? 'sa-err' : 'sa-note', text: gh.error || 'Reading commits from GitHub…' }))];
+    const all = ghCommits();
+    if (!all.length) return [card('Commits', null, h('p', { class: 'sa-note', text: 'No commits yet.' }))];
+    const first = all.reduce((a, c) => (c.day < a ? c.day : a), D.today);
+    const from = view.range === 'all' ? [first, addDays(D.today, -6)].sort()[0] : addDays(D.today, -(Number(view.range) - 1));
+    // to the last commit when that's later than today was when the page was opened
+    const days = daysFrom(from, [D.today, all[all.length - 1].day].sort()[1]);
+    const people = ghPeople(all);
+    const mine = all.filter((c) => c.day >= from);
+    const empty = mine.length ? null : 'No commits in this range.';
+
+    // a stacked chart: each person's commits under each of `points`, where `of` says which one a commit falls under
+    const stacked = (label, points, of, xLabel, when, short = false) => {
+      const at = new Map(points.map((p, i) => [p, i]));
+      const series = people.map((p) => ({ label: p.label, color: p.color, kind: 'bar', values: points.map(() => 0) }));
+      for (const c of mine) series[people.findIndex((p) => p.has(c))].values[at.get(of(c))] += 1;
+      return chart({
+        label, days: points, series, xLabel, empty, short,
+        tip: (i) => [
+          h('div', { class: 'sa-tip-day', text: when(points[i]) }),
+          ...series.map((x) => tipRow(x.label, fmt(x.values[i]), x.color)),
+          series.length > 1 ? tipRow('All', fmt(series.reduce((a, x) => a + x.values[i], 0)), null) : null,
+        ].filter(Boolean),
+      });
+    };
+
+    const perDay = new Map();
+    for (const c of mine) perDay.set(c.day, (perDay.get(c.day) || 0) + 1);
+    const best = [...perDay].sort((a, b) => b[1] - a[1])[0];
+    const last = all[all.length - 1];
+    const out = [h('div', { class: 'tiles sa-tiles' },
+      tile('Commits', fmt(mine.length), `in ${rangeName()} · ${fmt(all.length)} all time`),
+      tile('Busiest day', best ? fmt(best[1]) : '–', best ? `commits on ${dayLabel(best[0], true)}` : 'no commits in this range'),
+      tile('Last commit', ago(last.ts), `by ${last.who}`),
+      tile('Stars', fmt(G.repo.stars), `${fmt(G.repo.forks)} fork${G.repo.forks === 1 ? '' : 's'}`),
+    )];
+
+    const kind = view.commits;
+    const bucket = { d: (d) => d, w: weekStart, m: monthStart }[kind] || ((d) => d);
+    const name = (d) => (kind === 'w' ? `Week of ${dayLabel(d)}` : kind === 'm' ? monthLabel(d) : dayLabel(d, true));
+    const over = card('Commits over time', 'By who wrote them', stacked('Commits over time', [...new Set(days.map(bucket))], (c) => bucket(c.day), kind === 'm' ? monthLabel : dayLabel, name));
+    $('.card-head', over).append(seg([['d', 'Days'], ['w', 'Weeks'], ['m', 'Months']], kind, (v) => { view.commits = v; store.set('commits', v); render(); }, 'Commits by'));
+    out.push(over);
+
+    const totals = people.map((p) => {
+      const n = new Map();
+      for (const c of all) if (p.has(c)) n.set(c.day, (n.get(c.day) || 0) + 1);
+      return { label: p.label, color: p.color, kind: 'line', values: cumulative([...n].sort((a, b) => (a[0] < b[0] ? -1 : 1)), days) };
+    });
+    const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const hour = (x) => `${String(x).padStart(2, '0')}:00`;
+    out.push(h('div', { class: 'grid2' },
+      card('Who committed', `${fmt(mine.length)} commits in ${rangeName()}`,
+        mine.length ? pie(people.map((p) => ({ label: p.label, color: p.color, value: mine.filter(p.has).length })), 'Who committed') : h('p', { class: 'sa-note', text: empty })),
+      card('Total commits', 'Added up, all time', chart({
+        label: 'Total commits', days, series: totals,
+        tip: (i) => [h('div', { class: 'sa-tip-day', text: dayLabel(days[i], true) }), ...totals.map((x) => tipRow(x.label, fmt(x.values[i]), x.color, 'line'))],
+      })),
+      card('Day of the week', `Commits in ${rangeName()}`, stacked('Commits by day of the week', WEEK.map((_, i) => i), (c) => c.weekday, (i) => WEEK[i].slice(0, 3), (i) => WEEK[i], true)),
+      card('Time of day', `When commits were made, in ${D.tz || 'UTC'} time`, stacked('Commits by hour', Array.from({ length: 24 }, (_, i) => i), (c) => c.hour, hour, (i) => `${hour(i)} to ${hour((i + 1) % 24)}`, true))));
+
+    const agents = G.commits.length - all.length;
+    out.push(h('p', { class: 'sa-note' },
+      'Commits on the main branch, by their author and the time they were written. Agents such as Claude aren’t counted, as authors or co-authors',
+      agents ? ` (${fmt(agents)} commit${agents === 1 ? '' : 's'} left out)` : '', '. ',
+      G.truncated ? `Only the newest ${fmt(GH_PAGES * 100)} commits were read.` : ''));
+    return out;
+  }
+
   // ---------- page ----------
   function render() {
     hideTip();
     charts.clear();
-    const days = rangeDays();
-    const from = days[0];
+    const github = view.tab === 'github';
 
     const head = h('div', { class: 'sa-head' },
       h('div', {},
         h('h1', { class: 'page-title', text: 'Site analytics' }),
-        h('div', { class: 'sa-head-sub' }, h('span', { id: 'sa-census' }, censusLine()))),
+        h('div', { class: 'sa-head-sub' }, github ? h('span', { id: 'sa-gh' }, ghLine()) : h('span', { id: 'sa-census' }, censusLine()))),
       h('div', { class: 'sa-head-right' },
+        seg([['site', 'Site'], ['github', 'GitHub']], view.tab, (v) => { view.tab = v; store.set('tab', v); render(); if (v === 'github') loadGithub(); }, 'Statistics for'),
         seg(RANGES, view.range, (v) => { view.range = String(v); store.set('range', view.range); render(); }, 'Range')));
 
+    if (github) {
+      main.replaceChildren(head, ...githubSection());
+      return;
+    }
+    const days = rangeDays();
+    const from = days[0];
     main.replaceChildren(...[
       head,
       growthSection(days, from),
@@ -823,11 +1033,13 @@
           empty: dl.some((x) => x.web || x.cli) ? null : 'No downloads in this range.',
           tip: (i) => [h('div', { class: 'sa-tip-day', text: dayLabel(days[i], true) }), tipRow('Browser', fmt(dl[i].web), css('--series-1')), tipRow('Other', fmt(dl[i].cli), css('--sa-2'))],
         }),
-        files.length ? h('div', { class: 'sa-scroll', style: 'margin-top:12px' }, h('table', { class: 'sa-table' },
+        files.length ? h('details', { class: 'sa-jars', open: view.jars, ontoggle: (ev) => { view.jars = ev.target.open; } },
+          h('summary', { text: `Downloads by jar (${fmt(files.length)})` }),
+          h('div', { class: 'sa-scroll sa-jars-list', tabindex: '0', role: 'region', 'aria-label': 'Downloads by jar' }, h('table', { class: 'sa-table' },
           h('thead', {}, h('tr', {}, h('th', { text: 'Jar' }), h('th', { class: 'num', text: 'Browser' }), h('th', { class: 'num', text: 'Other' }), h('th', { class: 'num', text: 'All' }))),
           h('tbody', {}, files.map(([f, v]) => h('tr', {},
             h('td', {}, known.get(f) ? `${known.get(f).version} · ${({ paper: 'Paper', forge: 'Forge' })[known.get(f).edition] || 'Fabric'} · Minecraft ${known.get(f).label}` : f),
-            h('td', { class: 'num', text: fmt(v.web) }), h('td', { class: 'num', text: fmt(v.cli) }), h('td', { class: 'num', text: fmt(v.web + v.cli) })))))) : null)));
+            h('td', { class: 'num', text: fmt(v.web) }), h('td', { class: 'num', text: fmt(v.cli) }), h('td', { class: 'num', text: fmt(v.web + v.cli) }))))))) : null)));
     return out;
   }
   function cmpVersion(a, b) {
@@ -1070,4 +1282,5 @@
   }
 
   load();
+  if (view.tab === 'github') loadGithub();
 })();
