@@ -223,16 +223,17 @@ void main() {
     clearTimeout(copyTimer);
     const c = place.copy;
     lv.setCameraDimension(place.dimension || 'minecraft:overworld');
+    const was = showing;
     if (showing !== 'copy') {
-      const was = showing;
       showing = 'copy';
       copyRun++;
       tiles.clear();
       lv.alone();
-      if (was === 'live') lv.queueSection(async () => { for (const key of lv.sections.keys()) stale.add(key); });
+      if (was === 'live' && c) lv.queueSection(async () => { for (const key of lv.sections.keys()) stale.add(key); });
     }
     if (!c) {
-      if (seat && !seat.live) { lv.queueSection(async () => { lv.clearSections(); stale.clear(); }); say('This location isn’t in the copy yet'); }
+      // Someone who was on the real server until now keeps the ground they have, as it was: better than an empty sky.
+      if (seat && !seat.live && was !== 'live') { lv.queueSection(async () => { lv.clearSections(); stale.clear(); }); say('This location isn’t in the copy yet'); }
       return;
     }
     settleAt({ x: c.x, y: c.y, z: c.z, radius: c.radius });
@@ -400,6 +401,7 @@ void main() {
     accept = false;
     lv.use(ws);
     pill('Live', 'up');
+    say(''); // what the copy didn't have
     clearTimeout(copyTimer);
     if (showing === 'none') copyTimer = setTimeout(() => { if (showing === 'none') showCopy(); }, WAIT_LIVE_MS);
     paint();
