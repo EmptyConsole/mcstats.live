@@ -599,7 +599,6 @@ window.MCS_I18N = { lang: 'id', strings: {
   "Need something custom?": "Butuh sesuatu yang khusus?",
   "Want your own numbers, charts or sections on this page?": "Ingin angka, grafik, atau bagianmu sendiri di halaman ini?",
   "Want player pages to show something more, like ranks, levels or money?": "Ingin halaman pemain menampilkan hal lain, seperti pangkat, level, atau uang?",
-  "Want the chat log to do something more?": "Ingin log chat bisa melakukan lebih banyak?",
   "Want your own fight stats, bounties or leaderboards here?": "Ingin statistik pertarungan, hadiah buronan, atau papan peringkatmu sendiri di sini?",
   "Want Liveview to show something from your own mods or plugins?": "Ingin Liveview menampilkan sesuatu dari mod atau plugin-mu sendiri?",
   "Want a page like this for your own plugin or game mode?": "Ingin halaman seperti ini untuk plugin atau mode permainanmu sendiri?",

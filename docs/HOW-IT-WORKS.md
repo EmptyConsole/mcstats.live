@@ -1640,7 +1640,9 @@ connections; the page reconnects by itself.
   at the top says **Offline** until it's back. Chat, deaths and advancements you haven't seen yet are counted in red
   on the Chat log tab and in the page title, and on the jump button while you're scrolled up. The count is remembered in
   the browser, and a "New" line marks where they start when you open the page. Both the graph and the bar of who's online now
-  (along the bottom) fold away, and the page remembers that.
+  (along the bottom) fold away, and the page remembers that. On a phone who's online starts folded into its count.
+  **Need something custom?** under the log is only for the server's admins; closed, it's back the next day, and a week
+  after each later close (`chatReach` in the browser).
 - **Liveview** (admins): see [Liveview](#liveview).
 - **Theme**: dark by default on every device; the switch at the top picks light or dark and the choice is
   remembered in the browser.

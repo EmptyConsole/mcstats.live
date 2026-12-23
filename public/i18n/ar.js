@@ -600,7 +600,6 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   "Need something custom?": "هل تحتاج إلى شيء مخصص؟",
   "Want your own numbers, charts or sections on this page?": "هل تريد أرقامك أو رسومك البيانية أو أقسامك الخاصة في هذه الصفحة؟",
   "Want player pages to show something more, like ranks, levels or money?": "هل تريد أن تعرض صفحات اللاعبين المزيد، كالرتب أو المستويات أو المال؟",
-  "Want the chat log to do something more?": "هل تريد أن يفعل سجل الدردشة المزيد؟",
   "Want your own fight stats, bounties or leaderboards here?": "هل تريد هنا إحصاءات قتال أو مكافآت أو لوحات صدارة خاصة بك؟",
   "Want Liveview to show something from your own mods or plugins?": "هل تريد أن يعرض Liveview شيئًا من موداتك أو إضافاتك الخاصة؟",
   "Want a page like this for your own plugin or game mode?": "هل تريد صفحة كهذه لإضافتك أو نمط لعبك الخاص؟",

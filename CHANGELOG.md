@@ -28,6 +28,9 @@ Nothing yet.
 
 ### Website
 
+- **Chat log**: **Need something custom?** under the log is no longer cut off, and only the server's owner and admins see it there. It has a close
+  button: it comes back the next day, and a week later each time you close it after that.
+- **Chat log on phones**: who's online starts as just its count, which you tap to see everyone. The page remembers if you leave it open.
 - **Performance** on the admin page shows what the server is doing right now, updated every 15 seconds, with the average for the period
   under each number, and says at the top right whether it's live. Chunks loaded has a number of its own, and big numbers beside the charts are no longer cut off.
 - **Liveview: change the keys.** Click a key in the Keys menu and press the one you want. They're saved to your mcstats account

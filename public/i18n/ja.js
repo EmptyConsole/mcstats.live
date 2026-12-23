@@ -599,7 +599,6 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "Need something custom?": "独自の対応が必要ですか?",
   "Want your own numbers, charts or sections on this page?": "このページに独自の数値、グラフ、セクションを追加しませんか?",
   "Want player pages to show something more, like ranks, levels or money?": "プレイヤーページにランク、レベル、所持金なども表示しませんか?",
-  "Want the chat log to do something more?": "チャットログにもっと機能が欲しいですか?",
   "Want your own fight stats, bounties or leaderboards here?": "ここに独自の戦闘統計、懸賞金、ランキングを追加しませんか?",
   "Want Liveview to show something from your own mods or plugins?": "お使いの Mod やプラグインの情報を Liveview に表示しませんか?",
   "Want a page like this for your own plugin or game mode?": "独自のプラグインやゲームモード用に、このようなページが欲しいですか?",

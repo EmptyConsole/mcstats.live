@@ -599,7 +599,6 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "Need something custom?": "Size özel bir şey mi lazım?",
   "Want your own numbers, charts or sections on this page?": "Bu sayfada kendi sayılarını, grafiklerini veya bölümlerini ister misin?",
   "Want player pages to show something more, like ranks, levels or money?": "Oyuncu sayfaları rütbe, seviye veya para gibi başka şeyler de göstersin mi?",
-  "Want the chat log to do something more?": "Sohbet günlüğü daha fazlasını yapsın ister misin?",
   "Want your own fight stats, bounties or leaderboards here?": "Burada kendi dövüş istatistiklerini, ödüllerini veya sıralamalarını ister misin?",
   "Want Liveview to show something from your own mods or plugins?": "Liveview kendi modlarından veya eklentilerinden bir şey göstersin mi?",
   "Want a page like this for your own plugin or game mode?": "Kendi eklentin veya oyun modun için böyle bir sayfa ister misin?",

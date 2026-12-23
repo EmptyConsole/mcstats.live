@@ -228,8 +228,9 @@ in a slot has the game's glint over it (`.item-glint`), and leather is drawn in 
 gold `#a8782a` when earned, green `#55ff55` description) copy the game's own colours in both themes.
 
 **Need something custom?** (`.reach`, app.js `paintReach`) is the last card on every page and Admin section: a question that fits the page, what we can
-do, and the home page's contact chips. One card moves between pages. On the Chat log, which fills the window, it's one 13px line. A new
-page or Admin section adds its question to `REACH` or `REACH_ADMIN`.
+do, and the home page's contact chips. One card moves between pages. On the Chat log, which fills the window, it's one 13px line that's never
+cut off: no question, the chips as icons, and an x. Only the server's admins see it there, and closed it's back the next day, then a week after each
+later close. A new page or Admin section adds its question to `REACH` or `REACH_ADMIN`.
 
 ## Charts
 

@@ -599,7 +599,6 @@ window.MCS_I18N = { lang: 'pl', strings: {
   "Need something custom?": "Potrzebujesz czegoś na zamówienie?",
   "Want your own numbers, charts or sections on this page?": "Chcesz mieć na tej stronie własne liczby, wykresy lub sekcje?",
   "Want player pages to show something more, like ranks, levels or money?": "Chcesz, by strony graczy pokazywały coś więcej, na przykład rangi, poziomy lub pieniądze?",
-  "Want the chat log to do something more?": "Chcesz, by dziennik czatu potrafił coś więcej?",
   "Want your own fight stats, bounties or leaderboards here?": "Chcesz mieć tu własne statystyki walk, nagrody za głowy lub rankingi?",
   "Want Liveview to show something from your own mods or plugins?": "Chcesz, by Liveview pokazywał coś z twoich własnych modów lub pluginów?",
   "Want a page like this for your own plugin or game mode?": "Chcesz taką stronę dla własnego pluginu lub trybu gry?",

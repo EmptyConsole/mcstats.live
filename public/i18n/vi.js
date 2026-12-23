@@ -599,7 +599,6 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "Need something custom?": "Cần thứ gì đó riêng?",
   "Want your own numbers, charts or sections on this page?": "Bạn muốn có số liệu, biểu đồ hoặc mục riêng trên trang này?",
   "Want player pages to show something more, like ranks, levels or money?": "Bạn muốn trang người chơi hiện thêm thứ khác, như cấp bậc, cấp độ hay tiền?",
-  "Want the chat log to do something more?": "Bạn muốn nhật ký chat làm được nhiều hơn?",
   "Want your own fight stats, bounties or leaderboards here?": "Bạn muốn có thống kê chiến đấu, tiền thưởng hoặc bảng xếp hạng riêng ở đây?",
   "Want Liveview to show something from your own mods or plugins?": "Bạn muốn Liveview hiện thứ gì đó từ mod hoặc plugin của riêng bạn?",
   "Want a page like this for your own plugin or game mode?": "Bạn muốn một trang như thế này cho plugin hoặc chế độ chơi của riêng bạn?",

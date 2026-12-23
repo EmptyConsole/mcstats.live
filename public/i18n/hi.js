@@ -599,7 +599,6 @@ window.MCS_I18N = { lang: 'hi', strings: {
   "Need something custom?": "कुछ अपने हिसाब का चाहिए?",
   "Want your own numbers, charts or sections on this page?": "इस पेज पर अपने आँकड़े, चार्ट या सेक्शन चाहिए?",
   "Want player pages to show something more, like ranks, levels or money?": "क्या खिलाड़ियों के पेज पर रैंक, लेवल या पैसे जैसी और चीज़ें दिखानी हैं?",
-  "Want the chat log to do something more?": "क्या चैट लॉग से कुछ और भी करवाना है?",
   "Want your own fight stats, bounties or leaderboards here?": "यहाँ अपने लड़ाई के आँकड़े, इनाम या लीडरबोर्ड चाहिए?",
   "Want Liveview to show something from your own mods or plugins?": "क्या Liveview में आपके अपने मॉड या प्लगइन की कोई चीज़ दिखानी है?",
   "Want a page like this for your own plugin or game mode?": "अपने प्लगइन या गेम मोड के लिए ऐसा पेज चाहिए?",

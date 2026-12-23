@@ -4092,11 +4092,12 @@ async function getHourlyRange(from, to) {
 // The card at the foot of every page and every section of Admin: what we could make for that page, and how to reach us. There's
 // one of it, moved to the foot of whatever is open (showView, adminTab). The ways to reach us are the home page's
 // (public/index.html), as the same chips, which copy the name or address on a click; the email one opens the mail app too.
-// A new page or section adds its question here; one without has the extensions' own.
+// A new page or section adds its question here; one without has the extensions' own. The chat log has none: it's one line
+// there, only for the server's admins, who can close it for a while (reachClosed).
 const REACH = {
   home: L('Want your own numbers, charts or sections on this page?'),
   player: L('Want player pages to show something more, like ranks, levels or money?'),
-  chat: L('Want the chat log to do something more?'),
+  chat: '',
   combat: L('Want your own fight stats, bounties or leaderboards here?'),
   live: L('Want Liveview to show something from your own mods or plugins?'),
   extension: L('Want a page like this for your own plugin or game mode?'),
@@ -4120,24 +4121,43 @@ const REACH_ADMIN = {
   performance: LA('Want to track something else about how your server runs?'),
 };
 const DISCORD_MARK = 'M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z';
-let reach = null; // { card, ask }
+// Closed on the chat log, the card is back the next day; closed again after that, a week later each time. Which day it's
+// due and how often it's been closed are remembered in the browser.
+const REACH_KEY = 'chatReach'; // '<times closed>:<when it's due, in ms>'
+const reachClosed = () => { const [n, due] = (recall(REACH_KEY) || '').split(':').map(Number); return { n: n || 0, due: due || 0 }; };
+function closeReach() {
+  const n = reachClosed().n + 1;
+  const due = new Date();
+  due.setHours(0, 0, 0, 0);
+  due.setDate(due.getDate() + (n > 1 ? 7 : 1));
+  remember(REACH_KEY, `${n}:${due.getTime()}`);
+  reach.card.hidden = true;
+}
+let reach = null; // { card, ask, close }
 function paintReach(page, section = null) {
   if (!reach) {
     const chip = (tag, attrs, path, via, text) => {
       const pic = sv('svg', { viewBox: '0 0 24 24', width: 18, height: 18, 'aria-hidden': 'true' });
       pic.append(sv('path', path));
-      const b = el(tag, { class: 'home-partner-chip', title: text, ...attrs }, pic, el('span', { class: 'home-partner-via', text: via }), el('code', { text }));
+      const b = el(tag, { class: 'home-partner-chip', title: `${via}: ${text}`, 'aria-label': `${via}: ${text}`, ...attrs }, pic, el('span', { class: 'home-partner-via', text: via }), el('code', { text }));
       b.addEventListener('click', () => { navigator.clipboard?.writeText(text).then(() => toast(L('Copied')), () => {}); });
       return el('li', {}, b);
     };
     const ask = el('span', {});
-    reach = { ask, card: el('aside', { class: 'card reach' },
+    const x = sv('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round' });
+    x.append(sv('path', { d: 'M4 4l8 8M12 4l-8 8' }));
+    const close = el('button', { type: 'button', class: 'icon-btn reach-close', 'aria-label': L('Hide'), title: L('Hide') }, x);
+    close.addEventListener('click', closeReach);
+    reach = { ask, close, card: el('aside', { class: 'card reach' },
       el('div', { class: 'reach-say' }, el('h2', { text: L('Need something custom?') }), el('p', {}, ask, ' ', L('The mcstats team can build it for your server. Message us on Discord or send us an email.'))),
       el('ul', { class: 'home-partner-reach' },
         chip('button', { type: 'button' }, { fill: 'currentColor', d: DISCORD_MARK }, 'Discord', 'emptyconsolegamedev'),
-        chip('a', { href: 'mailto:consoleempty@gmail.com' }, { fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'square', d: 'M3 5h18v14H3zM3 6l9 7 9-7' }, L('Email'), 'consoleempty@gmail.com'))) };
+        chip('a', { href: 'mailto:consoleempty@gmail.com' }, { fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'square', d: 'M3 5h18v14H3zM3 6l9 7 9-7' }, L('Email'), 'consoleempty@gmail.com')), close) };
   }
   reach.ask.textContent = section ? REACH_ADMIN[section] ?? REACH_ADMIN.extensions : REACH[page] ?? REACH.extension;
+  const onChat = page === 'chat';
+  reach.close.hidden = !onChat;
+  reach.card.hidden = onChat && (!(layoutWho.known ? layoutWho.admin : MCS.admin) || Date.now() < reachClosed().due);
   if (page === 'admin') { if (reach.card.nextElementSibling?.id !== 'adm-bar') $('#adm-bar').before(reach.card); } // over the Save bar
   else { const main = document.querySelector('main'); if (main.lastElementChild !== reach.card) main.append(reach.card); } // (after an extension's page too)
 }
@@ -6689,14 +6709,23 @@ function setGraphOpen(open) {
 $('#cg-toggle').addEventListener('click', () => setGraphOpen($('#cg').classList.contains('collapsed')));
 setGraphOpen(recall('chatGraph') !== 'closed');
 
+// Who's online along the bottom: open until it's folded away, but on a phone, where it takes a good part of the log, only
+// its count until that's tapped. Each remembers its own, and only what was picked.
+const onlineBarNarrow = matchMedia('(max-width: 700px)');
+const onlineBarKey = () => (onlineBarNarrow.matches ? 'chatOnlinePhone' : 'chatOnline');
 function setOnlineBarOpen(open) {
   $('#chat-online').classList.toggle('collapsed', !open);
   $('#chat-online-pill').hidden = open;
-  remember('chatOnline', open ? 'open' : 'closed');
 }
-$('#chat-online-close').addEventListener('click', () => setOnlineBarOpen(false));
-$('#chat-online-pill').addEventListener('click', () => setOnlineBarOpen(true));
-setOnlineBarOpen(recall('chatOnline') !== 'closed');
+function pickOnlineBar(open) {
+  setOnlineBarOpen(open);
+  remember(onlineBarKey(), open ? 'open' : 'closed');
+}
+const syncOnlineBar = () => setOnlineBarOpen((recall(onlineBarKey()) ?? (onlineBarNarrow.matches ? 'closed' : 'open')) === 'open');
+$('#chat-online-close').addEventListener('click', () => pickOnlineBar(false));
+$('#chat-online-pill').addEventListener('click', () => pickOnlineBar(true));
+onlineBarNarrow.addEventListener('change', syncOnlineBar);
+syncOnlineBar();
 
 function renderChatOnline() {
   const { last, online } = onlineNow();
@@ -8676,6 +8705,7 @@ function setMe(r) {
   site.admin = !!r?.admin;
   layoutWho.known = true;
   layoutWho.admin = site.admin;
+  if (!$('#view-chat').hidden) paintReach('chat'); // (only for admins there)
   site.super = !!r?.super;
   site.owner = !!r?.owner;
   site.perms = r?.perms ?? null;

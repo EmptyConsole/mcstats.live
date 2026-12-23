@@ -599,7 +599,6 @@ window.MCS_I18N = { lang: 'ru', strings: {
   "Need something custom?": "Нужно что-то своё?",
   "Want your own numbers, charts or sections on this page?": "Хотите свои цифры, графики или разделы на этой странице?",
   "Want player pages to show something more, like ranks, levels or money?": "Хотите, чтобы страницы игроков показывали что-то ещё: ранги, уровни или деньги?",
-  "Want the chat log to do something more?": "Хотите, чтобы журнал чата умел больше?",
   "Want your own fight stats, bounties or leaderboards here?": "Хотите здесь свою статистику боёв, награды за головы или рейтинги?",
   "Want Liveview to show something from your own mods or plugins?": "Хотите, чтобы Liveview показывал что-то из ваших собственных модов или плагинов?",
   "Want a page like this for your own plugin or game mode?": "Хотите такую страницу для своего плагина или режима игры?",
