@@ -8,7 +8,7 @@
 //   POST /api/admin/liveview   { action, … }, answered with the same
 //        save      { place }: a new one without an id, else that one
 //        remove    { id }
-//        first     { id }: to the top, where the home page's visitors start
+//        order     { ids }: all of them, as they're to be; the home page's visitors start at the first public one
 //        home      { live, radius, may }: any of them
 //        again     { id }: the copy of it is made afresh
 //
@@ -96,8 +96,11 @@ function change(value, b, home) {
     }
     case 'remove':
       return at < 0 ? { value } : { value: { ...value, places: places.toSpliced(at, 1) } };
-    case 'first':
-      return at < 0 ? { error: 'That location is gone. Reload the page.', status: 404 } : { value: { ...value, places: [places[at], ...places.toSpliced(at, 1)] } };
+    case 'order': {
+      const next = Array.isArray(b.ids) ? b.ids.map((id) => places.find((p) => p.id === id)) : [];
+      if (next.length !== places.length || next.includes(undefined) || new Set(next).size !== next.length) return { error: 'The locations have changed since. Try again.', status: 409 };
+      return { value: { ...value, places: next } };
+    }
     case 'home': {
       if (!home) return { error: 'Only the server on the home page has visitors.', status: 404 };
       const next = { ...value };
@@ -183,5 +186,9 @@ export async function handlePlaces(t, request, url, who) {
   if (!done.meta.changes) return json({ error: 'Someone else changed this at the same moment. Try again.' }, 409);
   forgetDemo();
   console.log(`liveview: ${who.email} changed the home page’s Liveview (${b.action}${b.action === 'home' ? ` ${JSON.stringify({ live: b.live, radius: b.radius, may: b.may })}` : ''})`);
-  return answer(r.value, await relay('/demo/changed', 'POST'));
+  // Telling everyone who's watching can take seconds. The order and the permissions are saved already, so those are answered at once
+  // and told behind, one after another so that the last change is the last heard.
+  const told = t.liveTold = (t.liveTold || Promise.resolve()).then(() => relay('/demo/changed', 'POST'));
+  if (b.action === 'home' || b.action === 'order') { t.ctx.waitUntil(told); return answer(r.value); }
+  return answer(r.value, await told);
 }

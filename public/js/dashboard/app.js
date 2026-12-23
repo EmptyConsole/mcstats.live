@@ -13068,7 +13068,9 @@ function renderNetworkAdmin() {
 
 /* ---------- Admin → Liveview: its locations, and what the home page's visitors may do (src/live/places.js; GET/POST /api/admin/liveview) ---------- */
 
-const liveAdm = { data: null, busy: false, form: null, timer: 0 }; // form: the location being added or changed, or null
+// form: the location being added or changed, or null; want: changes shown but not sent yet; turn: counts what's been sent; drag: the
+// id of the row being dragged
+const liveAdm = { data: null, busy: false, form: null, timer: 0, want: null, chain: Promise.resolve(), turn: 0, drag: null };
 const LIVE_DIMS = [['minecraft:overworld', LA('Overworld')], ['minecraft:the_nether', LA('Nether')], ['minecraft:the_end', LA('End')]];
 
 async function showLiveAdmin() {
@@ -13096,22 +13098,36 @@ async function showLiveAdmin() {
   clearInterval(liveAdm.timer);
   if (liveAdm.data.home) liveAdm.timer = setInterval(async () => {
     if (location.hash !== '#/admin/liveview') { clearInterval(liveAdm.timer); return; }
-    if (document.hidden || liveAdm.busy || liveAdm.form || $('#live-admin').contains(document.activeElement)) return;
+    if (document.hidden || liveAdm.busy || liveAdm.form || liveAdm.drag || $('#live-admin').contains(document.activeElement)) return;
+    const { turn } = liveAdm;
     const d = await api('/api/admin/liveview').catch(() => null);
-    if (d && !liveAdm.busy && !liveAdm.form) { liveAdm.data = d; renderLiveAdmin(); }
+    // (not if anything was changed meanwhile: this may be from before it)
+    if (d && turn === liveAdm.turn && !liveAdm.form && !liveAdm.drag) { liveAdm.data = d; renderLiveAdmin(); }
   }, 30_000);
 }
 
+// What's sent goes one at a time, in the order it was done: two at once would each undo the other.
+function liveQueue(job) {
+  liveAdm.turn++;
+  const done = liveAdm.chain.then(job);
+  liveAdm.chain = done.catch(() => {});
+  return done;
+}
+async function liveFetch(body) {
+  const res = await fetch('/api/admin/liveview', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
+  const r = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(r?.error || LA('the server answered {status}', { status: res.status }));
+  return r;
+}
+
+// A location saved, removed or copied again: the page waits for the answer, which has its new id and its copy.
 async function livePost(body, done) {
   if (liveAdm.busy) return;
   liveAdm.busy = true;
   $('#live-admin').classList.add('adm-busy');
   try {
-    const res = await fetch('/api/admin/liveview', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
-    const r = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(r?.error || LA('the server answered {status}', { status: res.status }));
-    liveAdm.data = r;
-    if (body.action === 'save') liveAdm.form = null;
+    await liveQueue(async () => { liveAdm.data = await liveFetch(body); liveApply(liveAdm.want); });
+    if (body.action === 'save' || (body.action === 'remove' && body.id === liveAdm.form?.id)) liveAdm.form = null;
     toast(done || LA('Saved'));
   } catch (err) {
     toast(err.message, { error: true, ms: 6000 });
@@ -13120,6 +13136,35 @@ async function livePost(body, done) {
     $('#live-admin').classList.remove('adm-busy');
     renderLiveAdmin();
   }
+}
+
+// The order, the distance and the permissions show at once and are sent behind: { ids, live, radius, may }, any of them. What's
+// changed while something is still on its way goes together after it, so quick clicks all count.
+function liveSet(change) {
+  const waiting = !!liveAdm.want;
+  liveAdm.want = { ...liveAdm.want, ...change, ...(change.may && { may: { ...liveAdm.want?.may, ...change.may } }) };
+  liveApply(change);
+  if (waiting) return;
+  liveQueue(async () => {
+    const { ids, ...home } = liveAdm.want;
+    liveAdm.want = null;
+    try {
+      if (ids) await liveFetch({ action: 'order', ids });
+      if (Object.keys(home).length) await liveFetch({ action: 'home', ...home });
+      if (!liveAdm.want) toast(LA('Saved'));
+    } catch (err) {
+      toast(err.message, { error: true, ms: 6000 });
+      // it wasn't taken: show what is
+      const d = await api('/api/admin/liveview').catch(() => null);
+      if (d) { liveAdm.data = d; liveApply(liveAdm.want); renderLiveAdmin(); }
+    }
+  });
+}
+function liveApply(change) {
+  if (!change) return;
+  const d = liveAdm.data, { ids, may, ...home } = change;
+  if (ids) d.places.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  if (d.home) { Object.assign(d.home, home); Object.assign(d.home.may, may); }
 }
 
 function renderLiveAdmin() {
@@ -13140,21 +13185,76 @@ function renderLiveAdmin() {
     const c = d.copies?.[p.id];
     return !c ? null : c.old ? LA('Its copy has older textures') : c.done ? LA('Copied') : c.radius ? LA('Copying: {n} of {max} blocks', { n: c.radius, max: home.radius }) : LA('Waiting to be copied');
   };
+  // where the home page's visitors start: the first they can have
+  const start = home ? d.places.find((p) => p.public)?.id : null;
+  const clearDrop = () => { for (const r of document.querySelectorAll('#live-admin .live-row')) r.classList.remove('drop-before', 'drop-after'); };
+  const moveTo = (id, to) => { // to: before the row that's there now
+    const ids = d.places.map((p) => p.id), from = ids.indexOf(id);
+    ids.splice(from, 1);
+    ids.splice(to > from ? to - 1 : to, 0, id);
+    if (ids.every((x, i) => x === d.places[i].id)) return;
+    liveSet({ ids });
+    renderLiveAdmin();
+  };
   const rows = d.places.map((p, i) => {
     const c = d.copies?.[p.id];
-    return el('div', { class: 'net-row' },
-      el('div', { class: 'net-names' }, el('strong', { text: p.name }),
+    const grip = el('button', { type: 'button', class: 'lay-grip live-grip', title: LA('Drag to move'), 'aria-label': LA('Move {name} with the arrow keys', { name: p.name }) });
+    grip.addEventListener('keydown', (e) => {
+      const by = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+      if (!by) return;
+      e.preventDefault();
+      if (i + by < 0 || i + by >= d.places.length) return;
+      moveTo(p.id, by < 0 ? i - 1 : i + 2);
+      document.querySelector(`#live-admin .live-row[data-id="${p.id}"] .live-grip`)?.focus();
+    });
+    const remove = el('button', { type: 'button', class: 'icon-btn live-x', title: LA('Remove'), 'aria-label': LA('Remove {name}', { name: p.name }) }, icon(['M4 4l8 8', 'M12 4l-8 8'], 13));
+    remove.addEventListener('click', () => { if (confirm(LA('Remove {name}?', { name: p.name }))) livePost({ action: 'remove', id: p.id }, LA('Removed')); });
+    const row = el('div', { class: 'live-row', role: 'listitem', 'data-id': p.id },
+      grip,
+      el('div', { class: 'live-names' }, el('strong', { text: p.name }),
+        p.id === start ? el('span', { class: 'adm-tag', text: LA('Default'), title: LA('Where the home page’s visitors start') }) : null,
         el('span', { class: 'net-id', text: [[p.x, p.y, p.z].map(Math.floor).join(' '), dimension(p.dimension), servers.length > 1 ? servers.find((b) => b.id === (p.backend || ''))?.name ?? p.backend : null].filter(Boolean).join(' · ') })),
-      el('div', { class: 'net-state' }, ...(home ? [
+      el('div', { class: 'live-state' }, ...(home ? [
         el('span', { class: 'net-up' }, el('i', { class: `net-dot${p.public ? ' on' : ''}` }), p.public ? LA('Public') : LA('Admins only')),
         p.public && copyOf(p) ? el('span', { class: 'site-hint', text: copyOf(p) }) : null] : [])),
-      el('div', { class: 'dsc-actions net-actions' },
-        i && home ? btn(LA('Make first'), () => livePost({ action: 'first', id: p.id })) : null,
+      el('div', { class: 'live-actions' },
         p.public && (c?.done || c?.old) ? btn(LA('Copy again'), () => {
           if (confirm(LA('Copy {name} again? Until it’s done, visitors waiting for a live spot can’t see it.', { name: p.name }))) livePost({ action: 'again', id: p.id }, LA('It’s being copied'));
         }) : null,
         btn(LA('Edit'), () => { liveAdm.form = { ...p }; renderLiveAdmin(); $('#live-place-name').focus(); }),
-        btn(LA('Remove'), () => { if (confirm(LA('Remove {name}?', { name: p.name }))) livePost({ action: 'remove', id: p.id }, LA('Removed')); }, ' adm-danger')));
+        remove));
+    // Pointer events rather than the browser's own dragging, which phones hardly have. A finger drags by the handle only, since
+    // anywhere else it scrolls the page.
+    row.addEventListener('pointerdown', (e) => {
+      if (e.button || liveAdm.drag || e.target.closest('.live-actions') || (e.pointerType !== 'mouse' && !e.target.closest('.live-grip'))) return;
+      const all = [...row.parentElement.children], from = e.clientY;
+      let to = null;
+      const move = (ev) => {
+        if (ev.pointerId !== e.pointerId) return;
+        if (!liveAdm.drag) {
+          if (Math.abs(ev.clientY - from) < 4) return;
+          liveAdm.drag = p.id;
+          row.classList.add('dragging');
+        }
+        to = all.findIndex((r) => { const b = r.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
+        if (to < 0) to = all.length;
+        clearDrop();
+        if (to === i || to === i + 1) return; // where it is already
+        if (to < all.length) all[to].classList.add('drop-before'); else all.at(-1).classList.add('drop-after');
+      };
+      const end = (ev) => {
+        if (ev.type === 'keydown' ? ev.key !== 'Escape' : ev.pointerId !== e.pointerId) return;
+        for (const t of ['pointermove', 'pointerup', 'pointercancel', 'keydown']) window.removeEventListener(t, t === 'pointermove' ? move : end);
+        const dragged = liveAdm.drag;
+        liveAdm.drag = null;
+        row.classList.remove('dragging');
+        clearDrop();
+        if (dragged && ev.type === 'pointerup') moveTo(p.id, to);
+      };
+      window.addEventListener('pointermove', move);
+      for (const t of ['pointerup', 'pointercancel', 'keydown']) window.addEventListener(t, end);
+    });
+    return row;
   });
   const f = liveAdm.form;
   const input = (key, attrs = {}) => el('input', { class: 'adm-input', autocomplete: 'off', value: f[key] == null ? '' : String(f[key]), ...attrs });
@@ -13178,17 +13278,18 @@ function renderLiveAdmin() {
       shown ? el('label', { class: 'dsc-check' }, shown, el('span', {}, el('b', { text: LA('Show it to visitors on the home page') }), ' ',
         el('span', { class: 'site-hint', text: LA('Anyone on the internet can look around there.') }))) : null,
       el('div', { class: 'dsc-actions' }, el('button', { class: 'btn btn-primary', type: 'submit', text: LA('Save') }), btn(LA('Cancel'), () => { liveAdm.form = null; renderLiveAdmin(); })));
+    const typed = () => ({ ...(f.id && { id: f.id }), name: name.value, dimension: dim.value, x: num(x), y: num(y), z: num(z), yaw: num(yaw), pitch: num(pitch), ...(on ? { backend: on.value } : f.backend && { backend: f.backend }), ...(shown && { public: shown.checked }) });
+    // kept as it's typed: the page is drawn again when a row is moved, or this isn't taken
+    form.addEventListener('input', () => { liveAdm.form = typed(); });
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      const place = { ...(f.id && { id: f.id }), name: name.value, dimension: dim.value, x: num(x), y: num(y), z: num(z), yaw: num(yaw), pitch: num(pitch), ...(on ? { backend: on.value } : f.backend && { backend: f.backend }), ...(shown && { public: shown.checked }) };
-      liveAdm.form = place; // kept as typed, if it isn't taken
-      livePost({ action: 'save', place });
+      livePost({ action: 'save', place: liveAdm.form = typed() });
     });
   }
   const cards = [card(LA('Locations'), LA('{n} of {max}', { n: d.places.length, max: d.max }),
     note(home ? LA('Places to jump to from the Locations button in Liveview. Visitors to the home page get the public ones, and start at the first.')
       : LA('Places to jump to from the Locations button in Liveview. Only people who can use Liveview see them.')),
-    ...rows, form ?? (d.places.length < d.max ? el('div', { class: 'dsc-actions' }, btn(LA('Add a location'), () => { liveAdm.form = {}; renderLiveAdmin(); $('#live-place-name').focus(); }, ' btn-primary')) : null))];
+    rows.length ? el('div', { class: 'live-rows', role: 'list' }, ...rows) : null, form ?? (d.places.length < d.max ? el('div', { class: 'dsc-actions' }, btn(LA('Add a location'), () => { liveAdm.form = {}; renderLiveAdmin(); $('#live-place-name').focus(); }, ' btn-primary')) : null))];
 
   /* ---- what the home page's visitors may do ---- */
   if (home) {
@@ -13198,22 +13299,24 @@ function renderLiveAdmin() {
       box.checked = on;
       box.addEventListener('change', () => {
         if (box.checked && warning && !confirm(`${title}?\n\n${warning}`)) { box.checked = false; return; }
-        livePost(change(box.checked));
+        label.classList.toggle('on', box.checked);
+        liveSet(change(box.checked));
       });
-      return el('label', { class: `dsc-check live-tick${warning ? ' live-risk' : ''}${on ? ' on' : ''}` }, box, el('span', {}, el('b', { text: title }), el('span', { class: 'site-hint', text: hint })));
+      const label = el('label', { class: `dsc-check live-tick${warning ? ' live-risk' : ''}${on ? ' on' : ''}` }, box, el('span', {}, el('b', { text: title }), el('span', { class: 'site-hint', text: hint })));
+      return label;
     };
-    const may = (key) => (on) => ({ action: 'home', may: { [key]: on } });
+    const may = (key) => (on) => ({ may: { [key]: on } });
     const reach = el('input', { class: 'adm-input live-reach', type: 'number', min: String(home.min), max: String(home.most), step: '1', value: String(home.radius) });
     reach.addEventListener('change', () => {
       const n = Math.round(Number(reach.value));
       if (n === home.radius) return;
       if (!(n >= home.min && n <= home.most)) { toast(LA('It has to be {min} to {max} blocks.', { min: home.min, max: home.most }), { error: true }); reach.value = String(home.radius); return; }
       if (n > home.radius && !confirm(LA('Let visitors go {n} blocks from each public location? They can see every base in that area.', { n }))) { reach.value = String(home.radius); return; }
-      livePost({ action: 'home', radius: n });
+      liveSet({ radius: n });
     });
     cards.push(card(LA('Home page visitors'), d.watching == null ? null : LA('{n} watching live', { n: d.watching }),
       note(LA('What anyone on mcstats.live’s home page can do in this server’s Liveview. Changes apply at once.')),
-      tick(home.live, LA('Watch the real server'), LA('When off, everyone sees the copy, without players or mobs.'), LA('Anyone on the internet can watch your players live.'), (live) => ({ action: 'home', live })),
+      tick(home.live, LA('Watch the real server'), LA('When off, everyone sees the copy, without players or mobs.'), LA('Anyone on the internet can watch your players live.'), (live) => ({ live })),
       el('label', { class: 'site-field' }, el('span', { class: 'site-label', text: LA('Farthest they can go from a location, in blocks') }), reach,
         el('span', { class: 'site-hint', text: LA('{min} to {max}. The mod allows no more than {max}.', { min: home.min, max: home.most }) })),
       tick(home.may.follow, LA('Follow players'), LA('See through a player’s eyes as they move.'), null, may('follow')),

@@ -98,8 +98,10 @@ describe('the home page’s server', () => {
     expect(d.places.map((p) => p.public)).toEqual([true, true]); // from before there was a choice
     d = await act(home, { action: 'save', place: { id: 'one', name: 'First', x: 1, y: 2, z: 3, public: true } });
     expect(d.places[0]).toMatchObject({ id: 'one', name: 'First' });
-    d = await act(home, { action: 'first', id: 'two' });
+    d = await act(home, { action: 'order', ids: ['two', 'one'] });
     expect(d.places.map((p) => p.id)).toEqual(['two', 'one']);
+    expect((await saved()).places.map((p) => p.id)).toEqual(['two', 'one']);
+    for (const ids of [['one'], ['one', 'one'], ['one', 'two', 'three'], ['one', 'gone'], undefined]) await act(home, { action: 'order', ids }, 409); // nothing is lost
     d = await act(home, { action: 'save', place: { id: 'one', name: 'First', x: 900, y: 2, z: 3, public: true } });
     expect(d.places[1].id).not.toBe('one');
     expect(await saved()).toMatchObject({ rev: 7, live: true });

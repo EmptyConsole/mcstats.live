@@ -40,6 +40,10 @@ Nothing yet.
 - **Admin → Liveview** is a new page for those locations. For the server on mcstats.live's home page it also sets what visitors
   can do: which locations they get, how far they can go, and whether they can watch live, follow players, open inventories and chests or see
   coordinates. It warns before anything that could help a raider.
+- **Admin → Liveview**: drag the locations into order (or use the arrow keys on the handle), with **Default** on the one the home page's visitors start
+  at. Each takes one line, and is removed with its ×, which asks first.
+- **Admin → Liveview's permissions** change the moment you click. Clicking a second one while the first was being saved used to do nothing.
+- **Admin**: Performance is above Import data and Export data, which are now last.
 - **The home page's Liveview** says what it is in fewer words, so more of the world fits on the screen.
 - **Liveview: go to coordinates** by clicking the ones in the corner and typing.
 - **Commands in Liveview** are typed in a fixed-width font, with numbers, players and coordinates in color as in the game.
