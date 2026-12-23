@@ -5,20 +5,20 @@
 // numbered like 2.26.7+fabric-1.21.10 and listed for every Minecraft version that jar says it runs on.
 //   node scripts/modrinth-release.mjs              the version in mod/gradle.properties
 //   node scripts/modrinth-release.mjs 2.26.7 2.9.4 those versions
-//   node scripts/modrinth-release.mjs --new        what the Action runs: every version newer than the newest one on
-//                                                  Modrinth (and the rest of that one, if part is missing), but only
-//                                                  the NEWEST five of them
+//   node scripts/modrinth-release.mjs --new        what the Action runs: only the newest version that has jars, if
+//                                                  it's newer than what Modrinth has (or the rest of it, if part is
+//                                                  missing). Versions that came out in between are skipped
 //   node scripts/modrinth-release.mjs --all        every version in mod/CHANGELOG.md that has jars
 //   add --dry-run to print what it would publish, and publish nothing
 // It needs MODRINTH_TOKEN, a Modrinth personal access token with "Read projects", "Read versions" and "Create versions"
 // (modrinth.com/settings/pats: reading is how it sees the project while it is a draft and what it already has); the
 // GitHub Action .github/workflows/modrinth.yml runs it with the repository's secret on every pushed tag v*.
-// It's safe to run again: it reads which versions the project already has and uploads only the jars that are missing,
-// oldest version first. Order matters: Modrinth dates a version by when it was uploaded, and launchers take the latest
-// upload as the newest version, so an old version uploaded after a newer one would be offered as an "update" to it.
-// That's why --new never goes back to a version older than the newest on Modrinth: on 2026-12-23 the versions from
-// 2.7.2 to 2.26.3 were left out for this (2.1.0 to 2.7.1 were up already), so the newest could go up at once. Naming an older version
-// (or --all) still uploads it, out of order.
+// It's safe to run again: it reads which versions the project already has and uploads only the jars that are missing.
+// Modrinth gets only the newest version: when a newer one is out before an older one is up (Modrinth's daily limit, a
+// failed run), the older one is dropped, not uploaded late. Order matters too: Modrinth dates a version by when it was
+// uploaded, and launchers take the latest upload as the newest version, so an old version uploaded after a newer one
+// would be offered as an "update" to it. On 2026-12-23 every version from 2.7.2 to 2.26.6 was left out this way
+// (2.1.0 to 2.7.1 were up already). Naming an older version (or --all) still uploads it, out of order.
 // Where public/downloads/ isn't on disk (the Action checks out only what it needs), the jars come from git instead.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -52,7 +52,6 @@ for (const m of changelog.matchAll(/^## (\d+\.\d+\.\d+) \((\d{4}-\d{2}-\d{2})\)\
 }
 const semver = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; };
 
-const NEW_AT_MOST = 5;
 const newOnly = args.includes('--new');
 
 // The jars, from disk, or from git where public/downloads/ wasn't checked out (git fetches each one as it's read).
@@ -135,18 +134,19 @@ if (token) {
 let versions;
 if (args.includes('--all')) versions = [...entries.keys()].sort(semver);
 else if (newOnly) {
-  // The newest version Modrinth has (its version numbers are <version>+<edition>-<minecraft>), and every one after it.
-  const newest = [...have].map((n) => n.split('+')[0]).filter((v) => entries.has(v)).sort(semver).at(-1);
-  const after = [...entries.keys()].filter((v) => !newest || semver(v, newest) >= 0).sort(semver).filter((v) => jarsFor(v).length);
-  versions = after.slice(-NEW_AT_MOST);
-  if (after.length > versions.length) console.log(`${after.length - versions.length} version(s) before ${versions[0]}${newest ? ` (after ${newest}, the newest on Modrinth)` : ''} left out: uploading them after newer ones would list them as newer.\n`);
+  // The newest version with jars, unless Modrinth already has a newer one (its version numbers are
+  // <version>+<edition>-<minecraft>). Nothing older: a version a newer one has overtaken is skipped for good.
+  const onModrinth = [...have].map((n) => n.split('+')[0]).filter((v) => entries.has(v)).sort(semver).at(-1);
+  const latest = [...entries.keys()].filter((v) => jarsFor(v).length).sort(semver).at(-1);
+  versions = latest && (!onModrinth || semver(latest, onModrinth) >= 0) ? [latest] : [];
+  if (!versions.length) console.log(`Nothing newer than ${onModrinth}, the newest on Modrinth.`);
 }
 else if (args.length) versions = [...args].sort(semver);
 else versions = [/^version=(.+)$/m.exec(readFileSync(join(root, 'mod/gradle.properties'), 'utf8'))[1].trim()];
 
 // Modrinth takes at most about 250 new versions a day from one account, and refuses the rest with "limit_reached". A
-// release (42 jars) fits easily, five of them nearly fill it: when the limit is reached this stops, and the next run
-// (the Action runs every 6 hours) carries on where it left off.
+// release (42 jars) fits easily: when the limit is reached this stops, and the next run (the Action runs every 6 hours)
+// carries on, with the newest version by then.
 let uploaded = 0, failed = 0, limited = false;
 upload: for (const version of versions) {
   if (!entries.has(version)) { console.warn(`${version}: not in mod/CHANGELOG.md, skipped.`); continue; }
