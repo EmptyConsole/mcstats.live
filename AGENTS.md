@@ -6,7 +6,7 @@ mod and Liveview's wire format. This file is the map: where things are, how they
 
 ## Finished means shipped
 
-Two rules that are easy to forget at the end of a task (the steps are under Shipping, below):
+Three rules that are easy to forget at the end of a task (the steps are under Shipping, below):
 
 - **A push to `main` is the deploy; check it landed.** Cloudflare builds and deploys every push by itself (see
   "Deploying"). A change people would notice isn't done when it's committed, or even when it's pushed: it's done when
@@ -17,6 +17,11 @@ Two rules that are easy to forget at the end of a task (the steps are under Ship
   https://github.com/EmptyConsole/mcstats.live/releases, and the Modrinth Action that the tag starts has put its jars on
   https://modrinth.com/mod/mcstats.live (see "Releasing the mod"). Every version in mod/CHANGELOG.md is on both;
   don't leave a gap.
+- **If you made the version, getting it onto Modrinth is your job.** The Action does the upload, but don't assume it
+  worked: after pushing the tag, wait for the run (`gh run list --workflow modrinth.yml --limit 1`, then
+  `gh run watch <id>`) and read its log. Every jar of the version should say `uploaded` or `on Modrinth already`. If it
+  failed or skipped jars, fix the cause and run it again (`gh workflow run modrinth.yml -f versions=X.Y.Z`) until the
+  whole version is there. Tell the user it's on Modrinth, or what's stopping it; never end a release without saying.
 
 ## What it is
 
