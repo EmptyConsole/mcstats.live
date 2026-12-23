@@ -20,8 +20,10 @@ Three rules that are easy to forget at the end of a task (the steps are under Sh
 - **If you made the version, getting it onto Modrinth is your job.** The Action does the upload, but don't assume it
   worked: after pushing the tag, wait for the run (`gh run list --workflow modrinth.yml --limit 1`, then
   `gh run watch <id>`) and read its log. Every jar of the version should say `uploaded` or `on Modrinth already`. If it
-  failed or skipped jars, fix the cause and run it again (`gh workflow run modrinth.yml -f versions=X.Y.Z`) until the
-  whole version is there. Tell the user it's on Modrinth, or what's stopping it; never end a release without saying.
+  failed or skipped jars, fix the cause and run it again (`gh workflow run modrinth.yml`) until the whole version is
+  there. A run that ends with "daily upload limit was reached" didn't fail: Modrinth takes about 250 new versions a
+  day, and the Action, every 6 hours, carries on by itself; say when it's expected to be done. Tell the user it's on
+  Modrinth, or what's stopping it; never end a release without saying.
 
 ## What it is
 
@@ -445,7 +447,8 @@ A new mod version is seven steps, all of them every time. Fabric, Paper and Forg
    and loader per version), with the mod/CHANGELOG.md entry as its changelog. Watch it finish:
    `gh run list --workflow modrinth.yml --limit 1` (`gh run watch` to follow it). If it failed, read the log
    (`gh run view --log-failed`), fix it and run it again from the Actions tab or with `gh workflow run modrinth.yml`.
-   It also runs once a week and fills any gap. By hand it needs `MODRINTH_TOKEN` (a Modrinth token with "Read projects",
+   It also runs every 6 hours and fills any gap, including what Modrinth's daily limit (about 250 new versions)
+   left for later. By hand it needs `MODRINTH_TOKEN` (a Modrinth token with "Read projects",
    "Read versions" and "Create versions"; the Action has it as a repository secret); `--dry-run` shows what it would upload.
 6. **Deployed by the push** in step 3: wait for its build ("Deploying"), since until it's live no server is told
    about the new version and servers that update themselves can't download it.

@@ -127,8 +127,12 @@ if (token) {
   for (const v of await modrinth(`/project/${project.id}/version?include_changelog=false`)) have.add(v.version_number);
 } else console.log('No MODRINTH_TOKEN: listing every jar as if Modrinth had none.\n');
 
-let uploaded = 0, failed = 0;
-for (const version of versions) {
+// Modrinth takes at most about 250 new versions a day from one account, and refuses the rest with "limit_reached". A
+// release (42 jars) fits easily, but filling in every old version takes several days: when the limit is reached this
+// stops, and the next run (the Action runs every 6 hours) carries on where it left off, oldest first still, so the
+// newest version is always the one uploaded last.
+let uploaded = 0, failed = 0, limited = false;
+upload: for (const version of versions) {
   if (!entries.has(version)) { console.warn(`${version}: not in mod/CHANGELOG.md, skipped.`); continue; }
   const jars = jarsFor(version);
   if (!jars.length) { if (!args.includes('--all')) console.warn(`${version}: no jars in public/downloads/, skipped.`); continue; }
@@ -166,10 +170,17 @@ for (const version of versions) {
       uploaded++;
       console.log(`  ${jar.number}: uploaded (${games.join(', ')})`);
     } catch (e) {
+      if (e.message.includes('"limit_reached"')) { limited = true; break upload; }
       failed++;
       console.error(`  ${jar.number}: ${e.message}`);
     }
   }
 }
 console.log(`\n${dryRun ? 'Dry run, nothing uploaded.' : `Uploaded ${uploaded} jar(s)${failed ? `, ${failed} failed` : ''}.`}`);
+if (limited) {
+  const left = versions.filter((v) => entries.has(v)).flatMap(jarsFor).filter((j) => !have.has(j.number)).length;
+  const msg = `Modrinth's daily upload limit was reached with ${left} jar(s) still to go; the next run carries on.`;
+  // a warning on the run's page in GitHub Actions, and plain text anywhere else
+  console.log(process.env.GITHUB_ACTIONS ? `::warning title=Modrinth upload limit::${msg}` : msg);
+}
 if (failed) process.exit(1);
