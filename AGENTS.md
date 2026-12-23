@@ -12,10 +12,11 @@ Two rules that are easy to forget at the end of a task (the steps are under Ship
   "Deploying"). A change people would notice isn't done when it's committed, or even when it's pushed: it's done when
   it's live on mcstats.live. If your work changed anything the Worker serves or runs, commit, push, wait for the build
   and check the live site before you call it finished. Don't leave it for someone else to remember.
-- **Every new mod version goes on GitHub Releases.** A mod release isn't finished until its tag `vX.Y.Z` is pushed and
-  `node scripts/github-release.mjs` has published it, with its notes and all its jars, at
-  https://github.com/EmptyConsole/mcstats.live/releases (see "Releasing the mod"). Every version in mod/CHANGELOG.md
-  is there; don't leave a gap.
+- **Every new mod version goes on GitHub Releases and Modrinth.** A mod release isn't finished until its tag `vX.Y.Z`
+  is pushed and `node scripts/github-release.mjs` has published it, with its notes and all its jars, at
+  https://github.com/EmptyConsole/mcstats.live/releases, and the Modrinth Action that the tag starts has put its jars on
+  https://modrinth.com/mod/mcstats.live (see "Releasing the mod"). Every version in mod/CHANGELOG.md is on both;
+  don't leave a gap.
 
 ## What it is
 
@@ -144,7 +145,7 @@ migrations/             the OLD single-server D1 database's migrations. Frozen: 
 mod/                    the Fabric mod (mod/versions/<mc>/), Paper plugin (mod/paper/<mc>/) and Forge mod
                         (mod/forge/<mc>/, a Gradle build of its own), Java, Gradle
 scripts/                what builds, checks and releases, at its top: mod-info, mod-release, github-release,
-                        i18n-check, egg-tooltips.py (their names are in the mod's source and every dictionary)
+                        modrinth-release, zip (reads a file out of a jar), i18n-check, egg-tooltips.py (their names are in the mod's source and every dictionary)
 scripts/dev/            for trying things on a dev or test server: fake-network (+ fake-liveview), fake-plan,
                         wizard-preview, test-chat-ingest
 scripts/discord/        setting the Discord app up: commands, emojis, setup (npm run discord:*)
@@ -415,7 +416,7 @@ and put live on mcstats.live by itself, usually within two minutes. So don't pus
 
 ### Releasing the mod
 
-A new mod version is six steps, all of them every time. Fabric, Paper and Forge share the number and ship together.
+A new mod version is seven steps, all of them every time. Fabric, Paper and Forge share the number and ship together.
 
 1. **Source commit.** The change, `version` bumped in mod/gradle.properties (patch, minor or major as above; ask before
    a major), a `## X.Y.Z (YYYY-MM-DD)` entry at the top of mod/CHANGELOG.md, and the summary in CHANGELOG.md (the
@@ -429,12 +430,21 @@ A new mod version is six steps, all of them every time. Fabric, Paper and Forge 
    version attached, marked Latest. It needs `gh` signed in with write access (`gh auth status`); `--dry-run` shows
    what it would publish. It's safe to run again: it only adds what's missing. Check the release has all its jars
    (`gh release view vX.Y.Z --json assets --jq '.assets|length'`, one per edition per Minecraft version).
-5. **Deployed by the push** in step 3: wait for its build ("Deploying"), since until it's live no server is told
+5. **Modrinth**, by itself: pushing the tag starts the GitHub Action "Modrinth" (.github/workflows/modrinth.yml),
+   which runs `node scripts/modrinth-release.mjs --all` and uploads every jar https://modrinth.com/mod/mcstats.live
+   doesn't have yet, each as a Modrinth version of its own (`X.Y.Z+fabric-1.21.10`: Modrinth wants one Minecraft range
+   and loader per version), with the mod/CHANGELOG.md entry as its changelog. Watch it finish:
+   `gh run list --workflow modrinth.yml --limit 1` (`gh run watch` to follow it). If it failed, read the log
+   (`gh run view --log-failed`), fix it and run it again from the Actions tab or with `gh workflow run modrinth.yml`.
+   It also runs once a week and fills any gap. By hand it needs `MODRINTH_TOKEN` (a Modrinth token with "Create
+   versions"; the Action has it as a repository secret); `--dry-run` shows what it would upload.
+6. **Deployed by the push** in step 3: wait for its build ("Deploying"), since until it's live no server is told
    about the new version and servers that update themselves can't download it.
-6. **Check** that a new jar downloads from https://mcstats.live/downloads/ and that the release is on GitHub.
+7. **Check** that a new jar downloads from https://mcstats.live/downloads/, that the release is on GitHub and that the
+   Modrinth run succeeded.
 
 If a release was missed, publish it afterwards with `node scripts/github-release.mjs X.Y.Z` (its tag must be on
-GitHub). `--all` fills every missing one.
+GitHub). `--all` fills every missing one. Modrinth fills its own gaps on the next run.
 
 ## Writing style in the code
 

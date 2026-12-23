@@ -1,0 +1,51 @@
+# Puts every mod version on Modrinth (https://modrinth.com/mod/mcstats.live) with scripts/modrinth-release.mjs: its
+# mod/CHANGELOG.md entry and its jars from public/downloads/. It runs by itself when a release's tag v* is pushed (step 3
+# of AGENTS.md → Releasing the mod), and once a week in case one was missed. Each run uploads every jar Modrinth doesn't
+# have yet, so a run that failed is made up by the next one. Run it by hand from the Actions tab, optionally for
+# some versions only. Needs the repository secret MODRINTH_TOKEN (a Modrinth token with "Create versions").
+name: Modrinth
+
+on:
+  push:
+    tags: ['v*']
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: 'Versions to publish, like "2.26.7 2.26.6" (blank: every one Modrinth is missing)'
+        required: false
+
+# One run at a time, so two never upload the same jar.
+concurrency:
+  group: modrinth
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      # Only what the script reads. public/downloads/ (over a gigabyte of jars) isn't checked out: the script reads
+      # the jars it uploads from git, which fetches just those.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/
+            /src/mod/
+            /mod/CHANGELOG.md
+            /mod/gradle.properties
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Publish on Modrinth
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          VERSIONS: ${{ inputs.versions }}
+        run: node scripts/modrinth-release.mjs ${VERSIONS:---all}
