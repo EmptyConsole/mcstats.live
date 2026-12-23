@@ -1,8 +1,8 @@
 # Puts every mod version on Modrinth (https://modrinth.com/mod/mcstats.live) with scripts/modrinth-release.mjs: its
 # mod/CHANGELOG.md entry and its jars from public/downloads/. It runs by itself when a release's tag v* is pushed (step 3
-# of AGENTS.md → Releasing the mod), and every 6 hours. Each run uploads every jar Modrinth doesn't have yet, oldest
-# first, so a run that failed is made up by the next one, and so is one that Modrinth's daily limit on new versions
-# (about 250) stopped part way. Run it by hand from the Actions tab, optionally for
+# of AGENTS.md → Releasing the mod), and every 6 hours. Each run uploads the versions newer than the newest Modrinth has
+# (at most the five newest of them, oldest first), so a run that failed is made up by the next one, and so is one that
+# Modrinth's daily limit on new versions (about 250) stopped part way. Run it by hand from the Actions tab, optionally for
 # some versions only. Needs the repository secret MODRINTH_TOKEN (a Modrinth token with "Read projects", "Read versions" and "Create versions").
 name: Modrinth
 
@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       versions:
-        description: 'Versions to publish, like "2.26.7 2.26.6" (blank: every one Modrinth is missing)'
+        description: 'Versions to publish, like "2.26.6 2.26.7" (blank: the newest ones Modrinth is missing)'
         required: false
 
 # One run at a time, so two never upload the same jar.
@@ -49,4 +49,4 @@ jobs:
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           VERSIONS: ${{ inputs.versions }}
-        run: node scripts/modrinth-release.mjs ${VERSIONS:---all}
+        run: node scripts/modrinth-release.mjs ${VERSIONS:---new}

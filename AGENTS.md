@@ -15,8 +15,9 @@ Three rules that are easy to forget at the end of a task (the steps are under Sh
 - **Every new mod version goes on GitHub Releases and Modrinth.** A mod release isn't finished until its tag `vX.Y.Z`
   is pushed and `node scripts/github-release.mjs` has published it, with its notes and all its jars, at
   https://github.com/EmptyConsole/mcstats.live/releases, and the Modrinth Action that the tag starts has put its jars on
-  https://modrinth.com/mod/mcstats.live (see "Releasing the mod"). Every version in mod/CHANGELOG.md is on both;
-  don't leave a gap.
+  https://modrinth.com/mod/mcstats.live (see "Releasing the mod"). Every version in mod/CHANGELOG.md is on GitHub;
+  don't leave a gap. Modrinth has every version from 2.26.4 on (and 2.1.0 to 2.7.1; 2.7.2 to 2.26.3 were left out so the
+  newest went up first; scripts/modrinth-release.mjs says why).
 - **If you made the version, getting it onto Modrinth is your job.** The Action does the upload, but don't assume it
   worked: after pushing the tag, wait for the run (`gh run list --workflow modrinth.yml --limit 1`, then
   `gh run watch <id>`) and read its log. Every jar of the version should say `uploaded` or `on Modrinth already`. If it
@@ -442,12 +443,12 @@ A new mod version is seven steps, all of them every time. Fabric, Paper and Forg
    what it would publish. It's safe to run again: it only adds what's missing. Check the release has all its jars
    (`gh release view vX.Y.Z --json assets --jq '.assets|length'`, one per edition per Minecraft version).
 5. **Modrinth**, by itself: pushing the tag starts the GitHub Action "Modrinth" (.github/workflows/modrinth.yml),
-   which runs `node scripts/modrinth-release.mjs --all` and uploads every jar https://modrinth.com/mod/mcstats.live
-   doesn't have yet, each as a Modrinth version of its own (`X.Y.Z+fabric-1.21.10`: Modrinth wants one Minecraft range
+   which runs `node scripts/modrinth-release.mjs --new` and uploads the jars of every version newer than the newest
+   one https://modrinth.com/mod/mcstats.live has (never an older one, which Modrinth would list as newer), each as a Modrinth version of its own (`X.Y.Z+fabric-1.21.10`: Modrinth wants one Minecraft range
    and loader per version), with the mod/CHANGELOG.md entry as its changelog. Watch it finish:
    `gh run list --workflow modrinth.yml --limit 1` (`gh run watch` to follow it). If it failed, read the log
    (`gh run view --log-failed`), fix it and run it again from the Actions tab or with `gh workflow run modrinth.yml`.
-   It also runs every 6 hours and fills any gap, including what Modrinth's daily limit (about 250 new versions)
+   It also runs every 6 hours and catches up, including what Modrinth's daily limit (about 250 new versions)
    left for later. By hand it needs `MODRINTH_TOKEN` (a Modrinth token with "Read projects",
    "Read versions" and "Create versions"; the Action has it as a repository secret); `--dry-run` shows what it would upload.
 6. **Deployed by the push** in step 3: wait for its build ("Deploying"), since until it's live no server is told
@@ -456,7 +457,8 @@ A new mod version is seven steps, all of them every time. Fabric, Paper and Forg
    Modrinth run succeeded.
 
 If a release was missed, publish it afterwards with `node scripts/github-release.mjs X.Y.Z` (its tag must be on
-GitHub). `--all` fills every missing one. Modrinth fills its own gaps on the next run.
+GitHub). `--all` fills every missing one. Modrinth catches up by itself on the next run (every 6 hours); never
+upload an older version there by hand once a newer one is on it.
 
 ## Writing style in the code
 
