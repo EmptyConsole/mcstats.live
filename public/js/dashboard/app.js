@@ -13143,8 +13143,8 @@ function watchPerf() {
     const r = await api(`/api/admin/perf?live=1&backend=${encodeURIComponent(backend)}`).catch(() => null);
     if (!r || perf.data.backend !== backend) return;
     perf.data.now = r.now;
-    const old = $('#perf-admin .pf-now');
-    if (old) old.replaceWith(perfTiles(perf.data));
+    $('#perf-admin .pf-tiles')?.replaceWith(perfTiles(perf.data));
+    $('#perf-admin .pf-live')?.replaceWith(perfLive(perf.data));
   }, PERF_LIVE_MS);
 }
 const perfGb = (mb) => (mb == null ? '–' : mb >= 1024 ? LA('{n} GB', { n: (mb / 1024).toFixed(1) }) : LA('{n} MB', { n: num(Math.round(mb)) }));
@@ -13163,15 +13163,15 @@ function perfTiles(d) {
     return el('div', { class: `tile ${cls}` }, el('div', { class: 'tile-label', text: label }), el('div', { class: 'tile-value', text: value }),
       el('div', { class: 'tile-sub' }, ...sub.map((text, i) => el('span', { text: i < sub.length - 1 ? `${text} · ` : text }))));
   };
-  return el('div', { class: 'pf-now' },
-    el('div', { class: 'live pf-live', 'data-state': d.now ? 'up' : 'off' }, el('span', { class: 'dot' }), el('span', { text: d.now ? LA('Live') : LA('Offline: nothing from the server right now') })),
-    el('div', { class: 'tiles pf-tiles' },
-      tile(LA('Ticks per second'), perfFixed(now.tps), 'tps', perfFixed, now.tps != null && now.tps < 18 ? 'pf-warn' : ''),
-      tile(LA('Milliseconds per tick'), perfFixed(now.mspt), 'mspt', ms, now.mspt > 50 ? 'pf-warn' : ''),
-      tile(LA('Memory'), perfGb(now.ram), 'ram', perfGb),
-      tile(LA('Entities'), whole(now.entities), 'entities', whole),
-      tile(LA('Chunks loaded'), whole(now.chunks), 'chunks', whole)));
+  return el('div', { class: 'tiles pf-tiles' },
+    tile(LA('Ticks per second'), perfFixed(now.tps), 'tps', perfFixed, now.tps != null && now.tps < 18 ? 'pf-warn' : ''),
+    tile(LA('Milliseconds per tick'), perfFixed(now.mspt), 'mspt', ms, now.mspt > 50 ? 'pf-warn' : ''),
+    tile(LA('Memory'), perfGb(now.ram), 'ram', perfGb),
+    tile(LA('Entities'), whole(now.entities), 'entities', whole),
+    tile(LA('Chunks loaded'), whole(now.chunks), 'chunks', whole));
 }
+// Whether those are coming in, at the top right of the page
+const perfLive = (d) => el('div', { class: 'live pf-live', 'data-state': d.now ? 'up' : 'off', title: d.now ? null : LA('Offline: nothing from the server right now') }, el('span', { class: 'dot' }), el('span', { text: d.now ? LA('Live') : LA('Offline') }));
 
 function renderPerfAdmin() {
   const d = perf.data;
@@ -13187,6 +13187,7 @@ function renderPerfAdmin() {
     pick.addEventListener('change', () => { perf.backend = pick.value; showPerfAdmin({ refresh: true }).catch((e) => showError(e.message)); });
     controls.append(pick);
   }
+  controls.append(perfLive(d));
   const intro = el('p', { class: 'adm-intro', text: LA('How well your Minecraft server is keeping up. History is kept for 90 days.') });
   if (!d.rows.length) {
     root.replaceChildren(controls, ...(d.now ? [perfTiles(d)] : []), el('section', { class: 'card' }, el('div', { class: 'empty' },

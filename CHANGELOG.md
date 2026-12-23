@@ -29,7 +29,7 @@ Nothing yet.
 ### Website
 
 - **Performance** on the admin page shows what the server is doing right now, updated every 15 seconds, with the average for the period
-  under each number. Chunks loaded has a number of its own, and big numbers beside the charts are no longer cut off.
+  under each number, and says at the top right whether it's live. Chunks loaded has a number of its own, and big numbers beside the charts are no longer cut off.
 - **Liveview: change the keys.** Click a key in the Keys menu and press the one you want. They're saved to your mcstats account
   (or in your browser if you aren't signed in to one), and Reset puts them all back.
 - **Liveview settings** has render distance, up to what your server sends, and how much scrolling changes the fly speed. Scrolling changes it less than before.

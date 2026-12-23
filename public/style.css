@@ -4685,7 +4685,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .pf-chart { height: 200px; }
 /* five figures as they are now; on a narrow screen the last has a row of its own */
 .pf-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.pf-live { margin: 0 0 8px; }
+.pf-live { margin-left: auto; }
 .pf-tiles .tile-sub span { display: inline-block; white-space: pre; }
 @media (max-width: 1000px) { .pf-tiles .tile-value { font: 400 30px/1.15 var(--px-30); } }
 @media (max-width: 800px) { .pf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pf-tiles .tile:last-child { grid-column: 1 / -1; } }
