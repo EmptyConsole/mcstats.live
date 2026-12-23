@@ -1,17 +1,20 @@
-// The copy of the home page's server that visitors see while the real one's places are taken, or it can't be reached: the
-// terrain around each location, as the mod drew it, and the game's textures it's drawn with. No players, animals,
-// inventories or chest contents are ever in it.
+// The copy of a server's ground that visitors see (src/live/democonfig.js says who they are): the terrain around each location, as
+// the mod drew it, and the game's textures it's drawn with. It's all there is while the real server's places are taken or it can't be
+// reached, and what visitors on the real one stand on as well, so that the Minecraft server only sends what has changed since. No
+// players, animals, inventories or chest contents are ever in it.
 //
 // LiveCopy     a Durable Object for each location (and one for the textures) holding the terrain by section. Its rows are the
 //              mod's own frames, already in the location's coordinates rather than the world's (mod/…/hub/Demo.java), so
 //              where in the world it is isn't here to be found.
-// DemoCapture  makes it: a viewer of the relay's own (src/live/liveview.js) that the mod shows round each location, from
-//              the middle outward in square rings, waiting at each stop until everything around it has come. A location can
-//              be visited once its first rings are in, and reaches as far as they do.
+// DemoCapture  has the record of each (copies), and fills them in: a viewer of the relay's own (src/live/liveview.js) that the mod
+//              shows round each location, from the middle outward in square rings as far as its admins set (cache.area), waiting at
+//              each stop until everything around it has come. A location can be visited on the copy once its first rings are in,
+//              and reaches as far as they do. It fills them by itself while the server isn't busy, or when an admin says to.
+// DemoKeeper   (src/live/demokeep.js) keeps it up to date wherever someone's watching live, and adds the ground they look at that
+//              isn't in it yet.
 //
-// It's made once, and what's built around a location after that is brought in whenever someone watches there live
-// (src/live/demokeep.js). Its server's admins can have one made afresh on Admin → Liveview (src/live/places.js), and raising "rev" in
-// the home_demo setting (src/live/democonfig.js) does it for all of them. Each time it's made it has another number (versionOf).
+// Its server's admins can have one made afresh on Admin → Liveview (src/live/places.js), and raising "rev" in the settings
+// (src/live/democonfig.js) does it for all of them. Each time it's made it has another number (versionOf).
 //
 // A section says which part of the game's texture sheet (the atlas) each face is drawn from, so it's only right with the sheet it
 // was made for, and another version of the mod or the game packs another sheet. So each copy names its own (atlas), the page
@@ -31,6 +34,9 @@ const STOP_MAX_MS = 60_000;
 // nothing is copied for a while. The mod sends visitors away over the same number.
 const SLOW_MSPT = 45, SLOW_TIMES = 3;
 const REST_MS = 10 * 60_000;
+// Filling in by itself is for quiet times: it stops well before that.
+const QUIET_MSPT = 25;
+const AGAIN_MS = 20 * 60_000; // how often it's tried when there's something left to fill in
 const ASSET_CHUNK = 1024 * 1024;
 const EMPTY_BYTES = 30; // a section with nothing to draw compresses to less than this
 const ASSET_NAMES = /[0-9a-f]{64}\.(?:png|json)/g;
@@ -46,19 +52,24 @@ export class LiveCopy extends DurableObject {
     if (![...this.sql.exec("SELECT 1 FROM pragma_table_info('section') WHERE name = 'hash'")].length) this.sql.exec('ALTER TABLE section ADD COLUMN hash BLOB');
   }
 
-  // [{ cx, cz, sy, frame, hash }]: hash is 8 bytes, or null from an older mod; frame null for a section with nothing to draw
+  // [{ cx, cz, sy, frame, hash }]: hash is 8 bytes, or null from an older mod; frame null for a section with nothing to draw.
+  // Returns the tiles that look different for it, "x.z", and how big the whole copy is now.
   put(rows) {
+    const tiles = new Set();
     for (const r of rows) {
-      this.sql.exec('INSERT OR REPLACE INTO section (tx, tz, cx, cz, sy, frame, hash) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        Math.floor(r.cx / TILE), Math.floor(r.cz / TILE), r.cx, r.cz, r.sy, r.frame, r.hash ?? null);
+      const tx = Math.floor(r.cx / TILE), tz = Math.floor(r.cz / TILE), id = `${tx}.${tz}`;
+      if (!tiles.has(id) && (r.frame || [...this.sql.exec('SELECT 1 FROM section WHERE tx = ? AND tz = ? AND cx = ? AND cz = ? AND sy = ? AND frame IS NOT NULL', tx, tz, r.cx, r.cz, r.sy)].length)) tiles.add(id);
+      this.sql.exec('INSERT OR REPLACE INTO section (tx, tz, cx, cz, sy, frame, hash) VALUES (?, ?, ?, ?, ?, ?, ?)', tx, tz, r.cx, r.cz, r.sy, r.frame, r.hash ?? null);
     }
+    return { tiles: [...tiles], size: this.sql.databaseSize };
   }
 
-  // What's here around the location, for the mod to say what has changed since: for each section i16 x, y, z and its hash.
-  hashes(reach = KEPT_CHUNKS) {
-    const t = Math.ceil(reach / TILE);
-    const rows = [...this.sql.exec('SELECT cx, sy, cz, hash FROM section WHERE tx BETWEEN ? AND ? AND tz BETWEEN ? AND ? AND hash IS NOT NULL', -t, t, -t, t)]
-      .filter((r) => Math.abs(r.cx) <= reach && Math.abs(r.cz) <= reach);
+  // What's here of some tiles, [[x, z], …], for the mod to say what has changed since: for each section i16 x, y, z and its hash.
+  hashesOf(tiles) {
+    return this.listed(tiles.flatMap(([tx, tz]) => [...this.sql.exec('SELECT cx, sy, cz, hash FROM section WHERE tx = ? AND tz = ? AND hash IS NOT NULL', tx, tz)]));
+  }
+
+  listed(rows) {
     const out = new Uint8Array(rows.length * 14), view = new DataView(out.buffer);
     rows.forEach((r, i) => {
       view.setInt16(i * 14, r.cx); view.setInt16(i * 14 + 2, r.sy); view.setInt16(i * 14 + 4, r.cz);
@@ -152,9 +163,10 @@ export function captureStops(viewRadius, radius = RADIUS) {
   return { stops, reach: (ring) => Math.min(radius, (ring * step + half) * 16 - VIEW_BLOCKS) };
 }
 
-// Whether everything in a tile has been captured, so it will never change.
-export const whole = (copy, tx, tz) => copy.done
-  || Math.max(...[tx, tz].map((t) => Math.max(-t * TILE, t * TILE + TILE - 1))) * 16 <= copy.radius + VIEW_BLOCKS - 16;
+// Whether everything in a tile has been filled in.
+export const whole = (copy, tx, tz) => Math.max(...[tx, tz].map((t) => Math.max(-t * TILE, t * TILE + TILE - 1))) * 16 <= copy.radius + VIEW_BLOCKS - 16;
+// Whether the copy has a tile at all: filled in, or looked at by someone (its number says how often it has changed).
+export const inCopy = (copy, tx, tz) => !!copy.edits?.[`${tx}.${tz}`] || whole(copy, tx, tz);
 
 // The heights to look from: the location's own, and one nearer the ground when that's too far off to be seen from there.
 export function captureHeights(y) {
@@ -163,8 +175,8 @@ export function captureHeights(y) {
   return [y];
 }
 
-// Whether there's more of a copy to make: it isn't finished, or visitors may go further than when it was.
-const wants = (copy, cfg) => !copy.done || (!copy.full && copy.radius < cfg.radius);
+// Whether there's more of a copy to fill in: it isn't finished, or it's to go further than when it was.
+const wants = (copy, cfg) => !copy.done || (!copy.full && copy.radius < cfg.cache.area);
 const fresh = (rev, old) => ({ rev, v: newVersion(old), stop: 0, ring: -1, radius: 0, done: false, bytes: 0 });
 
 export class DemoCapture {
@@ -178,20 +190,59 @@ export class DemoCapture {
   }
 
   // { <place id>: { rev, v, atlas: { url, meta, size }, stop, ring, radius, done, full, bytes, edits, center: { x, y, z } } }.
-  // atlas: the textures it's drawn with; one from before that was kept has none, and is made again. full: it stopped where it
-  // is because it was big enough. demo_atlas, beside it, is the last textures that were all fetched.
-  // The one object, kept: the keeper of a place (demokeep.js) changes it too.
+  // atlas: the textures it's drawn with; one from before that was kept has none, and is made again. stop, ring, radius: how far it
+  // has been filled in; beyond that there's what visitors have looked at (edits, by tile). done: as far as it was to be. full: it
+  // stopped where it is because it was big enough. demo_atlas, beside it, is the last textures that were all fetched.
+  // The one object, and one for each place, kept: the keeper of a place (demokeep.js) changes it too.
   async copies() {
     const saved = await this.ctx.storage.get('demo_copies');
     return (this.all ??= saved || {});
   }
 
-  // Some of a copy's tiles were changed: { "<x>.<z>": how many times }, for their addresses.
-  async edited(id, v, edits) {
-    const all = await this.copies();
-    if (!all[id] || versionOf(all[id]) !== v) return;
-    all[id].edits = { ...edits };
+  // The record of a location's copy drawn with these textures: the one there is, or else a new one, and what there was goes.
+  async record(id, rev, atlas, center) {
+    const all = await this.copies(), old = all[id];
+    if (old?.atlas?.url === atlas.url && old.rev === rev) return old;
+    if (old?.atlas) console.log(`liveview copy: the server's textures changed, so ${id} is begun again`);
+    const { url, meta, size } = atlas;
+    all[id] = { ...fresh(rev, old), atlas: { url, meta, size }, center };
     await this.ctx.storage.put('demo_copies', all);
+    if (old) await copyStub(this.relay.env.RAW, this.relay.env.TENANT.id, `${id}:${versionOf(old)}`).drop();
+    return all[id];
+  }
+
+  // Something was put in a copy (LiveCopy put's answer): its tiles that had an address of their own already get the next. Returns those
+  // numbers. all: every tile that changed gets one, since nothing else says it's there.
+  async edited(id, copy, { tiles, size }, all = true) {
+    const have = this.all; // (whoever has a copy's record has read them)
+    if (have?.[id] !== copy) return {};
+    copy.bytes = size;
+    const now = {};
+    for (const t of tiles) if (all || copy.edits?.[t]) now[t] = (copy.edits?.[t] || 0) + 1;
+    copy.edits = { ...copy.edits, ...now };
+    await this.ctx.storage.put('demo_copies', have);
+    return now;
+  }
+
+  // Whether the copies of this server have grown to all they may.
+  async over(cfg) {
+    return Object.values(await this.copies()).reduce((n, c) => n + (c.bytes || 0), 0) >= cfg.room;
+  }
+
+  // The fills an admin asked for that aren't done: [place id].
+  async asked() {
+    return (await this.ctx.storage.get('demo_fill')) || [];
+  }
+
+  async fill(id, on = true) {
+    const rest = (await this.asked()).filter((x) => x !== id);
+    if (on) await this.ctx.storage.delete('demo_rest'); // someone's waiting for it now
+    await this.ctx.storage.put('demo_fill', on ? [...rest, id] : rest);
+  }
+
+  // Which object has a server's textures: each of a network's backends its own.
+  textureName(cfg) {
+    return cfg.backend ? `textures:${cfg.backend}` : 'textures';
   }
 
   async state() {
@@ -203,7 +254,7 @@ export class DemoCapture {
       may: cfg?.may,
       places: (cfg?.places || []).map((p) => {
         const { id, name, yaw, pitch } = p, c = have[id];
-        const ready = c?.atlas && c.rev === cfg.rev && c.radius >= Math.min(MIN_RADIUS, cfg.radius);
+        const ready = c?.atlas && c.rev === cfg.rev && c.radius >= Math.min(MIN_RADIUS, cfg.radius, cfg.cache.area);
         return {
           id, name, ...(p.dimension !== OVERWORLD && { dimension: p.dimension }), ...(Number.isFinite(yaw) && { yaw }), ...(Number.isFinite(pitch) && { pitch }),
           // where it is, only once its server's admins said visitors may know: what everything the page has is measured from (mod/…/hub/Demo.java)
@@ -211,17 +262,26 @@ export class DemoCapture {
           copy: ready ? { v: versionOf(c), atlas: c.atlas, radius: Math.min(c.radius, cfg.radius), done: !!c.done, ...(c.edits && { edits: c.edits }), ...c.center } : null,
         };
       }),
+      // what there is of each copy, offered already or not, for its tiles' addresses (src/live/demo.js): not for the page
+      copies: Object.fromEntries((cfg?.places || []).filter((p) => have[p.id]?.atlas && have[p.id].rev === cfg.rev)
+        .map((p) => [p.id, { v: versionOf(have[p.id]), radius: have[p.id].radius, edits: have[p.id].edits || {} }])),
     };
   }
 
-  // For Admin → Liveview: how far each location's copy is. old: the server's textures have changed since, so its live visitors are
-  // sent the ground by the mod.
+  // For Admin → Liveview: how far each location's copy is filled in, how big it is and how much of it is ground visitors looked at.
+  // old: the server's textures have changed since, so its live visitors are sent the ground by the mod. filling: it's at it now;
+  // asked: it will be.
   async progress() {
     const cfg = await this.seats.config();
     const have = await this.copies();
+    const asked = await this.asked();
     return Object.fromEntries((cfg?.places || []).filter((p) => p.dimension === OVERWORLD).map((p) => {
       const c = have[p.id]?.atlas && have[p.id].rev === cfg.rev ? have[p.id] : null;
-      return [p.id, { radius: Math.min(c?.radius ?? 0, cfg.radius), done: !!c && !wants(c, cfg), old: this.relay.keep.bad.has(p.id) }];
+      return [p.id, {
+        radius: Math.min(c?.radius ?? 0, cfg.radius), done: !!c && !wants(c, cfg), old: this.relay.keep.bad.has(p.id), bytes: c?.bytes || 0,
+        looked: c ? Object.keys(c.edits || {}).filter((t) => !whole(c, ...t.split('.').map(Number))).length : 0,
+        filling: this.run?.place.id === p.id, asked: asked.includes(p.id),
+      }];
     }));
   }
 
@@ -247,15 +307,25 @@ export class DemoCapture {
     const cfg = await this.seats.config();
     if (!cfg) return;
     for (const id of Object.keys(await this.copies())) if (!cfg.ids.includes(id)) await this.drop(id);
+    const asked = await this.asked(), left = asked.filter((id) => cfg.places.some((p) => p.id === id));
+    if (left.length < asked.length) await this.ctx.storage.put('demo_fill', left);
   }
 
+  // What to fill in next: what an admin asked for, or, when it's done by itself, whatever isn't finished. by: which of them.
   async todo() {
     const cfg = await this.seats.config();
     if (!cfg?.live) return null;
-    const have = await this.copies();
+    const have = await this.copies(), asked = await this.asked();
     // (only the overworld: a copy leaves out what no daylight reaches, which is all of the Nether and the End)
-    const place = cfg.places.find((p) => p.dimension === OVERWORLD && (have[p.id]?.rev !== cfg.rev || !have[p.id].atlas || wants(have[p.id], cfg)));
-    return place ? { cfg, place, have } : null;
+    const left = (p) => p.dimension === OVERWORLD && (have[p.id]?.rev !== cfg.rev || !have[p.id].atlas || wants(have[p.id], cfg));
+    const first = cfg.places.find((p) => asked.includes(p.id) && left(p));
+    const place = first || (cfg.cache.fill === 'auto' ? cfg.places.find(left) : null);
+    return place && !(await this.over(cfg)) ? { cfg, place, have, by: first ? 'asked' : 'auto' } : null;
+  }
+
+  // When to look again at whether there's something to fill in, or null when there isn't.
+  async next() {
+    return !this.run && (await this.todo()) ? Date.now() + AGAIN_MS : null;
   }
 
   // Starts, or goes on with, whatever is still to be captured. Asks the server to connect if it has to.
@@ -266,7 +336,7 @@ export class DemoCapture {
     }
     // visitors first: it waits while more than half the places are taken
     if (this.seats.liveSockets().size > SEATS / 2) return;
-    if (Date.now() < ((await this.ctx.storage.get('demo_rest')) || 0) || !(await this.todo()) || !(await this.seats.can()).ok) return;
+    if (Date.now() < ((await this.ctx.storage.get('demo_rest')) || 0) || !(await this.todo()) || !(await this.seats.can()).copy) return;
     if (!this.relay.mod()) await this.relay.askMod(); // it starts when the mod is there (modUp)
     else await this.begin();
   }
@@ -274,16 +344,17 @@ export class DemoCapture {
   async begin() {
     if (this.run) return;
     const next = await this.todo();
-    if (!next || !this.relay.mod() || !(await this.seats.can()).ok || Date.now() < ((await this.ctx.storage.get('demo_rest')) || 0) || this.run) return;
-    const { cfg, place, have } = next;
+    if (!next || !this.relay.mod() || !(await this.seats.can()).copy || Date.now() < ((await this.ctx.storage.get('demo_rest')) || 0) || this.run) return;
+    const { cfg, place, have, by } = next;
     const had = have[place.id];
-    const kept = had?.atlas && had.rev === cfg.rev ? { ...had, done: false } : fresh(cfg.rev, had);
+    const kept = had?.atlas && had.rev === cfg.rev ? had : null; // else once it's known what it's drawn with (drawnWith)
+    if (kept) kept.done = false;
     this.run = {
-      place, radius: cfg.radius, kept, plan: null, height: 0, heights: captureHeights(place.y), oy: Math.floor(place.y / 16) * 16,
+      place, cfg, by, radius: cfg.cache.area, kept, center: kept?.center, plan: null, height: 0, heights: captureHeights(place.y), oy: Math.floor(place.y / 16) * 16,
       rows: [], size: 0, heard: Date.now(), stopAt: 0, quiet: 0, slow: 0, ready: false,
     };
     this.relay.toMod(`o${JSON.stringify(openMessage(CAPTURE_V, place, cfg.radius, 'copy'))}`);
-    console.log(`liveview copy: capturing ${place.id} from stop ${kept.stop}`);
+    console.log(`liveview copy: capturing ${place.id} from stop ${kept?.stop ?? 0}`);
   }
 
   stop() {
@@ -299,8 +370,9 @@ export class DemoCapture {
     const all = await this.copies();
     this.all = null;
     for (const [id, c] of Object.entries(all)) await copyStub(RAW, TENANT.id, `${id}:${versionOf(c)}`).drop();
-    if (await this.ctx.storage.get('demo_atlas')) await copyStub(RAW, TENANT.id, 'textures').drop();
-    await this.ctx.storage.delete(['demo_copies', 'demo_atlas']);
+    const { BACKEND } = this.relay.env;
+    if (await this.ctx.storage.get('demo_atlas')) await copyStub(RAW, TENANT.id, this.textureName({ backend: BACKEND })).drop();
+    await this.ctx.storage.delete(['demo_copies', 'demo_atlas', 'demo_fill']);
   }
 
   // Frames the mod sent this viewer: the same as a page gets.
@@ -335,11 +407,13 @@ export class DemoCapture {
     const run = this.run;
     const rows = run.rows;
     if (!rows.length) return;
-    run.kept.bytes += run.size;
     run.rows = [];
     run.size = 0;
-    const to = copyStub(this.relay.env.RAW, this.relay.env.TENANT.id, `${run.place.id}:${versionOf(run.kept)}`);
-    this.work = this.work.then(() => to.put(rows)).catch((err) => { run.failed = true; console.error('liveview copy:', err.message); });
+    const { kept } = run;
+    if (!kept) return;
+    const to = copyStub(this.relay.env.RAW, this.relay.env.TENANT.id, `${run.place.id}:${versionOf(kept)}`);
+    // (a tile some visitor's look had put in there already has an address, and is another now)
+    this.work = this.work.then(async () => this.edited(run.place.id, kept, await to.put(rows), false)).then((now) => this.relay.keep.numbered(run.place.id, now)).catch((err) => { run.failed = true; console.error('liveview copy:', err.message); });
   }
 
   message(bytes) {
@@ -351,14 +425,14 @@ export class DemoCapture {
     const m = JSON.parse(new TextDecoder().decode(bytes));
     if (type === 'hello') {
       run.plan = captureStops(m.view.cameraChunkRadius, run.radius);
-      run.kept.center = { x: m.demo.x, y: m.demo.y, z: m.demo.z };
+      run.center = { x: m.demo.x, y: m.demo.y, z: m.demo.z };
     } else if (type === 'atlas') {
-      if (!run.ready) this.ctx.waitUntil(this.textures(m).then(() => this.drawnWith(run, m)).then(() => { if (this.run === run) { run.ready = true; this.go(); } }).catch((err) => { console.error('liveview copy: textures:', err.message); this.stop(); }));
+      if (!run.ready) this.ctx.waitUntil(this.textures(m, run.cfg).then(() => this.drawnWith(run, m)).then(() => { if (this.run === run) { run.ready = true; this.go(); } }).catch((err) => { console.error('liveview copy: textures:', err.message); this.stop(); }));
     } else if (type === 'assets_error') {
       this.stop();
-    } else if (type === 'status' && (run.slow = m.mspt > SLOW_MSPT ? run.slow + 1 : 0) >= SLOW_TIMES) {
+    } else if (type === 'status' && (run.slow = m.mspt > (run.by === 'auto' ? QUIET_MSPT : SLOW_MSPT) ? run.slow + 1 : 0) >= SLOW_TIMES) {
       console.log(`liveview copy: the server is busy (${m.mspt} ms a tick), so ${run.place.id} waits`);
-      this.ctx.waitUntil(this.ctx.storage.put('demo_rest', Date.now() + REST_MS));
+      this.ctx.waitUntil(this.ctx.storage.put('demo_rest', Date.now() + REST_MS).then(() => this.relay.wake(Date.now() + REST_MS + 1000)));
       this.stop();
     } else if (run.ready && run.stopAt) {
       const been = Date.now() - run.stopAt;
@@ -369,10 +443,10 @@ export class DemoCapture {
   }
 
   // The textures and models the pages draw with, once for all locations.
-  async textures(atlas) {
+  async textures(atlas, cfg) {
     const have = await this.ctx.storage.get('demo_atlas');
     if (have?.url === atlas.url && have.meta === atlas.meta) return;
-    const to = copyStub(this.relay.env.RAW, this.relay.env.TENANT.id, 'textures');
+    const to = copyStub(this.relay.env.RAW, this.relay.env.TENANT.id, this.textureName(cfg));
     const seen = new Set();
     const get = async (name) => {
       if (seen.has(name)) return null;
@@ -391,16 +465,13 @@ export class DemoCapture {
   }
 
   // What this copy is drawn with, before any of it is asked for. One begun with other textures can't be gone on with.
-  async drawnWith(run, { url, meta, size }) {
+  async drawnWith(run, atlas) {
     if (this.run !== run) return;
-    if (run.kept.atlas && run.kept.atlas.url !== url) {
-      console.log(`liveview copy: the server's textures changed, so ${run.place.id} is begun again`);
-      const { rev, center } = run.kept;
-      run.kept = { ...fresh(rev, run.kept), center };
-      run.rows = [];
-      run.size = 0;
-    }
-    run.kept.atlas = { url, meta, size };
+    const kept = await this.record(run.place.id, run.cfg.rev, atlas, run.center);
+    if (this.run !== run) return;
+    if (run.kept !== kept) { run.rows = []; run.size = 0; }
+    run.kept = kept;
+    kept.center = run.center;
     await this.save(); // (its number too, so that what's put in it now is found again)
   }
 
@@ -429,26 +500,28 @@ export class DemoCapture {
     if (at.last) {
       run.kept.ring = at.ring;
       run.kept.radius = run.plan.reach(at.ring);
-      if (run.kept.bytes > MAX_PLACE_BYTES) { run.kept.stop = run.plan.stops.length; run.kept.full = true; } // big enough: it reaches as far as this
+      if (run.kept.bytes > MAX_PLACE_BYTES || await this.over(run.cfg)) { run.kept.stop = run.plan.stops.length; run.kept.full = true; } // big enough: it reaches as far as this
     }
-    await this.save();
+    if (!(await this.save())) return this.stop();
     if (this.seats.liveSockets().size > SEATS / 2) return this.stop();
     return this.go();
   }
 
+  // false: someone began it again meanwhile
   async save(change = {}) {
-    const run = this.run;
-    const all = await this.copies();
-    const old = all[run.place.id];
-    all[run.place.id] = Object.assign(run.kept, change);
+    const { place, kept } = this.run, all = await this.copies();
+    if (all[place.id] !== kept) return false;
+    Object.assign(kept, change);
     await this.ctx.storage.put('demo_copies', all);
-    if (old && versionOf(old) !== versionOf(run.kept)) await copyStub(this.relay.env.RAW, this.relay.env.TENANT.id, `${run.place.id}:${versionOf(old)}`).drop();
+    return true;
   }
 
   async finish() {
+    const { place, kept, radius } = this.run;
     // (every ring there is has been seen, even when going further than last time took no more of them)
-    await this.save({ done: true, ...(!this.run.kept.full && { radius: this.run.radius }) });
-    console.log(`liveview copy: ${this.run.place.id} is done, ${Math.round(this.run.kept.bytes / 1048576)} MB out to ${this.run.kept.radius} blocks`);
+    await this.save({ done: true, ...(!kept.full && { radius }) });
+    if ((await this.asked()).includes(place.id)) await this.fill(place.id, false);
+    console.log(`liveview copy: ${place.id} is done, ${Math.round(kept.bytes / 1048576)} MB out to ${kept.radius} blocks`);
     this.stop();
     await this.begin();
   }

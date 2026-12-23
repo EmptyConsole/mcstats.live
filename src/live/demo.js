@@ -1,6 +1,7 @@
-// The home page's Liveview: what its page asks for. The real server (HOME_SERVER, src/site/home.js) near a few chosen
-// places, or a copy of it. Who gets which is src/live/demoseats.js; the copy is src/live/democopy.js; both run in that server's
-// LiveRelay (src/live/liveview.js).
+// Liveview for visitors: what its page asks for. The real server near a few chosen places, or a copy of it. Who gets which is
+// src/live/demoseats.js; the copy is src/live/democopy.js; both run in that server's LiveRelay (src/live/liveview.js).
+//
+// There are two doors to the same room. The home page shows one server (HOME_SERVER, src/site/home.js) to anyone:
 //
 //   GET  /api/site/demo                       { live, places: [{ id, name, copy: { v, atlas, radius, x, y, z } | null }], may, of }
 //                                             may: what visitors may do (src/live/democonfig.js MAY); a copy's atlas: the textures it's drawn with
@@ -8,44 +9,74 @@
 //   GET  /api/site/demo/assets/<name>         a texture, model file or skin
 //   GET  /api/site/demo/copy/<place>/<v>/<x>.<z>[.<n>]   a tile of the copy: 4 by 4 columns; n: as it was changed for the nth time
 //
+// and a server's own pages have theirs, for whoever may see the server at all, once its admins switched visitors on (Admin → Liveview):
+//
+//   GET  /<server>/api/visit[/…]              the same four; ?backend= says which of a network's worlds (its first, if it's left out)
+//
 // Which places, and where they are, is a private setting: src/live/democonfig.js.
 import { ipKey, limit, tooMany } from '../core/limiter.js';
 import { json } from '../core/util.js';
-import { homeDemo, OVERWORLD, SEATS } from './democonfig.js';
-import { copyStub, TILE, whole } from './democopy.js';
+import { backendParam, liveName } from '../stats/backends.js';
+import { homeDemo, OVERWORLD, SEATS, visitedBackends, visitorsFrom } from './democonfig.js';
+import { copyStub, inCopy, TILE, whole } from './democopy.js';
 
 const ASSET_NAME = /^[0-9a-f]{64}\.(png|json)$/;
 const SEEN_BLOCKS = 160; // from the edge of where they may go, the 8 chunks a page shows and a little over
 const YEAR = 'public, max-age=31536000, immutable';
 
-const relay = (env, cfg) => env.LIVEVIEW.get(env.LIVEVIEW.idFromName(cfg.server));
+// env: the Worker's own. A network's backend has its own relay, named as scoped() and liveName() would (src/core/tenantenv.js).
+const relayName = (cfg) => (cfg.backend ? `${cfg.server}:${liveName(cfg.backend)}` : cfg.server);
+const relay = (env, cfg) => env.LIVEVIEW.get(env.LIVEVIEW.idFromName(relayName(cfg)));
 
-let state = { at: 0, for: '', value: null };
-export const demoStateFresh = () => { state = { at: 0, for: '', value: null }; }; // for the tests
+const states = new Map(); // relayName -> { at, value }
+const asked = new Map(); // relayName -> the answer on its way
+export const demoStateFresh = () => states.clear();
 
 async function demoState(env, cfg, ms = 10_000) {
-  if (state.for !== cfg.server || Date.now() - state.at > ms) {
-    const res = await relay(env, cfg).fetch('https://relay/demo/state');
-    state = { at: Date.now(), for: cfg.server, value: await res.json() };
-  }
-  return state.value;
+  const name = relayName(cfg), had = states.get(name);
+  if (had && Date.now() - had.at < ms) return had.value;
+  if (!asked.has(name)) asked.set(name, relay(env, cfg).fetch('https://relay/demo/state').then((r) => r.json()).finally(() => asked.delete(name)));
+  const value = await asked.get(name);
+  states.delete(name);
+  states.set(name, { at: Date.now(), value });
+  if (states.size > 50) states.delete(states.keys().next().value);
+  return value;
 }
 
-// Every hour (src/index.js scheduled): goes on making the copy, if there's any left to make.
+// Every hour (src/index.js scheduled): goes on making the home page's copy, if there's any left to make. (A relay sees to its own
+// after that: src/live/liveview.js fillOn.)
 export async function continueCopy(env) {
   const cfg = await homeDemo(env);
   if (cfg) await relay(env, cfg).fetch('https://relay/demo/state');
 }
 
 export async function handleDemo(request, env, url, ctx) {
+  return serve(request, env, url, ctx, await homeDemo(env), url.pathname.slice('/api/site/demo'.length));
+}
+
+// Which of a server's worlds its visitors can look at, for its page and for what that asks: backends' ids, '' for a single server's.
+export async function visitedWorlds(raw, tenant, settings) {
+  return (await homeDemo(raw))?.server === tenant.id ? [''] : visitedBackends(settings);
+}
+
+// env: the server's own (src/core/tenantenv.js). Whoever gets here may see its pages.
+export async function handleVisit(request, env, url, ctx) {
+  const home = await homeDemo(env.RAW), ours = home?.server === env.TENANT.id;
+  const backends = await visitedWorlds(env.RAW, env.TENANT, env), asked = backendParam(url);
+  const b = asked == null ? backends[0] : asked;
+  const cfg = backends.includes(b) ? (ours ? home : visitorsFrom(env, env.TENANT.id, b)) : null;
+  return serve(request, env.RAW, url, ctx, cfg, url.pathname.slice('/api/visit'.length), { backends });
+}
+
+// env: the Worker's own; cfg: which server and places, or null for none. own: it's asked from the server's pages: { backends }.
+async function serve(request, env, url, ctx, cfg, p, own = null) {
   if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
-  const p = url.pathname.slice('/api/site/demo'.length);
-  const cfg = await homeDemo(env);
   if (p === '') {
     const s = cfg ? await demoState(env, cfg).catch(() => null) : null;
+    const more = own && { backends: own.backends, backend: cfg?.backend ?? '' };
     // nothing to show at all until the server's mod can (2.23.0) or some of the copy is there
-    if (!s || (!s.live && !s.places.some((x) => x.copy))) return json({ live: false, places: [] });
-    return json({ live: s.live, of: SEATS, may: s.may, places: s.places, atlas: s.atlas });
+    if (!s || (!s.live && !s.places.some((x) => x.copy))) return json({ live: false, places: [], ...more });
+    return json({ live: s.live, of: SEATS, may: s.may, places: s.places, atlas: s.atlas, ...more });
   }
   if (!cfg) return json({ error: 'not found' }, 404);
 
@@ -58,7 +89,7 @@ export async function handleDemo(request, env, url, ctx) {
     const to = new URL('https://relay/demo/watch');
     to.searchParams.set('place', url.searchParams.get('place') || '');
     to.searchParams.set('token', (url.searchParams.get('token') || '').slice(0, 64));
-    if (url.searchParams.get('tiles') === '1') to.searchParams.set('tiles', '1');
+    if (url.searchParams.get('tiles') === '2') to.searchParams.set('tiles', '2');
     const watch = new Request(to, request);
     watch.headers.delete('Cookie'); // who they are makes no difference here
     watch.headers.set('X-Demo', JSON.stringify({ ip }));
@@ -76,14 +107,21 @@ export async function handleDemo(request, env, url, ctx) {
   // cache answers nearly all of it.
   const cache = caches.default;
   const key = new Request(`${url.origin}/_server/${cfg.server}/api/site/demo${p}`);
+  // Cloudflare keeps it for everyone; what's sent for a server's own page, which not everyone may see, is for that browser only
+  const out = (res) => {
+    if (!own) return res;
+    const mine = new Response(res.body, res);
+    mine.headers.set('Cache-Control', res.headers.get('Cache-Control').replace('public', 'private'));
+    return mine;
+  };
   const hit = await cache.match(key);
-  if (hit) return hit;
+  if (hit) return out(hit);
   let body = null, type = 'application/octet-stream', keep = YEAR;
 
   if (p.startsWith('/assets/')) {
     const name = p.slice('/assets/'.length);
     if (!ASSET_NAME.test(name)) return json({ error: 'not found' }, 404);
-    const kept = await copyStub(env, cfg.server, 'textures').asset(name);
+    const kept = await copyStub(env, cfg.server, cfg.backend ? `textures:${cfg.backend}` : 'textures').asset(name);
     if (kept) ({ type, bytes: body } = kept);
     else {
       const res = await relay(env, cfg).fetch(`https://relay/asset?name=${name}`);
@@ -94,18 +132,20 @@ export async function handleDemo(request, env, url, ctx) {
   } else {
     const m = tile;
     if (!m) return json({ error: 'not found' }, 404);
-    const find = async (ms) => (await demoState(env, cfg, ms)).places.find((x) => x.id === m[1]);
+    const find = async (ms) => (await demoState(env, cfg, ms)).copies[m[1]];
+    const tx = Number(m[3]), tz = Number(m[4]), n = Number(m[5] || 0);
     // A number that hasn't been reached is refused: what's there now would be kept under it, and shown when it has.
-    const early = (at) => Number(m[5] || 0) > (at?.copy?.edits?.[`${m[3]}.${m[4]}`] || 0);
-    let place = await find();
-    const other = (at) => at?.copy?.v !== Number(m[2]);
-    if (other(place) || early(place)) place = await find(1_000); // it may be newer than what's remembered here
-    if (other(place) || early(place)) return json({ error: 'not found' }, 404);
-    body = await copyStub(env, cfg.server, `${place.id}:${place.copy.v}`).tile(Number(m[3]), Number(m[4]));
-    // at the edge of a copy still being made, a tile may be missing some of its columns yet
-    if (!whole(place.copy, Number(m[3]), Number(m[4]))) keep = 'public, max-age=60';
+    const early = (at) => n > (at?.edits[`${m[3]}.${m[4]}`] || 0);
+    let copy = await find();
+    const other = (at) => at?.v !== Number(m[2]);
+    if (other(copy) || early(copy)) copy = await find(0); // it may be newer than what's remembered here
+    if (other(copy) || early(copy)) return json({ error: 'not found' }, 404);
+    body = await copyStub(env, cfg.server, `${m[1]}:${copy.v}`).tile(tx, tz);
+    // One that's been given a number gets another each time anything in it changes. Without one, at the edge of a copy still
+    // being filled in, a tile may be missing some of its columns yet.
+    if (!whole(copy, tx, tz) && !(n && inCopy(copy, tx, tz))) keep = 'public, max-age=60';
   }
   const res = new Response(body, { headers: { 'Content-Type': type, 'Cache-Control': keep, 'X-Content-Type-Options': 'nosniff' } });
   ctx.waitUntil(cache.put(key, res.clone()));
-  return res;
+  return out(res);
 }

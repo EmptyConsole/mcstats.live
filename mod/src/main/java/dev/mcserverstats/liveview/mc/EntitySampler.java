@@ -69,7 +69,7 @@ public final class EntitySampler {
 				}
 			}
 			last = found;
-			return Optional.of(new EntityFrame(List.copyOf(found.values()), radius, false));
+			return Optional.of(new EntityFrame(List.copyOf(found.values()), radius, false, dev.mcserverstats.liveview.snapshot.PlayerFrame.clock()));
 		} catch (Throwable thrown) {
 			LogOnce.warn("entity-sample", "Liveview could not sample nearby entities", thrown);
 			return Optional.empty();

@@ -28,6 +28,9 @@
 // that can stop, go slowly and jump (dt, place), and what was in every chest and inventory (container, inventory).
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 import { glintPattern } from '/js/shared/mcicons.js';
+import { hermite, Stream, Track } from '/js/dashboard/motion.js';
+import { Mesher, readHead } from '/js/dashboard/meshing.js';
+import { having, SectionCache, TILE } from '/js/dashboard/livecache.js';
 
 // ---------- shared state (the 3D engine below reads these) ----------
 const players = new Map();
@@ -258,6 +261,10 @@ async function loadAtlas(msg) {
     material.uniforms.cellCount.value = cellCount;
   }
   entityTextures.clear();
+  mesher.use(atlas.url, size, cellCount, cellTranslucent);
+  buildWaiting();
+  kept?.use(msg.url + '|' + msg.meta);
+  lookAround(true);
   onAtlasReady();
 }
 
@@ -344,7 +351,7 @@ function surfaceAt(x, z) {
 function dropSection(key) {
   const entry = sections.get(key);
   if (!entry) return;
-  if (entry.cx !== undefined) noteColumn(entry.cx, entry.cz, key, false);
+  if (entry.tops) noteColumn(entry.cx, entry.cz, key, false);
   for (const mesh of entry.meshes) { terrainRoot.remove(mesh); mesh.geometry.dispose(); }
   vertexTotal -= entry.vertices;
   sections.delete(key);
@@ -356,12 +363,6 @@ function clearSections() {
   for (const key of [...sections.keys()]) dropSection(key);
 }
 
-async function inflate(bytes) {
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
-}
-
-const textDecoder = new TextDecoder();
 // One index pattern (0 1 2, 0 2 3 per quad) shared by every section; subarrays of it are never written.
 let quadIndex = new Uint32Array(0);
 function quadIndices(quads) {
@@ -377,98 +378,54 @@ function quadIndices(quads) {
   return quadIndex.subarray(0, quads * 6);
 }
 
-// Starts decompression as soon as a frame arrives, so frames inflate in parallel; only building the mesh is serial.
-function startInflate(buffer) {
-  const head = new DataView(buffer);
-  if (head.byteLength < 16) return Promise.resolve(null);
-  const flags = head.getUint8(1);
-  const body = new Uint8Array(buffer, 16 + head.getUint16(14));
-  return (flags & 1) ? inflate(body) : Promise.resolve(body.slice());
+// Building starts as soon as a frame arrives, several at once, in a worker (meshing.js); putting them in the world is one after
+// the other. Those that come before the texture sheet wait for it: where a texture is decides how it's drawn.
+const ground = { came: 0, kept: 0, same: 0 }; // for the console: sections the server sent, drawn from this device, and said to be as they were
+const mesher = new Mesher();
+let waitingBuilds = [];
+function startInflate(frame) {
+  if (atlas.ready) return mesher.build(frame);
+  return new Promise((done) => waitingBuilds.push({ frame, done }));
+}
+function buildWaiting() {
+  const waiting = waitingBuilds;
+  waitingBuilds = [];
+  for (const { frame, done } of waiting) if (atlas.ready) mesher.build(frame).then(done); else done(null);
 }
 
-async function handleFrame(buffer, inflated) {
-  const head = new DataView(buffer);
-  if (head.byteLength < 16 || head.getUint8(0) !== 1) return;
-  const flags = head.getUint8(1);
-  const cx = head.getInt32(2), cz = head.getInt32(6), sy = head.getInt32(10);
-  const dimLength = head.getUint16(14);
-  const dimension = textDecoder.decode(new Uint8Array(buffer, 16, dimLength));
+// Hundreds of sections can be ready at the same moment. They go in a few at a time, between frames, so that everyone keeps moving.
+// Where frames are far apart anyway (a slow computer, a window that's behind others) it's more at a time, or it would never be done.
+const PLACING_MS = 5, PLACING_VERTICES = 90_000, PLACING_SHARE = 0.3;
+let placingSince = 0, placed = 0, placingMs = PLACING_MS;
+async function breathe() {
+  if (document.hidden || (performance.now() - placingSince < placingMs && placed < PLACING_VERTICES * placingMs / PLACING_MS)) return;
+  await new Promise((done) => { const late = setTimeout(done, 100); requestAnimationFrame(() => { clearTimeout(late); done(); }); });
+  const now = performance.now();
+  placingMs = Math.max(PLACING_MS, Math.min(250, (now - placingSince) * PLACING_SHARE));
+  placingSince = now;
+  placed = 0;
+}
+
+async function handleFrame(buffer, started) {
+  const head = readHead(buffer);
+  if (!head) return;
+  const { flags, cx, cz, sy, dimension } = head;
   if (dimension !== cameraDim || !atlas.ready) return;
-  const raw = await (inflated || startInflate(buffer));
-  if (!raw || dimension !== cameraDim) return;
-  const data = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
-  const count = data.getUint32(0);
+  let built = await (started || startInflate(buffer));
+  if (built && built.key !== atlas.url) built = await startInflate(buffer); // it was built for the sheet before this one
+  if (!built || dimension !== cameraDim) return;
+  await breathe();
+  if (dimension !== cameraDim) return;
+  if (kept && buffer !== kept.get(dimension, cx, sy, cz)?.buffer) kept.keep(dimension, cx, sy, cz, new Uint8Array(buffer));
+  const { count, parts, tops, rest } = built;
   const key = sectionKey(cx, sy, cz);
   dropSection(key);
   DEMO?.onSection(key);
-  // Flag 2: each vertex also carries sky and block light (10 floats); older frames are 8 floats and fully lit.
-  const stride = (flags & 2) ? 10 : 8;
-  // Flag 16: rounded, and a byte of every vertex at a time, 15 a vertex (FrameCodec.compact). Older mods send it to landing page demos only.
-  const packed = (flags & 16) !== 0;
-  const emitAt = 4 + count * (packed ? 15 : stride * 4);
-  readEmitters(key, cx, sy, cz, data, emitAt);
-  readSpecials(key, cx, sy, cz, data, emitAt + 4 + (data.byteLength >= emitAt + 4 ? data.getUint32(emitAt) * 4 : 0));
-  if (count === 0) { sections.set(key, { meshes: [], vertices: 0 }); return; }
-  // Flag 4: vertex floats are little-endian and can be viewed in place (raw starts at offset 0, so +4 is aligned).
-  let f;
-  if (packed) {
-    f = new Float32Array(count * 10);
-    const b = raw.subarray(4, 4 + count * 15);
-    for (let i = 0, o = 0; i < count; i++, o += 10) {
-      for (let k = 0; k < 3; k++) f[o + k] = ((b[count * k * 2 + i] << 8) | b[count * (k * 2 + 1) + i]) / 2048 - 8;
-      for (let k = 3; k < 5; k++) f[o + k] = ((b[count * k * 2 + i] << 8) | b[count * (k * 2 + 1) + i]) / 32768;
-      for (let k = 5; k < 8; k++) f[o + k] = b[count * (k + 5) + i] / 255;
-      f[o + 8] = b[count * 13 + i] / 16; f[o + 9] = b[count * 14 + i] / 16;
-    }
-  } else if ((flags & 4) && (raw.byteOffset + 4) % 4 === 0) {
-    f = new Float32Array(raw.buffer, raw.byteOffset + 4, count * stride);
-  } else {
-    f = new Float32Array(count * stride);
-    for (let i = 0; i < f.length; i++) f[i] = data.getFloat32(4 + i * 4, (flags & 4) !== 0);
-  }
-  const quads = count / 4;
-  const side = new Uint8Array(quads);
-  const used = [0, 0];
-  const qs = stride * 4;
-  // Up-facing quads as [minX, minZ, maxX, maxZ, y] in section coordinates, for surfaceAt.
-  const tops = [];
-  for (let q = 0; q < quads; q++) {
-    const o = q * qs, s1 = o + stride, s2 = o + stride * 2;
-    const ax = f[s1] - f[o], ay = f[s1 + 1] - f[o + 1], az = f[s1 + 2] - f[o + 2];
-    const bx = f[s2] - f[o], by = f[s2 + 1] - f[o + 1], bz = f[s2 + 2] - f[o + 2];
-    const ny = az * bx - ax * bz, len = Math.hypot(ay * bz - az * by, ny, ax * by - ay * bx) || 1;
-    if (ny / len <= 0.5) continue;
-    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity, y = -Infinity;
-    for (let v = 0; v < 4; v++) {
-      const b = o + v * stride;
-      x0 = Math.min(x0, f[b]); x1 = Math.max(x1, f[b]); z0 = Math.min(z0, f[b + 2]); z1 = Math.max(z1, f[b + 2]); y = Math.max(y, f[b + 1]);
-    }
-    if (x1 - x0 > 0.01 && z1 - z0 > 0.01) tops.push(x0, z0, x1, z1, y);
-  }
-  for (let q = 0; q < quads; q++) {
-    const o = q * qs;
-    const ou = f[o + 3], ov = f[o + 4];
-    const cell = cellAt(ou + Math.sign(f[o + 2 * stride + 3] - ou) * 0.5 / atlas.size, ov + Math.sign(f[o + 2 * stride + 4] - ov) * 0.5 / atlas.size);
-    side[q] = atlas.cellTranslucent[cell] ? 1 : 0;
-    used[side[q]]++;
-  }
-  const parts = used.map((n) => ({ n: 0, pos: new Float32Array(n * 12), uv: new Float32Array(n * 8), tint: new Float32Array(n * 12), light: new Float32Array(n * 8), origin: new Float32Array(n * 8) }));
-  for (let q = 0; q < quads; q++) {
-    const o = q * qs;
-    const part = parts[side[q]];
-    const k = part.n++;
-    // Flag 8: the server already baked vanilla face shading (and each element's shade flag) into the color.
-    const shade = (flags & 8) ? 1 : shadeOf(f, stride, o);
-    const ou = f[o + 3], ov = f[o + 4];
-    for (let v = 0; v < 4; v++) {
-      const b = o + v * stride, w = k * 4 + v;
-      part.pos[w * 3] = f[b]; part.pos[w * 3 + 1] = f[b + 1]; part.pos[w * 3 + 2] = f[b + 2];
-      part.uv[w * 2] = f[b + 3]; part.uv[w * 2 + 1] = f[b + 4];
-      part.tint[w * 3] = f[b + 5] * shade; part.tint[w * 3 + 1] = f[b + 6] * shade; part.tint[w * 3 + 2] = f[b + 7] * shade;
-      part.light[w * 2] = stride === 10 ? f[b + 8] : 15; part.light[w * 2 + 1] = stride === 10 ? f[b + 9] : 0;
-      part.origin[w * 2] = ou; part.origin[w * 2 + 1] = ov;
-    }
-  }
+  const after = new DataView(rest.buffer, rest.byteOffset, rest.byteLength);
+  readEmitters(key, cx, sy, cz, after, 0);
+  readSpecials(key, cx, sy, cz, after, 4 + (rest.byteLength >= 4 ? after.getUint32(0) * 4 : 0));
+  if (count === 0) { sections.set(key, { meshes: [], vertices: 0, cx, sy, cz }); return; }
+  placed += count;
   const meshes = [];
   parts.forEach((part, index) => {
     if (part.n === 0) return;
@@ -488,37 +445,96 @@ async function handleFrame(buffer, inflated) {
     terrainRoot.add(mesh);
     meshes.push(mesh);
   });
-  sections.set(key, { meshes, vertices: count, tops: new Float32Array(tops), cx, sy, cz });
+  sections.set(key, { meshes, vertices: count, tops, cx, sy, cz });
   farAt = ''; // (looked at again: it may be past the render distance)
   noteColumn(cx, cz, key, true);
   vertexTotal += count;
 }
 
-
-function cellAt(u, v) {
-  const n = atlas.cellCount;
-  const cx = Math.min(n - 1, Math.max(0, Math.floor(u * atlas.size / 16)));
-  const cy = Math.min(n - 1, Math.max(0, Math.floor(v * atlas.size / 16)));
-  return cy * n + cx;
-}
-
-// Minecraft-style fixed face light: top 1.0, bottom 0.5, north/south 0.8, east/west 0.6.
-function shadeOf(q, stride, o = 0) {
-  const s1 = o + stride, s2 = o + stride * 2;
-  const ax = q[s1] - q[o], ay = q[s1 + 1] - q[o + 1], az = q[s1 + 2] - q[o + 2];
-  const bx = q[s2] - q[o], by = q[s2 + 1] - q[o + 1], bz = q[s2 + 2] - q[o + 2];
-  const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
-  const len = Math.hypot(nx, ny, nz) || 1;
-  const x = Math.abs(nx / len), y = ny / len, z = Math.abs(nz / len);
-  if (y > 0.5) return 1.0;
-  if (y < -0.5) return 0.5;
-  return x > z ? 0.6 : 0.8;
-}
-
 function handleWindow(msg) {
   if (msg.dimension !== cameraDim) return;
-  for (const s of msg.remove || []) dropSection(sectionKey(s.cx, s.sy, s.cz));
+  // (what's still near and kept stays: its chunk is no longer loaded on the server, and this is how it was)
+  for (const s of msg.remove || []) if (!kept || !inView(s.cx, s.sy, s.cz) || !kept.get(cameraDim, s.cx, s.sy, s.cz)) dropSection(sectionKey(s.cx, s.sy, s.cz));
 }
+
+// ---------- the ground this device has kept ----------
+// Sections seen before are drawn at once from what's kept here (livecache.js), then the mod is told what that is, and sends only
+// what has changed since. A mod before 2.27.0 can't be told: it sends everything as ever, over what's drawn already.
+// Not for the home page's visitors or a server's own, whose ground is files the browser keeps, nor for rewinds.
+const kept = DEMO ? null : new SectionCache((window.MCS?.slug || '') + (lvBackend ? '/' + lvBackend : ''));
+let modKeeps = false; // whether this connection's mod can be told what's here
+let told = new Set(); // the tiles it has been told of
+let lookedFrom = ''; // the chunk the camera was in when it was last looked at what's here
+const cameraChunk = () => [camera.position.x, camera.position.y, camera.position.z].map((v) => Math.floor(v / 16));
+function inView(cx, sy, cz) {
+  const [x, y, z] = cameraChunk(), r = view.cameraChunkRadius;
+  return Math.abs(cx - x) <= r && Math.abs(sy - y) <= r && Math.abs(cz - z) <= r;
+}
+// again: even if the camera is where it was
+function lookAround(again = false) {
+  if (!kept?.atlas || !cameraPlaced || !socket) return;
+  const [x, y, z] = cameraChunk(), from = [cameraDim, x, y, z].join();
+  if (from === lookedFrom && !again) return;
+  lookedFrom = from;
+  const r = view.cameraChunkRadius, near = [];
+  const past = (a, b) => Math.abs(a - b) > r + 1;
+  for (const [key, at] of [...sections]) if (past(at.cx, x) || past(at.sy, y) || past(at.cz, z)) dropSection(key);
+  const lo = (v) => Math.floor((v - r) / TILE), hi = (v) => Math.floor((v + r) / TILE);
+  for (let tx = lo(x); tx <= hi(x); tx++) for (let tz = lo(z); tz <= hi(z); tz++) near.push([Math.hypot((tx + 0.5) * TILE - x, (tz + 0.5) * TILE - z), tx, tz]);
+  near.sort((a, b) => a[0] - b[0]);
+  const ids = new Set(near.map(([, tx, tz]) => kept.id(cameraDim, tx, tz)));
+  kept.release((id) => ids.has(id));
+  const dimension = cameraDim, sheet = kept.atlas, ws = socket;
+  for (const [, tx, tz] of near) {
+    kept.load(dimension, tx, tz).then((tile) => {
+      if (dimension !== cameraDim || sheet !== kept.atlas) return;
+      for (const key of tile.frames.keys()) if (!sections.has(key) && inView(...key.split(',').map(Number))) drawKept(key);
+      const id = kept.id(dimension, tx, tz);
+      if (!modKeeps || ws !== socket || ws.readyState !== WebSocket.OPEN || told.has(id)) return;
+      told.add(id);
+      const list = [];
+      for (const [key, frame] of tile.frames) {
+        const at = readHead(frame)?.hashAt ?? -1;
+        if (at > 0) list.push([...key.split(',').map(Number), frame.subarray(at, at + 8)]);
+      }
+      for (const bytes of having(dimension, list)) ws.send(bytes);
+    });
+  }
+}
+const drawing = new Set(); // sections on their way from what's kept to the world
+function drawKept(key) {
+  const dimension = cameraDim, at = key.split(',').map(Number);
+  const frame = kept.get(dimension, ...at);
+  const job = dimension + key;
+  if (!frame || drawing.has(job)) return !!frame;
+  drawing.add(job);
+  const started = startInflate(frame.buffer);
+  queueSection(async () => {
+    drawing.delete(job);
+    // by now the server may have sent it, or the camera be somewhere else
+    if (dimension !== cameraDim || sections.has(key) || !inView(...at) || kept.get(dimension, ...at) !== frame) return;
+    ground.kept++;
+    await handleFrame(frame.buffer, started);
+  });
+  return true;
+}
+// The mod says these are as they were when they were kept.
+async function onSame(msg) {
+  if (!kept || msg.dimension !== cameraDim || !Array.isArray(msg.s)) return;
+  const missing = [], { dimension } = msg;
+  ground.same += msg.s.length;
+  for (const { cx, cz, sy } of msg.s) {
+    const key = sectionKey(cx, sy, cz);
+    if (sections.has(key) || !inView(cx, sy, cz)) continue;
+    await kept.load(dimension, Math.floor(cx / TILE), Math.floor(cz / TILE));
+    if (dimension !== cameraDim) return;
+    if (!sections.has(key) && !drawKept(key)) missing.push([cx, sy, cz]);
+  }
+  for (let i = 0; i < missing.length; i += 300) {
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'missing', dimension, s: missing.slice(i, i + 300) }));
+  }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) kept?.save(); });
 
 // ---------- actors ----------
 const skinTextures = new Map();
@@ -1332,10 +1348,16 @@ function syncActors(dt) {
       const turn = root.userData.turn;
       turn.rotation.set(0, (180 - s.yaw) * DEG, 0);
       turn.position.set(0, 0, 0);
-      // PlayerRenderer.setupRotations: swimming and elytra flight tip the body forward; sleeping lies it down.
-      if (pose === 'swimming' || pose === 'fall_flying') {
-        turn.rotation.set((-90 - s.pitch) * DEG * -1, (180 - s.yaw) * DEG, 0, 'YXZ');
-        turn.position.set(0, pose === 'swimming' ? 0.3 : 0.9, 0);
+      // PlayerRenderer.setupRotations: swimming and elytra flight tip the body forward, head first and face down, over the
+      // first half second of it; sleeping lies it down.
+      const flat = pose === 'swimming' || pose === 'fall_flying';
+      const tip = root.userData.tip = !flat ? 0 : REWIND && DEMO.jumped() ? 1 : Math.min(1, (root.userData.tip ?? 1) + dt * 2);
+      if (flat) {
+        const over = pose === 'swimming' ? tip : tip * tip;
+        const x = over * (-90 - s.pitch) * DEG, y = (180 - s.yaw) * DEG;
+        turn.rotation.set(x, y, 0, 'YXZ');
+        // a swimmer is drawn around their middle instead of their feet
+        if (pose === 'swimming') turn.position.set(0, -1, 0.3).multiplyScalar(over).applyEuler(turn.rotation);
       } else if (pose === 'sleeping') {
         turn.rotation.set(0, (180 - s.yaw) * DEG, Math.PI / 2, 'YXZ');
         turn.position.set(0, 0.2, 0);
@@ -2704,100 +2726,47 @@ function addArmorGlint(piece) {
 }
 
 // ---------- smoothing and animation ----------
-// Players and mobs arrive a few times a second at uneven intervals. Each one keeps a short track of timed samples, and
-// the view plays it back a little behind real time (the delay follows how far apart samples really arrive), moving
-// along a Hermite curve through the samples: the path bends through turns instead of cutting corners, and the speed
-// carries across samples instead of stopping and starting at each one. When samples stop, it coasts on the last
-// velocity for a moment, then holds. A jump of more than 8 blocks is a teleport and snaps.
+// Players and mobs arrive up to twenty times a second. Each keeps a short track of where it was, and is drawn a little behind
+// real time, moving along a curve through those places (motion.js says how, and what makes it even). Mods from 2.27.0 say
+// when each message is from, so it needn't be guessed from when it came.
 // The walk cycle follows the played-back speed the way WalkAnimationState does (target min(1, distance * 4) per tick,
 // lerp 0.4).
 const tracks = new Map();
-const TRACK_KEEP = 12, SNAP_DISTANCE = 8, COAST_MS = 200;
-function unwrapAngle(prev, next) {
-  if (!Number.isFinite(prev)) return next;
-  return prev + (((next - prev) % 360 + 540) % 360 - 180);
+const streams = { p: new Stream(100), e: new Stream(100, 95, 420) };
+const mounts = new Track(streams.e, 2); // what's ridden: its rider keeps to its time
+let heardAt = { p: 0, e: 0 }; // the time of the message being read, for each
+// A message of players' or mobs' places begins.
+// (The first message, with everyone in it, says no time, whatever the mod: it's as old as the last one that did.)
+function hear(kind, msg, all = false) {
+  if (REWIND) return;
+  const stream = streams[kind];
+  if (all && stream.stamped && Number.isFinite(stream.time)) heardAt[kind] = stream.time;
+  else heardAt[kind] = stream.hear(Number.isFinite(msg.t) ? msg.t : null, performance.now());
 }
 // Called whenever a player or entity sample lands (full snapshot or delta) with the merged object.
 function recordSample(key, obj) {
   if (REWIND) return; // it knows where everyone will be next (DEMO.place)
   if (!obj || !Number.isFinite(obj.x) || !Number.isFinite(obj.y) || !Number.isFinite(obj.z)) return;
-  const t = performance.now();
   let tr = tracks.get(key);
-  if (!tr) { tr = { samples: [], gap: 100, jitter: 20, limbPos: 0, limbAmt: 0, age: Math.random() * 100, seen: t }; tracks.set(key, tr); }
-  tr.seen = t;
-  const list = tr.samples;
-  const last = list[list.length - 1];
-  const yaw = Number(obj.yaw) || 0;
-  const head = Number.isFinite(obj.headYaw) ? obj.headYaw : yaw;
-  const pitch = Number(obj.pitch) || 0;
-  if (last && last.x === obj.x && last.y === obj.y && last.z === obj.z && last.rawYaw === yaw && last.rawHead === head && last.pitch === pitch) return;
-  const sample = { t, x: obj.x, y: obj.y, z: obj.z, rawYaw: yaw, rawHead: head, pitch,
-    yaw: unwrapAngle(last && last.yaw, yaw), head: unwrapAngle(last && last.head, head) };
-  const jumped = last && (Math.hypot(sample.x - last.x, sample.y - last.y, sample.z - last.z) > SNAP_DISTANCE || obj.dimension !== tr.dim);
+  // (what's far from the camera is only in every other message of mobs)
+  if (!tr) tracks.set(key, tr = Object.assign(new Track(streams[key[0]], key[0] === 'e' ? 2 : 1), { limbPos: 0, limbAmt: 0, age: Math.random() * 100 }));
+  tr.seen = performance.now();
+  const yaw = Number(obj.yaw) || 0, head = Number.isFinite(obj.headYaw) ? obj.headYaw : yaw, pitch = Number(obj.pitch) || 0;
+  const was = tr.raw, elsewhere = tr.dim !== undefined && tr.dim !== obj.dimension;
   tr.dim = obj.dimension;
-  if (jumped) { list.length = 0; tr.snap = true; tr.clockReset = true; }
-  if (last && !jumped) {
-    // A sample after a pause starts from where the actor stood, not mid-flight from the old one.
-    const gap = Math.min(1000, t - last.t);
-    if (gap > 600) { list.length = 0; list.push({ ...last, t: t - tr.gap }); tr.clockReset = true; }
-    else { const g = Math.max(16, gap); tr.jitter += (Math.abs(g - tr.gap) - tr.jitter) * 0.2; tr.gap += (g - tr.gap) * 0.2; }
-  }
-  list.push(sample);
-  if (list.length > TRACK_KEEP) list.splice(0, list.length - TRACK_KEEP);
+  tr.with = key[0] === 'p' && obj.look?.motion?.riding ? mounts : null;
+  if (was && !elsewhere && was.x === obj.x && was.y === obj.y && was.z === obj.z && was.yaw === yaw && was.head === head && was.pitch === pitch) return;
+  tr.raw = { x: obj.x, y: obj.y, z: obj.z, yaw, head, pitch };
+  tr.add(heardAt[key[0]], tr.raw, elsewhere);
 }
 function forgetTracks(seen) {
   const now = performance.now();
   for (const [key, tr] of tracks) if (!seen.has(key) && now - tr.seen > 3000) tracks.delete(key);
 }
-// Cubic Hermite through p1 (at t1) and p2 (at t2), with tangents from the neighbours (Catmull-Rom on uneven times).
-function hermite(p0, p1, p2, p3, t0, t1, t2, t3, t) {
-  const h = t2 - t1 || 1;
-  const u = Math.max(0, Math.min(1, (t - t1) / h));
-  const m1 = (p2 - p0) / ((t2 - t0) || 1) * h;
-  const m2 = (p3 - p1) / ((t3 - t1) || 1) * h;
-  const u2 = u * u, u3 = u2 * u;
-  return (2 * u3 - 3 * u2 + 1) * p1 + (u3 - 2 * u2 + u) * m1 + (-2 * u3 + 3 * u2) * p2 + (u3 - u2) * m2;
-}
-const TRACK_FIELDS = ['x', 'y', 'z', 'yaw', 'head', 'pitch'];
-function playTrack(tr, now) {
-  const list = tr.samples;
-  const out = {};
-  if (!list.length) return null;
-  // Play back one sample gap plus twice the usual spread in gaps behind, so the next sample is almost always here. The playback clock runs
-  // steadily and only speeds up or slows down by up to 10% to follow that target, so it never jumps or runs backwards.
-  const target = now - Math.max(60, Math.min(600, tr.gap + tr.jitter * 2.5 + 30));
-  if (!Number.isFinite(tr.clock) || Math.abs(target - tr.clock) > 1000 || tr.clockReset) { tr.clock = target; tr.clockReset = false; }
-  else {
-    const step = Math.max(0, now - tr.clockAt);
-    tr.clock += step * (1 + Math.max(-0.1, Math.min(0.1, (target - tr.clock) / 400)));
-  }
-  tr.clockAt = now;
-  const t = tr.clock;
-  const n = list.length;
-  if (n === 1 || t <= list[0].t) { for (const f of TRACK_FIELDS) out[f] = list[0][f]; return out; }
-  const last = list[n - 1];
-  if (t >= last.t) {
-    // Ran out of samples: coast on the last segment's velocity briefly (position only), then hold.
-    const prev = list[n - 2];
-    const span = (last.t - prev.t) || 1;
-    // Eases out to at most COAST_MS / 2 of travel, so it never runs on and never swings back.
-    const ahead = COAST_MS * 0.5 * (1 - Math.exp(-(t - last.t) / (COAST_MS * 0.5)));
-    for (const f of TRACK_FIELDS) out[f] = last[f];
-    for (const f of ['x', 'y', 'z']) out[f] = last[f] + (last[f] - prev[f]) / span * ahead * 0.5;
-    return out;
-  }
-  let i = 0;
-  while (i < n - 2 && list[i + 1].t <= t) i++;
-  const a = list[Math.max(0, i - 1)], b = list[i], c = list[i + 1], d = list[Math.min(n - 1, i + 2)];
-  for (const f of TRACK_FIELDS) out[f] = hermite(a[f], b[f], c[f], d[f], a.t, b.t, c.t, d.t, t);
-  // Vertical: never dip below both ends of a segment (a curve overshooting into the ground on landings).
-  out.y = Math.max(out.y, Math.min(b.y, c.y) - 0.05);
-  return out;
-}
 function ease(root, key, obj, dt) {
   let tr = tracks.get(key);
   if (!tr) { recordSample(key, obj); tr = tracks.get(key); }
-  const p = REWIND ? DEMO.place(key) : tr && playTrack(tr, performance.now());
+  const p = REWIND ? DEMO.place(key) : tr && tr.play(performance.now());
   const s = root.userData.smooth || (root.userData.smooth = tr || { limbPos: 0, limbAmt: 0, age: 0 });
   if (tr && s !== tr) root.userData.smooth = tr;
   const st = tr || s;
@@ -2852,7 +2821,7 @@ function animateHumanoid(data, st) {
   };
   const head = reset('head'), body = reset('body'), ra = reset('right_arm'), la = reset('left_arm'), rl = reset('right_leg'), ll = reset('left_leg');
   const a = st.limbPos * 0.6662, amt = st.limbAmt;
-  if (head) { head.rotation.y = st.headYaw; head.rotation.x = st.pose === 'fall_flying' ? -Math.PI / 4 : st.pitch; }
+  if (head) { head.rotation.y = st.headYaw; head.rotation.x = st.pose === 'fall_flying' || st.pose === 'swimming' ? -Math.PI / 4 : st.pitch; }
   if (ra) { ra.rotation.x = Math.cos(a + Math.PI) * 2 * amt * 0.5; }
   if (la) { la.rotation.x = Math.cos(a) * 2 * amt * 0.5; }
   if (rl) { rl.rotation.x = Math.cos(a) * 1.4 * amt; }
@@ -3879,6 +3848,7 @@ function sendCamera(force) {
   const due = force || lastCameraSent.dim !== cameraDim || (now - lastCameraSent.t >= 200 && (moved > 0.5 || !(moved >= 0))) || now - lastCameraSent.t >= 2000;
   if (!due) return;
   lastCameraSent = { t: now, x: p.x, y: p.y, z: p.z, dim: cameraDim };
+  lookAround();
   socket.send(JSON.stringify({
     type: 'camera', dimension: cameraDim,
     x: round(p.x), y: round(p.y), z: round(p.z),
@@ -4026,10 +3996,12 @@ function frame(now) {
   lastFrame = now;
   // a rewind's own time: none while it's paused, a quarter of it in slow motion. The camera always moves in ours.
   const going = REWIND ? DEMO.dt(dt) : dt;
-  if (following) updateFollow();
+  // whoever's followed is put where they are first, and the camera after them: the other way round it trails a frame behind, and
+  // they shake as the frames' lengths vary
+  syncActors(going);
+  if (following) updateFollow(dt);
   move(dt);
   sendCamera(false);
-  syncActors(going);
   hideFar();
   DEMO?.onFrame(dt);
   updateSky(going);
@@ -4204,6 +4176,7 @@ async function openView() {
       if (!socket) { showGate('unreachable'); retryLater(); }
       return;
     }
+    if (next.signedOut || next.forbidden) kept?.forget().catch(() => {}); // nothing of the world stays with someone who can't see it
     if (next.signedOut) { showGate('signedOut'); return; }
     access = next.forbidden ? { forbidden: true } : next;
     $('places-save').hidden = !access.may_save;
@@ -4299,9 +4272,9 @@ function readBatch(buffer) {
     if (kind === 1) {
       if (DEMO && !DEMO.takesTerrain()) { at += length; continue; }
       const frame = buffer.slice(at, at + length);
-      const inflated = startInflate(frame);
-      inflated.catch(() => {});
-      queueSection(() => handleFrame(frame, inflated));
+      const started = startInflate(frame);
+      ground.came++;
+      queueSection(() => handleFrame(frame, started));
     } else {
       let msg = null;
       try { msg = JSON.parse(utf8.decode(new Uint8Array(buffer, at, length))); } catch (error) { msg = null; }
@@ -4321,7 +4294,7 @@ function connect() {
   ws.addEventListener('close', (event) => {
     if (socket !== ws) return;
     socket = null;
-    queueSection(async () => clearSections());
+    if (!kept) queueSection(async () => clearSections()); // (else what's kept here stays, until it's heard what has changed)
     failPending();
     setControls(false);
     if (!active) return;
@@ -4343,6 +4316,10 @@ function connect() {
       retryDelay = 2000;
       lastCameraSent = { t: 0, x: NaN, y: NaN, z: NaN, dim: '' };
       worldShown = true; // what the mod takes a new viewer to be doing
+      for (const stream of Object.values(streams)) stream.begin();
+      modKeeps = false;
+      told = new Set();
+      ws.send(JSON.stringify({ type: 'cache' }));
       // Ask for terrain right away rather than on the first rendered frame (a background tab may not render for a while).
       const first = [...players.values()].find((p) => Number.isFinite(p.x));
       if (!cameraPlaced && first) flyTo(first); else if (cameraPlaced) sendCamera(true);
@@ -4361,6 +4338,8 @@ function onServerMessage(msg) {
   if (msg.type === 'hello' && msg.view) {
     view = msg.view;
     DEMO?.onHello(msg);
+    modKeeps = !!kept && Number(msg.keeps) >= 1;
+    lookAround(true);
     itemMoves = Number(msg.itemMoves) || 1;
     applySky();
     paintSettings();
@@ -4395,8 +4374,12 @@ function onServerMessage(msg) {
     showNotice('Terrain is off: ' + (msg.message || 'the game’s textures are unavailable') + '.', 'Players and the log still update.');
   } else if (msg.type === 'window') {
     queueSection(async () => handleWindow(msg));
+  } else if (msg.type === 'same') {
+    queueSection(() => onSame(msg));
+    return;
   } else if (msg.type === 'players' && Array.isArray(msg.players)) {
     players.clear();
+    hear('p', msg, true);
     for (const player of msg.players) remember(player);
     // Only the first player list places the camera (next to whoever is online, else where it is). After that the
     // camera never moves on its own: players joining later do not pull it to them.
@@ -4405,6 +4388,7 @@ function onServerMessage(msg) {
       if (first) flyTo(first); // with nobody online, the status message that follows places it over the spawn
     }
   } else if (msg.type === 'player_deltas' && Array.isArray(msg.players)) {
+    hear('p', msg);
     for (const delta of msg.players) merge(delta);
   } else if (msg.type === 'player_remove' && Array.isArray(msg.uuids)) {
     for (const uuid of msg.uuids) { DEMO?.onGone(players.get(uuid), following === uuid); players.delete(uuid); }
@@ -4421,9 +4405,11 @@ function onServerMessage(msg) {
     if (settleScreen(['p', 'e'])) paintScreen();
   } else if (msg.type === 'entities' && Array.isArray(msg.entities)) {
     entities.clear();
+    hear('e', msg, true);
     for (const entity of msg.entities) rememberEntity(entity);
     setThrottled(false);
   } else if (msg.type === 'entity_deltas') {
+    hear('e', msg);
     if (Array.isArray(msg.entities)) for (const delta of msg.entities) mergeEntity(delta);
     if (Array.isArray(msg.removed)) for (const id of msg.removed) entities.delete(id);
     setThrottled(msg.throttled === true);
@@ -5373,6 +5359,7 @@ function startFollow(uuid, mode = 'first') {
   if (!target || (HOME && !HOME.may('follow'))) return;
   following = uuid;
   followMode = mode;
+  orbit.who = null;
   if (target.dimension && target.dimension !== cameraDim) setCameraDimension(target.dimension);
   cameraPlaced = true;
   paintFollowBar();
@@ -5414,7 +5401,13 @@ function clearDistance(from, dir, want) {
   const hit = near.length ? followRay.intersectObjects(near, false)[0] : null;
   return hit ? Math.max(0.1, hit.distance - 0.2) : want;
 }
-function updateFollow() {
+// Behind and in front, the camera doesn't turn with the player's head: someone looking around would swing the whole world about.
+// It comes round after them (TURN_S), stays a little above looking down (LOOK_DOWN), and only sways with how far up or
+// down they look (SWAY). Their own view is theirs exactly.
+const TURN_S = 0.3, SWAY_S = 0.45, SWAY = 0.18, LOOK_DOWN = 0.2;
+const orbit = { who: null, mode: '', yaw: 0, pitch: 0, eye: 1.62, back: 4, x: 0, y: 0, z: 0 };
+const toward = (dt, seconds) => 1 - Math.exp(-dt / seconds);
+function updateFollow(dt) {
   const moving = ['forward', 'left', 'back', 'right', 'up', 'down'].some(held);
   const target = players.get(following);
   if (moving || !target) { stopFollow(); return; }
@@ -5424,19 +5417,26 @@ function updateFollow() {
   const look = target.look || {};
   const pose = (look.motion && look.motion.pose) || 'standing';
   const Y = (sm ? sm.yaw : Number(target.yaw) || 0) * DEG, P = (sm ? sm.pitch : Number(target.pitch) || 0) * DEG;
-  followEye.set(sm ? sm.x : target.x, (sm ? sm.y : target.y) + eyeHeight(pose), sm ? sm.z : target.z);
-  // Minecraft's view vector: yaw 0 looks south (+Z), positive pitch looks down.
-  followDir.set(-Math.sin(Y) * Math.cos(P), -Math.sin(P), Math.cos(Y) * Math.cos(P));
+  const x = sm ? sm.x : target.x, y = sm ? sm.y : target.y, z = sm ? sm.z : target.z;
+  // someone else, another view, or somewhere else altogether: there at once
+  const o = orbit, fresh = o.who !== following || o.mode !== followMode || Math.hypot(x - o.x, y - o.y, z - o.z) > 8 || (REWIND && DEMO.jumped());
+  Object.assign(o, { who: following, mode: followMode, x, y, z });
+  o.eye += (eyeHeight(pose) - o.eye) * (fresh ? 1 : toward(dt, 0.08));
+  followEye.set(x, y + o.eye, z);
   if (followMode === 'first') {
     camera.position.copy(followEye);
     yaw = Math.PI - Y; pitch = -P;
-  } else if (followMode === 'back') {
-    const back = followDir.clone().negate();
-    camera.position.copy(followEye).addScaledVector(back, clearDistance(followEye, back, 4));
-    yaw = Math.PI - Y; pitch = -P;
   } else {
-    camera.position.copy(followEye).addScaledVector(followDir, clearDistance(followEye, followDir, 4));
-    yaw = -Y; pitch = P;
+    const turn = Math.atan2(Math.sin(Y - o.yaw), Math.cos(Y - o.yaw));
+    o.yaw += turn * (fresh ? 1 : toward(dt, TURN_S));
+    o.pitch += (LOOK_DOWN + P * SWAY - o.pitch) * (fresh ? 1 : toward(dt, SWAY_S));
+    // Minecraft's view vector: yaw 0 looks south (+Z), positive pitch looks down. In front is the same from the other side.
+    const heading = o.yaw + (followMode === 'front' ? Math.PI : 0);
+    followDir.set(-Math.sin(heading) * Math.cos(o.pitch), -Math.sin(o.pitch), Math.cos(heading) * Math.cos(o.pitch));
+    const back = followDir.negate(), room = clearDistance(followEye, back, 4);
+    o.back += (room - o.back) * (fresh || room < o.back ? 1 : toward(dt, 0.25)); // in at once when there's a wall, out again gently
+    camera.position.copy(followEye).addScaledVector(back, o.back);
+    yaw = Math.PI - heading; pitch = -o.pitch;
   }
   pitch = Math.max(-1.55, Math.min(1.55, pitch));
 }
@@ -5962,10 +5962,10 @@ $('fullbright').addEventListener('click', () => {
 });
 lightingReady = true;
 applyLighting();
-Object.assign(debugState, { stats: () => ({ sections: sections.size, vertices: vertexTotal }), pickBlock: (x, y) => pickBlock({ clientX: x, clientY: y }), openContainerAt: (x, y, z) => openContainerAt(x, y, z), materials: [opaqueMaterial, translucentMaterial], particles: () => particlePool.length, sections: () => sections.size,
+Object.assign(debugState, { stats: () => ({ sections: sections.size, vertices: vertexTotal, ...ground }), pickBlock: (x, y) => pickBlock({ clientX: x, clientY: y }), openContainerAt: (x, y, z) => openContainerAt(x, y, z), materials: [opaqueMaterial, translucentMaterial], particles: () => particlePool.length, sections: () => sections.size,
   chat: (segs, time) => pushChat(segs, time), font: () => { buildFont(); textCache.clear(); redrawChat(); }, velocity,
   icon: itemIconCanvas, tooltip: tooltipCanvas, containerScreen, inventoryScreen, files, text: textCanvas, splash: spawnPotionSplash, camera,
-  entities, players, settings, weather, follow: () => [following, followMode], sky: () => sky.state, look: (y, p) => { yaw = y; pitch = p; } });
+  tracks, streams, entities, players, settings, weather, follow: () => [following, followMode], sky: () => sky.state, look: (y, p) => { yaw = y; pitch = p; } });
 
 function paintDims() {
   for (const b of root.querySelectorAll('[data-dim]')) b.setAttribute('aria-pressed', String(b.dataset.dim === cameraDim));

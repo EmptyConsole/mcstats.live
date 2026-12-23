@@ -77,9 +77,9 @@ src/live/               the Durable Objects that hold WebSockets
   liveview.js           LiveRelay DO: Liveview between mod and admins
   demo.js, demoseats.js the landing page's Liveview: its routes; eight live places and the line for them (in LiveRelay)
   democopy.js           LiveCopy DO: the copy of the world everyone else sees, and making it
-  demokeep.js           keeps that copy up to date while someone's there, so live visitors get their ground from it too
+  demokeep.js           keeps that copy up to date and adds what visitors look at, so live visitors get their ground from it too
   democonfig.js         the private home_demo setting (where the locations are: never in the repo) and shared numbers
-  places.js             Admin → Liveview: a server's locations, and what the home page's visitors may do
+  places.js             Admin → Liveview: a server's locations, what visitors may do, and how the copy is filled in
 
 src/moderation/         Admin → Moderation: players flagged for cheating, and a 3D recording (a rewind) of each
   plan.js               what a free and a partner server get, and the server's own settings (PARTNER, MODERATION)
@@ -120,7 +120,9 @@ public/js/dashboard/    a server's pages
   app.js                the whole server dashboard (~10k lines), one file, sections marked /* ---------- x ---------- */
   tenant.js             runs before app.js on a server's page (reads window.MCS, which the Worker puts there)
   admin-data.js         Admin → Import data and Export data (sql.js, fflate), loaded only when an admin opens them
-  liveview.js           Liveview's page (three.js); also draws the home page's demo and, as liveview.js?rewind=N, rewinds
+  liveview.js           Liveview's page (three.js); also draws what visitors see and, as liveview.js?rewind=N, rewinds
+  motion.js, meshing.js, livecache.js   its parts: even movement; drawing sections in workers; the terrain a browser keeps
+  visit.js              the Liveview tab for a server's visitors, around public/js/home/homelivedemo.js
   moderation.js, rewind.js   Admin → Moderation and the player for its recordings, loaded when they're opened
   dummy.js              made-up activity for /?dummydata
 public/js/home/         the landing page: home.js, home3d.js, homefoot.js, and homesky.js, its sky (day and night), also

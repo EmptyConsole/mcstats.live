@@ -25,6 +25,21 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.27.0 (2026-12-23)
+
+Smoother Liveview, less terrain to send, and Liveview for your visitors if you switch it on.
+
+### Liveview
+
+- **Players move smoothly.** Where players near the camera are is now sent every tick, with the exact time, and ahead of any terrain. On the dashboard they
+  run and fly evenly and about a seventh of a second behind, instead of in jerks while the world loads.
+- **The world loads from what you've seen before.** The dashboard keeps the terrain you've looked at in your browser and tells the mod what it has. The mod
+  only sends what has changed since, so coming back to a place shows it at once.
+- **Visitors, if you let them in.** Admin → Liveview on your dashboard can give everyone who opens your page a Liveview tab, with only the locations you made public. They
+  can look and nothing else: the mod refuses commands and item moves from them, and holds them to the distance you set (1,000 blocks at most).
+- **Less work for visitors.** The dashboard keeps a copy of the ground around those locations. The mod sends each part of it once,
+  however many visitors look, and after that only what changes there. Older mods from 2.25.0 can do this too, with a little more work for the server.
+
 ## 2.26.7 (2026-12-22)
 
 Rewinds are easier on the server. The times here are from a test server (Fabric 26.2 on a fast computer, with made-up players), before

@@ -124,13 +124,23 @@ the server. A mod that can do this says `"keeps":true` beside `"demo"`. Then (sr
   section is drawn from, and changes with `SectionMesher.VERSION`; which textures there are isn't in it, so
   the dashboard compares the `atlas` message's `url` with the copy's before it trusts it.
 
+**Wherever visitors look (2.27.0).** A mod that says `"eyes":true` beside `"keeps"` takes, for a `keep` viewer:
+
+- `{"type":"eyes","at":[[x,y,z],…]}` as an `m` message: the spots to look from, 16 at most, in the place's own coordinates and held to its box.
+  Terrain is read around all of them, and chunks loaded, as around a camera. A visitor's own `eyes` is ignored.
+- `0x03` frames at any time, not only before the last flag: what the copy has where they've come to. The dashboard sends it before the `eyes` that need it. What the mod
+  has sent since then counts over what it's told.
+
+An older mod's `keep` viewer moves with `camera` and is only told once, so the dashboard opens one for each group of visitors, and opens it again (another `o`)
+when they've gone past what it was told of.
+
 Section frames are compact (for demos from 2.23.0, for everyone from 2.25.0): see `FLAG_COMPACT` under [Items, containers, motion](#items-containers-motion-stage-4-10-november-2026).
 
 ## Rewinds (2.26.0)
 
 A rewind is a recording of these same messages, so the page that plays one is Liveview's (public/js/dashboard/rewind.js). The recorder
-(`rewind/Recording.java`) is a viewer inside the mod, with `Demo.Terrain.RECORD`: its box is around the player instead of a place on
-the home page, its camera is their eyes, and what it's sent is written down.
+(`rewind/Recording.java`) is a viewer inside the mod, with `Demo.Terrain.RECORD`: its box is around the player instead of a visitor's
+place, its camera is their eyes, and what it's sent is written down.
 
 **On the web chat socket** (src/live/link.js):
 
@@ -196,6 +206,18 @@ Everything below is sent for the viewer's camera, not for the whole server:
 - Page → mod `{"type":"view","world":false}`: the page is showing something other than the world (the player list, the log, the
   console, or it's in the background). No terrain, entities or particles are read for it until `"world":true` and a `camera`.
 - Numbers are written to a thousandth.
+
+## Movement first, and what a page has kept (2.27.0)
+
+- **`player_deltas` every tick** for players near a camera (every other tick when ticks are slow), with only what changed. It and `entity_deltas`
+  have `"t"`: the server's clock, in ms, when they were there. The page evens those times out (public/js/dashboard/motion.js); without them it goes by when messages come.
+- **Order**: a batch goes out as soon as there are new positions and has them first. Terrain (`window`, `same` and section frames) has a queue of its own behind everything
+  else, so it never holds them up.
+- `hello` says `"keeps":1`. The page may then send `{"type":"cache"}`, and binary frames of what it has kept of the terrain:
+  `0x04`, `u16` viewer (0 from the page: the Worker fills it in), `u8` length and the dimension's name, `i32` chunk x and z to count from, then for each section `i16` x, y and z and its `i64` hash.
+  The page's section frames then carry flag 32 and the hash, as a `keep` viewer's do.
+- Mod → page `{"type":"same","dimension","s":[…]}`: sections that are as the page has them, instead of sending them.
+- Page → mod `{"type":"missing","dimension","s":[[cx,sy,cz],…]}`: it hasn't got those after all; they're sent.
 
 # Messages
 

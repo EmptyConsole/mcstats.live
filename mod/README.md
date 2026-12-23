@@ -296,8 +296,9 @@ seconds. On the server you can still turn it off for everyone: `liveview=false` 
 
 `/liveview who` (operators) lists the dashboard accounts watching right now, and which have controls on.
 
-The mod also has a public demo mode (2.23.0), used only for Plex SMP on the mcstats.live home page. Only the site can start it, for
-that one server, so there's no setting for it: see [PROTOCOL.md](PROTOCOL.md#the-home-pages-demo-2230).
+Visitors can look around too (2.23.0), once you switch that on under Admin, then Liveview, on your dashboard: only near the locations you made public there, and
+without commands or item moves, which the mod never takes from them. There's nothing to set on the server; `liveview=false` turns it off with the rest.
+See [PROTOCOL.md](PROTOCOL.md#the-home-pages-demo-2230).
 
 Leave Liveview controls ticked only for people you'd make an operator: it runs anything the console can. Watching
 alone can never change the world.
@@ -601,7 +602,7 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-fabric-2.26.7+mc<mc>.jar (Fabric)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-fabric-2.27.0+mc<mc>.jar (Fabric)
                                  #   paper/<mc>/build/libs/mcstats-paper-2.17.0+mc<mc>.jar (Paper)
                                  #   forge/<mc>/build/libs/mcstats-forge-2.17.0+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version

@@ -1,4 +1,5 @@
-// The home page's Liveview: eight visitors at a time on the real server, the rest on a copy of it, in line.
+// A server's visitors in Liveview (src/live/democonfig.js): eight at a time on the real server, the rest on a copy of it, in line.
+// They come from the home page or from the server's own Liveview tab; it's one line for both.
 //
 // The visitors' sockets live in the same object as the admins' (LiveRelay, src/live/liveview.js), because the server's mod
 // has one connection and it ends there. They're kept apart from the admins' in everything else: their own tag ('demo'),
@@ -13,14 +14,16 @@
 //   { type: 'offer' }                          a place opened and you're first: answer { type: 'take' } within OFFER_MS
 //   { type: 'seats', used, of }                how many are watching the real server, when that changes
 //   { type: 'changed', state }                 that server's admins changed something on Admin → Liveview: GET /api/site/demo's answer, as it is now
-//   { type: 'tiles', place, v, edits }         (to a page that asked with ?tiles=1) you're live, but the terrain here comes from the
-//                                              copy's tiles, numbered so (demokeep.js); what changes follows. v: 0, it doesn't after all
+//   { type: 'tiles', place, v, edits, radius, atlas }   (to a page that asked with ?tiles=2) you're live, but the terrain here comes
+//                                              from the copy's tiles, numbered so (demokeep.js), as far as it has them; the rest and what
+//                                              changes follows. v: 0, it doesn't after all
+//   { type: 'edits', place, edits }            some of those tiles changed, or are there now: their numbers
 // and it sends { type: 'place', id }, { type: 'take' }, { type: 'active' } (someone moved the mouse or pressed a key), and on
 // the real server what an admin's page would for looking: camera, inventories and containers.
 //
 // A page that's closed gives its place up at once; one whose connection drops keeps it HOLD_MS. Someone who hasn't
 // touched anything for IDLE_MS gives theirs up only if somebody is waiting.
-import { FIRST_V, homeDemo, openMessage, SEATS } from './democonfig.js';
+import { FIRST_V, openMessage, relayVisitors, SEATS } from './democonfig.js';
 
 export const PER_IP = 2; // live places for one internet connection
 const MAX_SOCKETS = 400; // on the real server and in line together
@@ -31,6 +34,7 @@ const IDLE_MS = 5 * 60_000;
 const TICK_MS = 20_000; // how often the line is looked at while anyone's there
 const COOL_MS = { busy: 120_000, other: 60_000 }; // after the mod sent the demos away
 const MAX_PLACES_PER_MIN = 40;
+const CONFIG_MS = 15_000; // how long the settings are gone by before they're looked at again (its admins changing them is heard at once)
 const LOOKS = /^\{"type":"(camera|subscribe_inventory|unsubscribe_inventory|open_container|close_container)"/;
 const NEEDS = { subscribe_inventory: 'inventories', open_container: 'chests' }; // what its server's admins can switch off
 const FULL = 4429, BAD = 4400;
@@ -42,6 +46,7 @@ export class DemoSeats {
     this.ctx = relay.ctx;
     this.live = null; // v -> socket, for frames
     this.able = null; // { at, ok, why }
+    this.cfg = null; // { at, value: config() }
     this.work = Promise.resolve(); // one change to the line at a time
   }
 
@@ -66,7 +71,7 @@ export class DemoSeats {
     ws.serializeAttachment({ ...ws.deserializeAttachment(), ...change });
   }
 
-  // Whether visitors can be on the real server now: { ok, why }. Asked of the mod's other connection (ServerLink), which knows
+  // Whether visitors can be on the real server now: { ok, why }; copy: whether the copy can be filled in, which doesn't need them to be let on. Asked of the mod's other connection (ServerLink), which knows
   // what the mod said about itself.
   async can(fresh = false) {
     if (!fresh && this.able && Date.now() - this.able.at < 10_000) return this.able;
@@ -74,20 +79,28 @@ export class DemoSeats {
     const cool = (await this.ctx.storage.get('demo_cool')) || null;
     let out;
     if (!cfg) out = { ok: false, why: 'offline' };
-    else if (!cfg.live) out = { ok: false, why: 'off' };
     else if (cool && Date.now() < cool.until) out = { ok: false, why: cool.why };
     else {
       const live = await this.relay.demoLive();
-      out = live ? { ok: true, keeps: !!live.keeps } : { ok: false, why: 'offline' };
+      out = live ? { ok: cfg.live, ...(!cfg.live && { why: 'off' }), copy: true, keeps: !!live.keeps, eyes: !!live.eyes } : { ok: false, why: cfg.live ? 'offline' : 'off' };
     }
     this.able = { ...out, at: Date.now() };
     return this.able;
   }
 
-  // The places, if this is the home page's server. Its coordinates go to the mod and nowhere else.
+  // The places, and what visitors may do there; null when there are no visitors here. The coordinates go to the mod and nowhere else.
   async config() {
-    const cfg = await homeDemo(this.relay.env.RAW);
-    return cfg && cfg.server === this.relay.env.TENANT?.id && !this.relay.env.BACKEND ? cfg : null;
+    if (this.cfg && Date.now() - this.cfg.at < CONFIG_MS) return this.cfg.value;
+    let value;
+    try { value = await relayVisitors(this.relay.env); } catch (err) { console.error('liveview visitors:', err.message); value = this.cfg?.value ?? null; }
+    this.cfg = { at: Date.now(), value };
+    return value;
+  }
+
+  // Its admins changed something: what's remembered of it is from before.
+  forget() {
+    this.cfg = null;
+    this.able = null;
   }
 
   // Runs `fn` after whatever is already changing the line.
@@ -111,7 +124,7 @@ export class DemoSeats {
       return new Response(null, { status: 101, webSocket: client });
     }
     const now = Date.now();
-    server.serializeAttachment({ demo: true, v: 0, place: place.id, ip: who.ip, since: now, active: now, offer: 0, fresh: true, token: crypto.randomUUID(), tiles: url.searchParams.get('tiles') === '1' });
+    server.serializeAttachment({ demo: true, v: 0, place: place.id, ip: who.ip, since: now, active: now, offer: 0, fresh: true, token: crypto.randomUUID(), tiles: url.searchParams.get('tiles') === '2' });
     this.ctx.acceptWebSocket(server, ['demo']);
     const token = url.searchParams.get('token') || '';
     await this.turn(async () => {
@@ -200,7 +213,7 @@ export class DemoSeats {
     const cfg = await this.config();
     const place = cfg?.places.find((p) => p.id === a.place);
     if (!a.v || !place) return;
-    const kept = a.tiles && await this.relay.keep.ready(place);
+    const kept = a.tiles && await this.relay.keep.ready(place, ws);
     const now = ws.deserializeAttachment();
     if (now.v !== a.v || now.place !== a.place) return; // gone, or somewhere else, by now
     this.set(ws, { on: this.relay.modAt(), kept });
@@ -238,6 +251,7 @@ export class DemoSeats {
     const look = LOOKS.exec(message)?.[1];
     if (look) {
       if (a.v && (!NEEDS[look] || (await this.config())?.may[NEEDS[look]])) this.relay.toMod(`m${a.v} ${message}`);
+      if (look === 'camera' && a.v) try { this.relay.keep.moved(ws, a, JSON.parse(message)); } catch {}
       return;
     }
     let m;
@@ -261,6 +275,7 @@ export class DemoSeats {
         return;
       }
       this.set(ws, { place: place.id, active: Date.now(), minute, moves, kept: false });
+      this.relay.keep.at.delete(ws); // they start at the location itself
       if (ws.deserializeAttachment().v && this.relay.mod()) await this.open(ws);
     } else {
       try { ws.close(BAD, 'bad message'); } catch {}

@@ -26,6 +26,7 @@ import { presence } from '../live/presence.js';
 import { teamRows } from '../stats/teams.js';
 import { analytics, recordHit } from '../admin/analytics.js';
 import { serverAnalytics } from '../admin/serveranalytics.js';
+import { handleVisit } from '../live/demo.js';
 import { connectLiveview, handleLiveview, serverAccess } from '../live/liveview.js';
 import { handleRoles, loadPerms } from '../accounts/roles.js';
 import { mobKillHours, playerBlocks } from '../stats/gamestats.js';
@@ -153,6 +154,8 @@ export async function handleApi(request, env, url, ctx) {
     if (b.accept && r.status === 200) await notePlayer(env, who.email, await playerOfEmail(env, who.email, currentSeason(env)).catch(() => null));
     return json(r.body, r.status);
   }
+  // Liveview for whoever may see the server's pages, once its admins switched that on (src/live/demo.js).
+  if (url.pathname === '/api/visit' || url.pathname.startsWith('/api/visit/')) return handleVisit(request, env, url, ctx);
   // Liveview: admins watching the world live, behind the server's own keys (src/live/liveview.js).
   if (url.pathname === '/api/liveview' || url.pathname.startsWith('/api/liveview/')) return handleLiveview(request, env, url, who, ctx);
   // Website analytics (src/admin/analytics.js): the page reports views, and admins read them (Admin → Analytics, Page),

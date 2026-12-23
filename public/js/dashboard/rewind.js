@@ -19,6 +19,8 @@
 // Under the world is what a moderator looks for, over time (LANES): how fast the player turned, clicked and moved, whom
 // they hit from how far, and whether they were in the air, so the moment worth watching can be seen before it's watched.
 
+import { evenTimes, lastAt as at, Path } from '/js/dashboard/motion.js';
+
 const TICK = 50;
 const EYES = { standing: 1.62, crouching: 1.27, swimming: 0.4, fall_flying: 0.4, spin_attack: 0.4, sleeping: 0.2 };
 const POSES = ['standing', 'fall_flying', 'sleeping', 'swimming', 'spin_attack', 'crouching', 'long_jumping', 'dying', 'sitting'];
@@ -31,18 +33,6 @@ async function unzip(buffer) {
 }
 
 /* ---------- the recording, made into tracks ---------- */
-
-// The last of a sorted list whose time is at or before t, or -1. from: where it was last time, which is nearly always it.
-function at(list, t, from = 0, time = (x) => x.t) {
-  let i = Math.min(from, list.length - 1);
-  if (i >= 0 && time(list[i]) <= t) {
-    while (i + 1 < list.length && time(list[i + 1]) <= t) { if (++i - from > 8) break; }
-    if (i + 1 >= list.length || time(list[i + 1]) > t) return i;
-  }
-  let lo = 0, hi = list.length - 1, best = -1;
-  while (lo <= hi) { const mid = (lo + hi) >> 1; if (time(list[mid]) <= t) { best = mid; lo = mid + 1; } else hi = mid - 1; }
-  return best;
-}
 
 class Actor {
   constructor(key, id) {
@@ -70,10 +60,11 @@ class Actor {
     this.spans.at(-1)[1] = t;
   }
 
-  // sampled: how often it's looked at. One that hasn't moved isn't written again, so it stood still until just before this.
-  sample(t, s, sampled) {
+  // still: if it's known to have been looked at since the last of these and hadn't moved, [when that last was, how many times].
+  // One that hasn't moved isn't written again, so it stood still until then.
+  sample(t, s, still) {
     const last = this.path.at(-1);
-    if (last && this.open && t - last.t > sampled * 1.5) this.path.push({ ...last, t: t - sampled });
+    if (last && this.open && still && still[0] > last.t && still[0] < t) this.path.push({ ...last, t: still[0], held: still[1] });
     this.here(t);
     this.path.push({ t, ...s });
   }
@@ -92,7 +83,8 @@ class Actor {
     return !!s;
   }
 
-  // Where it was at t. Straight from one tick to the next: smoothing would round off the very snaps this is watched for.
+  // Where it was at t, straight from one tick to the next, exactly as recorded: what's measured is measured from this.
+  // (what's drawn is made even first: this.shown, a Path)
   where(t) {
     const list = this.path;
     if (!list.length) return null;
@@ -106,8 +98,12 @@ class Actor {
   }
 }
 
+// How long a mob may go unmentioned without having stood still: those further off are only looked at now and then.
+const MOB_STILL = 450;
+
 export class Recording {
   constructor() {
+    this.ticks = []; // the time of each tick anyone's place was written in
     this.actors = new Map(); // 'p:<uuid>' or 'e:<entity id>' -> Actor
     this.numbered = [];
     this.sections = new Map(); // '<dimension>|cx,sy,cz' -> [{ t, frame }]
@@ -173,8 +169,12 @@ export class Recording {
     const z = () => { const v = u(); return (v >>> 1) ^ -(v & 1); };
     while (p < b.length) {
       t += u();
+      if (!this.ticks.length || t > this.ticks.at(-1)) this.ticks.push(t);
+      const tick = this.ticks.length - 1;
       for (let n = u(); n > 0; n--) {
         const a = this.numbered[u()], mask = b[p++], s = a.p;
+        const ago = tick - (a.tick ?? tick), seen = a.tick;
+        a.tick = tick;
         if (mask & 128) { a.gone(t); continue; }
         if (mask & 1) s.x = (s.x + z()) | 0;
         if (mask & 2) s.y = (s.y + z()) | 0;
@@ -184,8 +184,11 @@ export class Recording {
         if (mask & 32) s.head = (s.head + z()) | 0;
         if (mask & 64) s.bits ^= u();
         const last = a.path.at(-1), using = (s.bits >> 10) & 1;
+        // A player is looked at in every tick there was, a mob in one of four. Nothing at all was written in a tick in which nobody moved.
+        const every = a.key[0] === 'p' ? 1 : 4, quiet = seen === undefined ? 0 : t - this.ticks[Math.max(seen, tick - 1)];
+        const still = ago > every * 1.5 ? [this.ticks[tick - every], Math.round(ago / every) - 1] : quiet > TICK * 6 ? [t - TICK * every, 9] : null;
         a.sample(t, { x: s.x / 1000, y: s.y / 1000, z: s.z / 1000, yaw: s.yaw / 100, pitch: s.pitch / 100, head: s.head / 100, bits: s.bits,
-          since: !using ? null : last?.since ?? t }, a.key[0] === 'p' ? TICK : TICK * 4);
+          since: !using ? null : last?.since ?? t }, still);
       }
     }
   }
@@ -225,7 +228,8 @@ export class Recording {
     const a = this.actor(`e:${e.id}`, e.id);
     a.set(t, e);
     const n = a.now;
-    if (Number.isFinite(n.x)) a.sample(t, { x: n.x, y: n.y, z: n.z, yaw: n.yaw ?? 0, pitch: n.pitch ?? 0, head: n.headYaw ?? n.yaw ?? 0, bits: 0, since: null }, TICK * 2);
+    if (Number.isFinite(n.x)) a.sample(t, { x: n.x, y: n.y, z: n.z, yaw: n.yaw ?? 0, pitch: n.pitch ?? 0, head: n.headYaw ?? n.yaw ?? 0, bits: 0, since: null },
+      a.path.length && t - a.path.at(-1).t > MOB_STILL ? [t - TICK * 2, 9] : null);
   }
 
   action(t, m) {
@@ -235,7 +239,18 @@ export class Recording {
     this.actions.push(m);
   }
 
+  // A time of the recording's as the ticks would have it had they been even (motion.js): what's drawn goes by these.
+  even(t) {
+    const { ticks, evened } = this, i = this.evenAt = Math.max(0, at(ticks, t, this.evenAt, (x) => x));
+    if (!ticks.length) return t;
+    if (i + 1 >= ticks.length || t <= ticks[i]) return t + evened[i] - ticks[i];
+    return evened[i] + ((t - ticks[i]) / (ticks[i + 1] - ticks[i])) * (evened[i + 1] - evened[i]);
+  }
+
   finish() {
+    this.evened = evenTimes(this.ticks);
+    this.evenAt = 0;
+    for (const a of this.actors.values()) a.shown = new Path(a.path, (t) => this.even(t), a.key[0] === 'p' ? TICK : TICK * 2);
     for (const a of this.actors.values()) {
       // whoever is there at the first tick was there at the start, a few hundredths of a second before it
       if (a.spans.length && a.spans[0][0] < this.begins + 300) a.spans[0][0] = -Infinity;
@@ -420,7 +435,7 @@ export async function mountRewind(host, d) {
     TIME: 6000,
     url: (u) => (typeof u === 'string' ? u.replace('/api/liveview/assets/', '/api/moderation/assets/') : u),
     dt: () => moved, jumped: () => jumped,
-    place: (key) => rec.actors.get(key)?.where(now) ?? null,
+    place: (key) => rec.actors.get(key)?.shown.at(now) ?? null,
     openChests: openNow, cloudsAt: () => 192 - (d.origin?.[1] ?? 64),
     // where the camera is, in the world's own coordinates when the server shows them
     placeName: (p) => (d.origin ? [p.x + d.origin[0], p.y + d.origin[1], p.z + d.origin[2]].map((v) => v.toFixed(1)).join('  ') : d.coords_hidden ? LA('coordinates hidden').replace(/^./, (x) => x.toUpperCase()) : ''),
@@ -481,13 +496,18 @@ export async function mountRewind(host, d) {
     building = true;
     const began = performance.now();
     while (wanted.length && !over() && performance.now() - began < (first < 60 ? 24 : 7)) {
-      const key = wanted.pop(), v = versionAt(key);
-      if (shown.get(key) === v) continue;
-      shown.set(key, v);
-      const { frame } = rec.sections.get(key)[v];
-      const copy = frame.slice().buffer;
-      await lv.handleFrame(copy, lv.startInflate(copy)).catch((err) => console.warn('rewind section', err));
-      first++;
+      const some = []; // made ready together (meshing.js), then put in the world one after the other
+      while (wanted.length && some.length < 12) {
+        const key = wanted.pop(), v = versionAt(key);
+        if (shown.get(key) === v) continue;
+        shown.set(key, v);
+        const copy = rec.sections.get(key)[v].frame.slice().buffer;
+        some.push([copy, lv.startInflate(copy)]);
+      }
+      for (const [copy, started] of some) {
+        await lv.handleFrame(copy, started).catch((err) => console.warn('rewind section', err));
+        first++;
+      }
     }
     building = false;
     if (say.isConnected) {
@@ -516,7 +536,7 @@ export async function mountRewind(host, d) {
     const dim = dimensionNow();
     for (const a of rec.actors.values()) {
       const into = a.key[0] === 'p' ? lv.players : lv.entities;
-      const o = a.span(now) ? state(a) : null, p = o && a.where(now);
+      const o = a.span(now) ? state(a) : null, p = o && a.shown.at(now);
       if (!p) { into.delete(a.id); continue; }
       const it = a.key[0] === 'p' ? pose(a, o, p) : o;
       it.x = p.x; it.y = p.y; it.z = p.z; it.yaw = p.yaw; it.pitch = p.pitch;

@@ -58,6 +58,8 @@ public final class TerrainHub {
 	private static final int MAX_TOUCHES = 1024;
 	/** A chunk whose neighbours aren't there is drawn without them after this many column reports (half a second each). */
 	private static final int ALONE_REPORTS = 4;
+	/** Sections a page may have kept that are remembered for it: a few hundred bytes each here. */
+	private static final int MAX_CACHED = 60_000;
 	/** A demo sees no further than this, whatever the server lets its own admins see. */
 	private static final int MAX_DEMO_RADIUS = 8;
 	/** And a recording: enough round a player to see what they did and to whom, at a megabyte or so. */
@@ -195,13 +197,47 @@ public final class TerrainHub {
 	void has(long viewerId, Map<SectionId, Long> hashes, boolean last) {
 		synchronized (lock) {
 			View view = views.get(viewerId);
-			if (view != null && view.keeps() && view.paused) {
-				view.hashes.putAll(hashes);
+			if (view != null && view.keeps()) {
+				// (later on too, for where its eyes are to go next; but what was sent since is newer than what the dashboard says)
+				for (Map.Entry<SectionId, Long> entry : hashes.entrySet()) {
+					if (!view.added.contains(entry.getKey())) {
+						view.hashes.put(entry.getKey(), entry.getValue());
+					}
+				}
+				if (!view.paused) {
+					return;
+				}
 				view.paused = !last;
 				if (last && view.dimension != null) {
 					recompute(view);
 				}
 				wanting();
+			}
+		}
+	}
+
+	/** A page that keeps what it's sent: its sections come with their hash, and what it has already isn't drawn and sent again. */
+	void caches(long viewerId) {
+		synchronized (lock) {
+			View view = views.get(viewerId);
+			if (view != null && view.demo == null) {
+				view.caches = true;
+			}
+		}
+	}
+
+	void cached(long viewerId, Map<SectionId, Long> hashes) {
+		synchronized (lock) {
+			View view = views.get(viewerId);
+			if (view != null && view.caches) {
+				if (view.cached.size() > MAX_CACHED) {
+					view.cached.clear(); // (it's only a saving: whatever isn't known to be there is sent)
+				}
+				for (Map.Entry<SectionId, Long> entry : hashes.entrySet()) {
+					if (!view.added.contains(entry.getKey())) { // else what was sent since is newer
+						view.cached.put(entry.getKey(), entry.getValue());
+					}
+				}
 			}
 		}
 	}
@@ -242,7 +278,29 @@ public final class TerrainHub {
 			view.sx = sx;
 			view.sy = sy;
 			view.sz = sz;
+			view.eyes = List.of(new int[] {sx, sy, sz});
 			columnsAt = 0; // there are chunks to ask about that nobody has yet
+			recompute(view);
+			wanting();
+		}
+	}
+
+	/** A {@link Demo.Terrain#KEEP} viewer looks from several places at once: wherever the dashboard's visitors are (2.27.0). */
+	void eyes(long viewerId, List<double[]> at) {
+		synchronized (lock) {
+			View view = views.get(viewerId);
+			if (view == null || !view.keeps() || view.dimension == null || at.isEmpty()) {
+				return;
+			}
+			List<int[]> eyes = new ArrayList<>();
+			for (double[] one : at) {
+				eyes.add(new int[] {Math.floorDiv((int) Math.floor(one[0]), 16), Math.floorDiv((int) Math.floor(one[1]), 16), Math.floorDiv((int) Math.floor(one[2]), 16)});
+			}
+			view.eyes = eyes;
+			view.x = at.get(0)[0];
+			view.y = at.get(0)[1];
+			view.z = at.get(0)[2];
+			columnsAt = 0;
 			recompute(view);
 			wanting();
 		}
@@ -292,7 +350,9 @@ public final class TerrainHub {
 		Set<String> dimensions = new HashSet<>();
 		for (View view : views.values()) {
 			if (view.active()) {
-				queries.add(new ColumnQuery(view.dimension, view.sx, view.sz, radius(view.demo)));
+				for (int[] eye : view.eyes) {
+					queries.add(new ColumnQuery(view.dimension, eye[0], eye[2], radius(view.demo)));
+				}
 				dimensions.add(view.dimension);
 			}
 		}
@@ -428,6 +488,7 @@ public final class TerrainHub {
 				if (view.out == out) {
 					view.added.remove(id);
 					view.hashes.remove(id);
+					view.cached.remove(id);
 					if (view.desired.contains(id)) {
 						view.queue.addFirst(id);
 					}
@@ -503,16 +564,18 @@ public final class TerrainHub {
 		ColumnReport report = loaded.report;
 		Set<SectionId> desired = new HashSet<>();
 		int r = radius(view.demo);
-		int minY = Math.max(report.minSectionY(), view.sy - r);
-		int maxY = Math.min(report.maxSectionY(), view.sy + r);
-		for (int[] d : Columns.view(r)) {
-			int cx = view.sx + d[0], cz = view.sz + d[1];
-			// (a chunk already drawn stays, whatever happens to the ones beside it)
-			if (!report.isLoaded(cx, cz) || !(loaded.settled(cx, cz) || view.columns.contains(ColumnReport.key(cx, cz)))) {
-				continue;
-			}
-			for (int sy = minY; sy <= maxY; sy++) {
-				desired.add(new SectionId(view.dimension, cx, sy, cz));
+		for (int[] eye : view.eyes) {
+			int minY = Math.max(report.minSectionY(), eye[1] - r);
+			int maxY = Math.min(report.maxSectionY(), eye[1] + r);
+			for (int[] d : Columns.view(r)) {
+				int cx = eye[0] + d[0], cz = eye[2] + d[1];
+				// (a chunk already drawn stays, whatever happens to the ones beside it)
+				if (!report.isLoaded(cx, cz) || !(loaded.settled(cx, cz) || view.columns.contains(ColumnReport.key(cx, cz)))) {
+					continue;
+				}
+				for (int sy = minY; sy <= maxY; sy++) {
+					desired.add(new SectionId(view.dimension, cx, sy, cz));
+				}
 			}
 		}
 		view.desired = desired;
@@ -607,6 +670,14 @@ public final class TerrainHub {
 	}
 
 	private static double distance(View view, SectionId id) {
+		if (view.eyes.size() > 1) {
+			double nearest = Double.MAX_VALUE;
+			for (int[] eye : view.eyes) {
+				double dx = (id.cx() - eye[0]) * 16.0, dy = (id.sy() - eye[1]) * 16.0, dz = (id.cz() - eye[2]) * 16.0;
+				nearest = Math.min(nearest, dx * dx + dy * dy * 1.5 + dz * dz);
+			}
+			return nearest;
+		}
 		double dx = id.blockX() + 8 - view.x;
 		double dy = id.blockY() + 8 - view.y;
 		double dz = id.blockZ() + 8 - view.z;
@@ -689,6 +760,12 @@ public final class TerrainHub {
 						view.added.add(id);
 						continue;
 					}
+					Long kept = view.cached.get(id);
+					if (kept != null && kept == hash && !view.added.contains(id)) {
+						view.inflight.remove(id);
+						view.ready.add(new Ready(id, null, hash)); // its page has it: it's only told so
+						continue;
+					}
 					needing.add(view);
 				}
 			}
@@ -703,14 +780,17 @@ public final class TerrainHub {
 				mesh = new SectionMesher.Mesh(new float[0], 0, new byte[0], new byte[0]);
 			}
 			// the admins' is one frame for all of them; a demo's is its own, in its own coordinates
-			byte[] shared = null;
+			byte[] shared = null, hashed = null;
 			Map<View, byte[]> frames = new HashMap<>();
 			for (View view : needing) {
 				if (view.demo != null) {
 					frames.put(view, view.demo.frame(snapshot, mesh, hash));
 				} else {
 					shared = shared == null ? FrameCodec.compact(id, mesh, null) : shared;
-					frames.put(view, shared);
+					if (view.caches) {
+						hashed = hashed == null ? FrameCodec.withHash(shared, hash) : hashed;
+					}
+					frames.put(view, view.caches ? hashed : shared);
 				}
 			}
 			synchronized (lock) {
@@ -792,6 +872,7 @@ public final class TerrainHub {
 				}
 				List<SectionId> adds = new ArrayList<>();
 				List<Ready> frames = new ArrayList<>();
+				List<SectionId> same = new ArrayList<>();
 				for (Ready ready : view.ready) {
 					if (!view.desired.contains(ready.id) || !ready.id.dimension().equals(view.dimension)) {
 						continue;
@@ -800,23 +881,33 @@ public final class TerrainHub {
 						adds.add(ready.id);
 					}
 					view.hashes.put(ready.id, ready.hash);
-					frames.add(ready);
+					if (view.caches) {
+						view.cached.put(ready.id, ready.hash);
+					}
+					if (ready.frame == null) {
+						same.add(ready.id);
+					} else {
+						frames.add(ready);
+					}
 				}
 				view.ready.clear();
 				List<SectionId> removes = new ArrayList<>(view.removes);
 				view.removes.clear();
-				if (adds.isEmpty() && removes.isEmpty() && frames.isEmpty()) {
+				if (adds.isEmpty() && removes.isEmpty() && frames.isEmpty() && same.isEmpty()) {
 					continue;
 				}
 				String window = (adds.isEmpty() && removes.isEmpty()) || view.keeps() ? null : view.demo == null
 						? Messages.window(view.dimension, adds, removes)
 						: Messages.window(view.dimension, view.demo.sections(adds), view.demo.sections(removes));
-				sends.add(new Send(view.out, window, frames));
+				sends.add(new Send(view.out, window, same.isEmpty() ? null : Messages.same(view.dimension, same), frames));
 			}
 		}
 		for (Send send : sends) {
 			if (send.window != null) {
-				send.out.enqueue(send.window, false);
+				send.out.enqueueTerrain(send.window);
+			}
+			if (send.same != null) {
+				send.out.enqueueTerrain(send.same);
 			}
 			for (Ready ready : send.frames) {
 				// (the id is the world's own even for a demo: it is only for sending the section again if it is dropped)
@@ -825,10 +916,11 @@ public final class TerrainHub {
 		}
 	}
 
+	/** @param frame null for one its page has already */
 	private record Ready(SectionId id, byte[] frame, long hash) {
 	}
 
-	private record Send(Outbound out, String window, List<Ready> frames) {
+	private record Send(Outbound out, String window, String same, List<Ready> frames) {
 	}
 
 	private static final class View {
@@ -843,10 +935,15 @@ public final class TerrainHub {
 		private int sx;
 		private int sy;
 		private int sz;
+		/** The sections its cameras are in: one, but for a keeper, which has one for each spot anyone's looking from. */
+		private List<int[]> eyes = List.of();
 		private Set<SectionId> desired = new HashSet<>();
 		private final Set<SectionId> added = new HashSet<>();
 		private final Map<SectionId, Long> hashes = new HashMap<>();
 		private final Set<SectionId> inflight = new HashSet<>();
+		/** Whether its page keeps what it's sent, and the hashes of what that is. */
+		private boolean caches;
+		private final Map<SectionId, Long> cached = new HashMap<>();
 		private final LinkedHashSet<SectionId> dirty = new LinkedHashSet<>();
 		private final ArrayDeque<SectionId> queue = new ArrayDeque<>();
 		private final Set<SectionId> removes = new LinkedHashSet<>();
@@ -905,6 +1002,7 @@ public final class TerrainHub {
 			sx = Integer.MIN_VALUE;
 			sy = Integer.MIN_VALUE;
 			sz = Integer.MIN_VALUE;
+			eyes = List.of();
 		}
 	}
 }

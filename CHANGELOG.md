@@ -53,6 +53,11 @@ Nothing yet.
 - **Liveview's buttons** close what they opened when clicked again, and opening one closes the others. The hint about flying no longer shows through the chat box.
 - **Rewinds** open on networks again; there they stopped with an error.
 
+### Mod 2.27.0
+
+Liveview is smoother: player movement is sent every tick and ahead of the terrain, and terrain the dashboard already has isn't sent again.
+[Details](mod/CHANGELOG.md#2270-2026-12-23)
+
 ## 2026-12-22 · mod 2.25.0, 2.25.1, 2.26.0, 2.26.1, 2.26.2, 2.26.3, 2.26.4, 2.26.5, 2.26.6, 2.26.7
 
 ### Website

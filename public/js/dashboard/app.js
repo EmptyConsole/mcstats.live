@@ -5590,16 +5590,21 @@ const SYS_ICONS = {
   system: ['M8 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11z', 'M8 7.4v3.6', 'M8 5.1h.01'],
 };
 
+// What such a line says, with who it's about leading to their page.
+function lineParts(m) {
+  // Join and leave lines are all yellow in game, which would tint the name; those use the name's own colors.
+  if (m.rich && m.kind !== 'join' && m.kind !== 'leave') return richText(m);
+  if (m.name && m.text.startsWith(displayText(m))) return [chatName(m), m.text.slice(displayText(m).length)];
+  if (m.name && m.text.startsWith(m.name)) return [chatName({ ...m, display: null }), m.text.slice(m.name.length)];
+  return [noTag(m.text)];
+}
+
 // Joins, leaves, deaths, advancements, /me and server messages: one line each.
 function sysRow(m) {
   const lead = m.kind === 'emote' ? chatAvatar(m, 16) : icon(SYS_ICONS[m.kind] || SYS_ICONS.system, 14);
   const body = el('div', { class: 'sys-text' });
   if (m.kind === 'emote') body.append(chatName(m), ' ', el('i', {}, ...linkify(m.text)));
-  // Join and leave lines are all yellow in game, which would tint the name; those use the name's own colors.
-  else if (m.rich && m.kind !== 'join' && m.kind !== 'leave') body.append(...richText(m));
-  else if (m.name && m.text.startsWith(displayText(m))) body.append(chatName(m), m.text.slice(displayText(m).length));
-  else if (m.name && m.text.startsWith(m.name)) body.append(chatName({ ...m, display: null }), m.text.slice(m.name.length));
-  else body.append(noTag(m.text));
+  else body.append(...lineParts(m));
   if (m.kind === 'death' && m.attr_note && m.killer) body.append(byNote(m.killer));
   const where = bkTag(m.backend);
   if (where) body.append(' ', where);
@@ -8842,15 +8847,18 @@ if (!DUMMY) {
 
 /* ---------- liveview: admins watching the world live ---------- */
 
-// The Liveview tab is only there for admins. The page itself is public/js/dashboard/liveview.js (the 3D view, its
-// connection and its keys), loaded the first time the tab is opened, like the 3D player model.
+// The Liveview tab is for whoever has the permission, and for visitors once the server's admins switched that on (Admin → Liveview).
+// The page itself is public/js/dashboard/liveview.js (the 3D view, its connection and its keys), loaded the first time the tab is
+// opened, like the 3D player model. Visitors have less of it, in public/js/dashboard/visit.js.
+const liveVisits = () => !DUMMY && SEASON === CURRENT_SEASON && !!MCS.live_visitors?.length;
 function syncLiveTab() {
-  $('#tab-live').hidden = !site.perms?.liveview;
+  $('#tab-live').hidden = !site.perms?.liveview && !liveVisits();
   $('#tab-admin').hidden = !(site.admin || site.moderate);
   // someone who only moderates has that one page of it, so the tab is called what the page is
   if (site.moderate && !site.admin) { $('#tab-admin').textContent = LA('Moderation'); $('#tab-admin').href = '#/admin/rewinds'; }
   $('#view-admin').classList.toggle('adm-mod', site.moderate && !site.admin);
 }
+syncLiveTab();
 const onLive = () => location.hash === '#/live' || location.hash.startsWith('#/live/');
 let liveLoad = null;
 let liveMod = null;
@@ -8862,6 +8870,7 @@ async function showLive() {
     const r = DUMMY ? null : await api('/api/me').catch(() => null);
     if (r) setMe(r);
   }
+  if (!site.perms?.liveview && liveVisits()) return showVisit();
   const say = (title, text) => { $('#lv-gate-title').textContent = title; $('#lv-gate-text').textContent = text; };
   if (!site.perms?.liveview) {
     say('This account can’t use Liveview', DUMMY ? 'It isn’t part of the sample data.' : 'A super admin can allow it under Admin, then Roles.');
@@ -8878,6 +8887,23 @@ async function showLive() {
     return;
   }
   if (onLive()) liveMod.show();
+}
+
+// Which of the two it is was settled by whoever opened it first: one page draws one of them.
+let visit = null;
+async function showVisit() {
+  const host = $('#view-live');
+  if (!state.status) await loadStatus().catch(() => {}); // the pill at the top of every page, and who's online
+  visit ??= import('/js/dashboard/visit.js').then((m) => m.mountVisit(host, {
+    api, el, L, Ln, headImg, playerLink, lineParts, dur, clock, online: () => (state.status ? onlineNow().online : []), shown: () => !host.hidden,
+  }));
+  try {
+    if (!(await visit)) visit = null; // looked at again when the tab's opened again
+  } catch (err) {
+    console.error(err);
+    visit = null;
+    if ($('#lv-gate-title')) { $('#lv-gate-title').textContent = 'Liveview didn’t load'; $('#lv-gate-text').textContent = 'Check the connection and open the tab again.'; }
+  }
 }
 
 async function adminPost(body) {
@@ -13096,7 +13122,7 @@ function renderNetworkAdmin() {
   root.replaceChildren(...cards);
 }
 
-/* ---------- Admin → Liveview: its locations, and what the home page's visitors may do (src/live/places.js; GET/POST /api/admin/liveview) ---------- */
+/* ---------- Admin → Liveview: its locations, what visitors may do, and the copy of the world they're shown (src/live/places.js; GET/POST /api/admin/liveview) ---------- */
 
 // form: the location being added or changed, or null; want: changes shown but not sent yet; turn: counts what's been sent; drag: the
 // id of the row being dragged
@@ -13126,7 +13152,7 @@ async function showLiveAdmin() {
   if (liveAdm.form) $('#live-place-name')?.focus();
   // how far the copies are, while the page is open and nothing's being typed
   clearInterval(liveAdm.timer);
-  if (liveAdm.data.home) liveAdm.timer = setInterval(async () => {
+  if (liveAdm.data.visitors) liveAdm.timer = setInterval(async () => {
     if (location.hash !== '#/admin/liveview') { clearInterval(liveAdm.timer); return; }
     if (document.hidden || liveAdm.busy || liveAdm.form || liveAdm.drag || $('#live-admin').contains(document.activeElement)) return;
     const { turn } = liveAdm;
@@ -13168,19 +13194,19 @@ async function livePost(body, done) {
   }
 }
 
-// The order, the distance and the permissions show at once and are sent behind: { ids, live, radius, may }, any of them. What's
+// The order and what visitors get show at once and are sent behind: { ids, on, live, radius, may, cache }, any of them. What's
 // changed while something is still on its way goes together after it, so quick clicks all count.
 function liveSet(change) {
   const waiting = !!liveAdm.want;
-  liveAdm.want = { ...liveAdm.want, ...change, ...(change.may && { may: { ...liveAdm.want?.may, ...change.may } }) };
+  liveAdm.want = { ...liveAdm.want, ...change, ...Object.fromEntries(['may', 'cache'].filter((k) => change[k]).map((k) => [k, { ...liveAdm.want?.[k], ...change[k] }])) };
   liveApply(change);
   if (waiting) return;
   liveQueue(async () => {
-    const { ids, ...home } = liveAdm.want;
+    const { ids, ...visitors } = liveAdm.want;
     liveAdm.want = null;
     try {
       if (ids) await liveFetch({ action: 'order', ids });
-      if (Object.keys(home).length) await liveFetch({ action: 'home', ...home });
+      if (Object.keys(visitors).length) await liveFetch({ action: 'visitors', ...visitors });
       if (!liveAdm.want) toast(LA('Saved'));
     } catch (err) {
       toast(err.message, { error: true, ms: 6000 });
@@ -13192,13 +13218,13 @@ function liveSet(change) {
 }
 function liveApply(change) {
   if (!change) return;
-  const d = liveAdm.data, { ids, may, ...home } = change;
+  const d = liveAdm.data, { ids, may, cache, ...visitors } = change;
   if (ids) d.places.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
-  if (d.home) { Object.assign(d.home, home); Object.assign(d.home.may, may); }
+  if (d.visitors) { Object.assign(d.visitors, visitors); Object.assign(d.visitors.may, may); Object.assign(d.visitors.cache, cache); }
 }
 
 function renderLiveAdmin() {
-  const d = liveAdm.data, home = d?.home;
+  const d = liveAdm.data, v = d?.visitors; // v: null for an admin who doesn't run the server
   if (!d) return;
   const card = (title, sub, ...kids) => el('section', { class: 'card adm-card' },
     el('div', { class: 'card-head' }, el('h2', { text: title }), sub ? el('span', { class: 'card-sub', text: sub }) : null),
@@ -13209,14 +13235,17 @@ function renderLiveAdmin() {
   const servers = MCS.backends || [];
 
   /* ---- the locations ---- */
-  // what a location's copy is up to, on the home page's server
+  // what a location's copy is up to
   const copyOf = (p) => {
     if (p.dimension !== 'minecraft:overworld') return LA('Live only: just the Overworld is copied');
     const c = d.copies?.[p.id];
-    return !c ? null : c.old ? LA('Its copy has older textures') : c.done ? LA('Copied') : c.radius ? LA('Copying: {n} of {max} blocks', { n: c.radius, max: home.radius }) : LA('Waiting to be copied');
+    return !v.on || !c ? null : c.old ? LA('Its copy has older textures')
+      : c.filling ? LA('Copying: {n} of {max} blocks', { n: c.radius, max: v.cache.area })
+        : c.asked ? LA('Waiting to be copied')
+          : c.done ? LA('Copied') : c.radius ? `${LA('Copied')} · ${LA('{n} of {max}', { n: c.radius, max: v.cache.area })}` : c.bytes ? LA('Copied where visitors looked') : LA('Not copied');
   };
-  // where the home page's visitors start: the first they can have
-  const start = home ? d.places.find((p) => p.public)?.id : null;
+  // where visitors start: the first they can have
+  const start = v?.on ? d.places.find((p) => p.public)?.id : null;
   const clearDrop = () => { for (const r of document.querySelectorAll('#live-admin .live-row')) r.classList.remove('drop-before', 'drop-after'); };
   const moveTo = (id, to) => { // to: before the row that's there now
     const ids = d.places.map((p) => p.id), from = ids.indexOf(id);
@@ -13242,12 +13271,13 @@ function renderLiveAdmin() {
     const row = el('div', { class: 'live-row', role: 'listitem', 'data-id': p.id },
       grip,
       el('div', { class: 'live-names' }, el('strong', { text: p.name }),
-        p.id === start ? el('span', { class: 'adm-tag', text: LA('Default'), title: LA('Where the home page’s visitors start') }) : null,
+        p.id === start ? el('span', { class: 'adm-tag', text: LA('Default'), title: LA('Where visitors start') }) : null,
         el('span', { class: 'net-id', text: [[p.x, p.y, p.z].map(Math.floor).join(' '), dimension(p.dimension), servers.length > 1 ? servers.find((b) => b.id === (p.backend || ''))?.name ?? p.backend : null].filter(Boolean).join(' · ') })),
-      el('div', { class: 'live-state' }, ...(home ? [
+      el('div', { class: 'live-state' }, ...(v ? [
         el('span', { class: 'net-up' }, el('i', { class: `net-dot${p.public ? ' on' : ''}` }), p.public ? LA('Public') : LA('Admins only')),
         p.public && copyOf(p) ? el('span', { class: 'site-hint', text: copyOf(p) }) : null] : [])),
       el('div', { class: 'live-actions' },
+        p.public && c && !c.done && !c.old && !c.asked && !c.filling && p.dimension === 'minecraft:overworld' ? btn(LA('Copy now'), () => livePost({ action: 'fill', id: p.id }, LA('It’s being copied'))) : null,
         p.public && (c?.done || c?.old) ? btn(LA('Copy again'), () => {
           if (confirm(LA('Copy {name} again? Until it’s done, visitors waiting for a live spot can’t see it.', { name: p.name }))) livePost({ action: 'again', id: p.id }, LA('It’s being copied'));
         }) : null,
@@ -13298,15 +13328,15 @@ function renderLiveAdmin() {
     dim.value = f.dimension || LIVE_DIMS[0][0];
     const on = servers.length > 1 ? el('select', { class: 'adm-input' }, ...servers.map((b) => el('option', { value: b.id, text: b.name }))) : null;
     if (on) on.value = f.backend || servers[0].id;
-    const shown = home ? el('input', { type: 'checkbox' }) : null;
+    const shown = v ? el('input', { type: 'checkbox' }) : null;
     if (shown) shown.checked = !!f.public;
     const num = (n) => (n.value.trim() === '' ? undefined : Number(n.value));
     form = el('form', { class: 'live-form' },
       el('h3', { text: f.id ? LA('Edit {name}', { name: d.places.find((p) => p.id === f.id)?.name ?? '' }) : LA('Add a location') }),
       el('div', { class: 'net-add' }, field(LA('Name'), name), field(LA('Dimension'), dim), on ? field(LA('Server'), on) : null),
       el('div', { class: 'net-add live-xyz' }, field('X', x), field('Y', y), field('Z', z), field(LA('Yaw (optional)'), yaw), field(LA('Pitch (optional)'), pitch)),
-      shown ? el('label', { class: 'dsc-check' }, shown, el('span', {}, el('b', { text: LA('Show it to visitors on the home page') }), ' ',
-        el('span', { class: 'site-hint', text: LA('Anyone on the internet can look around there.') }))) : null,
+      shown ? el('label', { class: 'dsc-check' }, shown, el('span', {}, el('b', { text: LA('Show it to visitors') }), ' ',
+        el('span', { class: 'site-hint', text: d.home || MCS.public ? LA('Anyone on the internet can look around there.') : LA('Anyone who can open this server’s page can look around there.') }))) : null,
       el('div', { class: 'dsc-actions' }, el('button', { class: 'btn btn-primary', type: 'submit', text: LA('Save') }), btn(LA('Cancel'), () => { liveAdm.form = null; renderLiveAdmin(); })));
     const typed = () => ({ ...(f.id && { id: f.id }), name: name.value, dimension: dim.value, x: num(x), y: num(y), z: num(z), yaw: num(yaw), pitch: num(pitch), ...(on ? { backend: on.value } : f.backend && { backend: f.backend }), ...(shown && { public: shown.checked }) });
     // kept as it's typed: the page is drawn again when a row is moved, or this isn't taken
@@ -13317,12 +13347,12 @@ function renderLiveAdmin() {
     });
   }
   const cards = [card(LA('Locations'), LA('{n} of {max}', { n: d.places.length, max: d.max }),
-    note(home ? LA('Places to jump to from the Locations button in Liveview. Visitors to the home page get the public ones, and start at the first.')
+    note(v?.on ? LA('Places to jump to from the Locations button in Liveview. Visitors get the public ones, and start at the first.')
       : LA('Places to jump to from the Locations button in Liveview. Only people who can use Liveview see them.')),
     rows.length ? el('div', { class: 'live-rows', role: 'list' }, ...rows) : null, form ?? (d.places.length < d.max ? el('div', { class: 'dsc-actions' }, btn(LA('Add a location'), () => { liveAdm.form = {}; renderLiveAdmin(); $('#live-place-name').focus(); }, ' btn-primary')) : null))];
 
-  /* ---- what the home page's visitors may do ---- */
-  if (home) {
+  /* ---- what visitors may do ---- */
+  if (v) {
     // warning: asked before it's switched on, and why it's marked while it is
     const tick = (on, title, hint, warning, change) => {
       const box = el('input', { type: 'checkbox' });
@@ -13336,24 +13366,60 @@ function renderLiveAdmin() {
       return label;
     };
     const may = (key) => (on) => ({ may: { [key]: on } });
-    const reach = el('input', { class: 'adm-input live-reach', type: 'number', min: String(home.min), max: String(home.most), step: '1', value: String(home.radius) });
-    reach.addEventListener('change', () => {
-      const n = Math.round(Number(reach.value));
-      if (n === home.radius) return;
-      if (!(n >= home.min && n <= home.most)) { toast(LA('It has to be {min} to {max} blocks.', { min: home.min, max: home.most }), { error: true }); reach.value = String(home.radius); return; }
-      if (n > home.radius && !confirm(LA('Let visitors go {n} blocks from each public location? They can see every base in that area.', { n }))) { reach.value = String(home.radius); return; }
-      liveSet({ radius: n });
-    });
-    cards.push(card(LA('Home page visitors'), d.watching == null ? null : LA('{n} watching live', { n: d.watching }),
-      note(LA('What anyone on mcstats.live’s home page can do in this server’s Liveview. Changes apply at once.')),
-      tick(home.live, LA('Watch the real server'), LA('When off, everyone sees the copy, without players or mobs.'), LA('Anyone on the internet can watch your players live.'), (live) => ({ live })),
-      el('label', { class: 'site-field' }, el('span', { class: 'site-label', text: LA('Farthest they can go from a location, in blocks') }), reach,
-        el('span', { class: 'site-hint', text: LA('{min} to {max}. The mod allows no more than {max}.', { min: home.min, max: home.most }) })),
-      tick(home.may.follow, LA('Follow players'), LA('See through a player’s eyes as they move.'), null, may('follow')),
-      tick(home.may.inventories, LA('Open inventories'), LA('See what players carry and what’s in their ender chests.'), LA('Anyone can see who carries what, and pick whom to attack.'), may('inventories')),
-      tick(home.may.chests, LA('Open chests'), LA('See what’s in chests, barrels and other containers.'), LA('Raiders can find out which chests are worth stealing from.'), may('chests')),
-      tick(home.may.coordinates, LA('Show coordinates'), LA('Visitors see exactly where in the world they are.'), LA('Anyone can go to these places in game and grief or raid them. People who’ve seen the coordinates keep them after you switch this off.'), may('coordinates')),
-      note(LA('Visitors can’t run commands, move items or change the world. The mod refuses it, whatever is set here.'))));
+    // a distance: asks first with `warn(n)` when it goes up
+    const blocks = (value, most, warn, change) => {
+      const box = el('input', { class: 'adm-input live-reach', type: 'number', min: String(v.min), max: String(most), step: '1', value: String(value) });
+      box.addEventListener('change', () => {
+        const n = Math.round(Number(box.value));
+        if (n === value) return;
+        if (!(n >= v.min && n <= most)) { toast(LA('It has to be {min} to {max} blocks.', { min: v.min, max: most }), { error: true }); box.value = String(value); return; }
+        if (n > value && warn && !confirm(warn(n))) { box.value = String(value); return; }
+        change(n);
+        renderLiveAdmin();
+      });
+      return box;
+    };
+    const open = d.home || MCS.public; // to anyone, not only its members
+    const publics = d.places.filter((p) => p.public), kids = [
+      note(d.home ? LA('What anyone on mcstats.live’s home page can do in this server’s Liveview. Changes apply at once.') : LA('What anyone who can open this server’s page can do in its Liveview. Changes apply at once.')),
+      tick(v.on, LA('Liveview for visitors'), LA('Everyone who can open this server’s page gets a Liveview tab, with the public locations only.'),
+        LA('Anyone who can open this server’s page can look around there.'), (on) => { setTimeout(renderLiveAdmin); return { on }; })];
+    if (v.on) {
+      if (!publics.length) kids.push(note(LA('No location is public yet, so visitors don’t have the tab. Edit a location and tick “Show it to visitors”.')));
+      kids.push(
+        tick(v.live, LA('Watch the real server'), LA('When off, everyone sees the copy, without players or mobs.'), open ? LA('Anyone on the internet can watch your players live.') : LA('Anyone who can open this server’s page can watch your players live.'), (live) => ({ live })),
+        el('label', { class: 'site-field' }, el('span', { class: 'site-label', text: LA('Farthest they can go from a location, in blocks') }),
+          blocks(v.radius, v.most, (n) => LA('Let visitors go {n} blocks from each public location? They can see every base in that area.', { n }), (radius) => liveSet({ radius, ...(v.cache.area > radius && { cache: { area: radius } }) })),
+          el('span', { class: 'site-hint', text: LA('{min} to {max}. The mod allows no more than {max}.', { min: v.min, max: v.most }) })),
+        tick(v.may.follow, LA('Follow players'), LA('See through a player’s eyes as they move.'), null, may('follow')),
+        tick(v.may.inventories, LA('Open inventories'), LA('See what players carry and what’s in their ender chests.'), LA('Anyone can see who carries what, and pick whom to attack.'), may('inventories')),
+        tick(v.may.chests, LA('Open chests'), LA('See what’s in chests, barrels and other containers.'), LA('Raiders can find out which chests are worth stealing from.'), may('chests')),
+        tick(v.may.coordinates, LA('Show coordinates'), LA('Visitors see exactly where in the world they are.'), LA('Anyone can go to these places in game and grief or raid them. People who’ve seen the coordinates keep them after you switch this off.'), may('coordinates')),
+        note(LA('Visitors can’t run commands, move items or change the world. The mod refuses it, whatever is set here.')));
+    }
+    cards.push(card(LA('Visitors'), v.on && d.watching != null ? LA('{n} watching live', { n: d.watching }) : null, ...kids));
+
+    /* ---- the copy of the world they're shown ---- */
+    if (v.on) {
+      const mb = (n) => num(Math.round(n / 1e6));
+      const fill = el('select', { class: 'adm-input live-fill' }, el('option', { value: 'manual', text: LA('Only when I press Copy now') }), el('option', { value: 'auto', text: LA('By itself, while the server isn’t busy') }));
+      fill.value = v.cache.fill;
+      fill.addEventListener('change', () => { liveSet({ cache: { fill: fill.value } }); renderLiveAdmin(); });
+      const copies = publics.map((p) => d.copies?.[p.id]).filter(Boolean), going = copies.some((c) => c.asked || c.filling), left = copies.some((c) => !c.done);
+      const why = d.can === 'offline' ? LA('The Minecraft server isn’t connected, or its mod is older than 2.23.0, so nothing can be copied right now.')
+        : d.can === 'busy' ? LA('The Minecraft server is busy. Copying goes on once it’s quick again.') : null;
+      const full = d.room && d.room.used >= d.room.of;
+      cards.push(card(LA('Copy of the world'), d.room ? LA('{n} of {max}', { n: mb(d.room.used), max: `${mb(d.room.of)} MB` }) : null,
+        note(LA('mcstats.live can keep the ground around public locations, so your Minecraft server only sends what changed since, and the players and mobs. Visitors see it sooner, and it’s less work for your server.')),
+        tick(v.cache.looked, LA('Keep what visitors look at'), LA('Your server sends each spot to the first visitor who sees it. Everyone after them gets it from the copy.'), null, (looked) => ({ cache: { looked } })),
+        el('label', { class: 'site-field' }, el('span', { class: 'site-label', text: LA('Copy the area around public locations ahead of time') }), fill),
+        el('label', { class: 'site-field' }, el('span', { class: 'site-label', text: LA('How far to copy around each location, in blocks') }),
+          blocks(v.cache.area, v.radius, null, (area) => liveSet({ cache: { area } })),
+          el('span', { class: 'site-hint', text: `${v.min}–${v.radius}` })),
+        why || full ? note(full ? LA('The copy is full. What’s in it is kept up to date, but nothing is added.') : why) : null,
+        el('div', { class: 'dsc-actions' }, going && v.cache.fill === 'manual' ? btn(LA('Stop copying'), () => livePost({ action: 'fill', stop: true }))
+          : v.cache.fill === 'manual' && left && !full ? btn(LA('Copy now'), () => livePost({ action: 'fill' }, LA('It’s being copied'))) : null)));
+    }
   }
   $('#live-admin').replaceChildren(...cards);
   admToc.refresh();
@@ -13705,7 +13771,8 @@ const AFIND_ITEMS = [
   ['data', LA('Missed checks'), null, 'gaps fill gaps missing data backfill'],
   ['network', LA('Servers'), null, 'network proxy velocity bungeecord backend backends lobby servers'],
   ['liveview', LA('Locations'), null, 'liveview locations places poi points of interest jump teleport spawn coordinates'],
-  ['liveview', LA('Home page visitors'), null, 'liveview public demo visitors permissions distance radius chests inventories follow coordinates'],
+  ['liveview', LA('Visitors'), null, 'liveview public demo home page visitors permissions distance radius chests inventories follow coordinates tab'],
+  ['liveview', LA('Copy of the world'), null, 'liveview cache copy cloudflare chunks terrain load faster area locations'],
   ['network', LA('Keys'), null, 'network key keys locked own key shared key'],
   ['analytics', LA('Players each day'), null, 'server analytics new returning players per day growth', { find: anFind('server', LA('Players each day')) }],
   ['analytics', LA('Active players'), null, 'daily weekly monthly active players dau wau mau stickiness', { find: anFind('server', LA('Active players')) }],

@@ -31,7 +31,7 @@ beforeEach(async () => {
   await env.DIRECTORY.prepare("DELETE FROM site_settings WHERE key = 'home_demo'").run();
   forgetDemo();
   demoStateFresh();
-  await runInDurableObject(relay(), async (o, st) => { o.seats.able = null; o.capture.begin = async () => {}; o.capture.all = null; await st.storage.delete(['demo_copies', 'demo_atlas']); });
+  await runInDurableObject(relay(), async (o, st) => { o.seats.forget(); o.capture.begin = async () => {}; o.capture.all = null; await st.storage.delete(['demo_copies', 'demo_atlas']); });
 });
 
 describe('a server’s locations', () => {
@@ -49,9 +49,9 @@ describe('a server’s locations', () => {
 
   it('can be added, changed and removed, and Liveview has them', async () => {
     let d = await act(other, { action: 'save', place: SPOT });
-    expect(d).toMatchObject({ home: null, places: [{ name: 'Spawn castle', dimension: 'minecraft:overworld', x: 100.12, y: 64, z: -200, yaw: -90, pitch: 10 }] });
+    expect(d).toMatchObject({ home: false, visitors: { on: false }, places: [{ name: 'Spawn castle', dimension: 'minecraft:overworld', x: 100.12, y: 64, z: -200, yaw: -90, pitch: 10 }] });
     const { id } = d.places[0];
-    expect(d.places[0]).not.toHaveProperty('public');
+    expect(d.places[0].public).toBe(false);
     d = await act(other, { action: 'save', place: { ...SPOT, id, name: 'Keep', dimension: 'minecraft:the_nether' } });
     expect(d.places).toHaveLength(1);
     const lv = await (await call(`/${other.slug}/api/liveview`, { cookie: other.cookie })).json();
@@ -67,7 +67,6 @@ describe('a server’s locations', () => {
       expect((await api(other, other.cookie, { action: 'save', place: bad })).status).toBe(400);
     }
     await act(other, { action: 'save', place: { ...SPOT, id: 'gone' } }, 404);
-    await act(other, { action: 'home', radius: 100 }, 404); // it isn't on the home page
     for (let i = 0; i < 16; i++) await act(other, { action: 'save', place: { ...SPOT, name: `Place ${i}` } });
     await act(other, { action: 'save', place: SPOT }, 400);
   });
@@ -80,14 +79,15 @@ describe('the home page’s server', () => {
     expect(d.places[0].public).toBe(false);
     expect((await page()).places).toEqual([]);
     d = await act(home, { action: 'save', place: { ...SPOT, name: 'Town', x: 4321, public: true } });
-    expect(d.home).toEqual({ live: true, radius: 1000, min: 50, most: 1000, may: { inventories: true, chests: true, follow: true, coordinates: false } });
+    expect(d.home).toBe(true);
+    expect(d.visitors).toEqual({ on: true, live: true, radius: 1000, min: 50, most: 1000, may: { inventories: true, chests: true, follow: true, coordinates: false }, cache: { looked: true, fill: 'auto', area: 1000 } });
     let text = JSON.stringify(await page());
     expect(text).toContain('Town');
     expect(text).not.toContain('Secret');
     expect(text).not.toMatch(/43\d\d/);
-    await act(home, { action: 'home', may: { coordinates: true } });
+    await act(home, { action: 'visitors', may: { coordinates: true } });
     expect((await page()).places[0].from).toEqual([4320, 64, -208]);
-    await act(home, { action: 'home', may: { coordinates: false } });
+    await act(home, { action: 'visitors', may: { coordinates: false } });
     expect(JSON.stringify(await page())).not.toMatch(/43\d\d/);
   });
 
@@ -109,9 +109,9 @@ describe('the home page’s server', () => {
 
   it('is only for those who run it, and refuses a distance or permission there isn’t', async () => {
     expect((await api(home, await member(home, 'both@example.org', { admin: true, liveview: true }))).status).toBe(403);
-    for (const bad of [{ radius: 1001 }, { radius: 10 }, { radius: 'far' }, { live: 'yes' }, { may: { commands: true } }, { may: { chests: 1 } }]) await act(home, { action: 'home', ...bad }, 400);
+    for (const bad of [{ radius: 1001 }, { radius: 10 }, { radius: 'far' }, { live: 'yes' }, { may: { commands: true } }, { may: { chests: 1 } }, { on: 1 }, { cache: { looked: 'yes' } }, { cache: { fill: 'sometimes' } }, { cache: { area: 5000 } }, { cache: { more: 1 } }, { cache: null }]) await act(home, { action: 'visitors', ...bad }, 400);
     await act(home, { action: 'again', id: 'nowhere' }, 404);
-    expect((await call(`/${home.slug}/api/admin/liveview`, { method: 'POST', cookie: home.cookie, body: { action: 'home', radius: 100 }, headers: { Origin: 'https://elsewhere.example' } })).status).toBe(403);
+    expect((await call(`/${home.slug}/api/admin/liveview`, { method: 'POST', cookie: home.cookie, body: { action: 'visitors', radius: 100 }, headers: { Origin: 'https://elsewhere.example' } })).status).toBe(403);
   });
 
   it('tells the visitors who are there, and stops them opening what was switched off', async () => {
@@ -121,7 +121,7 @@ describe('the home page’s server', () => {
     const got = [];
     res.webSocket.addEventListener('message', (e) => got.push(JSON.parse(e.data)));
     res.webSocket.accept();
-    await act(home, { action: 'home', radius: 300, may: { chests: false } });
+    await act(home, { action: 'visitors', radius: 300, may: { chests: false } });
     for (let i = 0; i < 100 && !got.some((m) => m.type === 'changed'); i++) await scheduler.wait(10);
     expect(got.find((m) => m.type === 'changed').state).toMatchObject({ may: { chests: false, inventories: true }, places: [{ name: 'Town' }] });
     // what a page sends goes by the setting, whatever the page itself shows
@@ -136,5 +136,100 @@ describe('the home page’s server', () => {
     });
     expect(sent).toEqual(['m1000 {"type":"subscribe_inventory","uuid":"x"}']);
     res.webSocket.close(1000, 'done');
+  });
+});
+
+describe('visitors on any other server', () => {
+  const visit = (s, path = '', cookie, headers) => call(`/${s.slug}/api/visit${path}`, { cookie, headers });
+  const relayOf = (s) => env.LIVEVIEW.get(env.LIVEVIEW.idFromName(s.id));
+  const ws = { Upgrade: 'websocket', Origin: 'https://mcstats.test', 'CF-Connecting-IP': '10.9.1.1' };
+  let shop;
+  beforeAll(async () => { shop = await makeServer('visited'); });
+
+  it('are off until someone who runs it switches them on, and then have only the public locations', async () => {
+    let d = await act(shop, { action: 'save', place: { ...SPOT, name: 'Vault' } });
+    d = await act(shop, { action: 'save', place: { ...SPOT, name: 'Market', x: 4321, public: true } });
+    expect(d.visitors).toMatchObject({ on: false, radius: 300, cache: { looked: true, fill: 'manual', area: 300 } });
+    const state = async (cookie = shop.cookie) => { demoStateFresh(); return (await visit(shop, '', cookie)).json(); };
+    expect(await state()).toMatchObject({ live: false, places: [], backends: [] });
+    expect((await visit(shop, '/ws', shop.cookie, ws)).status).toBe(404);
+    // the ones who only see to its locations can't, or make one public
+    const helper = await member(shop, 'helper@example.org', { admin: true, liveview: true });
+    const say = (body) => api(shop, helper, body);
+    expect((await say({ action: 'visitors', on: true })).status).toBe(403);
+    expect((await say({ action: 'fill' })).status).toBe(403);
+    const seen = await (await say({ action: 'save', place: { ...SPOT, name: 'Trap', public: true } })).json();
+    expect(seen).toMatchObject({ visitors: null, places: [{ public: false }, { public: true }, { name: 'Trap', public: false }] });
+    expect(seen.copies).toBeUndefined();
+
+    await act(shop, { action: 'fill' }, 409);
+    d = await act(shop, { action: 'visitors', on: true, radius: 120 });
+    expect(d.visitors).toMatchObject({ on: true, radius: 120, cache: { area: 120 } });
+    await runInDurableObject(relayOf(shop), (o) => { o.seats.forget(); o.capture.begin = async () => {}; o.capture.nudge = async () => {}; });
+    expect(await runInDurableObject(relayOf(shop), (o) => o.seats.config())).toMatchObject({ server: shop.id, home: false, radius: 120, places: [{ name: 'Market' }] });
+    // nothing to show yet: its mod isn't there, and nothing has been copied. Then some is
+    expect(await state()).toMatchObject({ live: false, places: [], backends: [''] });
+    const { id } = d.places.find((p) => p.name === 'Market');
+    await runInDurableObject(relayOf(shop), async (o, st) => {
+      o.capture.all = null;
+      await st.storage.put('demo_copies', { [id]: { rev: 1, v: 9, radius: 120, done: true, bytes: 5, center: { x: 1, y: 2, z: 3 }, atlas: { url: '/a.png', meta: '/m.json', size: 1 } } });
+    });
+    const text = JSON.stringify(await state());
+    expect(JSON.parse(text)).toMatchObject({ live: false, places: [{ id, name: 'Market', copy: { v: 9 } }] });
+    expect(text).not.toMatch(/Vault|Trap|43\d\d/);
+    const tile = await visit(shop, `/copy/${id}/9/0.0`, shop.cookie);
+    expect(tile.status).toBe(200);
+    expect(tile.headers.get('Cache-Control')).toMatch(/^private/);
+    expect((await visit(shop, `/copy/${id}/9/5.0`, shop.cookie)).status).toBe(404); // past where they may look
+    const opened = await visit(shop, '/ws', shop.cookie, ws);
+    expect(opened.status).toBe(101);
+    opened.webSocket.accept();
+    opened.webSocket.close(1000, 'x');
+    expect(await (await api(shop, shop.cookie)).json()).toMatchObject({ can: 'offline', room: { used: 5 }, copies: { [id]: { radius: 120, done: true } } });
+
+    // only for those who may see the server at all, and never by another's address or the home page's
+    expect((await visit(shop, '')).status).toBe(401);
+    expect((await visit(shop, `/copy/${id}/9/0.0`, await accountCookie('stranger@example.org'))).status).toBe(401);
+    expect((await visit(shop, '/ws', home.cookie, ws)).status).toBe(401);
+    expect((await visit(shop, `/copy/${id}/9/0.0?backend=elsewhere`, shop.cookie)).status).toBe(404);
+    expect((await visit(other, `/copy/${id}/9/0.0`, other.cookie)).status).toBe(404);
+    expect((await call(`/api/site/demo/copy/${id}/9/0.0`)).status).toBe(404);
+    expect((await visit(shop, '/ws', shop.cookie, { ...ws, Origin: 'https://elsewhere.example' })).status).toBe(403);
+
+    await act(shop, { action: 'visitors', on: false });
+    await runInDurableObject(relayOf(shop), (o) => o.seats.forget());
+    expect(await state()).toMatchObject({ places: [], backends: [] });
+    expect((await visit(shop, `/copy/${id}/9/0.0`, shop.cookie)).status).toBe(404);
+  });
+
+  it('have a tab on its page while they’re on, and the home page’s server can switch them all off', async () => {
+    const config = async (s) => JSON.parse(/window\.MCS\s*=\s*(\{.*?\});?<\/script>/s.exec(await (await call(`/${s.slug}`, { cookie: s.cookie })).text())[1]);
+    expect((await config(shop)).live_visitors).toEqual([]);
+    await act(shop, { action: 'visitors', on: true });
+    expect((await config(shop)).live_visitors).toEqual(['']);
+
+    await act(home, { action: 'save', place: { ...SPOT, name: 'Town', public: true } });
+    expect((await config(home)).live_visitors).toEqual(['']);
+    await act(home, { action: 'visitors', on: false });
+    expect((await config(home)).live_visitors).toEqual([]);
+    expect(await (await call('/api/site/demo')).json()).toEqual({ live: false, places: [] });
+    expect((await call('/api/site/demo/ws', { headers: ws })).status).toBe(404);
+  });
+});
+
+describe('what a page has kept of the world (public/js/dashboard/livecache.js)', () => {
+  it('goes on to the mod with that page’s own number, and nothing else does', async () => {
+    const sent = await runInDurableObject(relay(), async (o) => {
+      const out = [], mod = o.mod;
+      o.mod = () => ({ send: (m) => out.push(m) });
+      let closed = 0;
+      const ws = { close: () => { closed++; } }, bytes = (first, size = 40) => { const b = new Uint8Array(size); b[0] = first; b[2] = 99; return b.buffer; };
+      await o.fromPage(ws, { v: 3 }, bytes(4));
+      await o.fromPage(ws, { v: 3 }, bytes(3));
+      await o.fromPage(ws, { v: 3 }, bytes(4, 70_000));
+      o.mod = mod;
+      return { out: out.map((b) => [...new Uint8Array(b)].slice(0, 4)), closed };
+    });
+    expect(sent).toEqual({ out: [[4, 0, 3, 0]], closed: 2 });
   });
 });

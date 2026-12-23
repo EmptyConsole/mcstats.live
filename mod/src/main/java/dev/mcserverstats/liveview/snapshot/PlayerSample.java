@@ -70,6 +70,13 @@ public record PlayerSample(
 				selectedSlot, heldItem, armor, skinTextures, skin, skinModel, other, concealed);
 	}
 
+	/** The same player, moved: everything else as it was read last. The very same one if they haven't. */
+	public PlayerSample moved(double nx, double ny, double nz, float nyaw, float npitch) {
+		return nx == x && ny == y && nz == z && nyaw == yaw && npitch == pitch ? this
+				: new PlayerSample(uuid, name, dimension, nx, ny, nz, nyaw, npitch, health, maxHealth, hunger, saturation, gameMode,
+						selectedSlot, heldItem, armor, skinTextures, skin, skinModel, look, concealed);
+	}
+
 	/** The same player at other coordinates (a demo viewer's own, hub.Demo). */
 	public PlayerSample at(double nx, double ny, double nz) {
 		return new PlayerSample(uuid, name, dimension, nx, ny, nz, yaw, pitch, health, maxHealth, hunger, saturation, gameMode,

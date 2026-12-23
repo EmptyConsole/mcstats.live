@@ -109,6 +109,12 @@ export class Tenant extends DurableObject {
     return this.serverEnv();
   }
 
+  // For this server's relays: the locations visitors may be shown, and how (src/live/democonfig.js). Coordinates, so for them only.
+  async visitorSettings() {
+    const { LIVE_PLACES, LIVE_VISITORS } = this.settings;
+    return { LIVE_PLACES, LIVE_VISITORS };
+  }
+
   // What the mod is told of them, with who the staff are (src/live/link.js, each time it connects and when any of it changes).
   async moderationForMod() {
     return forMod(this.serverEnv(), await staffList(this.db));

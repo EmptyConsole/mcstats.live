@@ -50,6 +50,7 @@ import { maySave, placesOf } from './places.js';
 
 const MAX_VIEWERS = 8;
 const MAX_PAGE_MESSAGE = 8 * 1024; // what the mod accepts from a page
+const MAX_KEPT_MESSAGE = 64 * 1024; // what a page says it has kept of the world (public/js/dashboard/livecache.js having)
 const MAX_VISITOR_MESSAGE = 512; // the home page's: where the camera is, or whose inventory to look at
 const WAIT_FOR_MOD_MS = 15_000;
 const ASSET_WAIT_MS = 30_000;
@@ -292,6 +293,7 @@ const CLOSE = {
 //
 // To the mod, as text (mod/…/relay/RelayLink.java has the other side):
 //   o{"v":3,"who":"a@b.c","control":false}   g3   c{"v":3,"on":true}   m3 <the page's message>   a{"id":7,"name":"…"}
+// and as bytes, what the copy has (3, src/live/demokeep.js) or a page has kept (4, passed on with its number put in).
 // From the mod: "ping"; x{"v":3,"code":"…"} to drop a page; and binary frames, 0x01 (frames for pages:
 // per page u16 v, u32 length, bytes, passed on as they are) and 0x02 (a piece of an asset).
 export class LiveRelay extends DurableObject {
@@ -511,24 +513,49 @@ export class LiveRelay extends DurableObject {
       return json({ live: can.ok, ...(await this.capture.state()) });
     }
     // and what its admins do with them (src/live/places.js): how far the copies are, one to be made again, or something changed
-    if (url.pathname === '/demo/copies') return json({ copies: await this.capture.progress(), watching: this.seats.liveSockets().size });
+    if (url.pathname === '/demo/copies') return json(await this.forAdmins());
+    // the ground around one, or (no place) all of them, is to be filled in now; stop: it isn't after all
+    if (url.pathname === '/demo/fill' && request.method === 'POST') {
+      this.seats.forget();
+      const cfg = await this.seats.config(), one = url.searchParams.get('place'), stop = url.searchParams.get('stop') === '1';
+      for (const p of cfg?.places || []) if (!one || p.id === one) await this.capture.fill(p.id, !stop);
+      if (stop && this.capture.run?.by === 'asked' && (!one || this.capture.run.place.id === one)) this.capture.stop();
+      this.ctx.waitUntil(this.fillOn());
+      return json(await this.forAdmins());
+    }
     if ((url.pathname === '/demo/changed' || url.pathname === '/demo/again') && request.method === 'POST') {
       forgetDemo(); // this isolate's copy of the setting is from before
-      this.seats.able = null;
+      this.seats.forget();
       this.keep.closeAll(); // with what they had to put in the copies, before any of those goes
       await Promise.all(this.keep.closing.values());
       if (url.pathname === '/demo/again') await this.capture.again(url.searchParams.get('place') || '');
       await this.capture.changed();
       const { ok } = await this.seats.can();
       await this.seats.changed({ live: ok, of: SEATS, ...(await this.capture.state()) });
-      this.ctx.waitUntil(this.capture.nudge().catch((err) => console.error('liveview copy:', err.message)));
-      return json({ copies: await this.capture.progress(), watching: this.seats.liveSockets().size });
+      this.ctx.waitUntil(this.fillOn());
+      return json(await this.forAdmins());
     }
 
     if (url.pathname === '/state') {
       return json({ server: !!this.mod(), pages: [...this.pageSockets().values()].map((ws) => { const a = ws.deserializeAttachment(); return { email: a.email, armed: !!a.armed }; }) });
     }
     return json({ error: 'not found' }, 404);
+  }
+
+  // What Admin → Liveview shows: how far the copies are and what they take, who's watching, and what's in the way of anyone doing so.
+  async forAdmins() {
+    const cfg = await this.seats.config(), can = await this.seats.can();
+    const used = Object.values(await this.capture.copies()).reduce((n, c) => n + (c.bytes || 0), 0);
+    return { copies: await this.capture.progress(), watching: this.seats.liveSockets().size, can: can.copy ? 'ok' : can.why === 'busy' ? 'busy' : 'offline', eyes: !!can.eyes, room: cfg ? { used, of: cfg.room } : null };
+  }
+
+  // Goes on filling in the copies if there's any left to, and sees to it that it's looked at again.
+  async fillOn() {
+    try {
+      await this.capture.nudge();
+      const next = await this.capture.next();
+      if (next) await this.wake(next);
+    } catch (err) { console.error('liveview copy:', err.message); }
   }
 
   // Pages that have waited too long for the server to connect are told so; and the home page's line is looked at.
@@ -543,7 +570,7 @@ export class LiveRelay extends DurableObject {
       }
     } else if (due) await this.wake(due);
     await this.seats.tick();
-    if (this.seats.sockets().length) await this.capture.nudge();
+    await this.fillOn();
     const next = await this.seats.next();
     if (next) await this.wake(next);
   }
@@ -623,6 +650,13 @@ export class LiveRelay extends DurableObject {
   }
 
   async fromPage(ws, a, message) {
+    // which sections it has kept from before, for the mod to leave out: 4, u16 viewer, … The number is this side's to give.
+    if (typeof message !== 'string' && message.byteLength >= 12 && message.byteLength <= MAX_KEPT_MESSAGE && new Uint8Array(message)[0] === 4) {
+      new DataView(message).setUint16(1, a.v);
+      const mod = this.mod();
+      if (mod) try { mod.send(message); } catch {}
+      return;
+    }
     if (typeof message !== 'string' || message.length > MAX_PAGE_MESSAGE) {
       try { ws.close(CLOSE.BAD, 'bad message'); } catch {}
       return;

@@ -9,6 +9,7 @@ import dev.mcserverstats.liveview.snapshot.EntitySample;
 import dev.mcserverstats.liveview.snapshot.Interest;
 import dev.mcserverstats.liveview.snapshot.InventorySample;
 import dev.mcserverstats.liveview.snapshot.ParticleEvent;
+import dev.mcserverstats.liveview.snapshot.PlayerFrame;
 import dev.mcserverstats.liveview.snapshot.PlayerSample;
 import dev.mcserverstats.liveview.snapshot.SectionId;
 import dev.mcserverstats.liveview.snapshot.SlotSample;
@@ -48,7 +49,7 @@ public final class PlayerHub {
 	private final int cameraChunkRadius;
 	private final int entityRadiusBlocks;
 	private final Object lock = new Object();
-	private final ArrayDeque<List<PlayerSample>> incoming = new ArrayDeque<>();
+	private final ArrayDeque<PlayerFrame> incoming = new ArrayDeque<>();
 	private final ArrayDeque<List<InventorySample>> inventories = new ArrayDeque<>();
 	private final ArrayDeque<EntityFrame> entityFrames = new ArrayDeque<>();
 	private final ArrayDeque<ActionEvent> actions = new ArrayDeque<>();
@@ -128,6 +129,7 @@ public final class PlayerHub {
 		for (Viewer viewer : viewers.values()) {
 			if (viewer.camera != null) {
 				cameras.add(viewer.camera);
+				cameras.addAll(viewer.eyes);
 				with.add(new Watch(viewer.outbound, viewer.camera, viewer.demo));
 			}
 			if (viewer.inventoryUuid != null && !viewer.record()) {
@@ -206,8 +208,8 @@ public final class PlayerHub {
 		inventorySoon.set(true);
 	}
 
-	public void submit(List<PlayerSample> samples) {
-		offer(incoming, samples, "sample-drop", "Liveview dropped a player sample because the diff worker is behind");
+	public void submit(PlayerFrame frame) {
+		offer(incoming, frame, "sample-drop", "Liveview dropped a player sample because the diff worker is behind");
 	}
 
 	public void submitInventories(List<InventorySample> samples) {
@@ -253,9 +255,37 @@ public final class PlayerHub {
 				viewer.chunksPending = loads ? 1 : 0; // until the next look at the chunks around the new spot
 			}
 			viewer.camera = new CameraPoint(id, dimension, x, y, z, demo != null, loads, demo == null || !demo.blind());
+			viewer.eyes = List.of();
 			watching();
 		}
 		terrain.camera(id, dimension, x, y, z);
+	}
+
+	/**
+	 * Everywhere the dashboard's visitors are looking from at one place, for the viewer that keeps its copy of the terrain up to date
+	 * (2.27.0), in that place's own coordinates. The chunks around each are loaded, and what differs there is sent, once.
+	 */
+	public void eyes(Outbound outbound, List<double[]> at) {
+		long id;
+		List<double[]> real = new ArrayList<>();
+		synchronized (lock) {
+			Viewer viewer = viewers.get(outbound);
+			if (viewer == null || viewer.demo == null || viewer.demo.terrain() != Demo.Terrain.KEEP || at.isEmpty()) {
+				return;
+			}
+			id = viewer.id;
+			Demo demo = viewer.demo;
+			List<CameraPoint> points = new ArrayList<>();
+			for (double[] one : at) {
+				double[] point = {demo.cameraX(one[0]), demo.cameraY(one[1]), demo.cameraZ(one[2])};
+				real.add(point);
+				points.add(new CameraPoint(id, demo.dimension(), point[0], point[1], point[2], true, true, false));
+			}
+			viewer.camera = points.get(0);
+			viewer.eyes = List.copyOf(points.subList(1, points.size()));
+			watching();
+		}
+		terrain.eyes(id, real);
 	}
 
 	/**
@@ -373,8 +403,24 @@ public final class PlayerHub {
 			watching();
 		}
 		if (demo != null && demo.terrain() == Demo.Terrain.KEEP) {
-			// it never moves: its camera is the place itself
+			// it isn't anyone's camera: it looks from the place itself, until it's told where else to (eyes)
 			camera(outbound, demo.dimension(), demo.centerX(), demo.centerY(), demo.centerZ());
+		}
+	}
+
+	/** An admin's page keeps the sections it's sent, and is to be told their hashes (2.27.0). */
+	public void caches(Outbound outbound) {
+		terrain.caches(viewerId(outbound));
+	}
+
+	/** What such a page has kept from before, by hash; and sections it turned out not to have after all. */
+	public void cached(Outbound outbound, Map<SectionId, Long> hashes) {
+		terrain.cached(viewerId(outbound), hashes);
+	}
+
+	public void missing(Outbound outbound, List<SectionId> ids) {
+		for (SectionId id : ids) {
+			terrain.sectionDropped(outbound, id);
 		}
 	}
 
@@ -600,7 +646,7 @@ public final class PlayerHub {
 
 	private void playerLoop() {
 		while (!closed.get() && !Thread.currentThread().isInterrupted()) {
-			List<PlayerSample> sample;
+			PlayerFrame sample;
 			try {
 				sample = take(incoming);
 			} catch (InterruptedException e) {
@@ -724,7 +770,7 @@ public final class PlayerHub {
 		}
 	}
 
-	private void publishPlayers(List<PlayerSample> samples) {
+	private void publishPlayers(PlayerFrame frame) {
 		Map<UUID, PlayerSample> previous;
 		Map<UUID, PlayerSample> before;
 		synchronized (lock) {
@@ -732,7 +778,7 @@ public final class PlayerHub {
 		}
 		Map<UUID, PlayerSample> next = new LinkedHashMap<>();
 		Map<UUID, PlayerSample> raw = new LinkedHashMap<>();
-		for (PlayerSample sample : samples) {
+		for (PlayerSample sample : frame.players()) {
 			PlayerSample was = before.get(sample.uuid());
 			raw.put(sample.uuid(), sample);
 			// (a sample that's the very same one as last time, for a player nobody's near, is already dressed)
@@ -746,11 +792,11 @@ public final class PlayerHub {
 			latestList = ordered;
 			latestMap = Map.copyOf(next);
 			for (Viewer viewer : viewers.values()) {
-				if (viewer.blind()) {
-					continue;
+				if (viewer.blind() || (viewer.record() && !frame.full())) {
+					continue; // (where everyone is, a recording has from the tape)
 				}
 				List<PlayerSample> seen = seenBy(viewer, ordered);
-				sendPlayers(viewer, seen, now);
+				sendPlayers(viewer, seen, now, frame.at());
 				if (viewer.demo != null && !viewer.record() && viewer.inventoryUuid != null && !viewer.known.containsKey(viewer.inventoryUuid)) {
 					// they left the box (or hid): their inventory stops with them
 					viewer.inventoryUuid = null;
@@ -857,7 +903,7 @@ public final class PlayerHub {
 	 * move; the rest about once a second, and without how they look (what they wear and whether they swing), which it
 	 * gets when it comes near.
 	 */
-	private void sendPlayers(Viewer viewer, List<PlayerSample> seen, long now) {
+	private void sendPlayers(Viewer viewer, List<PlayerSample> seen, long now, long at) {
 		Map<UUID, PlayerSample> known = viewer.known;
 		Map<UUID, PlayerSample> next = byId(seen);
 		Set<UUID> removed = new LinkedHashSet<>(known.keySet());
@@ -896,7 +942,7 @@ public final class PlayerHub {
 		if (after.isEmpty()) {
 			return;
 		}
-		if (viewer.outbound.enqueue(Messages.deltas(shown(viewer, before), shown(viewer, after)), true)) {
+		if (viewer.outbound.enqueue(Messages.deltas(shown(viewer, before), shown(viewer, after), at), true)) {
 			for (PlayerSample sample : after) {
 				known.put(sample.uuid(), sample);
 				viewer.sentAt.put(sample.uuid(), now);
@@ -915,7 +961,7 @@ public final class PlayerHub {
 			return;
 		}
 		boolean throttled = viewer.entityThrottled;
-		String deltas = Messages.entityDeltas(viewer.knownEntities, visible, throttled);
+		String deltas = Messages.entityDeltas(viewer.knownEntities, visible, throttled, frame.at());
 		if (deltas == null) {
 			return;
 		}
@@ -1018,6 +1064,8 @@ public final class PlayerHub {
 		private int chunksPending = 1;
 		/** Where its camera is; null until it says, and while its page isn't showing the world. */
 		private CameraPoint camera;
+		/** And where else it looks from ({@link PlayerHub#eyes}). */
+		private List<CameraPoint> eyes = List.of();
 		private boolean paused;
 		/** The players as last sent to it, in the world's own coordinates, and when each was. */
 		private final Map<UUID, PlayerSample> known = new LinkedHashMap<>();

@@ -19,7 +19,7 @@ It runs on Cloudflare (Workers, Durable Objects, D1), so nothing needs to stay o
   which stores them in that server's own database. It also shows chat typed on the dashboard in game (web chat).
   See [mod/README.md](../mod/README.md) for setup, and [mod/CHANGELOG.md](../mod/CHANGELOG.md) for what each of its
   versions added.
-- **Liveview** (admins only, optional): a fourth tab that shows the world as it is right now, in 3D, straight from
+- **Liveview** (for admins, and visitors if they switch that on; optional): a fourth tab that shows the world as it is right now, in 3D, straight from
   the server mod: fly a camera through the terrain, follow a player, open inventories and chests, read what's
   happening. Who may is set on Admin → Roles (see [Liveview](#liveview)).
 - **Discord bot** (optional): one bot for the whole site. An owner adds it to their Discord server from
@@ -302,7 +302,7 @@ worked out after the answer (`ctx.waitUntil`); older, it's worked out while the 
 work: a promise is never kept between requests, since the Workers runtime won't let one request await another's. If the
 server can't be read the last good copy stands in for up to a week; if it stops being public it stops being shown. Talking in
 its chat goes through the same checks as on its own page, and only as the account's own linked player (never `[Admin]`, no
-`/` commands). Its Liveview is under [Liveview on the home page](#liveview-on-the-home-page).
+`/` commands). Its Liveview is under [Liveview for visitors](#liveview-for-visitors).
 
 The look (on Layout & UI) is tried on the page as you pick, and put back if you leave without saving. Once saved, the Worker writes it
 on the page's `<html>` before anything is drawn (`data-accent`, `data-tabs`; `src/pages/look.js`), so there's no flash of
@@ -839,42 +839,63 @@ at once.
 
 **Locations.** The Locations button (or L) jumps to places the server's admins saved: **Save this spot** there takes where the
 camera is, or type them on **Admin → Liveview** (`#/admin/liveview`, `GET/POST /api/admin/liveview`, `src/live/places.js`). They're the
-server's `LIVE_PLACES` setting, 16 at most, each for one server of a network, and go only to accounts that may use Liveview.
+server's `LIVE_PLACES` setting, 16 at most, each for one server of a network, and go only to accounts that may use Liveview, but for the names of those
+marked public ([Liveview for visitors](#liveview-for-visitors)).
 
-### Liveview on the home page
+**Movement** (`public/js/dashboard/motion.js`). A tick's work and the network both take longer one time than the next, so positions
+drawn as they come in speed up and slow down twenty times a second. Their times are evened out first, and everyone is drawn just far
+enough behind that the next position is nearly always there: about 0.15 seconds with mod 2.27.0, which sends where players are every tick,
+says when, and sends it ahead of any terrain; about 0.35 seconds with an older one. The rider and what they ride keep the same clock. Rewinds
+are played with the same evening-out. **Following from behind or in front**, the camera comes round after them over a moment and only
+sways a little with how far up or down they look; first person is exactly their view.
 
-The home page shows the real world of its example server (above) to anyone, near a few chosen locations. Visitors can look,
-read the chat, follow players and look into inventories and chests; the server's mod (2.23.0 or newer) ignores everything else
-they could send (mod/PROTOCOL.md → The home page's demo).
+**The ground this device has kept** (`public/js/dashboard/livecache.js`). An admin's page keeps the terrain it was sent in the browser (IndexedDB,
+at most 128 MB, 21 days), and draws it at once the next time the camera is near. It then tells the mod (2.27.0) a hash of each section it has, and is
+sent only those that differ. An older mod sends everything again, over what's already on screen. What's kept is per server, and
+deleted when the account may no longer use Liveview. Drawing itself is done off the page's main thread (`meshing.js`).
+
+### Liveview for visitors
+
+Once a server's admins tick **Liveview for visitors** on **Admin → Liveview**, whoever can open the server's page has a Liveview tab too
+(`public/js/dashboard/visit.js`), with the locations marked public and nothing else of the world. The home page shows the world of its example
+server (above) the same way, to anyone, and it's one line for both. Visitors can look, read the chat, follow players and look into
+inventories and chests; the server's mod (2.23.0 or newer) ignores everything else they could send (mod/PROTOCOL.md → The home page's demo).
+On a network they pick among the servers that have a public location.
 
 - **Eight live places**, beside the server's own eight for its admins (`src/live/demoseats.js`, in the same `LiveRelay`). Everyone
   after that sees a copy, in line, and changes over by themselves when a place opens. A place is let go when the page
   closes, after 30 seconds out of sight, and after 5 minutes untouched if anyone's waiting; one internet
   connection gets two at most. If the server is offline or its ticks run over 45 ms for 30 seconds, everyone sees the copy.
 - **The copy** (`src/live/democopy.js`): the terrain around each location as the mod drew it, in a Durable Object for each
-  (`LiveCopy`), with no players, mobs, inventories or chest contents. It's made once, by itself, a location at a time from the middle outward: while more than four
-  visitors are watching live it waits, and it goes on from where it was each hour until it's finished.
+  (`LiveCopy`), with no players, mobs, inventories or chest contents. It grows in two ways, both set on Admin → Liveview:
+  - **Keep what visitors look at** (on unless switched off): whatever a visitor on the real server is sent of the terrain goes in the copy too, so the next
+    one gets it from Cloudflare.
+  - **Ahead of time**, a location at a time from the middle outward, as far as its admins set (at most as far as visitors may go): once, when they press **Copy now**, or by
+    itself whenever the server's ticks take under 25 ms (what the home page's server does). It waits while more than four
+    visitors are watching live, and goes on from where it was.
+
+  A server's copies may take 500 MB together (the home page's 5 GB). Once they do, what's there is still kept up to date and nothing is added.
 - **The ground is only sent once** (`src/live/demokeep.js`, mod 2.25.0). Someone on the real server gets players, mobs and
   particles from it, and the terrain from the copy's tiles, which come out of Cloudflare's cache. While anyone
-  watches a location, one more viewer, the relay's own, keeps the copy there up to date: it tells the mod a hash of each section
-  the copy has around the location (8 chunks each way), and the mod sends those that differ and then those that change, once
-  however many are watching. They go to the visitors there at once and into the copy within 30 seconds, and the tile's
-  address gets a new number, so tiles can be cached for a year. Further out, the copy is as it was when it was made.
-  With an older mod, a copy that isn't finished, or a server whose textures aren't the ones the copy was made
-  with (a Minecraft or mod update, say), the mod sends visitors the terrain itself, as before.
+  watches a location, one more viewer, the relay's own, looks from wherever its visitors are: it tells the mod a hash of each section
+  the copy has around there, and the mod sends those that differ or are missing and then those that change, once
+  however many are watching. They go to the visitors near them at once and into the copy within 30 seconds, and the tile's
+  address gets a new number, so tiles can be cached for a year. (Before mod 2.27.0 each group of visitors needs a viewer of its own for this.)
+  With a mod before 2.25.0, or a server whose textures aren't the ones a finished copy was made
+  with (a Minecraft or mod update, say), the mod sends visitors the terrain itself, as before. A copy that was only begun is begun again.
 - **Each copy keeps the textures it was made with.** A section of terrain says where on the game's texture sheet (the atlas) each
   face is, so it can only be drawn with that same sheet. The sheet's address is saved with each location's copy and the page
   loads that one. If the server's changes while a copy is being made, that copy is begun again.
   Copying stops for ten minutes whenever the server's ticks take over 45 ms, so a full server gets its copies at a quieter time. **Copy again** on Admin →
   Liveview makes one afresh; raising `"rev"` in the setting below does it for all of them.
-- **Its server's admins decide what visitors get**, on **Admin → Liveview** (whoever may manage the server and use Liveview): which
+- **The server's admins decide what visitors get**, on **Admin → Liveview** (whoever may manage the server and use Liveview): whether there are any, which
   locations are public, how far from one they may go (50 to 1000 blocks, the mod's own limit), and whether they may watch the real
   server, follow players, open inventories, open chests and see coordinates (off unless switched on). What gives something away asks
   first, and stays marked amber. A change reaches everyone watching at once. The relay holds visitors to it
   (`src/live/demoseats.js`), but for following a player, which only the page can refuse. Commands and item moves aren't there: the mod never takes one from a visitor.
   A location in the Nether or the End can be public too, but only live: a copy leaves out what no daylight reaches.
-- **Where the locations are is private.** They're only in the directory database's `site_settings`, key `home_demo`
-  (`src/live/democonfig.js` has its shape), and go only to that server's mod and its admins' own pages. Everything a visitor's page is sent is
+- **Where the locations are is private.** They're in the server's own `LIVE_PLACES` setting, with the rest of this in `LIVE_VISITORS`; the home page's server has
+  both in the directory database's `site_settings` instead, key `home_demo` (`src/live/democonfig.js` has their shape). They go only to that server's mod and its admins' own pages. Everything a visitor's page is sent is
   measured from the location itself, unless those admins switch coordinates on. Never write them in the repository.
 - **Without the setting**, on a dev server for example, or until there's a mod or a copy to show, the page has a small
   made-up world instead (`public/js/home/homelive.js`).

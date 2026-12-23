@@ -35,6 +35,7 @@
 //                           longer). Not a setting its admins can change
 //   MODERATION              the server's choices on Admin → Moderation, as JSON (src/moderation/plan.js settingsOf)
 //   LIVE_PLACES             Liveview's locations, as JSON (src/live/places.js). Coordinates, so only for whoever may use Liveview
+//   LIVE_VISITORS           whether its visitors have a Liveview tab, and what's in it, as JSON (src/live/democonfig.js, src/live/places.js)
 //   LAST_UPLOAD_AT          when the mod last uploaded anything (unix seconds), for telling admins it has gone quiet
 //   SEASONn_BACKEND         the one backend season n applies to on a network ('' or unset: every backend; src/stats/seasons.js)
 //   LOCKED_KEYS             '1' when only backends' own keys may upload, not the server's shared one (src/stats/backends.js)
@@ -69,6 +70,7 @@ export function tenantEnv(raw, tenant, db, settings = {}, extra = {}) {
   if (settings.PARTNER) out.PARTNER = settings.PARTNER;
   if (settings.MODERATION) out.MODERATION = settings.MODERATION;
   if (settings.LIVE_PLACES) out.LIVE_PLACES = settings.LIVE_PLACES;
+  if (settings.LIVE_VISITORS) out.LIVE_VISITORS = settings.LIVE_VISITORS;
   if (settings.LAST_UPLOAD_AT) out.LAST_UPLOAD_AT = settings.LAST_UPLOAD_AT;
   out.TZ_NAME ||= 'UTC';
   out.CURRENT_SEASON ||= '1';

@@ -16,6 +16,7 @@ const until = async (what, ms = 3000) => {
 const setting = async (value) => {
   await env.DIRECTORY.prepare("INSERT INTO site_settings (key, value, set_by, set_at) VALUES ('home_demo', ?1, 'test', 0) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(value)).run();
   forgetDemo();
+  if (s) await runInDurableObject(relay(), (o) => o.seats.forget());
 };
 const alarm = async () => { await runInDurableObject(relay(), (o, st) => { o.seats.able = null; return st.storage.setAlarm(Date.now() + 60_000); }); await runDurableObjectAlarm(relay()); };
 const demos = () => runInDurableObject(relay(), (o) => o.seats.sockets().map((ws) => ws.deserializeAttachment()));
@@ -56,7 +57,7 @@ async function startMod(live = { enabled: true, demo: true, roles: true, control
 }
 
 async function page(ip, { place = 'one', token = '', tiles = false } = {}) {
-  const res = await call(`/api/site/demo/ws?place=${place}&token=${token}${tiles ? '&tiles=1' : ''}`, { headers: { Upgrade: 'websocket', Origin: 'https://mcstats.test', 'CF-Connecting-IP': ip } });
+  const res = await call(`/api/site/demo/ws?place=${place}&token=${token}${tiles ? `&tiles=${tiles === true ? 2 : tiles}` : ''}`, { headers: { Upgrade: 'websocket', Origin: 'https://mcstats.test', 'CF-Connecting-IP': ip } });
   expect(res.status).toBe(101);
   const p = { got: [], bytes: [], sock: res.webSocket, closed: null };
   p.sock.binaryType = 'arraybuffer';
@@ -266,7 +267,7 @@ describe('the copy', () => {
     expect(captureHeights(275)).toEqual([275, 100]);
     expect(whole({ radius: 224, done: false }, 0, 0)).toBe(true);
     expect(whole({ radius: 224, done: false }, 5, 0)).toBe(false);
-    expect(whole({ radius: 224, done: true }, 5, 0)).toBe(true);
+    expect(whole({ radius: 304, done: true }, 5, 0)).toBe(true);
   });
 
   it('is made of what the mod shows it, and served without asking the mod again', async () => {
@@ -406,7 +407,7 @@ describe('the copy under those watching live', () => {
     const [keeper, visitor] = mod.opened();
     expect(keeper).toMatchObject({ v: 3000, demo: { x: 4321.5, terrain: 'keep' } });
     expect(visitor).toMatchObject({ v: 1000, demo: { x: 4321.5, terrain: 'copied' } });
-    expect(a.last('tiles')).toEqual({ type: 'tiles', place: 'one', v: 1, edits: {} });
+    expect(a.last('tiles')).toEqual({ type: 'tiles', place: 'one', v: 1, edits: {}, radius: 1000, atlas: { url: URL, meta: '/m.json', size: 256 } });
     // what the copy has: only the section whose hash is known
     await until(() => hashes().length);
     expect([...hashes()[0]]).toEqual([3, 3000 >> 8, 3000 & 255, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2]);
@@ -432,20 +433,22 @@ describe('the copy under those watching live', () => {
     await flush();
     const d = await page('10.0.0.4', { tiles: true });
     await until(() => mod.opened().length === 5);
-    expect(d.last('tiles').edits).toEqual({ '0.0': 1, '-1.0': 1 });
+    expect(d.last('tiles').edits).toEqual({ '0.0': 1 }); // (that there's nothing in the other changes no tile)
+    expect(a.last('edits')).toEqual({ type: 'edits', place: 'one', edits: { '0.0': 1 } });
     expect(d.bytes).toHaveLength(0);
     await scheduler.wait(1100);
     const tile = await call('/api/site/demo/copy/one/1/0.0.1');
     expect(tile.headers.get('Cache-Control')).toContain('immutable');
     const bytes = new Uint8Array(await tile.arrayBuffer());
     expect(bytes.length).toBe(2 * (5 + plain.length));
-    expect(new Uint8Array(await (await call('/api/site/demo/copy/one/1/-1.0.1')).arrayBuffer())).toHaveLength(0); // it has nothing in it now
+    expect((await call('/api/site/demo/copy/one/1/-1.0.1')).status).toBe(404);
     expect((await call('/api/site/demo/copy/one/1/0.0.2')).status).toBe(404);
     // and the mod is told all of it next time
-    expect((await copyOf().hashes()).length).toBe(2 * 14);
+    expect((await copyOf().hashesOf([[0, 0], [-1, 0]])).length).toBe(2 * 14);
   });
 
   it('lets the mod send everything when the page, the mod or the copy can’t do that', async () => {
+    await setting({ server: env.HOME_SERVER, live: true, rev: 1, cache: { looked: false }, places: PLACES });
     await page('10.0.0.1'); // a page from before
     await until(() => mod.opened().length === 1);
     expect(mod.opened()[0].demo.terrain).toBeUndefined();
@@ -491,6 +494,186 @@ describe('the copy under those watching live', () => {
     await runInDurableObject(relay(), async (o) => { o.keep.closeAll(); await Promise.all(o.keep.closing.values()); });
     await until(() => mod.got.includes('g3000'));
     expect(await runInDurableObject(relay(), (o, st) => st.storage.get('demo_copies'))).toMatchObject({ one: { edits: { '0.0': 1 } } });
-    expect((await copyOf().hashes()).length).toBe(2 * 14);
+    expect((await copyOf().hashesOf([[0, 0], [-1, 0]])).length).toBe(2 * 14);
+  });
+
+  it('has a viewer for each group of visitors on a mod from before 2.27.0, opened again as they go further', async () => {
+    const a = await page('10.0.0.1', { tiles: true });
+    await until(() => hashes().length);
+    const looks = (v) => mod.got.filter((t) => typeof t === 'string' && t.startsWith(`m${v} {"type":"camera"`)).map((t) => JSON.parse(t.slice(6)));
+    expect(looks(3000)).toEqual([{ type: 'camera', dimension: 'minecraft:overworld', x: 8, y: 8, z: 8 }]);
+    const cam = (p, x, z = 0) => p.send({ type: 'camera', dimension: 'minecraft:overworld', x, y: 0, z });
+
+    // a little way: its camera follows. Further than it was told of: opened again, told of what's there
+    cam(a, 64);
+    await until(() => looks(3000).length === 2);
+    expect(looks(3000)[1].x).toBe(72);
+    expect(hashes()).toHaveLength(1);
+    cam(a, 600);
+    await until(() => hashes().length === 2);
+    expect(mod.opened().filter((o) => o.v === 3000)).toHaveLength(2);
+    expect(hashes()[1]).toHaveLength(4); // the copy has nothing there
+
+    // someone somewhere else has their own, and each is sent what's near them
+    const b = await page('10.0.0.2', { tiles: true });
+    await until(() => mod.opened().some((o) => o.v === 3001));
+    await until(() => hashes().length === 3);
+    expect(new DataView(hashes()[2].buffer, hashes()[2].byteOffset).getUint16(1)).toBe(3001);
+    mod.frames(3000, frame(37, 0, 0, 60, { hash: 9n }));
+    mod.frames(3001, frame(0, 0, 0, 60, { hash: 9n }));
+    await until(() => a.bytes.length && b.bytes.length);
+    expect([a, b].map((p) => new DataView(p.bytes[0].buffer).getInt32(7))).toEqual([37, 0]);
+
+    // together again: one is enough
+    cam(b, 600);
+    await until(() => mod.got.some((t) => t === 'g3000' || t === 'g3001'));
+    expect(await runInDurableObject(relay(), (o) => o.keep.open.get('one').lookers.length)).toBe(1);
+  });
+
+  describe('with a mod that can look from wherever visitors are', () => {
+    const follows = { ...keeps, eyes: true };
+    const eyes = () => mod.got.filter((t) => typeof t === 'string' && t.startsWith('m3000 ')).map((t) => JSON.parse(t.slice(6))).filter((m) => m.type === 'eyes');
+    const hello = JSON.stringify({ type: 'hello', view: { cameraChunkRadius: 8 }, demo: { radius: 1000, x: 1.5, y: 6, z: 3 } });
+    const saved = () => runInDurableObject(relay(), (o, st) => st.storage.get('demo_copies'));
+
+    beforeEach(async () => {
+      mod.stop();
+      await until(() => runInDurableObject(relay(), (o) => !o.mod()));
+      mod = await startMod(follows);
+      await scheduler.wait(50);
+      await runInDurableObject(relay(), (o) => { o.seats.able = null; o.capture.textures = async () => {}; });
+    });
+
+    it('keeps what visitors look at where there’s no copy yet, and gives it to the next', async () => {
+      const opening = page('10.0.0.1', { tiles: true, place: 'two' });
+      const keeper = await until(() => mod.opened()[0]);
+      expect(keeper).toMatchObject({ v: 3000, demo: { x: -99999, terrain: 'keep' } });
+      expect(mod.opened()).toHaveLength(1); // the visitor waits to hear what it's drawn with
+      mod.frames(3000, hello, atlas());
+      const a = await opening;
+      const visitor = await until(() => mod.opened()[1]);
+      expect(visitor.demo.terrain).toBe('copied');
+      expect(a.last('tiles')).toMatchObject({ place: 'two', edits: {}, radius: 0, atlas: { url: URL } });
+      const { v } = a.last('tiles');
+      expect(v).toBeGreaterThan(1);
+      // told where to look from first, and then that the copy has nothing there: with that it begins
+      await until(() => hashes().length);
+      expect(eyes()).toEqual([{ type: 'eyes', at: [[8, 8, 8]] }]);
+      expect([...hashes()[0]]).toEqual([3, 3000 >> 8, 3000 & 255, 1]);
+
+      // they fly off: it looks from there. What comes of it goes to them, and not to someone still at the location itself
+      const b = await page('10.0.0.2', { tiles: true, place: 'two' });
+      a.send({ type: 'camera', dimension: 'minecraft:overworld', x: 520, y: 20, z: -330 });
+      await until(() => eyes().length === 2);
+      expect(eyes()[1].at.sort((x, y) => x[0] - y[0])).toEqual([[8, 8, 8], [32 * 16 + 8, 2 * 16 + 8, -20 * 16 + 8]]);
+      mod.frames(3000, frame(33, -20, 1, 60, { hash: 3n }), frame(1, 1, 0, 60, { hash: 4n }));
+      await until(() => a.bytes.length && b.bytes.length);
+      expect(new DataView(a.bytes[0].buffer).getInt32(7)).toBe(33);
+      expect(new DataView(b.bytes[0].buffer).getInt32(7)).toBe(1);
+      // the other comes over before it's in the copy, and is sent it then
+      b.send({ type: 'camera', dimension: 'minecraft:overworld', x: 500, y: 20, z: -330 });
+      await until(() => b.bytes.length === 2);
+      expect(new DataView(b.bytes[1].buffer).getInt32(7)).toBe(33);
+
+      await flush();
+      await until(() => a.last('edits'));
+      expect(a.last('edits').edits).toEqual({ '8.-5': 1, '0.0': 1 });
+      expect((await saved()).two).toMatchObject({ v, done: false, radius: 0, edits: { '8.-5': 1, '0.0': 1 }, center: { x: 1.5, y: 6, z: 3 } });
+      await scheduler.wait(1100);
+      const tile = await call(`/api/site/demo/copy/two/${v}/8.-5.1`);
+      expect(tile.status).toBe(200);
+      expect(tile.headers.get('Cache-Control')).toContain('immutable');
+      expect((await tile.arrayBuffer()).byteLength).toBe(5 + frame(33, -20, 1).length);
+      // it isn't a copy to be shown round yet, to someone who isn't on the real server
+      const d = await (await call('/api/site/demo')).json();
+      expect(d.places[1].copy).toBe(null);
+      expect(d.copies).toBeUndefined();
+
+      // the next visitor's keeper says what's there already
+      a.sock.close(1000, 'x'); b.sock.close(1000, 'x');
+      await until(() => runInDurableObject(relay(), (o) => !o.seats.liveSockets().size));
+      await runInDurableObject(relay(), async (o) => { o.keep.closeAll(); await Promise.all(o.keep.closing.values()); });
+      mod.got.length = 0;
+      const c = await page('10.0.0.3', { tiles: true, place: 'two' });
+      expect(c.last('tiles')).toMatchObject({ v, edits: { '8.-5': 1, '0.0': 1 } });
+      await until(() => hashes().length);
+      expect(hashes()[0]).toHaveLength(4 + 14); // near the location: the one there
+      c.send({ type: 'camera', dimension: 'minecraft:overworld', x: 520, y: 20, z: -330 });
+      await until(() => hashes().length === 2);
+      expect(hashes()[1][3]).toBe(0);
+      expect(hashes()[1]).toHaveLength(4 + 14);
+      expect(mod.got.findIndex((m) => typeof m !== 'string' && new Uint8Array(m)[3] === 0)).toBeLessThan(mod.got.findLastIndex((m) => typeof m === 'string' && m.includes('"eyes"')));
+    });
+
+    it('leaves the ground to the mod where the copy doesn’t reach, when that’s switched off or there’s no room', async () => {
+      await setting({ server: env.HOME_SERVER, live: true, rev: 1, cache: { looked: false, fill: 'manual' }, places: PLACES });
+      const b = await page('10.0.0.2', { tiles: true, place: 'two' });
+      await until(() => mod.opened().length === 1);
+      expect(mod.opened()[0].demo.terrain).toBeUndefined();
+      expect(b.last('tiles')).toMatchObject({ v: 0 });
+
+      // filled in as far as 200 blocks: from there until they fly out of it
+      await runInDurableObject(relay(), async (o, st) => {
+        const c = { one: { rev: 1, atlas: { url: URL, meta: '/m.json', size: 256 }, radius: 200, done: true, center: { x: 1.5, y: 6, z: 3 } } };
+        o.capture.all = null;
+        await st.storage.put('demo_copies', c);
+      });
+      const a = await page('10.0.0.1', { tiles: true });
+      await until(() => mod.opened().length === 3);
+      expect(mod.opened()[2].demo.terrain).toBe('copied');
+      a.send({ type: 'camera', dimension: 'minecraft:overworld', x: 400, y: 20, z: 0 });
+      await until(() => mod.opened().length === 4);
+      expect(mod.opened()[3]).toMatchObject({ v: mod.opened()[2].v, demo: { x: 4321.5 } });
+      expect(mod.opened()[3].demo.terrain).toBeUndefined();
+      expect(a.last('tiles').v).toBe(0);
+      a.send({ type: 'camera', dimension: 'minecraft:overworld', x: 100, y: 20, z: 0 });
+      await until(() => mod.opened().length === 5);
+      expect(mod.opened()[4].demo.terrain).toBe('copied');
+
+      // and with it on, but nowhere to put any more
+      await setting({ server: env.HOME_SERVER, live: true, rev: 1, places: PLACES });
+      await runInDurableObject(relay(), async (o, st) => {
+        const all = await o.capture.copies();
+        all.one.bytes = 1e12;
+        o.keep.closeAll();
+        await st.storage.put('demo_copies', all);
+      });
+      const c = await page('10.0.0.3', { tiles: true, place: 'two' });
+      await until(() => c.last('tiles'));
+      expect(c.last('tiles').v).toBe(0);
+    });
+
+    it('lets visitors on when the mod never says what the ground is drawn with', async () => {
+      await runInDurableObject(relay(), (o) => { const start = o.keep.start.bind(o.keep); o.keep.start = (...a) => { const k = start(...a); k.begin?.(false); delete o.keep.start; return k; }; });
+      const a = await page('10.0.0.1', { tiles: true, place: 'two' });
+      await until(() => mod.opened().length === 2);
+      expect(mod.opened()[1].demo.terrain).toBeUndefined();
+      expect(a.last('tiles').v).toBe(0);
+    });
+  });
+});
+
+describe('filling the copy in', () => {
+  const cfg = (cache) => ({ server: env.HOME_SERVER, live: true, rev: 1, places: PLACES, cache });
+  const todo = () => runInDurableObject(relay(), async (o) => { const t = await o.capture.todo(); return t && { id: t.place.id, by: t.by }; });
+  const done = (radius) => ({ rev: 1, radius, done: true, center: { x: 1, y: 2, z: 3 }, atlas: { url: '/a.png', meta: '/m.json', size: 256 } });
+
+  it('is by itself or when it’s asked for, as far as it’s set to go, and stops with no room left', async () => {
+    await setting(cfg({ fill: 'manual', area: 300 }));
+    expect(await todo()).toBe(null);
+    await runInDurableObject(relay(), (o) => o.capture.fill('two'));
+    expect(await todo()).toEqual({ id: 'two', by: 'asked' });
+    await runInDurableObject(relay(), (o) => o.capture.fill('two', false));
+    expect(await todo()).toBe(null);
+
+    await setting(cfg({ fill: 'auto', area: 300 }));
+    expect(await todo()).toEqual({ id: 'one', by: 'auto' });
+    await runInDurableObject(relay(), async (o, st) => { o.capture.all = null; await st.storage.put('demo_copies', { one: done(300), two: done(300) }); });
+    expect(await todo()).toBe(null);
+    await setting(cfg({ fill: 'auto', area: 400 }));
+    expect(await todo()).toEqual({ id: 'one', by: 'auto' });
+    expect(await runInDurableObject(relay(), (o) => o.capture.next())).toBeGreaterThan(Date.now());
+    await runInDurableObject(relay(), async (o) => { (await o.capture.copies()).two.bytes = 1e12; });
+    expect(await todo()).toBe(null);
   });
 });

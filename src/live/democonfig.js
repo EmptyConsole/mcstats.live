@@ -1,15 +1,29 @@
-// Where the home page's Liveview goes, and the numbers its parts agree on (demo.js, demoseats.js, democopy.js).
+// Where a server's Liveview for visitors goes, what they may do there, and the numbers its parts agree on (demo.js, demoseats.js,
+// democopy.js, demokeep.js).
 //
-// Where the places are is private: at the server owner's request nobody may learn their coordinates. They're only in the
-// DIRECTORY's site_settings (key home_demo), never in this repository, and go only to that server's own mod. That setting is
-//   { "server": "<slug>", "live": true, "rev": 1, "radius": 1000, "may": { "inventories", "chests", "follow", "coordinates" },
-//     "places": [{ "id", "name", "dimension", "x", "y", "z", "yaw", "pitch", "public" }] }
-// yaw and pitch are which way a visitor first looks, as F3 shows them, and may be left out. "public": false is a place only that
-// server's admins have. "live": false is the off switch: everyone gets the copy. Raising "rev" makes every copy afresh.
-// That server's admins change all but "rev" on Admin → Liveview (src/live/places.js). One thing there lets the coordinates out:
-// "coordinates", off unless they switch it on, shows visitors where they are.
-// Without the setting (a test or dev server, say) there's no real Liveview on the home page, only its made-up example.
+// Visitors come in two ways: by the home page, which shows one server (HOME_SERVER), and by a server's own pages, whose Liveview
+// tab is there for everyone who may see them once its admins switch that on. Both are the same thing underneath: a few locations
+// with a box around each, eight places on the real server at a time, and a copy of the ground kept in Cloudflare.
+//
+// Where the places are is private, unless its admins say otherwise: they go only to that server's own mod. A server's are in its
+// own settings, both changed on Admin → Liveview (src/live/places.js):
+//   LIVE_PLACES     [{ "id", "name", "dimension", "x", "y", "z", "yaw", "pitch", "public", "backend" }]
+//   LIVE_VISITORS   { "on": true, "radius": 300, "may": { … }, "cache": { … }, "rev": 1 }
+// The home page's server has them in the DIRECTORY's site_settings (key home_demo) instead, never in this repository:
+//   { "server": "<slug>", "on": true, "live": true, "rev": 1, "radius": 1000, "may": { "inventories", "chests", "follow", "coordinates" },
+//     "cache": { "looked", "fill", "area" }, "places": [ … ] }
+// on      the master switch: no visitors at all without it, here or on the home page. On for the home page's server unless it's
+//         switched off, off for every other unless it's switched on
+// live    false: nobody's let onto the real server, and everyone gets the copy
+// cache   looked: the ground visitors look at is kept, so the next one has it from Cloudflare; fill: 'auto' fills in the ground
+//         around each location by itself while the server isn't busy, 'manual' only when an admin says to; area: how far out, in blocks
+// yaw and pitch are which way a visitor first looks, as F3 shows them, and may be left out. "public" is whether visitors have the
+// location: on the home page's server unless it's false, on any other only if it's true, since its admins may have saved it before
+// there were any visitors. Raising "rev" makes every copy afresh. "coordinates", off unless they switch it on, shows visitors
+// where they are.
+// Without the home_demo setting (a test or dev server, say) there's no real Liveview on the home page, only its made-up example.
 import { serverBySlug } from '../core/directory.js';
+import { tenantStub } from '../core/tenantenv.js';
 
 export const SEATS = 8; // visitors on the real server at a time, beside the admins' own eight
 export const FIRST_V = 1000; // their numbers on the mod's socket begin here; admins' are below
@@ -17,36 +31,84 @@ export const RADIUS = 1000; // how far from a place anyone can go, in blocks: th
 export const MIN_REACH = 50; // the least it can be set to
 export const MAX_PLACES = 16;
 export const OVERWORLD = 'minecraft:overworld';
-// What the home page's visitors may do, unless its server's admins say otherwise
+// What visitors may do, unless its server's admins say otherwise
 export const MAY = { inventories: true, chests: true, follow: true, coordinates: false };
 export const mayOf = (set) => Object.fromEntries(Object.entries(MAY).map(([k, usual]) => [k, typeof set?.[k] === 'boolean' ? set[k] : usual]));
-export const reachOf = (n) => (Number.isFinite(n) ? Math.round(Math.max(MIN_REACH, Math.min(RADIUS, n))) : RADIUS);
+export const reachOf = (n, usual = RADIUS) => (Number.isFinite(n) ? Math.round(Math.max(MIN_REACH, Math.min(RADIUS, n))) : usual);
+export const USUAL_REACH = 300; // for a server that isn't the home page's, unless its admins say
+export const FILLS = ['auto', 'manual'];
+// How a server's copies are made (cache, above). The home page's are filled in all the way unless its admins say otherwise.
+export function cacheOf(set, radius, home) {
+  return {
+    looked: set?.looked !== false,
+    fill: FILLS.includes(set?.fill) ? set.fill : home ? 'auto' : 'manual',
+    area: Math.min(radius, reachOf(set?.area, radius)),
+  };
+}
+// What the copies of all of a server's locations may take together, in bytes. The home page's is one server; these are all of them.
+const ROOM = 500e6, HOME_ROOM = 5e9;
 
 export const PLACE_ID = /^[a-z0-9-]{1,24}$/;
 const CONFIG_MS = 15_000;
 
 let config = { at: 0, value: null };
-export const forgetDemo = () => { config = { at: 0, value: null }; }; // for the tests
+export const forgetDemo = () => { config = { at: 0, value: null }; };
 
-// { server (its id), live, rev, radius, may, places (those visitors have), ids (of every place) } or null. For the Worker and the
-// relay only: it has the coordinates in it.
+const parsed = (text) => { try { return JSON.parse(text) || null; } catch { return null; } };
+const usable = (places) => (Array.isArray(places) ? places : []).filter((p) => p && PLACE_ID.test(p.id) && p.name && [p.x, p.y, p.z].every(Number.isFinite)).slice(0, MAX_PLACES)
+  .map((p) => ({ ...p, dimension: p.dimension || OVERWORLD }));
+
+// { server (its id), home, backend, live, rev, radius, may, cache, room, places (those visitors have), ids (of every place) } or null. For
+// the Worker and the relay only: it has the coordinates in it.
+function shape(c, places, shown, { server, home = false, backend = '' }) {
+  if (!shown.length) return null;
+  const radius = reachOf(c.radius, home ? RADIUS : USUAL_REACH);
+  return {
+    server, home, backend, live: c.live !== false, rev: Number.isInteger(c.rev) ? c.rev : 1, radius, may: mayOf(c.may), cache: cacheOf(c.cache, radius, home),
+    room: home ? HOME_ROOM : ROOM, places: shown, ids: places.map((p) => p.id),
+  };
+}
+
 export async function homeDemo(raw) {
   if (Date.now() - config.at < CONFIG_MS) return config.value;
   let value = null;
   try {
     const text = raw.HOME_SERVER ? await raw.DIRECTORY.prepare("SELECT value FROM site_settings WHERE key = 'home_demo'").first('value') : null;
     const c = text ? JSON.parse(text) : null;
-    const row = c && c.server === raw.HOME_SERVER ? await serverBySlug(raw, c.server) : null;
-    const places = (Array.isArray(c?.places) ? c.places : []).filter((p) => PLACE_ID.test(p.id) && p.name && [p.x, p.y, p.z].every(Number.isFinite)).slice(0, MAX_PLACES)
-      .map((p) => ({ ...p, dimension: p.dimension || OVERWORLD }));
-    const shown = places.filter((p) => p.public !== false);
-    if (row && shown.length) value = { server: row.id, live: c.live !== false, rev: Number.isInteger(c.rev) ? c.rev : 1, radius: reachOf(c.radius), may: mayOf(c.may), places: shown, ids: places.map((p) => p.id) };
+    const row = c && c.on !== false && c.server === raw.HOME_SERVER ? await serverBySlug(raw, c.server) : null;
+    const places = usable(c?.places);
+    if (row) value = shape(c, places, places.filter((p) => p.public !== false), { server: row.id, home: true });
   } catch (err) {
     console.error('home demo setting:', err.message);
     value = config.value; // what it last was, rather than nothing
   }
   config = { at: Date.now(), value };
   return value;
+}
+
+// The same for any other server, from its settings. On a network each backend is a world of its own, with its own relay: '' the
+// server itself. Its locations that name no backend are the unnamed one's.
+export function visitorsFrom(settings, server, backend = '') {
+  const c = parsed(settings?.LIVE_VISITORS);
+  if (c?.on !== true) return null;
+  const places = usable(parsed(settings.LIVE_PLACES)).filter((p) => (p.backend || '') === backend);
+  return shape(c, places, places.filter((p) => p.public === true), { server, backend });
+}
+
+// Which of a server's worlds visitors can look at: backends' ids, '' for a single server's own. [] while they can't at all.
+export function visitedBackends(settings) {
+  if (parsed(settings?.LIVE_VISITORS)?.on !== true) return [];
+  return [...new Set(usable(parsed(settings.LIVE_PLACES)).filter((p) => p.public === true).map((p) => p.backend || ''))];
+}
+
+// The one for a relay (src/live/liveview.js), which has only its server's id: the home page's setting, or its server's own settings.
+export async function relayVisitors(env) {
+  const { RAW, TENANT, BACKEND = '' } = env;
+  if (!TENANT?.id) return null;
+  const home = await homeDemo(RAW);
+  if (home?.server === TENANT.id) return BACKEND ? null : home;
+  if (!RAW.TENANT) return null;
+  return visitorsFrom(await tenantStub(RAW, TENANT.id).visitorSettings(), TENANT.id, BACKEND);
 }
 
 // The numbers of the relay's own viewers on the mod's socket: one making the copy, and one for each place keeping it up to date.
@@ -57,6 +119,6 @@ export const KEEP_V = FIRST_V + 2000;
 // copy, for which the mod leaves out the faces no light reaches; 'keep' to keep it up to date; 'copied' for a visitor whose
 // terrain comes from it (both from mod 2.25.0); nothing for one who's sent it all by the mod.
 export const openMessage = (v, place, radius, how) => ({
-  v, who: 'mcstats.live home page', control: false,
+  v, who: 'mcstats.live visitor', control: false,
   demo: { dimension: place.dimension, x: place.x, y: place.y, z: place.z, radius, ...(how === 'copy' ? { copy: true } : how && { terrain: how }) },
 });

@@ -6,7 +6,9 @@ import java.util.List;
 public record EntityFrame(
 		List<EntitySample> entities,
 		int radius,
-		boolean throttled) {
+		boolean throttled,
+		/** When it was (PlayerFrame.clock). */
+		long at) {
 
 	/** A home page demo sees no further than this. */
 	public static final int DEMO_BLOCKS = 48;
@@ -24,10 +26,10 @@ public record EntityFrame(
 		if (value == throttled) {
 			return this;
 		}
-		return new EntityFrame(entities, radius, value);
+		return new EntityFrame(entities, radius, value, at);
 	}
 
 	public static EntityFrame empty(int radius) {
-		return new EntityFrame(List.of(), radius, false);
+		return new EntityFrame(List.of(), radius, false, PlayerFrame.clock());
 	}
 }

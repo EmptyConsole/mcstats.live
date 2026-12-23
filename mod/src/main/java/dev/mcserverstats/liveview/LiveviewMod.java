@@ -219,9 +219,11 @@ public final class LiveviewMod {
 			} catch (Throwable thrown) {
 				LogOnce.warn("place-tick", "Liveview failed a block_place check", thrown);
 			}
-			if (tick % (behind ? 4 : 2) == 0) {
+			// everything about them every other tick, and in the ones between where those near a camera are (when ticks are slow, half that)
+			boolean full = tick % (behind ? 4 : 2) == 0;
+			if (full || ((looking || !watched.followed().isEmpty()) && (!behind || tick % 2 == 0))) {
 				try {
-					PlayerSampler.sample(server, runtime.hasDemos(), watched, runtime.watchedBlocks(), behind ? FAR_PLAYERS_EVERY / 2 : FAR_PLAYERS_EVERY)
+					PlayerSampler.sample(server, runtime.hasDemos(), watched, runtime.watchedBlocks(), behind ? FAR_PLAYERS_EVERY / 2 : FAR_PLAYERS_EVERY, full)
 							.ifPresent(runtime::onSamples);
 				} catch (Throwable thrown) {
 					LogOnce.warn("player-tick", "Liveview failed a player sample", thrown);

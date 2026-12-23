@@ -1,17 +1,19 @@
-// The landing page's Liveview of the real server (HOME_SERVER, src/site/home.js): eight visitors at a time watch it live, the
-// rest see a copy of its world until one of them leaves (src/live/demoseats.js). homedemo.js loads this when there's
-// something to show.
+// Liveview for visitors: eight at a time watch the real server, the rest see a copy of its world until one of them leaves
+// (src/live/demoseats.js). It's on the landing page, for the server shown there (homedemo.js loads this when there's something to
+// show), and on a server's own pages, in the Liveview tab of whoever isn't let into its own (public/js/dashboard/visit.js).
 //
 // The world is drawn by the dashboard's own Liveview (public/js/dashboard/liveview.js), given a smaller page to draw in (page()
-// below) and the hooks at the bottom of it (window.MCS_LIVE_DEMO). Here is what's particular to the landing page:
+// below) and the hooks at the bottom of it (window.MCS_LIVE_DEMO). Here is what's particular to visitors:
 //   Locations     the few places there are to look at, with a barrier `radius` blocks out from each
-//   the line      one WebSocket (/api/site/demo/ws) that says whether this page is live or on the copy, and takes a place
+//   the line      one WebSocket (<api>/ws) that says whether this page is live or on the copy, and takes a place
 //                 when it's offered one; it's let go when nobody's looking
-//   the copy      tiles of terrain (/api/site/demo/copy/…). On the real server the ground is drawn from them as well, with what
-//                 has changed since sent as it does (src/live/demokeep.js); with an older mod its own terrain takes their place
+//   the copy      tiles of terrain (<api>/copy/…). On the real server the ground is drawn from them as well, as far as there are
+//                 any, with the rest and what has changed since sent as it's seen (src/live/demokeep.js); with an older mod its own
+//                 terrain takes their place
 //   around it     what a demo leaves out, the four boxes (live only), who's on and what just happened
 // Everything is measured from the location itself. Where that is in the server's world is never sent here, unless the server's
 // admins switched coordinates on for visitors (a place's `from`; src/live/places.js).
+const SENT_CHUNKS = 10; // how near what changes is sent to someone live (src/live/demokeep.js NEAR)
 const VIEW_CHUNKS = 8; // how far the copy is shown, the same as the real one, so that changing over is hardly seen
 const TILE = 4; // columns along a tile's side (src/live/democopy.js)
 const TILES_AT_ONCE = 4;
@@ -26,7 +28,7 @@ const CLOSE = '<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true
 // The page liveview.js draws in: the World part of a server's own (public/stats.html, #view-live), without what a demo hasn't got.
 const page = (words) => `
 <div class="ld-notes" id="ld-notes"></div>
-<div id="view-live"><div id="lv-app">
+<div${document.getElementById('view-live') ? '' : ' id="view-live"'}><div id="lv-app">
   <section class="card lv-world">
     <div class="card-head">
       <div class="card-title"><h2>World</h2><span class="card-sub" id="lv-terrain">Waiting for the game’s textures</span><span class="data-note" id="lv-throttle" hidden>Mob updates slowed down</span></div>
@@ -122,8 +124,11 @@ const page = (words) => `
 const $ = (id) => document.getElementById(`ld-${id}`);
 const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 
-// home: what home.js shares; state: the answer of GET /api/site/demo.
+// home: what home.js shares, or visit.js its like; state: the answer of GET <api>. home.api: where that is; home.backend: which of
+// a network's worlds.
 export async function mountDemo(home, state) {
+  const API = home.api ?? '/api/site/demo';
+  const from = (path, query = {}) => { const q = new URLSearchParams({ ...query, ...(home.backend && { backend: home.backend }) }).toString(); return `${API}${path}${q ? `?${q}` : ''}`; };
   const { L, Ln } = home;
   const may = (what) => state.may?.[what] !== false; // what the server's admins let visitors do (src/live/democonfig.js MAY)
   const server = home.data.name;
@@ -212,31 +217,41 @@ void main() {
   }
 
   /* ---------------- the copy ---------------- */
-  const tiles = new Map(); // "tx.tz" -> { here, n } of the copy as it's shown now: whether it has come, and its number (place.copy.edits)
+  // The copy the ground is drawn from: { v, atlas, radius, edits }. Live, it's what the relay said ('tiles'), which may be one that's only
+  // begun; without a place on the real server it's the one offered to everyone (place.copy), else that same one still, if there was any.
+  let land = null;
+  const ground = () => (kept || !place.copy || land?.v === place.copy.v ? land : place.copy);
+  const tiles = new Map(); // "tx.tz" -> { here, n, old, y } of it as it's shown now: whether it has come, its number (edits), whether there's a newer
+  // one, and at what height the camera was when it last got a number without being asked for again (see onEdits)
   const changed = new Map(); // section -> its frame: what has changed at this location while it was watched, newer than any tile
   let asking = 0, copyRun = 0, copyTimer = 0;
   const columnOf = (key) => { const [cx, , cz] = key.split(',').map(Number); return [cx, cz]; };
   const tileOf = (key) => { const [cx, cz] = columnOf(key); return `${Math.floor(cx / TILE)}.${Math.floor(cz / TILE)}`; };
-  const mapped = (u) => u.replace('/api/liveview/assets/', '/api/site/demo/assets/');
+  const mapped = (u) => (u.startsWith('/api/liveview/assets/') ? from(u.slice('/api/liveview'.length)) : u);
+  // whether a copy has a tile: it's been filled in that far (src/live/democopy.js whole), or someone has looked there
+  const inCopy = (c, tx, tz) => !!c.edits?.[`${tx}.${tz}`] || Math.max(...[tx, tz].map((t) => Math.max(-t * TILE, t * TILE + TILE - 1))) * 16 <= c.radius + (VIEW_CHUNKS - 1) * 16;
+  const height = () => Math.floor(lv.camera.position.y / 16);
 
+  let drawnFrom = 0; // which copy (v) the tiles here are of
   function showCopy() {
     clearTimeout(copyTimer);
-    const c = place.copy;
+    if (place.copy) settleAt({ x: place.copy.x, y: place.copy.y, z: place.copy.z, radius: place.copy.radius });
+    const c = kept || placed ? ground() : null; // (without knowing where to look from there's nothing to show)
     lv.setCameraDimension(place.dimension || 'minecraft:overworld');
     const was = showing;
-    if (showing !== 'copy') {
+    if (showing !== 'copy' || (c && c.v !== drawnFrom)) {
       showing = 'copy';
+      drawnFrom = c?.v ?? 0;
       copyRun++;
       tiles.clear();
       lv.alone();
-      if (was === 'live' && c) lv.queueSection(async () => { for (const key of lv.sections.keys()) stale.add(key); });
+      if (was !== 'none' && c) lv.queueSection(async () => { for (const key of lv.sections.keys()) stale.add(key); });
     }
     if (!c) {
       // Someone who was on the real server until now keeps the ground they have, as it was: better than an empty sky.
-      if (seat && !seat.live && was !== 'live') { lv.queueSection(async () => { lv.clearSections(); stale.clear(); }); say('This location isn’t in the copy yet'); }
+      if (seat && !seat.live && was === 'none') { lv.queueSection(async () => { lv.clearSections(); stale.clear(); }); say('This location isn’t in the copy yet'); }
       return;
     }
-    settleAt({ x: c.x, y: c.y, z: c.z, radius: c.radius });
     lv.queueSection(() => lv.loadAtlas(c.atlas)); // the textures this copy was made with, which needn't be the next one's
     loadTiles();
   }
@@ -272,7 +287,7 @@ void main() {
   // The relay says whether the ground comes from the tiles, and how often each has changed (their addresses).
   async function newState() {
     try {
-      const now = await (await fetch('/api/site/demo')).json();
+      const now = await (await fetch(from(''))).json();
       if (now.places?.length) Object.assign(state, { may: now.may, places: state.places.map((p) => Object.assign(p, now.places.find((x) => x.id === p.id))) });
     } catch { /* asked again with the next one */ }
   }
@@ -284,27 +299,40 @@ void main() {
     const at = place, was = at.copy?.v;
     await newState();
     if (place !== at || seat?.live || at.copy?.v === was) return;
-    showing = 'none';
+    land = null;
     showCopy();
   }
-  async function onTiles(m) {
+  function onTiles(m) {
     if (m.place !== place.id) return;
     kept = !!m.v;
     if (!kept) return;
-    const at = place;
-    if (at.copy?.v !== m.v) {
-      await newState(); // the copy was finished, or made afresh, after this page was loaded
-      if (place !== at || !at.copy) return;
-    }
-    at.copy.edits = m.edits;
+    land = { v: m.v, atlas: m.atlas, radius: m.radius, edits: m.edits };
     clearTimeout(copyTimer);
-    for (const [id, t] of [...tiles]) if (t.here && t.n < (m.edits[id] || 0)) tiles.delete(id); // there's a newer one
+    changed.clear(); // what isn't in the tiles yet follows this
+    if (drawnFrom === m.v) for (const [id, t] of tiles) if (t.n < (m.edits[id] || 0)) t.old = true;
     showCopy();
+  }
+  // Some tiles have another number: something in them changed, or they're in the copy now. Those near here needn't be asked for: what's
+  // in them was sent as it happened, to this height at least. (What has changed again since follows this.)
+  function onEdits(m) {
+    if (m.place !== place.id || !land) return;
+    const at = lv.camera.position;
+    for (const [id, n] of Object.entries(m.edits)) {
+      land.edits[id] = n;
+      for (const key of [...changed.keys()]) if (tileOf(key) === id) changed.delete(key);
+      const t = tiles.get(id);
+      if (!t) continue;
+      const [tx, tz] = id.split('.').map(Number);
+      const far = Math.max(...[[tx, at.x], [tz, at.z]].map(([i, p]) => { const c = Math.floor(p / 16); return Math.max(Math.abs(i * TILE - c), Math.abs(i * TILE + TILE - 1 - c)); }));
+      if (!t.here || far > SENT_CHUNKS) t.old = true;
+      else { t.n = n; t.y ??= height(); }
+    }
   }
   // Asks for what's around the camera and lets go of what's far behind it. Looked at again as the camera moves.
   function loadTiles() {
-    if (showing !== 'copy' || !place.copy || !looking) return;
-    const at = lv.camera.position, run = copyRun, { v } = place.copy;
+    const source = ground();
+    if (showing !== 'copy' || !source || !looking || !placed) return;
+    const at = lv.camera.position, run = copyRun, { v } = source, y = height();
     const near = (tx, tz) => {
       const dx = Math.max(tx * 64 - at.x, 0, at.x - (tx * 64 + 64)), dz = Math.max(tz * 64 - at.z, 0, at.z - (tz * 64 + 64));
       return Math.hypot(dx, dz);
@@ -313,16 +341,23 @@ void main() {
     const want = [];
     for (let tx = Math.floor((at.x - reach) / 64); tx * 64 <= at.x + reach; tx++) {
       for (let tz = Math.floor((at.z - reach) / 64); tz * 64 <= at.z + reach; tz++) {
-        const d = near(tx, tz);
-        if (d <= reach && !tiles.has(`${tx}.${tz}`)) want.push([d, tx, tz]);
+        const d = near(tx, tz), id = `${tx}.${tz}`, had = tiles.get(id);
+        // (gone up or down since: there may be more in it than was sent)
+        if (d > reach || (had && !((had.old || (had.y != null && Math.abs(y - had.y) > SENT_CHUNKS - VIEW_CHUNKS)) && had.here))) continue;
+        if (inCopy(source, tx, tz)) want.push([d, tx, tz]);
+        else if (kept) {
+          // nobody has been here: it all comes from the server
+          tiles.set(id, { here: true, n: 0 });
+          feedFrames([...changed].filter(([key]) => tileOf(key) === id).map(([, frame]) => frame));
+        }
       }
     }
     want.sort((a, b) => a[0] - b[0]);
     for (const [, tx, tz] of want.slice(0, Math.max(0, TILES_AT_ONCE - asking))) {
-      const id = `${tx}.${tz}`, n = place.copy.edits?.[id] || 0, tile = { here: false, n };
+      const id = `${tx}.${tz}`, n = source.edits?.[id] || 0, tile = { here: false, n };
       tiles.set(id, tile);
       asking++;
-      fetch(`/api/site/demo/copy/${place.id}/${v}/${id}${n ? `.${n}` : ''}`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then((buffer) => {
+      fetch(from(`/copy/${place.id}/${v}/${id}${n ? `.${n}` : ''}`)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then((buffer) => {
         if (run !== copyRun) return;
         tile.here = true;
         // what's drawn here already goes unless it's in this one (nothing is said of a section that has nothing in it)
@@ -350,7 +385,7 @@ void main() {
     if (socket || !looking) return;
     clearTimeout(dialed);
     pill('Connecting', 'wait');
-    const url = new URL(`/api/site/demo/ws?${new URLSearchParams({ place: place.id, token, tiles: 1 })}`, location.href);
+    const url = new URL(from('/ws', { place: place.id, token, tiles: 2 }), location.href);
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(url);
     const asked = place;
@@ -372,6 +407,7 @@ void main() {
       else if (m.type === 'offer') send({ type: 'take' });
       else if (m.type === 'seats') { used = m.used; paint(); }
       else if (m.type === 'tiles') onTiles(m);
+      else if (m.type === 'edits') onEdits(m);
       else if (m.type === 'changed') onChanged(m.state);
       else if (m.type === 'seat' && m.live) goLive(ws, m);
       else if (m.type === 'seat') goCopy(m.why);
@@ -414,6 +450,7 @@ void main() {
     lv.use(null);
     if (kept) lv.alone(); // the ground stays, the players and animals go
     kept = false;
+    changed.clear(); // (all of it will be in the tiles)
     pill('A copy', 'wait');
     if (!same || showing !== 'copy') showCopy();
     paint();
@@ -425,6 +462,7 @@ void main() {
     if (kept) {
       settleAt(m.demo);
       lv.sendCamera(true);
+      loadTiles();
       return;
     }
     lv.setCameraDimension(place.dimension || 'minecraft:overworld');
@@ -459,7 +497,7 @@ void main() {
       place = at;
       if (!seat?.live) {
         if (middle && at.copy) middle.radius = at.copy.radius;
-        if (other) { showing = 'none'; showCopy(); }
+        if (other) { land = null; if (!at.copy) showing = 'none'; showCopy(); }
       }
     }
     lv.toggleSide(false);
@@ -474,6 +512,7 @@ void main() {
     middle = null;
     accept = false;
     kept = false;
+    land = null;
     showing = 'none';
     copyRun++;
     tiles.clear();

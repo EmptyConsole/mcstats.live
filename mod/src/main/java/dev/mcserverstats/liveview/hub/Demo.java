@@ -13,8 +13,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One place a visitor to the mcstats.live home page is watching (2.23.0). Only the dashboard can start this, and only
- * for the one server its home page shows; the server's owner has nothing to switch on or off.
+ * One place a visitor is watching (2.23.0): someone looking at the server's page on mcstats.live, or at the site's home page for
+ * the one server shown there. Only the dashboard can start this, once the server's admins switched visitors on and made the
+ * place public (Admin, then Liveview).
  *
  * <p>A demo viewer is held to a box: {@link #radius} blocks each way from the place, in its dimension. The camera can't
  * leave it, and nobody and nothing outside it is sent. Everything that is sent has {@link #ox}, {@link #oy} and

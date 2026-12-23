@@ -78,6 +78,9 @@ scores, and a live death log.
 A live 3D view of your world in the browser, just like spectator mode. Fly through the terrain, and click a player to look in their inventory. You can also look into any chest, and watch what happens as it happens. Admins can also run commands and move items. Save the places you go back to, and jump to them with one click. You choose who may do
 either on your server's Roles page.
 
+You can let your visitors in too, if you like: they get a Liveview tab with only the locations you made public, and you choose how far they can go and what they
+can see. mcstats keeps a copy of the ground there, so it loads quickly and your server hardly has to send it.
+
 ### Moderation
 
 - **Rewinds**: when your anticheat flags a player, mcstats saves the moment as a 3D recording. Watch it from their eyes or from

@@ -39,8 +39,8 @@ import java.util.regex.Pattern;
  * <p>From the relay, text frames whose first character says what they are:
  * <pre>
  *   o{"v":3,"who":"a@b.c","control":false}   a viewer opened the page (v is its number on this socket)
- *                                            with "demo":{"dimension","x","y","z","radius"} it is a visitor to the
- *                                            mcstats.live home page, held to that box (hub.Demo, 2.23.0). The same
+ *                                            with "demo":{"dimension","x","y","z","radius"} it is one of the
+ *                                            dashboard's visitors, held to that box (hub.Demo, 2.23.0). The same
  *                                            number opened again is that viewer at another place. With "copy":true in
  *                                            it, the dashboard is making its copy: terrain comes without unlit faces.
  *                                            With "terrain":"copied" (2.25.0) the page has the terrain from that copy, and
@@ -78,6 +78,15 @@ public final class RelayLink {
 	}
 
 	private static final int BATCH_MS = 50;
+	/** Places a keeper may look from at once: as many as the dashboard lets visitors in. */
+	private static final int MAX_EYES = 16;
+	/**
+	 * Where players are goes out as soon as it's known, once a tick, and everything else goes along with it: so a frame isn't sent
+	 * just before one of those, only for it to wait for the next. This is how soon after the last one it may, and how long the rest
+	 * waits for it when nobody moves.
+	 */
+	private static final int MOVED_MS = 25;
+	private static final int ALONG_MS = BATCH_MS + 12;
 	/** Enough for terrain to come quickly (3 MB/s) and little enough that it doesn't fill the server's connection. */
 	private static final int MAX_BATCH_BYTES = 160 * 1024;
 	private static final int ASSET_CHUNK_BYTES = 256 * 1024;
@@ -121,6 +130,8 @@ public final class RelayLink {
 	private final ArrayDeque<AssetJob> assetJobs = new ArrayDeque<>();
 	private final Map<Integer, Viewer> viewers = new ConcurrentHashMap<>();
 
+	/** Where players are now is waiting to go out ({@link #MOVED_MS}). */
+	private volatile boolean moved;
 	private volatile WebSocket socket;
 	private volatile boolean connecting;
 	private volatile boolean closed;
@@ -222,7 +233,7 @@ public final class RelayLink {
 			out.add(new Watcher(viewer.who, viewer.control, viewer.since));
 		}
 		if (demos > 0) {
-			out.add(new Watcher("mcstats.live home page (" + demos + (demos == 1 ? " visitor" : " visitors") + ")", false, since));
+			out.add(new Watcher("mcstats.live (" + demos + (demos == 1 ? " visitor" : " visitors") + ")", false, since));
 		}
 		return out;
 	}
@@ -346,7 +357,7 @@ public final class RelayLink {
 			LogOnce.logger().info("Liveview: {} is watching", who);
 		} else {
 			// once a run: visitors come and go all day
-			LogOnce.info("demo", "Liveview: the mcstats.live home page is showing this server. Visitors can only look, near a few chosen places.");
+			LogOnce.info("demo", "Liveview: mcstats.live is showing this server to visitors. They can only look, near the locations its admins made public (Admin, then Liveview, on the dashboard).");
 		}
 	}
 
@@ -381,6 +392,46 @@ public final class RelayLink {
 			hashes.put(viewer.demo.real(cx, sy, cz), in.getLong());
 		}
 		hub.has(viewer.queue, hashes, last);
+	}
+
+	/**
+	 * What an admin's page has kept from before (2.27.0): 4, u16 viewer, u8 length and the dimension's name, i32 chunk x and z to count
+	 * from, then for each section i16 x, y and z and its i64 hash.
+	 */
+	private void cached(ByteBuffer in) {
+		if (in.remaining() < 4 || in.get() != 4) {
+			return;
+		}
+		Viewer viewer = viewers.get(in.getShort() & 0xFFFF);
+		byte[] name = new byte[in.get() & 0xFF];
+		if (viewer == null || viewer.demo != null || in.remaining() < name.length + 8) {
+			return;
+		}
+		in.get(name);
+		String dimension = new String(name, StandardCharsets.UTF_8);
+		int x = in.getInt(), z = in.getInt();
+		Map<SectionId, Long> hashes = new java.util.HashMap<>();
+		while (in.remaining() >= HAS_BYTES) {
+			int cx = x + in.getShort(), sy = in.getShort(), cz = z + in.getShort();
+			hashes.put(new SectionId(dimension, cx, sy, cz), in.getLong());
+		}
+		hub.cached(viewer.queue, hashes);
+	}
+
+	/** Sections it was told are as it has them, and it hasn't got: {"type":"missing","dimension","s":[[cx,sy,cz],…]}. */
+	private void missing(Viewer viewer, Json.Obj obj) {
+		String dimension = obj.string("dimension");
+		if (viewer.demo != null || dimension == null || !(obj.get("s") instanceof Json.Arr list)) {
+			return;
+		}
+		List<SectionId> ids = new ArrayList<>();
+		for (Json.Value value : list.items()) {
+			if (value instanceof Json.Arr at && at.items().size() == 3 && at.items().get(0) instanceof Json.Num cx
+					&& at.items().get(1) instanceof Json.Num sy && at.items().get(2) instanceof Json.Num cz) {
+				ids.add(new SectionId(dimension, (int) cx.value(), (int) sy.value(), (int) cz.value()));
+			}
+		}
+		hub.missing(viewer.queue, ids);
 	}
 
 	private String status(Viewer viewer) {
@@ -467,6 +518,9 @@ public final class RelayLink {
 				}
 			}
 			case "camera" -> camera(viewer, obj);
+			case "cache" -> hub.caches(queue);
+			case "eyes" -> eyes(viewer, obj);
+			case "missing" -> missing(viewer, obj);
 			case "view" -> hub.showing(queue, !Boolean.FALSE.equals(obj.bool("world")));
 			case "open_container" -> {
 				String dimension = obj.string("dimension");
@@ -484,8 +538,8 @@ public final class RelayLink {
 		}
 	}
 
-	/** All a home page demo's page can send: where its camera is, and whose inventory or which container it looks at. */
-	private static final java.util.Set<String> DEMO_MAY = java.util.Set.of("camera", "subscribe_inventory", "unsubscribe_inventory", "open_container", "close_container");
+	/** All a visitor's page can send: where its camera is, and whose inventory or which container it looks at. */
+	private static final java.util.Set<String> DEMO_MAY = java.util.Set.of("camera", "eyes", "subscribe_inventory", "unsubscribe_inventory", "open_container", "close_container");
 
 	/** The three places an item move can use: the open container, the player's inventory, their ender chest. */
 	private static boolean side(String code) {
@@ -513,6 +567,21 @@ public final class RelayLink {
 		viewer.cameraAt = now;
 		viewer.cameraDimension = dimension;
 		hub.camera(viewer.queue, dimension, x, y, z);
+	}
+
+	/** {"type":"eyes","at":[[x,y,z],…]}: only from the dashboard itself, keeping its copy (hub.eyes); a visitor's are ignored there. */
+	private void eyes(Viewer viewer, Json.Obj obj) {
+		List<double[]> at = new ArrayList<>();
+		if (obj.get("at") instanceof Json.Arr list) {
+			for (Json.Value value : list.items()) {
+				if (at.size() < MAX_EYES && value instanceof Json.Arr one && one.items().size() == 3 && one.items().get(0) instanceof Json.Num x
+						&& one.items().get(1) instanceof Json.Num y && one.items().get(2) instanceof Json.Num z
+						&& finite(x.value(), MAX_HORIZONTAL) && finite(y.value(), MAX_VERTICAL) && finite(z.value(), MAX_HORIZONTAL)) {
+					at.add(new double[] {x.value(), y.value(), z.value()});
+				}
+			}
+		}
+		hub.eyes(viewer.queue, at);
 	}
 
 	private static boolean finite(Double value, double limit) {
@@ -714,11 +783,20 @@ public final class RelayLink {
 					}
 				}
 				// one frame for every viewer, at most every BATCH_MS
-				long wait = BATCH_MS - (System.currentTimeMillis() - lastBatch);
-				if (wait > 0 && job == null) {
-					Thread.sleep(wait);
+				boolean due;
+				synchronized (work) {
+					long since = System.currentTimeMillis() - lastBatch;
+					if (job == null && texts.isEmpty() && since < (moved ? MOVED_MS : ALONG_MS)) {
+						work.wait((moved ? MOVED_MS : ALONG_MS) - since);
+						since = System.currentTimeMillis() - lastBatch;
+					}
+					due = since >= (moved ? MOVED_MS : ALONG_MS);
 				}
-				if (System.currentTimeMillis() - lastBatch >= BATCH_MS) {
+				if (due) {
+					if (moved) {
+						Thread.sleep(1); // the other viewers' are being written this very moment
+						moved = false;
+					}
 					byte[] batch = batch();
 					if (batch != null) {
 						lastBatch = System.currentTimeMillis();
@@ -807,7 +885,7 @@ public final class RelayLink {
 	private final class Viewer {
 		private final int id;
 		private final String who;
-		/** The box a home page visitor is held to; null for an admin on the dashboard. */
+		/** The box a visitor is held to; null for an admin on the dashboard. */
 		private final Demo demo;
 		private final long since = System.currentTimeMillis();
 		private final ViewerQueue queue = new ViewerQueue();
@@ -838,12 +916,14 @@ public final class RelayLink {
 	/**
 	 * A viewer's outbound queue, with the rules the page's own socket always had: at most 256 waiting; when it is full,
 	 * droppable messages (movement) go first, then the oldest terrain section (the hub sends it again), then the oldest
-	 * message.
+	 * message. Terrain has a line of its own behind everything else (2.27.0): there can be megabytes of it, and players would
+	 * stand still on the page until it had all gone.
 	 */
 	private final class ViewerQueue implements Outbound {
 		private static final int CAP = 256;
 		private final Object lock = new Object();
 		private final ArrayDeque<Item> pending = new ArrayDeque<>();
+		private final ArrayDeque<Item> terrain = new ArrayDeque<>();
 		private boolean open = true;
 		private int sections;
 
@@ -854,7 +934,7 @@ public final class RelayLink {
 				if (!open) {
 					return false;
 				}
-				if (pending.size() >= CAP) {
+				if (pending.size() + terrain.size() >= CAP) {
 					if (droppable) {
 						hub.noteDroppedDelta();
 						LogOnce.warn("outbound-drop", "Liveview dropped a movement update because a viewer is behind", null);
@@ -866,6 +946,21 @@ public final class RelayLink {
 			}
 			if (evicted != null) {
 				hub.sectionDropped(this, evicted);
+			}
+			if (json.startsWith(Messages.MOVED)) {
+				moved = true;
+			}
+			wake();
+			return true;
+		}
+
+		@Override
+		public boolean enqueueTerrain(String json) {
+			synchronized (lock) {
+				if (!open) {
+					return false;
+				}
+				terrain.addLast(new Item(json.getBytes(StandardCharsets.UTF_8), false, null, false));
 			}
 			wake();
 			return true;
@@ -879,12 +974,12 @@ public final class RelayLink {
 				if (!open) {
 					return false;
 				}
-				if (pending.size() >= CAP) {
+				if (pending.size() + terrain.size() >= CAP) {
 					evicted = makeRoom();
 				}
-				accepted = pending.size() < CAP;
+				accepted = pending.size() + terrain.size() < CAP;
 				if (accepted) {
-					pending.addLast(new Item(frame, true, id, false));
+					terrain.addLast(new Item(frame, true, id, false));
 					sections++;
 				}
 			}
@@ -909,7 +1004,7 @@ public final class RelayLink {
 					return null;
 				}
 			}
-			iterator = pending.iterator();
+			iterator = terrain.iterator();
 			while (iterator.hasNext()) {
 				Item item = iterator.next();
 				if (item.binary()) {
@@ -929,16 +1024,17 @@ public final class RelayLink {
 		/** Frames for the page, as many as fit in {@code budget} bytes (always at least one); null when empty. */
 		private byte[] drain(int budget) {
 			synchronized (lock) {
-				if (pending.isEmpty()) {
+				if (pending.isEmpty() && terrain.isEmpty()) {
 					return null;
 				}
 				ByteArrayOutputStream out = new ByteArrayOutputStream(Math.min(budget, 64 * 1024));
-				while (!pending.isEmpty()) {
-					Item item = pending.peekFirst();
+				while (!pending.isEmpty() || !terrain.isEmpty()) {
+					ArrayDeque<Item> from = pending.isEmpty() ? terrain : pending;
+					Item item = from.peekFirst();
 					if (out.size() > 0 && out.size() + 5 + item.bytes().length > budget) {
 						break;
 					}
-					pending.removeFirst();
+					from.removeFirst();
 					if (item.binary()) {
 						sections--;
 					}
@@ -953,7 +1049,7 @@ public final class RelayLink {
 		@Override
 		public int pendingCount() {
 			synchronized (lock) {
-				return pending.size();
+				return pending.size() + terrain.size();
 			}
 		}
 
@@ -973,6 +1069,7 @@ public final class RelayLink {
 			synchronized (lock) {
 				open = false;
 				pending.clear();
+				terrain.clear();
 				sections = 0;
 			}
 		}
@@ -1015,6 +1112,7 @@ public final class RelayLink {
 				binary.reset();
 				try {
 					has(ByteBuffer.wrap(message));
+					cached(ByteBuffer.wrap(message));
 				} catch (Throwable thrown) {
 					LogOnce.warn("relay-binary", "Liveview ignored a malformed message from the dashboard", thrown);
 				}

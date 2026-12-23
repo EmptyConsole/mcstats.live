@@ -21,7 +21,7 @@ import dev.mcserverstats.liveview.snapshot.Interest;
 import dev.mcserverstats.liveview.snapshot.InventorySample;
 import dev.mcserverstats.liveview.snapshot.ParticleEvent;
 import dev.mcserverstats.liveview.snapshot.WorldSky;
-import dev.mcserverstats.liveview.snapshot.PlayerSample;
+import dev.mcserverstats.liveview.snapshot.PlayerFrame;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -156,12 +156,15 @@ public final class LiveviewRuntime implements KeyController {
 		keyId(out, store, KeyStore.Level.CONTROL);
 		// 2.22.0: the dashboard's own permissions decide who may watch and use controls; keys and the list aren't checked
 		out.append(",\"roles\":true");
-		// 2.23.0: the home page of mcstats.live can show this server without giving anything away (hub.Demo). Said so
+		// 2.23.0: the dashboard can show this server to visitors without giving anything away (hub.Demo). Said so
 		// that the dashboard never asks an older mod, which would send a demo everything an admin gets.
 		out.append(",\"demo\":true");
 		// 2.25.0: such a visitor's terrain can come from the dashboard's own copy, which this keeps up to date
 		// (hub.Demo.Terrain), so what Cloudflare has already isn't sent there again
 		out.append(",\"keeps\":true");
+		// 2.27.0: and not only around the place itself but wherever its visitors look from (hub.eyes), told what the dashboard has
+		// there as they go: so that what's looked at once is in Cloudflare for the next
+		out.append(",\"eyes\":true");
 		// the server's list from before that, which a dashboard that doesn't know "roles" still goes by
 		out.append(",\"access\":{");
 		if (store != null) {
@@ -199,7 +202,7 @@ public final class LiveviewRuntime implements KeyController {
 				spawn);
 	}
 
-	/** The status a home page demo gets (Messages.demoStatus). */
+	/** The status a visitor gets (Messages.demoStatus). */
 	public String demoStatus(dev.mcserverstats.liveview.hub.Outbound viewer) {
 		PlayerHub current = hub;
 		long nanos = tickNanos;
@@ -432,10 +435,10 @@ public final class LiveviewRuntime implements KeyController {
 		return current != null && current.hasInventorySubscription() && (tick % 10 == 0 || current.pullInventorySoon());
 	}
 
-	public void onSamples(List<PlayerSample> samples) {
+	public void onSamples(PlayerFrame frame) {
 		PlayerHub current = hub;
 		if (running && current != null) {
-			current.submit(samples);
+			current.submit(frame);
 		}
 	}
 

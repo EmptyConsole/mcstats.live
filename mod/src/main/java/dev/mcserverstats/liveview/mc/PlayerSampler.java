@@ -2,6 +2,7 @@ package dev.mcserverstats.liveview.mc;
 
 import dev.mcserverstats.liveview.LogOnce;
 import dev.mcserverstats.liveview.snapshot.Interest;
+import dev.mcserverstats.liveview.snapshot.PlayerFrame;
 import dev.mcserverstats.liveview.snapshot.PlayerSample;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
@@ -21,7 +22,8 @@ import net.minecraft.world.level.GameType;
 /**
  * Everyone on the server. Players someone is looking at (near a camera, or picked on the page) are read every time;
  * the rest only once every {@code farEvery} times, a few of them each time, which is all their place in the player
- * list and on the map needs.
+ * list and on the map needs. In the ticks between, only where those near a camera are is read (2.27.0): that's five numbers, and
+ * it's what makes them move smoothly on the page.
  */
 public final class PlayerSampler {
 	/** Each player as last read, to use again until they're due. Server thread only. */
@@ -45,8 +47,9 @@ public final class PlayerSampler {
 	/**
 	 * @param hidden also work out who others aren't meant to see, which only a home page demo needs
 	 * @param near   how many blocks from a camera a player counts as looked at
+	 * @param full   false to read only where those players are, for a tick in between
 	 */
-	public static Optional<List<PlayerSample>> sample(MinecraftServer server, boolean hidden, Interest watched, double near, int farEvery) {
+	public static Optional<PlayerFrame> sample(MinecraftServer server, boolean hidden, Interest watched, double near, int farEvery, boolean full) {
 		List<ServerPlayer> players;
 		try {
 			players = List.copyOf(server.getPlayerList().getPlayers());
@@ -56,7 +59,8 @@ public final class PlayerSampler {
 		}
 		List<PlayerSample> samples = new ArrayList<>(players.size());
 		Map<UUID, PlayerSample> now = new HashMap<>();
-		int i = turn++;
+		long at = PlayerFrame.clock();
+		int i = full ? turn++ : turn;
 		if (hidden && !lastHidden) {
 			last = Map.of();
 		}
@@ -67,11 +71,14 @@ public final class PlayerSampler {
 				UUID uuid = player.getUUID();
 				String dimension = Ids.dimension(player.level());
 				PlayerSample was = last.get(uuid);
-				if (was != null && i % farEvery != 0 && was.dimension().equals(dimension) && !watched.followed().contains(uuid)
-						&& !watched.near(dimension, player.getX(), player.getZ(), near)) {
-					samples.add(was);
-					now.put(uuid, was);
-					continue;
+				if (was != null && was.dimension().equals(dimension) && (!full || i % farEvery != 0)) {
+					boolean seen = watched.followed().contains(uuid) || watched.near(dimension, player.getX(), player.getZ(), near);
+					if (!seen || !full) {
+						PlayerSample same = seen ? was.moved(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()) : was;
+						samples.add(same);
+						now.put(uuid, same);
+						continue;
+					}
 				}
 				String name = player.getPlainTextName();
 				Inventory inventory = player.getInventory();
@@ -111,7 +118,7 @@ public final class PlayerSampler {
 			}
 		}
 		last = now;
-		return Optional.of(List.copyOf(samples));
+		return Optional.of(new PlayerFrame(samples, at, full));
 	}
 
 	/**

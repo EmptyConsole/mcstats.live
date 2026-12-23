@@ -31,7 +31,7 @@ import { serverById, serverBySlug, SITE_PATHS, SLUG_RE } from './core/directory.
 import { canonicalOf, indexable, sitemap } from './site/seo.js';
 import { serverStatus, statusSkin } from './site/status.js';
 import { handleHome, homeScript } from './site/home.js';
-import { continueCopy, handleDemo } from './live/demo.js';
+import { continueCopy, handleDemo, visitedWorlds } from './live/demo.js';
 import { joinByLink } from './accounts/joinlink.js';
 import { tenantEnv, tenantStub } from './core/tenantenv.js';
 import { remoteDb } from './core/sql.js';
@@ -67,7 +67,7 @@ export { DiscordGateway } from './discord/gateway.js';
 const INGEST = /^\/api\/ingest\/(chat|gear|online|advancements|pack|link|liveview|moderation|rewind\/(?:part|needs|asset))$/;
 // Handled here rather than in the server's object: WebSockets (passed straight to the server's Presence,
 // LiveRelay or ServerLink object), game textures (kept in Cloudflare's cache) and recordings (from the server's RewindStore).
-const HERE = (p) => p === '/api/live' || p === '/api/liveview/ws' || p.startsWith('/api/liveview/assets/') || p.startsWith('/api/mc/') || p.startsWith('/api/skin/') || p.startsWith('/api/skull/') || p.startsWith('/api/moderation/part/') || p.startsWith('/api/moderation/assets/');
+const HERE = (p) => p === '/api/live' || p === '/api/liveview/ws' || p.startsWith('/api/liveview/assets/') || p === '/api/visit' || p.startsWith('/api/visit/') || p.startsWith('/api/mc/') || p.startsWith('/api/skin/') || p.startsWith('/api/skull/') || p.startsWith('/api/moderation/part/') || p.startsWith('/api/moderation/assets/');
 
 // What the cookies on a request to server `row` prove. who: { viewer, email }, what goes to the server's
 // object. viewer: they joined with this server's password. email: the mcstats account that's signed in
@@ -344,6 +344,8 @@ async function server(request, env, url, ctx, slug, rest) {
     team_word: teamWordOf(g.settings),
     // the /mcstats commands switched off, and whether the commands box on the Activity page starts closed (src/mod/commands.js)
     commands: commandsOf(g.settings),
+    // which of its worlds visitors can look round in Liveview, '' for a single server's: [] unless its admins switched that on
+    live_visitors: await visitedWorlds(env, g.tenant, g.settings),
     // a network's backends, { id, name, color }, [] for a single server; and the seasons that apply to one backend
     // only, { n: backend } (src/stats/backends.js, src/stats/seasons.js)
     backends: g.backends || [],

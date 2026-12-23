@@ -21,7 +21,8 @@ public final class Messages {
 	public static String hello(long serverTime, int cameraChunkRadius, int entityRadiusBlocks) {
 		// itemMoves 2: container_move takes the 'e' side, an exact count, amount 3 (swap) and the item check.
 		// playerChunkRadius: terrain used to be sent around every player as well (before 2.25.0); a page doesn't use it.
-		return "{\"type\":\"hello\",\"protocol\":1,\"itemMoves\":2,\"serverTime\":"
+		// keeps 1: it takes a page's word for the sections it has kept (op 4 and "cache", RelayLink), and sends only the others.
+		return "{\"type\":\"hello\",\"protocol\":1,\"itemMoves\":2,\"keeps\":1,\"serverTime\":"
 				+ serverTime
 				+ ",\"view\":{\"cameraChunkRadius\":"
 				+ cameraChunkRadius
@@ -46,6 +47,15 @@ public final class Messages {
 		return status.substring(0, status.length() - 1) + ",\"pending\":" + pending + "}";
 	}
 
+	/** How the message starts that a page waits for the most: where players are now. RelayLink sends it before anything else. */
+	public static final String MOVED = "{\"type\":\"player_deltas\"";
+
+	private static void at(StringBuilder out, long at) {
+		if (at >= 0) {
+			out.append(",\"t\":").append(at);
+		}
+	}
+
 	public static String players(List<PlayerSample> samples) {
 		StringBuilder out = new StringBuilder();
 		out.append("{\"type\":\"players\",\"players\":[");
@@ -61,16 +71,22 @@ public final class Messages {
 
 	/** What changed about some players: each as it was last sent, and as it is now. */
 	public static String deltas(List<PlayerSample> before, List<PlayerSample> after) {
+		return deltas(before, after, -1);
+	}
+
+	/** @param at when they were there (PlayerFrame.clock), or -1 not to say. */
+	public static String deltas(List<PlayerSample> before, List<PlayerSample> after, long at) {
 		StringBuilder out = new StringBuilder();
-		out.append("{\"type\":\"player_deltas\",\"players\":[");
+		out.append(MOVED).append(",\"players\":[");
 		for (int i = 0; i < after.size(); i++) {
 			if (i > 0) {
 				out.append(',');
 			}
 			delta(out, before.get(i), after.get(i));
 		}
-		out.append("]}");
-		return out.toString();
+		out.append(']');
+		at(out, at);
+		return out.append('}').toString();
 	}
 
 	public static String remove(Collection<UUID> uuids) {
@@ -162,7 +178,8 @@ public final class Messages {
 	public static String entityDeltas(
 			Map<Integer, EntitySample> known,
 			Map<Integer, EntitySample> next,
-			boolean throttled) {
+			boolean throttled,
+			long at) {
 		StringBuilder out = new StringBuilder();
 		out.append("{\"type\":\"entity_deltas\",\"entities\":[");
 		boolean any = false;
@@ -193,6 +210,7 @@ public final class Messages {
 		if (throttled) {
 			out.append(",\"throttled\":true");
 		}
+		at(out, at);
 		out.append('}');
 		if (!any && !removedAny && !throttled) {
 			return null;
@@ -228,6 +246,15 @@ public final class Messages {
 		sections(out, remove);
 		out.append('}');
 		return out.toString();
+	}
+
+	/** Sections the page said it has kept, by their hash, and that are still like that: it draws its own (2.27.0). */
+	public static String same(String dimension, Collection<SectionId> ids) {
+		StringBuilder out = new StringBuilder("{\"type\":\"same\",\"dimension\":");
+		string(out, dimension);
+		out.append(",\"s\":");
+		sections(out, ids);
+		return out.append('}').toString();
 	}
 
 	private static void sections(StringBuilder out, Collection<SectionId> ids) {
