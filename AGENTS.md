@@ -440,8 +440,8 @@ A new mod version is seven steps, all of them every time. Fabric, Paper and Forg
    and loader per version), with the mod/CHANGELOG.md entry as its changelog. Watch it finish:
    `gh run list --workflow modrinth.yml --limit 1` (`gh run watch` to follow it). If it failed, read the log
    (`gh run view --log-failed`), fix it and run it again from the Actions tab or with `gh workflow run modrinth.yml`.
-   It also runs once a week and fills any gap. By hand it needs `MODRINTH_TOKEN` (a Modrinth token with "Create
-   versions"; the Action has it as a repository secret); `--dry-run` shows what it would upload.
+   It also runs once a week and fills any gap. By hand it needs `MODRINTH_TOKEN` (a Modrinth token with "Read projects",
+   "Read versions" and "Create versions"; the Action has it as a repository secret); `--dry-run` shows what it would upload.
 6. **Deployed by the push** in step 3: wait for its build ("Deploying"), since until it's live no server is told
    about the new version and servers that update themselves can't download it.
 7. **Check** that a new jar downloads from https://mcstats.live/downloads/, that the release is on GitHub and that the

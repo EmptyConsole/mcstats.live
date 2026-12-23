@@ -2,7 +2,7 @@
 # mod/CHANGELOG.md entry and its jars from public/downloads/. It runs by itself when a release's tag v* is pushed (step 3
 # of AGENTS.md → Releasing the mod), and once a week in case one was missed. Each run uploads every jar Modrinth doesn't
 # have yet, so a run that failed is made up by the next one. Run it by hand from the Actions tab, optionally for
-# some versions only. Needs the repository secret MODRINTH_TOKEN (a Modrinth token with "Create versions").
+# some versions only. Needs the repository secret MODRINTH_TOKEN (a Modrinth token with "Read projects", "Read versions" and "Create versions").
 name: Modrinth
 
 on:

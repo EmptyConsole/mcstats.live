@@ -7,7 +7,8 @@
 //   node scripts/modrinth-release.mjs 2.26.7 2.9.4 those versions
 //   node scripts/modrinth-release.mjs --all        every version in mod/CHANGELOG.md that has jars
 //   add --dry-run to print what it would publish, and publish nothing
-// It needs MODRINTH_TOKEN, a Modrinth personal access token with "Create versions" (modrinth.com/settings/pats); the
+// It needs MODRINTH_TOKEN, a Modrinth personal access token with "Read projects", "Read versions" and "Create versions"
+// (modrinth.com/settings/pats: reading is how it sees the project while it is a draft and what it already has); the
 // GitHub Action .github/workflows/modrinth.yml runs it with the repository's secret on every pushed tag v*.
 // It's safe to run again: it reads which versions the project already has and uploads only the jars that are missing,
 // oldest version first, so Modrinth (which dates a version by when it was uploaded) lists the newest on top.
@@ -32,7 +33,7 @@ const dryRun = process.argv.includes('--dry-run');
 const args = process.argv.slice(2).filter((a) => a !== '--dry-run');
 const token = process.env.MODRINTH_TOKEN?.trim();
 if (!token && !dryRun) {
-  console.error('MODRINTH_TOKEN isn\'t set: make a personal access token with "Create versions" at https://modrinth.com/settings/pats');
+  console.error('MODRINTH_TOKEN isn\'t set: make a personal access token with "Read projects", "Read versions" and "Create versions" at https://modrinth.com/settings/pats');
   process.exit(1);
 }
 
