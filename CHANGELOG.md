@@ -24,12 +24,25 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-23
+## 2026-12-23 · mod 2.27.0
 
 ### Website
 
+- **Liveview for your visitors.** Tick **Liveview for visitors** on **Admin → Liveview**, make a location public, and everyone who can open your server's page gets a Liveview tab.
+  They see only the public locations, as far around them as you allow, and you choose whether they can follow players, open inventories and chests or see coordinates. Eight can
+  watch the real server at once; the rest see a copy of the world in line. It's off until you switch it on (needs mod 2.23.0).
+- **Visitors' Liveview loads much faster, with less work for your server.** What one visitor looks at is kept by mcstats.live, so the next one gets it from there and your
+  server only sends what changed since. **Copy now** on Admin → Liveview copies the area around your locations ahead of time, or have it happen by itself
+  while the server isn't busy (needs mod 2.25.0).
+- **Liveview remembers the world you've seen**, in your browser, so coming back to a place shows it at once. With mod 2.27.0 your server only sends what changed; with an older one it's sent again over it.
+- **Players and mobs move smoothly** in Liveview, instead of speeding up and slowing down, and flying around no longer stutters while the world loads in. Best with mod 2.27.0.
+- **Following a player from behind** is no longer dizzying: the camera turns after them gently, and barely tilts when they look up or down.
+- **Players flying with an elytra** (and swimming) face the right way in Liveview and rewinds, instead of lying on their back.
+- **Rewinds** play smoothly, including the ones you already have.
 - **Chat log**: **Need something custom?** under the log is no longer cut off, and only the server's owner and admins see it there. It has a close
   button: it comes back the next day, and a week later each time you close it after that.
+- **Chat log**: closing **Need something custom?** is now remembered by your mcstats account instead of the browser, so it's closed on all
+  your devices and stays there for the server's other admins. Its close button is smaller.
 - **Chat log on phones**: who's online starts as just its count, which you tap to see everyone. The page remembers if you leave it open.
 - **Performance** on the admin page shows what the server is doing right now, updated every 15 seconds, with the average for the period
   under each number, and says at the top right whether it's live. Chunks loaded has a number of its own, and big numbers beside the charts are no longer cut off.

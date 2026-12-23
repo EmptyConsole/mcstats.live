@@ -14,6 +14,8 @@
 //                                                           (src/accounts/picture.js), and whether Google sign-in is set up
 //   GET  /api/account/keys      { keys }                    the Liveview keys the account has changed (null: none)
 //   POST /api/account/keys      { keys }                    keeps them: { action: [key or null, …] }; {} is the usual ones
+//   GET  /api/account/reach     { closed }                  when it closed "Need something custom?" on a chat log (null: never)
+//   POST /api/account/reach     { closed }                  keeps that: { n: times closed, due: when it's back, in ms }
 //   GET  /api/account/google/…, POST /api/account/google/unlink   signing in with Google (src/accounts/google.js)
 //   …/api/account/picture…                                  the account's picture (src/accounts/picture.js)
 //
@@ -110,6 +112,14 @@ export function cleanKeys(keys) {
   return Object.fromEntries(entries);
 }
 
+// "Need something custom?" closed on a chat log (public/js/dashboard/app.js closeReach): how many times, and when it's back,
+// which is a week off at most (and a bit, for a clock that's wrong).
+export function cleanReach(closed) {
+  const { n, due } = closed || {};
+  if (!Number.isInteger(n) || n < 1 || n > 10_000 || !Number.isInteger(due) || due < 0 || due > Date.now() + 9 * 86400_000) return null;
+  return { n, due };
+}
+
 const answer = (body, cookies = [], status = 200) => {
   const headers = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   for (const c of cookies) headers.append('Set-Cookie', c);
@@ -151,6 +161,13 @@ export async function handleAccount(request, env, url) {
     if (!me) return json({ error: 'Sign in first.', reason: 'signed_out' }, 401);
     const row = await env.DIRECTORY.prepare('SELECT liveview_keys FROM accounts WHERE id = ?').bind(me.id).first();
     return json({ keys: row?.liveview_keys ? JSON.parse(row.liveview_keys) : null });
+  }
+
+  if (path === '/reach' && request.method === 'GET') {
+    const me = await accountOf(request, env);
+    if (!me) return json({ error: 'Sign in first.', reason: 'signed_out' }, 401);
+    const row = await env.DIRECTORY.prepare('SELECT reach_closed FROM accounts WHERE id = ?').bind(me.id).first();
+    return json({ closed: row?.reach_closed ? JSON.parse(row.reach_closed) : null });
   }
 
   // Google's sign-in screen and its way back (GET), and the picture's images and upload (not JSON)
@@ -259,6 +276,15 @@ export async function handleAccount(request, env, url) {
     const lim = await limit(env, [[`keys:${me.id}`, 60, 600]]);
     if (!lim.ok) return tooMany(lim.retry);
     await env.DIRECTORY.prepare('UPDATE accounts SET liveview_keys = ? WHERE id = ?').bind(Object.keys(keys).length ? JSON.stringify(keys) : null, me.id).run();
+    return json({ ok: true });
+  }
+
+  if (path === '/reach') {
+    const closed = cleanReach(b.closed);
+    if (!closed) return json({ error: 'That isn’t a closing.' }, 400);
+    const lim = await limit(env, [[`reach:${me.id}`, 60, 600]]);
+    if (!lim.ok) return tooMany(lim.retry);
+    await env.DIRECTORY.prepare('UPDATE accounts SET reach_closed = ? WHERE id = ?').bind(JSON.stringify(closed), me.id).run();
     return json({ ok: true });
   }
 

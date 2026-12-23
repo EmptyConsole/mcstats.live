@@ -4850,7 +4850,11 @@ body.chat-mode .reach p { max-width: none; }
 body.chat-mode .reach .home-partner-reach { flex: none; flex-wrap: nowrap; margin: 0; }
 body.chat-mode .reach .home-partner-chip { padding: 5px 8px; }
 body.chat-mode .reach :is(.home-partner-via, code) { display: none; }
-.reach-close { flex: none; width: 28px; height: 28px; }
+/* a small bare x: the space around it is still easy to hit */
+.reach-close { display: grid; flex: none; place-items: center; width: 24px; height: 24px; margin-inline: -4px -6px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.reach-close:hover { color: var(--ink); }
+.reach-close:focus-visible { outline: 2px solid var(--series-1); }
+.reach-close svg { width: 11px; height: 11px; }
 @media (max-width: 700px) { body.chat-mode .reach p { display: none; } }
 
 /* Admin → Moderation (public/js/dashboard/moderation.js): the list of rewinds, one rewind's page, and what gets recorded */

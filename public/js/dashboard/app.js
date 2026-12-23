@@ -4122,16 +4122,30 @@ const REACH_ADMIN = {
 };
 const DISCORD_MARK = 'M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z';
 // Closed on the chat log, the card is back the next day; closed again after that, a week later each time. Which day it's
-// due and how often it's been closed are remembered in the browser.
-const REACH_KEY = 'chatReach'; // '<times closed>:<when it's due, in ms>'
-const reachClosed = () => { const [n, due] = (recall(REACH_KEY) || '').split(':').map(Number); return { n: n || 0, due: due || 0 }; };
+// due and how often it's been closed are kept on the mcstats account (/api/account/reach, src/accounts/account.js), so each
+// of a server's admins closes it only for themselves, on every device. Until that's known the card isn't shown.
+let reachClosed = null; // { n: times closed, due: when it's back, in ms }
+let reachAsked = false;
+const accountReach = async (body) => {
+  const r = await fetch('/api/account/reach', { credentials: 'same-origin', headers: { Accept: 'application/json', ...(body && { 'Content-Type': 'application/json' }) }, ...(body && { method: 'POST', body: JSON.stringify(body) }) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+};
+async function loadReachClosed() {
+  if (reachAsked) return;
+  reachAsked = true;
+  const r = await accountReach().catch(() => null); // no answer: shown, and closing it lasts as long as the page
+  reachClosed = r?.closed ?? { n: 0, due: 0 };
+  if (!$('#view-chat').hidden) paintReach('chat');
+}
 function closeReach() {
-  const n = reachClosed().n + 1;
+  const n = reachClosed.n + 1;
   const due = new Date();
   due.setHours(0, 0, 0, 0);
   due.setDate(due.getDate() + (n > 1 ? 7 : 1));
-  remember(REACH_KEY, `${n}:${due.getTime()}`);
+  reachClosed = { n, due: due.getTime() };
   reach.card.hidden = true;
+  accountReach({ closed: reachClosed }).catch(() => {});
 }
 let reach = null; // { card, ask, close }
 function paintReach(page, section = null) {
@@ -4146,7 +4160,7 @@ function paintReach(page, section = null) {
     const ask = el('span', {});
     const x = sv('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round' });
     x.append(sv('path', { d: 'M4 4l8 8M12 4l-8 8' }));
-    const close = el('button', { type: 'button', class: 'icon-btn reach-close', 'aria-label': L('Hide'), title: L('Hide') }, x);
+    const close = el('button', { type: 'button', class: 'reach-close', 'aria-label': L('Hide'), title: L('Hide') }, x);
     close.addEventListener('click', closeReach);
     reach = { ask, close, card: el('aside', { class: 'card reach' },
       el('div', { class: 'reach-say' }, el('h2', { text: L('Need something custom?') }), el('p', {}, ask, ' ', L('The mcstats team can build it for your server. Message us on Discord or send us an email.'))),
@@ -4157,7 +4171,9 @@ function paintReach(page, section = null) {
   reach.ask.textContent = section ? REACH_ADMIN[section] ?? REACH_ADMIN.extensions : REACH[page] ?? REACH.extension;
   const onChat = page === 'chat';
   reach.close.hidden = !onChat;
-  reach.card.hidden = onChat && (!(layoutWho.known ? layoutWho.admin : MCS.admin) || Date.now() < reachClosed().due);
+  const admin = layoutWho.known ? layoutWho.admin : MCS.admin;
+  if (onChat && admin) loadReachClosed();
+  reach.card.hidden = onChat && (!admin || !reachClosed || Date.now() < reachClosed.due);
   if (page === 'admin') { if (reach.card.nextElementSibling?.id !== 'adm-bar') $('#adm-bar').before(reach.card); } // over the Save bar
   else { const main = document.querySelector('main'); if (main.lastElementChild !== reach.card) main.append(reach.card); } // (after an extension's page too)
 }

@@ -1663,8 +1663,9 @@ connections; the page reconnects by itself.
   the browser, and a "New" line marks where they start when you open the page. Both the graph and the bar of who's online now
   (along the bottom) fold away, and the page remembers that. On a phone who's online starts folded into its count.
   **Need something custom?** under the log is only for the server's admins; closed, it's back the next day, and a week
-  after each later close (`chatReach` in the browser).
-- **Liveview** (admins): see [Liveview](#liveview).
+  after each later close. That's kept on the mcstats account (`/api/account/reach`, `accounts.reach_closed`), so one admin
+  closing it doesn't close it for the others.
+- **Liveview** (admins, and visitors if they're let in): see [Liveview](#liveview).
 - **Theme**: dark by default on every device; the switch at the top picks light or dark and the choice is
   remembered in the browser.
 - Times are shown in each server's `TZ_NAME` setting (UTC until it's set), or in each viewer's own browser zone
