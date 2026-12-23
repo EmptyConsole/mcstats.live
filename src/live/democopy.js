@@ -27,6 +27,10 @@ const MAX_PLACE_BYTES = 300 * 1024 * 1024;
 const FLUSH_BYTES = 1024 * 1024;
 const STOP_MIN_MS = 2_500;
 const STOP_MAX_MS = 60_000;
+// The copy can wait and the server's players can't: while its ticks take this long (a tick has 50 ms), three times in a row,
+// nothing is copied for a while. The mod sends visitors away over the same number.
+const SLOW_MSPT = 45, SLOW_TIMES = 3;
+const REST_MS = 10 * 60_000;
 const ASSET_CHUNK = 1024 * 1024;
 const EMPTY_BYTES = 30; // a section with nothing to draw compresses to less than this
 const ASSET_NAMES = /[0-9a-f]{64}\.(?:png|json)/g;
@@ -262,7 +266,7 @@ export class DemoCapture {
     }
     // visitors first: it waits while more than half the places are taken
     if (this.seats.liveSockets().size > SEATS / 2) return;
-    if (!(await this.todo()) || !(await this.seats.can()).ok) return;
+    if (Date.now() < ((await this.ctx.storage.get('demo_rest')) || 0) || !(await this.todo()) || !(await this.seats.can()).ok) return;
     if (!this.relay.mod()) await this.relay.askMod(); // it starts when the mod is there (modUp)
     else await this.begin();
   }
@@ -270,13 +274,13 @@ export class DemoCapture {
   async begin() {
     if (this.run) return;
     const next = await this.todo();
-    if (!next || !this.relay.mod() || !(await this.seats.can()).ok || this.run) return;
+    if (!next || !this.relay.mod() || !(await this.seats.can()).ok || Date.now() < ((await this.ctx.storage.get('demo_rest')) || 0) || this.run) return;
     const { cfg, place, have } = next;
     const had = have[place.id];
     const kept = had?.atlas && had.rev === cfg.rev ? { ...had, done: false } : fresh(cfg.rev, had);
     this.run = {
       place, radius: cfg.radius, kept, plan: null, height: 0, heights: captureHeights(place.y), oy: Math.floor(place.y / 16) * 16,
-      rows: [], size: 0, heard: Date.now(), stopAt: 0, quiet: 0, ready: false,
+      rows: [], size: 0, heard: Date.now(), stopAt: 0, quiet: 0, slow: 0, ready: false,
     };
     this.relay.toMod(`o${JSON.stringify(openMessage(CAPTURE_V, place, cfg.radius, 'copy'))}`);
     console.log(`liveview copy: capturing ${place.id} from stop ${kept.stop}`);
@@ -351,6 +355,10 @@ export class DemoCapture {
     } else if (type === 'atlas') {
       if (!run.ready) this.ctx.waitUntil(this.textures(m).then(() => this.drawnWith(run, m)).then(() => { if (this.run === run) { run.ready = true; this.go(); } }).catch((err) => { console.error('liveview copy: textures:', err.message); this.stop(); }));
     } else if (type === 'assets_error') {
+      this.stop();
+    } else if (type === 'status' && (run.slow = m.mspt > SLOW_MSPT ? run.slow + 1 : 0) >= SLOW_TIMES) {
+      console.log(`liveview copy: the server is busy (${m.mspt} ms a tick), so ${run.place.id} waits`);
+      this.ctx.waitUntil(this.ctx.storage.put('demo_rest', Date.now() + REST_MS));
       this.stop();
     } else if (run.ready && run.stopAt) {
       const been = Date.now() - run.stopAt;

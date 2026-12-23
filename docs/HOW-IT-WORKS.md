@@ -864,7 +864,8 @@ they could send (mod/PROTOCOL.md → The home page's demo).
   with (a Minecraft or mod update, say), the mod sends visitors the terrain itself, as before.
 - **Each copy keeps the textures it was made with.** A section of terrain says where on the game's texture sheet (the atlas) each
   face is, so it can only be drawn with that same sheet. The sheet's address is saved with each location's copy and the page
-  loads that one. If the server's changes while a copy is being made, that copy is begun again. **Copy again** on Admin →
+  loads that one. If the server's changes while a copy is being made, that copy is begun again.
+  Copying stops for ten minutes whenever the server's ticks take over 45 ms, so a full server gets its copies at a quieter time. **Copy again** on Admin →
   Liveview makes one afresh; raising `"rev"` in the setting below does it for all of them.
 - **Its server's admins decide what visitors get**, on **Admin → Liveview** (whoever may manage the server and use Liveview): which
   locations are public, how far from one they may go (50 to 1000 blocks, the mod's own limit), and whether they may watch the real

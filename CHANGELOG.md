@@ -34,7 +34,7 @@ Nothing yet.
   (or in your browser if you aren't signed in to one), and Reset puts them all back.
 - **Liveview settings** has render distance, up to what your server sends, and how much scrolling changes the fly speed. Scrolling changes it less than before.
 - **The home page's Liveview has solid blocks again.** Most faces were see-through or had the wrong texture, because its copy
-  of the world was made with an older set of textures. Each location is now copied again by itself; until that's done it can only be seen live,
+  of the world was made with an older set of textures. Each location is now copied again by itself, while the server isn't busy; until that's done it can only be seen live,
   and if the server gets busy meanwhile you keep the ground you were looking at.
 - **Liveview has a Locations button** (or L), to jump to places you've saved. **Save this spot** adds where you are.
 - **Admin → Liveview** is a new page for those locations. For the server on mcstats.live's home page it also sets what visitors

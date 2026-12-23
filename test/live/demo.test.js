@@ -340,6 +340,30 @@ describe('the copy', () => {
     await runInDurableObject(relay(), (o) => o.capture.stop());
   });
 
+  it('waits while the server’s ticks are slow, and goes on once it has rested', async () => {
+    await mod.connect();
+    await runInDurableObject(relay(), async (o, st) => {
+      o.capture.all = null;
+      await st.storage.delete(['demo_copies', 'demo_rest']);
+      delete o.capture.begin;
+      await o.capture.begin();
+    });
+    const running = () => runInDurableObject(relay(), (o) => !!o.capture.run);
+    expect(await running()).toBe(true);
+    const status = (mspt) => JSON.stringify({ type: 'status', mspt, pending: 9 });
+    mod.frames(2000, status(60), status(60), status(20), status(60), status(60)); // now and then is nothing
+    await new Promise((done) => setTimeout(done, 100));
+    expect(await running()).toBe(true);
+    mod.frames(2000, status(60));
+    await until(async () => !(await running()));
+    expect(mod.got).toContain('g2000');
+    await runInDurableObject(relay(), async (o) => { await o.capture.begin(); await o.capture.nudge(); });
+    expect(await running()).toBe(false);
+    await runInDurableObject(relay(), async (o, st) => { await st.storage.put('demo_rest', Date.now() - 1); await o.capture.begin(); });
+    expect(await running()).toBe(true);
+    await runInDurableObject(relay(), (o) => o.capture.stop());
+  });
+
   it('isn’t shown when nobody wrote down what it was drawn with, and each is shown with its own textures', async () => {
     const done = (atlas) => ({ rev: 1, radius: 1000, done: true, center: { x: 1, y: 2, z: 3 }, ...(atlas && { atlas: { url: atlas, meta: '/m.json', size: 256 } }) });
     const state = async (copies) => {
