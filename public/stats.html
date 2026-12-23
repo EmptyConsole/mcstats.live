@@ -532,6 +532,7 @@
             <a href="#/admin/layout" id="adm-tab-layout">Layout &amp; UI<i class="adm-rail-n" hidden></i></a>
             <a href="#/admin/server" id="adm-tab-server">Server<i class="adm-rail-n" hidden></i></a>
             <a href="#/admin/extensions" id="adm-tab-extensions">Extensions<i class="adm-rail-n" hidden></i></a>
+            <a href="#/admin/liveview" id="adm-tab-liveview">Liveview</a>
             <a href="#/admin/discord" id="adm-tab-discord">Discord</a>
             <a href="#/admin/network" id="adm-tab-network">Network</a>
             <!-- owners and super admins only (app.js shows it once /api/me says so) -->
@@ -557,6 +558,7 @@
           <div id="roles" hidden></div>
           <div id="discord-admin" hidden></div>
           <div id="network-admin" hidden></div>
+          <div id="live-admin" hidden></div>
           <div id="perf-admin" hidden></div>
           <div id="import-admin" hidden></div>
           <div id="export-admin" hidden></div>
@@ -645,6 +647,7 @@
               </div>
               <div class="lv-tools">
                 <button type="button" id="lv-menu-btn" title="Players: go to them, follow them, open inventories (M)" aria-expanded="false" aria-controls="lv-side"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="5" r="2.6"/><path d="M3 14c.6-2.9 2.6-4.4 5-4.4s4.4 1.5 5 4.4"/></svg><span>Players</span></button>
+                <button type="button" id="lv-places-btn" title="Locations to jump to (L)" aria-expanded="false" aria-controls="lv-places"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 14.2S3.4 9.9 3.4 6.4a4.6 4.6 0 0 1 9.2 0C12.6 9.9 8 14.2 8 14.2z"/><circle cx="8" cy="6.4" r="1.5"/></svg><span>Locations</span></button>
                 <button type="button" id="lv-chat-btn" title="Chat and commands (T, Enter or /)" aria-expanded="false" aria-controls="lv-chat-form"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></svg><span>Chat</span></button>
                 <button type="button" id="lv-keys-btn" title="What the keys and mouse do" aria-expanded="false" aria-controls="lv-keys"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8"/><path d="M4 6.5h1M7.5 6.5h1M11 6.5h1M4.5 9.5h7"/></svg><span>Keys</span></button>
                 <button type="button" id="lv-settings-btn" title="Fly speed, mouse, field of view, render distance, sky and weather" aria-expanded="false" aria-controls="lv-settings"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/><path d="M5.5 3v3M10.5 6.5v3M7 10v3"/></svg><span>Settings</span></button>
@@ -663,6 +666,11 @@
                 <label class="adm-check"><input type="checkbox" id="lv-set-clouds"> Clouds</label>
                 <label class="adm-check"><input type="checkbox" id="lv-set-weather"> Rain, thunder and lightning</label>
               </form>
+              <div class="lv-pop ld-places" id="lv-places" hidden>
+                <div class="lv-pop-head"><h3>Locations</h3><button type="button" class="icon-btn" id="lv-places-close" aria-label="Close" title="Close (Esc)"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
+                <div id="lv-places-list"></div>
+                <button type="button" class="btn" id="lv-places-save" title="Name it on Admin → Liveview" hidden>Save this spot</button>
+              </div>
               <div class="lv-pop lv-keys" id="lv-keys" hidden>
                 <div class="lv-pop-head"><h3>Keys and mouse</h3><button type="button" class="btn btn-quiet" id="lv-keys-reset" title="Put every key back to its default">Reset</button><button type="button" class="icon-btn" id="lv-keys-close" aria-label="Close" title="Close (Esc)"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
                 <p class="lv-keys-note" id="lv-keys-said" role="status"></p>
@@ -673,6 +681,7 @@
                   <dt><button type="button" class="lv-cap" data-bind="forward">W</button><button type="button" class="lv-cap" data-bind="left">A</button><button type="button" class="lv-cap" data-bind="back">S</button><button type="button" class="lv-cap" data-bind="right">D</button></dt><dd>Move.</dd>
                   <dt><button type="button" class="lv-cap" data-bind="up">Space</button><button type="button" class="lv-cap" data-bind="down">Shift</button></dt><dd>Up and down.</dd>
                   <dt><button type="button" class="lv-cap" data-bind="fast">Ctrl</button></dt><dd>Faster. Scroll while flying to set the speed.</dd>
+                  <dt><button type="button" class="lv-cap" data-bind="locations">L</button></dt><dd>Locations to jump to.</dd>
                 </dl>
                 <h4>Players and blocks</h4>
                 <dl>

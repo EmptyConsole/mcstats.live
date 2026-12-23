@@ -246,6 +246,8 @@ async function loadAtlas(msg) {
     for (let i = 0; i < a.frameCount; i++) frames.push(ctx2d.getImageData(r.u, r.v + i * a.frameHeight, r.w, a.frameHeight));
     anims.push({ x: r.u, y: r.v, frametime: Math.max(1, a.frametime || 1), order: a.frames, frames, shown: 0 });
   }
+  // what's drawn already says where on the last sheet its textures are, which is somewhere else on this one
+  if (atlas.url && atlas.url !== msg.url) clearSections();
   if (atlas.texture) atlas.texture.dispose();
   if (atlas.cells) atlas.cells.dispose();
   Object.assign(atlas, { ready: true, url: msg.url, metaUrl: msg.meta, meta, size, texture, cells, cellTranslucent, cellCount, canvas: pixels, anims });
@@ -2590,7 +2592,7 @@ function demoScreenBar(bar) {
   };
   bar.append(Object.assign(document.createElement('span'), { className: 'screen-who', textContent: (p ? p.name || 'Player' : 'Player') + (kind === 'ender' ? '’s ender chest' : '’s inventory') }));
   button(kind === 'ender' ? 'Inventory' : 'Ender chest', () => openInventory(uuid, kind !== 'ender'));
-  button('Follow', () => { closeScreen(); startFollow(uuid); canvas.focus({ preventScroll: true }); }, ' btn-primary');
+  if (!HOME || HOME.may('follow')) button('Follow', () => { closeScreen(); startFollow(uuid); canvas.focus({ preventScroll: true }); }, ' btn-primary');
 }
 
 // The paper-doll player in the inventory screen, drawn with the same model as the world view.
@@ -3744,7 +3746,7 @@ function applySettings() {
   saveSettings();
 }
 function toggleSettings(open = settingsEl.hidden) {
-  if (open) { toggleKeys(false); toggleSide(false); } // (one at a time: they open in the same place)
+  if (open) { toggleKeys(false); toggleSide(false); togglePlaces(false); } // (one at a time: they open in the same place)
   settingsEl.hidden = !open;
   $('settings-btn').setAttribute('aria-expanded', String(open));
   if (open) { if (document.pointerLockElement === canvas) document.exitPointerLock(); paintSettings(); }
@@ -3802,11 +3804,11 @@ function hideFar() {
 const HELD = new Set(['forward', 'left', 'back', 'right', 'up', 'down', 'fast']);
 const KEYS_DEFAULT = {
   forward: ['KeyW'], left: ['KeyA'], back: ['KeyS'], right: ['KeyD'], up: ['Space'], down: ['Shift'], fast: ['Control'],
-  inventory: ['e'], players: ['m'], view: ['v'], chat: ['t', 'enter'], command: ['/'], fullscreen: ['f'],
+  inventory: ['e'], players: ['m'], locations: ['l'], view: ['v'], chat: ['t', 'enter'], command: ['/'], fullscreen: ['f'],
 };
 const KEYS_NAME = {
   forward: 'Forward', left: 'Left', back: 'Back', right: 'Right', up: 'Up', down: 'Down', fast: 'Faster',
-  inventory: 'Inventory', players: 'Players', view: 'Switch the view', chat: 'Chat', command: 'Command', fullscreen: 'Fullscreen',
+  inventory: 'Inventory', players: 'Players', locations: 'Locations', view: 'Switch the view', chat: 'Chat', command: 'Command', fullscreen: 'Fullscreen',
 };
 const binds = structuredClone(KEYS_DEFAULT); // action -> its keys; null where another action took one
 const codeOf = (event) => event.code.replace(/^(Shift|Control|Alt)(Left|Right)$/, '$1');
@@ -4039,7 +4041,7 @@ function frame(now) {
     hudAt = now;
     const p = camera.position;
     hudPos.textContent = DEMO ? DEMO.placeName(p) : p.x.toFixed(1) + '  ' + p.y.toFixed(1) + '  ' + p.z.toFixed(1);
-    hudMore.textContent = (HOME ? 'Overworld' : dimName(cameraDim)) + (now - speedShownAt < 2000 ? ', flying at ' + settings.speed.toFixed(settings.speed < 10 ? 1 : 0) + ' blocks a second' : '');
+    hudMore.textContent = (HOME ? HOME.where(p, dimName(cameraDim)) : dimName(cameraDim)) + (now - speedShownAt < 2000 ? ', flying at ' + settings.speed.toFixed(settings.speed < 10 ? 1 : 0) + ' blocks a second' : '');
   }
   if (active) frameRequest = requestAnimationFrame(frame);
   else frameRequest = 0;
@@ -4204,6 +4206,8 @@ async function openView() {
     }
     if (next.signedOut) { showGate('signedOut'); return; }
     access = next.forbidden ? { forbidden: true } : next;
+    $('places-save').hidden = !access.may_save;
+    if (!placesEl.hidden) paintPlaces();
     const kind = gateFor(access);
     if (kind) {
       disconnect();
@@ -5366,7 +5370,7 @@ const FOLLOW_LABEL = { first: 'First person', back: 'Behind', front: 'In front' 
 const followBar = $('follow-bar');
 function startFollow(uuid, mode = 'first') {
   const target = players.get(uuid);
-  if (!target) return;
+  if (!target || (HOME && !HOME.may('follow'))) return;
   following = uuid;
   followMode = mode;
   if (target.dimension && target.dimension !== cameraDim) setCameraDimension(target.dimension);
@@ -5514,7 +5518,7 @@ async function serverCommand(command) {
 // ---------- the players menu: teleport, spectate, inventories, edit ----------
 const side = $('side');
 function toggleSide(open = side.hidden) {
-  if (open) { toggleSettings(false); toggleKeys(false); if (chatOpen) closeChat(); }
+  if (open) { toggleSettings(false); toggleKeys(false); togglePlaces(false); if (chatOpen) closeChat(); }
   side.hidden = !open;
   $('menu-btn').setAttribute('aria-expanded', String(open));
   if (open) { if (document.pointerLockElement === canvas) document.exitPointerLock(); paintSide(true); }
@@ -5641,6 +5645,48 @@ function paintSide(force) {
   }));
 }
 
+// ---------- the locations: places the server's admins saved on Admin → Liveview, to jump to ----------
+// (GET /api/liveview gives them, src/live/places.js. The landing page's own are in its side panel: homelivedemo.js.)
+const placesEl = $('places');
+function togglePlaces(open = placesEl.hidden) {
+  if (DEMO) return;
+  if (open) { toggleSettings(false); toggleKeys(false); toggleSide(false); paintPlaces(); }
+  placesEl.hidden = !open;
+  $('places-btn').setAttribute('aria-expanded', String(open));
+  if (open && document.pointerLockElement === canvas) document.exitPointerLock();
+}
+function goToPlace(place) {
+  togglePlaces(false);
+  velocity.set(0, 0, 0);
+  yaw = Math.PI - (place.yaw ?? 180) * Math.PI / 180;
+  pitch = -(place.pitch ?? 5) * Math.PI / 180;
+  teleportCamera(place.x, place.y + 1.6, place.z, place.dimension);
+  canvas.focus({ preventScroll: true });
+}
+function paintPlaces() {
+  const list = access?.places || [];
+  $('places-list').replaceChildren(...(list.length ? list.map((p) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'ld-place' });
+    b.append(Object.assign(document.createElement('span'), { textContent: p.name }),
+      Object.assign(document.createElement('small'), { textContent: [p.x, p.y, p.z].map(Math.floor).join(' ') + (p.dimension === 'minecraft:overworld' ? '' : ', ' + dimName(p.dimension)) }));
+    b.addEventListener('click', () => goToPlace(p));
+    return b;
+  }) : [Object.assign(document.createElement('p'), { className: 'lv-keys-note', textContent: 'No locations yet.' + (access?.may_save ? ' Fly to a place worth coming back to and save it.' : '') })]));
+}
+if (!DEMO) {
+  $('places-btn').addEventListener('click', () => togglePlaces());
+  $('places-close').addEventListener('click', () => { togglePlaces(false); canvas.focus(); });
+  placesEl.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); togglePlaces(false); canvas.focus(); } });
+  // Admin → Liveview opens with where the camera is filled in, for a name (app.js showLiveAdmin takes it)
+  $('places-save').addEventListener('click', () => {
+    const to2 = (n) => Math.round(n * 100) / 100, c = camera.position;
+    const turn = 180 - yaw * 180 / Math.PI;
+    const place = { x: to2(c.x), y: to2(c.y - 1.6), z: to2(c.z), dimension: cameraDim, yaw: Math.round((((turn + 180) % 360) + 360) % 360 - 180), pitch: Math.round(-pitch * 180 / Math.PI), ...(lvBackend && { backend: lvBackend }) };
+    try { sessionStorage.setItem('mcs-lv-place', JSON.stringify(place)); } catch { /* typed there, then */ }
+    location.hash = '#/admin/liveview';
+  });
+}
+
 // ---------- game screens over the world: a player's inventory, an ender chest, a block container ----------
 const screenWrap = $('screen-wrap'), screenHost = $('screen-host');
 screenWrap.tabIndex = -1;
@@ -5673,6 +5719,10 @@ function showScreen(fields) {
   if (!side.hidden) toggleSide(false);
 }
 function openInventory(uuid, ender = false) {
+  if (HOME && !HOME.may('inventories')) { // (the server's admins switched them off for visitors: Admin → Liveview)
+    if (HOME.may('follow')) startFollow(uuid); else toast('Inventories are switched off here.', true);
+    return;
+  }
   subscribe(uuid);
   showScreen({ kind: ender ? 'ender' : 'inventory', uuid });
   paintScreen();
@@ -5698,6 +5748,7 @@ function openContainerAt(x, y, z) {
     return;
   }
   if (!socket || socket.readyState !== WebSocket.OPEN) return;
+  if (HOME && !HOME.may('chests')) { toast('Opening chests is switched off here.', true); return; }
   // The inventory underneath: the player you follow, else the nearest one in this dimension.
   const player = HOME ? null : following && players.get(following) ? following : nearestPlayer(x, y, z);
   showScreen({ kind: 'container', at: [x, y, z], player });
@@ -5819,6 +5870,7 @@ document.addEventListener('keydown', (event) => {
   // Enter and Space press the button they're on, as anywhere
   if ((event.key === 'Enter' || event.key === ' ') && document.activeElement?.tagName === 'BUTTON') return;
   if (event.key === 'Escape' && !side.hidden) { toggleSide(false); return; }
+  if (event.key === 'Escape' && !placesEl.hidden && !DEMO) { togglePlaces(false); return; }
   if (event.key === 'Escape' && !settingsEl.hidden) { toggleSettings(false); return; }
   if (event.key === 'Escape' && !keysEl.hidden) { toggleKeys(false); return; }
   if (event.key === 'Escape' && following) { stopFollow(); return; }
@@ -5826,6 +5878,7 @@ document.addEventListener('keydown', (event) => {
   if (isKey(event, 'chat')) { event.preventDefault(); openChat(''); }
   else if (isKey(event, 'command') && !DEMO) { event.preventDefault(); openChat('/'); }
   else if (isKey(event, 'players')) { event.preventDefault(); toggleSide(); }
+  else if (isKey(event, 'locations') && !DEMO) { event.preventDefault(); togglePlaces(); }
   else if (isKey(event, 'fullscreen')) { event.preventDefault(); toggleFullscreen(); }
   else if (isKey(event, 'inventory')) {
     event.preventDefault();
@@ -5951,7 +6004,7 @@ function hash(text) {
 // ---------- the keys panel ----------
 const keysEl = $('keys');
 function toggleKeys(open = keysEl.hidden) {
-  if (open) { toggleSettings(false); toggleSide(false); }
+  if (open) { toggleSettings(false); toggleSide(false); togglePlaces(false); }
   else stopAsking();
   keysEl.hidden = !open;
   $('keys-btn').setAttribute('aria-expanded', String(open));
@@ -5988,6 +6041,7 @@ function paintKeys() {
   const said = (action, slot) => keyLabel(action, slot);
   const list = (...names) => { const have = names.filter(Boolean); return have.length ? ' (' + (have.length > 1 ? have.slice(0, -1).join(', ') + ' or ' + have.at(-1) : have[0]) + ')' : ''; };
   $('menu-btn').title = 'Players: go to them, follow them, open inventories' + list(said('players'));
+  $('places-btn').title = 'Locations to jump to' + list(said('locations'));
   $('chat-btn').title = 'Chat and commands' + list(said('chat'), said('chat', 1), said('command'));
   $('full-btn').title = 'Fullscreen' + list(said('fullscreen'));
 }
@@ -6048,6 +6102,8 @@ function useKeys(saved) {
     const list = saved && Array.isArray(saved[action]) ? saved[action] : usual;
     binds[action] = usual.map((key, i) => (list[i] === null || typeof list[i] === 'string' ? list[i] || null : key));
   }
+  // a key someone had already given another action before Locations had one stays that action's
+  if (!saved?.locations && Object.entries(binds).some(([action, list]) => action !== 'locations' && list.includes(binds.locations[0]))) binds.locations = [null];
   keys.clear();
   paintKeys();
 }
@@ -6133,7 +6189,7 @@ export const unseenCount = () => unseen;
 // What the landing page's Liveview (public/js/home/homelivedemo.js) works this with.
 export const parts = DEMO && {
   THREE, scene, camera, canvas, players, sections, queueSection, dropSection, clearSections, loadAtlas, readBatch, pushChat, plain, toast, redrawChat,
-  closeScreen, toggleSide, toggleKeys, stopFollow, applySky, sendCamera,
+  closeScreen, toggleSide, toggleKeys, stopFollow, applySky, sendCamera, setCameraDimension,
   // the socket to send looks to, or null while there's nobody to send them to
   use(ws) {
     socket = ws;
@@ -6163,7 +6219,7 @@ export const parts = DEMO && {
   following: () => following,
   // and a rewind (public/js/dashboard/rewind.js)
   ...(REWIND && {
-    entities, slots, hermite, startInflate, handleFrame, onServerMessage, spawnServerParticles, startFollow, flyTo, setCameraDimension, toggleSide, subscribe, prettyId, uniforms,
+    entities, slots, hermite, startInflate, handleFrame, onServerMessage, spawnServerParticles, startFollow, flyTo, toggleSide, subscribe, prettyId, uniforms,
     cameraDim: () => cameraDim, followMode: () => followMode, applySlots, paintSide, openInventory, openContainerAt,
     // a line of chat, as the game's chat showed it
     said(m) { pushChat(chatSegmentsFor(m)); },

@@ -304,18 +304,52 @@ describe('the copy', () => {
     const { demoStateFresh } = await import('../../src/live/demo.js');
     demoStateFresh();
     const d = await (await call('/api/site/demo')).json();
-    expect(d).toMatchObject({ live: false, atlas: { size: 256 }, places: [{ id: 'one', copy: { v: 1, radius: 224, done: false, x: 1.5, y: 6, z: 3 } }, { id: 'two', copy: null }] });
+    expect(d).toMatchObject({ live: false, places: [{ id: 'one', copy: { atlas: { url: `/api/liveview/assets/${NAME}`, size: 256 }, radius: 224, done: false, x: 1.5, y: 6, z: 3 } }, { id: 'two', copy: null }] });
+    const { v } = d.places[0].copy; // its own number, never the setting's "rev": tiles are cached for a year under it
 
-    const tile = await call('/api/site/demo/copy/one/1/0.-1');
+    const tile = await call(`/api/site/demo/copy/one/${v}/0.-1`);
     expect(tile.status).toBe(200);
     expect(tile.headers.get('Cache-Control')).toContain('immutable');
     const bytes = new Uint8Array(await tile.arrayBuffer());
     expect(bytes.length).toBe(3 * (5 + frame(0, 0, 0).length)); // columns 1, 2 and 3
-    expect((await call('/api/site/demo/copy/one/1/2.-1')).headers.get('Cache-Control')).toContain('immutable');
-    expect((await call('/api/site/demo/copy/one/1/9.9')).headers.get('Cache-Control')).toContain('max-age=60');
-    for (const bad of ['one/2/0.0', 'two/1/0.0', 'three/1/0.0', 'one/1/0']) expect((await call(`/api/site/demo/copy/${bad}`)).status).toBe(404);
+    expect((await call(`/api/site/demo/copy/one/${v}/2.-1`)).headers.get('Cache-Control')).toContain('immutable');
+    expect((await call(`/api/site/demo/copy/one/${v}/9.9`)).headers.get('Cache-Control')).toContain('max-age=60');
+    for (const bad of ['one/1/0.0', `two/${v}/0.0`, `three/${v}/0.0`, `one/${v}/0`, `one/${v}/40.0`]) expect((await call(`/api/site/demo/copy/${bad}`)).status).toBe(404);
     expect(await (await call(`/api/site/demo/assets/${MORE}`)).text()).toBe(`bytes of ${MORE}`);
     expect((await call(`/api/site/demo/assets/${'d'.repeat(64)}.png`)).status).toBe(503);
+  });
+
+  // The home page's world was once drawn with the wrong textures: a new version of the mod packed them another way while the copy
+  // was being made, and what had been copied before that still pointed at where they used to be.
+  it('is begun again when the textures it was begun with are no longer the server’s', async () => {
+    const old = { rev: 1, v: 5, stop: 9, ring: 1, radius: 224, done: false, bytes: 10, atlas: { url: '/api/liveview/assets/old.png', meta: '/m.json', size: 256 }, center: { x: 1, y: 2, z: 3 } };
+    await runInDurableObject(relay(), async (o, st) => {
+      o.capture.all = null;
+      await st.storage.put({ demo_copies: { one: old }, demo_atlas: { url: '/api/liveview/assets/new.png', meta: '/n.json', size: 512 } });
+    });
+    await mod.connect();
+    await runInDurableObject(relay(), async (o) => { delete o.capture.begin; await o.capture.begin(); });
+    await until(() => mod.opened().find((o) => o.v === 2000));
+    const hello = JSON.stringify({ type: 'hello', view: { cameraChunkRadius: 8 }, demo: { radius: 1000, x: 1.5, y: 6, z: 3 } });
+    mod.frames(2000, hello, JSON.stringify({ type: 'atlas', url: '/api/liveview/assets/new.png', meta: '/n.json', size: 512 }));
+    const saved = await until(() => runInDurableObject(relay(), async (o, st) => { const c = (await st.storage.get('demo_copies')).one; return c.v !== 5 && c; }));
+    expect(saved).toMatchObject({ stop: 0, radius: 0, atlas: { url: '/api/liveview/assets/new.png' } });
+    // from the middle again
+    await until(() => mod.got.some((t) => t.startsWith('m2000 ')));
+    expect(JSON.parse(mod.got.find((t) => t.startsWith('m2000 ')).slice(6))).toMatchObject({ x: 8, z: 8 });
+    await runInDurableObject(relay(), (o) => o.capture.stop());
+  });
+
+  it('isn’t shown when nobody wrote down what it was drawn with, and each is shown with its own textures', async () => {
+    const done = (atlas) => ({ rev: 1, radius: 1000, done: true, center: { x: 1, y: 2, z: 3 }, ...(atlas && { atlas: { url: atlas, meta: '/m.json', size: 256 } }) });
+    const state = async (copies) => {
+      await runInDurableObject(relay(), async (o, st) => { o.capture.all = null; await st.storage.put({ demo_copies: copies, demo_atlas: { url: '/b.png', meta: '/m.json', size: 256 } }); });
+      return runInDurableObject(relay(), async (o) => ({ copies: (await o.capture.state()).places.map((p) => p.copy), todo: (await o.capture.todo())?.place.id }));
+    };
+    expect(await state({ one: done(null), two: done('/b.png') })).toMatchObject({ copies: [null, { atlas: { url: '/b.png' } }], todo: 'one' });
+    const each = await state({ one: done('/a.png'), two: done('/b.png') });
+    expect(each).toMatchObject({ copies: [{ atlas: { url: '/a.png' } }, { atlas: { url: '/b.png' } }] });
+    expect(each.todo).toBeUndefined();
   });
 });
 
@@ -334,7 +368,7 @@ describe('the copy under those watching live', () => {
     await runInDurableObject(relay(), async (o, st) => {
       o.keep.bad.clear();
       o.capture.all = null;
-      await st.storage.put({ demo_copies: { one: { rev: 1, radius: 1000, done: true, center: { x: 1.5, y: 6, z: 3 } } }, demo_atlas: { url: URL, meta: '/m.json', size: 256 } });
+      await st.storage.put({ demo_copies: { one: { rev: 1, atlas: { url: URL, meta: '/m.json', size: 256 }, radius: 1000, done: true, center: { x: 1.5, y: 6, z: 3 } } }, demo_atlas: { url: URL, meta: '/m.json', size: 256 } });
     });
     mod = await startMod(keeps);
     await scheduler.wait(50);

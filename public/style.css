@@ -3359,7 +3359,8 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 @media (prefers-reduced-motion: reduce) {
   .home-real::before { animation: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--critical) 25%, transparent); }
 }
-.home-ftext .home-real, .home-live-head .home-real { margin-top: 14px; }
+.home-ftext .home-real { margin-top: 14px; }
+.home-live-head .home-real { margin-top: 6px; }
 /* once over the three small panels, at their top left */
 .home-more .home-more-real { grid-column: 1 / -1; margin: 0 0 -2px; }
 .home-ftext .home-try { margin-top: 18px; font-size: 13px; color: var(--muted); }
@@ -3413,10 +3414,9 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 
 /* ---- Liveview, as an example to fly around (public/js/home/homelive.js): the real one's World tab, with its own classes (.lv-…) ---- */
 .home-live { --gap: 100px; }
-.home-live-head { max-width: 640px; margin: 0 0 24px; }
+.home-live-head { max-width: 760px; margin: 0 0 8px; }
 .home-live-head h2 { font: 400 40px/1 var(--px-40); margin: 0 0 10px; text-wrap: balance; text-shadow: 3px 3px 0 var(--title-shadow); }
 .home-live-head p { margin: 0; font-size: 15.5px; line-height: 1.5; color: var(--ink-2); }
-.home-live-head .home-try { margin-top: 12px; font-size: 13px; color: var(--muted); }
 .home-live-body > .card, .home-live-body .grid2 > .card { margin: 0; }
 .home-live-body .tiles { margin: 14px 0; }
 .home-live-body .card-head .range-ctl { flex-wrap: wrap; justify-content: flex-end; }
@@ -3538,13 +3538,13 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .home .mc-held .ld-item, .home .mc-held .ld-glint { left: 0; top: 0; }
 .home .mc-held[hidden] { display: none; }
 /* the real server's (public/js/home/homelivedemo.js): what a demo leaves out, said above it, and the locations to pick from */
-.ld-notes { display: grid; gap: 8px; margin: 0 0 14px; max-width: 860px; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.ld-notes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
 .ld-notes p { margin: 0; }
-.ld-note-copy { padding: 9px 12px; color: var(--ink); background: color-mix(in srgb, var(--warning) 12%, var(--surface)); box-shadow: inset 3px 0 0 var(--warning); }
+.ld-note-copy { padding: 4px 10px; color: var(--ink); background: color-mix(in srgb, var(--warning) 12%, var(--surface)); box-shadow: inset 3px 0 0 var(--warning); }
 .ld-real > .ld-view { cursor: crosshair; }
 .ld-real .lv-chat { width: auto; }
 .ld-places { width: min(260px, calc(100% - 24px)); }
-.ld-places #lv-side-list { display: grid; gap: 2px; margin: 0 -6px -4px; }
+.ld-places :is(#lv-side-list, #lv-places-list) { display: grid; gap: 2px; margin: 0 -6px -4px; }
 .ld-place { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 8px; border: 0; font: inherit; font-size: 13.5px; font-weight: 600; text-align: left; color: var(--ink); background: none; cursor: pointer; }
 .ld-place small { font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; }
 .ld-place:hover:not(:disabled) { background: var(--surface-2); }
@@ -4404,6 +4404,17 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .net-config { margin: 0; padding: 10px 12px; background: var(--surface); font-size: 12px; line-height: 1.5; overflow-x: auto; white-space: pre; user-select: all; max-height: 260px; }
 .net-warn { padding: 12px 16px; margin-bottom: 16px; border-left: 4px solid var(--critical); }
 @media (max-width: 760px) { .net-row { grid-template-columns: 1fr; } .net-actions { justify-content: flex-start; } }
+
+/* ---------- Admin → Liveview (public/js/dashboard/app.js renderLiveAdmin): rows and forms are Network's ---------- */
+.live-form { display: grid; gap: 12px; padding: 12px 14px; background: var(--surface-2); }
+.live-form h3 { margin: 0; font-size: 14px; }
+.live-xyz .site-field { min-width: 0; }
+.live-xyz .adm-input, .live-reach { width: 100px; }
+.live-fields .adm-note:last-child { margin: 4px 0 0; }
+#live-admin .dsc-check .site-hint { display: block; }
+/* a permission that gives something away: amber while it's on */
+#live-admin .live-tick { padding-left: 12px; box-shadow: inset 3px 0 0 var(--grid); }
+#live-admin .live-risk.on { box-shadow: inset 3px 0 0 var(--warning); }
 
 /* the top bar's server menu, on a network: All servers or one, with that one's colour beside it */
 .bk-pick-wrap { display: inline-flex; align-items: center; gap: 6px; flex: none; }

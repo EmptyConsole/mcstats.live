@@ -837,6 +837,10 @@ GB-seconds a day. A page left on another tab of the dashboard lets go of its con
 in a background browser tab after 2 minutes; both pick it up again when you come back. At most 8 pages can watch
 at once.
 
+**Locations.** The Locations button (or L) jumps to places the server's admins saved: **Save this spot** there takes where the
+camera is, or type them on **Admin → Liveview** (`#/admin/liveview`, `GET/POST /api/admin/liveview`, `src/live/places.js`). They're the
+server's `LIVE_PLACES` setting, 16 at most, each for one server of a network, and go only to accounts that may use Liveview.
+
 ### Liveview on the home page
 
 The home page shows the real world of its example server (above) to anyone, near a few chosen locations. Visitors can look,
@@ -857,11 +861,20 @@ they could send (mod/PROTOCOL.md → The home page's demo).
   however many are watching. They go to the visitors there at once and into the copy within 30 seconds, and the tile's
   address gets a new number, so tiles can be cached for a year. Further out, the copy is as it was when it was made.
   With an older mod, a copy that isn't finished, or a server whose textures aren't the ones the copy was made
-  with (a Minecraft update, say; raise `"rev"`), the mod sends visitors the terrain itself, as before.
+  with (a Minecraft or mod update, say), the mod sends visitors the terrain itself, as before.
+- **Each copy keeps the textures it was made with.** A section of terrain says where on the game's texture sheet (the atlas) each
+  face is, so it can only be drawn with that same sheet. The sheet's address is saved with each location's copy and the page
+  loads that one. If the server's changes while a copy is being made, that copy is begun again. **Copy again** on Admin →
+  Liveview makes one afresh; raising `"rev"` in the setting below does it for all of them.
+- **Its server's admins decide what visitors get**, on **Admin → Liveview** (whoever may manage the server and use Liveview): which
+  locations are public, how far from one they may go (50 to 1000 blocks, the mod's own limit), and whether they may watch the real
+  server, follow players, open inventories, open chests and see coordinates (off unless switched on). What gives something away asks
+  first, and stays marked amber. A change reaches everyone watching at once. The relay holds visitors to it
+  (`src/live/demoseats.js`), but for following a player, which only the page can refuse. Commands and item moves aren't there: the mod never takes one from a visitor.
+  A location in the Nether or the End can be public too, but only live: a copy leaves out what no daylight reaches.
 - **Where the locations are is private.** They're only in the directory database's `site_settings`, key `home_demo`
-  (`src/live/democonfig.js` has its shape), go only to that server's mod, and never reach a page: everything a page is sent is
-  measured from the location itself. Never write them in the repository. `"live": false` there is the off switch (everyone
-  gets the copy); raising `"rev"` makes the copy again.
+  (`src/live/democonfig.js` has its shape), and go only to that server's mod and its admins' own pages. Everything a visitor's page is sent is
+  measured from the location itself, unless those admins switch coordinates on. Never write them in the repository.
 - **Without the setting**, on a dev server for example, or until there's a mod or a copy to show, the page has a small
   made-up world instead (`public/js/home/homelive.js`).
 - The page draws with the dashboard's own `public/js/dashboard/liveview.js`, given hooks by `public/js/home/homelivedemo.js`.

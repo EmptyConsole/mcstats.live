@@ -11,10 +11,10 @@
 // be cached for a year. A visitor is told the numbers when they go live, and sent what isn't in the tiles yet.
 //
 // Not done, and the mod sends a visitor everything as before, when: the mod is older; the page is (it says ?tiles=1); the
-// location's copy isn't finished; or the game's textures have changed since the copy was made, which every section's drawing
-// depends on. That last is only known once the mod has said which it has.
+// location's copy isn't finished; or the game's textures aren't the ones the copy was made with (copy.atlas), which every
+// section's drawing depends on. That last is only known once the mod has said which it has.
 import { KEEP_V, openMessage } from './democonfig.js';
-import { copyStub, readSection, TILE } from './democopy.js';
+import { copyStub, readSection, TILE, versionOf } from './democopy.js';
 
 const FLUSH_MS = 30_000;
 const FLUSH_BYTES = 2 * 1024 * 1024;
@@ -56,15 +56,14 @@ export class DemoKeeper {
     await this.closing.get(place.id);
     const cfg = await this.seats.config();
     const copy = (await this.capture.copies())[place.id];
-    const atlas = await this.ctx.storage.get('demo_atlas');
-    if (!atlas || !copy?.done || copy.rev !== cfg?.rev) return false;
+    if (!cfg || !copy?.done || !copy.atlas || copy.rev !== cfg.rev) return false;
     if (this.open.has(place.id)) return true; // someone else got here meanwhile
     let v = KEEP_V;
     while ([...this.open.values()].some((k) => k.v === v)) v++;
     if (v >= KEEP_V + MAX_KEPT_PLACES || this.relay.modAt() !== at) return false;
-    const k = { id: place.id, v, rev: copy.rev, edits: { ...copy.edits }, atlas: atlas.url, fresh: new Map(), size: 0, timer: 0, linger: 0 };
+    const k = { id: place.id, v, rev: versionOf(copy), edits: { ...copy.edits }, atlas: copy.atlas.url, fresh: new Map(), size: 0, timer: 0, linger: 0 };
     this.open.set(place.id, k);
-    this.relay.toMod(`o${JSON.stringify(openMessage(v, place, 'keep'))}`);
+    this.relay.toMod(`o${JSON.stringify(openMessage(v, place, cfg.radius, 'keep'))}`);
     this.ctx.waitUntil(this.tellHashes(k).catch((err) => { console.error('liveview keeper:', err.message); this.fail(k); }));
     return true;
   }
@@ -137,7 +136,7 @@ export class DemoKeeper {
   message(k, bytes) {
     if (!new TextDecoder().decode(bytes.subarray(0, 16)).startsWith('{"type":"atlas"')) return true;
     if (JSON.parse(new TextDecoder().decode(bytes)).url === k.atlas) return true;
-    console.log(`liveview keeper: the server’s textures aren’t the ones ${k.id} was copied with; raise "rev" in home_demo to copy it afresh`);
+    console.log(`liveview keeper: the server’s textures aren’t the ones ${k.id} was copied with; Admin → Liveview can copy it again`);
     this.fail(k);
     return false;
   }

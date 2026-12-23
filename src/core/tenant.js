@@ -39,6 +39,7 @@ import { TEAM_SOURCES, TEAM_USES, TEAM_WORDS } from '../stats/teamsync.js';
 import { cleanBackend, handleNetwork, linkName, shownBackends } from '../stats/backends.js';
 import { configFor, uploadOrigin } from '../site/site.js';
 import { cleanAddress } from '../site/status.js';
+import { handlePlaces } from '../live/places.js';
 import { makeRoom } from '../moderation/ingest.js';
 import { canModerate } from '../moderation/moderation.js';
 import { forMod } from '../moderation/plan.js';
@@ -874,6 +875,8 @@ export class Tenant extends DurableObject {
     if (who && url.pathname === '/api/admin/network') {
       return handleNetwork(this, request, url, who, (key) => configFor(uploadOrigin(this.env, url), key));
     }
+    // Liveview's locations, and what the home page's visitors may do (Admin → Liveview)
+    if (who && url.pathname === '/api/admin/liveview') return handlePlaces(this, request, url, who);
     // its icon (Admin → Server), for anyone who may look at its pages
     if (who && url.pathname === '/api/icon' && request.method === 'GET') {
       const png = this.icon();

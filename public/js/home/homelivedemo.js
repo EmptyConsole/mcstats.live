@@ -10,7 +10,8 @@
 //   the copy      tiles of terrain (/api/site/demo/copy/…). On the real server the ground is drawn from them as well, with what
 //                 has changed since sent as it does (src/live/demokeep.js); with an older mod its own terrain takes their place
 //   around it     what a demo leaves out, the four boxes (live only), who's on and what just happened
-// Everything is measured from the location itself. Where that is in the server's world is never sent here.
+// Everything is measured from the location itself. Where that is in the server's world is never sent here, unless the server's
+// admins switched coordinates on for visitors (a place's `from`; src/live/places.js).
 const VIEW_CHUNKS = 8; // how far the copy is shown, the same as the real one, so that changing over is hardly seen
 const TILE = 4; // columns along a tile's side (src/live/democopy.js)
 const TILES_AT_ONCE = 4;
@@ -124,6 +125,7 @@ const el = (tag, props, ...kids) => { const n = Object.assign(document.createEle
 // home: what home.js shares; state: the answer of GET /api/site/demo.
 export async function mountDemo(home, state) {
   const { L, Ln } = home;
+  const may = (what) => state.may?.[what] !== false; // what the server's admins let visitors do (src/live/democonfig.js MAY)
   const server = home.data.name;
   const body = document.getElementById('lv-demo');
   body.innerHTML = page({
@@ -220,6 +222,7 @@ void main() {
   function showCopy() {
     clearTimeout(copyTimer);
     const c = place.copy;
+    lv.setCameraDimension(place.dimension || 'minecraft:overworld');
     if (showing !== 'copy') {
       const was = showing;
       showing = 'copy';
@@ -233,7 +236,7 @@ void main() {
       return;
     }
     settleAt({ x: c.x, y: c.y, z: c.z, radius: c.radius });
-    if (state.atlas) lv.queueSection(() => lv.loadAtlas(state.atlas));
+    lv.queueSection(() => lv.loadAtlas(c.atlas)); // the textures this copy was made with, which needn't be the next one's
     loadTiles();
   }
   // Draws section frames, as they'd come from the relay: u8 kind 1, u32 length, frame, each.
@@ -266,18 +269,30 @@ void main() {
     feedFrames(now);
   }
   // The relay says whether the ground comes from the tiles, and how often each has changed (their addresses).
+  async function newState() {
+    try {
+      const now = await (await fetch('/api/site/demo')).json();
+      if (now.places?.length) Object.assign(state, { may: now.may, places: state.places.map((p) => Object.assign(p, now.places.find((x) => x.id === p.id))) });
+    } catch { /* asked again with the next one */ }
+  }
+  // Someone on the copy of a location that has none yet, or had its copy made again since this page was loaded
+  let askedAt = 0;
+  async function lookAgain() {
+    if (seat?.live || performance.now() - askedAt < 20_000) return;
+    askedAt = performance.now();
+    const at = place, was = at.copy?.v;
+    await newState();
+    if (place !== at || seat?.live || at.copy?.v === was) return;
+    showing = 'none';
+    showCopy();
+  }
   async function onTiles(m) {
     if (m.place !== place.id) return;
     kept = !!m.v;
     if (!kept) return;
     const at = place;
     if (at.copy?.v !== m.v) {
-      // the copy was finished, or made afresh, after this page was loaded
-      try {
-        const now = await (await fetch('/api/site/demo')).json();
-        for (const p of state.places) p.copy = now.places.find((x) => x.id === p.id)?.copy ?? p.copy;
-        state.atlas = now.atlas ?? state.atlas;
-      } catch { /* tried again with the next one */ }
+      await newState(); // the copy was finished, or made afresh, after this page was loaded
       if (place !== at || !at.copy) return;
     }
     at.copy.edits = m.edits;
@@ -314,7 +329,7 @@ void main() {
         feed(buffer);
         feedFrames([...changed].filter(([key]) => tileOf(key) === id).map(([, frame]) => frame));
         lv.queueSection(async () => { if (run === copyRun) for (const key of [...stale]) if (tileOf(key) === id) { stale.delete(key); lv.dropSection(key); } });
-      }).catch(() => { if (run === copyRun) setTimeout(() => { if (tiles.get(id) === tile) tiles.delete(id); }, 5000); })
+      }).catch((err) => { if (err.message === '404') lookAgain(); if (run === copyRun) setTimeout(() => { if (tiles.get(id) === tile) tiles.delete(id); }, 5000); })
         .finally(() => { asking--; loadTiles(); });
     }
     for (const id of [...tiles.keys()]) {
@@ -356,6 +371,7 @@ void main() {
       else if (m.type === 'offer') send({ type: 'take' });
       else if (m.type === 'seats') { used = m.used; paint(); }
       else if (m.type === 'tiles') onTiles(m);
+      else if (m.type === 'changed') onChanged(m.state);
       else if (m.type === 'seat' && m.live) goLive(ws, m);
       else if (m.type === 'seat') goCopy(m.why);
     });
@@ -409,6 +425,7 @@ void main() {
       lv.sendCamera(true);
       return;
     }
+    lv.setCameraDimension(place.dimension || 'minecraft:overworld');
     accept = true;
     doneAt = 0;
     clearTimeout(copyTimer);
@@ -428,6 +445,25 @@ void main() {
     else if (stale.size) lv.queueSection(async () => { for (const key of stale) lv.dropSection(key); stale.clear(); });
   }
 
+  // The server's admins changed the locations, how far they reach or what visitors may do. (On the real server a new hello follows.)
+  function onChanged(now) {
+    const at = now.places.find((p) => p.id === place.id);
+    Object.assign(state, { live: now.live, may: now.may, places: now.places });
+    lv.closeScreen();
+    if (!may('follow')) lv.stopFollow();
+    if (!at) goTo(state.places[0]);
+    else {
+      const other = at.copy?.v !== place.copy?.v;
+      place = at;
+      if (!seat?.live) {
+        if (middle && at.copy) middle.radius = at.copy.radius;
+        if (other) { showing = 'none'; showCopy(); }
+      }
+    }
+    lv.toggleSide(false);
+    paintNotes();
+  }
+
   function goTo(next) {
     lv.toggleSide(false);
     if (next === place && placed) { placed = false; settleAt(middle); lv.stopFollow(); lv.sendCamera(true); return; }
@@ -443,6 +479,7 @@ void main() {
     lv.alone();
     lv.use(null); // nothing is looked for at the last place while this one's opened
     lv.queueSection(async () => { lv.clearSections(); stale.clear(); });
+    lv.setCameraDimension(place.dimension || 'minecraft:overworld');
     send({ type: 'place', id: place.id });
     if (seat?.live) {
       lv.use(socket);
@@ -456,16 +493,16 @@ void main() {
   const pill = (text, state) => { document.getElementById('lv-status').textContent = text; document.getElementById('lv-status-pill').dataset.state = state; };
   const say = (text) => { document.getElementById('lv-terrain').textContent = text; };
   const REASONS = {
-    full: () => L('All {n} live spots are taken. You’ll switch to the real server automatically when one opens.', { n: state.of }),
-    two: () => L('This internet connection already has its two live views open. You’ll switch to the real server when one of them closes.'),
-    idle: () => L('You were away while others were waiting, so your live spot went to one of them. Move the view to get back in line.'),
+    full: () => L('All {n} live spots are taken; you’re in line for the next.', { n: state.of }),
+    two: () => L('Your connection already has two live views open.'),
+    idle: () => L('You were away, so your live spot went to someone waiting. Move the view to get back in line.'),
     busy: () => L('The real server is busy right now.'),
     lost: () => '',
   };
   function paintNotes() {
-    const notes = [el('p', { textContent: L('Along with current allowed features, admins can usually run commands, teleport to players, switch dimensions, move as far as they want, and view coordinates. These have been disabled for this demo at the server owner’s request.') })];
+    const notes = [el('p', { textContent: L('Visitors can only look. Admins can also run commands, move items and go anywhere.') })];
     if (seat && !seat.live) {
-      notes.push(el('p', { className: 'ld-note-copy', textContent: `${L('This is a copy of {server}’s world, not the real server, so there are no players, inventories or chests to open.', { server })} ${(REASONS[seat.why] ?? (() => L('The real server can’t be reached right now.')))()}`.trim() }));
+      notes.push(el('p', { className: 'ld-note-copy', textContent: `${L('You’re seeing a copy of {server}: no players or chests.', { server })} ${(REASONS[seat.why] ?? (() => L('The real server can’t be reached right now.')))()}`.trim() }));
     }
     $('notes').replaceChildren(...notes);
   }
@@ -515,7 +552,11 @@ void main() {
     url: (u) => (typeof u === 'string' ? mapped(u) : u),
     onSection: (key) => { stale.delete(key); },
     cloudsAt: () => (middle ? middle.y + 70 : 192),
-    keepInside, onFrame, onHello,
+    keepInside, onFrame, onHello, may,
+    where(p, dimension) {
+      const at = place.from;
+      return at && may('coordinates') ? `${[p.x + at[0], p.y + at[1], p.z + at[2]].map((n) => Math.floor(n)).join(' ')}, ${dimension}` : dimension;
+    },
     onStatus: (m) => { mspt = Number(m.mspt); onStatus(m); },
     placeName: () => place.name,
     takesTerrain: () => feeding || accept,
@@ -551,7 +592,7 @@ void main() {
     lv.alone();
     buildBarrier();
     document.getElementById('lv-stage').classList.add('ld-ready');
-    setInterval(() => { if (looking) loadTiles(); }, 400);
+    setInterval(() => { if (looking) { loadTiles(); if (seat && !seat.live && !place.copy) lookAgain(); } }, 400);
   }
   paintNotes();
   paintLists();

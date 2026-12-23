@@ -79,6 +79,7 @@ src/live/               the Durable Objects that hold WebSockets
   democopy.js           LiveCopy DO: the copy of the world everyone else sees, and making it
   demokeep.js           keeps that copy up to date while someone's there, so live visitors get their ground from it too
   democonfig.js         the private home_demo setting (where the locations are: never in the repo) and shared numbers
+  places.js             Admin → Liveview: a server's locations, and what the home page's visitors may do
 
 src/moderation/         Admin → Moderation: players flagged for cheating, and a 3D recording (a rewind) of each
   plan.js               what a free and a partner server get, and the server's own settings (PARTNER, MODERATION)
@@ -257,7 +258,8 @@ old single-server database, which nothing reads any more.
   signed-out visitor sees on its own pages. It reuses app.js's classes and builds pieces the way app.js does, but never sets `window.MCS`
   (its data is `window.MCS_HOME`). Its Liveview is the dashboard's liveview.js in demo mode (`window.MCS_LIVE_DEMO`), so a
   change there reaches both. **The locations' coordinates are private**: they're only in the live DIRECTORY's
-  `home_demo` setting; never put them in code, tests, docs, commits or anything a page is sent.
+  `home_demo` setting; never put them in code, tests, docs, commits or anything a page is sent (but its own admins' pages, and visitors' once those
+  admins switch **Show coordinates** on: src/live/places.js).
   Its game textures come only through the allowlists in src/pages/mcassets.js (`TEXTURE_RE`, `FOOT_BLOCKS`, the home
   list); a new texture 404s until it's allowed there.
 - three.js is loaded from jsDelivr at a pinned version (`three@0.170.0`). Keep versions pinned.

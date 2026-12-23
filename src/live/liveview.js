@@ -42,10 +42,11 @@ import { json, ingestDenied } from '../core/util.js';
 import { webChatOff } from './link.js';
 import { compareVersions } from '../mod/modupdate.js';
 import { backendParam, linkName, liveName } from '../stats/backends.js';
-import { CAPTURE_V, FIRST_V, KEEP_V } from './democonfig.js';
+import { CAPTURE_V, FIRST_V, forgetDemo, KEEP_V, SEATS } from './democonfig.js';
 import { DemoCapture } from './democopy.js';
 import { DemoKeeper } from './demokeep.js';
 import { DemoSeats } from './demoseats.js';
+import { maySave, placesOf } from './places.js';
 
 const MAX_VIEWERS = 8;
 const MAX_PAGE_MESSAGE = 8 * 1024; // what the mod accepts from a page
@@ -110,7 +111,8 @@ export async function serverAccess(env) {
     roles: s.live?.roles ? { enabled: !!s.live.enabled, control: !!s.live.control } : null };
 }
 
-// GET /api/liveview: { server: { linked, chat_off, lv_off, version, edition, liveview, control, keys: { viewer, control } }, may_control, view, control }
+// GET /api/liveview: { places, may_save, server: { linked, chat_off, lv_off, version, edition, liveview, control, keys: { viewer, control } }, may_control, view, control }
+//   places           the locations its admins put on Admin → Liveview (src/live/places.js), for whoever may watch; may_save: they may add to them
 //   server.chat_off  not connected because the server's admin turned web chat off on a mod older than 2.8.0
 //   server.lv_off    not connected, web chat off, on a mod from 2.8.0: Liveview is off in its config (serverState)
 //   server.version   the mod's version, connected now or last heard from; edition 'fabric', 'paper', 'forge' or null
@@ -123,6 +125,8 @@ export async function serverAccess(env) {
 async function liveviewState(env, who) {
   const s = await serverState(env);
   return json({
+    places: await placesOf(env),
+    may_save: maySave(env, who.perms),
     server: {
       linked: s.linked,
       chat_off: s.chat_off,
@@ -505,6 +509,20 @@ export class LiveRelay extends DurableObject {
       const can = await this.seats.can();
       this.ctx.waitUntil(this.capture.nudge().catch((err) => console.error('liveview copy:', err.message)));
       return json({ live: can.ok, ...(await this.capture.state()) });
+    }
+    // and what its admins do with them (src/live/places.js): how far the copies are, one to be made again, or something changed
+    if (url.pathname === '/demo/copies') return json({ copies: await this.capture.progress(), watching: this.seats.liveSockets().size });
+    if ((url.pathname === '/demo/changed' || url.pathname === '/demo/again') && request.method === 'POST') {
+      forgetDemo(); // this isolate's copy of the setting is from before
+      this.seats.able = null;
+      this.keep.closeAll(); // with what they had to put in the copies, before any of those goes
+      await Promise.all(this.keep.closing.values());
+      if (url.pathname === '/demo/again') await this.capture.again(url.searchParams.get('place') || '');
+      await this.capture.changed();
+      const { ok } = await this.seats.can();
+      await this.seats.changed({ live: ok, of: SEATS, ...(await this.capture.state()) });
+      this.ctx.waitUntil(this.capture.nudge().catch((err) => console.error('liveview copy:', err.message)));
+      return json({ copies: await this.capture.progress(), watching: this.seats.liveSockets().size });
     }
 
     if (url.pathname === '/state') {

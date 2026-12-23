@@ -33,6 +33,13 @@ Nothing yet.
 - **Liveview: change the keys.** Click a key in the Keys menu and press the one you want. They're saved to your mcstats account
   (or in your browser if you aren't signed in to one), and Reset puts them all back.
 - **Liveview settings** has render distance, up to what your server sends, and how much scrolling changes the fly speed. Scrolling changes it less than before.
+- **The home page's Liveview has solid blocks again.** Most faces were see-through or had the wrong texture, because its copy
+  of the world was made with an older set of textures. Each location is now copied again by itself; until that's done it can only be seen live.
+- **Liveview has a Locations button** (or L), to jump to places you've saved. **Save this spot** adds where you are.
+- **Admin → Liveview** is a new page for those locations. For the server on mcstats.live's home page it also sets what visitors
+  can do: which locations they get, how far they can go, and whether they can watch live, follow players, open inventories and chests or see
+  coordinates. It warns before anything that could help a raider.
+- **The home page's Liveview** says what it is in fewer words, so more of the world fits on the screen.
 - **Liveview: go to coordinates** by clicking the ones in the corner and typing.
 - **Commands in Liveview** are typed in a fixed-width font, with numbers, players and coordinates in color as in the game.
 - **Liveview's buttons** close what they opened when clicked again, and opening one closes the others. The hint about flying no longer shows through the chat box.

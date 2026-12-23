@@ -12,6 +12,7 @@
 //                                              'busy' (the game is lagging), 'offline' or 'off'
 //   { type: 'offer' }                          a place opened and you're first: answer { type: 'take' } within OFFER_MS
 //   { type: 'seats', used, of }                how many are watching the real server, when that changes
+//   { type: 'changed', state }                 that server's admins changed something on Admin → Liveview: GET /api/site/demo's answer, as it is now
 //   { type: 'tiles', place, v, edits }         (to a page that asked with ?tiles=1) you're live, but the terrain here comes from the
 //                                              copy's tiles, numbered so (demokeep.js); what changes follows. v: 0, it doesn't after all
 // and it sends { type: 'place', id }, { type: 'take' }, { type: 'active' } (someone moved the mouse or pressed a key), and on
@@ -30,7 +31,8 @@ const IDLE_MS = 5 * 60_000;
 const TICK_MS = 20_000; // how often the line is looked at while anyone's there
 const COOL_MS = { busy: 120_000, other: 60_000 }; // after the mod sent the demos away
 const MAX_PLACES_PER_MIN = 40;
-const LOOKS = /^\{"type":"(?:camera|subscribe_inventory|unsubscribe_inventory|open_container|close_container)"/;
+const LOOKS = /^\{"type":"(camera|subscribe_inventory|unsubscribe_inventory|open_container|close_container)"/;
+const NEEDS = { subscribe_inventory: 'inventories', open_container: 'chests' }; // what its server's admins can switch off
 const FULL = 4429, BAD = 4400;
 
 export class DemoSeats {
@@ -204,7 +206,7 @@ export class DemoSeats {
     this.set(ws, { on: this.relay.modAt(), kept });
     if (kept) this.relay.keep.welcome(ws, place.id);
     else if (a.tiles) this.relay.tell(ws, { type: 'tiles', place: place.id, v: 0 });
-    this.relay.toMod(`o${JSON.stringify(openMessage(a.v, place, kept ? 'copied' : null))}`);
+    this.relay.toMod(`o${JSON.stringify(openMessage(a.v, place, cfg.radius, kept ? 'copied' : null))}`);
     this.relay.keep.look();
   }
 
@@ -233,8 +235,9 @@ export class DemoSeats {
   }
 
   async fromPage(ws, a, message) {
-    if (LOOKS.test(message)) {
-      if (a.v) this.relay.toMod(`m${a.v} ${message}`);
+    const look = LOOKS.exec(message)?.[1];
+    if (look) {
+      if (a.v && (!NEEDS[look] || (await this.config())?.may[NEEDS[look]])) this.relay.toMod(`m${a.v} ${message}`);
       return;
     }
     let m;
@@ -271,6 +274,26 @@ export class DemoSeats {
       const at = this.relay.modAt();
       // (one seated since it connected has been opened on it already)
       if (can.ok) for (const ws of this.liveSockets().values()) if (ws.deserializeAttachment().on !== at) await this.open(ws);
+      await this.settle();
+    });
+  }
+
+  // Its server's admins changed the places, how far visitors may go or what they may do (src/live/places.js). Everyone hears, and
+  // whoever's on the real server is opened on it again, so that nothing is left of what they could see before.
+  changed(state) {
+    return this.turn(async () => {
+      const cfg = await this.config();
+      if (!cfg) {
+        for (const ws of this.sockets()) try { ws.close(1000, 'nothing to show'); } catch {}
+        return;
+      }
+      for (const ws of this.sockets()) {
+        if (!cfg.places.some((p) => p.id === ws.deserializeAttachment().place)) this.set(ws, { place: cfg.places[0].id, kept: false });
+        this.relay.tell(ws, { type: 'changed', state });
+      }
+      this.able = null;
+      const can = await this.can();
+      if (can.ok && this.relay.mod()) for (const ws of this.liveSockets().values()) await this.open(ws);
       await this.settle();
     });
   }

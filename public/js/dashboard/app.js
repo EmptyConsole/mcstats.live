@@ -9012,7 +9012,7 @@ window.addEventListener('beforeunload', (e) => {
 const ADMIN_SECTIONS = {
   players: ['admin', LA('Players')], teams: ['admin', LA('Teams')], layout: ['layout-admin', LA('Layout & UI')], server: ['server-admin', LA('Server')], extensions: ['extensions-admin', LA('Extensions')],
   roles: ['roles', LA('Roles')], moderation: ['admin', LA('Chat and deaths')], mod: ['admin', LA('Mod and commands')], data: ['admin', LA('Connection and data')], analytics: ['analytics', LA('Analytics')],
-  discord: ['discord-admin', 'Discord'], network: ['network-admin', LA('Network')], performance: ['perf-admin', LA('Performance')],
+  discord: ['discord-admin', 'Discord'], network: ['network-admin', LA('Network')], liveview: ['live-admin', 'Liveview'], performance: ['perf-admin', LA('Performance')],
   import: ['import-admin', LA('Import data')], export: ['export-admin', LA('Export data')], rewinds: ['rewinds-admin', LA('Moderation')],
 };
 function adminTab(name) {
@@ -13066,6 +13066,166 @@ function renderNetworkAdmin() {
   root.replaceChildren(...cards);
 }
 
+/* ---------- Admin → Liveview: its locations, and what the home page's visitors may do (src/live/places.js; GET/POST /api/admin/liveview) ---------- */
+
+const liveAdm = { data: null, busy: false, form: null, timer: 0 }; // form: the location being added or changed, or null
+const LIVE_DIMS = [['minecraft:overworld', LA('Overworld')], ['minecraft:the_nether', LA('Nether')], ['minecraft:the_end', LA('End')]];
+
+async function showLiveAdmin() {
+  showView('admin');
+  adminTab('liveview');
+  const root = $('#live-admin');
+  const say = (text) => root.replaceChildren(el('div', { class: 'card empty', text }));
+  if (!site.perms) {
+    const r = DUMMY ? null : await api('/api/me').catch(() => null);
+    if (r) setMe(r);
+  }
+  if (!site.admin || DUMMY) return say(DUMMY ? LA('The sample data has no Liveview.') : L('This page is only for admins.'));
+  if (!site.perms?.liveview) return say(LA('This page shows coordinates, so it needs the Liveview permission (Admin → Roles).'));
+  if (!liveAdm.data) say(L('Loading…'));
+  liveAdm.data = await api('/api/admin/liveview');
+  // "Save this spot" in Liveview leaves where the camera was (public/js/dashboard/liveview.js)
+  try {
+    const spot = JSON.parse(sessionStorage.getItem('mcs-lv-place') || 'null');
+    sessionStorage.removeItem('mcs-lv-place');
+    if (spot) liveAdm.form = spot;
+  } catch { /* nothing left there */ }
+  renderLiveAdmin();
+  if (liveAdm.form) $('#live-place-name')?.focus();
+  // how far the copies are, while the page is open and nothing's being typed
+  clearInterval(liveAdm.timer);
+  if (liveAdm.data.home) liveAdm.timer = setInterval(async () => {
+    if (location.hash !== '#/admin/liveview') { clearInterval(liveAdm.timer); return; }
+    if (document.hidden || liveAdm.busy || liveAdm.form || $('#live-admin').contains(document.activeElement)) return;
+    const d = await api('/api/admin/liveview').catch(() => null);
+    if (d && !liveAdm.busy && !liveAdm.form) { liveAdm.data = d; renderLiveAdmin(); }
+  }, 30_000);
+}
+
+async function livePost(body, done) {
+  if (liveAdm.busy) return;
+  liveAdm.busy = true;
+  $('#live-admin').classList.add('adm-busy');
+  try {
+    const res = await fetch('/api/admin/liveview', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
+    const r = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(r?.error || LA('the server answered {status}', { status: res.status }));
+    liveAdm.data = r;
+    if (body.action === 'save') liveAdm.form = null;
+    toast(done || LA('Saved'));
+  } catch (err) {
+    toast(err.message, { error: true, ms: 6000 });
+  } finally {
+    liveAdm.busy = false;
+    $('#live-admin').classList.remove('adm-busy');
+    renderLiveAdmin();
+  }
+}
+
+function renderLiveAdmin() {
+  const d = liveAdm.data, home = d?.home;
+  if (!d) return;
+  const card = (title, sub, ...kids) => el('section', { class: 'card adm-card' },
+    el('div', { class: 'card-head' }, el('h2', { text: title }), sub ? el('span', { class: 'card-sub', text: sub }) : null),
+    el('div', { class: 'srv-fields net-fields live-fields' }, ...kids));
+  const note = (text) => el('p', { class: 'adm-note', text });
+  const btn = (text, onclick, cls = '') => { const b = el('button', { class: `btn${cls}`, type: 'button', text }); b.addEventListener('click', onclick); return b; };
+  const dimension = (id) => LIVE_DIMS.find(([k]) => k === id)?.[1] ?? id;
+  const servers = MCS.backends || [];
+
+  /* ---- the locations ---- */
+  // what a location's copy is up to, on the home page's server
+  const copyOf = (p) => {
+    if (p.dimension !== 'minecraft:overworld') return LA('Live only: just the Overworld is copied');
+    const c = d.copies?.[p.id];
+    return !c ? null : c.old ? LA('Its copy has older textures') : c.done ? LA('Copied') : c.radius ? LA('Copying: {n} of {max} blocks', { n: c.radius, max: home.radius }) : LA('Waiting to be copied');
+  };
+  const rows = d.places.map((p, i) => {
+    const c = d.copies?.[p.id];
+    return el('div', { class: 'net-row' },
+      el('div', { class: 'net-names' }, el('strong', { text: p.name }),
+        el('span', { class: 'net-id', text: [[p.x, p.y, p.z].map(Math.floor).join(' '), dimension(p.dimension), servers.length > 1 ? servers.find((b) => b.id === (p.backend || ''))?.name ?? p.backend : null].filter(Boolean).join(' · ') })),
+      el('div', { class: 'net-state' }, ...(home ? [
+        el('span', { class: 'net-up' }, el('i', { class: `net-dot${p.public ? ' on' : ''}` }), p.public ? LA('Public') : LA('Admins only')),
+        p.public && copyOf(p) ? el('span', { class: 'site-hint', text: copyOf(p) }) : null] : [])),
+      el('div', { class: 'dsc-actions net-actions' },
+        i && home ? btn(LA('Make first'), () => livePost({ action: 'first', id: p.id })) : null,
+        p.public && (c?.done || c?.old) ? btn(LA('Copy again'), () => {
+          if (confirm(LA('Copy {name} again? Until it’s done, visitors waiting for a live spot can’t see it.', { name: p.name }))) livePost({ action: 'again', id: p.id }, LA('It’s being copied'));
+        }) : null,
+        btn(LA('Edit'), () => { liveAdm.form = { ...p }; renderLiveAdmin(); $('#live-place-name').focus(); }),
+        btn(LA('Remove'), () => { if (confirm(LA('Remove {name}?', { name: p.name }))) livePost({ action: 'remove', id: p.id }, LA('Removed')); }, ' adm-danger')));
+  });
+  const f = liveAdm.form;
+  const input = (key, attrs = {}) => el('input', { class: 'adm-input', autocomplete: 'off', value: f[key] == null ? '' : String(f[key]), ...attrs });
+  const field = (label, ...kids) => el('label', { class: 'site-field' }, el('span', { class: 'site-label', text: label }), ...kids);
+  let form = null;
+  if (f) {
+    const name = input('name', { id: 'live-place-name', maxlength: '32', required: '' });
+    const [x, y, z, yaw, pitch] = ['x', 'y', 'z', 'yaw', 'pitch'].map((k) => input(k, { type: 'number', step: 'any', ...(k.length === 1 && { required: '' }) }));
+    const dims = LIVE_DIMS.some(([k]) => k === (f.dimension || LIVE_DIMS[0][0])) ? LIVE_DIMS : [...LIVE_DIMS, [f.dimension, f.dimension]];
+    const dim = el('select', { class: 'adm-input' }, ...dims.map(([value, text]) => el('option', { value, text })));
+    dim.value = f.dimension || LIVE_DIMS[0][0];
+    const on = servers.length > 1 ? el('select', { class: 'adm-input' }, ...servers.map((b) => el('option', { value: b.id, text: b.name }))) : null;
+    if (on) on.value = f.backend || servers[0].id;
+    const shown = home ? el('input', { type: 'checkbox' }) : null;
+    if (shown) shown.checked = !!f.public;
+    const num = (n) => (n.value.trim() === '' ? undefined : Number(n.value));
+    form = el('form', { class: 'live-form' },
+      el('h3', { text: f.id ? LA('Edit {name}', { name: d.places.find((p) => p.id === f.id)?.name ?? '' }) : LA('Add a location') }),
+      el('div', { class: 'net-add' }, field(LA('Name'), name), field(LA('Dimension'), dim), on ? field(LA('Server'), on) : null),
+      el('div', { class: 'net-add live-xyz' }, field('X', x), field('Y', y), field('Z', z), field(LA('Yaw (optional)'), yaw), field(LA('Pitch (optional)'), pitch)),
+      shown ? el('label', { class: 'dsc-check' }, shown, el('span', {}, el('b', { text: LA('Show it to visitors on the home page') }), ' ',
+        el('span', { class: 'site-hint', text: LA('Anyone on the internet can look around there.') }))) : null,
+      el('div', { class: 'dsc-actions' }, el('button', { class: 'btn btn-primary', type: 'submit', text: LA('Save') }), btn(LA('Cancel'), () => { liveAdm.form = null; renderLiveAdmin(); })));
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const place = { ...(f.id && { id: f.id }), name: name.value, dimension: dim.value, x: num(x), y: num(y), z: num(z), yaw: num(yaw), pitch: num(pitch), ...(on ? { backend: on.value } : f.backend && { backend: f.backend }), ...(shown && { public: shown.checked }) };
+      liveAdm.form = place; // kept as typed, if it isn't taken
+      livePost({ action: 'save', place });
+    });
+  }
+  const cards = [card(LA('Locations'), LA('{n} of {max}', { n: d.places.length, max: d.max }),
+    note(home ? LA('Places to jump to from the Locations button in Liveview. Visitors to the home page get the public ones, and start at the first.')
+      : LA('Places to jump to from the Locations button in Liveview. Only people who can use Liveview see them.')),
+    ...rows, form ?? (d.places.length < d.max ? el('div', { class: 'dsc-actions' }, btn(LA('Add a location'), () => { liveAdm.form = {}; renderLiveAdmin(); $('#live-place-name').focus(); }, ' btn-primary')) : null))];
+
+  /* ---- what the home page's visitors may do ---- */
+  if (home) {
+    // warning: asked before it's switched on, and why it's marked while it is
+    const tick = (on, title, hint, warning, change) => {
+      const box = el('input', { type: 'checkbox' });
+      box.checked = on;
+      box.addEventListener('change', () => {
+        if (box.checked && warning && !confirm(`${title}?\n\n${warning}`)) { box.checked = false; return; }
+        livePost(change(box.checked));
+      });
+      return el('label', { class: `dsc-check live-tick${warning ? ' live-risk' : ''}${on ? ' on' : ''}` }, box, el('span', {}, el('b', { text: title }), el('span', { class: 'site-hint', text: hint })));
+    };
+    const may = (key) => (on) => ({ action: 'home', may: { [key]: on } });
+    const reach = el('input', { class: 'adm-input live-reach', type: 'number', min: String(home.min), max: String(home.most), step: '1', value: String(home.radius) });
+    reach.addEventListener('change', () => {
+      const n = Math.round(Number(reach.value));
+      if (n === home.radius) return;
+      if (!(n >= home.min && n <= home.most)) { toast(LA('It has to be {min} to {max} blocks.', { min: home.min, max: home.most }), { error: true }); reach.value = String(home.radius); return; }
+      if (n > home.radius && !confirm(LA('Let visitors go {n} blocks from each public location? They can see every base in that area.', { n }))) { reach.value = String(home.radius); return; }
+      livePost({ action: 'home', radius: n });
+    });
+    cards.push(card(LA('Home page visitors'), d.watching == null ? null : LA('{n} watching live', { n: d.watching }),
+      note(LA('What anyone on mcstats.live’s home page can do in this server’s Liveview. Changes apply at once.')),
+      tick(home.live, LA('Watch the real server'), LA('When off, everyone sees the copy, without players or mobs.'), LA('Anyone on the internet can watch your players live.'), (live) => ({ action: 'home', live })),
+      el('label', { class: 'site-field' }, el('span', { class: 'site-label', text: LA('Farthest they can go from a location, in blocks') }), reach,
+        el('span', { class: 'site-hint', text: LA('{min} to {max}. The mod allows no more than {max}.', { min: home.min, max: home.most }) })),
+      tick(home.may.follow, LA('Follow players'), LA('See through a player’s eyes as they move.'), null, may('follow')),
+      tick(home.may.inventories, LA('Open inventories'), LA('See what players carry and what’s in their ender chests.'), LA('Anyone can see who carries what, and pick whom to attack.'), may('inventories')),
+      tick(home.may.chests, LA('Open chests'), LA('See what’s in chests, barrels and other containers.'), LA('Raiders can find out which chests are worth stealing from.'), may('chests')),
+      tick(home.may.coordinates, LA('Show coordinates'), LA('Visitors see exactly where in the world they are.'), LA('Anyone can go to these places in game and grief or raid them. People who’ve seen the coordinates keep them after you switch this off.'), may('coordinates')),
+      note(LA('Visitors can’t run commands, move items or change the world. The mod refuses it, whatever is set here.'))));
+  }
+  $('#live-admin').replaceChildren(...cards);
+  admToc.refresh();
+}
+
 /* ---------- Admin → Performance: how the Minecraft server itself runs (mod 2.19.0; GET /api/admin/perf, src/stats/perf.js) ---------- */
 
 // The range: the last hour, 6 or 24 hours, 7 or 30 days, or what a pinch or a sideways scroll of a chart makes of it
@@ -13411,6 +13571,8 @@ const AFIND_ITEMS = [
   ['data', LA('Mod connection'), LA('Test connection'), 'check test ping', { find: (box) => afindText(afindCard(box, LA('Mod connection')), LA('Test connection')) }],
   ['data', LA('Missed checks'), null, 'gaps fill gaps missing data backfill'],
   ['network', LA('Servers'), null, 'network proxy velocity bungeecord backend backends lobby servers'],
+  ['liveview', LA('Locations'), null, 'liveview locations places poi points of interest jump teleport spawn coordinates'],
+  ['liveview', LA('Home page visitors'), null, 'liveview public demo visitors permissions distance radius chests inventories follow coordinates'],
   ['network', LA('Keys'), null, 'network key keys locked own key shared key'],
   ['analytics', LA('Players each day'), null, 'server analytics new returning players per day growth', { find: anFind('server', LA('Players each day')) }],
   ['analytics', LA('Active players'), null, 'daily weekly monthly active players dau wau mau stickiness', { find: anFind('server', LA('Active players')) }],
@@ -13882,6 +14044,7 @@ async function route() {
     else if (location.hash === '#/admin/roles') await showRoles();
     else if (location.hash === '#/admin/discord') await showDiscordAdmin();
     else if (location.hash === '#/admin/network') await showNetworkAdmin();
+    else if (location.hash === '#/admin/liveview') await showLiveAdmin();
     else if (location.hash === '#/admin/performance') await showPerfAdmin();
     else if (rew) await showModeration(rew[1] || null);
     else if (location.hash === '#/admin/import') await showDataAdmin('import');
