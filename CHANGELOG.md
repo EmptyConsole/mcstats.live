@@ -24,6 +24,13 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
+## 2026-12-24
+
+### Website
+
+- **Elytra wings** are drawn on players in Liveview and rewinds: folded on their back, spread when they glide and tucked in when they dive, in their
+  cape's colors if they have one. No mod update needed. On Minecraft 1.21.1 and older they only show while the player is flying.
+
 ## 2026-12-23 · mod 2.27.0
 
 ### Website

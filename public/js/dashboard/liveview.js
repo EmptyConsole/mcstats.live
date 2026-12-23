@@ -28,7 +28,7 @@
 // that can stop, go slowly and jump (dt, place), and what was in every chest and inventory (container, inventory).
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 import { glintPattern } from '/js/shared/mcicons.js';
-import { hermite, Stream, Track } from '/js/dashboard/motion.js';
+import { hermite, Stream, Track, wingAim, WINGS_FOLDED } from '/js/dashboard/motion.js';
 import { Mesher, readHead } from '/js/dashboard/meshing.js';
 import { having, SectionCache, TILE } from '/js/dashboard/livecache.js';
 
@@ -621,7 +621,7 @@ function buildPlayer(player) {
       const extras = dress(root, built, look, {
         armor: models.data.player[slim ? 'slimArmor' : 'wideArmor'], scale: 0.9375, baby: false, type: 'minecraft:player'
       });
-      if (look.cape && models.data.player.cape) {
+      if (look.cape && models.data.player.cape && !extras.some((e) => e.wings)) { // (CapeLayer: not with an elytra on, which wears it instead)
         const capeTex = capeTexture(look.cape);
         const cape = capeTex ? modelActor(models.data.player.cape, capeTex, 0.9375) : null;
         if (cape) {
@@ -726,7 +726,7 @@ function spriteActor(rect, size, cell) {
 // ---------- looks: variants, armor, held items, capes, light ----------
 function lookKey(look) {
   if (!look) return '';
-  return JSON.stringify([look.texture, look.model, look.variant, look.wool, look.armor, look.dye, look.main, look.off, look.cape, look.foil, look.mainTint, look.offTint]);
+  return JSON.stringify([look.texture, look.model, look.variant, look.wool, look.armor, look.dye, look.main, look.off, look.cape, look.foil, look.mainTint, look.offTint, flyingBlind(look)]);
 }
 
 function atlasTexture(key) {
@@ -772,6 +772,51 @@ function capeTexture(path) {
   return capeTextures.get(path);
 }
 
+// ---------- elytra ----------
+// The game's wings (ElytraModel, 26.2 client jar, javap): two boxes hung from the shoulders, the same picture mirrored, 0.125 of a
+// block behind the back (WingsLayer). It isn't among the models the mod sends, and hasn't changed since 1.9, so it's written here.
+const WINGS = (() => {
+  const wing = (x, x0, mirror) => ({ pose: [x, 0, 0, WINGS_FOLDED.x, 0, mirror ? -WINGS_FOLDED.z : WINGS_FOLDED.z, 1, 1, 1], cubes: [[x0, 0, 0, 10, 20, 2, 22, 0, 1, 1, 1, mirror, 1, 1, 63]], children: {} });
+  const both = { left_wing: wing(5, -10, false), right_wing: wing(-5, 0, true) };
+  const layer = (pose) => ({ tw: 64, th: 32, root: { pose, cubes: [], children: both } });
+  return { adult: layer([0, 0, 2, 0, 0, 0, 1, 1, 1]), baby: layer([0, 24.016 * 0.5, 2, 0, 0, 0, 0.5, 0.5, 0.5]) };
+})();
+const ELYTRA = 'minecraft:elytra';
+const wingLayers = (asset) => (atlas.ready && atlas.meta.equipment?.[asset]?.wings) || null;
+// Before Minecraft 1.21.2 the mod doesn't say when someone wears an elytra, but it says when they fly, which takes one.
+function flyingBlind(look) {
+  return look?.motion?.pose === 'fall_flying' && !look.armor?.[1] && atlas.ready && !wingLayers(ELYTRA);
+}
+// The wings on someone's back: a server's own glider has its own picture, and the game's wears its player's cape, if they have one.
+function wearWings(look, opts) {
+  const blind = flyingBlind(look), asset = blind ? ELYTRA : look.armor[1], layers = blind ? [[null, null]] : wingLayers(asset);
+  if (!layers) return [];
+  const cape = asset === ELYTRA && look.cape ? capeTexture(look.cape) : null;
+  const worn = [];
+  for (const [textureKey, undyed] of layers) {
+    const texture = cape || (textureKey ? atlasTexture(textureKey)?.texture : capeTexture('/api/mc/textures/entity/equipment/wings/elytra.png'));
+    const wings = texture ? modelActor(opts.baby ? 'wings#baby' : 'wings#adult', texture, opts.scale) : null;
+    if (!wings) continue;
+    if (undyed !== null && undyed !== undefined) tint(wings.material, look.dye && look.dye[1] >= 0 ? look.dye[1] : undyed >= 0 ? undyed : 0xffffff);
+    if ((look.foil || 0) & 2) addArmorGlint(wings);
+    worn.push(wings);
+  }
+  return worn;
+}
+// Folds and opens them as the game does (ElytraAnimationState): 0.3 of the way there every tick. s is kept while someone's in view,
+// so changing what they hold doesn't fold them.
+function poseWings(wings, s, crouch) {
+  const at = s.wings || WINGS_FOLDED, { left_wing: left, right_wing: right } = wings;
+  left.node.rotation.set(at.x, at.y, at.z);
+  right.node.rotation.set(at.x, -at.y, -at.z);
+  left.node.position.y = right.node.position.y = crouch ? 3 : 0;
+}
+function moveWings(s, flying, crouch, dt, jumped) {
+  const to = wingAim(flying, crouch, s.down || 0), k = jumped || !s.wings ? 1 : 1 - 0.7 ** (dt * 20);
+  const at = s.wings || (s.wings = { ...to });
+  for (const axis of ['x', 'y', 'z']) at[axis] += (to[axis] - at[axis]) * k;
+}
+
 function tint(material, rgb) {
   material.userData.tint = rgb;
   material.color.setHex(rgb);
@@ -802,6 +847,12 @@ function dress(root, built, look, opts) {
         root.add(piece.turn);
         extras.push({ turn: piece.turn, material: piece.material, model: { parts: piece.parts, walk: 0, zombie: !!opts.zombie } });
       }
+    }
+  }
+  if (look && Array.isArray(look.armor) && Array.isArray(opts.armor)) {
+    for (const wings of wearWings(look, opts)) {
+      root.add(wings.turn);
+      extras.push({ turn: wings.turn, material: wings.material, wings: wings.parts });
     }
   }
   holdItems(built, look, extras);
@@ -1208,7 +1259,7 @@ function buildParts(layerKey, part, path, material, parts, tw, th) {
 // place: the renderer's transform under the model. Living entities (the default) use LivingEntityRenderer's
 // scale(-1, -1, 1) and translate(0, -1.501, 0); projectiles pass their own renderer's.
 function modelActor(layerKey, texture, scale, place) {
-  const layer = models.data && models.data.layers[layerKey];
+  const layer = models.data && (models.data.layers[layerKey] || (layerKey.startsWith('wings#') && WINGS[layerKey.slice(6)]));
   if (!layer || !texture) return null;
   const material = shadeEntity(new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.1, side: THREE.DoubleSide }));
   if (SEE_THROUGH.has(layerKey)) material.transparent = true;
@@ -1363,9 +1414,10 @@ function syncActors(dt) {
         turn.position.set(0, 0.2, 0);
       }
       animateHumanoid(root.userData.model, st);
+      moveWings(s, pose === 'fall_flying', crouch, dt, REWIND && DEMO.jumped());
       for (const extra of root.userData.extras || []) {
         if (!extra.turn) continue;
-        animateHumanoid(extra.model, st);
+        if (extra.wings) poseWings(extra.wings, s, crouch); else animateHumanoid(extra.model, st);
         extra.turn.rotation.copy(turn.rotation);
         extra.turn.position.copy(turn.position);
       }
@@ -1442,7 +1494,7 @@ function syncActors(dt) {
       if (entity.type === 'minecraft:end_crystal') turnCrystal(root.userData.model.parts, s.age);
       for (const extra of root.userData.extras || []) {
         if (!extra.turn) continue;
-        animateModel(extra.model, s.limbPos, s.limbAmt, net * DEG, pitch);
+        if (!extra.wings) animateModel(extra.model, s.limbPos, s.limbAmt, net * DEG, pitch); // (a mob's stay folded)
         extra.turn.rotation.y = root.userData.turn.rotation.y;
       }
       lightActor(root, entity.look && entity.look.light);
@@ -2772,7 +2824,8 @@ function ease(root, key, obj, dt) {
   const st = tr || s;
   const x = p ? p.x : obj.x, y = p ? p.y : obj.y, z = p ? p.z : obj.z;
   const fresh = !Number.isFinite(st.x) || st.snap || (REWIND && DEMO.jumped());
-  const px = fresh ? x : st.x, pz = fresh ? z : st.z;
+  const px = fresh ? x : st.x, pz = fresh ? z : st.z, fell = fresh ? 0 : st.y - y, moved = Math.hypot(x - px, fell, z - pz);
+  if (moved > 0.001) st.down = fell / moved; // how steeply they're falling, 1 is straight down: an elytra's wings go by it
   st.snap = false;
   st.x = x; st.y = y; st.z = z;
   st.yaw = p ? p.yaw : Number(obj.yaw) || 0;

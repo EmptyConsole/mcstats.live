@@ -283,3 +283,13 @@ export class Path {
 }
 const far = (a, b) => Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
 const moved = (a, b) => far(a, b) > 0.001;
+
+// ---------- an elytra's wings ----------
+// Where the game holds the left wing, in radians (ElytraAnimationState, 26.2 client jar, javap); the right one mirrors it. down: how
+// steeply someone flying is falling, 1 is straight down. Wide open when level or climbing, and folding in as they dive.
+export const WINGS_FOLDED = { x: Math.PI / 12, y: 0, z: -Math.PI / 12 };
+export function wingAim(flying, crouching, down) {
+  if (!flying) return crouching ? { x: Math.PI * 2 / 9, y: Math.PI / 36, z: -Math.PI / 4 } : WINGS_FOLDED;
+  const open = down > 0 ? 1 - Math.min(1, down) ** 1.5 : 1;
+  return { x: Math.PI / 12 + open * (Math.PI / 9 - Math.PI / 12), y: 0, z: -Math.PI / 12 - open * (Math.PI / 2 - Math.PI / 12) };
+}

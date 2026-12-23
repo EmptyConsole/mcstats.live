@@ -1,7 +1,7 @@
 // How evenly players are drawn moving, live and in a rewind (public/js/dashboard/motion.js): someone running at a steady pace has to
 // look like it, whatever the server's ticks and the network do to when and in what steps their places come.
 import { describe, expect, it } from 'vitest';
-import { evenTimes, Path, Stream, Track } from '../../public/js/dashboard/motion.js';
+import { evenTimes, Path, Stream, Track, wingAim, WINGS_FOLDED } from '../../public/js/dashboard/motion.js';
 
 // the same "random" numbers each time
 function dice(seed) { let a = seed; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; }
@@ -89,5 +89,17 @@ describe('a recording', () => {
     expect(Math.max(...speeds)).toBeLessThan(1.4);
     expect(shown.at(250).yaw).toBe(0);
     expect(shown.at(300).yaw).toBe(90);
+  });
+});
+
+describe('an elytra’s wings', () => {
+  it('are folded on the ground, wide open when gliding level or up, and fold in the steeper the dive', () => {
+    expect(wingAim(false, false, 1)).toEqual(WINGS_FOLDED);
+    for (const down of [0, -0.8]) expect(wingAim(true, false, down).z).toBeCloseTo(-Math.PI / 2);
+    const dives = [0.2, 0.5, 0.9].map((down) => wingAim(true, false, down).z);
+    expect(dives[0]).toBeLessThan(dives[1]);
+    expect(dives[1]).toBeLessThan(dives[2]);
+    expect(wingAim(true, false, 1).z).toBeCloseTo(WINGS_FOLDED.z);
+    expect(wingAim(false, true, 0).z).toBeCloseTo(-Math.PI / 4); // sneaking
   });
 });
