@@ -31,6 +31,9 @@ Nothing yet.
 - **LuckPerms groups on Moderation.** Every rewind in the list has the player's group beside their name, in the group's color, and you can search by group. In a rewind it's
   beside their name, over everyone's head and in the list of players. Works with the mod you have; rewinds from before today show the group the player is in now.
 - **What their group can do**: a rewind lists the permissions of the player's groups, with a search, and says which are denied or only count in one place (needs mod 2.28.0).
+- **Partner servers' rewinds**: the servers under **Our partners** on the home page now get them by themselves: up to 2 minutes long, kept for 30 days and 500 at a time, and
+  players recorded for up to 15 minutes.
+- **Admin pages**: the count of who's online beside the server's name no longer stays at Loading… when you open an admin page directly.
 - **Elytra wings** are drawn on players in Liveview and rewinds: folded on their back, spread when they glide and tucked in when they dive, in their
   cape's colors if they have one. No mod update needed. On Minecraft 1.21.1 and older they only show while the player is flying.
 

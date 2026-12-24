@@ -92,6 +92,8 @@ src/live/               the Durable Objects that hold WebSockets
 
 src/moderation/         Admin → Moderation: players flagged for cheating, and a 3D recording (a rewind) of each
   plan.js               what a free and a partner server get, and the server's own settings (PARTNER, MODERATION)
+  partners.js           our partner servers, the same as the landing page's banners (add one in both places)
+  groups.js             LuckPerms groups on rewinds, and what they may do
   ingest.js, store.js   what the mod sends; RewindStore DO, where a server's recordings are kept, apart from its stats
   moderation.js         the page's API; coordinates only leave when the server doesn't hide them
   staff.js              mods and admins by Minecraft name (Admin → Roles)

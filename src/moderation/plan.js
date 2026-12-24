@@ -1,10 +1,13 @@
 // What a server gets of Moderation, by its plan: how long a rewind may be, how long rewinds are kept, and whether
-// its staff can record a player for minutes. A server is on the free plan unless the site's operators made it a
-// partner (Admin → Server, PARTNER in its settings; src/core/tenant.js setPartner).
+// its staff can record a player for minutes. A server is on the free plan unless it's one of our partners (partners.js, the
+// ones on the landing page) or the site's operators gave it the same (Admin → Server, PARTNER in its settings;
+// src/core/tenant.js setPartner).
 //
 // Its own choices within that are the MODERATION setting (JSON, cleanSettings below), changed on Admin → Moderation.
 // Both are pushed to the mod over its web chat connection (src/live/link.js), which does the recording, and checked
 // again here when a recording comes in.
+
+import { isPartner } from './partners.js';
 
 const MB = 1024 * 1024;
 
@@ -22,7 +25,8 @@ export const FREE = {
 export const PARTNER = {
   partner: true, max: 120, split: true, record_max: 15, keep_days: 30, cap: 500, saved_cap: 450, bytes: 64 * MB, at_once: 6,
 };
-export const planOf = (settings) => (settings?.PARTNER === '1' ? PARTNER : FREE);
+// env: the server's (src/core/tenantenv.js), which says which server it is
+export const planOf = (env) => (env?.PARTNER === '1' || isPartner(env?.TENANT?.id) ? PARTNER : FREE);
 
 export const FLAG_WHO = ['all', 'staff', 'off'];
 export const FLAG_COOLDOWN = 3600; // seconds between one player's /mcstats flags; mods and admins have none

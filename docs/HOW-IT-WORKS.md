@@ -918,8 +918,9 @@ looked at from anywhere. It needs mod 2.26.0 or newer with Liveview on in its co
 
 Another flag on someone who's being recorded already is added to that rewind and never starts a second one.
 
-**Free and partner servers** (`src/moderation/plan.js`). A server is on the free plan unless a super admin ticks **Partner** on
-its Admin → Server page (the `PARTNER` setting, which nobody else can change or see the switch for):
+**Free and partner servers** (`src/moderation/plan.js`). The partners are the servers under **Our partners** on the landing page, listed by id
+in `src/moderation/partners.js` (a test keeps the two the same). A super admin can give any other server the same by ticking **Partner** on
+its Admin → Server page (the `PARTNER` setting, which nobody else can change or see the switch for). Every other server is on the free plan:
 
 | | Free | Partner |
 | --- | --- | --- |

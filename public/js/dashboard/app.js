@@ -9864,6 +9864,7 @@ function renderSeasons(card, redraw) {
 function partnerCard(d) {
   const box = el('input', { type: 'checkbox' });
   box.checked = d.partner;
+  box.disabled = d.partner_listed;
   box.addEventListener('change', async () => {
     box.disabled = true;
     const res = await fetch('/api/admin/server', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ partner: box.checked }) }).catch(() => null);
@@ -9874,7 +9875,8 @@ function partnerCard(d) {
   });
   return el('section', { class: 'card adm-card' }, el('div', { class: 'card-head' }, el('h2', { text: 'Partner' }), el('span', { class: 'card-sub', text: 'only the site’s operators see this' })),
     el('label', { class: 'adm-check adm-check-lg' }, box, ' ', 'Partner or paid server'),
-    el('p', { class: 'adm-note staff-warn', text: 'Rewinds up to 2 minutes, kept for 30 days and 500 at a time, and players recorded for up to 15 minutes. Without it: 10 seconds, 7 days and 50.' }));
+    el('p', { class: 'adm-note staff-warn', text: 'Rewinds up to 2 minutes, kept for 30 days and 500 at a time, and players recorded for up to 15 minutes. Without it: 10 seconds, 7 days and 50.' }),
+    d.partner_listed ? el('p', { class: 'adm-note', text: 'It has this because it’s one of the partners on the home page (src/moderation/partners.js).' }) : null);
 }
 
 function renderServerAdmin(focusKey) {
@@ -14248,6 +14250,8 @@ async function route() {
   // Admin's sections: #/admin (Players), #/admin/players/<name>, #/admin/teams, …
   const adm = location.hash.match(/^#\/admin(?:\/(players|teams|moderation|mod|data)(?:\/([^/]{1,40}))?)?$/);
   const rew = location.hash.match(/^#\/admin\/rewinds(?:\/([0-9a-f]{16}))?$/);
+  // the pill at the top of every page: the admin pages that don't load it with their own data have it loaded beside them
+  if (location.hash.startsWith('#/admin/') && !adm && !state.status) loadStatus().catch(() => {});
   try {
     if (m) await showPlayer(m[1]);
     else if (location.hash === '#/chat') await showChat();
@@ -14654,6 +14658,8 @@ async function refresh() {
   if (document.hidden || refreshing || archived()) return; // a finished season doesn't change
   refreshing = true;
   try {
+    // the pill at the top of Admin and Liveview, which load no status of their own here: when it hasn't come yet, or no live list is pushed
+    if (/^#\/(admin|live)\b/.test(location.hash) && (!state.status || !livePresence())) await loadStatus();
     const m = location.hash.match(/^#\/player\/([0-9a-fA-F-]{36})$/);
     if (m) await showPlayer(m[1], { refresh: true });
     else if (location.hash === '#/chat') await showChat({ refresh: true });
