@@ -2,6 +2,27 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/ja.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'ja', strings: {
+  "Advanced: only some LuckPerms groups": "詳細設定：一部の LuckPerms グループのみ",
+  "No groups yet. The mod sends them when players with LuckPerms groups are online.": "まだグループがありません。LuckPerms グループのプレイヤーがオンラインになると Mod が送信します。",
+  "Tick none to let every group chat. This goes by a player’s primary group, and doesn’t apply to players you linked yourself on Players.": "何も選ばなければ全グループがチャットできます。プレイヤーのプライマリグループで判定し、「プレイヤー」で自分が連携した人には適用されません。",
+  "Web chat": "ウェブチャット",
+  "chatting from this website · saved as you click": "このサイトからのチャット · クリックするとすぐ保存",
+  "Linking accounts": "アカウント連携",
+  "Let players link their own Minecraft account": "プレイヤーが自分で Minecraft アカウントを連携できるようにする",
+  "Off, only you decide who chats as which player, on Players. On, the Chat log shows a button to link an account: the player types /mcstats connect in game, then clicks Connect on the website. That also makes them a member, so you see their email on Roles.": "オフの場合、誰がどのプレイヤーとしてチャットするかは「プレイヤー」であなただけが決めます。オンの場合、チャットログに連携ボタンが表示され、プレイヤーがゲーム内で /mcstats connect と入力し、サイトで「連携」をクリックします。メンバーにもなるので、「ロール」にメールアドレスが表示されます。",
+  "/mcstats connect is switched off on Mod and commands, so nobody can link here until it’s back on.": "「Mod とコマンド」で /mcstats connect がオフのため、オンに戻すまで誰もここで連携できません。",
+  "Who can chat": "チャットできる人",
+  "Players who have been on this server": "このサーバーに参加したことのあるプレイヤー",
+  "They link by typing the command in game here.": "このサーバーのゲーム内でコマンドを入力して連携します。",
+  "Anyone with a linked Minecraft account": "Minecraft アカウントを連携済みの人すべて",
+  "Also people who linked on another server that uses mcstats. They chat as the player they are there.": "mcstats を使う別のサーバーで連携した人も含みます。そこでのプレイヤーとしてチャットします。",
+  "Let anyone with a linked Minecraft account chat?": "Minecraft アカウントを連携済みの人なら誰でもチャットできるようにしますか？",
+  "People could chat in your game without ever joining it. If your server has a whitelist or verifies its players, this goes around that.": "一度も参加したことのない人がゲーム内にチャットできるようになります。ホワイトリストやプレイヤーの認証がある場合、それをすり抜けます。",
+  "Who they are is only as sure as the server they linked on: a dishonest one could claim to have any player.": "本人かどうかの確かさは、連携したサーバー次第です。不正なサーバーは、どんなプレイヤーでもいることにできてしまいます。",
+  "Also accounts linked on cracked servers": "非正規（cracked）サーバーで連携したアカウントも許可",
+  "Let in accounts linked on cracked servers?": "非正規（cracked）サーバーで連携したアカウントを許可しますか？",
+  "Anyone can join a cracked server under any name, so someone could chat here as a player they aren’t.": "非正規サーバーには誰でも好きな名前で参加できるため、別のプレイヤーになりすましてここでチャットされる恐れがあります。",
+  "They can’t whisper, and can’t chat as a player who’s already linked, on your staff or known by that name here.": "ささやきは使えません。また、連携済み・スタッフ・同じ名前で参加歴のあるプレイヤーとしてはチャットできません。",
   // Admin → Server and Layout & UI: AFK time
   "AFK time": "AFK 時間",
   "AFK count": "AFK の人数",

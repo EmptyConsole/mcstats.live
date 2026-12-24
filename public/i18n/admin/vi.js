@@ -2,6 +2,27 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/vi.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'vi', strings: {
+  "Advanced: only some LuckPerms groups": "Nâng cao: chỉ một số nhóm LuckPerms",
+  "No groups yet. The mod sends them when players with LuckPerms groups are online.": "Chưa có nhóm nào. Mod sẽ gửi khi có người chơi thuộc nhóm LuckPerms trực tuyến.",
+  "Tick none to let every group chat. This goes by a player’s primary group, and doesn’t apply to players you linked yourself on Players.": "Không chọn nhóm nào để mọi nhóm đều trò chuyện được. Tính theo nhóm chính của người chơi và không áp dụng cho người bạn tự liên kết ở trang Người chơi.",
+  "Web chat": "Trò chuyện web",
+  "chatting from this website · saved as you click": "trò chuyện từ trang web này · lưu ngay khi bấm",
+  "Linking accounts": "Liên kết tài khoản",
+  "Let players link their own Minecraft account": "Cho người chơi tự liên kết tài khoản Minecraft của họ",
+  "Off, only you decide who chats as which player, on Players. On, the Chat log shows a button to link an account: the player types /mcstats connect in game, then clicks Connect on the website. That also makes them a member, so you see their email on Roles.": "Khi tắt, chỉ bạn quyết định ai trò chuyện với tên người chơi nào, ở trang Người chơi. Khi bật, nhật ký trò chuyện có nút liên kết tài khoản: người chơi gõ /mcstats connect trong game rồi bấm Kết nối trên trang web. Họ cũng trở thành thành viên, nên bạn thấy email của họ ở Vai trò.",
+  "/mcstats connect is switched off on Mod and commands, so nobody can link here until it’s back on.": "/mcstats connect đang tắt ở Mod và lệnh, nên không ai liên kết được ở đây cho đến khi bật lại.",
+  "Who can chat": "Ai được trò chuyện",
+  "Players who have been on this server": "Người chơi đã từng vào máy chủ này",
+  "They link by typing the command in game here.": "Họ liên kết bằng cách gõ lệnh trong game ở đây.",
+  "Anyone with a linked Minecraft account": "Bất kỳ ai có tài khoản Minecraft đã liên kết",
+  "Also people who linked on another server that uses mcstats. They chat as the player they are there.": "Cả những người đã liên kết trên máy chủ khác dùng mcstats. Họ trò chuyện với tên người chơi của mình ở đó.",
+  "Let anyone with a linked Minecraft account chat?": "Cho bất kỳ ai có tài khoản Minecraft đã liên kết trò chuyện?",
+  "People could chat in your game without ever joining it. If your server has a whitelist or verifies its players, this goes around that.": "Có người có thể trò chuyện trong game của bạn dù chưa từng vào. Nếu máy chủ có whitelist hoặc xác minh người chơi, tùy chọn này bỏ qua điều đó.",
+  "Who they are is only as sure as the server they linked on: a dishonest one could claim to have any player.": "Danh tính của họ chỉ đáng tin bằng máy chủ nơi họ liên kết: một máy chủ gian dối có thể nhận là có bất kỳ người chơi nào.",
+  "Also accounts linked on cracked servers": "Cả tài khoản liên kết trên máy chủ cracked",
+  "Let in accounts linked on cracked servers?": "Cho phép tài khoản liên kết trên máy chủ cracked?",
+  "Anyone can join a cracked server under any name, so someone could chat here as a player they aren’t.": "Ai cũng có thể vào máy chủ cracked bằng bất kỳ tên nào, nên có người có thể mạo danh người chơi khác để trò chuyện ở đây.",
+  "They can’t whisper, and can’t chat as a player who’s already linked, on your staff or known by that name here.": "Họ không thể thì thầm, và không thể trò chuyện với tên người chơi đã liên kết, thuộc đội ngũ của bạn hoặc đã được biết đến với tên đó ở đây.",
   // Admin → Server and Layout & UI: AFK time
   "AFK time": "Thời gian AFK",
   "AFK count": "Số người AFK",

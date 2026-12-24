@@ -2,6 +2,27 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/it.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'it', strings: {
+  "Advanced: only some LuckPerms groups": "Avanzate: solo alcuni gruppi LuckPerms",
+  "No groups yet. The mod sends them when players with LuckPerms groups are online.": "Ancora nessun gruppo. La mod li invia quando sono online giocatori con gruppi LuckPerms.",
+  "Tick none to let every group chat. This goes by a player’s primary group, and doesn’t apply to players you linked yourself on Players.": "Non selezionarne nessuno per far chattare tutti i gruppi. Conta il gruppo primario del giocatore e non vale per quelli che hai collegato tu in Giocatori.",
+  "Web chat": "Chat web",
+  "chatting from this website · saved as you click": "chattare da questo sito · salvato a ogni clic",
+  "Linking accounts": "Collegamento degli account",
+  "Let players link their own Minecraft account": "Consenti ai giocatori di collegare il proprio account Minecraft",
+  "Off, only you decide who chats as which player, on Players. On, the Chat log shows a button to link an account: the player types /mcstats connect in game, then clicks Connect on the website. That also makes them a member, so you see their email on Roles.": "Se disattivato, decidi solo tu chi chatta come quale giocatore, in Giocatori. Se attivato, il registro della chat mostra un pulsante per collegare un account: il giocatore scrive /mcstats connect in gioco, poi clicca Connetti sul sito. Così diventa anche membro, quindi vedi la sua email in Ruoli.",
+  "/mcstats connect is switched off on Mod and commands, so nobody can link here until it’s back on.": "/mcstats connect è disattivato in Mod e comandi, quindi nessuno può collegarsi qui finché non lo riattivi.",
+  "Who can chat": "Chi può chattare",
+  "Players who have been on this server": "Giocatori che sono stati su questo server",
+  "They link by typing the command in game here.": "Si collegano scrivendo il comando in gioco, qui.",
+  "Anyone with a linked Minecraft account": "Chiunque abbia un account Minecraft collegato",
+  "Also people who linked on another server that uses mcstats. They chat as the player they are there.": "Anche chi si è collegato su un altro server che usa mcstats. Chatta come il giocatore che è lì.",
+  "Let anyone with a linked Minecraft account chat?": "Far chattare chiunque abbia un account Minecraft collegato?",
+  "People could chat in your game without ever joining it. If your server has a whitelist or verifies its players, this goes around that.": "Si potrebbe chattare nel tuo gioco senza esserci mai entrati. Se il server ha una whitelist o verifica i giocatori, questo la aggira.",
+  "Who they are is only as sure as the server they linked on: a dishonest one could claim to have any player.": "La loro identità è sicura solo quanto il server su cui si sono collegati: uno disonesto potrebbe dichiarare qualsiasi giocatore.",
+  "Also accounts linked on cracked servers": "Anche gli account collegati su server cracked",
+  "Let in accounts linked on cracked servers?": "Consentire gli account collegati su server cracked?",
+  "Anyone can join a cracked server under any name, so someone could chat here as a player they aren’t.": "Chiunque può entrare in un server cracked con qualsiasi nome, quindi qualcuno potrebbe chattare qui come un giocatore che non è.",
+  "They can’t whisper, and can’t chat as a player who’s already linked, on your staff or known by that name here.": "Non possono sussurrare né chattare come un giocatore già collegato, del tuo staff o già noto qui con quel nome.",
   // Admin → Server and Layout & UI: AFK time
   "AFK time": "Tempo AFK",
   "AFK count": "Numero di AFK",

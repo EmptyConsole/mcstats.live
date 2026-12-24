@@ -2,6 +2,27 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/hi.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'hi', strings: {
+  "Advanced: only some LuckPerms groups": "उन्नत: सिर्फ़ कुछ LuckPerms ग्रुप",
+  "No groups yet. The mod sends them when players with LuckPerms groups are online.": "अभी कोई ग्रुप नहीं। LuckPerms ग्रुप वाले खिलाड़ी ऑनलाइन होने पर मॉड उन्हें भेजता है।",
+  "Tick none to let every group chat. This goes by a player’s primary group, and doesn’t apply to players you linked yourself on Players.": "हर ग्रुप को चैट करने देने के लिए कुछ न चुनें। यह खिलाड़ी के प्राइमरी ग्रुप के हिसाब से चलता है और उन पर लागू नहीं होता जिन्हें आपने खुद खिलाड़ी पेज पर लिंक किया है।",
+  "Web chat": "वेब चैट",
+  "chatting from this website · saved as you click": "इस वेबसाइट से चैट करना · क्लिक करते ही सेव",
+  "Linking accounts": "अकाउंट लिंक करना",
+  "Let players link their own Minecraft account": "खिलाड़ियों को अपना Minecraft अकाउंट खुद लिंक करने दें",
+  "Off, only you decide who chats as which player, on Players. On, the Chat log shows a button to link an account: the player types /mcstats connect in game, then clicks Connect on the website. That also makes them a member, so you see their email on Roles.": "बंद होने पर, कौन किस खिलाड़ी के रूप में चैट करेगा यह सिर्फ़ आप खिलाड़ी पेज पर तय करते हैं। चालू होने पर, चैट लॉग में अकाउंट लिंक करने का बटन दिखता है: खिलाड़ी गेम में /mcstats connect टाइप करता है, फिर वेबसाइट पर कनेक्ट क्लिक करता है। इससे वह सदस्य भी बन जाता है, इसलिए उसका ईमेल आपको भूमिकाएँ पेज पर दिखता है।",
+  "/mcstats connect is switched off on Mod and commands, so nobody can link here until it’s back on.": "मॉड और कमांड पेज पर /mcstats connect बंद है, इसलिए इसे चालू किए बिना यहाँ कोई लिंक नहीं कर सकता।",
+  "Who can chat": "कौन चैट कर सकता है",
+  "Players who have been on this server": "वे खिलाड़ी जो इस सर्वर पर आ चुके हैं",
+  "They link by typing the command in game here.": "वे इस सर्वर पर गेम में कमांड टाइप करके लिंक करते हैं।",
+  "Anyone with a linked Minecraft account": "लिंक किए हुए Minecraft अकाउंट वाला कोई भी",
+  "Also people who linked on another server that uses mcstats. They chat as the player they are there.": "वे लोग भी जिन्होंने mcstats वाले किसी दूसरे सर्वर पर लिंक किया है। वे वहीं वाले खिलाड़ी के रूप में चैट करते हैं।",
+  "Let anyone with a linked Minecraft account chat?": "लिंक किए हुए Minecraft अकाउंट वाले किसी को भी चैट करने दें?",
+  "People could chat in your game without ever joining it. If your server has a whitelist or verifies its players, this goes around that.": "लोग आपके गेम में कभी आए बिना भी उसमें चैट कर सकेंगे। अगर आपके सर्वर पर व्हाइटलिस्ट या खिलाड़ियों का सत्यापन है, तो यह उसे दरकिनार कर देता है।",
+  "Who they are is only as sure as the server they linked on: a dishonest one could claim to have any player.": "वे कौन हैं, यह उतना ही भरोसेमंद है जितना वह सर्वर जहाँ उन्होंने लिंक किया: कोई बेईमान सर्वर किसी भी खिलाड़ी के होने का दावा कर सकता है।",
+  "Also accounts linked on cracked servers": "क्रैक्ड सर्वर पर लिंक किए अकाउंट भी",
+  "Let in accounts linked on cracked servers?": "क्रैक्ड सर्वर पर लिंक किए अकाउंट को आने दें?",
+  "Anyone can join a cracked server under any name, so someone could chat here as a player they aren’t.": "क्रैक्ड सर्वर पर कोई भी किसी भी नाम से आ सकता है, इसलिए कोई यहाँ ऐसे खिलाड़ी के रूप में चैट कर सकता है जो वह है ही नहीं।",
+  "They can’t whisper, and can’t chat as a player who’s already linked, on your staff or known by that name here.": "वे फुसफुसा नहीं सकते, और ऐसे खिलाड़ी के रूप में चैट नहीं कर सकते जो पहले से लिंक है, आपके स्टाफ़ में है या यहाँ उसी नाम से जाना जाता है।",
   // Admin → Server and Layout & UI: AFK time
   "AFK time": "AFK समय",
   "AFK count": "AFK की संख्या",

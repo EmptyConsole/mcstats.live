@@ -279,7 +279,7 @@ async function server(request, env, url, ctx, slug, rest) {
   if (rest === '/api/can-view') {
     if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
     const g = await stub.gate(who);
-    return g.who ? json({ ok: true, url: serverPath(row.slug) }) : json({ error: 'unauthorized' }, 401);
+    return g.who ? json({ ok: true, url: serverPath(row.slug), name: row.name }) : json({ error: 'unauthorized' }, 401);
   }
   // Admin → Discord talks to Discord and the directory, so it's answered here (src/discord/admin.js)
   if (rest === '/api/admin/discord') return discordAdmin(request, env, url, row, stub, who, uploadOrigin(env, url));

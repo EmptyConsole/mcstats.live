@@ -736,6 +736,16 @@ export const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // Players linking their own account became something a server's admins switch on (CHAT_LINK, src/accounts/chatlink.js).
+    // It used to be open everywhere, so a server where someone has done it keeps it on.
+    v: 23,
+    up(sql) {
+      playerAccounts(sql);
+      if (!sql.exec('SELECT 1 FROM player_accounts WHERE confirmed_at IS NOT NULL LIMIT 1').toArray().length) return;
+      sql.exec("INSERT INTO settings (key, value) VALUES ('CHAT_LINK', '{\"on\":true}') ON CONFLICT(key) DO NOTHING");
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the

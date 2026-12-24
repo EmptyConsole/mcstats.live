@@ -12,6 +12,9 @@
 // player's profile. Either side can undo it: the player in game (action 'disconnect'), the account by saying
 // no, an admin on Admin → Players.
 //
+// Only on a server that lets players link themselves (src/accounts/chatlink.js mayLink). An account that isn't a member
+// of the server yet becomes one by saying yes.
+//
 //   action 'status'      -> { ok, email, confirmed }   what the player has (email null: nothing)
 //   action 'connect'     -> { ok, email, confirmed: false, emailed } or { ok: false, error }
 //   action 'disconnect'  -> { ok }
@@ -19,12 +22,15 @@ import { cleanEmail, EMAIL_RE } from './session.js';
 import { sendEmail } from './email.js';
 import { UUID_RE } from '../core/util.js';
 import { forgetPlayer } from './picture.js';
+import { forgetLink, mayLink, playerElsewhere, readChatLink } from './chatlink.js';
+import { forgetPerms, setRoleStmt } from './roles.js';
 
 const IGN_RE = /^[A-Za-z0-9_.]{1,20}$/;
 // a request waits this long for its yes
 export const REQUEST_HOURS = 48;
 // requests a player can make in a day (each one sends an email)
 const TRIES_PER_DAY = 5;
+const NOT_HERE = 'Players can\'t link their own account on this server. An admin can link it for you on the website (Admin, Players).';
 const now = () => Math.floor(Date.now() / 1000);
 const today = () => Math.floor(Date.now() / 86_400_000);
 
@@ -82,11 +88,12 @@ export async function accountRequest(env, m, page) {
 
   if (m.action === 'disconnect') {
     await db.prepare('DELETE FROM player_accounts WHERE uuid = ?').bind(uuid).run();
-    if (live?.confirmed_at) await forgetPlayer(env, uuid);
+    if (live?.confirmed_at) await Promise.all([forgetPlayer(env, uuid), forgetLink(env, uuid)]);
     return { ok: true, had: live?.email ?? null };
   }
 
   if (m.action !== 'connect') return { ok: false, error: 'bad message' };
+  if (!(await mayLink(db, uuid, name))) return { ok: false, error: NOT_HERE };
   const email = cleanEmail(m.email);
   if (!EMAIL_RE.test(email) || email.length > 120) return { ok: false, error: `${String(m.email).slice(0, 60)} isn't an email address` };
   if (live?.confirmed_at && live.email.toLowerCase() === email) return { ok: false, error: `You're already connected to ${email}.` };
@@ -99,7 +106,7 @@ export async function accountRequest(env, m, page) {
      ON CONFLICT(uuid) DO UPDATE SET name = ?2, email = ?3, requested_at = ?4, confirmed_at = NULL, tries = ?5, tries_day = ?6`
   ).bind(uuid, name, email, now(), tries + 1, today()).run();
   // the email connected before isn't any more, so that account's picture stops being this player
-  if (live?.confirmed_at) await forgetPlayer(env, uuid);
+  if (live?.confirmed_at) await Promise.all([forgetPlayer(env, uuid), forgetLink(env, uuid)]);
 
   const server = env.TENANT?.name || 'the Minecraft server';
   const where = page ? `${page.replace(/\/$/, '')}#/chat` : null;
@@ -114,20 +121,40 @@ export async function accountRequest(env, m, page) {
   return { ok: true, email, confirmed: false, emailed: !!emailed, page: where };
 }
 
+// The account asking became someone here by linking a player: a member, if it wasn't one.
+async function joinIn(env, who) {
+  if (who.email) return;
+  const email = cleanEmail(who.account);
+  await setRoleStmt(env.DB, email, 'member', 'linked').run();
+  forgetPerms(env, email);
+}
+
 // POST /api/chat/connect { accept: true | false }: the signed-in account answers the request made for its email.
-export async function answerConnect(env, who, accept) {
+// { elsewhere: true } instead: it chats as the player it's linked to on another server, where that's allowed. Being a
+// member is all that takes (src/live/link.js playerFor looks the player up each time).
+export async function answerConnect(env, who, { accept, elsewhere }) {
   const db = env.DB;
-  const pending = await pendingFor(db, who.email);
+  const email = who.email ?? who.account;
+  if (elsewhere) {
+    const p = await playerElsewhere(env, email, await readChatLink(db));
+    if (!p) return { status: 404, body: { error: 'This account has no player from another server that can chat here. Link one on this server instead.' } };
+    await joinIn(env, who);
+    return { status: 200, body: { ok: true, connected: p.name } };
+  }
+  const pending = await pendingFor(db, email);
   if (!pending) return { status: 404, body: { error: 'No player has asked to connect this account (or the request has ended).' } };
   if (!accept) {
     await db.prepare('DELETE FROM player_accounts WHERE uuid = ? AND confirmed_at IS NULL').bind(pending.uuid).run();
     return { status: 200, body: { ok: true, connected: null } };
   }
+  // (it may have been switched off since they asked)
+  if (!(await mayLink(db, pending.uuid, pending.name))) return { status: 403, body: { error: 'Players can’t link their own account on this server any more. An admin can link it on Admin → Players.' } };
   // one player per email: connecting this one lets go of any other
   await db.batch([
-    db.prepare('DELETE FROM player_accounts WHERE email = ? AND uuid != ?').bind(cleanEmail(who.email), pending.uuid),
+    db.prepare('DELETE FROM player_accounts WHERE email = ? AND uuid != ?').bind(cleanEmail(email), pending.uuid),
     db.prepare('UPDATE player_accounts SET confirmed_at = ? WHERE uuid = ?').bind(now(), pending.uuid),
   ]);
+  await joinIn(env, who);
   return { status: 200, body: { ok: true, connected: pending.name } };
 }
 

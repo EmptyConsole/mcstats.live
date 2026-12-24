@@ -53,6 +53,7 @@ const AUTO_STATES = ['off', 'downloading', 'staged', 'live', 'failed', 'manual']
 import { uploadOrigin } from '../site/site.js';
 import { accountRequest, connectedPlayer, pendingFor } from '../accounts/connect.js';
 import { notePlayer, playerOfEmail } from '../accounts/picture.js';
+import { leftOutByGroup, noteLink, playerElsewhere, readChatLink } from '../accounts/chatlink.js';
 import { cleanCommandsOff, commandsOff } from '../mod/commands.js';
 
 export const MAX_WEB_CHAT = 256; // the game's own limit for a chat message
@@ -258,7 +259,9 @@ const ADMIN = '@admin'; // roster_email's stand-in IGN for an admin (scripts/leg
 
 // Who a login email sends as this season, by what the admin page says:
 //   { ign, team }    the player Admin → Players gave this email to (team is null when they have none yet), or
-//                    else the player who connected it from in game (/mcstats connect), with connected: true
+//                    else the player who connected it from in game (/mcstats connect), with connected: true (and
+//                    left_out: true when the server lets only some LuckPerms groups chat and they're in none)
+//   { ign, team, elsewhere: true }  the player they are on another server, where that's let in (chatlink.js). Only with perms
 //   { admin: true }  someone Admin → Roles set to chat as Admin (user_perms.chat_admin), the roster file's
 //                    "admins" (@admin), or an owner or admin (Roles) with no player of their own
 //   null             nobody: a member whose email isn't linked to a player
@@ -279,9 +282,15 @@ export async function playerFor(env, email, perms = null) {
   const own = await connectedPlayer(env.DB, email);
   if (own) {
     const t = await env.DB.prepare('SELECT team FROM roster WHERE season = ? AND ign = ? COLLATE NOCASE').bind(currentSeason(env), own.name).first();
-    return { ign: own.name, team: t?.team ?? null, connected: true };
+    const staff = perms && (perms.super || perms.role === 'owner' || perms.role === 'admin');
+    const leftOut = !staff && (await leftOutByGroup(env.DB, await readChatLink(env.DB), own.uuid));
+    return { ign: own.name, team: t?.team ?? null, connected: true, ...(leftOut && { left_out: true }) };
   }
   if (perms && (perms.super || perms.role === 'owner' || perms.role === 'admin')) return { admin: true };
+  if (perms) {
+    const p = await playerElsewhere(env, email, await readChatLink(env.DB)).catch((err) => { console.error('player elsewhere:', err.message); return null; });
+    if (p) return { ign: p.name, team: null, elsewhere: true };
+  }
   return null;
 }
 
@@ -309,6 +318,7 @@ export function chatRefusal(who) {
   if (!who.email) return who.account ? 'not_member' : 'signed_out';
   return who.perms.role || who.perms.super ? 'blocked' : 'not_member';
 }
+const LEFT_OUT = 'Only some of the server’s groups can chat from the website, and your player isn’t in one of them.';
 const REFUSALS = {
   signed_out: 'Sign in to send messages.',
   not_member: (email) => `${email} isn’t a member of this server, so it can’t send messages.`,
@@ -319,21 +329,30 @@ const REFUSALS = {
 // turned off on the server (off; linked is then false, even when the mod is connected for Liveview).
 export async function webChatMe(env, who) {
   // someone who can't chat here is told why, rather than "not on the roster"
-  const refused = chatRefusal(who);
+  let refused = chatRefusal(who);
+  let player = refused ? null : await playerFor(env, who.email, who.perms);
+  if (player?.left_out) { refused = 'group'; player = null; }
   const blocked = !!refused;
-  const player = blocked ? null : await playerFor(env, who.email, who.perms);
   // the connection itself, whoever is asking (it was only looked up for players, so everyone else was told
   // "not connected" whatever the truth)
   const status = blocked ? null : await linkStatus(env);
   const linked = !!status?.linked && !status.chat_off;
   const off = !blocked && !linked && !!status?.off;
   // a player who asked in game to connect this account, waiting for its yes (src/accounts/connect.js)
-  const ask = who.email ? await pendingFor(env.DB, who.email) : null;
+  const account = who.email ?? who.account ?? null;
+  const ask = account ? await pendingFor(env.DB, account) : null;
+  // whether players can link themselves here, and the player a newcomer could chat as straight away (chatlink.js)
+  const set = await readChatLink(env.DB);
+  const elsewhere = refused === 'not_member' ? await playerElsewhere(env, account, set).catch(() => null) : null;
   // the account's picture can be its player's head (src/accounts/picture.js): the directory's copy of who it is here
-  if (who.email) await notePlayer(env, who.email, await playerOfEmail(env, who.email, currentSeason(env)).catch(() => null));
+  if (who.email) {
+    await notePlayer(env, who.email, await playerOfEmail(env, who.email, currentSeason(env)).catch(() => null));
+    await noteLink(env, who.email, await connectedPlayer(env.DB, who.email));
+  }
   return json({
-    email: who.email, account: who.email ?? who.account ?? null, ign: player?.ign ?? null, team: player?.team ?? null, admin: !!player?.admin, connected: !!player?.connected,
+    email: who.email, account, ign: player?.ign ?? null, team: player?.team ?? null, admin: !!player?.admin, connected: !!player?.connected,
     linked, off, max: MAX_WEB_CHAT, blocked, refused, connect: ask ? { name: ask.name, at: ask.requested_at } : null,
+    linking: set.on, elsewhere: elsewhere?.name ?? null,
   });
 }
 
@@ -353,6 +372,7 @@ export async function sendWebChat(request, env, url, who) {
   if (!player) {
     return json({ error: who.email ? `${who.email} isn’t linked to a player yet (connect it in game with /mcstats connect, or an admin links it on Admin → Players), so it can’t send chat` : 'not signed in with an email' }, 403);
   }
+  if (player.left_out) return json({ error: LEFT_OUT, reason: 'group' }, 403);
   let text;
   try {
     const raw = await request.text();
@@ -375,6 +395,7 @@ export async function sendWebChat(request, env, url, who) {
   const to = command?.to ?? null;
   if (to != null) text = command.text;
   if (command && to == null) {
+    if (player.elsewhere) return json({ error: 'Whispers need your player linked on this server. Type /mcstats connect in game here first.', reason: 'command' }, 400);
     const sender = player.admin ? ADMIN_SENDER : player.ign;
     if (command.target.toLowerCase() === sender.toLowerCase()) return json({ error: 'You can’t whisper to yourself.', reason: 'command' }, 400);
     // to the backend the player is on (a network's: src/live/presence.js says where), which looks for them on the website too

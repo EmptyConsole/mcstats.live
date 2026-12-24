@@ -52,7 +52,7 @@ const CODE_FAILED = 'That code isn’t right, or it has expired.';
 const now = () => Math.floor(Date.now() / 1000);
 
 // A page of this site to go back to after signing in: a path, never another site's address.
-export const localPath = (v) => (typeof v === 'string' && /^\/(?![/\\])[A-Za-z0-9\-._~/?=&%]{0,200}$/.test(v) ? v : null);
+export const localPath = (v) => (typeof v === 'string' && /^\/(?![/\\])[A-Za-z0-9\-._~/?=&%#]{0,200}$/.test(v) ? v : null);
 
 // ---- sessions ----
 

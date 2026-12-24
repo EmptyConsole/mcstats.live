@@ -39,6 +39,7 @@
 //                           { email, perms: { view, ... } }    set one member's permissions
 //                           { email, reset: true }             back to their role's permissions
 //                           { email, remove: true }            no longer a member
+import { playersElsewhere, readChatLink } from './chatlink.js';
 import { connectedList } from './connect.js';
 import { currentSeason } from '../stats/seasons.js';
 import { json } from '../core/util.js';
@@ -142,6 +143,10 @@ async function rolesState(env, serverAccess) {
   for (const r of await connectedList(db)) {
     if (r.confirmed_at && users.has(r.email.toLowerCase()) && !users.get(r.email.toLowerCase()).name) users.get(r.email.toLowerCase()).name = r.name;
   }
+  // and players linked on another server, where those are let in (src/accounts/chatlink.js)
+  const others = [...users.values()].filter((u) => !u.name && u.role === 'member' && u.perms.chat).map((u) => u.email);
+  const away = await playersElsewhere(env, others, await readChatLink(env.DB)).catch((err) => { console.error('roles: elsewhere:', err.message); return new Map(); });
+  for (const [e, p] of away) users.get(e).name = p.name;
   // site operators are only listed once they've been here
   for (const e of list(env.SUPER_ADMIN_EMAIL)) if (users.has(e)) Object.assign(users.get(e), { super: true, perms: { ...ALL } });
   if (lv?.enabled) for (const u of users.values()) u.server = !u.perms.liveview ? null : lv.control && u.perms.liveview_op ? 'control' : 'viewer';

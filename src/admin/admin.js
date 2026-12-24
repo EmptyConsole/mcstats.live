@@ -16,10 +16,12 @@ import { linkProbe, linkStatus } from '../live/link.js';
 import { EDITIONS, autoJar, compareVersions, modJar, modJars, modUpdate } from '../mod/modupdate.js';
 import { MOD } from '../mod/modinfo.gen.js';
 import { teamRows } from '../stats/teams.js';
+import { groupCatalog } from '../stats/teamsync.js';
 import { applyRules, cleanRule, MAX_RULES, rulesState } from '../stats/chatrules.js';
 import { rewordDeaths } from '../stats/chat.js';
 import { EMAIL_RE } from '../accounts/session.js';
 import { connectedList, disconnectPlayer } from '../accounts/connect.js';
+import { forgetLink, readChatLink } from '../accounts/chatlink.js';
 import { forgetPlayer } from '../accounts/picture.js';
 import { COMMANDS_MOD, commandsOf, commandsSupported } from '../mod/commands.js';
 import { tellDeleted } from '../discord/relay.js';
@@ -215,6 +217,9 @@ export async function adminState(env, season) {
     // which /mcstats commands are switched off and whether the Activity page's box starts closed (src/mod/commands.js);
     // supported: whether the server's mod is new enough to take them away (null: it has never connected)
     commands: { ...commandsOf(env), needs: COMMANDS_MOD, supported: commandsSupported(link?.last_version) },
+    // whether players can link their own account to chat (src/accounts/chatlink.js), and the LuckPerms groups to pick from
+    chat_link: await readChatLink(db),
+    chat_groups: (await groupCatalog(db)).map((g) => ({ id: g.id, name: g.name || g.id })),
     chat_rules: await rulesState(db), // which chat log lines are left out (src/stats/chatrules.js)
   });
 }
@@ -384,7 +389,7 @@ const ACTIONS = {
   // { uuid }: the player's in-game account connection ends (src/accounts/connect.js)
   async 'account.disconnect'(db, b, season, env) {
     if (!(await disconnectPlayer(db, b.uuid))) return bad('bad uuid');
-    await forgetPlayer(env, b.uuid);
+    await Promise.all([forgetPlayer(env, b.uuid), forgetLink(env, b.uuid)]);
   },
   async 'chat.delete'(db, b) {
     const id = chatId(b.id);

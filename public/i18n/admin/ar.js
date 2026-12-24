@@ -2,6 +2,27 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/ar.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'ar', strings: {
+  "Advanced: only some LuckPerms groups": "متقدم: بعض مجموعات LuckPerms فقط",
+  "No groups yet. The mod sends them when players with LuckPerms groups are online.": "لا توجد مجموعات بعد. يرسلها المود عندما يتصل لاعبون لديهم مجموعات LuckPerms.",
+  "Tick none to let every group chat. This goes by a player’s primary group, and doesn’t apply to players you linked yourself on Players.": "لا تحدد أي مجموعة ليتمكن الجميع من الدردشة. يعتمد هذا على المجموعة الأساسية للاعب، ولا ينطبق على من ربطتهم بنفسك في صفحة اللاعبين.",
+  "Web chat": "دردشة الويب",
+  "chatting from this website · saved as you click": "الدردشة من هذا الموقع · يُحفظ بمجرد النقر",
+  "Linking accounts": "ربط الحسابات",
+  "Let players link their own Minecraft account": "السماح للاعبين بربط حساباتهم في Minecraft بأنفسهم",
+  "Off, only you decide who chats as which player, on Players. On, the Chat log shows a button to link an account: the player types /mcstats connect in game, then clicks Connect on the website. That also makes them a member, so you see their email on Roles.": "عند الإيقاف، أنت وحدك تحدد من يدردش باسم أي لاعب في صفحة اللاعبين. عند التشغيل، يعرض سجل الدردشة زرًا لربط الحساب: يكتب اللاعب /mcstats connect في اللعبة ثم ينقر على «ربط» في الموقع. وهذا يجعله عضوًا أيضًا، فترى بريده في صفحة الأدوار.",
+  "/mcstats connect is switched off on Mod and commands, so nobody can link here until it’s back on.": "الأمر /mcstats connect متوقف في صفحة المود والأوامر، لذا لا يمكن لأحد الربط هنا حتى يُعاد تشغيله.",
+  "Who can chat": "من يمكنه الدردشة",
+  "Players who have been on this server": "اللاعبون الذين دخلوا هذا الخادم",
+  "They link by typing the command in game here.": "يربطون بكتابة الأمر داخل اللعبة على هذا الخادم.",
+  "Anyone with a linked Minecraft account": "أي شخص لديه حساب Minecraft مرتبط",
+  "Also people who linked on another server that uses mcstats. They chat as the player they are there.": "ويشمل من ربطوا حساباتهم على خادم آخر يستخدم mcstats. يدردشون باسم لاعبهم هناك.",
+  "Let anyone with a linked Minecraft account chat?": "السماح بالدردشة لأي شخص لديه حساب Minecraft مرتبط؟",
+  "People could chat in your game without ever joining it. If your server has a whitelist or verifies its players, this goes around that.": "يمكن لأشخاص الدردشة في لعبتك دون أن يدخلوها أبدًا. إذا كان لخادمك قائمة بيضاء أو تحقق من اللاعبين، فهذا يتجاوزه.",
+  "Who they are is only as sure as the server they linked on: a dishonest one could claim to have any player.": "هويتهم موثوقة بقدر الخادم الذي ربطوا عليه فقط: خادم غير نزيه قد يدّعي وجود أي لاعب لديه.",
+  "Also accounts linked on cracked servers": "وأيضًا الحسابات المرتبطة على خوادم مكركة",
+  "Let in accounts linked on cracked servers?": "السماح بالحسابات المرتبطة على خوادم مكركة؟",
+  "Anyone can join a cracked server under any name, so someone could chat here as a player they aren’t.": "يمكن لأي شخص دخول خادم مكرك بأي اسم، لذا قد يدردش أحدهم هنا باسم لاعب ليس هو.",
+  "They can’t whisper, and can’t chat as a player who’s already linked, on your staff or known by that name here.": "لا يمكنهم الهمس، ولا الدردشة باسم لاعب مرتبط بالفعل أو من طاقمك أو معروف بهذا الاسم هنا.",
   // Admin → Server and Layout & UI: AFK time
   "AFK time": "وقت AFK",
   "AFK count": "عدد AFK",

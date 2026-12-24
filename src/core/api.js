@@ -12,7 +12,8 @@ import { ingestPack, servePack, serveSkull } from '../stats/pack.js';
 import { ingestOnline } from '../stats/online.js';
 import { serveFont, serveItem, serveSkin, serveTexture } from '../pages/mcassets.js';
 import { connectLink, playerFor, sendWebChat, webChatMe } from '../live/link.js';
-import { answerConnect } from '../accounts/connect.js';
+import { answerConnect, connectedPlayer } from '../accounts/connect.js';
+import { noteLink } from '../accounts/chatlink.js';
 import { notePlayer, playerOfEmail } from '../accounts/picture.js';
 import { ADMIN_SENDER, readWhispers } from '../stats/whisper.js';
 import { canonName, canonUuid, marks, playerGroup } from '../stats/aliases.js';
@@ -146,12 +147,16 @@ export async function handleApi(request, env, url, ctx) {
     const origin = request.headers.get('Origin');
     if (origin && origin !== url.origin) return json({ error: 'wrong origin' }, 403);
     if (!(request.headers.get('Content-Type') || '').startsWith('application/json')) return json({ error: 'expected JSON' }, 415);
-    if (!who.email) return json({ error: 'Sign in to connect a player.' }, 403);
+    const email = who.email ?? who.account;
+    if (!email) return json({ error: 'Sign in to connect a player.', reason: 'signed_out' }, 403);
     const b = await request.json().catch(() => null);
-    if (!b || typeof b.accept !== 'boolean') return json({ error: 'expected { accept }' }, 400);
-    const r = await answerConnect(env, who, b.accept);
+    if (!b || (typeof b.accept !== 'boolean' && b.elsewhere !== true)) return json({ error: 'expected { accept }' }, 400);
+    const r = await answerConnect(env, who, b);
     // connected: the account's picture can be that player's head from now on (src/accounts/picture.js)
-    if (b.accept && r.status === 200) await notePlayer(env, who.email, await playerOfEmail(env, who.email, currentSeason(env)).catch(() => null));
+    if (b.accept && r.status === 200) {
+      await notePlayer(env, email, await playerOfEmail(env, email, currentSeason(env)).catch(() => null));
+      await noteLink(env, email, await connectedPlayer(env.DB, email));
+    }
     return json(r.body, r.status);
   }
   // Liveview for whoever may see the server's pages, once its admins switched that on (src/live/demo.js).
@@ -168,7 +173,7 @@ export async function handleApi(request, env, url, ctx) {
   if (url.pathname === '/api/live') {
     const player = await playerFor(env, who.email, who.perms).catch(() => null);
     const watch = new Request('https://presence/watch', request);
-    watch.headers.set('X-Viewer', JSON.stringify(player?.admin ? { admin: true } : player?.ign ? { ign: player.ign } : {}));
+    watch.headers.set('X-Viewer', JSON.stringify(player?.admin ? { admin: true } : player?.ign && !player.elsewhere ? { ign: player.ign } : {}));
     return presence(env).fetch(watch);
   }
   // The admin page: this server's admins only.
@@ -199,7 +204,7 @@ export async function handleApi(request, env, url, ctx) {
     const season = seasonFor(env, url);
     if (!season) return json({ error: 'bad season' }, 400);
     const player = await playerFor(env, who.email, who.perms);
-    return readWhispers(env, url, player?.admin ? ADMIN_SENDER : player?.ign ?? null, season);
+    return readWhispers(env, url, player?.admin ? ADMIN_SENDER : player?.elsewhere ? null : player?.ign ?? null, season);
   }
 
   // Game textures and skins, for the 3D player model.

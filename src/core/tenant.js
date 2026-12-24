@@ -39,6 +39,8 @@ import { TEAM_SOURCES, TEAM_USES, TEAM_WORDS } from '../stats/teamsync.js';
 import { cleanBackend, handleNetwork, linkName, shownBackends } from '../stats/backends.js';
 import { configFor, uploadOrigin } from '../site/site.js';
 import { cleanAddress } from '../site/status.js';
+import { chatLinkOf, cleanChatLink } from '../accounts/chatlink.js';
+import { connectedPlayer } from '../accounts/connect.js';
 import { handlePlaces } from '../live/places.js';
 import { makeRoom } from '../moderation/ingest.js';
 import { canModerate } from '../moderation/moderation.js';
@@ -496,6 +498,12 @@ export class Tenant extends DurableObject {
       } else if (k === 'MOD_AUTO_UPDATE') {
         // '1': the mod is offered new versions to put in place of itself (src/live/link.js); '' (as it comes): it isn't
         clean[k] = v === '1' ? '1' : '';
+      } else if (k === 'CHAT_LINK') {
+        // players linking their own Minecraft account to chat from the website (src/accounts/chatlink.js)
+        let set = null;
+        try { set = v ? cleanChatLink(JSON.parse(v)) : ''; } catch { /* not JSON */ }
+        if (set == null) return { error: 'That isn’t a setting for players linking themselves.' };
+        clean[k] = set;
       } else if (k === 'COMMANDS_FOLD') {
         // the In-game commands box on the Activity page: '0' starts open, '' (as it comes) closed
         clean[k] = v === '0' ? '0' : '';
@@ -691,6 +699,9 @@ export class Tenant extends DurableObject {
     const access = !!(perms?.role || perms?.super || viewer || isPublic);
     const out = { name: this.settings.NAME ?? null, public: isPublic, role: perms?.role ?? null, super: !!perms?.super, viewer: !!viewer, access };
     if (!access) return out;
+    // for /account: whether players can link themselves here, and the player this account is
+    out.linking = chatLinkOf(this.settings.CHAT_LINK).on;
+    out.player = email ? await connectedPlayer(this.db, email) : null;
     return { ...out, ...(await this.onlineNow()) };
   }
 

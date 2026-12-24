@@ -10,6 +10,8 @@
 //                                                                               off in game, and whether the Activity
 //                                                                               page's commands box starts closed
 //                                                                               (src/mod/commands.js)
+//                            and { chat_link: { on, who, groups, cracked } }  admins: whether players can link their own
+//                                                                               account to chat (src/accounts/chatlink.js)
 //                            and { slug, public, password + confirm }           owners
 //                            and { indexable: bool }                            owners: let search engines index a
 //                                                                               public server's pages (src/site/seo.js)
@@ -69,6 +71,7 @@ import { MOD } from '../mod/modinfo.gen.js';
 import { BANNER_BGS, iconFromDataUrl, layoutOf } from '../pages/layout.js';
 import { cleanCommandsOff, commandsOf } from '../mod/commands.js';
 import { tellCommands, tellSelfUpdate } from '../live/link.js';
+import { chatLinkOf, cleanChatLink } from '../accounts/chatlink.js';
 import { cleanTeamUse, syncTeams, TEAM_SOURCES, TEAM_WORDS, teamSourcesSeen, teamUseOf } from '../stats/teamsync.js';
 
 // Why the address can't be changed, or null. The old shared mod token finds the first server by its address
@@ -127,6 +130,8 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     min_playtime: minPlaytime(t.settings) / 60,
     // which /mcstats commands are switched off, and whether the Activity page's commands box starts closed
     commands: commandsOf(t.settings),
+    // whether players can link their own Minecraft account to chat from the website, and which (src/accounts/chatlink.js)
+    chat_link: chatLinkOf(t.settings.CHAT_LINK),
     // whether the mod may update itself (off unless its owners switched it on)
     mod_auto_update: t.settings.MOD_AUTO_UPDATE === '1',
     extensions: extensionList(t.settings),
@@ -239,6 +244,10 @@ export async function handleServerAdmin(t, request, url, who) {
     if (commandsOff == null) return bad('That isn’t a list of /mcstats commands.', 'commands_off');
     if (commandsOff !== (cleanCommandsOff(t.settings.COMMANDS_OFF) || '')) patch.COMMANDS_OFF = commandsOff;
     else commandsOff = undefined;
+  }
+  if (has('chat_link')) {
+    patch.CHAT_LINK = cleanChatLink(b.chat_link);
+    if (patch.CHAT_LINK == null) return bad('That isn’t a setting for players linking themselves.', 'chat_link');
   }
   let selfUpdate;
   if (has('mod_auto_update')) {

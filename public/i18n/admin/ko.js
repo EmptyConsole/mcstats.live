@@ -2,6 +2,27 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/ko.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'ko', strings: {
+  "Advanced: only some LuckPerms groups": "고급: 일부 LuckPerms 그룹만",
+  "No groups yet. The mod sends them when players with LuckPerms groups are online.": "아직 그룹이 없습니다. LuckPerms 그룹이 있는 플레이어가 접속하면 모드가 보내 줍니다.",
+  "Tick none to let every group chat. This goes by a player’s primary group, and doesn’t apply to players you linked yourself on Players.": "아무것도 선택하지 않으면 모든 그룹이 채팅할 수 있습니다. 플레이어의 기본 그룹을 기준으로 하며, 플레이어 페이지에서 직접 연결한 사람에게는 적용되지 않습니다.",
+  "Web chat": "웹 채팅",
+  "chatting from this website · saved as you click": "이 웹사이트에서 채팅 · 클릭하면 바로 저장",
+  "Linking accounts": "계정 연결",
+  "Let players link their own Minecraft account": "플레이어가 직접 Minecraft 계정을 연결할 수 있게 허용",
+  "Off, only you decide who chats as which player, on Players. On, the Chat log shows a button to link an account: the player types /mcstats connect in game, then clicks Connect on the website. That also makes them a member, so you see their email on Roles.": "끄면 누가 어떤 플레이어로 채팅할지는 플레이어 페이지에서 관리자만 정합니다. 켜면 채팅 로그에 계정 연결 버튼이 표시됩니다. 플레이어가 게임에서 /mcstats connect를 입력한 뒤 웹사이트에서 연결을 클릭합니다. 그러면 멤버도 되므로 역할 페이지에서 이메일을 볼 수 있습니다.",
+  "/mcstats connect is switched off on Mod and commands, so nobody can link here until it’s back on.": "모드 및 명령어에서 /mcstats connect가 꺼져 있어, 다시 켤 때까지 아무도 여기서 연결할 수 없습니다.",
+  "Who can chat": "채팅할 수 있는 사람",
+  "Players who have been on this server": "이 서버에 접속한 적이 있는 플레이어",
+  "They link by typing the command in game here.": "이 서버의 게임 안에서 명령어를 입력해 연결합니다.",
+  "Anyone with a linked Minecraft account": "Minecraft 계정을 연결한 모든 사람",
+  "Also people who linked on another server that uses mcstats. They chat as the player they are there.": "mcstats를 쓰는 다른 서버에서 연결한 사람도 포함합니다. 그 서버에서의 플레이어로 채팅합니다.",
+  "Let anyone with a linked Minecraft account chat?": "Minecraft 계정을 연결한 모든 사람이 채팅할 수 있게 할까요?",
+  "People could chat in your game without ever joining it. If your server has a whitelist or verifies its players, this goes around that.": "한 번도 접속하지 않은 사람이 게임에 채팅할 수 있습니다. 서버에 화이트리스트나 플레이어 인증이 있다면 이를 우회하게 됩니다.",
+  "Who they are is only as sure as the server they linked on: a dishonest one could claim to have any player.": "신원은 연결한 서버를 믿을 수 있는 만큼만 확실합니다. 부정직한 서버는 어떤 플레이어든 있다고 주장할 수 있습니다.",
+  "Also accounts linked on cracked servers": "크랙 서버에서 연결한 계정도 허용",
+  "Let in accounts linked on cracked servers?": "크랙 서버에서 연결한 계정을 허용할까요?",
+  "Anyone can join a cracked server under any name, so someone could chat here as a player they aren’t.": "크랙 서버에는 누구나 아무 이름으로 접속할 수 있어, 다른 플레이어를 사칭해 여기서 채팅할 수 있습니다.",
+  "They can’t whisper, and can’t chat as a player who’s already linked, on your staff or known by that name here.": "귓속말은 할 수 없으며, 이미 연결되었거나 스태프이거나 여기서 같은 이름으로 알려진 플레이어로는 채팅할 수 없습니다.",
   // Admin → Server and Layout & UI: AFK time
   "AFK time": "AFK 시간",
   "AFK count": "AFK 인원",

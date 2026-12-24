@@ -2,6 +2,27 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/zh-CN.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'zh-CN', strings: {
+  "Advanced: only some LuckPerms groups": "高级：仅限部分 LuckPerms 用户组",
+  "No groups yet. The mod sends them when players with LuckPerms groups are online.": "还没有用户组。有 LuckPerms 用户组的玩家在线时，模组会发送过来。",
+  "Tick none to let every group chat. This goes by a player’s primary group, and doesn’t apply to players you linked yourself on Players.": "都不勾选则所有用户组都能聊天。以玩家的主用户组为准，不影响你在“玩家”页亲自关联的玩家。",
+  "Web chat": "网页聊天",
+  "chatting from this website · saved as you click": "从本网站聊天 · 点击即保存",
+  "Linking accounts": "账号关联",
+  "Let players link their own Minecraft account": "允许玩家自行关联 Minecraft 账号",
+  "Off, only you decide who chats as which player, on Players. On, the Chat log shows a button to link an account: the player types /mcstats connect in game, then clicks Connect on the website. That also makes them a member, so you see their email on Roles.": "关闭时，只有你能在“玩家”页决定谁以哪个玩家的身份聊天。开启后，聊天记录会显示关联账号的按钮：玩家在游戏中输入 /mcstats connect，然后在网站上点击“连接”。这也会让对方成为成员，因此你能在“角色”页看到其邮箱。",
+  "/mcstats connect is switched off on Mod and commands, so nobody can link here until it’s back on.": "“模组与命令”页已关闭 /mcstats connect，重新开启之前没有人能在这里关联。",
+  "Who can chat": "谁可以聊天",
+  "Players who have been on this server": "来过本服务器的玩家",
+  "They link by typing the command in game here.": "他们在本服务器的游戏内输入命令来关联。",
+  "Anyone with a linked Minecraft account": "任何已关联 Minecraft 账号的人",
+  "Also people who linked on another server that uses mcstats. They chat as the player they are there.": "也包括在其他使用 mcstats 的服务器上关联的人。他们以在那里的玩家身份聊天。",
+  "Let anyone with a linked Minecraft account chat?": "允许任何已关联 Minecraft 账号的人聊天？",
+  "People could chat in your game without ever joining it. If your server has a whitelist or verifies its players, this goes around that.": "有人可能从未进入过你的服务器就能在游戏里聊天。如果服务器有白名单或玩家验证，这会绕过它们。",
+  "Who they are is only as sure as the server they linked on: a dishonest one could claim to have any player.": "他们的身份是否可信取决于其关联所在的服务器：不诚实的服务器可以谎称拥有任何玩家。",
+  "Also accounts linked on cracked servers": "也允许在离线（盗版）服务器上关联的账号",
+  "Let in accounts linked on cracked servers?": "允许在离线（盗版）服务器上关联的账号？",
+  "Anyone can join a cracked server under any name, so someone could chat here as a player they aren’t.": "任何人都能用任意名字进入离线服务器，因此有人可能在这里冒充其他玩家聊天。",
+  "They can’t whisper, and can’t chat as a player who’s already linked, on your staff or known by that name here.": "他们不能私聊，也不能以已关联、属于你的管理团队或在这里已有同名记录的玩家身份聊天。",
   // Admin → Server and Layout & UI: AFK time
   "AFK time": "AFK 时间",
   "AFK count": "AFK 人数",

@@ -1266,10 +1266,26 @@ new server. Closed servers are left out of the site analytics. The server from b
 (`LEGACY`) can't be closed this way.
 
 **Sending chat** also needs the email to be linked to a player on Admin → Players, or set to chat as Admin on
-Admin → Roles (owners and admins without a player send as Admin anyway); anyone else sees the message box disabled with the reason. A member with no player also gets
-a note above the message box saying how to connect one: join the server and type `/mcstats connect <their email>` in
-game (copyable), then click Connect when it shows up (or, when the server has that command switched off, ask an admin to
-link them on Admin → Players). **Hide** puts it away for that server, in that browser. Making servers (`/new`) needs an account too.
+Admin → Roles (owners and admins without a player send as Admin anyway); anyone else sees the message box disabled with the reason.
+
+**Players linking themselves** (`CHAT_LINK`, `src/accounts/chatlink.js`; Admin → Chat and deaths → Web chat) is off until an
+admin switches it on. Servers where someone had already done it keep it on (Tenant migration 23). With it on, the message
+box is a button for anyone with no player: signed out, it goes to `/account?next=/<slug>#/chat/link` and comes back;
+signed in, it opens the steps: join the server, type `/mcstats connect <their email>` in game, click Connect when it
+shows up here. That yes makes the account a member if it wasn't one. `#/chat/link` opens the chat log with the steps
+showing, and `/account` lists each server's link and leads there. With it off, `/mcstats connect` is refused in game, except
+for the server's staff by name (it's how they reach Moderation); links already made go on working. Who can chat is either:
+
+- **Players who have been on this server** (as it comes): the command is typed on it, so linking proves it. It can be
+  limited to some LuckPerms groups, by primary group; players an admin linked aren't held to that.
+- **Anyone with a linked Minecraft account**: also the player an account linked itself to on *another* server. The
+  directory's `player_links` has a copy of every link made in game, for this. It's looked up each time and never written into
+  the server's own `player_accounts`, since that would let another server's word make someone staff. It gives only the
+  chat log: no whispers. It never stands in for a player who's linked to someone else here, on the staff, or whose name a
+  different player here has. Links from cracked servers (a made-up UUID, or a server with such players) count only with
+  a second switch.
+
+Making a member of someone shows the owners their email, and the page says so first. Making servers (`/new`) needs an account too.
 
 ### Accounts (`src/accounts/account.js`, `src/accounts/password.js`)
 

@@ -4,6 +4,7 @@
 // reads give someone who isn't signed in: each part below asks the server's API as a stranger would and keeps a little of
 // the answer. A server that isn't public gives nothing at all (src/core/tenant.js homeNow, homeRest).
 import { handleApi } from '../core/api.js';
+import { readChatLink } from '../accounts/chatlink.js';
 import { cached } from '../core/cache.js';
 import { playerGroup } from './aliases.js';
 import { fightCounts } from './combat.js';
@@ -48,7 +49,7 @@ function teamsOf(env, get) {
 // Who's on, and the newest of the chat log: asked for every few seconds while someone has the page open.
 export async function homeNow(env) {
   const get = asker(env);
-  const [status, chat, teams] = await Promise.all([get('/api/status'), get('/api/chat?limit=200'), teamsOf(env, get)]);
+  const [status, chat, teams, link] = await Promise.all([get('/api/status'), get('/api/chat?limit=200'), teamsOf(env, get), readChatLink(env.DB)]);
   return {
     now: status.now,
     up: !!status.last?.up,
@@ -60,6 +61,7 @@ export async function homeNow(env) {
     minutes: status.played_minutes,
     mod_ago: status.mod_ago,
     chat: chat.messages.slice(-CHAT_LINES),
+    linking: link.on, // players can link themselves there, for what the message box says
     feed: chat.messages.filter((m) => FEED_KINDS.includes(m.kind)).slice(-FEED_LINES),
   };
 }

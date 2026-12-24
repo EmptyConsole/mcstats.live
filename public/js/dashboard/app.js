@@ -6196,7 +6196,8 @@ async function pollChat() {
 // "[Web] <name> message" and logs it, so it comes back into this log a few seconds later. Meanwhile
 // it shows at the end of the log as one of your messages: grey and slanted with "sending…" until the
 // server says it showed it, then like any other, and its logged copy takes its place unnoticed.
-const compose = { me: null, sending: false, pending: [], checked: 0 };
+// linking: how to link a player is open.
+const compose = { me: null, sending: false, pending: [], checked: 0, linking: false, linkTimer: 0, linkAsked: false };
 const chatInput = $('#chat-input');
 
 async function loadComposer() {
@@ -6211,7 +6212,7 @@ async function loadComposer() {
   } catch {
     compose.me = null;
   }
-  renderComposer();
+  if (compose.linkAsked && compose.me) { compose.linkAsked = false; linkOpen(true); } else renderComposer();
   if (!compose.whispersLoaded) loadWhispers().catch(() => {});
 }
 
@@ -6227,49 +6228,106 @@ function renderComposer() {
   const refused = me.refused ?? (me.blocked ? 'blocked' : null);
   chatInput.placeholder = refused === 'signed_out' ? L('Sign in to send messages')
     : refused === 'not_member' ? L('{account} isn’t a member of this server, so it can’t send messages', { account: me.account })
+    : refused === 'group' ? L('Only some of the server’s groups can chat from here, and yours isn’t one of them')
     : refused ? L('This account isn’t allowed to send messages here · an admin can change that')
     : !me.ign && !me.admin
-    ? (me.email ? L('Connect your Minecraft player to send messages · /mcstats connect in game') : L('Sign in to send messages'))
+    ? (me.email ? L('An admin has to link your account to your Minecraft player before you can chat') : L('Sign in to send messages'))
     : !me.linked && me.off ? L('The server’s admin turned web chat off · /w still reaches people on the website')
     : !me.linked ? L('The server isn’t connected · /w still reaches people on the website')
     : L('Message the server as {name} · /w to whisper', { name: me.admin ? L('Admin') : shownName(me.ign) });
   $('#chat-compose-me').replaceChildren(me.admin ? adminTag() : me.ign ? headImg(me.ign, 24) : '');
   renderConnectAsk();
+  renderChatCta();
   renderHowto();
+  $('#chat-cta').setAttribute('aria-expanded', String(!$('#chat-howto').hidden));
   updateComposeCount();
 }
 
-// Signed in as a member who can chat, but with no Minecraft player to chat as: how to connect one from in game
-// (/mcstats connect <email>, mod 2.3.0). Once they've typed it, the Connect question below takes its place (the
-// composer asks again every 20 seconds while there's no player). Hidden with "Hide", remembered per server.
-const HOWTO_KEY = `chatHowto:${MCS.slug || ''}`;
+// What stands in for the message box when a click is what's next: signing in, or linking a player.
+const signInToLink = () => `/account?${new URLSearchParams({ next: `${MCS.base || '/'}#/chat/link` })}`;
+function renderChatCta() {
+  const me = compose.me;
+  const cta = $('#chat-cta');
+  const none = !me.ign && !me.admin;
+  // (not_member: signed in, but nobody here yet; linking a player makes them someone)
+  const text = !me.linking || !none || (me.refused && !['signed_out', 'not_member'].includes(me.refused)) ? null
+    : me.account ? L('Link your account to chat') : L('Sign in, then link your account to chat');
+  cta.hidden = !text;
+  if (text && me.connect) $('#chat-compose').hidden = true; // the Connect question above it is what's next
+  chatInput.hidden = $('#chat-send').hidden = $('#chat-count').hidden = !!text;
+  if (!text) return;
+  cta.replaceChildren(el('span', { text }), chevronIcon(1));
+  cta.setAttribute('aria-expanded', String(!$('#chat-howto').hidden));
+}
+$('#chat-cta').addEventListener('click', () => {
+  if (!compose.me?.account) { location.assign(signInToLink()); return; }
+  linkOpen(!compose.linking);
+});
+// Opens or puts away how to link a player. While it's open the page asks every few seconds whether they've typed it.
+function linkOpen(open) {
+  compose.linking = open;
+  renderComposer();
+  clearInterval(compose.linkTimer);
+  if (open) compose.linkTimer = setInterval(() => {
+    if ($('#view-chat').hidden || !compose.linking) { clearInterval(compose.linkTimer); return; }
+    if (!document.hidden && !compose.me?.connect) loadComposer();
+  }, 4000);
+}
+
+// How to link a player from in game (/mcstats connect <email>, mod 2.3.0), opened from the button in the message box.
+// Once they've typed it, the Connect question below takes its place.
 function renderHowto() {
   const box = $('#chat-howto');
   const me = compose.me;
-  const refused = me?.refused ?? (me?.blocked ? 'blocked' : null);
-  const show = !!me?.email && !me.ign && !me.admin && !refused && !me.connect && recall(HOWTO_KEY) !== 'hidden';
+  const show = !!compose.linking && !!me?.linking && !!me.account && !me.ign && !me.admin && !me.connect && !$('#chat-cta').hidden;
   box.hidden = !show;
   if (!show) return box.replaceChildren();
-  const cmd = `/mcstats connect ${me.email}`;
-  const off = (MCS.commands?.off || []).includes('connect');
+  if (box.dataset.for === `${me.account} ${me.elsewhere}`) return; // as it is, so asking again doesn't take the focus away
+  box.dataset.for = `${me.account} ${me.elsewhere}`;
+  const cmd = `/mcstats connect ${me.account}`;
   const copy = el('button', { type: 'button', class: 'btn btn-quiet chat-howto-copy', text: L('Copy') });
   copy.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(cmd); copy.textContent = L('Copied'); } catch { copy.textContent = L('Select it to copy'); }
     setTimeout(() => { copy.textContent = L('Copy'); }, 2000);
   });
-  const hide = el('button', { type: 'button', class: 'btn btn-quiet chat-howto-hide', text: L('Hide'), 'aria-label': L('Hide how to connect your player') });
-  hide.addEventListener('click', () => { remember(HOWTO_KEY, 'hidden'); renderHowto(); });
-  const steps = off
-    ? [el('p', { class: 'chat-howto-text', text: L('This server has /mcstats connect switched off, so an admin has to link {email} to your player, on Admin → Players.', { email: me.email }) })]
+  const hide = el('button', { type: 'button', class: 'btn btn-quiet', text: L('Close') });
+  hide.addEventListener('click', () => { linkOpen(false); $('#chat-cta').focus(); });
+  const as = me.elsewhere ? el('button', { type: 'button', class: 'btn btn-primary', text: L('Chat as {name}', { name: me.elsewhere }) }) : null;
+  as?.addEventListener('click', () => answerLink({ elsewhere: true }, me.elsewhere, box));
+  const steps = (MCS.commands?.off || []).includes('connect')
+    ? [el('p', { class: 'chat-howto-text', text: L('This server has /mcstats connect switched off, so an admin has to link {email} to your player, on Admin → Players.', { email: me.account }) })]
     : [el('ol', { class: 'chat-howto-steps' },
       el('li', {}, MCS.name ? L('Join {server} in Minecraft.', { server: MCS.name }) : L('Join the server in Minecraft.')),
       el('li', {}, `${L('Type this in chat:')} `, el('code', { text: cmd }), copy),
       el('li', {}, L('A Connect button shows up here (and we email you). Click it, and you chat as your player.'))),
     el('p', { class: 'chat-howto-text muted', text: L('No such command? The server’s mod may be older than 2.3.0: an admin can link your email on Admin → Players instead.') })];
-  box.replaceChildren(
-    el('div', { class: 'chat-howto-head' },
-      el('b', { text: L('Connect your Minecraft player to chat from here') }), hide),
-    ...steps);
+  box.replaceChildren(...[
+    el('div', { class: 'chat-howto-head' }, el('b', { text: L('Link your Minecraft account to chat from here') }), hide),
+    as ? el('div', { class: 'chat-howto-as' }, headImg(me.elsewhere, 20), el('span', { text: L('You’re linked to {name} on another server.', { name: me.elsewhere }) }), as) : null,
+    as ? el('p', { class: 'chat-howto-text', text: L('Or link a player on this server:') }) : null,
+    ...steps,
+    me.email ? null : el('p', { class: 'chat-howto-text muted', text: L('Linking makes you a member here, so the server’s owner will see your email.') })].filter(Boolean));
+}
+
+// Says yes (or no) to a player for this account. Someone who wasn't a member here is one now, which the whole page goes by.
+async function answerLink(body, name, box) {
+  for (const b of box.querySelectorAll('button')) b.disabled = true;
+  try {
+    const res = await fetch('/api/chat/connect', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const r = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(r.error || `failed (${res.status})`);
+    if (r.connected && !compose.me.email) { location.reload(); return; }
+    if (r.connected) linkOpen(false);
+    toast(r.connected ? L('Connected: you chat as {name} now', { name: shownName(name) }) : L('Request turned down'));
+    await loadComposer();
+  } catch (err) {
+    toast(err.message, { error: true });
+    for (const b of box.querySelectorAll('button')) b.disabled = false;
+  }
 }
 
 // A player asked in game (/mcstats connect) to connect this account: say yes or no here. Yes, and this
@@ -6279,32 +6337,16 @@ function renderConnectAsk() {
   const ask = compose.me?.connect;
   box.hidden = !ask;
   if (!ask) return box.replaceChildren();
-  const answer = async (accept) => {
-    for (const b of box.querySelectorAll('button')) b.disabled = true;
-    try {
-      const res = await fetch('/api/chat/connect', {
-        method: 'POST', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ accept }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || `failed (${res.status})`);
-      toast(accept ? L('Connected: you chat as {name} now', { name: shownName(ask.name) }) : L('Request turned down'));
-      await loadComposer();
-    } catch (err) {
-      toast(err.message, { error: true });
-      for (const b of box.querySelectorAll('button')) b.disabled = false;
-    }
-  };
   const yes = el('button', { type: 'button', class: 'btn btn-primary', text: L('Connect') });
   const no = el('button', { type: 'button', class: 'btn btn-quiet', text: L('Not me') });
-  yes.addEventListener('click', () => answer(true));
-  no.addEventListener('click', () => answer(false));
+  yes.addEventListener('click', () => answerLink({ accept: true }, ask.name, box));
+  no.addEventListener('click', () => answerLink({ accept: false }, ask.name, box));
   const switching = compose.me.ign && compose.me.ign.toLowerCase() !== ask.name.toLowerCase();
   box.replaceChildren(
     el('span', { class: 'chat-connect-text' }, headImg(ask.name, 20),
-      el('span', { text: `${L('{name} asked in game to connect this account ({email}).', { name: ask.name, email: compose.me.email })} `
-        + (switching ? L('You’d chat as them instead of {name}.', { name: shownName(compose.me.ign) }) : L('You’ll chat from here as them.')) })),
+      el('span', { text: `${L('{name} asked in game to connect this account ({email}).', { name: ask.name, email: compose.me.account })} `
+        + (switching ? L('You’d chat as them instead of {name}.', { name: shownName(compose.me.ign) }) : L('You’ll chat from here as them.'))
+        + (compose.me.email ? '' : ` ${L('Linking makes you a member here, so the server’s owner will see your email.')}`) })),
     el('span', { class: 'chat-connect-actions' }, yes, no));
 }
 
@@ -11661,6 +11703,30 @@ async function commandsSave(body, fk, done, game = false) {
   }
 }
 
+// Admin → Chat and deaths: how chat from the website works was changed. Saved at once.
+async function chatSettingSave(body, fk) {
+  if (admin.chatBusy || !admin.data) return;
+  admin.chatBusy = true;
+  try {
+    const res = await fetch('/api/admin/server', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const r = await res.json().catch(() => null);
+    if (!res.ok || !r?.chat_link) throw new Error(r?.error || LA('The server answered {status}.', { status: res.status }));
+    admin.data.chat_link = r.chat_link;
+    compose.checked = 0; // the Chat log asks again what it may do
+    toast(LA('Saved'));
+  } catch (err) {
+    toast(LA('Not saved: {why}', { why: err.message }), { error: true, ms: 5000 });
+  } finally {
+    admin.chatBusy = false;
+    if (admin.tab === 'moderation') renderAdmin();
+    document.querySelector(`#admin [data-fk="${CSS.escape(fk)}"]`)?.focus({ preventScroll: true });
+  }
+}
+
 // Admin → Mod: whether the mod may update itself was switched. Saved at once (POST /api/admin/server, owners and
 // admins only); a connected mod is offered the newer jar, or no longer, straight away. The page is read again, since
 // how the update card reads follows it.
@@ -12356,6 +12422,52 @@ function renderAdmin() {
         el('span', { class: 'muted', text: LA('(leave empty for all time)') }), button(LA('Add rule'), addRule, 'btn-primary', 'cr:add')));
   };
 
+  // Whether players can link their own Minecraft account to chat from the website, and which (src/accounts/chatlink.js).
+  const webChatCard = () => {
+    const c = d.chat_link;
+    if (!c) return null;
+    const save = (change, fk) => chatSettingSave({ chat_link: { ...c, ...change } }, fk);
+    const tick = (on, fk, text, change, warning) => {
+      const box = el('input', { type: 'checkbox', 'data-fk': fk, disabled: admin.chatBusy ? '' : null });
+      box.checked = on;
+      box.addEventListener('change', () => {
+        if (box.checked && warning && !confirm(warning)) { box.checked = false; return; }
+        save(change(box.checked), fk);
+      });
+      return el('label', { class: 'adm-check adm-check-lg' }, box, el('span', { text }));
+    };
+    const who = (value, title, about, warning) => {
+      const radio = el('input', { type: 'radio', name: 'adm-link-who', class: 'wiz-vis-radio', 'data-fk': `link:who:${value}`, disabled: admin.chatBusy ? '' : null });
+      radio.checked = c.who === value;
+      radio.addEventListener('change', () => {
+        if (warning && !confirm(warning)) { redraw(); return; }
+        save({ who: value }, `link:who:${value}`);
+      });
+      return el('label', { class: 'wiz-vis-opt' }, radio, el('span', { class: 'wiz-vis-title', text: title }), el('span', { class: 'wiz-vis-text', text: about }));
+    };
+    // the groups to pick from, with any picked before that the server no longer has
+    const groups = [...d.chat_groups, ...c.groups.filter((g) => !d.chat_groups.some((x) => x.id === g)).map((g) => ({ id: g, name: g }))];
+    const advanced = el('details', { class: 'adm-link-more' }, el('summary', { text: LA('Advanced: only some LuckPerms groups') }),
+      groups.length ? el('div', { class: 'adm-checks' }, ...groups.map((g) => tick(c.groups.includes(g.id), `link:g:${g.id}`, g.name,
+        (on) => ({ groups: on ? [...c.groups, g.id] : c.groups.filter((x) => x !== g.id) }))))
+        : el('p', { class: 'adm-note', text: LA('No groups yet. The mod sends them when players with LuckPerms groups are online.') }),
+      el('p', { class: 'adm-note muted', text: LA('Tick none to let every group chat. This goes by a player’s primary group, and doesn’t apply to players you linked yourself on Players.') }));
+    advanced.open = admin.linkMore ?? c.groups.length > 0;
+    advanced.addEventListener('toggle', () => { admin.linkMore = advanced.open; });
+    return card(LA('Web chat'), LA('chatting from this website · saved as you click'), field(LA('Linking accounts'), el('div', { class: 'adm-link-more' },
+      tick(c.on, 'link:on', LA('Let players link their own Minecraft account'), (on) => ({ on })),
+      el('p', { class: 'adm-note adm-link-note', text: LA('Off, only you decide who chats as which player, on Players. On, the Chat log shows a button to link an account: the player types /mcstats connect in game, then clicks Connect on the website. That also makes them a member, so you see their email on Roles.') }),
+      c.on && d.commands?.off.includes('connect') ? el('p', { class: 'adm-note adm-cmd-warn', text: LA('/mcstats connect is switched off on Mod and commands, so nobody can link here until it’s back on.') }) : null,
+      !c.on ? null : el('div', { class: 'wiz-vis', role: 'radiogroup', 'aria-label': LA('Who can chat') },
+        who('here', LA('Players who have been on this server'), LA('They link by typing the command in game here.')),
+        who('any', LA('Anyone with a linked Minecraft account'), LA('Also people who linked on another server that uses mcstats. They chat as the player they are there.'),
+          `${LA('Let anyone with a linked Minecraft account chat?')}\n\n${LA('People could chat in your game without ever joining it. If your server has a whitelist or verifies its players, this goes around that.')}\n\n${LA('Who they are is only as sure as the server they linked on: a dishonest one could claim to have any player.')}`)),
+      !c.on ? null : c.who === 'here' ? advanced : el('div', { class: 'adm-link-more' },
+        tick(c.cracked, 'link:cracked', LA('Also accounts linked on cracked servers'), (on) => ({ cracked: on }),
+          `${LA('Let in accounts linked on cracked servers?')}\n\n${LA('Anyone can join a cracked server under any name, so someone could chat here as a player they aren’t.')}`),
+        el('p', { class: 'adm-note muted', text: LA('They can’t whisper, and can’t chat as a player who’s already linked, on your staff or known by that name here.') })))));
+  };
+
   const gapsCard = () => {
     const gapNote = el('span', { class: 'muted adm-gap-note', text: admin.gapNote || '' });
     return card(LA('Missed checks'), LA('filled in every hour at :07 from joins and leaves, once the chat log catches up'),
@@ -12637,7 +12749,7 @@ function renderAdmin() {
   const views = {
     players: playersView,
     teams: () => [sourceCard(), useCard(), wordCard(), teamsCard(), rosterCard()],
-    moderation: () => [rulesCard(), deletedCard(), uncountedCard()],
+    moderation: () => [webChatCard(), rulesCard(), deletedCard(), uncountedCard()],
     mod: () => [updateCard(), autoCard(), downloadCard(), commandsCard(), liveviewCard()],
     data: () => [linkCard(), gapsCard()],
   };
@@ -13918,6 +14030,7 @@ const AFIND_ITEMS = [
   ['rewinds', LA('What gets recorded'), LA('Hide coordinates'), 'coords hidden xyz location base'],
   ['rewinds', LA('What gets recorded'), LA('Who can use /mcstats flag'), 'flag command report player cooldown'],
   ['roles', LA('Staff by Minecraft name'), null, 'mods moderators admins username ign in game staff'],
+  ['moderation', LA('Web chat'), null, 'chat from the website link account connect self linking players minecraft luckperms groups cracked who can chat'],
   ['moderation', LA('Chat log rules'), null, 'filter hide messages spam moderation chat filter rules block words'],
   ['moderation', LA('Deleted messages'), null, 'restore message deleted chat removed'],
   ['moderation', LA('Left out of Combat'), null, 'deaths excluded deaths count again kills ignore'],
@@ -14388,6 +14501,8 @@ async function route() {
   showError('');
   // Extensions were called add-ons, at #/admin/addons; bookmarks of that still land there
   if (location.hash === '#/admin/addons') history.replaceState(null, '', '#/admin/extensions');
+  // from /account and the home page: the chat log, with how to link a player open
+  if (location.hash === '#/chat/link') { history.replaceState(null, '', '#/chat'); compose.linkAsked = true; }
   if (location.hash !== '#/admin/layout') srvLeave(); // a look tried on Admin → Layout & UI but not saved
   const m = location.hash.match(/^#\/player\/([0-9a-fA-F-]{36})$/);
   // Admin's sections: #/admin (Players), #/admin/players/<name>, #/admin/teams, …

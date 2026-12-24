@@ -59,6 +59,7 @@ src/accounts/           who someone is and what they may do
   google.js, email.js, picture.js   Sign in with Google; email through Resend; account pictures
   joinlink.js, myservers.js, closing.js   join links; "Your servers"; leaving a server and what happens when nobody's left
   connect.js            connecting an account from in game (/mcstats connect)
+  chatlink.js           whether players may link themselves to chat, and links made on other servers (CHAT_LINK)
 
 src/site/               the site's own API and pages, not any one server's
   site.js               /api/site/*: joining, making servers (/new wizard), keys, discard (Start over)

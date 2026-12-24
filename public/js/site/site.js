@@ -252,16 +252,18 @@
   // ---------------- signing in to an mcstats account (/account, and the first step of /new) ----------------
 
   // A page of this site to go on to after signing in (never another site's address).
-  const localPath = (v) => (typeof v === 'string' && /^\/(?![/\\])[A-Za-z0-9\-._~/?=&%]{0,200}$/.test(v) ? v : null);
+  const localPath = (v) => (typeof v === 'string' && /^\/(?![/\\])[A-Za-z0-9\-._~/?=&%#]{0,200}$/.test(v) ? v : null);
 
   // The forms: sign in with a password; or prove the email with a code and choose a password, which is both
   // how an account is made and how a forgotten password is replaced. done(email) runs once signed in.
   //   next   where the link in the code email should lead on to
   //   start  { email, code } from that link: opens on choosing a password
   //   fixed  an email that's signed in already (an account made with Google): only "set a password" for it
+  //   to     the name of the server `next` is a page of, as a promise: the button then says "Continue to <name>"
   // Signing in and making an account also offer Google, when the site has it set up (src/accounts/google.js).
   const MISMATCH = 'The two passwords aren’t the same.';
-  function authForms({ next, start, done, fixed }) {
+  function authForms({ next, start, done, fixed, to = null }) {
+    const goesTo = (btn) => { to?.then((name) => { if (name && !btn.disabled) btn.textContent = `Continue to ${name}`; }); return btn; };
     const err = errorLine();
     const box = h('div', { class: 'auth' });
     let address = fixed || start?.email || '';
@@ -299,7 +301,7 @@
     function signIn() {
       const email = input({ type: 'email', name: 'email', autocomplete: 'username', required: true, value: address });
       const { pw, show } = passwordField('current-password');
-      const go = h('button', { type: 'submit', class: 'btn btn-primary site-go', text: 'Sign in' });
+      const go = goesTo(h('button', { type: 'submit', class: 'btn btn-primary site-go', text: 'Sign in' }));
       const form = h('form', { class: 'site-form' }, field('Email', email), field('Password', pw), show, go);
       email.addEventListener('input', () => { address = email.value; });
       submit(form, go, async () => {
@@ -360,12 +362,16 @@
   async function accountPage() {
     const next = localPath(params.get('next'));
     const me = emailed ? { email: null } : await meNow();
+    // the server they're on their way to, if this browser may see it: its name comes from the site, never from the link
+    const toSlug = next?.match(/^\/([a-z0-9-]{3,32})(?=[/?#]|$)/)?.[1];
+    const to = toSlug && !me.email
+      ? fetch(`/${toSlug}/api/can-view`, { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).then((r) => r?.name || null).catch(() => null) : null;
     if (!me.email) {
       main.replaceChildren(h('section', { class: 'card site-card' },
         h('h1', { class: 'site-title', text: emailed ? 'Choose a password' : 'Sign in' }),
         h('p', { class: 'site-sub', text: emailed ? `For the mcstats account of ${emailed.email}.` : 'One mcstats account for every server you’re part of, and for making your own.' }),
         googleNote(),
-        authForms({ next, start: emailed, done: () => location.assign(next || '/account') })));
+        authForms({ next, start: emailed, to, done: () => location.assign(next || '/account') })));
       return;
     }
     if (next && !googleSaid) { location.replace(next); return; }
@@ -391,12 +397,30 @@
         h('a', { class: 'btn', href: '/new?fresh=1', text: 'Link a server' }), h('a', { class: 'btn', href: '/join', text: 'View a linked server' })),
       made.length ? h('h2', { class: 'site-h2', text: 'Setting up the ones you made' }) : null,
       made.length ? h('ul', { class: 'wiz-mine' }, made) : null,
+      linkSection(),
       pic ? pictureSection(me, pic, (p) => { face.replaceChildren(pictureEl(p, me.email, 'acct-face-pic')); markAccount(me.email, p); }) : null,
       h('h2', { class: 'site-h2', text: 'Ways to sign in' }),
       signInWays(me, pic),
       h('h2', { class: 'site-h2', text: 'Sign out' }),
       h('p', { class: 'site-sub', text: '“Everywhere” also signs out your other browsers and devices.' }),
       h('div', { class: 'site-row' }, out('/api/account/logout', 'Sign out'), out('/api/account/logout-all', 'Sign out everywhere'))));
+  }
+
+  // The Minecraft player this account is on each of its servers, and the ones it can link one on: linking is done on that
+  // server's own Chat log, which this leads to (src/accounts/chatlink.js).
+  function linkSection() {
+    const box = h('div', {}, h('p', { class: 'site-hint', text: 'Loading…' }));
+    api('/api/site/mine').then(({ servers }) => {
+      const rows = servers.filter((s) => s.player || s.linking);
+      const row = (s) => h('li', { class: 'acct-way' },
+        s.player ? h('img', { class: 'acct-link-head', src: `/api/discord/head/${s.player.uuid.replace(/-/g, '')}.png?${new URLSearchParams({ n: s.player.name })}`, alt: '', width: '28', height: '28' }) : null,
+        h('span', { class: 'acct-way-text' }, h('b', { text: s.name }), h('span', { class: 'site-hint', text: s.player ? `Linked as ${s.player.name}` : 'Not linked yet' })),
+        h('a', { class: s.player ? 'btn' : 'btn btn-primary', href: `/${s.slug}#/chat${s.player ? '' : '/link'}`, text: s.player ? 'Open its chat' : 'Link your player' }));
+      box.replaceChildren(rows.length ? h('ul', { class: 'acct-ways acct-links' }, rows.map(row))
+        : h('p', { class: 'site-hint', text: 'None of your servers let players link themselves yet. Their admins can switch that on, on Admin → Chat and deaths.' }));
+    }).catch(() => box.replaceChildren(h('p', { class: 'site-hint', text: 'Your servers couldn’t be read just now.' })));
+    return h('div', { id: 'link' }, h('h2', { class: 'site-h2', text: 'Your Minecraft player' }),
+      h('p', { class: 'site-sub', text: 'Link your Minecraft account on a server, and you can chat in its game from this site.' }), box);
   }
 
   // The account's picture (src/accounts/picture.js): one tile per choice, Automatic first, then upload or remove one.

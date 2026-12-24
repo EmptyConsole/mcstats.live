@@ -2,6 +2,27 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/tr.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'tr', strings: {
+  "Advanced: only some LuckPerms groups": "Gelişmiş: yalnızca bazı LuckPerms grupları",
+  "No groups yet. The mod sends them when players with LuckPerms groups are online.": "Henüz grup yok. LuckPerms grubu olan oyuncular çevrimiçi olduğunda mod bunları gönderir.",
+  "Tick none to let every group chat. This goes by a player’s primary group, and doesn’t apply to players you linked yourself on Players.": "Her grubun sohbet edebilmesi için hiçbirini işaretleme. Oyuncunun birincil grubuna bakılır ve Oyuncular sayfasında kendin bağladıkların için geçerli değildir.",
+  "Web chat": "Web sohbeti",
+  "chatting from this website · saved as you click": "bu siteden sohbet · tıkladıkça kaydedilir",
+  "Linking accounts": "Hesap bağlama",
+  "Let players link their own Minecraft account": "Oyuncuların kendi Minecraft hesaplarını bağlamasına izin ver",
+  "Off, only you decide who chats as which player, on Players. On, the Chat log shows a button to link an account: the player types /mcstats connect in game, then clicks Connect on the website. That also makes them a member, so you see their email on Roles.": "Kapalıyken kimin hangi oyuncu olarak sohbet edeceğine Oyuncular sayfasında yalnızca sen karar verirsin. Açıkken sohbet kaydında hesap bağlama düğmesi görünür: oyuncu oyunda /mcstats connect yazar, sonra sitede Bağlan’a tıklar. Böylece üye de olur ve e-postasını Roller’de görürsün.",
+  "/mcstats connect is switched off on Mod and commands, so nobody can link here until it’s back on.": "/mcstats connect, Mod ve komutlar’da kapalı; yeniden açılana kadar burada kimse bağlayamaz.",
+  "Who can chat": "Kimler sohbet edebilir",
+  "Players who have been on this server": "Bu sunucuda bulunmuş oyuncular",
+  "They link by typing the command in game here.": "Komutu burada, oyunda yazarak bağlarlar.",
+  "Anyone with a linked Minecraft account": "Bağlı bir Minecraft hesabı olan herkes",
+  "Also people who linked on another server that uses mcstats. They chat as the player they are there.": "mcstats kullanan başka bir sunucuda bağlayanlar da. Oradaki oyuncuları olarak sohbet ederler.",
+  "Let anyone with a linked Minecraft account chat?": "Bağlı bir Minecraft hesabı olan herkes sohbet edebilsin mi?",
+  "People could chat in your game without ever joining it. If your server has a whitelist or verifies its players, this goes around that.": "İnsanlar oyununa hiç girmeden orada sohbet edebilir. Sunucunda beyaz liste ya da oyuncu doğrulaması varsa bu onu atlar.",
+  "Who they are is only as sure as the server they linked on: a dishonest one could claim to have any player.": "Kim oldukları, ancak bağladıkları sunucu kadar kesindir: dürüst olmayan bir sunucu herhangi bir oyuncuya sahip olduğunu söyleyebilir.",
+  "Also accounts linked on cracked servers": "Korsan sunucularda bağlanan hesaplar da",
+  "Let in accounts linked on cracked servers?": "Korsan sunucularda bağlanan hesaplara izin verilsin mi?",
+  "Anyone can join a cracked server under any name, so someone could chat here as a player they aren’t.": "Korsan bir sunucuya herkes istediği adla girebilir; bu yüzden biri burada olmadığı bir oyuncu gibi sohbet edebilir.",
+  "They can’t whisper, and can’t chat as a player who’s already linked, on your staff or known by that name here.": "Fısıldayamazlar; zaten bağlı olan, ekibinde bulunan ya da burada o adla bilinen bir oyuncu olarak sohbet edemezler.",
   // Admin → Server and Layout & UI: AFK time
   "AFK time": "AFK süresi",
   "AFK count": "AFK sayısı",

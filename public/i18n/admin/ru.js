@@ -2,6 +2,27 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/ru.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'ru', strings: {
+  "Advanced: only some LuckPerms groups": "Дополнительно: только некоторые группы LuckPerms",
+  "No groups yet. The mod sends them when players with LuckPerms groups are online.": "Групп пока нет. Мод отправит их, когда в сети будут игроки с группами LuckPerms.",
+  "Tick none to let every group chat. This goes by a player’s primary group, and doesn’t apply to players you linked yourself on Players.": "Ничего не отмечайте, чтобы писать могли все группы. Учитывается основная группа игрока. На тех, кого вы связали сами на странице «Игроки», это не действует.",
+  "Web chat": "Веб-чат",
+  "chatting from this website · saved as you click": "чат с этого сайта · сохраняется по клику",
+  "Linking accounts": "Привязка аккаунтов",
+  "Let players link their own Minecraft account": "Разрешить игрокам самим привязывать аккаунт Minecraft",
+  "Off, only you decide who chats as which player, on Players. On, the Chat log shows a button to link an account: the player types /mcstats connect in game, then clicks Connect on the website. That also makes them a member, so you see their email on Roles.": "Выключено: только вы решаете на странице «Игроки», кто пишет от имени какого игрока. Включено: в журнале чата есть кнопка привязки. Игрок вводит в игре /mcstats connect, а затем нажимает «Подключить» на сайте. Он также становится участником, и его email виден на странице «Роли».",
+  "/mcstats connect is switched off on Mod and commands, so nobody can link here until it’s back on.": "/mcstats connect отключена на странице «Мод и команды», поэтому никто не сможет привязать аккаунт, пока её не включат.",
+  "Who can chat": "Кто может писать",
+  "Players who have been on this server": "Игроки, которые были на этом сервере",
+  "They link by typing the command in game here.": "Они привязывают аккаунт, вводя команду в игре на этом сервере.",
+  "Anyone with a linked Minecraft account": "Все, у кого привязан аккаунт Minecraft",
+  "Also people who linked on another server that uses mcstats. They chat as the player they are there.": "В том числе те, кто привязал аккаунт на другом сервере с mcstats. Они пишут от имени своего игрока там.",
+  "Let anyone with a linked Minecraft account chat?": "Разрешить писать всем, у кого привязан аккаунт Minecraft?",
+  "People could chat in your game without ever joining it. If your server has a whitelist or verifies its players, this goes around that.": "Люди смогут писать в вашу игру, ни разу в неё не зайдя. Если на сервере есть вайтлист или проверка игроков, это их обходит.",
+  "Who they are is only as sure as the server they linked on: a dishonest one could claim to have any player.": "Кто они, известно лишь настолько, насколько честен сервер, где они привязали аккаунт: нечестный может выдать кого угодно за любого игрока.",
+  "Also accounts linked on cracked servers": "Также аккаунты, привязанные на пиратских серверах",
+  "Let in accounts linked on cracked servers?": "Допустить аккаунты, привязанные на пиратских серверах?",
+  "Anyone can join a cracked server under any name, so someone could chat here as a player they aren’t.": "На пиратский сервер можно зайти под любым именем, поэтому кто-то сможет писать здесь от имени чужого игрока.",
+  "They can’t whisper, and can’t chat as a player who’s already linked, on your staff or known by that name here.": "Они не могут шептать и не могут писать от имени игрока, который уже привязан, входит в вашу команду или известен здесь под этим именем.",
   // Admin → Server and Layout & UI: AFK time
   "AFK time": "Время AFK",
   "AFK count": "Число AFK",

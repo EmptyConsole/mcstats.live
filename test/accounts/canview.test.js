@@ -19,7 +19,7 @@ describe('can-view', () => {
     // the owner (a member), and a browser that joined with the password
     const owner = await call(`/${s.slug}/api/can-view`, { cookie: s.cookie });
     expect(owner.status).toBe(200);
-    expect(await owner.json()).toEqual({ ok: true, url: `/${s.slug}` });
+    expect(await owner.json()).toEqual({ ok: true, url: `/${s.slug}`, name: expect.any(String) });
     expect((await call(`/${s.slug}/api/can-view`, { cookie: await viewerCookie(s) })).status).toBe(200);
 
     // made public: anyone

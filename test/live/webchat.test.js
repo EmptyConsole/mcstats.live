@@ -97,6 +97,7 @@ describe('web chat identity', () => {
   it('connects a player from in game once that account says yes (/mcstats connect)', async () => {
     const s = await makeServer('chat-connect');
     const key = await newKey(s);
+    expect((await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { chat_link: { on: true } } })).status).toBe(200);
     const res = await call('/api/ingest/link', { headers: { Upgrade: 'websocket', Authorization: `Bearer ${key}` } });
     expect(res.status).toBe(101);
     const sock = res.webSocket;

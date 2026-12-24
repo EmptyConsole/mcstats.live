@@ -2,6 +2,27 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/id.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'id', strings: {
+  "Advanced: only some LuckPerms groups": "Lanjutan: hanya beberapa grup LuckPerms",
+  "No groups yet. The mod sends them when players with LuckPerms groups are online.": "Belum ada grup. Mod mengirimnya saat pemain dengan grup LuckPerms sedang online.",
+  "Tick none to let every group chat. This goes by a player’s primary group, and doesn’t apply to players you linked yourself on Players.": "Jangan centang apa pun agar semua grup bisa chat. Ini mengikuti grup utama pemain dan tidak berlaku untuk pemain yang kamu tautkan sendiri di Pemain.",
+  "Web chat": "Chat web",
+  "chatting from this website · saved as you click": "chat dari situs ini · tersimpan saat diklik",
+  "Linking accounts": "Penautan akun",
+  "Let players link their own Minecraft account": "Izinkan pemain menautkan akun Minecraft mereka sendiri",
+  "Off, only you decide who chats as which player, on Players. On, the Chat log shows a button to link an account: the player types /mcstats connect in game, then clicks Connect on the website. That also makes them a member, so you see their email on Roles.": "Jika mati, hanya kamu yang menentukan siapa chat sebagai pemain mana, di Pemain. Jika nyala, log chat menampilkan tombol untuk menautkan akun: pemain mengetik /mcstats connect di game, lalu mengeklik Hubungkan di situs. Itu juga menjadikannya anggota, jadi emailnya terlihat di Peran.",
+  "/mcstats connect is switched off on Mod and commands, so nobody can link here until it’s back on.": "/mcstats connect dimatikan di Mod dan perintah, jadi tidak ada yang bisa menautkan di sini sampai dinyalakan lagi.",
+  "Who can chat": "Siapa yang bisa chat",
+  "Players who have been on this server": "Pemain yang pernah masuk ke server ini",
+  "They link by typing the command in game here.": "Mereka menautkan dengan mengetik perintah di game, di server ini.",
+  "Anyone with a linked Minecraft account": "Siapa pun dengan akun Minecraft tertaut",
+  "Also people who linked on another server that uses mcstats. They chat as the player they are there.": "Juga orang yang menautkan di server lain yang memakai mcstats. Mereka chat sebagai pemain mereka di sana.",
+  "Let anyone with a linked Minecraft account chat?": "Izinkan siapa pun dengan akun Minecraft tertaut untuk chat?",
+  "People could chat in your game without ever joining it. If your server has a whitelist or verifies its players, this goes around that.": "Orang bisa chat di game-mu tanpa pernah masuk. Jika servermu memakai whitelist atau memverifikasi pemain, ini melewatinya.",
+  "Who they are is only as sure as the server they linked on: a dishonest one could claim to have any player.": "Identitas mereka hanya sepasti server tempat mereka menautkan: server yang tidak jujur bisa mengaku punya pemain siapa pun.",
+  "Also accounts linked on cracked servers": "Juga akun yang ditautkan di server cracked",
+  "Let in accounts linked on cracked servers?": "Izinkan akun yang ditautkan di server cracked?",
+  "Anyone can join a cracked server under any name, so someone could chat here as a player they aren’t.": "Siapa pun bisa masuk server cracked dengan nama apa pun, jadi seseorang bisa chat di sini sebagai pemain yang bukan dirinya.",
+  "They can’t whisper, and can’t chat as a player who’s already linked, on your staff or known by that name here.": "Mereka tidak bisa berbisik, dan tidak bisa chat sebagai pemain yang sudah tertaut, termasuk stafmu, atau sudah dikenal dengan nama itu di sini.",
   // Admin → Server and Layout & UI: AFK time
   "AFK time": "Waktu AFK",
   "AFK count": "Jumlah AFK",
