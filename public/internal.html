@@ -126,11 +126,15 @@
     .in-table .in-name { min-width: 170px; max-width: 240px; overflow-wrap: anywhere; }
     .in-name b { display: block; font-weight: 650; }
     .in-name .meta { color: var(--muted); font-size: 12px; }
-    .in-use { min-width: 104px; }
+    .in-name a { color: inherit; text-decoration: none; }
+    .in-name a:hover b, .in-name a:focus-visible b { text-decoration: underline; text-underline-offset: 3px; }
+    .in-name a:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+    /* (--use, not --bar: that's the top bar's color, on every page) */
+    .in-use { --use: var(--series-1); min-width: 104px; }
     .in-use span { display: block; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-2); }
-    .in-use i { display: block; height: 4px; margin-top: 4px; background: linear-gradient(var(--bar, var(--series-1)), var(--bar, var(--series-1))) 0 0 / var(--full, 0%) 100% no-repeat var(--surface-2); }
-    .in-use[data-level="near"] { --bar: var(--warning); }
-    .in-use[data-level="over"] { --bar: var(--critical); }
+    .in-use i { display: block; height: 5px; margin-top: 4px; background: linear-gradient(var(--use), var(--use)) 0 0 / var(--full, 0%) 100% no-repeat var(--edge); }
+    .in-use[data-level="near"] { --use: var(--warning); }
+    .in-use[data-level="over"] { --use: var(--critical); }
     .in-use[data-level="over"] span { color: var(--critical); font-weight: 650; }
     .in-use .own { color: var(--ink); font-weight: 650; }
     .in-edit td { padding: 14px 6px 18px; background: var(--surface-2); }

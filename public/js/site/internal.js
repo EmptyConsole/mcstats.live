@@ -57,7 +57,7 @@
   };
   const TIER = { basic: 'Basic', partner: 'Partner' };
   let D = null;
-  const view = { q: '', show: 'all', sort: 'use', open: null };
+  const view = { q: '', show: 'all', who: 'all', sort: 'use', open: null };
   const limitOf = (s, k) => s.limits[k] ?? D.tiers[s.tier][k];
   const part = (s, k) => { const used = s.used?.[k] ?? 0, of = limitOf(s, k); return of > 0 ? used / of : 1; };
   // how close it is to the limit it's closest to
@@ -107,14 +107,15 @@
   }
 
   const SHOW = { all: () => true, partner: (s) => s.tier === 'partner', basic: (s) => s.tier === 'basic', near: (s) => most(s) >= 0.9 };
+  const WHO = { all: () => true, public: (s) => s.public, private: (s) => !s.public };
   function rows() {
     const q = view.q.trim().toLowerCase();
-    const list = D.servers.filter((s) => SHOW[view.show](s) && (!q || `${s.name} ${s.slug}`.toLowerCase().includes(q)));
+    const list = D.servers.filter((s) => SHOW[view.show](s) && WHO[view.who](s) && (!q || `${s.name} ${s.slug}`.toLowerCase().includes(q)));
     list.sort(view.sort === 'use' ? (a, b) => most(b) - most(a) || a.name.localeCompare(b.name) : view.sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => b.created_at - a.created_at);
     const cols = D.metrics.length + 3;
     if (!list.length) return [h('tr', {}, h('td', { colspan: cols, class: 'sa-note', text: 'No servers match.' }))];
     return list.flatMap((s) => [h('tr', {},
-      h('td', { class: 'in-name' }, h('b', { text: s.name }), h('span', { class: 'meta', text: `/${s.slug} · ${s.public ? 'public' : 'private'}${s.updated_at ? ` · ${ago(s.updated_at)}` : ''}` })),
+      h('td', { class: 'in-name' }, h('a', { href: `/${encodeURIComponent(s.slug)}` }, h('b', { text: s.name })), h('span', { class: 'meta' }, h('a', { href: `/${encodeURIComponent(s.slug)}`, tabindex: '-1', 'aria-hidden': 'true', text: `/${s.slug}` }), ` · ${s.public ? 'public' : 'private'}${s.updated_at ? ` · ${ago(s.updated_at)}` : ''}`)),
       h('td', {}, h('span', { class: `sa-tag${s.tier === 'partner' ? ' ok' : ''}`, text: TIER[s.tier] }), s.featured ? h('span', { class: 'sa-tag', style: 'margin-left:4px', title: 'Shown under “Our partners” on the home page', text: 'Home page' }) : null),
       ...D.metrics.map((m) => use(s, m)),
       h('td', {}, D.me.edit ? h('button', { type: 'button', class: 'btn btn-quiet', text: 'Edit', 'aria-label': `Edit ${s.name}`, 'aria-expanded': String(view.open === s.id), onclick: () => { view.open = view.open === s.id ? null : s.id; renderServers(); } }) : null)),
@@ -137,6 +138,7 @@
         h('span', { text: `Week of ${day(D.week.from)}, resets ${day(D.week.resets)} at 00:00 UTC` }), h('button', { type: 'button', class: 'btn btn-quiet', text: 'Refresh', onclick: loadServers })),
       h('section', { class: 'card' },
         h('div', { class: 'in-tools' }, search, pick('Which servers', [['all', 'All servers'], ['partner', 'Partners'], ['basic', 'Basic'], ['near', '90% or more']], 'show'),
+          pick('Public or private', [['all', 'Public and private'], ['public', 'Public'], ['private', 'Private']], 'who'),
           pick('Sorted by', [['use', 'Closest to a limit'], ['name', 'Name'], ['new', 'Newest']], 'sort')),
         h('div', { class: 'sa-scroll' }, h('table', { class: 'sa-table in-table' },
           h('thead', {}, h('tr', {}, h('th', { text: 'Server' }), h('th', { text: 'Tier' }), ...D.metrics.map((m) => h('th', { text: `${NAMES[m.id][0]}${NAMES[m.id][1] ? ` (${NAMES[m.id][1]})` : ''}` })), h('th', { 'aria-label': 'Edit' }))), body)),
