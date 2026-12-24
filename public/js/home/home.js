@@ -1084,7 +1084,9 @@
   function chatName(m) {
     if (m.via === 'admin') return h('span', { class: 'msg-name msg-admin', text: L('Admin') });
     const parts = m.display ? runs(m.display) : [m.name || 'Server'];
-    return m.uuid ? playerLink(m.name, m.uuid, { class: 'msg-name' }, ...parts) : h('span', { class: 'msg-name' }, ...parts);
+    const node = m.uuid ? playerLink(m.name, m.uuid, { class: 'msg-name' }, ...parts) : h('span', { class: 'msg-name' }, ...parts);
+    // logged without the game's own styling: their group's color, as everywhere else
+    return !m.display && m.name ? colored(node, m.name) : node;
   }
   const linkify = (text) => text.split(/(https?:\/\/[^\s<>"']+)/).map((s, i) => (i % 2 ? h('a', { href: s, target: '_blank', rel: 'noopener noreferrer nofollow', text: s }) : s));
   // An advancement named in a line: its tooltip says when it was earned.
@@ -1191,29 +1193,36 @@
   $('c-online-close').addEventListener('click', () => setOnlineBar(false));
   $('c-online-pill').addEventListener('click', () => setOnlineBar(true));
   /* Talking: only as a player of their own on the server, so signed in to an mcstats account that's linked to one there
-     (GET /api/site/home/me). Everyone else sees why the box is off and what to do about it. The Liveview further down
-     has the same box, and asks the same question (home.chat). */
-  const input = $('c-input'), send = $('c-send'), note = $('c-note');
+     (GET /api/site/home/me). For anyone else the box is a link to what's next, when the server lets players link themselves
+     (D.now.linking); when it doesn't, it says what the box is for. The Liveview further down has the same box, and
+     asks the same question (home.chat). */
+  const input = $('c-input'), send = $('c-send'), cta = $('c-cta');
   let me = null;
-  const signIn = `/account?${new URLSearchParams({ next: '/#chat' })}`;
-  const says = () => ({
-    ok: { hint: L('Message {server} as {name}', { server: D.name, name: me?.ign ?? '' }) },
-    signed_out: { hint: L('Sign in to talk'), why: L('To talk here, sign in to an mcstats account that’s linked to your Minecraft player on {server}.', { server: D.name }), to: signIn, go: L('Sign in') },
-    not_member: { hint: L('Join {server}’s page to talk', { server: D.name }), why: L('Your account isn’t part of {server} yet. Open its page, press Sign in, then link your Minecraft player.', { server: D.name }), to: `${BASE}#/chat`, go: L('Open {server}', { server: D.name }) },
-    unlinked: { hint: L('Link your Minecraft player to talk'), why: L('Your account isn’t linked to a Minecraft player on {server} yet. Its chat page says how.', { server: D.name }), to: `${BASE}#/chat`, go: L('Open {server}', { server: D.name }) },
-    blocked: { hint: L('This account can’t send messages'), why: L('An admin of {server} has turned chat off for this account.', { server: D.name }) },
-    offline: { hint: L('The server isn’t connected right now') },
-  }[me?.state ?? 'signed_out'] ?? {});
+  const linkAt = `${BASE}#/chat/link`;
+  const signIn = `/account?${new URLSearchParams({ next: linkAt })}`;
+  const says = () => {
+    const state = me?.state ?? 'signed_out', server = D.name;
+    if (state === 'ok') return { hint: L('Message {server} as {name}', { server, name: me.ign }) };
+    if (state === 'offline') return { hint: L('The server isn’t connected right now') };
+    if (state === 'blocked' || state === 'group') return { hint: L('This account can’t send messages') };
+    if (!D.now.linking) return { hint: L('On your server, type here to chat in game'), log: true };
+    return state === 'signed_out' ? { hint: L('Sign in, then link your account to chat'), to: signIn } : { hint: L('Link your account on {server} to chat', { server }), to: linkAt };
+  };
+  let said = '';
   function renderComposer() {
-    const s = says(), can = me?.state === 'ok';
-    const follow = atEnd(); // the note takes its height from the log, which would leave its newest line underneath
+    const s = says(), can = me?.state === 'ok', link = me && (s.to || s.log);
     input.disabled = !can;
     input.placeholder = me ? s.hint : '';
     send.disabled = !can || !input.value.trim();
+    input.hidden = send.hidden = !!link;
+    cta.hidden = !link;
+    const key = `${s.to ?? ''} ${s.hint}`;
+    if (link && said !== key) {
+      said = key;
+      cta.replaceChildren(s.to ? h('a', { class: 'chat-cta', href: s.to }, h('span', { text: s.hint }), icon(['M6 3.5 10.5 8 6 12.5']))
+        : h('div', { class: 'chat-cta off' }, h('span', { text: s.hint }), h('a', { href: `${BASE}#/chat`, text: L('{server}’s chat log', { server: D.name }) })));
+    }
     $('c-me').replaceChildren(...(me?.ign ? [head(me.ign, 24)] : []));
-    note.replaceChildren(...(me && s.why ? [h('span', { text: s.why }), s.to ? h('a', { class: 'btn', href: s.to, text: s.go }) : ''] : []));
-    note.hidden = !note.childElementCount;
-    if (follow) toEnd();
   }
   async function askMe() {
     me = await fetch('/api/site/home/me', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) ?? { state: 'offline' };
@@ -1303,7 +1312,7 @@
   const home = {
     get data() { return D; },
     head, playerLink, lineParts, icon, clock: (ts) => clock(T(ts)), itemTip, hideTip, SYS,
-    chat: () => ({ state: me?.state ?? 'signed_out', ign: me?.ign ?? null, hint: me ? says().hint : '', why: me ? says().why : '' }),
+    chat: () => ({ state: me?.state ?? 'signed_out', ign: me?.ign ?? null, hint: me ? says().hint : '' }),
     L, Ln, length: durSecs,
     say, onNow: null, onChat: null,
   };

@@ -83,6 +83,15 @@ describe('the home page’s example server', () => {
     expect(await (await call('/')).text()).not.toContain('window.MCS_HOME=');
   });
 
+  it('says whether players can link themselves there, for what the message box says', async () => {
+    const linking = async () => { await clearKept(); return (await (await call('/api/site/home/now')).json()).linking; };
+    expect(await linking()).toBe(false);
+    const set = (on) => call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { chat_link: { on } } });
+    await set(true);
+    expect(await linking()).toBe(true);
+    await set(false);
+  });
+
   it('only lets the server’s own linked players talk, and never a command', async () => {
     const say = (cookie, text = 'hi', headers) => call('/api/site/home/say', { method: 'POST', cookie, body: { text }, headers });
     const me = async (cookie) => (await (await call('/api/site/home/me', { cookie })).json()).state;

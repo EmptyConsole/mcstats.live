@@ -151,6 +151,7 @@ const WHY = {
   signed_out: 'Sign in to your mcstats account to talk.',
   not_member: 'This account hasn’t joined the server’s page on mcstats yet, so it can’t talk here.',
   blocked: 'This account isn’t allowed to send messages to the server.',
+  group: 'Only some of the server’s groups can chat from the website, and your player isn’t in one of them.',
   unlinked: 'Link your Minecraft player on the server’s page first, then you can talk here.',
   offline: 'The server isn’t connected right now, so messages can’t reach the game.',
 };

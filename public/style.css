@@ -3437,11 +3437,12 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .home-mini > #m-week { margin-bottom: auto; }
 .home-mini > #m-fights { margin-bottom: auto; }
 /* why this visitor can't talk in the example server's chat, and the way there */
-.home-chat-note { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px 10px 14px; border-top: 1px solid var(--edge); background: var(--surface-2); font-size: 13px; line-height: 1.45; color: var(--ink-2); }
-.home-chat-note[hidden] { display: none; }
-.home-chat-note > span { flex: 1 1 240px; }
-.home-chat-note .btn { text-decoration: none; }
-.home-chat .chat-compose:has(+ .home-chat-note:not([hidden])) ~ .chat-online .online-pill { bottom: 130px; }
+.home-chat-cta { flex: 1; min-width: 0; display: flex; }
+.home-chat-cta[hidden] { display: none; }
+/* the server shown doesn't let players link themselves: what the box is for, and the way to the real one */
+.chat-cta.off { flex-wrap: wrap; gap: 2px 12px; color: var(--muted); font-weight: 400; cursor: default; }
+.chat-cta.off:hover { border-color: var(--edge); background: var(--surface-2); }
+.chat-cta.off a { font-size: 12.5px; color: var(--ink-2); }
 .home-wbrand a, .home-pname a { color: inherit; text-decoration: none; }
 .home-wbrand a:hover, .home-pname a:hover { text-decoration: underline; }
 

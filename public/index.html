@@ -227,13 +227,13 @@
         <form class="chat-compose" id="c-form" autocomplete="off">
           <span class="chat-compose-me" id="c-me" aria-hidden="true"></span>
           <input type="text" id="c-input" maxlength="256" enterkeyhint="send" aria-label="Message the server" disabled>
+          <!-- in its place for whoever can't talk yet: what to do about it (home.js, says) -->
+          <div class="home-chat-cta" id="c-cta" hidden></div>
           <button type="submit" class="chat-send" id="c-send" aria-label="Send" title="Send (Enter)" disabled>
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3.5M3.8 7.5 8 3.2l4.2 4.3"/></svg>
           </button>
           <div class="chat-compose-err" id="c-err" role="alert" hidden></div>
         </form>
-        <!-- why this visitor can't talk, and what to do about it (home.js, says) -->
-        <div class="home-chat-note" id="c-note" hidden></div>
         <div class="chat-online" id="c-online">
           <div class="chips chat-chips" id="c-chips"></div>
           <button type="button" class="icon-btn chat-online-close" id="c-online-close" aria-label="Hide who’s online" title="Hide who’s online">

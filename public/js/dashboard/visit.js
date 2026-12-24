@@ -49,10 +49,11 @@ export async function mountVisit(host, tools) {
   const askMe = async () => { me = await api('/api/chat/me').catch(() => null); };
   const can = () => {
     if (me?.linked && (me.ign || me.admin)) return { state: 'ok', hint: L('Message {server} as {name}', { server, name: me.admin ? 'Admin' : me.ign }) };
-    const why = !me || me.refused === 'signed_out' || (!me.email && !me.ign) ? L('To talk here, sign in to an mcstats account that’s linked to your Minecraft player on {server}.', { server })
-      : me.refused === 'not_member' ? L('Your account isn’t part of {server} yet. Open its page, press Sign in, then link your Minecraft player.', { server })
-        : me.refused || me.blocked ? L('An admin of {server} has turned chat off for this account.', { server })
-          : !me.ign && !me.admin ? L('Your account isn’t linked to a Minecraft player on {server} yet. Its chat page says how.', { server }) : '';
+    const why = !me ? ''
+      : me.refused && me.refused !== 'signed_out' && me.refused !== 'not_member' ? L('This account can’t send messages')
+        : me.ign || me.admin ? ''
+          : !me.linking ? (me.account ? L('An admin has to link your account to your Minecraft player before you can chat') : L('Sign in to send messages'))
+            : me.account ? L('To chat, link your account on the Chat log page.') : L('Sign in, then link your account to chat');
     return { state: 'no', hint: L('The server isn’t connected right now'), why };
   };
 
