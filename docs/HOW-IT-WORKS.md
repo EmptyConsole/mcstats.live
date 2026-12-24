@@ -1648,7 +1648,10 @@ connections; the page reconnects by itself.
 - **Tooltips**: clicking what a tooltip is for (a bar, a cell, an item named in chat, an advancement) keeps it
   open where it is, so it can be read, scrolled and selected; a click anywhere else, or Escape, closes it.
 - **Leaderboard**: keeps the height of the most rows seen for the current range size, so paging doesn't
-  shift the page, and rows glide to their new ranks.
+  shift the page, and rows glide to their new ranks. Only the first 100 rows are drawn, and more as you scroll, since a big
+  server's All time has thousands of players; the search looks through all of them. A range that takes longer than
+  0.3 s to come dims the old rows under a moving bar ("Crunching the data…"), and an answer for a range that's no
+  longer picked is dropped.
 - **Live updates**: about 20 seconds after each minute's check, the page refreshes in place (only while the
   tab is visible), with animations that are skipped when the system's reduce-motion setting is on.
 - **Chat log**: the server's chat, newest at the bottom, loading older messages as you scroll up and new ones every

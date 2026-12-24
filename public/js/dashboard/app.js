@@ -3767,33 +3767,73 @@ function fitLeaderboard(root, n) {
   root.style.maxHeight = cap ? `${Math.floor(cap)}px` : '';
   if (!root.dataset.fadeWatch) {
     root.dataset.fadeWatch = '1';
-    root.addEventListener('scroll', () => syncLeaderboardFade(root), { passive: true });
+    root.addEventListener('scroll', () => { growLeaderboard(root); syncLeaderboardFade(root); }, { passive: true });
     // refitted when the window changes size or Busiest times redraws to a new height
     let t = null;
-    const refit = () => { clearTimeout(t); t = setTimeout(() => root.isConnected && filterLeaderboard(), 100); };
+    const refit = () => { clearTimeout(t); t = setTimeout(() => root.isConnected && lb.rows.length && fitLeaderboard(root, lb.found.length), 100); };
     addEventListener('resize', refit);
     const busy = document.querySelector('.card[data-sec="busiest"]');
     if (busy && window.ResizeObserver) new ResizeObserver(refit).observe(busy.lastElementChild || busy);
   }
   syncLeaderboardFade(root);
 }
-// The search above the leaderboard: only the rows whose IGN or real name has what was typed, keeping their ranks.
-function filterLeaderboard() {
+// What the leaderboard is showing. A big server's All time has thousands of players, and making a row for each of them
+// at once stops the page for seconds, so only the first LB_BATCH are drawn and more are added as you scroll down.
+const LB_BATCH = 100;
+const lb = {
+  key: null,    // the range on show (windowKey)
+  answer: null, // what the server said for it, with its window: { w, r }
+  asked: 0,     // each request's number, so an older answer never replaces a newer one
+  drawn: 0,     // the number of the one on show
+  rows: [],     // everyone in it: { p, rank }
+  found: [],    // those the search matches (everyone, with nothing typed)
+  row: null,    // makes one's <tr>
+};
+// Draws the next rows when the end of the ones already there is near.
+function growLeaderboard(root) {
+  const tbody = root.querySelector('tbody');
+  if (!tbody || tbody.childElementCount >= lb.found.length) return;
+  if (root.scrollTop + root.clientHeight < root.scrollHeight - 1500) return;
+  const n = tbody.childElementCount;
+  tbody.append(...lb.found.slice(n, n + LB_BATCH).map(lb.row));
+}
+// The search above the leaderboard: only the players whose IGN or real name has what was typed, keeping their ranks.
+// count: how many of them to draw to begin with.
+function filterLeaderboard(count = LB_BATCH) {
   const root = $('#leaderboard');
+  const tbody = root.querySelector('tbody');
+  if (!tbody) return;
   const q = $('#lb-q').value.trim().toLowerCase();
-  let shown = 0;
-  for (const tr of root.querySelectorAll('tbody tr')) {
-    tr.hidden = !!q && !tr.dataset.find.includes(q);
-    if (!tr.hidden) shown++;
-  }
+  lb.found = q ? lb.rows.filter(({ p }) => `${p.name} ${realName(p.name) || ''}`.toLowerCase().includes(q)) : lb.rows;
+  tbody.replaceChildren(...lb.found.slice(0, count).map(lb.row));
   const none = root.querySelector('.lb-none');
   if (none) {
-    none.hidden = shown > 0;
+    none.hidden = lb.found.length > 0;
     none.textContent = L('Nobody on the leaderboard matches “{q}”.', { q: $('#lb-q').value.trim() });
   }
-  fitLeaderboard(root, shown);
+  fitLeaderboard(root, lb.found.length);
 }
 $('#lb-q').addEventListener('input', () => { $('#leaderboard').scrollTop = 0; filterLeaderboard(); });
+
+// While another range is on its way: nothing at first, since most answers are quick and the rows just glide to their
+// new places; past LB_WAIT_MS the old rows dim under a moving bar that says what's going on.
+const LB_WAIT_MS = 300;
+let lbWait = null;
+function leaderboardWaiting(on) {
+  if (on) {
+    lbWait ??= setTimeout(() => {
+      $('#leaderboard').setAttribute('aria-busy', 'true');
+      $('#lb-loading').replaceChildren(
+        el('span', { class: 'lb-loading-text', text: L('Crunching the data…') }),
+        el('span', { class: 'lb-loading-bar', 'aria-hidden': 'true' }, el('span')));
+    }, LB_WAIT_MS);
+    return;
+  }
+  clearTimeout(lbWait);
+  lbWait = null;
+  $('#leaderboard').removeAttribute('aria-busy');
+  $('#lb-loading').replaceChildren();
+}
 
 function syncLeaderboardFade(root) {
   root.classList.toggle('lb-end', root.scrollTop + root.clientHeight >= root.scrollHeight - 2);
@@ -3865,7 +3905,29 @@ async function loadLeaderboard() {
   renderLeaderboardNote();
   const from = w.unit === 'all' ? 1 : win.from;
   const path = `/api/leaderboard?from=${from}&to=${win.to}`;
-  const r = win.live ? await api(path) : await memoApi(path);
+  const key = windowKey(w);
+  const n = ++lb.asked;
+  leaderboardWaiting(lb.key !== key);
+  // another range was picked while this one was on its way, or a newer answer is already on show
+  const late = () => windowKey(lbCtl.get()) !== key || n < lb.drawn;
+  let r;
+  try {
+    r = win.live ? await api(path) : await memoApi(path);
+  } catch (err) {
+    if (late()) return;
+    leaderboardWaiting(false);
+    throw err;
+  }
+  if (late()) return;
+  leaderboardWaiting(false);
+  Object.assign(lb, { key, answer: { w, r }, drawn: n });
+  drawLeaderboard();
+}
+
+// The leaderboard from the answer it already has: when a new one arrives, and when only how it's shown changes (Hide
+// AFK, the IGN / Name switch).
+function drawLeaderboard() {
+  const { w, r } = lb.answer;
   const root = $('#leaderboard');
   $('#lb-afk-pick').hidden = !afkIn('leaderboard');
   $('#lb-afk-pick').title = afkIn('leaderboard') ? afkHint() : '';
@@ -3876,7 +3938,11 @@ async function loadLeaderboard() {
   const reserve = Math.max(rows, lbRowsBySize.get(sizeKey) || 0);
   lbRowsBySize.set(sizeKey, reserve);
   const oldTops = rowTops(root);
+  // as many rows as reach past where they've scrolled to, so a refresh leaves them where they were
+  const rowH = root.querySelector('tbody tr')?.getBoundingClientRect().height || 39;
+  const count = LB_BATCH + Math.ceil(root.scrollTop / rowH);
   if (!r.players.length) {
+    lb.rows = lb.found = [];
     root.replaceChildren(el('div', { class: 'empty', text: L('Nobody seen in this range yet.') }));
     reserveRows(root, reserve);
     return;
@@ -3894,9 +3960,9 @@ async function loadLeaderboard() {
   const afkNow = new Set(afkOk ? nowOn.filter((p) => p.afk).map((p) => p.uuid) : []);
   const prev = state.lbPrev?.range === windowKey(w) ? state.lbPrev.secs : null;
   state.lbPrev = { range: windowKey(w), secs: new Map(r.players.map((p) => [p.uuid, p.secs])) };
-  const changed = [];
-  const tbody = el('tbody');
-  players.forEach((p, i) => {
+  for (const p of players) knownNames.set(p.uuid, p.name);
+  lb.rows = players.map((p, i) => ({ p, rank: i + 1 }));
+  lb.row = ({ p, rank }) => {
     const link = teamName(el('a', { href: `#/player/${p.uuid}`, text: shownName(p.name) }), p.name);
     const away = afkOf(p);
     const bar = el('div', { class: `bar${rosterOf(p.name) ? ` team-${rosterOf(p.name).team}` : ''}`, style: `width:${Math.max(1, (counted(p) / top) * 100)}%` });
@@ -3913,8 +3979,8 @@ async function loadLeaderboard() {
       };
       bar.append(part('bar-on', p.secs - away, L('active')), part('bar-afk', away, L('AFK')));
     }
-    const tr = el('tr', { class: 'link', 'data-uuid': p.uuid, 'data-find': `${p.name} ${realName(p.name) || ''}`.toLowerCase() },
-      el('td', { class: 'rank', text: String(i + 1) }),
+    const tr = el('tr', { class: 'link', 'data-uuid': p.uuid },
+      el('td', { class: 'rank', text: String(rank) }),
       el('td', {}, el('div', { class: 'pname' }, headImg(p.name, 22), link), bar),
       el('td', { class: 'num', text: dur(counted(p)) }),
       afkNow.has(p.uuid) ? el('td', { class: 'num hide-sm lb-afk', text: L('AFK') })
@@ -3923,23 +3989,23 @@ async function loadLeaderboard() {
     tr.addEventListener('click', (e) => { if (e.target !== link) location.hash = `#/player/${p.uuid}`; });
     tr.addEventListener('pointerenter', () => prefetchPlayer(p.uuid));
     link.addEventListener('focus', () => prefetchPlayer(p.uuid));
-    knownNames.set(p.uuid, p.name);
-    tbody.append(tr);
-    if (prev && prev.get(p.uuid) !== p.secs) changed.push(tr);
-  });
+    return tr;
+  };
   root.replaceChildren(el('table', {},
     el('thead', {}, el('tr', {},
       el('th', {}), el('th', { text: L('Player') }), el('th', { class: 'num', text: hide ? L('Played (active)') : L('Played') }), el('th', { class: 'num hide-sm', text: L('Last seen') })
     )),
-    tbody
+    el('tbody')
   ), el('div', { class: 'lb-none', hidden: '' }), el('div', { class: 'lb-fade', 'aria-hidden': 'true' }));
-  filterLeaderboard();
+  filterLeaderboard(count);
   reserveRows(root, reserve);
   const moved = moveRows(root, oldTops);
 
   // Updated rows get a blue tint that dissolves away in sparkly pixels (after any reordering settles).
-  if (!live()) return;
+  if (!live() || !prev) return;
   const blue = cssVar('--series-1');
+  const secs = state.lbPrev.secs;
+  const changed = [...root.querySelectorAll('tbody tr')].filter((tr) => prev.get(tr.dataset.uuid) !== secs.get(tr.dataset.uuid));
   for (const tr of changed) setTimeout(() => tr.isConnected && pixelTiles({
       host: root, target: tr, mode: 'clear', color: withAlpha(blue, 0.07),
       tile: 4, hold: 0, duration: 750, sweep: 0.3,
@@ -3950,7 +4016,7 @@ async function loadLeaderboard() {
 // Hide AFK, beside the leaderboard's search: this viewer's pick, kept for next time. The rows glide to their new ranks.
 $('#lb-afk').addEventListener('change', (e) => {
   remember(AFK_PICKS.lb[0], e.target.checked ? '1' : '0');
-  loadLeaderboard().catch((err) => showError(err.message));
+  if (lb.answer) drawLeaderboard();
 });
 
 async function loadStatus() {
@@ -8691,7 +8757,7 @@ function rerenderNames() {
   closeCard();
   if (!$('#view-home').hidden && state.status) {
     renderOnlineChips();
-    loadLeaderboard().catch((e) => showError(e.message));
+    if (lb.answer) drawLeaderboard();
   } else if (!$('#view-player').hidden) {
     renderPlayerName();
     if (state.playerData) renderPlayerCombat(state.playerData.name).catch(() => {});

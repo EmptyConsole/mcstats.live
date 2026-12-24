@@ -142,6 +142,7 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "Average online": "Ortalama çevrimiçi",
   "Peak online": "Zirve çevrimiçi",
   "Nobody on the leaderboard matches “{q}”.": "Sıralamada “{q}” ile eşleşen kimse yok.",
+  "Crunching the data…": "Veriler işleniyor…",
   "Data starts {date}": "Veri başlangıcı: {date}",
   "mcstats started recording this server on {date}, so this range covers less time than it says: nothing from before then is counted.": "mcstats bu sunucuyu {date} tarihinden beri kaydediyor, bu yüzden bu aralık göründüğünden kısa: öncesi sayılmıyor.",
   "This range reaches back before the season’s data began ({date}), so totals cover less time than it suggests.": "Bu aralık sezon verisinin başlangıcından ({date}) öncesine uzanıyor, bu yüzden toplamlar göründüğünden daha kısa bir süreyi kapsıyor.",

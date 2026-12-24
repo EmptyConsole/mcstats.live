@@ -208,7 +208,11 @@
             </div>
             <div class="range-ctl" id="lb-ctl"></div>
           </div>
-          <div id="leaderboard"></div>
+          <div class="lb-wrap">
+            <div id="leaderboard"></div>
+            <!-- over the rows while a range takes a while to come (app.js leaderboardWaiting) -->
+            <div id="lb-loading" class="lb-loading" role="status"></div>
+          </div>
         </section>
 
         <section class="card" data-sec="busiest">

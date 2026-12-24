@@ -142,6 +142,7 @@ window.MCS_I18N = { lang: 'ru', strings: {
   "Average online": "В среднем в сети",
   "Peak online": "Пик в сети",
   "Nobody on the leaderboard matches “{q}”.": "В рейтинге нет никого по запросу «{q}».",
+  "Crunching the data…": "Обрабатываем данные…",
   "Data starts {date}": "Данные с {date}",
   "mcstats started recording this server on {date}, so this range covers less time than it says: nothing from before then is counted.": "mcstats записывает этот сервер с {date}, поэтому период короче, чем указано: всё, что раньше, не учтено.",
   "This range reaches back before the season’s data began ({date}), so totals cover less time than it suggests.": "Период начинается раньше данных сезона ({date}), поэтому итоги охватывают меньше времени, чем кажется.",

@@ -142,6 +142,7 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "Average online": "平均在线",
   "Peak online": "峰值在线",
   "Nobody on the leaderboard matches “{q}”.": "排行榜中没有匹配“{q}”的玩家。",
+  "Crunching the data…": "正在统计数据…",
   "Data starts {date}": "数据始于 {date}",
   "mcstats started recording this server on {date}, so this range covers less time than it says: nothing from before then is counted.": "mcstats 从 {date} 开始记录此服务器，因此该时段实际覆盖的时间少于所示：之前的不计入。",
   "This range reaches back before the season’s data began ({date}), so totals cover less time than it suggests.": "该时段早于本赛季数据开始的时间（{date}），因此总计覆盖的时间比看起来少。",

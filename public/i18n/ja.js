@@ -142,6 +142,7 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "Average online": "平均オンライン",
   "Peak online": "ピーク時オンライン",
   "Nobody on the leaderboard matches “{q}”.": "ランキングに「{q}」に一致するプレイヤーはいません。",
+  "Crunching the data…": "データを集計中…",
   "Data starts {date}": "データ開始：{date}",
   "mcstats started recording this server on {date}, so this range covers less time than it says: nothing from before then is counted.": "mcstats がこのサーバーの記録を始めたのは {date} なので、この期間は表示より短くなります：それ以前の分は含まれません。",
   "This range reaches back before the season’s data began ({date}), so totals cover less time than it suggests.": "この期間はシーズンのデータ開始（{date}）より前を含むため、合計は見た目より短い期間の分です。",

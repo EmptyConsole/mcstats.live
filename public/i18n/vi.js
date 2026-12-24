@@ -142,6 +142,7 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "Average online": "Trực tuyến TB",
   "Peak online": "Trực tuyến cao nhất",
   "Nobody on the leaderboard matches “{q}”.": "Không ai trên bảng xếp hạng khớp với “{q}”.",
+  "Crunching the data…": "Đang xử lý dữ liệu…",
   "Data starts {date}": "Dữ liệu từ {date}",
   "mcstats started recording this server on {date}, so this range covers less time than it says: nothing from before then is counted.": "mcstats bắt đầu ghi máy chủ này từ {date}, nên khoảng này ngắn hơn ghi: không tính gì trước đó.",
   "This range reaches back before the season’s data began ({date}), so totals cover less time than it suggests.": "Khoảng này bắt đầu trước khi có dữ liệu của mùa ({date}), nên tổng số bao gồm ít thời gian hơn vẻ ngoài.",

@@ -142,6 +142,7 @@ window.MCS_I18N = { lang: 'hi', strings: {
   "Average online": "औसत ऑनलाइन",
   "Peak online": "चरम ऑनलाइन",
   "Nobody on the leaderboard matches “{q}”.": "लीडरबोर्ड पर “{q}” से कोई मेल नहीं खाता।",
+  "Crunching the data…": "डेटा तैयार हो रहा है…",
   "Data starts {date}": "डेटा {date} से",
   "mcstats started recording this server on {date}, so this range covers less time than it says: nothing from before then is counted.": "mcstats ने इस सर्वर को {date} से रिकॉर्ड करना शुरू किया, इसलिए यह अवधि बताए गए से कम समय की है: उससे पहले का कुछ नहीं गिना जाता।",
   "This range reaches back before the season’s data began ({date}), so totals cover less time than it suggests.": "यह अवधि सीज़न का डेटा शुरू होने ({date}) से पहले तक जाती है, इसलिए कुल योग दिखने से कम समय के हैं।",

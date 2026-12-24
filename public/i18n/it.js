@@ -142,6 +142,7 @@ window.MCS_I18N = { lang: 'it', strings: {
   "Average online": "Media online",
   "Peak online": "Picco online",
   "Nobody on the leaderboard matches “{q}”.": "Nessuno in classifica corrisponde a «{q}».",
+  "Crunching the data…": "Elaborazione dei dati…",
   "Data starts {date}": "Dati dal {date}",
   "mcstats started recording this server on {date}, so this range covers less time than it says: nothing from before then is counted.": "mcstats ha iniziato a registrare questo server il {date}, quindi questo periodo copre meno tempo di quanto indica: niente di precedente viene contato.",
   "This range reaches back before the season’s data began ({date}), so totals cover less time than it suggests.": "Questo periodo risale a prima dell’inizio dei dati della stagione ({date}), quindi i totali coprono meno tempo di quanto sembri.",

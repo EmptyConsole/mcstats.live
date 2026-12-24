@@ -142,6 +142,7 @@ window.MCS_I18N = { lang: 'id', strings: {
   "Average online": "Rata-rata online",
   "Peak online": "Puncak online",
   "Nobody on the leaderboard matches “{q}”.": "Tidak ada di papan peringkat yang cocok dengan “{q}”.",
+  "Crunching the data…": "Mengolah data…",
   "Data starts {date}": "Data mulai {date}",
   "mcstats started recording this server on {date}, so this range covers less time than it says: nothing from before then is counted.": "mcstats mulai merekam server ini pada {date}, jadi rentang ini mencakup waktu lebih pendek dari yang tertulis: sebelum itu tidak dihitung.",
   "This range reaches back before the season’s data began ({date}), so totals cover less time than it suggests.": "Rentang ini mundur sampai sebelum data musim dimulai ({date}), jadi totalnya mencakup waktu lebih pendek dari kelihatannya.",
