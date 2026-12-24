@@ -1652,7 +1652,7 @@ connections; the page reconnects by itself.
   server's All time has thousands of players; the search looks through all of them. A range that takes longer than
   0.3 s to come dims the old rows under a bar ("Crunching the data…"). The bar is
   real: a range over two days is asked for in 4 pieces, over two weeks in 10 (`?piece=&pieces=`, cut by when sessions
-  ended); it fills as each one arrives, and the page adds them up. An answer for a range that's no longer picked is
+  ended), two at a time; it fills as each one arrives, and the page adds them up. An answer for a range that's no longer picked is
   dropped.
 - **Live updates**: about 20 seconds after each minute's check, the page refreshes in place (only while the
   tab is visible), with animations that are skipped when the system's reduce-motion setting is on.

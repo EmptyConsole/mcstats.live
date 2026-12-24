@@ -3856,12 +3856,20 @@ function boardPieces(from, to) {
 }
 async function fetchLeaderboard(path, load) {
   if (load.of === 1) return api(path);
-  return mergeBoard(await Promise.all(Array.from({ length: load.of }, async (_, i) => {
-    const part = await api(`${path}&piece=${i}&pieces=${load.of}`);
-    load.done++;
-    leaderboardProgress(load);
-    return part;
-  })));
+  // two at a time: asked for all at once, the server works on them together and they come back together too, so the bar
+  // would sit empty and then jump to the end
+  const parts = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < load.of) {
+      const i = next++;
+      parts[i] = await api(`${path}&piece=${i}&pieces=${load.of}`);
+      load.done++;
+      leaderboardProgress(load);
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  return mergeBoard(parts);
 }
 // The pieces added up into the answer the whole range would have had.
 function mergeBoard(parts) {
