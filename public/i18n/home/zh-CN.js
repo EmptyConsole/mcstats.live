@@ -2,6 +2,12 @@
 // "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/zh-CN.js,
 // which is on the page too. Liveview itself stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'zh-CN', strings: {
+  "Live updates are paused: all {n} live spots are taken, and you’re in line for the next.": "实时更新已暂停：{n} 个实时名额已满，您正在排队等候下一个。",
+  "Live updates are paused here: your connection already has two live views open.": "此处的实时更新已暂停：您的网络连接已打开两个实时视图。",
+  "Live updates paused while you were away. Move the mouse to go live again.": "您离开期间实时更新已暂停。移动鼠标即可恢复实时。",
+  "Live updates paused because the Minecraft server is busy.": "由于 Minecraft 服务器繁忙，实时更新已暂停。",
+  "Live updates are paused because the Minecraft server can’t be reached.": "由于无法连接 Minecraft 服务器，实时更新已暂停。",
+  "Until then there are no players or chests.": "在此之前不会显示玩家和箱子。",
   "On your server, type here to chat in game": "在你的服务器上，在这里输入即可在游戏内聊天",
   "Link your account on {server} to chat": "在 {server} 关联账号即可聊天",
   "{server}’s chat log": "{server} 的聊天记录",
@@ -120,8 +126,6 @@ window.MCS_HOME_I18N = { lang: 'zh-CN', strings: {
   "Watching": "正在观看",
   "visitors on the real server": "位访客在真实服务器上",
   "Recent activity": "最近动态",
-  "The real server is busy right now.": "真实服务器目前繁忙。",
-  "The real server can’t be reached right now.": "目前无法连接到真实服务器。",
   "{n} of {max}": "{n} / {max}",
   "on for {time}": "已在线 {time}",
   "Nobody is online right now": "目前没有人在线",
@@ -132,10 +136,6 @@ window.MCS_HOME_I18N = { lang: 'zh-CN', strings: {
   "Who died, and how.": "谁死了，怎么死的。",
   "A real server’s Activity page": "真实服务器的动态页面",
   "A real player’s page": "真实玩家的页面",
-  "All {n} live spots are taken; you’re in line for the next.": "{n} 个实时名额已满；你正在排队等下一个。",
-  "Your connection already has two live views open.": "你的网络连接已经打开了两个实时画面。",
-  "You were away, so your live spot went to someone waiting. Move the view to get back in line.": "你离开了一会儿，实时名额给了排队的人。移动画面即可重新排队。",
   "Visitors can only look. Admins can also run commands, move items and go anywhere.": "访客只能观看。管理员还能运行命令、移动物品并前往任何地方。",
-  "You’re seeing a copy of {server}: no players or chests.": "你看到的是 {server} 的副本：没有玩家和箱子。",
   "Liveview is the admins’ window into the game. Click the world to fly, or a player to see what they carry.": "Liveview 是管理员观察游戏的窗口。点击世界即可飞行，点击玩家可查看其携带的物品。",
 } };

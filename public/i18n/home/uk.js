@@ -2,6 +2,12 @@
 // "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/uk.js,
 // which is on the page too. Liveview itself stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'uk', strings: {
+  "Live updates are paused: all {n} live spots are taken, and you’re in line for the next.": "Оновлення наживо призупинено: усі місця наживо ({n}) зайняті, і ви в черзі на наступне.",
+  "Live updates are paused here: your connection already has two live views open.": "Оновлення наживо тут призупинено: з вашого з’єднання вже відкрито два перегляди наживо.",
+  "Live updates paused while you were away. Move the mouse to go live again.": "Поки вас не було, оновлення наживо призупинилися. Поворушіть мишею, щоб їх відновити.",
+  "Live updates paused because the Minecraft server is busy.": "Оновлення наживо призупинено, бо сервер Minecraft перевантажений.",
+  "Live updates are paused because the Minecraft server can’t be reached.": "Оновлення наживо призупинено, бо сервер Minecraft недоступний.",
+  "Until then there are no players or chests.": "До того часу гравців і скринь не видно.",
   "On your server, type here to chat in game": "На вашому сервері тут можна писати в ігровий чат",
   "Link your account on {server} to chat": "Прив’яжіть акаунт на {server}, щоб писати в чат",
   "{server}’s chat log": "Журнал чату {server}",
@@ -120,8 +126,6 @@ window.MCS_HOME_I18N = { lang: 'uk', strings: {
   "Watching": "Дивляться",
   "visitors on the real server": "відвідувачів на справжньому сервері",
   "Recent activity": "Останні події",
-  "The real server is busy right now.": "Справжній сервер зараз завантажений.",
-  "The real server can’t be reached right now.": "Справжній сервер зараз недоступний.",
   "{n} of {max}": "{n} з {max}",
   "on for {time}": "у мережі {time}",
   "Nobody is online right now": "Зараз нікого немає в мережі",
@@ -132,10 +136,6 @@ window.MCS_HOME_I18N = { lang: 'uk', strings: {
   "Who died, and how.": "Хто загинув і як.",
   "A real server’s Activity page": "Сторінка активності справжнього сервера",
   "A real player’s page": "Сторінка справжнього гравця",
-  "All {n} live spots are taken; you’re in line for the next.": "Усі місця наживо зайняті ({n}); ви в черзі на наступне.",
-  "Your connection already has two live views open.": "З вашого підключення вже відкрито два перегляди наживо.",
-  "You were away, so your live spot went to someone waiting. Move the view to get back in line.": "Вас не було, тож ваше місце перейшло до того, хто чекав. Порухайте камеру, щоб повернутися в чергу.",
   "Visitors can only look. Admins can also run commands, move items and go anywhere.": "Відвідувачі можуть лише дивитися. Адміністратори ще можуть виконувати команди, переміщувати предмети й літати будь-де.",
-  "You’re seeing a copy of {server}: no players or chests.": "Ви бачите копію {server}: без гравців і скринь.",
   "Liveview is the admins’ window into the game. Click the world to fly, or a player to see what they carry.": "Liveview — вікно адміністраторів у гру. Натисніть на світ, щоб полетіти, або на гравця, щоб побачити його речі.",
 } };

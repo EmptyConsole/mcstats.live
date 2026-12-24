@@ -2,6 +2,12 @@
 // "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/pl.js,
 // which is on the page too. Liveview itself stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'pl', strings: {
+  "Live updates are paused: all {n} live spots are taken, and you’re in line for the next.": "Aktualizacje na żywo są wstrzymane: wszystkie miejsca na żywo ({n}) są zajęte, a ty czekasz w kolejce na następne.",
+  "Live updates are paused here: your connection already has two live views open.": "Aktualizacje na żywo są tu wstrzymane: na twoim połączeniu są już otwarte dwa widoki na żywo.",
+  "Live updates paused while you were away. Move the mouse to go live again.": "Aktualizacje na żywo wstrzymano podczas twojej nieobecności. Porusz myszą, by wrócić na żywo.",
+  "Live updates paused because the Minecraft server is busy.": "Aktualizacje na żywo wstrzymane, bo serwer Minecraft jest zajęty.",
+  "Live updates are paused because the Minecraft server can’t be reached.": "Aktualizacje na żywo są wstrzymane, bo nie można połączyć się z serwerem Minecraft.",
+  "Until then there are no players or chests.": "Do tego czasu nie widać graczy ani skrzyń.",
   "On your server, type here to chat in game": "Na swoim serwerze pisz tutaj, aby rozmawiać w grze",
   "Link your account on {server} to chat": "Połącz konto na {server}, aby pisać na czacie",
   "{server}’s chat log": "Dziennik czatu {server}",
@@ -120,8 +126,6 @@ window.MCS_HOME_I18N = { lang: 'pl', strings: {
   "Watching": "Oglądają",
   "visitors on the real server": "gości na prawdziwym serwerze",
   "Recent activity": "Ostatnia aktywność",
-  "The real server is busy right now.": "Prawdziwy serwer jest teraz zajęty.",
-  "The real server can’t be reached right now.": "Prawdziwy serwer jest teraz nieosiągalny.",
   "{n} of {max}": "{n} z {max}",
   "on for {time}": "online od {time}",
   "Nobody is online right now": "Nikogo teraz nie ma online",
@@ -132,10 +136,6 @@ window.MCS_HOME_I18N = { lang: 'pl', strings: {
   "Who died, and how.": "Kto zginął i jak.",
   "A real server’s Activity page": "Strona Aktywność prawdziwego serwera",
   "A real player’s page": "Strona prawdziwego gracza",
-  "All {n} live spots are taken; you’re in line for the next.": "Wszystkie miejsca na żywo ({n}) są zajęte; czekasz w kolejce na następne.",
-  "Your connection already has two live views open.": "Twoje połączenie ma już otwarte dwa widoki na żywo.",
-  "You were away, so your live spot went to someone waiting. Move the view to get back in line.": "Nie było cię, więc twoje miejsce na żywo dostał ktoś z kolejki. Porusz widokiem, aby wrócić do kolejki.",
   "Visitors can only look. Admins can also run commands, move items and go anywhere.": "Odwiedzający mogą tylko patrzeć. Admini mogą też używać komend, przenosić przedmioty i lecieć wszędzie.",
-  "You’re seeing a copy of {server}: no players or chests.": "Widzisz kopię {server}: bez graczy i skrzyń.",
   "Liveview is the admins’ window into the game. Click the world to fly, or a player to see what they carry.": "Liveview to okno adminów na grę. Kliknij świat, aby latać, albo gracza, aby zobaczyć, co nosi.",
 } };

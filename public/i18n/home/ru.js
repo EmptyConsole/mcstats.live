@@ -2,6 +2,12 @@
 // "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/ru.js,
 // which is on the page too. Liveview itself stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'ru', strings: {
+  "Live updates are paused: all {n} live spots are taken, and you’re in line for the next.": "Обновления в реальном времени приостановлены: все места ({n}) заняты, и вы в очереди на следующее.",
+  "Live updates are paused here: your connection already has two live views open.": "Обновления в реальном времени здесь приостановлены: с вашего подключения уже открыто два таких просмотра.",
+  "Live updates paused while you were away. Move the mouse to go live again.": "Пока вас не было, обновления в реальном времени приостановились. Подвигайте мышью, чтобы их возобновить.",
+  "Live updates paused because the Minecraft server is busy.": "Обновления в реальном времени приостановлены: сервер Minecraft перегружен.",
+  "Live updates are paused because the Minecraft server can’t be reached.": "Обновления в реальном времени приостановлены: сервер Minecraft недоступен.",
+  "Until then there are no players or chests.": "До тех пор игроков и сундуков не видно.",
   "On your server, type here to chat in game": "На вашем сервере здесь можно писать в игровой чат",
   "Link your account on {server} to chat": "Привяжите аккаунт на {server}, чтобы писать в чат",
   "{server}’s chat log": "Журнал чата {server}",
@@ -120,8 +126,6 @@ window.MCS_HOME_I18N = { lang: 'ru', strings: {
   "Watching": "Смотрят",
   "visitors on the real server": "посетителей на настоящем сервере",
   "Recent activity": "Недавние события",
-  "The real server is busy right now.": "Настоящий сервер сейчас загружен.",
-  "The real server can’t be reached right now.": "Настоящий сервер сейчас недоступен.",
   "{n} of {max}": "{n} из {max}",
   "on for {time}": "в сети {time}",
   "Nobody is online right now": "Сейчас никого нет в сети",
@@ -132,10 +136,6 @@ window.MCS_HOME_I18N = { lang: 'ru', strings: {
   "Who died, and how.": "Кто погиб и как.",
   "A real server’s Activity page": "Страница активности настоящего сервера",
   "A real player’s page": "Страница настоящего игрока",
-  "All {n} live spots are taken; you’re in line for the next.": "Все места в прямом эфире заняты ({n}); вы в очереди на следующее.",
-  "Your connection already has two live views open.": "С вашего подключения уже открыты два прямых просмотра.",
-  "You were away, so your live spot went to someone waiting. Move the view to get back in line.": "Вас не было, и ваше место перешло к тому, кто ждал. Подвигайте камеру, чтобы вернуться в очередь.",
   "Visitors can only look. Admins can also run commands, move items and go anywhere.": "Посетители могут только смотреть. Администраторы ещё могут выполнять команды, перемещать предметы и летать где угодно.",
-  "You’re seeing a copy of {server}: no players or chests.": "Вы видите копию {server}: без игроков и сундуков.",
   "Liveview is the admins’ window into the game. Click the world to fly, or a player to see what they carry.": "Liveview — окно администраторов в игру. Нажмите на мир, чтобы полететь, или на игрока, чтобы увидеть его вещи.",
 } };

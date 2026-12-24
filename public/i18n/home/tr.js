@@ -2,6 +2,12 @@
 // "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/tr.js,
 // which is on the page too. Liveview itself stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'tr', strings: {
+  "Live updates are paused: all {n} live spots are taken, and you’re in line for the next.": "Canlı güncellemeler duraklatıldı: {n} canlı yerin hepsi dolu ve sıradaki için bekliyorsun.",
+  "Live updates are paused here: your connection already has two live views open.": "Canlı güncellemeler burada duraklatıldı: bağlantında zaten iki canlı görünüm açık.",
+  "Live updates paused while you were away. Move the mouse to go live again.": "Sen yokken canlı güncellemeler duraklatıldı. Yeniden canlıya geçmek için fareyi oynat.",
+  "Live updates paused because the Minecraft server is busy.": "Minecraft sunucusu meşgul olduğu için canlı güncellemeler duraklatıldı.",
+  "Live updates are paused because the Minecraft server can’t be reached.": "Minecraft sunucusuna ulaşılamadığı için canlı güncellemeler duraklatıldı.",
+  "Until then there are no players or chests.": "O zamana kadar oyuncu veya sandık görünmez.",
   "On your server, type here to chat in game": "Kendi sunucunda, oyunda sohbet etmek için buraya yaz",
   "Link your account on {server} to chat": "Sohbet etmek için hesabını {server} üzerinde bağla",
   "{server}’s chat log": "{server} sohbet kaydı",
@@ -120,8 +126,6 @@ window.MCS_HOME_I18N = { lang: 'tr', strings: {
   "Watching": "İzleyen",
   "visitors on the real server": "gerçek sunucudaki ziyaretçi",
   "Recent activity": "Son etkinlikler",
-  "The real server is busy right now.": "Gerçek sunucu şu anda meşgul.",
-  "The real server can’t be reached right now.": "Gerçek sunucuya şu anda ulaşılamıyor.",
   "{n} of {max}": "{n} / {max}",
   "on for {time}": "{time} süredir çevrimiçi",
   "Nobody is online right now": "Şu anda çevrimiçi kimse yok",
@@ -132,10 +136,6 @@ window.MCS_HOME_I18N = { lang: 'tr', strings: {
   "Who died, and how.": "Kim öldü, nasıl öldü.",
   "A real server’s Activity page": "Gerçek bir sunucunun Etkinlik sayfası",
   "A real player’s page": "Gerçek bir oyuncunun sayfası",
-  "All {n} live spots are taken; you’re in line for the next.": "{n} canlı yerin hepsi dolu; bir sonraki için sıradasın.",
-  "Your connection already has two live views open.": "Bağlantında zaten iki canlı görünüm açık.",
-  "You were away, so your live spot went to someone waiting. Move the view to get back in line.": "Uzaktaydın, canlı yerin bekleyen birine geçti. Sıraya dönmek için görünümü hareket ettir.",
   "Visitors can only look. Admins can also run commands, move items and go anywhere.": "Ziyaretçiler yalnızca bakabilir. Yöneticiler komut çalıştırabilir, eşya taşıyabilir ve her yere gidebilir.",
-  "You’re seeing a copy of {server}: no players or chests.": "{server} sunucusunun bir kopyasını görüyorsun: oyuncu ve sandık yok.",
   "Liveview is the admins’ window into the game. Click the world to fly, or a player to see what they carry.": "Liveview, yöneticilerin oyuna açılan penceresi. Uçmak için dünyaya, ne taşıdığını görmek için bir oyuncuya tıkla.",
 } };

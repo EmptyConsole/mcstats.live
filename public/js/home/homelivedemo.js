@@ -17,7 +17,9 @@ const SENT_CHUNKS = 10; // how near what changes is sent to someone live (src/li
 const VIEW_CHUNKS = 8; // how far the copy is shown, the same as the real one, so that changing over is hardly seen
 const TILE = 4; // columns along a tile's side (src/live/democopy.js)
 const TILES_AT_ONCE = 4;
-const AWAY_MS = 30_000; // not looking for this long lets the place go
+// Live is for whoever is using it. The place is let go, and what's here goes on as it was last seen (Cached), a while after the
+// view is off the screen, sooner once the page is scrolled well past it or is behind another, and when nobody has touched the page.
+const AWAY_MS = 30_000, FAR_MS = 3_000, HIDDEN_MS = 5_000, STILL_MS = 3 * 60_000;
 const ACTIVE_MS = 25_000; // how often at most to say someone's here
 const WAIT_LIVE_MS = 1_500; // the real server's world gets this long to begin before the copy fills in
 const ROWS = 4; // players listed under the view, and the height of both lists
@@ -379,10 +381,11 @@ void main() {
 
   /* ---------------- the line ---------------- */
   let socket = null, token = '', dialed = 0, wait = 1000, activeAt = 0;
+  let resting = false, touchedAt = performance.now(); // nobody has touched the page for a while
   const send = (m) => { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m)); };
 
   function connect() {
-    if (socket || !looking) return;
+    if (socket || !looking || resting) return;
     clearTimeout(dialed);
     pill('Connecting', 'wait');
     const url = new URL(from('/ws', { place: place.id, token, tiles: 2 }), location.href);
@@ -420,13 +423,13 @@ void main() {
       wait = Math.min(60_000, wait * 2);
     });
   }
-  function letGo() {
+  function letGo(why = 'lost') {
     const ws = socket;
     socket = null;
     token = '';
     clearTimeout(dialed);
     if (ws) try { ws.close(1000, 'left'); } catch { /* closed already */ }
-    if (seat) goCopy('lost');
+    if (seat) goCopy(why);
   }
 
   // On the real server. The ground stays the copy's, kept up to date (onTiles); or, with an older mod, the server's own world
@@ -436,7 +439,7 @@ void main() {
     used = m.used;
     accept = false;
     lv.use(ws);
-    pill('Live', 'up');
+    pill('Live', 'up', '');
     say(''); // what the copy didn't have
     clearTimeout(copyTimer);
     if (showing === 'none') copyTimer = setTimeout(() => { if (showing === 'none') showCopy(); }, WAIT_LIVE_MS);
@@ -451,7 +454,7 @@ void main() {
     if (kept) lv.alone(); // the ground stays, the players and animals go
     kept = false;
     changed.clear(); // (all of it will be in the tiles)
-    pill('A copy', 'wait');
+    pill('Cached', 'wait', paused());
     if (!same || showing !== 'copy') showCopy();
     paint();
     paintNotes();
@@ -531,19 +534,24 @@ void main() {
   }
 
   /* ---------------- what's around the view ---------------- */
-  const pill = (text, state) => { document.getElementById('lv-status').textContent = text; document.getElementById('lv-status-pill').dataset.state = state; };
+  const pill = (text, state, title = '') => {
+    const at = document.getElementById('lv-status-pill');
+    document.getElementById('lv-status').textContent = text;
+    at.dataset.state = state;
+    at.title = title;
+  };
   const say = (text) => { document.getElementById('lv-terrain').textContent = text; };
   const REASONS = {
-    full: () => L('All {n} live spots are taken; you’re in line for the next.', { n: state.of }),
-    two: () => L('Your connection already has two live views open.'),
-    idle: () => L('You were away, so your live spot went to someone waiting. Move the view to get back in line.'),
-    busy: () => L('The real server is busy right now.'),
-    lost: () => '',
+    full: () => L('Live updates are paused: all {n} live spots are taken, and you’re in line for the next.', { n: state.of }),
+    two: () => L('Live updates are paused here: your connection already has two live views open.'),
+    idle: () => L('Live updates paused while you were away. Move the mouse to go live again.'),
+    busy: () => L('Live updates paused because the Minecraft server is busy.'),
   };
+  const paused = () => (REASONS[seat?.why] ?? (() => L('Live updates are paused because the Minecraft server can’t be reached.')))();
   function paintNotes() {
     const notes = [el('p', { textContent: L('Visitors can only look. Admins can also run commands, move items and go anywhere.') })];
     if (seat && !seat.live) {
-      notes.push(el('p', { className: 'ld-note-copy', textContent: `${L('You’re seeing a copy of {server}: no players or chests.', { server })} ${(REASONS[seat.why] ?? (() => L('The real server can’t be reached right now.')))()}`.trim() }));
+      notes.push(el('p', { className: 'ld-note-copy', textContent: `${paused()} ${L('Until then there are no players or chests.')}` }));
     }
     $('notes').replaceChildren(...notes);
   }
@@ -645,27 +653,39 @@ void main() {
   if (!lv) return;
 
   /* ---------------- only while someone's looking ---------------- */
-  let onScreen = false, awayTimer = 0;
+  let onScreen = false, nearby = false, awayTimer = 0;
   const stage = document.getElementById('lv-stage');
   function look() {
     const now = !document.hidden && (onScreen || document.fullscreenElement === stage);
-    if (now === looking) return;
-    looking = now;
-    lv.draw(now);
+    if (now !== looking) {
+      looking = now;
+      lv.draw(now);
+      if (now) { touchedAt = performance.now(); resting = false; connect(); }
+    }
     clearTimeout(awayTimer);
-    if (now) connect(); else awayTimer = setTimeout(letGo, AWAY_MS);
+    if (!now && socket) awayTimer = setTimeout(() => letGo('idle'), document.hidden ? HIDDEN_MS : nearby ? AWAY_MS : FAR_MS);
   }
+  // (nearby: within a screen's height of it)
+  new IntersectionObserver((es) => { nearby = es.at(-1).isIntersecting; look(); }, { rootMargin: '100% 0px' }).observe(stage);
   new IntersectionObserver((es) => { onScreen = es.at(-1).isIntersecting; look(); }, { threshold: 0.15 }).observe(stage);
   document.addEventListener('visibilitychange', look);
   document.addEventListener('fullscreenchange', look);
-  addEventListener('pagehide', letGo);
-  const here = () => {
+  addEventListener('pagehide', () => letGo());
+  // Anything done anywhere on the page counts as being here. After STILL_MS of nothing the place goes to whoever wants it.
+  setInterval(() => {
+    if (resting || !socket || performance.now() - touchedAt < STILL_MS) return;
+    resting = true;
+    letGo('idle');
+  }, 5000);
+  const here = (e) => {
+    if (e.type.endsWith('move') && e.type !== 'touchmove' && !e.movementX && !e.movementY) return; // the page moved under the mouse, not the mouse
+    touchedAt = performance.now();
+    if (resting) { resting = false; connect(); return; }
     if (performance.now() - activeAt < ACTIVE_MS && activeAt && seat?.why !== 'idle') return;
     activeAt = performance.now();
     send({ type: 'active' });
   };
-  for (const kind of ['pointerdown', 'pointermove', 'keydown', 'wheel']) stage.addEventListener(kind, here, { capture: true, passive: true });
-  document.addEventListener('mousemove', () => { if (document.pointerLockElement === lv.canvas) here(); }, { passive: true });
+  for (const kind of ['pointerdown', 'pointermove', 'mousemove', 'keydown', 'wheel', 'touchmove']) document.addEventListener(kind, here, { capture: true, passive: true });
 
   // after a few seconds of looking without touching it: the world is there to be flown around
   const nudge = $('nudge');

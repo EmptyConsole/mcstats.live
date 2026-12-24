@@ -2,6 +2,12 @@
 // "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/hi.js,
 // which is on the page too. Liveview itself stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'hi', strings: {
+  "Live updates are paused: all {n} live spots are taken, and you’re in line for the next.": "लाइव अपडेट रुके हुए हैं: सभी {n} लाइव जगहें भरी हैं, और अगली के लिए आप कतार में हैं।",
+  "Live updates are paused here: your connection already has two live views open.": "यहाँ लाइव अपडेट रुके हुए हैं: आपके कनेक्शन पर पहले से दो लाइव दृश्य खुले हैं।",
+  "Live updates paused while you were away. Move the mouse to go live again.": "आपके दूर रहने पर लाइव अपडेट रुक गए। फिर से लाइव होने के लिए माउस हिलाएँ।",
+  "Live updates paused because the Minecraft server is busy.": "लाइव अपडेट रुके हुए हैं क्योंकि Minecraft सर्वर व्यस्त है।",
+  "Live updates are paused because the Minecraft server can’t be reached.": "लाइव अपडेट रुके हुए हैं क्योंकि Minecraft सर्वर से संपर्क नहीं हो पा रहा है।",
+  "Until then there are no players or chests.": "तब तक खिलाड़ी या संदूक नहीं दिखेंगे।",
   "On your server, type here to chat in game": "अपने सर्वर पर, गेम में चैट करने के लिए यहाँ लिखें",
   "Link your account on {server} to chat": "चैट करने के लिए {server} पर अपना अकाउंट लिंक करें",
   "{server}’s chat log": "{server} का चैट लॉग",
@@ -120,8 +126,6 @@ window.MCS_HOME_I18N = { lang: 'hi', strings: {
   "Watching": "देख रहे हैं",
   "visitors on the real server": "असली सर्वर पर दर्शक",
   "Recent activity": "हाल की गतिविधि",
-  "The real server is busy right now.": "असली सर्वर अभी व्यस्त है।",
-  "The real server can’t be reached right now.": "असली सर्वर से अभी संपर्क नहीं हो पा रहा।",
   "{n} of {max}": "{max} में से {n}",
   "on for {time}": "{time} से ऑनलाइन",
   "Nobody is online right now": "अभी कोई ऑनलाइन नहीं है",
@@ -132,10 +136,6 @@ window.MCS_HOME_I18N = { lang: 'hi', strings: {
   "Who died, and how.": "कौन मरा, और कैसे।",
   "A real server’s Activity page": "एक असली सर्वर का गतिविधि पेज",
   "A real player’s page": "एक असली खिलाड़ी का पेज",
-  "All {n} live spots are taken; you’re in line for the next.": "सभी {n} लाइव जगहें भरी हैं; आप अगली के लिए कतार में हैं।",
-  "Your connection already has two live views open.": "आपके कनेक्शन पर पहले से दो लाइव व्यू खुले हैं।",
-  "You were away, so your live spot went to someone waiting. Move the view to get back in line.": "आप दूर थे, इसलिए आपकी लाइव जगह इंतज़ार कर रहे किसी को मिल गई। कतार में लौटने के लिए व्यू हिलाएँ।",
   "Visitors can only look. Admins can also run commands, move items and go anywhere.": "विज़िटर सिर्फ़ देख सकते हैं। एडमिन कमांड भी चला सकते हैं, आइटम हटा सकते हैं और कहीं भी जा सकते हैं।",
-  "You’re seeing a copy of {server}: no players or chests.": "आप {server} की कॉपी देख रहे हैं: कोई खिलाड़ी या संदूक नहीं।",
   "Liveview is the admins’ window into the game. Click the world to fly, or a player to see what they carry.": "Liveview गेम में झाँकने की एडमिन की खिड़की है। उड़ने के लिए दुनिया पर क्लिक करें, या सामान देखने के लिए खिलाड़ी पर।",
 } };

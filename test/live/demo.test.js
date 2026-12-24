@@ -220,6 +220,16 @@ describe('the home page’s Liveview', () => {
     expect([a.seat().why, b.seat().why]).toEqual(['busy', 'busy']);
     expect((await page('10.0.0.3')).seat().why).toBe('busy');
 
+    // busy again as soon as they were let back on: twice as long this time, however many were sent away at once
+    const cooled = () => runInDurableObject(relay(), (_o, st) => st.storage.get('demo_cool'));
+    expect((await cooled()).ms).toBe(120_000);
+    await runInDurableObject(relay(), async (o, st) => {
+      await st.storage.put('demo_cool', { why: 'busy', ms: 120_000, until: Date.now() - 1000 });
+      await o.seats.refused(1000, 'busy');
+      await o.seats.refused(1001, 'busy');
+    });
+    expect((await cooled()).ms).toBe(240_000);
+
     await runInDurableObject(relay(), (_o, st) => st.storage.delete('demo_cool'));
     await alarm();
     await until(() => a.last('offer') && b.last('offer'));

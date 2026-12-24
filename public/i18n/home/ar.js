@@ -2,6 +2,12 @@
 // "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/ar.js,
 // which is on the page too. Liveview itself stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'ar', strings: {
+  "Live updates are paused: all {n} live spots are taken, and you’re in line for the next.": "التحديثات المباشرة متوقفة مؤقتًا: كل الأماكن المباشرة ({n}) مشغولة، وأنت في الطابور للمكان التالي.",
+  "Live updates are paused here: your connection already has two live views open.": "التحديثات المباشرة متوقفة مؤقتًا هنا: اتصالك لديه بالفعل عرضان مباشران مفتوحان.",
+  "Live updates paused while you were away. Move the mouse to go live again.": "توقفت التحديثات المباشرة أثناء غيابك. حرّك الفأرة للعودة إلى البث المباشر.",
+  "Live updates paused because the Minecraft server is busy.": "توقفت التحديثات المباشرة لأن خادم Minecraft مشغول.",
+  "Live updates are paused because the Minecraft server can’t be reached.": "التحديثات المباشرة متوقفة مؤقتًا لتعذّر الوصول إلى خادم Minecraft.",
+  "Until then there are no players or chests.": "حتى ذلك الحين لن يظهر لاعبون أو صناديق.",
   "On your server, type here to chat in game": "على خادمك، اكتب هنا للدردشة داخل اللعبة",
   "Link your account on {server} to chat": "اربط حسابك على {server} للدردشة",
   "{server}’s chat log": "سجل دردشة {server}",
@@ -120,8 +126,6 @@ window.MCS_HOME_I18N = { lang: 'ar', strings: {
   "Watching": "يشاهدون",
   "visitors on the real server": "زوار على الخادم الحقيقي",
   "Recent activity": "النشاط الأخير",
-  "The real server is busy right now.": "الخادم الحقيقي مشغول الآن.",
-  "The real server can’t be reached right now.": "تعذّر الوصول إلى الخادم الحقيقي الآن.",
   "{n} of {max}": "{n} من {max}",
   "on for {time}": "متصل منذ {time}",
   "Nobody is online right now": "لا أحد متصل الآن",
@@ -132,10 +136,6 @@ window.MCS_HOME_I18N = { lang: 'ar', strings: {
   "Who died, and how.": "من مات، وكيف.",
   "A real server’s Activity page": "صفحة النشاط لخادم حقيقي",
   "A real player’s page": "صفحة لاعب حقيقي",
-  "All {n} live spots are taken; you’re in line for the next.": "كل الأماكن المباشرة ({n}) مشغولة؛ أنت في الطابور للمكان التالي.",
-  "Your connection already has two live views open.": "اتصالك لديه بالفعل عرضان مباشران مفتوحان.",
-  "You were away, so your live spot went to someone waiting. Move the view to get back in line.": "كنت بعيدًا، فذهب مكانك المباشر إلى شخص ينتظر. حرّك العرض للعودة إلى الطابور.",
   "Visitors can only look. Admins can also run commands, move items and go anywhere.": "يمكن للزوار المشاهدة فقط. ويمكن للمشرفين أيضًا تنفيذ الأوامر ونقل العناصر والذهاب إلى أي مكان.",
-  "You’re seeing a copy of {server}: no players or chests.": "أنت ترى نسخة من {server}: بلا لاعبين أو صناديق.",
   "Liveview is the admins’ window into the game. Click the world to fly, or a player to see what they carry.": "Liveview هو نافذة المشرفين إلى اللعبة. انقر على العالم للطيران، أو على لاعب لرؤية ما يحمله.",
 } };

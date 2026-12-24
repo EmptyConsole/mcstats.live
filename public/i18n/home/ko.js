@@ -2,6 +2,12 @@
 // "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/ko.js,
 // which is on the page too. Liveview itself stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'ko', strings: {
+  "Live updates are paused: all {n} live spots are taken, and you’re in line for the next.": "실시간 업데이트가 일시 중지되었습니다. 실시간 자리 {n}개가 모두 찼고, 다음 자리를 기다리는 중입니다.",
+  "Live updates are paused here: your connection already has two live views open.": "여기서는 실시간 업데이트가 일시 중지되었습니다. 이 연결에서 이미 실시간 보기 두 개가 열려 있습니다.",
+  "Live updates paused while you were away. Move the mouse to go live again.": "자리를 비운 동안 실시간 업데이트가 일시 중지되었습니다. 마우스를 움직이면 다시 실시간으로 바뀝니다.",
+  "Live updates paused because the Minecraft server is busy.": "Minecraft 서버가 바빠서 실시간 업데이트가 일시 중지되었습니다.",
+  "Live updates are paused because the Minecraft server can’t be reached.": "Minecraft 서버에 연결할 수 없어 실시간 업데이트가 일시 중지되었습니다.",
+  "Until then there are no players or chests.": "그때까지 플레이어와 상자는 보이지 않습니다.",
   "On your server, type here to chat in game": "내 서버에서는 여기에 입력해 게임 안에서 채팅합니다",
   "Link your account on {server} to chat": "{server}에서 계정을 연결하고 채팅하기",
   "{server}’s chat log": "{server} 채팅 로그",
@@ -120,8 +126,6 @@ window.MCS_HOME_I18N = { lang: 'ko', strings: {
   "Watching": "보는 중",
   "visitors on the real server": "실제 서버를 보는 방문자",
   "Recent activity": "최근 활동",
-  "The real server is busy right now.": "지금은 실제 서버가 바쁩니다.",
-  "The real server can’t be reached right now.": "지금은 실제 서버에 연결할 수 없습니다.",
   "{n} of {max}": "{max}명 중 {n}명",
   "on for {time}": "{time} 동안 접속 중",
   "Nobody is online right now": "지금 접속한 사람이 없습니다",
@@ -132,10 +136,6 @@ window.MCS_HOME_I18N = { lang: 'ko', strings: {
   "Who died, and how.": "누가 어떻게 죽었는지.",
   "A real server’s Activity page": "실제 서버의 활동 페이지",
   "A real player’s page": "실제 플레이어의 페이지",
-  "All {n} live spots are taken; you’re in line for the next.": "라이브 자리 {n}개가 모두 찼습니다. 다음 자리를 기다리는 중입니다.",
-  "Your connection already has two live views open.": "이 인터넷 연결에서 이미 라이브 화면 두 개가 열려 있습니다.",
-  "You were away, so your live spot went to someone waiting. Move the view to get back in line.": "자리를 비운 사이 기다리던 사람에게 라이브 자리가 넘어갔습니다. 화면을 움직이면 다시 줄을 섭니다.",
   "Visitors can only look. Admins can also run commands, move items and go anywhere.": "방문자는 보기만 할 수 있습니다. 관리자는 명령어 실행, 아이템 이동, 자유로운 이동도 할 수 있습니다.",
-  "You’re seeing a copy of {server}: no players or chests.": "{server}의 복사본을 보고 있습니다. 플레이어와 상자는 없습니다.",
   "Liveview is the admins’ window into the game. Click the world to fly, or a player to see what they carry.": "Liveview는 관리자가 게임을 들여다보는 창입니다. 월드를 클릭해 날아다니거나, 플레이어를 클릭해 소지품을 보세요.",
 } };

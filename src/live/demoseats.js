@@ -33,6 +33,7 @@ const HOLD_MS = 10_000;
 const IDLE_MS = 5 * 60_000;
 const TICK_MS = 20_000; // how often the line is looked at while anyone's there
 const COOL_MS = { busy: 120_000, other: 60_000 }; // after the mod sent the demos away
+const COOL_MOST = 15 * 60_000; // it's twice as long each time the server turns out to be busy still, up to this, so nobody flips back and forth
 const MAX_PLACES_PER_MIN = 40;
 const CONFIG_MS = 15_000; // how long the settings are gone by before they're looked at again (its admins changing them is heard at once)
 const LOOKS = /^\{"type":"(camera|subscribe_inventory|unsubscribe_inventory|open_container|close_container)"/;
@@ -162,7 +163,7 @@ export class DemoSeats {
     for (const { ws, a } of all) if (a.offer && a.offer <= now) this.set(ws, { offer: 0, since: now }); // didn't answer: to the back
     const held = await this.held();
     const waiting = () => this.sockets().map((ws) => ({ ws, a: ws.deserializeAttachment() }))
-      .filter(({ a }) => !a.v && !a.offer && !a.idle).sort((x, y) => x.a.since - y.a.since);
+      .filter(({ a }) => !a.v && !a.offer && !a.idle && !(a.cool > Date.now())).sort((x, y) => x.a.since - y.a.since);
     const taken = (ip) => [...this.liveSockets().values()].filter((w) => w.deserializeAttachment().ip === ip).length
       + this.sockets().filter((w) => { const a = w.deserializeAttachment(); return a.offer && a.ip === ip; }).length
       + held.filter((h) => h.ip === ip).length;
@@ -319,12 +320,24 @@ export class DemoSeats {
     return this.turn(() => this.settle());
   }
 
-  // The mod won't have this viewer: { v, code }. Busy and off are about the server, so they go for everyone.
+  // The mod won't have this viewer: { v, code }. Busy and off are about the server, so they go for everyone. But one who's sent the ground
+  // by the mod costs it far more than those who have it from the copy, so when such a one is too much the others stay (mod 2.28.1).
   refused(v, code) {
     const ws = this.liveSockets().get(v);
     return this.turn(async () => {
       const why = code === 'busy' ? 'busy' : 'offline';
-      await this.ctx.storage.put('demo_cool', { why, until: Date.now() + (code === 'busy' ? COOL_MS.busy : COOL_MS.other) });
+      if (why === 'busy' && ws && !ws.deserializeAttachment().kept && [...this.liveSockets().values()].some((w) => w !== ws && w.deserializeAttachment().kept)) {
+        this.leave(ws, why);
+        this.set(ws, { cool: Date.now() + COOL_MS.busy });
+        return this.settle();
+      }
+      const now = Date.now(), last = await this.ctx.storage.get('demo_cool');
+      // (they're all sent away at once, each with a message of its own: that's one time)
+      if (!(last?.why === why && now < last.until)) {
+        const still = why === 'busy' && last?.why === 'busy' && now - last.until < COOL_MS.busy;
+        const ms = why === 'busy' ? (still ? Math.min(COOL_MOST, (last.ms || COOL_MS.busy) * 2) : COOL_MS.busy) : COOL_MS.other;
+        await this.ctx.storage.put('demo_cool', { why, ms, until: now + ms });
+      }
       this.able = null;
       if (ws) this.leave(ws, why);
       await this.settle();

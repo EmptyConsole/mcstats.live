@@ -2,6 +2,12 @@
 // "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/vi.js,
 // which is on the page too. Liveview itself stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'vi', strings: {
+  "Live updates are paused: all {n} live spots are taken, and you’re in line for the next.": "Cập nhật trực tiếp đang tạm dừng: cả {n} chỗ trực tiếp đều đã có người, và bạn đang xếp hàng chờ chỗ tiếp theo.",
+  "Live updates are paused here: your connection already has two live views open.": "Cập nhật trực tiếp đang tạm dừng ở đây: kết nối của bạn đã mở hai khung xem trực tiếp.",
+  "Live updates paused while you were away. Move the mouse to go live again.": "Cập nhật trực tiếp đã tạm dừng khi bạn vắng mặt. Di chuyển chuột để xem trực tiếp lại.",
+  "Live updates paused because the Minecraft server is busy.": "Cập nhật trực tiếp tạm dừng vì máy chủ Minecraft đang bận.",
+  "Live updates are paused because the Minecraft server can’t be reached.": "Cập nhật trực tiếp đang tạm dừng vì không thể kết nối tới máy chủ Minecraft.",
+  "Until then there are no players or chests.": "Cho đến lúc đó sẽ không có người chơi hay rương.",
   "On your server, type here to chat in game": "Trên máy chủ của bạn, gõ ở đây để trò chuyện trong game",
   "Link your account on {server} to chat": "Liên kết tài khoản trên {server} để trò chuyện",
   "{server}’s chat log": "Nhật ký trò chuyện của {server}",
@@ -120,8 +126,6 @@ window.MCS_HOME_I18N = { lang: 'vi', strings: {
   "Watching": "Đang xem",
   "visitors on the real server": "khách trên máy chủ thật",
   "Recent activity": "Hoạt động gần đây",
-  "The real server is busy right now.": "Máy chủ thật hiện đang bận.",
-  "The real server can’t be reached right now.": "Hiện không kết nối được với máy chủ thật.",
   "{n} of {max}": "{n} trên {max}",
   "on for {time}": "đã vào được {time}",
   "Nobody is online right now": "Hiện không có ai trực tuyến",
@@ -132,10 +136,6 @@ window.MCS_HOME_I18N = { lang: 'vi', strings: {
   "Who died, and how.": "Ai đã chết, và chết thế nào.",
   "A real server’s Activity page": "Trang Hoạt động của một máy chủ thật",
   "A real player’s page": "Trang của một người chơi thật",
-  "All {n} live spots are taken; you’re in line for the next.": "Cả {n} chỗ xem trực tiếp đã kín; bạn đang xếp hàng chờ chỗ tiếp theo.",
-  "Your connection already has two live views open.": "Kết nối của bạn đã mở hai khung xem trực tiếp.",
-  "You were away, so your live spot went to someone waiting. Move the view to get back in line.": "Bạn đã vắng mặt nên chỗ của bạn được trao cho người đang chờ. Di chuyển khung nhìn để xếp hàng lại.",
   "Visitors can only look. Admins can also run commands, move items and go anywhere.": "Khách chỉ có thể xem. Quản trị viên còn có thể chạy lệnh, di chuyển vật phẩm và đi bất cứ đâu.",
-  "You’re seeing a copy of {server}: no players or chests.": "Bạn đang xem bản sao của {server}: không có người chơi hay rương.",
   "Liveview is the admins’ window into the game. Click the world to fly, or a player to see what they carry.": "Liveview là cửa sổ của quản trị viên nhìn vào trò chơi. Nhấp vào thế giới để bay, hoặc vào người chơi để xem họ mang gì.",
 } };

@@ -2,6 +2,12 @@
 // "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/id.js,
 // which is on the page too. Liveview itself stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'id', strings: {
+  "Live updates are paused: all {n} live spots are taken, and you’re in line for the next.": "Pembaruan langsung dijeda: semua {n} tempat langsung terisi, dan kamu ada di antrean untuk yang berikutnya.",
+  "Live updates are paused here: your connection already has two live views open.": "Pembaruan langsung dijeda di sini: koneksimu sudah membuka dua tampilan langsung.",
+  "Live updates paused while you were away. Move the mouse to go live again.": "Pembaruan langsung dijeda saat kamu pergi. Gerakkan mouse untuk kembali langsung.",
+  "Live updates paused because the Minecraft server is busy.": "Pembaruan langsung dijeda karena server Minecraft sedang sibuk.",
+  "Live updates are paused because the Minecraft server can’t be reached.": "Pembaruan langsung dijeda karena server Minecraft tidak dapat dihubungi.",
+  "Until then there are no players or chests.": "Sampai saat itu tidak ada pemain atau peti.",
   "On your server, type here to chat in game": "Di servermu, ketik di sini untuk chat di game",
   "Link your account on {server} to chat": "Tautkan akunmu di {server} untuk chat",
   "{server}’s chat log": "Log chat {server}",
@@ -120,8 +126,6 @@ window.MCS_HOME_I18N = { lang: 'id', strings: {
   "Watching": "Menonton",
   "visitors on the real server": "pengunjung di server asli",
   "Recent activity": "Aktivitas terbaru",
-  "The real server is busy right now.": "Server asli sedang sibuk.",
-  "The real server can’t be reached right now.": "Server asli sedang tidak bisa dijangkau.",
   "{n} of {max}": "{n} dari {max}",
   "on for {time}": "online selama {time}",
   "Nobody is online right now": "Tidak ada yang online saat ini",
@@ -132,10 +136,6 @@ window.MCS_HOME_I18N = { lang: 'id', strings: {
   "Who died, and how.": "Siapa yang mati, dan bagaimana.",
   "A real server’s Activity page": "Halaman Aktivitas server sungguhan",
   "A real player’s page": "Halaman pemain sungguhan",
-  "All {n} live spots are taken; you’re in line for the next.": "Semua {n} tempat langsung terisi; kamu antre untuk yang berikutnya.",
-  "Your connection already has two live views open.": "Koneksimu sudah membuka dua tampilan langsung.",
-  "You were away, so your live spot went to someone waiting. Move the view to get back in line.": "Kamu sedang pergi, jadi tempatmu diberikan ke yang menunggu. Gerakkan tampilan untuk antre lagi.",
   "Visitors can only look. Admins can also run commands, move items and go anywhere.": "Pengunjung hanya bisa melihat. Admin juga bisa menjalankan perintah, memindahkan item, dan pergi ke mana saja.",
-  "You’re seeing a copy of {server}: no players or chests.": "Kamu melihat salinan {server}: tanpa pemain atau peti.",
   "Liveview is the admins’ window into the game. Click the world to fly, or a player to see what they carry.": "Liveview adalah jendela admin ke dalam game. Klik dunia untuk terbang, atau pemain untuk melihat bawaannya.",
 } };

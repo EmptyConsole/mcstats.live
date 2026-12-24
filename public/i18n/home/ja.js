@@ -2,6 +2,12 @@
 // "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/ja.js,
 // which is on the page too. Liveview itself stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'ja', strings: {
+  "Live updates are paused: all {n} live spots are taken, and you’re in line for the next.": "ライブ更新は一時停止中です。ライブの{n}席はすべて埋まっていて、次の空きを待っています。",
+  "Live updates are paused here: your connection already has two live views open.": "ここではライブ更新を一時停止しています。この接続ではすでにライブ表示が2つ開いています。",
+  "Live updates paused while you were away. Move the mouse to go live again.": "離席中だったため、ライブ更新を一時停止しました。マウスを動かすとライブに戻ります。",
+  "Live updates paused because the Minecraft server is busy.": "Minecraftサーバーが混み合っているため、ライブ更新を一時停止しています。",
+  "Live updates are paused because the Minecraft server can’t be reached.": "Minecraftサーバーに接続できないため、ライブ更新を一時停止しています。",
+  "Until then there are no players or chests.": "それまではプレイヤーやチェストは表示されません。",
   "On your server, type here to chat in game": "自分のサーバーでは、ここに入力してゲーム内でチャットできます",
   "Link your account on {server} to chat": "{server} でアカウントを連携してチャットする",
   "{server}’s chat log": "{server} のチャットログ",
@@ -120,8 +126,6 @@ window.MCS_HOME_I18N = { lang: 'ja', strings: {
   "Watching": "視聴中",
   "visitors on the real server": "実際のサーバーを見ている人",
   "Recent activity": "最近の出来事",
-  "The real server is busy right now.": "実際のサーバーは現在混み合っています。",
-  "The real server can’t be reached right now.": "実際のサーバーに現在接続できません。",
   "{n} of {max}": "{max} 枠中 {n}",
   "on for {time}": "{time} オンライン",
   "Nobody is online right now": "今は誰もオンラインではありません",
@@ -132,10 +136,6 @@ window.MCS_HOME_I18N = { lang: 'ja', strings: {
   "Who died, and how.": "誰が、どうやって死んだか。",
   "A real server’s Activity page": "実際のサーバーのアクティビティページ",
   "A real player’s page": "実際のプレイヤーのページ",
-  "All {n} live spots are taken; you’re in line for the next.": "ライブの{n}席はすべて埋まっています。次の空きを待っています。",
-  "Your connection already has two live views open.": "この回線ではすでに2つのライブ表示が開いています。",
-  "You were away, so your live spot went to someone waiting. Move the view to get back in line.": "離席中だったため、待っていた人に席を譲りました。視点を動かすと列に戻れます。",
   "Visitors can only look. Admins can also run commands, move items and go anywhere.": "訪問者は見るだけです。管理者はコマンドの実行、アイテムの移動、自由な移動もできます。",
-  "You’re seeing a copy of {server}: no players or chests.": "{server}のコピーを表示中です。プレイヤーやチェストはありません。",
   "Liveview is the admins’ window into the game. Click the world to fly, or a player to see what they carry.": "Liveviewは管理者がゲームの中を見る窓です。ワールドをクリックすると飛べ、プレイヤーをクリックすると持ち物が見られます。",
 } };

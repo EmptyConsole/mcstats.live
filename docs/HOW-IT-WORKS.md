@@ -870,10 +870,14 @@ server (above) the same way, to anyone, and it's one line for both. Visitors can
 inventories and chests; the server's mod (2.23.0 or newer) ignores everything else they could send (mod/PROTOCOL.md → The home page's demo).
 On a network they pick among the servers that have a public location.
 
+- **Live unless there's a reason not to be.** The page says **Live** or **Cached**, and pointing at Cached says why. Someone looking at the view and using the page is
+  on the real server; they see the copy when they aren't, when the places are taken, or when the server is struggling or can't be reached.
 - **Eight live places**, beside the server's own eight for its admins (`src/live/demoseats.js`, in the same `LiveRelay`). Everyone
   after that sees a copy, in line, and changes over by themselves when a place opens. A place is let go when the page
-  closes, after 30 seconds out of sight, and after 5 minutes untouched if anyone's waiting; one internet
-  connection gets two at most. If the server is offline or its ticks run over 45 ms for 30 seconds, everyone sees the copy.
+  closes, 5 seconds after its tab is hidden, 30 seconds after the view is scrolled off the screen (3 once it's more than a screen away), and after 3 minutes
+  in which nobody touched the page; it's asked for again as soon as they're back. One internet
+  connection gets two at most. If the server is offline or its ticks run over 55 ms for 30 seconds, everyone sees the copy (over 45 with a mod before 2.28.1, or for a
+  visitor whose ground the mod has to send). They're let back after 2 minutes, and twice as long each time it's busy still, up to 15.
 - **The copy** (`src/live/democopy.js`): the terrain around each location as the mod drew it, in a Durable Object for each
   (`LiveCopy`), with no players, mobs, inventories or chest contents. It grows in two ways, both set on Admin → Liveview:
   - **Keep what visitors look at** (on unless switched off): whatever a visitor on the real server is sent of the terrain goes in the copy too, so the next
