@@ -86,8 +86,19 @@ export async function deleteWebhook(env, id) {
 
 // Points feeds at channels. feeds: { status?: { channel_id, options? } | null, … }; null (or a missing
 // channel) switches that feed off. Feeds in the same channel share one webhook; a webhook no feed uses any
-// more is deleted. -> { ok, feeds, notes: [why a webhook couldn't be made] }
+// more is deleted. -> { ok, feeds, notes: [why a webhook couldn't be made] }, or { error } with nothing changed.
+//
+// The bot is in many Discord servers and can post in all of them, so a channel is only taken when it's in the one this
+// server is linked to: what the dashboard's request says is just a number.
 export async function setFeeds(env, srv, wanted) {
+  const picked = [...new Set(Object.values(wanted).map((w) => w?.channel_id).filter(isSnowflake))];
+  if (picked.length) {
+    if (!srv.link?.guild_id) return { error: 'Link a Discord server first.' };
+    const r = await discord(env, 'GET', `/guilds/${srv.link.guild_id}/channels`);
+    if (!r.ok) return { error: problem(r) };
+    const theirs = new Set((r.data || []).filter((c) => TEXT_TYPES.has(c.type)).map((c) => c.id));
+    if (picked.some((id) => !theirs.has(id))) return { error: `That channel isn’t in the Discord server ${srv.name} is linked to. Reload the page and pick another.` };
+  }
   const have = await getFeeds(srv.db, { secrets: true });
   const notes = [];
   const byChannel = new Map();
@@ -136,6 +147,7 @@ export async function applyPreset(env, srv, { preset, channels = {} }) {
     wanted[feed] = on ? { channel_id: pick[feed] } : null;
   }
   const out = await setFeeds(env, srv, wanted);
+  if (out.error) return { error: out.error, reason: 'channel' };
   if (p.feeds.length) await relayOf(env, srv.row.id).welcome();
   return out;
 }

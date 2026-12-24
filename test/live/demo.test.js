@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, afterEach, describe, expect, it } from 'vitest';
 import { env, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { call, makeServer, newKey } from '../helpers.js';
 import { forgetDemo } from '../../src/live/democonfig.js';
-import { captureHeights, captureStops, whole } from '../../src/live/democopy.js';
+import { captureHeights, captureStops, copyStub, whole } from '../../src/live/democopy.js';
 
 const PLACES = [{ id: 'one', name: 'First place', x: 4321.5, y: 70, z: -8765 }, { id: 'two', name: 'Second place', x: -99999, y: 40, z: 77777 }];
 let s, key, mod, pages;
@@ -328,6 +328,41 @@ describe('the copy', () => {
     for (const bad of ['one/1/0.0', `two/${v}/0.0`, `three/${v}/0.0`, `one/${v}/0`, `one/${v}/40.0`]) expect((await call(`/api/site/demo/copy/${bad}`)).status).toBe(404);
     expect(await (await call(`/api/site/demo/assets/${MORE}`)).text()).toBe(`bytes of ${MORE}`);
     expect((await call(`/api/site/demo/assets/${'d'.repeat(64)}.png`)).status).toBe(503);
+  });
+
+  // Anyone can make a server and connect a mod of their own to it, so what a mod calls a file can't be what a browser is told:
+  // a page of HTML served from the site's own address would act as whoever opened it.
+  it('is served as a picture or JSON, whatever the mod says it is', async () => {
+    await mod.connect();
+    mod.sock.addEventListener('message', (e) => {
+      if (e.data[0] !== 'a') return;
+      const type = new TextEncoder().encode('text/html'), data = new TextEncoder().encode('<script>alert(1)</script>');
+      const out = new Uint8Array(8 + type.length + data.length), view = new DataView(out.buffer);
+      out[0] = 2; view.setUint32(1, JSON.parse(e.data.slice(1)).id); out[5] = 1; view.setUint16(6, type.length); out.set(type, 8); out.set(data, 8 + type.length);
+      mod.sock.send(out);
+    });
+    const kinds = { png: 'image/png', json: 'application/json' };
+    for (const [ext, type] of Object.entries(kinds)) {
+      const name = `${'9'.repeat(64)}.${ext}`;
+      for (const [path, cookie] of [[`/api/site/demo/assets/${name}`], [`/${s.slug}/api/visit/assets/${name}`, s.cookie], [`/${s.slug}/api/liveview/assets/${name}`, s.cookie]]) {
+        for (const time of ['first', 'from the cache']) {
+          const res = await call(path, { cookie });
+          await res.arrayBuffer();
+          expect([path, time, res.status, res.headers.get('Content-Type'), res.headers.get('X-Content-Type-Options')]).toEqual([path, time, 200, type, 'nosniff']);
+        }
+      }
+    }
+    // and one that was kept as HTML before this was so, in the copy or in Cloudflare's cache
+    const old = `${'8'.repeat(64)}.json`;
+    await copyStub(env, s.id, 'textures').putAsset(old, 'text/html', new TextEncoder().encode('<b>'));
+    const kept = await call(`/api/site/demo/assets/${old}`);
+    expect([await kept.text(), kept.headers.get('Content-Type')]).toEqual(['<b>', 'application/json']);
+    for (const path of ['/api/site/demo', '/api/liveview']) {
+      const name = `${path.length % 2 ? '7' : '6'}`.repeat(64) + '.json';
+      await caches.default.put(new Request(`https://mcstats.test/_server/${s.id}${path}/assets/${name}`), new Response('<b>', { headers: { 'Content-Type': 'text/html', 'Cache-Control': 'public, max-age=600' } }));
+      const res = await call(path === '/api/liveview' ? `/${s.slug}${path}/assets/${name}` : `${path}/assets/${name}`, { cookie: s.cookie });
+      expect([path, await res.text(), res.headers.get('Content-Type')]).toEqual([path, '<b>', 'application/json']);
+    }
   });
 
   // The home page's world was once drawn with the wrong textures: a new version of the mod packed them another way while the copy

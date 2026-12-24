@@ -695,7 +695,8 @@ Discord straight away.
   what the bot will and won't do.
 - The channel menus come from `GET /guilds/{id}/channels` (text and announcement channels), each marked with
   whether the bot can post there, worked out from the guild's roles and the channel's overwrites. Choosing a
-  channel makes its webhook ("mcstats · Egg SMP") when Save is pressed.
+  channel makes its webhook ("mcstats · Egg SMP") when Save is pressed. Only channels of the linked Discord server are taken
+  (`setFeeds` in `src/discord/setup.js` asks Discord), since the bot could post in every server it's in.
 - Health is the relay's per-feed last success and last error, in plain words ("Missing Manage Webhooks in
   #mc-chat", "Discord rate limited us; caught up 2 min ago").
 - Owners and admins (`canManage` in `src/accounts/roles.js`) can do everything here: add the bot, make a code, change

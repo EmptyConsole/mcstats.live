@@ -136,6 +136,10 @@ without stopping the mod like this:
   lives only in its own Durable Object's SQLite (`src/core/tenant.js`), named by a random id. Its migrations
   (`src/core/schema.js`) run inside it when it starts; a stored version number says which have run. Its web chat,
   live updates and Liveview objects are named by the same id, so they can't reach another server's either.
+- **What a server's mod sends isn't trusted.** Anyone can make a server and connect a mod of their own. A Liveview asset's
+  type comes from its name, `.png` or `.json` (`assetHeaders` in `src/core/util.js`), never from what the mod calls it, or
+  it could be a web page on the site's own address. The emails `/mcstats connect` sends are counted by address (5 a day)
+  and by server (200 a day), not only by player, since the mod says who the player is (`src/accounts/connect.js`).
 - **The directory** (`DIRECTORY`, a D1 database: `directory-migrations/`) says which servers exist (slug, name,
   hashed join password, hashed mod key, owner, created date) and holds the mcstats accounts (email, hashed password,
   hashed session tokens, Google sign-in links and account pictures: see [Sign-in](#sign-in)). No stats. A D1 database rather than one directory object,

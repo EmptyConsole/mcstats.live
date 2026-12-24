@@ -90,6 +90,7 @@ export async function discordAdmin(request, env, url, row, stub, who, origin) {
         wanted[f] = v ? { channel_id: v.channel_id, options: v.options } : null;
       }
       const out = await setFeeds(env, srv, wanted);
+      if (out.error) return json({ error: out.error }, 400);
       return json({ ...(await state(env, srv, owner)), notes: out.notes });
     }
     case 'test': {

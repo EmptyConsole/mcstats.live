@@ -203,3 +203,37 @@ describe('linked on another server', () => {
     a.close();
   });
 });
+
+// Whoever holds a server's key says who its players are, and anyone can make a server: so how many emails it can have sent
+// can't hang on the players it names.
+describe('the email a link sends', () => {
+  const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+  it('goes to one address a few times a day, whoever asks and however often they disconnect', async () => {
+    const a = await makeServer('link-mail-a'), b = await makeServer('link-mail-b');
+    const sent = [];
+    for (const s of [a, b]) {
+      await set(s, { on: true, who: 'here' });
+      const g = await game(s);
+      for (let n = 0; n < 4; n++) {
+        const r = await g.connect(uuid(n), `Player${n}`, 'victim@example.org');
+        expect(r).toMatchObject({ ok: true, email: 'victim@example.org' }); // the request is there all the same
+        sent.push(r.emailed);
+        await g.connect(uuid(n), `Player${n}`, null, 'disconnect');
+      }
+      g.close();
+    }
+    expect(sent).toEqual([true, true, true, true, true, false, false, false]);
+  });
+
+  it('is counted for the server too, over all addresses', async () => {
+    const s = await makeServer('link-mail-many');
+    await set(s, { on: true, who: 'here' });
+    const { limit } = await import('../../src/core/limiter.js');
+    for (let n = 0; n < 199; n++) await limit(env, [[`connect-mail:${s.id}`, 200, 86400]]);
+    const g = await game(s);
+    expect(await g.connect(uuid(1), 'One', 'one@example.org')).toMatchObject({ ok: true, emailed: true });
+    expect(await g.connect(uuid(2), 'Two', 'two@example.org')).toMatchObject({ ok: true, emailed: false });
+    g.close();
+  });
+});

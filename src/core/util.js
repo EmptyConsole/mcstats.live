@@ -11,6 +11,13 @@ export function json(body, status = 200) {
 // the server's env), otherwise the 401 to send.
 export const ingestDenied = (env) => (env.INGEST_OK === true ? null : json({ error: 'unauthorized' }, 401));
 
+// The headers a Liveview asset is served with, from its name (<sha256>.png or .json). What it is comes from its name and never from
+// the server's mod: anyone can make a server and connect a mod of their own, and a file it called HTML would be a page on
+// the site's own address, able to do anything as whoever opened it.
+export const assetHeaders = (name) => ({
+  'Content-Type': name.endsWith('.png') ? 'image/png' : 'application/json', 'X-Content-Type-Options': 'nosniff',
+});
+
 // A time zone by location, the way browsers name them ("America/Los_Angeles", "Europe/London", "UTC"): its
 // canonical spelling, or null when it isn't one. Abbreviations and fixed offsets ("PST", "+08:00") aren't taken:
 // they don't follow a place's clock changes.

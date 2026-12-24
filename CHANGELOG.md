@@ -28,6 +28,10 @@ Nothing yet.
 
 ### Website
 
+- **Security fixes**, from going through the whole site. Nothing for you to do:
+  - Liveview's textures and models are always sent as pictures and data. A server running a changed mod could have had one opened as a web page on mcstats.live.
+  - A server's Discord feeds can only go to channels of the Discord server it's linked to.
+  - One email address gets at most 5 emails a day about `/mcstats connect`, and one server sends at most 200. Past that the request still works: it's waiting on the Chat log.
 - **Players can link their own Minecraft account to chat from the website**, if you let them: **Admin → Chat and deaths → Web chat**, off until you switch it on (it starts on
   for servers where someone has linked already). The Chat log then has a button that shows them how, and **Your account** lists the servers you can link on. You choose who it's
   for: players who have been on your server, only some LuckPerms groups, or anyone who linked on another server that uses mcstats.

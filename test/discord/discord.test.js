@@ -321,6 +321,28 @@ describe('feeds', () => {
     expect(discord.deletes).toContain(chatPost.id);
   });
 
+  // The bot is in many Discord servers, and could post in any of them: a server's feeds go only to the one it's linked to.
+  it('can’t be pointed at a channel of another Discord server', async () => {
+    const s = await makeServer('dc-elsewhere');
+    await linkWithCode(s, newGuild());
+    const theirs = '300000000000000999', ours = '300000000000000002';
+    for (const body of [
+      { action: 'feeds', feeds: { chat: { channel_id: theirs } } },
+      { action: 'feeds', feeds: { status: { channel_id: ours }, events: { channel_id: theirs } } },
+      { action: 'preset', preset: 'community', channels: { status: ours, events: theirs } },
+    ]) {
+      const res = await admin(s, body);
+      expect(res.status, JSON.stringify(body)).toBe(400);
+      expect((await res.json()).error).toContain('isn’t in the Discord server');
+    }
+    expect(discord.webhooks).toBe(0);
+    expect(discord.posts).toEqual([]);
+    expect((await (await admin(s)).json()).feeds).toEqual({});
+    expect((await admin(s, { action: 'feeds', feeds: { chat: { channel_id: ours } } })).status).toBe(200);
+    // switching one off never needs Discord to say anything
+    expect((await admin(s, { action: 'feeds', feeds: { chat: null } })).status).toBe(200);
+  });
+
   it('the setup wizard in Discord picks a preset and saves it', async () => {
     const s = await makeServer('dc-wizard');
     const g = newGuild();

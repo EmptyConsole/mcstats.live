@@ -15,7 +15,7 @@
 //
 // Which places, and where they are, is a private setting: src/live/democonfig.js.
 import { ipKey, limit, tooMany } from '../core/limiter.js';
-import { json } from '../core/util.js';
+import { assetHeaders, json } from '../core/util.js';
 import { backendParam, liveName } from '../stats/backends.js';
 import { homeDemo, OVERWORLD, SEATS, visitedBackends, visitorsFrom } from './democonfig.js';
 import { copyStub, inCopy, TILE, whole } from './democopy.js';
@@ -107,26 +107,26 @@ async function serve(request, env, url, ctx, cfg, p, own = null) {
   // cache answers nearly all of it.
   const cache = caches.default;
   const key = new Request(`${url.origin}/_server/${cfg.server}/api/site/demo${p}`);
+  const asset = p.startsWith('/assets/') ? p.slice('/assets/'.length) : null;
+  if (asset != null && !ASSET_NAME.test(asset)) return json({ error: 'not found' }, 404);
   // Cloudflare keeps it for everyone; what's sent for a server's own page, which not everyone may see, is for that browser only
   const out = (res) => {
-    if (!own) return res;
+    if (!own && !asset) return res;
     const mine = new Response(res.body, res);
-    mine.headers.set('Cache-Control', res.headers.get('Cache-Control').replace('public', 'private'));
+    if (asset) for (const [k, v] of Object.entries(assetHeaders(asset))) mine.headers.set(k, v); // (one kept from before may say something else)
+    if (own) mine.headers.set('Cache-Control', res.headers.get('Cache-Control').replace('public', 'private'));
     return mine;
   };
   const hit = await cache.match(key);
   if (hit) return out(hit);
-  let body = null, type = 'application/octet-stream', keep = YEAR;
+  let body = null, keep = YEAR;
 
-  if (p.startsWith('/assets/')) {
-    const name = p.slice('/assets/'.length);
-    if (!ASSET_NAME.test(name)) return json({ error: 'not found' }, 404);
-    const kept = await copyStub(env, cfg.server, cfg.backend ? `textures:${cfg.backend}` : 'textures').asset(name);
-    if (kept) ({ type, bytes: body } = kept);
+  if (asset) {
+    const kept = await copyStub(env, cfg.server, cfg.backend ? `textures:${cfg.backend}` : 'textures').asset(asset);
+    if (kept) body = kept.bytes;
     else {
-      const res = await relay(env, cfg).fetch(`https://relay/asset?name=${name}`);
+      const res = await relay(env, cfg).fetch(`https://relay/asset?name=${asset}`);
       if (!res.ok) return json({ error: res.status === 404 ? 'not found' : 'The server isn’t connected.' }, res.status === 404 ? 404 : 503);
-      type = res.headers.get('Content-Type') || type;
       body = await res.arrayBuffer();
     }
   } else {
@@ -145,7 +145,7 @@ async function serve(request, env, url, ctx, cfg, p, own = null) {
     // being filled in, a tile may be missing some of its columns yet.
     if (!whole(copy, tx, tz) && !(n && inCopy(copy, tx, tz))) keep = 'public, max-age=60';
   }
-  const res = new Response(body, { headers: { 'Content-Type': type, 'Cache-Control': keep, 'X-Content-Type-Options': 'nosniff' } });
+  const res = new Response(body, { headers: { ...(asset ? assetHeaders(asset) : { 'Content-Type': 'application/octet-stream', 'X-Content-Type-Options': 'nosniff' }), 'Cache-Control': keep } });
   ctx.waitUntil(cache.put(key, res.clone()));
   return out(res);
 }

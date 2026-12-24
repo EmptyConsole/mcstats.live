@@ -20,6 +20,7 @@
 //   action 'disconnect'  -> { ok }
 import { cleanEmail, EMAIL_RE } from './session.js';
 import { sendEmail } from './email.js';
+import { limit } from '../core/limiter.js';
 import { UUID_RE } from '../core/util.js';
 import { forgetPlayer } from './picture.js';
 import { forgetLink, mayLink, playerElsewhere, readChatLink } from './chatlink.js';
@@ -30,6 +31,11 @@ const IGN_RE = /^[A-Za-z0-9_.]{1,20}$/;
 export const REQUEST_HOURS = 48;
 // requests a player can make in a day (each one sends an email)
 const TRIES_PER_DAY = 5;
+// How many of those emails one address gets in a day, from every server together, and how many one server sends. The mod says who
+// is asking, and anyone can make a server and hold its key, so neither can be counted by player. Past either, the
+// request is there all the same and the account sees it on the Chat log; only the email isn't sent.
+const MAILS_PER_ADDRESS = 5;
+const MAILS_PER_SERVER = 200;
 const NOT_HERE = 'Players can\'t link their own account on this server. An admin can link it for you on the website (Admin, Players).';
 const now = () => Math.floor(Date.now() / 1000);
 const today = () => Math.floor(Date.now() / 86_400_000);
@@ -110,7 +116,11 @@ export async function accountRequest(env, m, page) {
 
   const server = env.TENANT?.name || 'the Minecraft server';
   const where = page ? `${page.replace(/\/$/, '')}#/chat` : null;
-  const emailed = await sendEmail(env, {
+  const mail = await limit(env, [
+    [`connect-mail:${env.TENANT?.id}`, MAILS_PER_SERVER, 86400], [`connect-mail-to:${email}`, MAILS_PER_ADDRESS, 86400],
+  ]).catch(() => ({ ok: false }));
+  if (!mail.ok) console.log(`connect: no email sent for ${env.TENANT?.id}, too many today`);
+  const emailed = mail.ok && await sendEmail(env, {
     to: email,
     subject: `${name} wants to connect your mcstats.live account`,
     text: `${name} asked on ${server} to connect this email to their Minecraft player.\n\n`

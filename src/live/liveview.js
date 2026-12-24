@@ -38,7 +38,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { siblingEnv } from '../core/tenantenv.js';
 import { forgetPerms, loadPerms } from '../accounts/roles.js';
-import { json, ingestDenied } from '../core/util.js';
+import { assetHeaders, json, ingestDenied } from '../core/util.js';
 import { webChatOff } from './link.js';
 import { compareVersions } from '../mod/modupdate.js';
 import { backendParam, linkName, liveName } from '../stats/backends.js';
@@ -204,7 +204,7 @@ async function asset(request, env, url, ctx) {
     res = await relay(env).fetch(`https://relay/asset?name=${name}`);
     if (!res.ok) return json({ error: res.status === 404 ? 'not found' : 'The server isn’t connected.' }, res.status === 404 ? 404 : 503);
     res = new Response(res.body, {
-      headers: { 'Content-Type': res.headers.get('Content-Type') || 'application/octet-stream', 'Cache-Control': 'public, max-age=31536000, immutable' },
+      headers: { ...assetHeaders(name), 'Cache-Control': 'public, max-age=31536000, immutable' },
     });
     const put = cache.put(cacheKey, res.clone());
     if (ctx) ctx.waitUntil(put); else await put;
@@ -212,6 +212,7 @@ async function asset(request, env, url, ctx) {
   // the edge keeps it for everyone who's allowed in; the browser keeps its own copy
   const out = new Response(res.body, res);
   out.headers.set('Cache-Control', 'private, max-age=31536000, immutable');
+  for (const [k, v] of Object.entries(assetHeaders(name))) out.headers.set(k, v); // (one kept from before may say something else)
   return out;
 }
 
@@ -302,7 +303,7 @@ export class LiveRelay extends DurableObject {
     // one per server, named by its id; this.env is that server's (its database, its other objects)
     this.env = siblingEnv(env, ctx);
     this.pages = null; // v -> socket, rebuilt from the sockets themselves after a sleep
-    this.assets = new Map(); // request id -> { chunks, size, type, resolve }
+    this.assets = new Map(); // request id -> { chunks, size, resolve }
     this.nextAsset = 1;
     this.checked = Date.now(); // when its viewers' permissions were last looked at (recheck)
     this.seats = new DemoSeats(this);
@@ -399,14 +400,14 @@ export class LiveRelay extends DurableObject {
     if (!mod) return {};
     const id = this.nextAsset++;
     const got = await new Promise((resolve) => {
-      this.assets.set(id, { chunks: [], size: 0, type: '', resolve });
+      this.assets.set(id, { chunks: [], size: 0, resolve });
       setTimeout(() => resolve(null), ASSET_WAIT_MS);
       try { mod.send(`a${JSON.stringify({ id, name })}`); } catch { resolve(null); }
     });
     this.assets.delete(id);
     if (!got) return {};
     if (got.missing) return { missing: true };
-    return { type: got.type || 'application/octet-stream', bytes: new Uint8Array(await new Blob(got.chunks).arrayBuffer()) };
+    return { type: assetHeaders(name)['Content-Type'], bytes: new Uint8Array(await new Blob(got.chunks).arrayBuffer()) };
   }
 
   tell(ws, message) {
@@ -497,7 +498,7 @@ export class LiveRelay extends DurableObject {
       const got = await this.getAsset(name);
       if (got.missing) return json({ error: 'not found' }, 404);
       if (!got.bytes) return json({ error: 'the server did not answer' }, 504);
-      return new Response(got.bytes, { headers: { 'Content-Type': got.type } });
+      return new Response(got.bytes, { headers: assetHeaders(name) });
     }
 
     // the home page's visitors (src/live/demo.js, which only ever asks its own server's relay)
@@ -640,7 +641,7 @@ export class LiveRelay extends DurableObject {
       const typeLength = view.getUint16(6);
       if (8 + typeLength > bytes.length) return;
       if (flags & 2) return job.resolve({ missing: true });
-      job.type = new TextDecoder().decode(bytes.subarray(8, 8 + typeLength));
+      // (the type it gives is passed over: src/core/util.js assetHeaders)
       const chunk = bytes.slice(8 + typeLength);
       job.size += chunk.length;
       if (job.size > MAX_ASSET_BYTES) return job.resolve(null);
