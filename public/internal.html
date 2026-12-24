@@ -15,9 +15,10 @@
   <script src="/js/analytics/track.js" defer></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- The site's own numbers, for its operators only: src/site/siteanalytics.js serves this page to nobody else, and nothing links here. -->
+  <!-- The site's internal pages, /internal/<tab>, for those who run it: src/site/internal.js serves them to nobody else and puts in the
+       tabs, the title and the tab's script. Nothing links here. -->
   <meta name="robots" content="noindex, nofollow">
-  <title>Site analytics · mcstats.live</title>
+  <title>Internal · mcstats.live</title>
   <meta name="theme-color" content="#5fae4c">
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
@@ -116,6 +117,30 @@
     .sa-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
     .sa-priv p { margin: 0 0 8px; font-size: 13px; color: var(--ink-2); line-height: 1.55; max-width: 90ch; }
     .sa-priv p:last-child { margin-bottom: 0; }
+    /* Servers and limits: a row a server, what it has used of each limit as a bar */
+    .in-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 12px; }
+    .in-tools .adm-input { width: 220px; }
+    .in-tools .sa-note { margin: 0 0 0 auto; }
+    .in-table { min-width: 980px; }
+    .in-table td { vertical-align: middle; }
+    .in-table .in-name { min-width: 170px; max-width: 240px; overflow-wrap: anywhere; }
+    .in-name b { display: block; font-weight: 650; }
+    .in-name .meta { color: var(--muted); font-size: 12px; }
+    .in-use { min-width: 104px; }
+    .in-use span { display: block; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-2); }
+    .in-use i { display: block; height: 4px; margin-top: 4px; background: linear-gradient(var(--bar, var(--series-1)), var(--bar, var(--series-1))) 0 0 / var(--full, 0%) 100% no-repeat var(--surface-2); }
+    .in-use[data-level="near"] { --bar: var(--warning); }
+    .in-use[data-level="over"] { --bar: var(--critical); }
+    .in-use[data-level="over"] span { color: var(--critical); font-weight: 650; }
+    .in-use .own { color: var(--ink); font-weight: 650; }
+    .in-edit td { padding: 14px 6px 18px; background: var(--surface-2); }
+    .in-edit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px 16px; max-width: 900px; }
+    .in-edit label { display: grid; gap: 3px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+    .in-edit label.adm-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+    .in-edit-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; margin-bottom: 14px; }
+    .in-edit-row:last-child { margin: 14px 0 0; }
+    .in-roles td, .in-roles th { text-align: center; }
+    .in-roles td:first-child, .in-roles th:first-child { text-align: left; }
     @media (max-width: 800px) {
       .sa-tiles.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .sa-cols { grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -126,17 +151,17 @@
     }
   </style>
   <script src="/js/shared/ui.js" defer></script>
-  <script src="/js/site/site-analytics.js" defer></script>
   <!-- counted like any other page, so an operator's own account and device add up the same way -->
   <script src="/js/analytics/visit.js" defer></script>
 </head>
-<body class="site sa" data-page="site-analytics">
+<body class="site sa" data-page="internal">
   <header class="top">
     <div class="top-left">
       <a class="brand" href="/">
         <span class="logo" aria-hidden="true"></span>
         <span>mcstats</span>
       </a>
+      <nav class="tabs" id="internal-tabs" aria-label="Internal pages"></nav>
     </div>
     <div class="top-right">
       <button id="theme-toggle" class="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Dark mode" title="Dark mode">

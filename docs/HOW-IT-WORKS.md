@@ -891,7 +891,7 @@ On a network they pick among the servers that have a public location.
     itself whenever the server's ticks take under 25 ms (what the home page's server does). It waits while more than four
     visitors are watching live, and goes on from where it was.
 
-  A server's copies may take 500 MB together (the home page's 5 GB). Once they do, what's there is still kept up to date and nothing is added.
+  A server's copies may take 500 MB together, a partner's 2,000 MB (**World caching**, [Usage limits](#usage-limits)). Once they do, what's there is still kept up to date and nothing is added.
 - **The ground is only sent once** (`src/live/demokeep.js`, mod 2.25.0). Someone on the real server gets players, mobs and
   particles from it, and the terrain from the copy's tiles, which come out of Cloudflare's cache. While anyone
   watches a location, one more viewer, the relay's own, looks from wherever its visitors are: it tells the mod a hash of each section
@@ -935,11 +935,9 @@ looked at from anywhere. It needs mod 2.26.0 or newer with Liveview on in its co
 
 Another flag on someone who's being recorded already is added to that rewind and never starts a second one.
 
-**Free and partner servers** (`src/moderation/plan.js`). The partners are the servers under **Our partners** on the landing page, listed by id
-in `src/moderation/partners.js` (a test keeps the two the same). A super admin can give any other server the same by ticking **Partner** on
-its Admin → Server page (the `PARTNER` setting, which nobody else can change or see the switch for). Every other server is on the free plan:
+**Basic and partner servers** (`src/moderation/plan.js`). Which a server is goes by its tier, set on `/internal/servers` ([Usage limits](#usage-limits)):
 
-| | Free | Partner |
+| | Basic | Partner |
 | --- | --- | --- |
 | Length | 5 s before the flag, 5 s after | up to 120 s, split any way |
 | Recording a player | no | 1 to 15 minutes |
@@ -983,6 +981,32 @@ from one rewind to the next, so going through a list of them is quick and their 
 looks for: how far the player turned each tick, their clicks, their hits (red past 3.3 blocks, measured from
 the eyes to the nearest edge of whoever was hit), their speed, and when they were off the ground. These are for a person to
 judge: a laggy connection can make an honest player look strange, which is why ping and tick time are beside them.
+
+## Usage limits
+
+So that one server can't run up the Cloudflare bill for everyone, each has limits (`src/usage/limits.js`), by its **tier**: Basic, or Partner. There's no paid
+plan. An ordinary server doesn't come near them, and a partner reaching one means something unusual is going on. They're counted in things an owner knows, each
+standing for what it costs:
+
+| | Basic | Partner | At the limit | What it costs |
+| --- | --- | --- | --- | --- |
+| **World caching** (stored now) | 500 MB | 2,000 MB | nothing is added; what's there is kept up to date | storage |
+| **Liveview hours** | 50 | 400 | Liveview pauses: visitors see the cached world, admins are told why | an awake Durable Object, frames |
+| **Page visits** | 50,000 | 1,000,000 | visitors' pages don't update by themselves (`MCS.slow`); members' do | requests, rows read |
+| **Chat log lines** | 100,000 | 1,000,000 | what players say isn't kept; joins, deaths and the rest are | rows written |
+| **Hours played** | 5,000 | 50,000 | nothing: playtime is always recorded | rows written |
+| **Rewinds** | 300 | 5,000 | new ones are refused | rows, storage |
+
+- **Weeks** run from Monday 00:00 UTC. World caching isn't weekly: it's what's stored now. Liveview hours are the time the mod's Liveview connection was open, however many
+  watched, so one world can't have more than 168. Pages count when the page itself is opened by someone who may see it.
+- **Counting** (`src/usage/meter.js`) is in the server's own object: `usage_days`, a number a day for each. Hours played come from `hourly.online_sum`, and the relays say
+  what their copies take. A server with no Liveview socket or no visits writes nothing.
+- **The tier and any limits of its own** are in the DIRECTORY (`server_limits`), changed only on [`/internal/servers`](#internal-pages); the object keeps a copy (`PARTNER`, `LIMITS`)
+  and looks again every ten minutes, when it also puts what it has used in `server_usage`. `PARTNER` missing means it hasn't looked yet; the two first partners count as partners
+  until then, since a Basic server's older rewinds are deleted.
+- **Admin → Usage** (`#/admin/usage`, `src/usage/page.js`) shows all of it to the server's admins, with earlier weeks, and how to reach us: to become a partner, or for a higher limit.
+- **Alerts**: an email at 90% and one at the limit, once a week for each (for World caching, once until it has been under 80%). To the owner, unless its admins pick everyone who's an admin, or
+  switch them off (`USAGE_ALERTS`). On every page its admins have a note at the top (`#usage-note`), and once a week a box over the page when something has actually stopped.
 
 ## Live online list
 
@@ -1402,18 +1426,34 @@ and dropped when the player disconnects in game or an admin takes the connection
 Cloudflare Access isn't used any more, and the mod no longer reads `access_client_id` / `access_client_secret`
 (2.6.2); older config files may still have them, unused.
 
+## Internal pages
+
+`/internal/…` (`src/site/internal.js`, `src/site/insiders.js`, `public/internal.html`) are the pages for those who run the site, with a tab for each. Nothing links to them, and search
+engines are kept out (`X-Robots-Tag`, a robots tag, and `/robots.txt`). `/site-analytics`, where the first of them was, goes on to `/internal/analytics`.
+
+| | |
+| --- | --- |
+| `/internal/analytics` | the site's own numbers ([Site analytics](#site-analytics)) |
+| `/internal/github` | who has been committing |
+| `/internal/servers` | **Servers and limits**: every server with its tier and what it has used of its [limits](#usage-limits). Tier, single limits, and whether it's under **Our partners** on the landing page are changed here |
+| `/internal/roles` | which accounts see which of these, and who may change servers: super admins only |
+
+**Who gets in**: the super admins (`SUPER_ADMIN_EMAIL`), and the accounts they let in (`internal_access`), signed in to their mcstats account. Anyone else gets a plain **Not authorized** page
+(403, with a link to sign in when nobody is), the scripts aren't served and the API says `not authorized`. `internal`, `site-analytics` and `siteanalytics` can't be a server's address
+(`src/core/directory.js`). With `DEV_NO_AUTH=1` on localhost, `DEV_EMAIL` counts as signed in, as everywhere else.
+
+**Private servers** are listed too, but by name, address and what they've used of their limits, which is all their objects send. Nothing else about them is there.
+
+**Our partners** on the landing page (`src/site/partners.js`): two banners were made by hand in `public/index.html`, marked with their server's id, and the Worker takes one out when it isn't
+chosen. Any other chosen server gets one made from its own name, icon, description and address. Only a public server's shows. A change shows within a minute.
+
 ## Site analytics
 
-`/site-analytics` (`src/site/siteanalytics.js`, `src/site/census.js`, `public/site-analytics.html` and `.js`) is mcstats' own
+`/internal/analytics` and `/internal/github` ([Internal pages](#internal-pages); `src/site/siteanalytics.js`, `src/site/census.js`, `public/js/site/site-analytics.js`) are mcstats' own
 dashboard about itself, for the site's operators: the numbers a page-view tool like Google Analytics can't see,
 because they live behind sign-in or inside each server's own objects. Nothing on the site links to it.
 
-**Who can see it**: the super admins (`SUPER_ADMIN_EMAIL`), signed in to their mcstats account, and the accounts
-they add on the page itself (**Who can see this page**, table `site_viewers`). Viewers can look and press Refresh;
-only super admins set baselines or change who's let in. Anyone else gets a plain **Not authorized** page (403, with
-a link to sign in when nobody is), its script isn't served and its API says `not authorized`. No server can be called
-`site-analytics` (or `siteanalytics`): both are reserved names (`src/core/directory.js`). With `DEV_NO_AUTH=1` on localhost, `DEV_EMAIL` counts as
-signed in, as everywhere else.
+**Who can see it**: whoever was given the page on `/internal/roles`. They can look and press Refresh; only super admins set baselines and the time zone.
 
 **What it shows**, over 30 days, 90 days, a year or all time:
 
@@ -1503,6 +1543,10 @@ started, never who: no email, server name, server address, key or file name goes
 |---|---|---|
 | `cta_click` | a link to `/join`, `/new`, `/account` or `/mod` is clicked | `cta` (`join`, `create`, `sign_in`, `get_mod`), `ui_location`, `from_page` |
 | `mod_download` | a mod jar's download button is clicked | `loader` (`fabric`, `paper`), `mc_version`, `mod_version`, `ui_location`, `from_page` |
+| `contact_click` | a way to reach us is clicked: the chips on the landing page and at the foot of a server's pages | `method` (`discord`, `email`), `ui_location` (`contact_admin_usage`, `contact_home`, …), `from_page` |
+| `partner_click` | something on a partner's banner is clicked | `action` (`stats`, `website`, `address`), `ui_location`, `from_page` |
+| `discord_add_click` | "Add to Discord" on Admin → Discord | `ui_location`, `from_page` |
+| `usage_alert_click` | Admin → Usage is opened from a warning about a limit | `ui_location`, `from_page` |
 | `login` | signing in works | `method` (`password`, `google`) |
 | `sign_up` | an account is made (the code or the emailed link, then a password; or Google) | `method` (`email_code`, `email_link`, `google`) |
 | `password_reset` | an existing account sets a new password the same way | `method` |
@@ -1511,7 +1555,7 @@ started, never who: no email, server name, server address, key or file name goes
 
 - **`ui_location`** is where the link was: a `data-where` on it or around it (`private_card` and `page_end` on the
   homepage), else `header`, `footer`, the section's id (`hero`), or `page`. **`from_page`** is `home`, `join`, `new`,
-  `account`, `servers`, `mod` or `server` (any server's own pages).
+  `account`, `servers`, `mod`, `internal` or `server` (any server's own pages).
 - The last five events also carry the `cta`, `ui_location` and `from_page` of the last such link clicked in that tab
   (`sessionStorage` `mcs_from`), or `direct`. So a `sign_up` with `ui_location: header`, `cta: create` came from the
   header's "Link a server".
@@ -1524,10 +1568,10 @@ started, never who: no email, server name, server address, key or file name goes
 **In GA4** (analytics.google.com, property `G-1J0SWWSYH3`), the only setup there is:
 
 1. **Admin → Custom definitions → Create custom dimension**, scope Event, for `ui_location`, `from_page`, `cta`,
-   `method`, `loader`, `mc_version` and `server_visibility`. Parameters only show in reports once they're registered,
+   `method`, `action`, `loader`, `mc_version` and `server_visibility`. Parameters only show in reports once they're registered,
    and only from then on.
-2. **Admin → Events** (after the events have arrived once, up to a day): mark `sign_up`, `server_create` and
-   `mod_download` as **key events**.
+2. **Admin → Events** (after the events have arrived once, up to a day): mark `sign_up`, `server_create`,
+   `mod_download` and `contact_click` as **key events**.
 3. To watch events arrive: **Reports → Realtime** (a minute or so), or **Admin → DebugView** with the
    [Tag Assistant](https://tagassistant.google.com) extension on. Reports outside Realtime take up to a day.
 4. Reports: **Explore → Free form**, rows `Event name` and `ui_location`, filtered to `sign_up` or `server_create`,

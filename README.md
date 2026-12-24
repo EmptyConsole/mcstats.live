@@ -79,7 +79,7 @@ A live 3D view of your world in the browser, just like spectator mode. Fly throu
 either on your server's Roles page.
 
 You can let your visitors in too, if you like: they get a Liveview tab with only the locations you made public, and you choose how far they can go and what they
-can see. mcstats keeps a copy of the ground there, so it loads quickly and your server hardly has to send it.
+can see. mcstats keeps a copy of the world there, so it loads quickly and your server hardly has to send it.
 
 ### Moderation
 
@@ -138,6 +138,11 @@ summary, and share chat both ways, with players talking into the game through `/
 Your server's data is kept apart from every other server's. A private server's pages open only with its password or
 join link. Chatting from the site and the admin pages need an mcstats account that's a member of your server. Only people you've ticked for Liveview on your Roles page can use Liveview (owners and admins to start with), and the mod's config file can turn it off. See the
 [Privacy Policy](https://mcstats.live/privacy) and [Terms of Service](https://mcstats.live/terms).
+
+## Is there a limit?
+
+There's a generous weekly limit on a few things, like chat log lines and Liveview hours, so that one server can't slow things down for the rest. Most servers never get close. Your admins see
+what you've used on the Usage page, and we email you well before you get there. Playtime, joins, deaths and advancements are always recorded. Partners have much higher limits.
 
 ## Become a partner!
 We'd love to partner with your server! We can implement custom features and extensions for your server on mcstats.live. Contact us at @emptyconsolegamedev or email [consoleempty@gmail.com](mailto:consoleempty@gmail.com)!

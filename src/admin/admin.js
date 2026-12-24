@@ -159,6 +159,8 @@ export async function me(env, who) {
     mod_update: u && { current: u.current, latest: u.latest, urgent: u.urgent, behind: u.behind, jar: u.jar, jar_url: u.jar_url, jars: u.jars, edition: u.edition, from: ed.from, software: ed.software, auto: autoField(env, status, u) },
     // the mod has gone quiet while the server is up (modQuiet): the page says so, with the jar for each software
     mod_quiet: quiet && { ...quiet, latest: MOD.version },
+    // limits it's close to or past, for the banner on its admins' pages (src/usage/meter.js), or null
+    usage: admin ? env.TENANT_SELF?.meter.warnings() ?? null : null,
   });
 }
 

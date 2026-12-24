@@ -2,6 +2,10 @@
 // happened and where it started, never who: no email, no server's name or address, no file or key.
 //
 //   cta_click      a link to /join, /new, /account or /mod was clicked   cta, ui_location, from_page
+//   contact_click  a way to reach us was clicked (Discord, email)       method ('discord', 'email'), ui_location, from_page
+//   partner_click  something on a partner's banner was clicked          action ('stats', 'website', 'address'), ui_location, from_page
+//   discord_add_click  "Add to Discord", on Admin → Discord              ui_location, from_page
+//   usage_alert_click  the usage page was opened from a warning          ui_location, from_page
 //   mod_download   a mod jar was clicked                                 loader, mc_version, mod_version, ui_location, from_page
 //   login          signing in worked                                     method ('password', 'google')
 //   sign_up        a new account was made                                method ('email_code', 'email_link', 'google')
@@ -20,8 +24,8 @@
   const gtag = w.gtag || function gtag() { w.dataLayer.push(arguments); };
   const KEY = 'mcs_from';
 
-  const PAGES = { '/': 'home', '/join': 'join', '/new': 'new', '/account': 'account', '/servers': 'servers', '/mod': 'mod', '/site-analytics': 'site_analytics' };
-  const pageType = () => PAGES[location.pathname.replace(/\/+$/, '') || '/'] || 'server';
+  const PAGES = { '/': 'home', '/join': 'join', '/new': 'new', '/account': 'account', '/servers': 'servers', '/mod': 'mod' };
+  const pageType = () => (/^\/internal(\/|$)/.test(location.pathname) ? 'internal' : PAGES[location.pathname.replace(/\/+$/, '') || '/'] || 'server');
 
   // where on the page: a data-where on the element or around it, else the header, the footer, or the section's id
   const where = (el) => el.closest('[data-where]')?.dataset.where
@@ -60,6 +64,23 @@
     if (cta === 'download') {
       push('mod_download', { ...from, loader: a.dataset.loader || null, mc_version: a.dataset.mc || null, mod_version: a.dataset.version || null });
     } else push('cta_click', from);
+  }, true);
+
+  // the other clicks worth knowing of, which lead nowhere that's a cta above: what was clicked -> the event and what it says
+  const CLICKS = [
+    ['.home-partner-chip', 'contact_click', (e) => ({ method: e.matches('[href^="mailto:"]') ? 'email' : 'discord' })],
+    ['.home-partner-link, .home-partner-go', 'partner_click', () => ({ action: 'stats' })],
+    ['.home-partner-more', 'partner_click', () => ({ action: 'website' })],
+    ['.home-partner-ip', 'partner_click', () => ({ action: 'address' })],
+    ['a[href^="/api/discord/install"]', 'discord_add_click', () => ({})],
+    ['[data-track="usage_alert_click"]', 'usage_alert_click', () => ({})],
+  ];
+  document.addEventListener('click', (e) => {
+    if (!(e.target instanceof Element)) return;
+    for (const [what, event, more] of CLICKS) {
+      const hit = e.target.closest(what);
+      if (hit) return void push(event, { ...more(hit), ui_location: where(hit), from_page: pageType() });
+    }
   }, true);
 
   // for the pages' own code: await mcsTrack('login', { method: 'password' }) before navigating away

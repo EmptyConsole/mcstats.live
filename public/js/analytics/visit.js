@@ -11,7 +11,7 @@
 // Not counted at all: a browser asking not to be tracked (Global Privacy Control or Do Not Track), one driven by
 // automation, one whose storage is off (it couldn't remember, so it would be counted on every page), and a developer's
 // machine (window.mcsDev, set in each page's <head>; AGENTS.md).
-// Loaded by every page of the site (/site-analytics too); site.js calls mcstatsVisit.signedIn() after signing in.
+// Loaded by every page of the site (/internal too); site.js calls mcstatsVisit.signedIn() after signing in.
 (() => {
   const KEY = 'mcs_seen';
   const KINDS = ['a', 's', 'b'];

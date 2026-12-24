@@ -45,9 +45,6 @@ export function cacheOf(set, radius, home) {
     area: Math.min(radius, reachOf(set?.area, radius)),
   };
 }
-// What the copies of all of a server's locations may take together, in bytes. The home page's is one server; these are all of them.
-const ROOM = 500e6, HOME_ROOM = 5e9;
-
 export const PLACE_ID = /^[a-z0-9-]{1,24}$/;
 const CONFIG_MS = 15_000;
 
@@ -58,14 +55,15 @@ const parsed = (text) => { try { return JSON.parse(text) || null; } catch { retu
 const usable = (places) => (Array.isArray(places) ? places : []).filter((p) => p && PLACE_ID.test(p.id) && p.name && [p.x, p.y, p.z].every(Number.isFinite)).slice(0, MAX_PLACES)
   .map((p) => ({ ...p, dimension: p.dimension || OVERWORLD }));
 
-// { server (its id), home, backend, live, rev, radius, may, cache, room, places (those visitors have), ids (of every place) } or null. For
-// the Worker and the relay only: it has the coordinates in it.
+// { server (its id), home, backend, live, rev, radius, may, cache, places (those visitors have), ids (of every place) } or null. For
+// the Worker and the relay only: it has the coordinates in it. The relay's (relayVisitors) also has room, the bytes its copies may
+// take together, and spent, whether the server has used up Liveview's hours for the week (src/usage/limits.js).
 function shape(c, places, shown, { server, home = false, backend = '' }) {
   if (!shown.length) return null;
   const radius = reachOf(c.radius, home ? RADIUS : USUAL_REACH);
   return {
     server, home, backend, live: c.live !== false, rev: Number.isInteger(c.rev) ? c.rev : 1, radius, may: mayOf(c.may), cache: cacheOf(c.cache, radius, home),
-    room: home ? HOME_ROOM : ROOM, places: shown, ids: places.map((p) => p.id),
+    places: shown, ids: places.map((p) => p.id),
   };
 }
 
@@ -105,10 +103,10 @@ export function visitedBackends(settings) {
 export async function relayVisitors(env) {
   const { RAW, TENANT, BACKEND = '' } = env;
   if (!TENANT?.id) return null;
-  const home = await homeDemo(RAW);
-  if (home?.server === TENANT.id) return BACKEND ? null : home;
   if (!RAW.TENANT) return null;
-  return visitorsFrom(await tenantStub(RAW, TENANT.id).visitorSettings(), TENANT.id, BACKEND);
+  const home = await homeDemo(RAW), settings = await tenantStub(RAW, TENANT.id).visitorSettings(BACKEND);
+  const cfg = home?.server === TENANT.id ? (BACKEND ? null : home) : visitorsFrom(settings, TENANT.id, BACKEND);
+  return cfg && { ...cfg, room: settings.room, spent: settings.spent };
 }
 
 // The numbers of the relay's own viewers on the mod's socket: one making the copy, and one for each place keeping it up to date.

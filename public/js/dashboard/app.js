@@ -4102,6 +4102,7 @@ async function loadStatus() {
     document.body.classList.add('archived');
   }
   setTz(viewTz(state.status.tz));
+  if (site.usage) renderUsageNote(); // (its box says when the week is over, in that zone)
   POLL = state.status.poll_seconds;
   state.dataStart = state.status.data_start;
   if (!state.rangesChosen) {
@@ -4261,6 +4262,11 @@ const REACH_ADMIN = {
   export: LA('Need your data in another format, or sent somewhere by itself?'),
   performance: LA('Want to track something else about how your server runs?'),
 };
+// On Admin → Usage the card is about the limits instead, by the server's tier: [heading, words].
+const USAGE_ASK = {
+  basic: [LA('Need more than this?'), LA('Partner servers have much higher limits. Message us on Discord or send us an email to become one.')],
+  partner: [LA('Need a higher limit?'), LA('Message us on Discord or send us an email, and tell us which limit and how much you need.')],
+};
 const DISCORD_MARK = 'M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z';
 // Closed on the chat log, the card is back the next day; closed again after that, a week later each time. Which day it's
 // due and how often it's been closed are kept on the mcstats account (/api/account/reach, src/accounts/account.js), so each
@@ -4303,12 +4309,18 @@ function paintReach(page, section = null) {
     x.append(sv('path', { d: 'M4 4l8 8M12 4l-8 8' }));
     const close = el('button', { type: 'button', class: 'reach-close', 'aria-label': L('Hide'), title: L('Hide') }, x);
     close.addEventListener('click', closeReach);
-    reach = { ask, close, card: el('aside', { class: 'card reach' },
-      el('div', { class: 'reach-say' }, el('h2', { text: L('Need something custom?') }), el('p', {}, ask, ' ', L('The mcstats team can build it for your server. Message us on Discord or send us an email.'))),
+    const title = el('h2', {}), say = el('p', {});
+    reach = { ask, close, title, say, card: el('aside', { class: 'card reach' },
+      el('div', { class: 'reach-say' }, title, say),
       el('ul', { class: 'home-partner-reach' },
         chip('button', { type: 'button' }, { fill: 'currentColor', d: DISCORD_MARK }, 'Discord', 'emptyconsolegamedev'),
         chip('a', { href: 'mailto:consoleempty@gmail.com' }, { fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'square', d: 'M3 5h18v14H3zM3 6l9 7 9-7' }, L('Email'), 'consoleempty@gmail.com')), close) };
   }
+  const plan = section === 'usage' ? USAGE_ASK[usage.data?.tier === 'partner' ? 'partner' : 'basic'] : null;
+  reach.card.dataset.where = section ? `contact_admin_${section}` : `contact_${REACH[page] === undefined ? 'extension' : page}`; // (for analytics: public/js/analytics/track.js)
+  reach.title.textContent = plan ? plan[0] : L('Need something custom?');
+  if (plan) reach.say.textContent = plan[1];
+  else reach.say.replaceChildren(reach.ask, ' ', L('The mcstats team can build it for your server. Message us on Discord or send us an email.'));
   reach.ask.textContent = section ? REACH_ADMIN[section] ?? REACH_ADMIN.extensions : REACH[page] ?? REACH.extension;
   const onChat = page === 'chat';
   reach.close.hidden = !onChat;
@@ -8958,8 +8970,10 @@ function setMe(r) {
   site.moderate = !!r?.moderate; // Admin → Moderation, which is all of Admin a mod has
   site.modUpdate = site.admin ? r?.mod_update ?? null : null;
   site.modQuiet = site.admin ? r?.mod_quiet ?? null : null;
+  site.usage = site.admin ? r?.usage ?? null : null; // limits it's close to or past (src/usage/meter.js)
   syncLiveTab();
   renderModUpdate();
+  renderUsageNote();
   $('#adm-tab-roles').hidden = !site.super;
   // the page was arranged before this said who they are: the admin-only sections come or go
   if (seesAdminOnly() !== saw) applyLayout(srv.draft ? fullLayout(srv.draft.layout) : layoutSaved);
@@ -9310,7 +9324,7 @@ const ADMIN_SECTIONS = {
   players: ['admin', LA('Players')], teams: ['admin', LA('Teams')], layout: ['layout-admin', LA('Layout & UI')], server: ['server-admin', LA('Server')], extensions: ['extensions-admin', LA('Extensions')],
   roles: ['roles', LA('Roles')], chatlog: ['admin', LA('Chat and deaths')], mod: ['admin', LA('Mod and commands')], data: ['admin', LA('Connection and data')], analytics: ['analytics', LA('Analytics')],
   discord: ['discord-admin', 'Discord'], network: ['network-admin', LA('Network')], liveview: ['live-admin', 'Liveview'], performance: ['perf-admin', LA('Performance')],
-  import: ['import-admin', LA('Import data')], export: ['export-admin', LA('Export data')], rewinds: ['rewinds-admin', LA('Moderation')],
+  usage: ['usage-admin', LA('Usage')], import: ['import-admin', LA('Import data')], export: ['export-admin', LA('Export data')], rewinds: ['rewinds-admin', LA('Moderation')],
 };
 function adminTab(name) {
   admin.tab = name;
@@ -10085,25 +10099,6 @@ function renderSeasons(card, redraw) {
       : LA('A new season gives the main page a fresh start and keeps this one as an archive. Nothing recorded is ever deleted by changing seasons.') }));
 }
 
-// Whether the server is a partner: only the site's operators see this and can change it (src/moderation/plan.js), so it's in English only. At once.
-function partnerCard(d) {
-  const box = el('input', { type: 'checkbox' });
-  box.checked = d.partner;
-  box.disabled = d.partner_listed;
-  box.addEventListener('change', async () => {
-    box.disabled = true;
-    const res = await fetch('/api/admin/server', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ partner: box.checked }) }).catch(() => null);
-    box.disabled = false;
-    if (!res?.ok) { box.checked = !box.checked; toast('That wasn’t saved.', { error: true }); return; }
-    d.partner = box.checked;
-    toast(box.checked ? 'This server is a partner now.' : 'This server is on the free plan again.');
-  });
-  return el('section', { class: 'card adm-card' }, el('div', { class: 'card-head' }, el('h2', { text: 'Partner' }), el('span', { class: 'card-sub', text: 'only the site’s operators see this' })),
-    el('label', { class: 'adm-check adm-check-lg' }, box, ' ', 'Partner or paid server'),
-    el('p', { class: 'adm-note staff-warn', text: 'Rewinds up to 2 minutes, kept for 30 days and 500 at a time, and players recorded for up to 15 minutes. Without it: 10 seconds, 7 days and 50.' }),
-    d.partner_listed ? el('p', { class: 'adm-note', text: 'It has this because it’s one of the partners on the home page (src/moderation/partners.js).' }) : null);
-}
-
 function renderServerAdmin(focusKey) {
   const d = srv.data, f = srv.draft;
   if (!d || !f) return;
@@ -10267,7 +10262,7 @@ function renderServerAdmin(focusKey) {
   (seasonsCard?.querySelector('.srv-fields') || details.querySelector('.srv-fields')).append(noteField);
   const formErr = srv.errors.form ? el('div', { class: 'notice notice-error', role: 'alert', text: srv.errors.form }) : null;
   const builder = d.config_template ? configBuilder(d, card) : null;
-  root.replaceChildren(...(formErr ? [formErr] : []), details, access, ...(seasonsCard ? [seasonsCard] : []), ...(builder ? [builder] : []), ...(d.can.super ? [partnerCard(d)] : []));
+  root.replaceChildren(...(formErr ? [formErr] : []), details, access, ...(seasonsCard ? [seasonsCard] : []), ...(builder ? [builder] : []));
   if (focusKey) root.querySelector(`[data-fk="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
   renderAdminBar();
 }
@@ -12544,6 +12539,22 @@ function renderAdmin() {
       }), gapNote));
   };
 
+  // What has happened to the live link, newest first. Its times say how long ago, or, with a click on their heading, when it was.
+  const linkLog = (log, secs) => {
+    const asked = nowSec();
+    const head = el('button', { type: 'button', class: 'adm-log-switch', title: LA('Switch between how long ago and the time') });
+    const times = log.map(() => el('span', { class: 'muted adm-when' }));
+    const paint = () => {
+      const clock = recall('linkTimes') === 'clock';
+      head.replaceChildren(clock ? LA('Time') : LA('How long ago'), ' ', el('span', { 'aria-hidden': 'true', text: '⇄' }));
+      log.forEach((e, i) => { times[i].textContent = clock ? when((asked - e.ago) * 1000) : LA('{time} ago', { time: secs(e.ago) }); });
+    };
+    head.addEventListener('click', () => { remember('linkTimes', recall('linkTimes') === 'clock' ? 'ago' : 'clock'); paint(); });
+    paint();
+    return el('div', { class: 'adm-log' }, el('div', { class: 'adm-log-head' }, el('span', { text: LA('What happened') }), head),
+      el('ul', { class: 'adm-list adm-scroll' }, ...log.map((e, i) => el('li', {}, el('span', { class: 'adm-main', text: e.what }), times[i]))));
+  };
+
   // The server mod's connection, both halves: its uploads (chat, stats, who's online every 20 seconds, whatever web chat
   // is set to) and its live link (web chat into the game, and Liveview's handshake). Test checks the whole thing.
   const linkCard = () => {
@@ -12606,8 +12617,7 @@ function renderAdmin() {
     return card(LA('Mod connection'), LA('what the server mod sends, and its live link for web chat and Liveview'),
       el('div', {}, uploads, live,
         el('div', { class: 'adm-form' }, test), result,
-        l?.log?.length ? el('ul', { class: 'adm-list adm-scroll' }, ...l.log.slice().reverse().map((e) => el('li', {},
-          el('span', { class: 'adm-main', text: e.what }), el('span', { class: 'muted adm-when', text: LA('{time} ago', { time: secs(e.ago) }) }))))
+        l?.log?.length ? linkLog(l.log.slice().reverse(), secs)
           : empty(LA('Nothing has happened to the live link lately.'))));
   };
 
@@ -13560,7 +13570,7 @@ function renderLiveAdmin() {
   const card = (title, sub, ...kids) => el('section', { class: 'card adm-card' },
     el('div', { class: 'card-head' }, el('h2', { text: title }), sub ? el('span', { class: 'card-sub', text: sub }) : null),
     el('div', { class: 'srv-fields net-fields live-fields' }, ...kids));
-  const note = (text) => el('p', { class: 'adm-note', text });
+  const note = (...text) => el('p', { class: 'adm-note' }, ...text);
   const btn = (text, onclick, cls = '') => { const b = el('button', { class: `btn${cls}`, type: 'button', text }); b.addEventListener('click', onclick); return b; };
   const dimension = (id) => LIVE_DIMS.find(([k]) => k === id)?.[1] ?? id;
   const servers = MCS.backends || [];
@@ -13740,20 +13750,167 @@ function renderLiveAdmin() {
       const why = d.can === 'offline' ? LA('The Minecraft server isn’t connected, or its mod is older than 2.23.0, so nothing can be copied right now.')
         : d.can === 'busy' ? LA('The Minecraft server is busy. Copying goes on once it’s quick again.') : null;
       const full = d.room && d.room.used >= d.room.of;
-      cards.push(card(LA('Copy of the world'), d.room ? LA('{n} of {max}', { n: mb(d.room.used), max: `${mb(d.room.of)} MB` }) : null,
-        note(LA('mcstats.live can keep the ground around public locations, so your Minecraft server only sends what changed since, and the players and mobs. Visitors see it sooner, and it’s less work for your server.')),
+      cards.push(card(LA('World caching'), d.room ? LA('{n} of {max}', { n: mb(d.room.used), max: `${mb(d.room.of)} MB` }) : null,
+        note(LA('mcstats.live can keep the world around public locations, so your Minecraft server only sends updated parts and player/entity movement. This makes Liveview load faster for visitors, and significantly reduces work for your server.')),
         tick(v.cache.looked, LA('Keep what visitors look at'), LA('Your server sends each spot to the first visitor who sees it. Everyone after them gets it from the copy.'), null, (looked) => ({ cache: { looked } })),
         el('label', { class: 'site-field' }, el('span', { class: 'site-label', text: LA('Copy the area around public locations ahead of time') }), fill),
         el('label', { class: 'site-field' }, el('span', { class: 'site-label', text: LA('How far to copy around each location, in blocks') }),
           blocks(v.cache.area, v.radius, null, (area) => liveSet({ cache: { area } })),
           el('span', { class: 'site-hint', text: `${v.min}–${v.radius}` })),
-        why || full ? note(full ? LA('The copy is full. What’s in it is kept up to date, but nothing is added.') : why) : null,
+        why || full ? note(...(full ? [LA('The copy is full. What’s in it is kept up to date, but nothing is added.'), ' ', el('a', { href: '#/admin/usage', text: LA('See your usage') })] : [why])) : null,
         el('div', { class: 'dsc-actions' }, going && v.cache.fill === 'manual' ? btn(LA('Stop copying'), () => livePost({ action: 'fill', stop: true }))
           : v.cache.fill === 'manual' && left && !full ? btn(LA('Copy now'), () => livePost({ action: 'fill' }, LA('It’s being copied'))) : null)));
     }
   }
   $('#live-admin').replaceChildren(...cards);
   admToc.refresh();
+}
+
+/* ---------- Admin → Usage: what the server has used of its limits (GET/POST /api/admin/usage, src/usage/page.js) ---------- */
+
+// Each limit's name, and what it counts with what happens once it's reached. src/usage/limits.js has the numbers.
+const USAGE = {
+  cache: [LA('World caching'), LA('The world kept for Liveview’s visitors right now, in MB. At the limit nothing new is cached; what’s there stays and is kept up to date.')],
+  liveview: [LA('Liveview hours'), LA('Hours Liveview was running, however many people watched. At the limit Liveview pauses and visitors see the cached world.')],
+  views: [LA('Page visits'), LA('Times a page of your stats was opened. At the limit visitors’ pages stop updating by themselves; members’ pages carry on.')],
+  chat: [LA('Chat log lines'), LA('Lines added to the chat log. At the limit new chat messages aren’t kept; joins and deaths still are.')],
+  players: [LA('Hours played'), LA('Everyone’s time on the server, added up. Nothing stops at this limit.')],
+  rewinds: [LA('Rewinds'), LA('Flagged players recorded for Moderation. At the limit new ones aren’t recorded.')],
+};
+const TIER_NAMES = { basic: 'Basic', partner: 'Partner' };
+const usage = { data: null };
+const usageNum = (n) => num(n > 0 && n < 10 ? Math.round(n * 10) / 10 : Math.floor(n));
+const usageShare = (m) => (m.limit > 0 ? Math.floor((m.used / m.limit) * 100) : 100);
+const usageDay = (ts, more) => new Date(ts * 1000).toLocaleDateString(LOCALE, { month: 'short', day: 'numeric', ...more });
+// when the week is over, in the server's own zone, as every time on the page is
+const usageResets = (ts) => usageDay(ts, { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: TZ });
+
+async function showUsage() {
+  showView('admin');
+  adminTab('usage');
+  const root = $('#usage-admin');
+  if (!site.perms) {
+    const r = DUMMY ? null : await api('/api/me').catch(() => null);
+    if (r) setMe(r);
+  }
+  if (!site.admin || DUMMY) {
+    root.replaceChildren(el('div', { class: 'card empty', text: DUMMY ? LA('The sample data has no usage.') : L('This page is only for admins.') }));
+    return;
+  }
+  if (!usage.data) root.replaceChildren(el('div', { class: 'card empty', text: L('Loading…') }));
+  const [data] = await Promise.all([api('/api/admin/usage'), state.status ? null : loadStatus().catch(() => {})]); // (the status has the server's time zone)
+  usage.data = data;
+  renderUsage();
+  paintReach('admin', 'usage'); // what it offers goes by the tier
+}
+
+function renderUsage() {
+  const d = usage.data;
+  const card = (title, sub, ...kids) => el('section', { class: 'card adm-card' },
+    el('div', { class: 'card-head' }, el('h2', { text: title }), sub ? el('span', { class: 'card-sub', text: sub }) : null), ...kids);
+  const note = (text) => el('p', { class: 'adm-note muted', text });
+
+  const meter = (m) => {
+    const [name, about] = USAGE[m.id], pct = usageShare(m);
+    const bar = el('div', { class: 'usage-bar', role: 'meter', 'aria-label': name, 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.min(100, pct)), 'aria-valuetext': LA('{n} of {max}', { n: usageNum(m.used), max: usageNum(m.limit) }) }, el('i', { style: `width:${Math.min(100, pct)}%` }));
+    // (counted from the day this page came, so the first week isn't a whole one)
+    const since = d.since && (m.id === 'views' || m.id === 'liveview') ? ' ' + LA('Counted since {date}.', { date: usageDay(d.since) }) : '';
+    return el('li', { class: 'usage-row', 'data-level': m.level },
+      el('div', { class: 'usage-top' }, el('strong', { text: name }), el('span', { class: 'usage-n' }, LA('{n} of {max}', { n: usageNum(m.used), max: usageNum(m.limit) + (m.id === 'cache' ? ' MB' : '') }), el('b', { text: `${num(pct)}%` }))),
+      bar, el('p', { class: 'usage-about', text: about + since }));
+  };
+  const now = card(LA('This week'), LA('starts again {when}', { when: usageResets(d.week.resets) }),
+    el('p', { class: 'usage-tier' }, el('span', { class: 'usage-tag', 'data-tier': d.tier, text: TIER_NAMES[d.tier] }), ' ', LA('Your playtime, joins, deaths and advancements are always recorded, whatever you’ve used.')),
+    el('ul', { class: 'usage-list' }, ...d.metrics.map(meter)));
+
+  const table = (heads, rows) => el('div', { class: 'adm-table-wrap' }, el('table', { class: 'adm-table usage-table' },
+    el('thead', {}, el('tr', {}, ...heads.map((t, i) => el('th', { class: i ? 'num' : '', text: t })))), el('tbody', {}, ...rows)));
+  const weekly = d.metrics.filter((m) => !m.stored);
+  const past = d.history.length ? card(LA('Earlier weeks'), null, table([LA('Week of'), ...weekly.map((m) => USAGE[m.id][0])],
+    d.history.map((w) => el('tr', {}, el('td', { text: usageDay(Date.parse(`${w.week}T12:00:00Z`) / 1000, { timeZone: 'UTC' }) }),
+      ...weekly.map((m) => el('td', { class: 'num', text: usageNum(w.used[m.id]) })))))) : null;
+
+  // a server can have limits of its own, so its column has those
+  const tiers = Object.keys(d.tiers);
+  const compare = card(LA('Basic and Partner'), LA('limits for a week'), table(['', ...tiers.map((t) => (t === d.tier ? LA('{tier} (yours)', { tier: TIER_NAMES[t] }) : TIER_NAMES[t]))],
+    d.metrics.map((m) => el('tr', {}, el('td', { text: USAGE[m.id][0] }),
+      ...tiers.map((t) => el('td', { class: `num${t === d.tier ? ' usage-mine' : ''}`, text: num(t === d.tier ? m.limit : d.tiers[t][m.id]) + (m.stored ? ' MB' : '') }))))));
+
+  const save = async (change) => {
+    try {
+      usage.data = await postUsage(change);
+      toast(LA('Saved'));
+    } catch (err) {
+      toast(err.message, { error: true, ms: 6000 });
+    }
+    renderUsage();
+  };
+  const tick = (key, text) => {
+    const box = el('input', { type: 'checkbox' });
+    box.checked = d.alerts[key];
+    box.disabled = !d.can;
+    box.addEventListener('change', () => save({ [key]: box.checked }));
+    return el('label', { class: 'adm-check' }, box, ' ', text);
+  };
+  const to = el('select', { class: 'adm-input' }, el('option', { value: 'owner', text: LA('Only the owner') }), el('option', { value: 'admins', text: LA('The owner and all admins') }));
+  to.value = d.alerts.to;
+  to.disabled = !d.can || (!d.alerts.near && !d.alerts.over);
+  to.addEventListener('change', () => save({ to: to.value }));
+  const alerts = card(LA('Email alerts'), null,
+    el('div', { class: 'adm-checks usage-alerts' }, tick('near', LA('When a limit is 90% used')), tick('over', LA('When a limit is reached'))),
+    el('label', { class: 'site-field' }, el('span', { class: 'site-label', text: LA('Send them to') }), to),
+    note(LA('At most one email a week for each limit and level.')));
+
+  $('#usage-admin').replaceChildren(...[now, alerts, past, compare].filter(Boolean));
+  admToc.refresh();
+}
+async function postUsage(change) {
+  const res = await fetch('/api/admin/usage', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(change) });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.error || `HTTP ${res.status}`);
+  return out;
+}
+
+// On every page, for admins only (/api/me says it): a note at the top once a limit is 90% used or reached, which × puts away until
+// the next level or the next week. When something has stopped because of it, a box over the page says so, once a week.
+const USAGE_STOPS = ['liveview', 'views', 'chat', 'rewinds'];
+function renderUsageNote() {
+  const box = $('#usage-note'), u = site.usage;
+  if (!box) return;
+  if (!u) { box.hidden = true; return; }
+  const seenKey = `mcstats:usage-seen:${MCS.slug || ''}`, boxKey = `mcstats:usage-box:${MCS.slug || ''}`;
+  const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const set = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+  const link = (cls = null) => el('a', { href: '#/admin/usage', 'data-track': 'usage_alert_click', ...(cls && { class: cls }), text: LA('See your usage') });
+  const state = `${u.week}:${u.list.map((m) => m.id + m.level).join()}`;
+  box.hidden = get(seenKey) === state;
+  if (!box.hidden) {
+    const over = u.list.filter((m) => m.level === 'over'), near = u.list.filter((m) => m.level !== 'over');
+    const names = (list) => list.map((m) => USAGE[m.id][0]).join(', ');
+    const x = el('button', { type: 'button', class: 'icon-btn mod-update-close', 'aria-label': L('Hide'), title: L('Hide') }, icon(['M4 4l8 8', 'M12 4l-8 8'], 13));
+    x.addEventListener('click', () => { set(seenKey, state); box.hidden = true; });
+    box.classList.toggle('mod-update-urgent', over.length > 0);
+    box.replaceChildren(el('div', { class: 'mod-update-text' },
+      ...(over.length ? [el('strong', { text: LA('Usage limit reached: {what}.', { what: names(over) }) }), ' '] : []),
+      ...(near.length ? [over.length ? LA('Close to the limit: {what}.', { what: near.map((m) => `${USAGE[m.id][0]} (${num(usageShare(m))}%)`).join(', ') }) : el('strong', { text: LA('Close to the limit: {what}.', { what: near.map((m) => `${USAGE[m.id][0]} (${num(usageShare(m))}%)`).join(', ') }) }), ' '] : []),
+      link()), x);
+  }
+  if (!state.status) return; // the zone its time is in isn't known yet: it's drawn again once it is
+  const stopped = u.list.filter((m) => m.level === 'over' && USAGE_STOPS.includes(m.id));
+  const boxState = `${u.week}:${stopped.map((m) => m.id).join()}`;
+  if (!stopped.length || get(boxKey) === boxState || location.hash === '#/admin/usage' || document.querySelector('dialog[open]')) return;
+  set(boxKey, boxState);
+  const dialog = el('dialog', { class: 'lv-dialog usage-dialog', 'aria-labelledby': 'usage-dialog-title' });
+  const close = el('button', { class: 'btn', type: 'button', text: L('Close') }), go = link('btn btn-primary');
+  close.addEventListener('click', () => dialog.close());
+  go.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => dialog.remove());
+  dialog.append(el('h2', { id: 'usage-dialog-title', text: LA('This week’s limit is used up') }),
+    ...stopped.map((m) => el('p', {}, el('strong', { text: `${USAGE[m.id][0]}: ` }), USAGE[m.id][1])),
+    el('p', { text: LA('It starts again {when}.', { when: usageResets(u.resets) }) + ' ' + (u.tier === 'partner' ? USAGE_ASK.partner[1] : USAGE_ASK.basic[1]) }),
+    el('div', { class: 'range-actions' }, close, go));
+  document.body.append(dialog);
+  dialog.showModal();
 }
 
 /* ---------- Admin → Performance: how the Minecraft server itself runs (mod 2.19.0; GET /api/admin/perf, src/stats/perf.js) ---------- */
@@ -14066,6 +14223,9 @@ const AFIND_ITEMS = [
   ['extensions', LA('Extensions'), null, 'extension extensions add-on addon addons plugins features'],
   ['performance', LA('Performance'), null, 'tps mspt lag spikes ram memory entities chunks cpu performance slow ticks'],
   ['performance', LA('Lag spikes'), null, 'lag spike tps drop slow freeze'],
+  ['usage', LA('This week'), null, 'usage limits limit quota tier plan basic partner how much used', { label: LA('Usage') }],
+  ['usage', LA('Email alerts'), null, 'usage limit alert email notify warning'],
+  ['usage', LA('Basic and Partner'), null, 'become a partner upgrade tiers compare limits'],
   ['import', LA('Plan (Player Analytics)'), null, 'import plan player analytics history database backup sqlite mysql bring in'],
   ['export', LA('What to download'), null, 'export download backup csv excel xlsx json zip spreadsheet copy data'],
   ['export', LA('Format'), null, 'csv excel xlsx json zip file type'],
@@ -14105,7 +14265,7 @@ const AFIND_ITEMS = [
   ['network', LA('Servers'), null, 'network proxy velocity bungeecord backend backends lobby servers'],
   ['liveview', LA('Locations'), null, 'liveview locations places poi points of interest jump teleport spawn coordinates'],
   ['liveview', LA('Visitors'), null, 'liveview public demo home page visitors permissions distance radius chests inventories follow coordinates tab'],
-  ['liveview', LA('Copy of the world'), null, 'liveview cache copy cloudflare chunks terrain load faster area locations'],
+  ['liveview', LA('World caching'), null, 'liveview copy of the world cache copy cloudflare chunks terrain load faster area locations'],
   ['network', LA('Keys'), null, 'network key keys locked own key shared key'],
   ['analytics', LA('Players each day'), null, 'server analytics new returning players per day growth', { find: anFind('server', LA('Players each day')) }],
   ['analytics', LA('Active players'), null, 'daily weekly monthly active players dau wau mau stickiness', { find: anFind('server', LA('Active players')) }],
@@ -14585,6 +14745,7 @@ async function route() {
     else if (location.hash === '#/admin/network') await showNetworkAdmin();
     else if (location.hash === '#/admin/liveview') await showLiveAdmin();
     else if (location.hash === '#/admin/performance') await showPerfAdmin();
+    else if (location.hash === '#/admin/usage') await showUsage();
     else if (rew) await showModeration(rew[1] || null);
     else if (location.hash === '#/admin/import') await showDataAdmin('import');
     else if (location.hash === '#/admin/export') await showDataAdmin('export');
@@ -14974,7 +15135,7 @@ function live() {
   return (refreshing || presenceUpdate) && !reducedMotion();
 }
 async function refresh() {
-  if (document.hidden || refreshing || archived()) return; // a finished season doesn't change
+  if (document.hidden || refreshing || archived() || MCS.slow) return; // a finished season doesn't change (slow: past the week's page visits, src/usage/)
   refreshing = true;
   try {
     // the pill at the top of Admin and Liveview, which load no status of their own here: when it hasn't come yet, or no live list is pushed
@@ -15216,7 +15377,7 @@ function syncPresence() {
 
 function connectPresence() {
   clearTimeout(presence.timer);
-  if (DUMMY || archived() || SEASON !== CURRENT_SEASON || presence.ws || document.hidden || !('WebSocket' in window)) return;
+  if (DUMMY || MCS.slow || archived() || SEASON !== CURRENT_SEASON || presence.ws || document.hidden || !('WebSocket' in window)) return;
   let ws;
   try {
     ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/live`);

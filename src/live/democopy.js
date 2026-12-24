@@ -224,9 +224,12 @@ export class DemoCapture {
     return now;
   }
 
-  // Whether the copies of this server have grown to all they may.
+  // What the copies here take up together, and whether they've grown to all they may (cfg.room: src/usage/limits.js).
+  async bytes() {
+    return Object.values(await this.copies()).reduce((n, c) => n + (c.bytes || 0), 0);
+  }
   async over(cfg) {
-    return Object.values(await this.copies()).reduce((n, c) => n + (c.bytes || 0), 0) >= cfg.room;
+    return (await this.bytes()) >= cfg.room;
   }
 
   // The fills an admin asked for that aren't done: [place id].

@@ -1,0 +1,127 @@
+// The site's internal pages (src/site/internal.js): who gets in, to what, and who may change servers' tiers and limits.
+import { env, runInDurableObject } from 'cloudflare:test';
+import { beforeAll, describe, expect, it } from 'vitest';
+import page from '../../public/index.html?raw';
+import robots from '../../public/robots.txt?raw';
+import { BY_HAND, forgetPartners } from '../../src/site/partners.js';
+import { accountCookie, call, makeServer } from '../helpers.js';
+
+const OPERATOR = 'operator@example.org';
+const PAGES = ['analytics', 'github', 'servers', 'roles'];
+const status = async (path, cookie) => (await call(path, { cookie })).status;
+let op;
+const post = (what, body, cookie = op, headers) => call(`/api/internal/${what}`, { method: 'POST', cookie, body, headers });
+beforeAll(async () => { op = await accountCookie(OPERATOR); });
+
+describe('who gets in', () => {
+  it('nobody signed out, and no account that isn’t let in, even one that owns a server', async () => {
+    const s = await makeServer('in-owner');
+    for (const cookie of ['', s.cookie]) {
+      for (const p of ['', ...PAGES.map((x) => `/${x}`)]) {
+        const res = await call(`/internal${p}`, { cookie });
+        expect(res.status, p).toBe(403);
+        expect(res.headers.get('X-Robots-Tag')).toContain('noindex');
+        const html = await res.text();
+        expect(html).toContain('Not authorized');
+        expect(html).not.toContain('internal-tabs');
+      }
+      for (const p of ['/internal.html', '/js/site/internal.js', '/js/site/site-analytics.js', '/api/internal/servers', '/api/internal/roles', '/api/site-analytics/days']) expect(await status(p, cookie), p).toBe(403);
+      for (const what of ['servers', 'roles']) expect((await post(what, { id: s.id, tier: 'partner', email: s.owner, pages: ['servers'] }, cookie)).status).toBe(403);
+    }
+  });
+
+  it('the old address goes on to the new one, and none of it is for search engines', async () => {
+    for (const p of ['/site-analytics', '/site-analytics.html', '/site-analytics/']) {
+      const res = await call(p);
+      expect(res.status, p).toBe(301);
+      expect(res.headers.get('Location')).toBe('/internal/analytics');
+      expect(res.headers.get('X-Robots-Tag')).toContain('noindex');
+    }
+    expect(robots).toMatch(/^Disallow: \/internal$/m);
+    expect(robots).toMatch(/^Disallow: \/site-analytics$/m);
+    expect(await (await call('/sitemap.xml')).text()).not.toMatch(/internal|site-analytics/);
+  });
+
+  it('a super admin sees every page, with its own script', async () => {
+    const root = await call('/internal', { cookie: op });
+    expect([root.status, root.headers.get('Location')]).toEqual([302, '/internal/analytics']);
+    for (const p of PAGES) {
+      const res = await call(`/internal/${p}`, { cookie: op });
+      expect(res.status, p).toBe(200);
+      expect(res.headers.get('X-Robots-Tag')).toContain('noindex');
+      expect(res.headers.get('Cache-Control')).toBe('no-store');
+      const html = await res.text();
+      for (const other of PAGES) expect(html).toContain(`href="/internal/${other}"`);
+      expect(html).toContain(p === 'analytics' || p === 'github' ? '/js/site/site-analytics.js' : '/js/site/internal.js');
+    }
+  });
+
+  it('an account sees the pages it was given and no others', async () => {
+    const email = 'helper@example.org', helper = await accountCookie(email);
+    expect((await (await post('roles', { email: 'Helper@Example.org', pages: ['github'], edit: true })).json()).people).toMatchObject([{ email, pages: ['github'], edit: false, has_account: true }]);
+    expect((await call('/internal', { cookie: helper })).headers.get('Location')).toBe('/internal/github');
+    const html = await (await call('/internal/github', { cookie: helper })).text();
+    expect(html).not.toContain('/internal/servers');
+    for (const p of ['/internal/analytics', '/internal/servers', '/internal/roles', '/js/site/internal.js', '/api/internal/servers', '/api/site-analytics/data']) expect(await status(p, helper), p).toBe(403);
+    expect(await status('/api/site-analytics/days', helper)).toBe(200);
+    // only super admins hand these out, and never to themselves by another's request
+    expect((await post('roles', { email, pages: ['servers'], edit: true }, helper)).status).toBe(403);
+    expect((await post('roles', { email: 'x@example.org', pages: ['servers'] }, op, { Origin: 'https://evil.example' })).status).toBe(403);
+    for (const bad of [{ email, pages: [] }, { email, pages: ['roles'] }, { email: 'nope', pages: ['github'] }, { email: OPERATOR, pages: ['github'] }]) expect((await post('roles', bad)).status).toBe(400);
+    expect((await (await post('roles', { email, remove: true })).json()).people).toEqual([]);
+    expect(await status('/internal/github', helper)).toBe(403);
+  });
+});
+
+describe('servers and limits', () => {
+  let s;
+  const find = async (cookie = op) => (await (await call('/api/internal/servers', { cookie })).json()).servers.find((x) => x.id === s.id);
+  beforeAll(async () => { s = await makeServer('in-limits'); });
+
+  it('lists every server, private ones too, by what they’ve used and nothing else', async () => {
+    await runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), (t) => t.meter.check());
+    const row = await find();
+    expect(row).toMatchObject({ slug: 'in-limits', public: false, tier: 'basic', limits: {}, featured: false });
+    expect(Object.keys(row).sort()).toEqual(['created_at', 'featured', 'id', 'limits', 'name', 'public', 'slug', 'tier', 'updated_at', 'used']);
+    expect(Object.keys(row.used).sort()).toEqual(['cache', 'chat', 'liveview', 'players', 'rewinds', 'views']);
+  });
+
+  it('changes a tier and single limits, which the server goes by at once', async () => {
+    const own = async () => { const d = await (await call(`/${s.slug}/api/admin/usage`, { cookie: s.cookie })).json(); return { tier: d.tier, ...Object.fromEntries(d.metrics.map((m) => [m.id, m.limit])) }; };
+    expect((await (await post('servers', { id: s.id, tier: 'partner', limits: { chat: 7 } })).json()).server).toMatchObject({ tier: 'partner', limits: { chat: 7 } });
+    expect(await own()).toMatchObject({ tier: 'partner', chat: 7, cache: 2000 });
+    expect((await (await call(`/${s.slug}/api/moderation`, { cookie: s.cookie })).json()).plan).toMatchObject({ partner: true, max: 120, record_max: 15 });
+    await post('servers', { id: s.id, tier: 'basic', limits: { chat: null } });
+    expect(await own()).toMatchObject({ tier: 'basic', chat: 100_000, cache: 500 });
+    for (const bad of [{ tier: 'gold' }, { limits: { chat: -1 } }, { limits: { chat: 1.5 } }, { limits: { rows: 1 } }, { limits: [] }, { featured: 1 }]) expect((await post('servers', { id: s.id, ...bad })).status, JSON.stringify(bad)).toBe(400);
+    expect((await post('servers', { id: 'ffffffffffffffff', tier: 'partner' })).status).toBe(404);
+  });
+
+  it('can be looked at without being changed, and the server’s own owner can’t change its tier', async () => {
+    const email = 'looker@example.org', looker = await accountCookie(email);
+    await post('roles', { email, pages: ['servers'], edit: false });
+    expect(await find(looker)).toMatchObject({ slug: 'in-limits' });
+    expect((await post('servers', { id: s.id, tier: 'partner' }, looker)).status).toBe(403);
+    await post('roles', { email, pages: ['servers'], edit: true });
+    expect((await post('servers', { id: s.id, limits: { rewinds: 5 } }, looker)).status).toBe(200);
+    await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { partner: true } });
+    expect((await find()).tier).toBe('basic');
+  });
+
+  it('puts a public server’s banner on the home page and takes it off, those made by hand too', async () => {
+    const shown = async () => { forgetPartners(); return [...(await (await call('/')).text()).matchAll(/<article class="home-partner" data-server="([^"]+)"/g)].map((m) => m[1]); };
+    expect([...page.matchAll(/data-server="([^"]+)"/g)].map((m) => m[1])).toEqual(BY_HAND);
+    expect(await shown()).toEqual(BY_HAND);
+    expect((await post('servers', { id: s.id, featured: true })).status).toBe(409); // private
+    await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { public: true, about: 'Fun <b>& games</b>' } });
+    expect((await post('servers', { id: s.id, featured: true })).status).toBe(200);
+    expect(await shown()).toEqual([...BY_HAND, s.id]);
+    expect(await (await call('/')).text()).not.toContain('Fun <b>');
+    await env.DIRECTORY.prepare('UPDATE server_limits SET featured = 0 WHERE server_id = ?').bind(BY_HAND[0]).run();
+    expect(await shown()).toEqual([BY_HAND[1], s.id]);
+    await env.DIRECTORY.prepare('UPDATE server_limits SET featured = 1 WHERE server_id = ?').bind(BY_HAND[0]).run();
+    // private again: it's gone from there by itself
+    await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { public: false, password: s.password, confirm: s.password } });
+    expect(await shown()).toEqual(BY_HAND);
+  });
+});

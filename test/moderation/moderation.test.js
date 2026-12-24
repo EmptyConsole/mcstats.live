@@ -192,17 +192,17 @@ describe('moderation', () => {
     expect((await api(b, 'moderation/record', b.cookie, { player: 'Steve', minutes: 5 })).status).toBe(403);
     const id = rewindId();
     expect((await (await events(other, [started(id, { kind: 'record' })])).json()).refused).toEqual([id]);
-    expect((await api(b, 'admin/server', b.cookie, { partner: true })).status).toBe(403);
-    const r = await api(b, 'admin/server', operator, { partner: true });
-    expect((await r.json()).partner).toBe(true);
+    const tier = (tier, cookie = operator) => call('/api/internal/servers', { method: 'POST', cookie, body: { id: b.id, tier } });
+    expect((await tier('partner', b.cookie)).status).toBe(403);
+    expect((await tier('partner')).status).toBe(200);
     const s = await (await api(b, 'moderation/settings', b.cookie, { before: 0, after: 120 })).json();
     expect(s.settings).toMatchObject({ before: 0, after: 120 });
     expect((await api(b, 'moderation/settings', b.cookie, { before: 61, after: 60 })).status).toBe(400);
     expect((await api(b, 'moderation/record', b.cookie, { player: 'Steve', minutes: 16 })).status).toBe(400);
     expect((await api(b, 'moderation/record', b.cookie, { player: 'Steve', minutes: 15 })).status).toBe(503); // no mod connected here
     expect((await (await events(other, [started(id, { kind: 'record' })])).json()).refused).toEqual([]);
-    // back to free: the setting stays but no longer counts
-    await api(b, 'admin/server', operator, { partner: false });
+    // back to Basic: the setting stays but no longer counts
+    await tier('basic');
     expect((await (await api(b, 'moderation', b.cookie)).json()).settings).toMatchObject({ before: 5, after: 5 });
   });
 

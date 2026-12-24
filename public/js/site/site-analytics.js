@@ -1,6 +1,7 @@
-// /site-analytics: the site's own numbers, for its operators (src/site/siteanalytics.js serves this file to nobody else).
+// /internal/analytics and /internal/github: the site's own numbers, for those who run it (src/site/internal.js serves this file to
+// nobody else).
 // Everything comes from GET /api/site-analytics/data and is drawn here; the census of the servers is refreshed
-// a batch at a time with POST /api/site-analytics/census. The switch at the top goes to the GitHub half: who has been
+// a batch at a time with POST /api/site-analytics/census. The GitHub tab is the other half: who has been
 // committing to the repository, read from GitHub by the browser ("GitHub", below). Charts are drawn as SVG on the panel, as everywhere
 // on the site (DESIGN.md, "Charts"): the accent for the main series, blue for a second one, a dashed line in
 // --ink-2 for a baseline, gridlines in --grid and a tooltip on hover.
@@ -276,7 +277,7 @@
     devices: store.get('devices', 'd'),
     theme: store.get('theme-period', 'm'),
     window: store.get('people-window', '30'),
-    tab: store.get('tab', 'site') === 'github' ? 'github' : 'site',
+    tab: document.body.dataset.tab === 'github' ? 'github' : 'site', // which of the two pages this is
     commits: store.get('commits', 'd'),
     jars: false, // the list of downloads by jar, folded away until it's opened
   };
@@ -465,6 +466,11 @@
   // ---------- load ----------
   async function load() {
     try {
+      if (view.tab === 'github') { // (needs only which day it is, and may be all this account has)
+        D = await api('/api/site-analytics/days');
+        render();
+        return;
+      }
       D = await api('/api/site-analytics/data');
       loadedAt = Date.now();
       index();
@@ -473,7 +479,7 @@
       // servers never asked, or the oldest answer more than 6 hours old: ask those now
       if (!census.running && (c.missing > 0 || (c.oldest && D.now - c.oldest > 6 * 3600))) runCensus(D.now - 6 * 3600, false);
     } catch (err) {
-      main.replaceChildren(card('Site analytics', null, h('p', { class: 'sa-err', text: err.message })));
+      main.replaceChildren(card(view.tab === 'github' ? 'GitHub stats' : 'Site analytics', null, h('p', { class: 'sa-err', text: err.message })));
     }
   }
 
@@ -718,10 +724,9 @@
 
     const head = h('div', { class: 'sa-head' },
       h('div', {},
-        h('h1', { class: 'page-title', text: 'Site analytics' }),
+        h('h1', { class: 'page-title', text: github ? 'GitHub stats' : 'Site analytics' }),
         h('div', { class: 'sa-head-sub' }, github ? h('span', { id: 'sa-gh' }, ghLine()) : h('span', { id: 'sa-census' }, censusLine()))),
       h('div', { class: 'sa-head-right' },
-        seg([['site', 'Site'], ['github', 'GitHub']], view.tab, (v) => { view.tab = v; store.set('tab', v); render(); if (v === 'github') loadGithub(); }, 'Statistics for'),
         seg(RANGES, view.range, (v) => { view.range = String(v); store.set('range', view.range); render(); }, 'Range')));
 
     if (github) {
@@ -1130,7 +1135,6 @@
     out.push(card('Baselines', sup ? 'A line on the Growth charts, taken off for “above baseline”' : 'Set by the site’s super admins', cols,
       h('p', { class: 'sa-note' }, 'The baseline on a day is the latest one from on or before it; one with no date counts from the start. Use it for your own test accounts and servers, or the numbers at a launch, and set a new one when that changes.')));
     out.push(tzCard(sup));
-    if (sup) out.push(accessCard());
     return out;
   }
 
@@ -1239,35 +1243,6 @@
     });
     box.append(form, err);
     return box;
-  }
-
-  function accessCard() {
-    const A = D.access;
-    const email = h('input', { class: 'adm-input', type: 'email', required: true, placeholder: 'their account’s email', style: 'width:240px', autocomplete: 'off' });
-    const err = h('p', { class: 'sa-err', hidden: true });
-    const form = h('form', { class: 'sa-form' }, h('label', {}, 'Let another account see this page', email), h('button', { type: 'submit', class: 'btn btn-primary', text: 'Add' }));
-    form.addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      err.hidden = true;
-      try {
-        D.access = await api('/api/site-analytics/viewers', { email: email.value });
-        render();
-      } catch (e) { err.textContent = e.message; err.hidden = false; }
-    });
-    const rows = [
-      ...A.supers.map((e) => h('li', {}, h('span', { class: 'grow', text: e }), h('span', { class: 'sa-tag ok', text: 'Super admin' }), h('span', { class: 'meta', text: 'SUPER_ADMIN_EMAIL' }))),
-      ...A.viewers.map((v) => h('li', {},
-        h('span', { class: 'grow', text: v.email }),
-        h('span', { class: `sa-tag${v.has_account ? '' : ''}`, text: v.has_account ? 'Can view' : 'No account yet' }),
-        h('span', { class: 'meta', text: `added by ${v.added_by.split('@')[0]}, ${dayLabel(tsDay(v.added_at))}` }),
-        h('button', { type: 'button', class: 'btn btn-quiet', text: 'Remove', onclick: async (ev) => {
-          ev.target.disabled = true;
-          try { D.access = await api('/api/site-analytics/viewers', { email: v.email, remove: true }); render(); } catch (e) { ev.target.disabled = false; alert(e.message); }
-        } }))),
-    ];
-    return card('Who can see this page', 'Super admins, and the accounts you add here. Viewers can look and refresh, not change settings.',
-      h('ul', { class: 'sa-list' }, rows), form, err,
-      h('p', { class: 'sa-note' }, 'Nothing on the site links here. Anyone else who opens /site-analytics is told they aren’t authorized. Signed out? Sign in at ', h('a', { href: '/account?next=/site-analytics', text: '/account?next=/site-analytics' }), '.'));
   }
 
   function privacySection() {

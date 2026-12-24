@@ -396,7 +396,8 @@
       </div>
     </section>
 
-    <!-- (also listed in src/moderation/partners.js, which gives them a partner's rewinds: change the two together) -->
+    <!-- (which are shown is chosen on /internal/servers: src/site/partners.js takes one of these away by its data-server, its
+         server's id, and adds the banners of servers without one made here) -->
     <!-- servers we partner with: a banner per server in its own art. Its name and its "View their stats" button open the
          server's mcstats page; the rest of the banner is just to read (and the addresses to copy). Its words are the
          server's own description, as its page has it. -->
@@ -405,7 +406,7 @@
         <h2 id="partners-title">Our partners</h2>
         <p>Servers we work with, and their pages on mcstats.</p>
       </div>
-      <article class="home-partner" style="--art: url('/partners/wysterncraft.png')">
+      <article class="home-partner" data-server="83bcd760c3c433c9" style="--art: url('/partners/wysterncraft.png')">
         <span class="home-partner-art" aria-hidden="true"></span>
         <img class="home-partner-icon" src="/partners/wysterncraft.png" alt="" width="64" height="64">
         <div class="home-partner-text">
@@ -429,7 +430,7 @@
           </div>
         </div>
       </article>
-      <article class="home-partner" style="--art: url('/partners/plex-smp.png')">
+      <article class="home-partner" data-server="781d18e6a1dc8825" style="--art: url('/partners/plex-smp.png')">
         <span class="home-partner-art" aria-hidden="true"></span>
         <img class="home-partner-icon" src="/partners/plex-smp.png" alt="" width="64" height="64">
         <div class="home-partner-text">

@@ -33,8 +33,8 @@
 //                           noteWebChat; read by src/live/link.js webChatOff). Not a setting anyone can change
 //   PING_SOFTWARE           the server software the status ping last named, { edition, name } as JSON (src/core/tenant.js
 //                           noteSoftware; read by src/admin/admin.js modEdition). Not a setting anyone can change
-//   PARTNER                 '1' on a server the site's operators made a partner (src/moderation/plan.js: longer rewinds, kept
-//                           longer). Not a setting its admins can change
+//   PARTNER                 its tier: '1' a partner, '0' Basic, missing until it has been looked up (src/usage/limits.js). Only the
+//                           site's operators change it, on /internal/servers
 //   MODERATION              the server's choices on Admin → Moderation, as JSON (src/moderation/plan.js settingsOf)
 //   LIVE_PLACES             Liveview's locations, as JSON (src/live/places.js). Coordinates, so only for whoever may use Liveview
 //   LIVE_VISITORS           whether its visitors have a Liveview tab, and what's in it, as JSON (src/live/democonfig.js, src/live/places.js)

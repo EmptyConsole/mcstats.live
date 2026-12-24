@@ -49,6 +49,40 @@ export function accountCodeEmail(code, link) {
   };
 }
 
+// A server is close to one of its usage limits, or has reached it (src/usage/meter.js alert). list: [{ id, used, limit, level, stored }]
+const USAGE = {
+  cache: ['World caching', (n) => `${count(n)} MB`, 'nothing new is cached; what’s there stays and is kept up to date'],
+  liveview: ['Liveview', (n) => `${count(n)} hours`, 'Liveview is paused; visitors still see the cached world'],
+  views: ['Page visits', count, 'visitors’ pages no longer update by themselves; they still open, and members’ pages are unaffected'],
+  chat: ['Chat log lines', count, 'new chat messages aren’t added to the chat log; joins and deaths still are'],
+  players: ['Hours played', count, 'nothing stops: playtime is still recorded'],
+  rewinds: ['Rewinds', count, 'newly flagged players aren’t recorded'],
+};
+function count(n) { return Math.floor(n).toLocaleString('en-US'); }
+export function usageEmail({ name, link, tier, list, resets }) {
+  const over = list.some((m) => m.level === 'over'), one = list.length === 1 ? USAGE[list[0].id][0] : null;
+  const pct = (m) => (m.limit > 0 ? Math.floor((m.used / m.limit) * 100) : 100);
+  const day = new Date(resets * 1000).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  const lines = list.map((m) => {
+    const [what, show, then] = USAGE[m.id];
+    return `${what}: ${show(m.used)} of ${show(m.limit)} (${pct(m)}%).${m.level === 'over' ? ` Until ${m.stored ? 'there’s room again' : 'it resets'}, ${then}.` : ''}`;
+  });
+  const when = list.some((m) => !m.stored) ? `Weekly limits reset on ${day} at 00:00 UTC.` : '';
+  const more = tier === 'partner' ? 'You’re a partner, so tell us if you need more and we’ll raise it.' : 'Partner servers have much higher limits. To become one, get in touch.';
+  const reach = 'Discord: emptyconsolegamedev, or email consoleempty@gmail.com.';
+  const lead = over ? `${name} has reached a usage limit on mcstats.live.` : `${name} is close to a usage limit on mcstats.live.`;
+  const foot = 'You can change who gets these emails, or turn them off, on the same page.';
+  return {
+    subject: `${name}: ${one ? `${one} ${over ? 'has reached its limit' : `is at ${pct(list[0])}% of its limit`}` : over ? 'usage limits reached' : 'close to its usage limits'}`.replace(/[\r\n]+/g, ' '),
+    text: `${lead}\n\n${lines.map((l) => `- ${l}`).join('\n')}\n\n${when ? `${when}\n\n` : ''}See your usage: ${link}\n\n${more} ${reach}\n\n${foot}\n`,
+    html: `<div style="font:16px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;color:#1a1d21"><p>${esc(lead)}</p>`
+      + `<ul style="padding-left:20px">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>${when ? `<p>${esc(when)}</p>` : ''}`
+      + `<p style="margin:16px 0"><a href="${esc(link)}" style="display:inline-block;padding:10px 18px;background:#3d8a26;color:#ffffff;font-weight:600;text-decoration:none">See your usage</a></p>`
+      + `<p>${esc(more)} Discord: <b>emptyconsolegamedev</b>, or email <a href="mailto:consoleempty@gmail.com">consoleempty@gmail.com</a>.</p>`
+      + `<p style="color:#5b6470;font-size:14px">${esc(foot)}</p></div>`,
+  };
+}
+
 export function passwordChangedEmail(accountUrl) {
   return {
     subject: 'Your mcstats.live password was changed',

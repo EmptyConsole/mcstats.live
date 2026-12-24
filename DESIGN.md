@@ -422,9 +422,16 @@ instead of a panel's; its button runs the width of the card.
   On the password step it goes back to the name; on the name, to the page before when that was ours, else it says
   **Home**.
 
+## Usage
+
+- **Admin → Usage** has a bar for each limit (`.usage-bar`: 8px, square, framed, `--surface-2`). It's the accent, then `--warning` from 90% and `--critical` once the limit is reached,
+  and the number beside it always says the same, so colour is never the only sign. Under it, one line of what's counted and what happens at the limit.
+- **Warnings** are the mod update's notice (`.mod-update`), yellow, or with a red edge once a limit is reached. A box over the page (`.usage-dialog`) only when something has stopped, once a week.
+- `/internal/servers` has the same bars, 4px, one in each cell; a limit of the server's own is bold.
+
 ## Site analytics
 
-`/site-analytics` (operators only; [public/site-analytics.html](public/site-analytics.html), its styles inline there)
+`/internal/…` (operators only; [public/internal.html](public/internal.html), its styles inline there) has the dashboard's header tabs (`.tabs`) for its pages. Site analytics
 is built from the same parts: `.page-title`, a `.seg` for the range, `.tiles`, `.card` panels in `.grid2`, small
 uppercase section labels (12px/700, `--muted`). It wears the site's green, like the other site pages.
 

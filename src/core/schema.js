@@ -754,6 +754,19 @@ export const MIGRATIONS = [
       if (!hasColumn(sql, 'whispers', 'admins')) sql.exec('ALTER TABLE whispers ADD COLUMN admins INTEGER NOT NULL DEFAULT 0');
     },
   },
+  {
+    // What the server uses against its limits (src/usage/meter.js): a number for each metric and UTC day, and which alerts have
+    // been sent. The chat log and the rewinds that are still there are counted back; page visits and Liveview start now (USAGE_SINCE).
+    v: 25,
+    up(sql) {
+      sql.exec('CREATE TABLE IF NOT EXISTS usage_days (day TEXT, metric TEXT, n REAL NOT NULL, PRIMARY KEY (day, metric)) WITHOUT ROWID');
+      sql.exec('CREATE TABLE IF NOT EXISTS usage_alerts (key TEXT PRIMARY KEY, at INTEGER NOT NULL)');
+      const from = Date.now() - 56 * 86400_000;
+      sql.exec("INSERT OR IGNORE INTO usage_days (day, metric, n) SELECT date(ts_ms / 1000, 'unixepoch'), 'chat', COUNT(*) FROM chat WHERE ts_ms >= ? GROUP BY 1", from);
+      sql.exec("INSERT OR IGNORE INTO usage_days (day, metric, n) SELECT date(at_ms / 1000, 'unixepoch'), 'rewinds', COUNT(*) FROM rewinds WHERE at_ms >= ? GROUP BY 1", from);
+      sql.exec("INSERT OR IGNORE INTO settings (key, value) VALUES ('USAGE_SINCE', ?)", String(Math.floor(Date.now() / 1000)));
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the

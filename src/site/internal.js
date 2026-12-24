@@ -1,0 +1,196 @@
+// The site's internal pages, for those who run it. Nothing on the site links to them, search engines are told to keep out (the
+// headers and tags here, and public/robots.txt), and anyone who isn't let in gets a plain "not authorized" (403).
+//
+//   GET  /internal                 on to the first page whoever asks may see
+//   GET  /internal/analytics       the site's own numbers (src/site/siteanalytics.js), at /site-analytics before
+//   GET  /internal/github          who has been committing (read from GitHub by the page itself)
+//   GET  /internal/servers         "Servers and limits": every server with its tier and what it has used of its limits
+//   GET  /internal/roles           who may see these pages: super admins only
+//   All of them are public/internal.html, with its tabs put in here; the first two are drawn by public/js/site/site-analytics.js,
+//   the others by public/js/site/internal.js. Those two files are only for whoever may see a page of theirs.
+//
+//   GET  /api/internal/servers     { me, week, tiers, servers: [{ id, slug, name, public, created_at, tier, limits, featured, used, updated_at }] }
+//   POST /api/internal/servers     { id, tier?, limits?: { metric: number | null }, featured? }   null: back to its tier's own
+//   GET  /api/internal/roles       { supers, people: [{ email, pages, edit, added_by, added_at, has_account }] }
+//   POST /api/internal/roles       { email, pages: [], edit } | { email, remove: true }
+//
+// A private server is in the list like any other, but by its name and what it has used of its limits only (server_usage, which its own
+// object sends: src/usage/meter.js). None of its stats are here, and there's no way from here to them.
+import { accountOf } from '../accounts/account.js';
+import { isSuper } from '../accounts/roles.js';
+import { cleanEmail, EMAIL_RE } from '../accounts/session.js';
+import { limit, tooMany } from '../core/limiter.js';
+import { tenantStub } from '../core/tenantenv.js';
+import { json } from '../core/util.js';
+import { GTAG } from '../pages/gtag.js';
+import { cleanLimits, MAX_LIMIT, METRIC_IDS, METRICS, TIERS, WEEK, weekOf, weekStart } from '../usage/limits.js';
+import { cleanPages, GRANTS, insider, postBody } from './insiders.js';
+import { forgetPartners } from './partners.js';
+
+const ROOT = '/internal';
+const TABS = { analytics: 'Site analytics', github: 'GitHub stats', servers: 'Servers and limits', roles: 'Roles' };
+const SCRIPTS = { '/js/site/site-analytics.js': ['analytics', 'github'], '/js/site/internal.js': ['servers', 'roles'] };
+const OLD = '/site-analytics';
+const MAX_PEOPLE = 50;
+const now = () => Math.floor(Date.now() / 1000);
+const PRIVATE = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'same-origin' };
+
+// Whether a request is for one of the pages, their address from before, or their scripts (the API is matched separately).
+export const isInternalPage = (p) => [ROOT, OLD].some((r) => p === r || p.startsWith(`${r}/`) || p === `${r}.html`) || p in SCRIPTS;
+
+// What anyone else gets: that they aren't allowed here, and nothing about what the page holds.
+const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function notAuthorized(url, email) {
+  if (url.pathname in SCRIPTS) return new Response('Not authorized', { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...PRIVATE } });
+  const next = `/account?${new URLSearchParams({ next: url.pathname })}`;
+  const what = email
+    ? `<p class="site-sub">You’re signed in as <b>${esc(email)}</b>, which can’t see this page. <a href="/">Back to mcstats.live</a></p>`
+    : `<p class="site-sub">This page is only for some mcstats accounts. <a href="${esc(next)}">Sign in</a> if you have one of them.</p>`;
+  const html = `<!doctype html><html lang="en" data-theme="dark"><head>${GTAG}<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>Not authorized · mcstats.live</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..800&family=Jersey+15&display=swap">
+<link rel="stylesheet" href="/style.css">
+<script>try { if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch {}</script>
+</head><body class="site"><main class="site-main"><section class="card site-card">
+<h1 class="site-title">Not authorized</h1>${what}</section></main></body></html>`;
+  return new Response(html, { status: 403, headers: { 'Content-Type': 'text/html; charset=utf-8', ...PRIVATE } });
+}
+
+const to = (location, status = 302) => new Response(null, { status, headers: { Location: location, ...PRIVATE } });
+
+export async function internalPage(request, env, url) {
+  const p = url.pathname;
+  if (p.startsWith(OLD)) return to(`${ROOT}/analytics`, 301);
+  const me = await insider(request, env, url);
+  const refuse = async () => notAuthorized(url, me?.email ?? (await accountOf(request, env))?.email ?? null);
+  if (!me) return refuse();
+  let res;
+  if (p in SCRIPTS) {
+    if (!SCRIPTS[p].some((t) => me.pages.includes(t))) return refuse();
+    res = await env.ASSETS.fetch(new Request(new URL(p, url)));
+  } else {
+    const tab = p.startsWith(`${ROOT}/`) ? p.slice(ROOT.length + 1) : '';
+    if (!Object.hasOwn(TABS, tab)) return to(`${ROOT}/${me.pages[0]}`);
+    if (!me.pages.includes(tab)) return refuse();
+    const tabs = me.pages.map((t) => `<a href="${ROOT}/${t}"${t === tab ? ' aria-current="page"' : ''}>${TABS[t]}</a>`).join('');
+    const script = Object.keys(SCRIPTS).find((s) => SCRIPTS[s].includes(tab));
+    res = new HTMLRewriter()
+      .on('title', { element(e) { e.setInnerContent(`${TABS[tab]} · mcstats.live`); } })
+      .on('body', { element(e) { e.setAttribute('data-tab', tab); } })
+      .on('#internal-tabs', { element(e) { e.setInnerContent(tabs, { html: true }); } })
+      .on('head', { element(e) { e.append(`<script src="${script}" defer></script>`, { html: true }); } })
+      .transform(await env.ASSETS.fetch(new Request(new URL(ROOT, url))));
+  }
+  const out = new Response(res.body, res);
+  for (const h of ['ETag', 'Last-Modified']) out.headers.delete(h); // (the page isn't the same for everyone)
+  for (const [k, v] of Object.entries(PRIVATE)) out.headers.set(k, v);
+  return out;
+}
+
+/* ---------- servers and limits ---------- */
+
+const parsed = (text) => { try { return JSON.parse(text); } catch { return null; } };
+const COLS = `s.id, s.slug, s.name, s.public, s.created_at, l.tier, l.limits, l.featured, u.data, u.updated_at
+  FROM servers s LEFT JOIN server_limits l ON l.server_id = s.id LEFT JOIN server_usage u ON u.server_id = s.id AND u.week = ?1`;
+const row = (r) => ({
+  id: r.id, slug: r.slug, name: r.name, public: !!r.public, created_at: r.created_at,
+  tier: r.tier === 'partner' ? 'partner' : 'basic', limits: cleanLimits(r.limits), featured: !!r.featured,
+  used: parsed(r.data), updated_at: r.updated_at ?? null,
+});
+
+async function servers(env, me) {
+  const week = weekOf(now());
+  const { results } = await env.DIRECTORY.prepare(`SELECT ${COLS} WHERE s.closed_at IS NULL ORDER BY s.created_at`).bind(week).all();
+  return {
+    me: { email: me.email, edit: me.edit }, week: { from: weekStart(week), resets: weekStart(week) + WEEK },
+    metrics: METRIC_IDS.map((id) => ({ id, stored: !!METRICS[id].stored })),
+    tiers: Object.fromEntries(TIERS.map((t) => [t, Object.fromEntries(METRIC_IDS.map((k) => [k, METRICS[k][t]]))])),
+    servers: results.map(row),
+  };
+}
+
+async function changeServer(env, me, b) {
+  if (!me.edit) return json({ error: 'You can look at servers’ limits, but not change them.' }, 403);
+  const week = weekOf(now());
+  const find = () => env.DIRECTORY.prepare(`SELECT ${COLS} WHERE s.id = ?2 AND s.closed_at IS NULL`).bind(week, String(b.id || '')).first();
+  const found = await find();
+  if (!found) return json({ error: 'That server is gone. Reload the page.' }, 404);
+  const was = row(found);
+  if (b.tier !== undefined && !TIERS.includes(b.tier)) return json({ error: 'The tier is basic or partner.' }, 400);
+  if (b.featured !== undefined && typeof b.featured !== 'boolean') return json({ error: 'expected featured: true or false' }, 400);
+  const limits = { ...was.limits };
+  if (b.limits !== undefined) {
+    if (!b.limits || typeof b.limits !== 'object' || Array.isArray(b.limits)) return json({ error: 'expected limits' }, 400);
+    for (const [k, v] of Object.entries(b.limits)) {
+      if (!METRIC_IDS.includes(k)) return json({ error: `There’s no limit called ${String(k).slice(0, 40)}.` }, 400);
+      if (v === null) { delete limits[k]; continue; }
+      if (!Number.isInteger(v) || v < 0 || v > MAX_LIMIT) return json({ error: 'A limit is a whole number, 0 or more.', field: k }, 400);
+      limits[k] = v;
+    }
+  }
+  const tier = b.tier ?? was.tier, featured = b.featured ?? was.featured;
+  // its banner has its name, description and address on it, which are for its own members only while it's private
+  if (featured && !was.featured && !was.public) return json({ error: 'A private server can’t be on the home page. Its owner has to make it public first.' }, 409);
+  await env.DIRECTORY.prepare(
+    `INSERT INTO server_limits (server_id, tier, limits, featured, position, set_by, set_at)
+     VALUES (?1, ?2, ?3, ?4, CASE WHEN ?4 THEN (SELECT COALESCE(MAX(position), 0) + 1 FROM server_limits) ELSE 0 END, ?5, ?6)
+     ON CONFLICT (server_id) DO UPDATE SET tier = excluded.tier, limits = excluded.limits,
+       position = CASE WHEN excluded.featured AND NOT server_limits.featured THEN excluded.position ELSE server_limits.position END,
+       featured = excluded.featured, set_by = excluded.set_by, set_at = excluded.set_at`
+  ).bind(was.id, tier, JSON.stringify(limits), featured ? 1 : 0, me.email, now()).run();
+  forgetPartners();
+  console.log(`internal: ${me.email} set ${was.slug} to ${tier}, limits ${JSON.stringify(limits)}${featured ? ', on the home page' : ''}`);
+  // its own object goes by its copy, and answers with what it has used; one that can't be reached picks it up by itself within minutes
+  if (tier !== was.tier || JSON.stringify(limits) !== JSON.stringify(was.limits)) {
+    await tenantStub(env, was.id).setPlan({ tier, limits }).catch((err) => console.error(`internal: telling ${was.slug}:`, err.message));
+  }
+  return json({ ok: true, server: row(await find()) });
+}
+
+/* ---------- roles ---------- */
+
+async function people(env) {
+  const { results } = await env.DIRECTORY.prepare(
+    `SELECT i.email, i.pages, i.edit, i.added_by, i.added_at, (a.id IS NOT NULL) AS has_account
+     FROM internal_access i LEFT JOIN accounts a ON a.email = i.email ORDER BY i.added_at, i.email`
+  ).all();
+  return {
+    supers: String(env.SUPER_ADMIN_EMAIL || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
+    people: results.map((r) => ({ ...r, pages: cleanPages(r.pages), edit: !!r.edit, has_account: !!r.has_account })),
+  };
+}
+
+async function changeRole(env, me, b) {
+  const email = cleanEmail(b.email);
+  if (!EMAIL_RE.test(email)) return json({ error: 'That isn’t an email address.', field: 'email' }, 400);
+  if (isSuper(env, { email })) return json({ error: 'Super admins can always see and change everything here.', field: 'email' }, 400);
+  if (b.remove === true) {
+    await env.DIRECTORY.prepare('DELETE FROM internal_access WHERE email = ?').bind(email).run();
+    console.log(`internal: ${me.email} took ${email} off`);
+    return json({ ok: true, ...(await people(env)) });
+  }
+  if (!Array.isArray(b.pages) || !b.pages.every((p) => GRANTS.includes(p))) return json({ error: 'expected pages' }, 400);
+  const pages = cleanPages(b.pages);
+  if (!pages.length) return json({ error: 'Pick at least one page, or remove the account.', field: 'pages' }, 400);
+  const edit = b.edit === true && pages.includes('servers');
+  const have = await env.DIRECTORY.prepare('SELECT (SELECT COUNT(*) FROM internal_access) AS n, EXISTS (SELECT 1 FROM internal_access WHERE email = ?) AS there').bind(email).first();
+  if (!have.there && have.n >= MAX_PEOPLE) return json({ error: `At most ${MAX_PEOPLE} accounts.` }, 409);
+  await env.DIRECTORY.prepare('INSERT INTO internal_access (email, pages, edit, added_by, added_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (email) DO UPDATE SET pages = excluded.pages, edit = excluded.edit')
+    .bind(email, pages.join(','), edit ? 1 : 0, me.email, now()).run();
+  console.log(`internal: ${me.email} gave ${email} ${pages.join(', ')}${edit ? ' (may change servers)' : ''}`);
+  return json({ ok: true, ...(await people(env)) });
+}
+
+export async function handleInternal(request, env, url) {
+  const me = await insider(request, env, url);
+  const what = url.pathname.slice('/api/internal/'.length);
+  if (!me || (['servers', 'roles'].includes(what) && !me.pages.includes(what))) return json({ error: 'not authorized' }, 403);
+  if (what !== 'servers' && what !== 'roles') return json({ error: 'not found' }, 404);
+  if (request.method === 'GET') return json(what === 'servers' ? await servers(env, me) : await people(env));
+  const r = await postBody(request, url);
+  if (r instanceof Response) return r;
+  const few = await limit(env, [[`internal:${me.email}`, 120, 600]]);
+  if (!few.ok) return tooMany(few.retry);
+  return what === 'servers' ? changeServer(env, me, r.b) : changeRole(env, me, r.b);
+}

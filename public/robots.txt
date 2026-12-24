@@ -5,6 +5,7 @@ User-agent: *
 Disallow: /api/
 Disallow: /*/join/
 Disallow: /site-analytics
+Disallow: /internal
 Allow: /
 
 Sitemap: https://mcstats.live/sitemap.xml

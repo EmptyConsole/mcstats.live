@@ -67,6 +67,9 @@ async function start(env, id, e) {
   const name = typeof e.player?.name === 'string' && NAME_RE.test(e.player.name) ? e.player.name : null;
   if (!uuid || !name || !KINDS.includes(e.kind)) return false;
   if (e.kind === 'record' && !planOf(env).record_max) return false;
+  // past its limit for the week (src/usage/), nothing new is recorded; one that's begun already goes on
+  const meter = env.TENANT_SELF?.meter;
+  if (meter?.over('rewinds') && !(await env.DB.prepare('SELECT 1 AS x FROM rewinds WHERE id = ?').bind(id).first())) return false;
   const source = typeof e.source === 'string' && SOURCE_RE.test(e.source) ? e.source : e.kind;
   const at = when(e.at);
   const by = { uuid: typeof e.by?.uuid === 'string' && UUID_RE.test(e.by.uuid) ? e.by.uuid.toLowerCase() : null, name: text(e.by?.name, 60) };
@@ -80,6 +83,7 @@ async function start(env, id, e) {
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, 'recording', 0, ?19, ?20) ON CONFLICT(id) DO NOTHING RETURNING id`
   ).bind(id, at, uuid, name, e.kind, source, text(e.source_name, 40), text(e.check, 80), text(e.detail, 300), text(e.reason, 200), by.uuid, by.name, env.BACKEND || '',
     text(e.dimension, 120), ...place, JSON.stringify(ctx), number(e.vl), Date.now()).first();
+  if (row) meter?.add('rewinds');
   // (sent again after an answer that got lost: it's here already, and its first flag with it)
   if (row && e.kind !== 'record') await flag(env, id, { ...e, at });
   return true;

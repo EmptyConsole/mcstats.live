@@ -2242,6 +2242,12 @@ a.pcb-who:hover { text-decoration: underline; }
 .adm-release-list li + li { margin-top: 3px; }
 .adm-release-list strong { color: var(--ink); }
 .adm-link-now { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; font-size: 14px; }
+/* the live link's log: a small heading over it, whose right half switches its times between "ago" and the clock */
+.adm-log { margin-top: 14px; }
+.adm-log-head { display: flex; justify-content: space-between; gap: 10px; padding-bottom: 5px; border-bottom: 1px solid var(--grid); font-size: 12px; font-weight: 600; color: var(--muted); }
+.adm-log-switch { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.adm-log-switch:hover { color: var(--ink); }
+.adm-log-switch:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
 .adm-link-dot { width: 9px; height: 9px; background: var(--critical); }
 .adm-link-dot.up { background: var(--good); }
 .adm-link-dot.unsure { background: var(--muted); }
@@ -5072,3 +5078,27 @@ button.rw-flagrow:hover { background: var(--hover); }
   .rw-lane-now { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .rw-split :is(i, u), .rw-split::after { transition: none; } }
+
+/* ---------- Admin → Usage: a bar for each limit, in the accent, then yellow from 90% and red once it's reached ---------- */
+.usage-tier { margin: 0 0 4px; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
+.usage-tag { display: inline-block; margin-inline-end: 6px; padding: 1px 8px; font-size: 12.5px; font-weight: 700; color: var(--ink); background: var(--surface-2); box-shadow: var(--frame); }
+.usage-tag[data-tier="partner"] { box-shadow: var(--frame), inset 0 -2px 0 var(--series-1); }
+.usage-list { list-style: none; margin: 0; padding: 0; }
+.usage-row { --bar: var(--series-1); padding: 14px 0; border-top: 1px solid var(--grid); }
+.usage-row:first-child { border-top: 0; }
+.usage-row:last-child { padding-bottom: 2px; }
+.usage-row[data-level="near"] { --bar: var(--warning); }
+.usage-row[data-level="over"] { --bar: var(--critical); }
+.usage-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; font-size: 14px; }
+.usage-n { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.usage-n b { display: inline-block; min-width: 3.4em; text-align: end; color: var(--ink); }
+.usage-row[data-level="over"] .usage-n b { color: var(--critical); }
+.usage-bar { height: 8px; margin: 7px 0 8px; background: var(--surface-2); box-shadow: var(--frame); }
+.usage-bar i { display: block; height: 100%; background: var(--bar); }
+.usage-about { margin: 0; max-width: 78ch; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.usage-table .num { text-align: end; font-variant-numeric: tabular-nums; }
+.usage-table td { padding-block: 7px; }
+.usage-table .usage-mine { font-weight: 700; color: var(--ink); }
+.usage-alerts { margin-bottom: 12px; }
+#usage-admin .site-field .adm-input { max-width: 320px; }
+.usage-dialog .btn { text-decoration: none; }

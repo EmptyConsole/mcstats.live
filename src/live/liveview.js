@@ -36,7 +36,7 @@
 // (20 frames count as one request): about 3,600 requests an hour of watching, however many watch.
 
 import { DurableObject } from 'cloudflare:workers';
-import { siblingEnv } from '../core/tenantenv.js';
+import { siblingEnv, tenantStub } from '../core/tenantenv.js';
 import { forgetPerms, loadPerms } from '../accounts/roles.js';
 import { assetHeaders, json, ingestDenied } from '../core/util.js';
 import { webChatOff } from './link.js';
@@ -57,6 +57,7 @@ const ASSET_WAIT_MS = 30_000;
 const MAX_ASSET_BYTES = 32 * 1024 * 1024;
 const ASSET_NAME = /^[0-9a-f]{64}\.(png|json)$/;
 const KEY_LEVELS = ['viewer', 'control'];
+const COUNT_MS = 5 * 60_000; // how often the time the mod is connected is added to what the server has used (src/usage/meter.js)
 const RECHECK_MS = 15_000; // how often the relay looks at its viewers' permissions again
 
 // On a network each backend has its own world, so its own connection and relay (src/stats/backends.js): the one the
@@ -278,6 +279,7 @@ const CLOSE = {
   BAD: 4400, // the page sent something the mod wouldn't take
   DENIED: 4403, // this account may not watch (any more): its permission here, or an older mod's list
   FULL: 4429, // too many pages watching
+  SPENT: 4430, // the server has used up its Liveview hours for the week (src/usage/)
   SERVER_GONE: 4502, // the mod's connection ended (server stopped, key replaced, Liveview turned off)
   NO_SERVER: 4503, // the server isn't connected to the dashboard at all
   NO_ANSWER: 4504, // asked the server to connect and it didn't
@@ -331,6 +333,21 @@ export class LiveRelay extends DurableObject {
         this.tell(ws, { type: 'armed', on: false, reason: 'not_allowed' });
       }
     }
+  }
+
+  // The time the mod's connection has been open since it was last counted, added to what the server has used this week. Once that's
+  // all there is, Liveview stops: admins are told, visitors go to the copy. A deploy or a crash loses the last few minutes, no more.
+  async count(ws) {
+    const a = ws.deserializeAttachment(), now = Date.now();
+    this.counted = now;
+    ws.serializeAttachment({ ...a, counted: now });
+    if (!this.env.TENANT || !(await tenantStub(this.env.RAW, this.env.TENANT.id).noteLiveview((now - (a.counted ?? a.at)) / 1000))) return;
+    this.seats.forget();
+    this.capture.stop();
+    this.keep.closeAll();
+    for (const v of this.pageSockets().keys()) this.toMod(`g${v}`);
+    this.closeAll(CLOSE.SPENT, 'this week’s Liveview hours are used up');
+    await this.seats.turn(() => this.seats.settle());
   }
 
   mod() {
@@ -441,7 +458,8 @@ export class LiveRelay extends DurableObject {
         try { old.close(CLOSE.REPLACED, 'replaced by a newer connection'); } catch {}
       }
       const [client, server] = Object.values(new WebSocketPair());
-      server.serializeAttachment({ mod: true, at: Date.now() });
+      server.serializeAttachment({ mod: true, at: Date.now(), counted: Date.now() });
+      this.counted = Date.now();
       this.ctx.acceptWebSocket(server, ['mod']);
       // everyone already waiting; each starts with controls off (its page switches them on again if they were)
       for (const [v, ws] of this.pageSockets()) {
@@ -462,7 +480,13 @@ export class LiveRelay extends DurableObject {
       let viewer;
       try { viewer = JSON.parse(request.headers.get('X-Viewer') || ''); } catch { viewer = null; }
       if (!viewer?.email) return json({ error: 'forbidden' }, 403);
+      const spent = this.env.TENANT ? await tenantStub(this.env.RAW, this.env.TENANT.id).noteLiveview().catch(() => false) : false;
       const [client, server] = Object.values(new WebSocketPair());
+      if (spent) {
+        this.ctx.acceptWebSocket(server, ['refused']);
+        server.close(CLOSE.SPENT, 'this week’s Liveview hours are used up');
+        return new Response(null, { status: 101, webSocket: client });
+      }
       const pages = this.pageSockets();
       if (pages.size >= MAX_VIEWERS) {
         this.ctx.acceptWebSocket(server, ['refused']);
@@ -537,6 +561,9 @@ export class LiveRelay extends DurableObject {
       return json(await this.forAdmins());
     }
 
+    // what the copies here take, for the server's usage (src/usage/meter.js)
+    if (url.pathname === '/bytes') return json({ bytes: await this.capture.bytes() });
+
     if (url.pathname === '/state') {
       return json({ server: !!this.mod(), pages: [...this.pageSockets().values()].map((ws) => { const a = ws.deserializeAttachment(); return { email: a.email, armed: !!a.armed }; }) });
     }
@@ -546,7 +573,7 @@ export class LiveRelay extends DurableObject {
   // What Admin → Liveview shows: how far the copies are and what they take, who's watching, and what's in the way of anyone doing so.
   async forAdmins() {
     const cfg = await this.seats.config(), can = await this.seats.can();
-    const used = Object.values(await this.capture.copies()).reduce((n, c) => n + (c.bytes || 0), 0);
+    const used = await this.capture.bytes();
     return { copies: await this.capture.progress(), watching: this.seats.liveSockets().size, can: can.copy ? 'ok' : can.why === 'busy' ? 'busy' : 'offline', eyes: !!can.eyes, room: cfg ? { used, of: cfg.room } : null };
   }
 
@@ -594,6 +621,8 @@ export class LiveRelay extends DurableObject {
   }
 
   fromMod(ws, message) {
+    this.counted ??= ws.deserializeAttachment().counted ?? Date.now(); // (it slept)
+    if (Date.now() - this.counted > COUNT_MS) this.ctx.waitUntil(this.count(ws).catch((err) => console.error('liveview usage:', err.message)));
     if (typeof message === 'string') {
       if (message === 'ping') {
         try { ws.send('pong'); } catch {}
@@ -690,6 +719,7 @@ export class LiveRelay extends DurableObject {
   async gone(ws, code, reason) {
     const a = ws.deserializeAttachment() || {};
     if (a.mod) {
+      this.ctx.waitUntil(this.count(ws).catch((err) => console.error('liveview usage:', err.message)));
       if (this.mod()) return; // a newer connection already replaced it
       console.log(`liveview relay: the server's connection ended (${code}${reason ? `: ${reason}` : ''})`);
       for (const job of this.assets.values()) job.resolve(null);

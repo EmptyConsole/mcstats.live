@@ -229,7 +229,12 @@ export async function ingestChat(request, env) {
        WHERE NOT EXISTS (SELECT 1 FROM deleted_chat WHERE event_id = ?1)` // an admin deleted it; a resend stays out
     );
     // each death also goes in the deaths table, with who did it (after its message, in the same batch)
-    await env.DB.batch([...rows.map((r) => stmt.bind(...r)), ...deaths.map(([id, m]) => deathInsert(env.DB, id, m))]);
+    // Past the server's limit for the week (src/usage/) what players say isn't kept; joins, deaths and the rest always are.
+    const meter = env.TENANT_SELF?.meter;
+    const full = !!meter?.over('chat');
+    const kept = full ? rows.filter((r) => !SAID.has(r[2])) : rows;
+    const done = await env.DB.batch([...kept.map((r) => stmt.bind(...r)), ...deaths.map(([id, m]) => deathInsert(env.DB, id, m))]);
+    meter?.add('chat', done.slice(0, kept.length).filter((r) => r.meta.changes).length);
     // open pages fetch the new lines at once, and joins, leaves and server starts/stops move the live
     // online badges (src/live/presence.js)
     const moves = rows.filter((r) => r[2] === 'join' || r[2] === 'leave' || r[2] === 'server')
@@ -251,6 +256,7 @@ const COLS = `id, ts_ms AS ts, kind, uuid, name, text, display, rich, via, backe
 const withDisplay = (rows) => rows.map((r) => ({
   ...r, display: r.display ? JSON.parse(r.display) : null, rich: r.rich ? JSON.parse(r.rich) : null,
 }));
+const SAID = new Set(['chat', 'say', 'emote']);
 const TALK = "('chat', 'say', 'emote')"; // what counts as a message someone sent
 const BIG = Number.MAX_SAFE_INTEGER;
 

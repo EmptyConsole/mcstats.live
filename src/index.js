@@ -13,8 +13,9 @@
 //                        server status lookup (src/site/status.js)
 //   /api/account/*       mcstats accounts: signing in and out, passwords (src/accounts/account.js)
 //   /api/discord/*       the Discord bot: Discord's interactions, adding it to a Discord server, player faces (src/discord/)
-//   /site-analytics, /api/site-analytics/*  numbers about the site itself, for its operators only; anyone else is
-//                        told they aren't authorized (src/site/siteanalytics.js). /api/site/visit counts devices
+//   /internal/*, /api/internal/*, /api/site-analytics/*  the pages for the site's operators: its own numbers, and every server's
+//                        limits (src/site/internal.js, src/site/siteanalytics.js); anyone else is told they aren't
+//                        authorized. /site-analytics is where the numbers were. /api/site/visit counts devices
 //                        (public/js/analytics/visit.js) and /downloads/*.jar counts mod downloads for it
 //   /s1/                 the old season 1 archive address: now the first server's
 //   /api/mc/*            outside a server: just the game textures the landing page's example players wear
@@ -49,7 +50,9 @@ import { handleDiscord } from './discord/index.js';
 import { keepOnline } from './discord/gateway.js';
 import { discordAdmin } from './discord/admin.js';
 import { uploadOrigin } from './site/site.js';
-import { handleSiteAnalytics, isSitePage, recordVisit, serveDownload, sitePage } from './site/siteanalytics.js';
+import { handleSiteAnalytics, recordVisit, serveDownload } from './site/siteanalytics.js';
+import { handleInternal, internalPage, isInternalPage } from './site/internal.js';
+import { withPartners } from './site/partners.js';
 import { hourlyCensus } from './site/census.js';
 import { purgeClosed } from './accounts/closing.js';
 import { teamUseOf, teamWordOf } from './stats/teamsync.js';
@@ -137,7 +140,7 @@ async function homePage(request, env, url, ctx) {
     env.ASSETS.fetch(new Request(new URL('/', url))), request.method === 'HEAD' ? '' : homeScript(env, ctx),
   ]);
   if (!res.ok || !(res.headers.get('Content-Type') || '').includes('text/html')) return res;
-  let rw = absoluteOgImage(new HTMLRewriter(), url);
+  let rw = await withPartners(absoluteOgImage(new HTMLRewriter(), url), env);
   if (example) rw = rw.on('script[src="/js/home/home.js"]', { element(e) { e.before(example, { html: true }); } });
   if (lang !== 'en') {
     rw = rw
@@ -287,7 +290,8 @@ async function server(request, env, url, ctx, slug, rest) {
     return stub.fetch(forServer(request, url, rest, { 'X-MCS-Who': JSON.stringify(who) }));
   }
 
-  const g = await stub.gate(who);
+  // (a page being opened is counted: src/usage/meter.js)
+  const g = await stub.gate(who, { view: !isApi && request.method === 'GET' });
   if (isApi) {
     if (!g.who) return json({ error: 'unauthorized' }, 401);
     const env2 = tenantEnv(env, g.tenant, remoteDb(stub), g.settings, { WHO: g.who });
@@ -321,6 +325,8 @@ async function server(request, env, url, ctx, slug, rest) {
     admin: !!g.admin,
     // moderate: they may open Admin → Moderation, which is all of the admin page a mod gets (src/moderation/)
     moderate: !!g.moderate,
+    // slow: past the server's limit of page visits, so a visitor's page doesn't update by itself (src/usage/meter.js)
+    ...(g.slow && { slow: true }),
     email: g.who.email, account: who.email, public: g.settings.PUBLIC === '1', accent: look.accent, tabs: look.tabs, lang, lang_menu: langMenu, extensions,
     // how its admins set its extensions' options ({ extension: { key: true|false } }), for the extensions' own scripts
     extension_options: extensionOptions(g.settings),
@@ -431,7 +437,8 @@ export default {
     if (p === '/api/site/home' || p.startsWith('/api/site/home/')) return handleHome(request, env, url, ctx);
     if (p.startsWith('/api/site/')) return handleSite(request, env, url);
     if (p.startsWith('/api/site-analytics/')) return handleSiteAnalytics(request, env, url);
-    if (isSitePage(p)) return sitePage(request, env, url);
+    if (p.startsWith('/api/internal/')) return handleInternal(request, env, url);
+    if (isInternalPage(p)) return internalPage(request, env, url);
     // the mod's jars (and the readme beside them), counted for the site analytics
     if (p.startsWith('/downloads/')) return serveDownload(request, env, url, ctx);
     if (p.startsWith('/api/account/')) return handleAccount(request, env, url);

@@ -48,6 +48,9 @@ import { canModerate } from '../moderation/moderation.js';
 import { forMod } from '../moderation/plan.js';
 import { staffList } from '../moderation/staff.js';
 import { tellModeration } from '../live/link.js';
+import { UsageMeter } from '../usage/meter.js';
+import { handleUsage } from '../usage/page.js';
+import { cleanLimits } from '../usage/limits.js';
 
 const ADDRESS_RE = /^[A-Za-z0-9.-]+(:\d{1,5})?$/;
 const MINUTE = 60_000;
@@ -60,6 +63,7 @@ export class Tenant extends DurableObject {
     super(ctx, env);
     this.id = ctx.id.name;
     this.db = localDb(ctx.storage);
+    this.meter = new UsageMeter(this); // what it uses, and its limits (src/usage/)
     ctx.blockConcurrencyWhile(async () => {
       migrate(ctx.storage);
       this.load();
@@ -113,9 +117,16 @@ export class Tenant extends DurableObject {
   }
 
   // For this server's relays: the locations visitors may be shown, and how (src/live/democonfig.js). Coordinates, so for them only.
-  async visitorSettings() {
+  // room, spent: how many bytes of its world that relay (its backend's) may keep, and whether Liveview's hours are up (src/usage/).
+  async visitorSettings(backend = '') {
     const { LIVE_PLACES, LIVE_VISITORS } = this.settings;
-    return { LIVE_PLACES, LIVE_VISITORS };
+    return { LIVE_PLACES, LIVE_VISITORS, ...this.meter.forRelay(backend) };
+  }
+
+  // A relay says how long the mod has been connected for Liveview since it last did. -> whether that's all there is this week
+  async noteLiveview(seconds = 0) {
+    this.meter.add('liveview', Math.max(0, Math.min(seconds, 86400)) / 3600);
+    return this.meter.over('liveview');
   }
 
   // What the mod is told of them, with who the staff are (src/live/link.js, each time it connects and when any of it changes).
@@ -130,11 +141,21 @@ export class Tenant extends DurableObject {
     await tellModeration(env);
   }
 
-  // Whether the site's operators have made this server a partner (src/moderation/plan.js). Only they set it (Admin → Server).
-  async setPartner(on) {
-    this.put('PARTNER', on ? '1' : '');
+  // Its tier and any limits of its own, as the site's operators set them on /internal/servers. The directory has them; this is the
+  // copy everything here goes by (src/usage/limits.js). The mod hears when the tier changes, since rewinds go by it.
+  async applyPlan({ tier, limits }) {
+    const partner = tier === 'partner' ? '1' : '0', was = this.settings.PARTNER;
+    const own = cleanLimits(limits), text = Object.keys(own).length ? JSON.stringify(own) : '';
+    if (was === partner && (this.settings.LIMITS || '') === text) return;
+    const before = this.meter.tier();
+    this.put('PARTNER', partner);
+    this.put('LIMITS', text);
     this.load();
-    await tellModeration(this.serverEnv());
+    if (this.meter.tier() !== before) await tellModeration(this.serverEnv());
+  }
+  async setPlan(plan) {
+    await this.applyPlan(plan);
+    await this.meter.check();
   }
 
   // When the mod last got an upload in (any of /api/ingest/*), kept in memory only: { at (ms), path }, or null since
@@ -183,6 +204,8 @@ export class Tenant extends DurableObject {
       if (this.collecting()) {
         const env = this.serverEnv();
         await poll(env, now, (d) => this.noteSoftware(d));
+        // what's been used against its limits, for its operators and its alerts (src/usage/meter.js)
+        if (Math.floor(now / 60) % 10 === 3) await this.meter.check().catch((err) => console.error('usage:', err.message));
         // once an hour, fill in minutes an outage kept from being recorded (src/stats/gapfill.js)
         if (Math.floor(now / 60) % 60 === 7) {
           await fillGaps(env, now);
@@ -686,10 +709,14 @@ export class Tenant extends DurableObject {
   // For the Worker's own handling of a request (WebSockets, textures): who it is, and what it needs.
   // member: the signed-in account has a role here (not just a super admin looking in). admin: it may open the
   // admin pages here (so the page gets their dictionary too, src/index.js). moderate: it may open Admin → Moderation.
-  async gate(proof) {
+  // view: one of its pages is being opened, which is counted; slow: past its limit of those, so this page, unless it's a member's,
+  // isn't to update by itself (src/usage/meter.js)
+  async gate(proof, { view = false } = {}) {
     const who = await this.access(proof);
     const perms = who?.email ? await loadPerms(this.serverEnv(), { email: who.email }) : null;
-    return { who, member: !!perms?.role, admin: !!(perms?.admin || perms?.super), moderate: canModerate(perms), tenant: this.tenant, settings: { ...this.settings }, backends: await this.shownBackends() };
+    if (view && who) this.meter.add('views');
+    const slow = view && !perms?.role && !perms?.super && this.meter.over('views');
+    return { who, slow, member: !!perms?.role, admin: !!(perms?.admin || perms?.super), moderate: canModerate(perms), tenant: this.tenant, settings: { ...this.settings }, backends: await this.shownBackends() };
   }
 
   // One row of an account's "Your servers" list (src/accounts/myservers.js): what the account is here, and who's on now.
@@ -753,10 +780,18 @@ export class Tenant extends DurableObject {
     return this.settings.PUBLIC === '1' ? homeRest(this.serverEnv({ WHO: { email: null, account: null } }), player) : null;
   }
 
+  // For its banner on the site's home page (src/site/partners.js): what its admins wrote for its own page. Null unless it's public.
+  async banner() {
+    const { PUBLIC, ABOUT, MC_SERVER, ICON_AT } = this.settings;
+    return PUBLIC === '1' ? { about: ABOUT || '', address: MC_SERVER || '', icon_at: ICON_AT || null } : null;
+  }
+
   // For the site analytics (src/site/census.js): what this server amounts to, in counts. Its members' emails go out
   // as tags (session.js emailTag), so the census can tell how many servers an account belongs to, and in what
   // role, without any address leaving this object. No names: not the server's, not its players'.
   async census() {
+    // (a server that isn't checking itself, being paused or having nothing to check, says what it has used here)
+    await this.meter.check().catch((err) => console.error('usage:', err.message));
     const sql = this.ctx.storage.sql;
     const now = Math.floor(Date.now() / 1000);
     const count = (q, ...p) => Number(sql.exec(q, ...p).one().n) || 0;
@@ -897,6 +932,8 @@ export class Tenant extends DurableObject {
     if (who && url.pathname === '/api/admin/network') {
       return handleNetwork(this, request, url, who, (key) => configFor(uploadOrigin(this.env, url), key));
     }
+    // what it has used of its limits (Admin → Usage)
+    if (who && url.pathname === '/api/admin/usage') return handleUsage(this, request, url, who);
     // Liveview's locations, and what the home page's visitors may do (Admin → Liveview)
     if (who && url.pathname === '/api/admin/liveview') return handlePlaces(this, request, url, who);
     // its icon (Admin → Server), for anyone who may look at its pages

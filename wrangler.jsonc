@@ -15,8 +15,8 @@
   // file (only served inside a server), and the site's own pages, so their link-preview image gets a full
   // address (src/index.js). What it doesn't handle it passes to the files in ./public itself, so a file missing
   // from the list below still works; listing it only saves running the Worker for it. Two are left off on purpose:
-  // /downloads/* (the Worker counts mod downloads) and /js/site/site-analytics.js (only the site's operators get
-  // it). So /js/site/ is listed a file at a time: never "!/js/*" or "!/js/site/*", which would hand that script
+  // /downloads/* (the Worker counts mod downloads) and /js/site/site-analytics.js and internal.js (only the site's operators get
+  // them). So /js/site/ is listed a file at a time: never "!/js/*" or "!/js/site/*", which would hand that script
   // to anyone (an exclusion can't be undone by a later rule).
   "assets": {
     "directory": "./public",

@@ -80,33 +80,29 @@ describe('the census of the servers', () => {
 });
 
 describe('who can see it', () => {
-  it('says “not authorized” to anyone signed out, with a way to sign in', async () => {
-    const res = await call('/site-analytics');
-    expect(res.status).toBe(403);
-    const html = await res.text();
-    expect(html).toContain('Not authorized');
-    expect(html).toContain('/account?next=%2Fsite-analytics');
-    expect(html).not.toContain('/join');
+  // (the pages themselves: test/site/internal.test.js)
+  it('nobody signed out', async () => {
+    const page = await (await call('/internal/analytics')).text();
+    expect(page).toContain('/account?next=%2Finternal%2Fanalytics');
+    expect(page).not.toContain('/join');
     const api = await call('/api/site-analytics/data');
     expect(api.status).toBe(403);
     expect(await api.json()).toEqual({ error: 'not authorized' });
     expect((await call('/js/site/site-analytics.js')).status).toBe(403);
-    expect((await call('/site-analytics.html')).status).toBe(403);
   });
 
   it('and to a signed-in account that isn’t let in, even one that owns a server', async () => {
     const s = await makeServer('sa-owner');
-    const page = await call('/site-analytics', { cookie: s.cookie });
+    const page = await call('/internal/analytics', { cookie: s.cookie });
     expect(page.status).toBe(403);
     expect(await page.text()).toContain(s.owner);
     expect((await call('/js/site/site-analytics.js', { cookie: s.cookie })).status).toBe(403);
     expect((await call('/api/site-analytics/data', { cookie: s.cookie })).status).toBe(403);
-    expect((await call('/api/site-analytics/viewers', { method: 'POST', cookie: s.cookie, body: { email: 'me@example.org' } })).status).toBe(403);
   });
 
   it('a super admin gets the page and its script, kept out of search engines', async () => {
     const op = await accountCookie(OPERATOR);
-    const page = await call('/site-analytics', { cookie: op });
+    const page = await call('/internal/analytics', { cookie: op });
     expect(page.status).toBe(200);
     expect(page.headers.get('Content-Type')).toContain('text/html');
     expect(page.headers.get('X-Robots-Tag')).toContain('noindex');
@@ -122,29 +118,21 @@ describe('who can see it', () => {
     const friend = await accountCookie('friend@example.org');
     expect((await call('/api/site-analytics/data', { cookie: friend })).status).toBe(403);
 
-    const add = await call('/api/site-analytics/viewers', { method: 'POST', cookie: op, body: { email: 'Friend@Example.org' } });
-    expect(add.status).toBe(200);
-    expect((await add.json()).viewers.map((v) => v.email)).toEqual(['friend@example.org']);
+    expect((await call('/api/internal/roles', { method: 'POST', cookie: op, body: { email: 'friend@example.org', pages: ['analytics'] } })).status).toBe(200);
 
     const d = await data(friend);
     expect(d.me).toEqual({ email: 'friend@example.org', super: false });
-    expect(d.access).toBeNull(); // the viewer list is the super admins' business
-    expect((await call('/site-analytics', { cookie: friend })).status).toBe(200);
+    expect((await call('/internal/analytics', { cookie: friend })).status).toBe(200);
     expect((await call('/api/site-analytics/census', { method: 'POST', cookie: friend, body: {} })).status).toBe(200);
     expect((await call('/api/site-analytics/baselines', { method: 'POST', cookie: friend, body: { metric: 'accounts', value: 3 } })).status).toBe(403);
-    expect((await call('/api/site-analytics/viewers', { method: 'POST', cookie: friend, body: { email: 'other@example.org' } })).status).toBe(403);
 
-    // super admins can't be added (they're always in), and a request from another site is refused
-    expect((await call('/api/site-analytics/viewers', { method: 'POST', cookie: op, body: { email: OPERATOR } })).status).toBe(400);
-    expect((await call('/api/site-analytics/viewers', { method: 'POST', cookie: op, body: { email: 'x@example.org' }, headers: { Origin: 'https://evil.example' } })).status).toBe(403);
-
-    expect((await call('/api/site-analytics/viewers', { method: 'POST', cookie: op, body: { email: 'friend@example.org', remove: true } })).status).toBe(200);
+    expect((await call('/api/internal/roles', { method: 'POST', cookie: op, body: { email: 'friend@example.org', remove: true } })).status).toBe(200);
     expect((await call('/api/site-analytics/data', { cookie: friend })).status).toBe(403);
   });
 
   it('no server can take its address, and both spellings are reserved names', async () => {
     const cookie = await accountCookie('taker@example.org');
-    for (const slug of ['site-analytics', 'siteanalytics']) {
+    for (const slug of ['site-analytics', 'siteanalytics', 'internal']) {
       expect(RESERVED.has(slug)).toBe(true);
       const res = await call('/api/site/servers', { method: 'POST', cookie, body: { name: 'Site analytics', slug, password: 'password-123', confirm: 'password-123' } });
       expect(res.status).toBe(400);
@@ -324,7 +312,7 @@ describe('the time zone days are counted in', () => {
       expect(await res.json()).toMatchObject({ field: 'tz' });
     }
     const viewer = 'tz-viewer@example.org';
-    expect((await call('/api/site-analytics/viewers', { method: 'POST', cookie: op, body: { email: viewer } })).status).toBe(200);
+    expect((await call('/api/internal/roles', { method: 'POST', cookie: op, body: { email: viewer, pages: ['analytics'] } })).status).toBe(200);
     expect((await set(await accountCookie(viewer), 'Europe/London')).status).toBe(403);
     expect((await set(await accountCookie('stranger@example.org'), 'Europe/London')).status).toBe(403);
     expect((await data(op)).tz).toBe('UTC');

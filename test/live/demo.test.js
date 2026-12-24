@@ -212,6 +212,24 @@ describe('the home page’s Liveview', () => {
     expect(a.bytes).toHaveLength(0);
   });
 
+  it('counts the time the mod is connected, and puts everyone on the copy once the week’s hours are used up', async () => {
+    const tenant = (fn) => runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), fn);
+    const a = await page('10.0.0.1');
+    await until(() => a.seat().live);
+    // the mod connected two hours ago, as far as the relay knows
+    const count = (hours) => runInDurableObject(relay(), (o) => { const ws = o.mod(); ws.serializeAttachment({ ...ws.deserializeAttachment(), counted: Date.now() - hours * 3600_000 }); return o.count(ws); });
+    const before = await tenant((t) => t.meter.used().liveview);
+    await count(2);
+    expect(await tenant((t) => t.meter.used().liveview) - before).toBeCloseTo(2, 1);
+    expect(a.seat().live).toBe(true);
+    await tenant((t) => t.applyPlan({ tier: 'basic', limits: { liveview: 3 } }));
+    await count(1.5);
+    await until(() => a.seat().why === 'off');
+    expect(a.seat().live).toBe(false);
+    await tenant((t) => { t.ctx.storage.sql.exec("DELETE FROM usage_days WHERE metric = 'liveview'"); return t.applyPlan({ tier: 'basic', limits: {} }); });
+    await runInDurableObject(relay(), (o) => o.seats.forget());
+  });
+
   it('puts everyone on the copy when the server is busy, switched off here, or gone', async () => {
     const a = await page('10.0.0.1'), b = await page('10.0.0.2');
     await until(() => mod.opened().length === 2);

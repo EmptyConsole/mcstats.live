@@ -66,6 +66,8 @@ src/site/               the site's own API and pages, not any one server's
   status.js             the landing page's server status lookup
   home.js               the landing page's real example server (HOME_SERVER): its summary, and its chat's "may I talk"
   seo.js                search engines: sitemap, robots, which server pages may be indexed (INDEXABLE)
+  internal.js, insiders.js      /internal/*: the operators' pages (analytics, github, servers, roles) and who gets into which
+  partners.js           which partner banners the landing page shows (chosen on /internal/servers)
   siteanalytics.js, sitecounts.js, census.js      the site's own analytics (operators only), hourly cron
   ops.js                operator-only routes (OPS_TOKEN) for scripts/legacy/copy-tenant.mjs and scripts/dev/fake-*.mjs
 
@@ -81,6 +83,11 @@ src/stats/              what a server records and reads back: ingest + reads per
   homesummary.js        what the landing page shows of its example server, worked out in that server's own object
   silences.js           when nothing was recorded (hatched on charts) and when the server was known to be off
 
+src/usage/              what a server may use in a week, by its tier (Basic or Partner), so none runs up the bill for all
+  limits.js             the metrics, both tiers' limits, weeks, and which tier a server is (PARTNER, LIMITS)
+  meter.js              counting inside the Tenant (t.meter), what's over, the ten-minute check with the DIRECTORY, alert emails
+  page.js               Admin → Usage
+
 src/live/               the Durable Objects that hold WebSockets
   link.js               ServerLink DO: the mod's WebSocket, web chat into the game (chatRefusal, sendWebChat)
   presence.js           Presence DO: live online list pushed to open pages
@@ -92,8 +99,7 @@ src/live/               the Durable Objects that hold WebSockets
   places.js             Admin → Liveview: a server's locations, what visitors may do, and how the copy is filled in
 
 src/moderation/         Admin → Moderation: players flagged for cheating, and a 3D recording (a rewind) of each
-  plan.js               what a free and a partner server get, and the server's own settings (PARTNER, MODERATION)
-  partners.js           our partner servers, the same as the landing page's banners (add one in both places)
+  plan.js               what a Basic and a partner server get, and the server's own settings (MODERATION)
   groups.js             LuckPerms groups on rewinds, and what they may do
   ingest.js, store.js   what the mod sends; RewindStore DO, where a server's recordings are kept, apart from its stats
   moderation.js         the page's API; coordinates only leave when the server doesn't hide them
@@ -124,7 +130,7 @@ src/discord/            the Discord bot (relay.js is the DiscordRelay DO; gatewa
 public/                 served as it is. At its top only the pages and what must be at the site's top:
   *.html                the pages; a file's name is its address (join.html is /join). stats.html is the dashboard
                         page (only served inside a server, by the Worker); index.html is the landing page; mod,
-                        privacy, terms, account, servers, join, new and site-analytics are the site's own pages
+                        privacy, terms, account, servers, join, new and internal are the site's own pages
   style.css             every page's CSS (tokens and components: DESIGN.md)
   favicon.ico, robots.txt, og.png   where browsers, crawlers and link previews look for them
 
@@ -140,7 +146,7 @@ public/js/dashboard/    a server's pages
 public/js/home/         the landing page: home.js, home3d.js, homefoot.js, and homesky.js, its sky (day and night), also
                         behind /join, which wears its footer too. Its Liveview: homedemo.js picks between the real
                         server's (homelivedemo.js) and a made-up world (homelive.js, homeworld.js, homeexample.js)
-public/js/site/         site.js, the site pages (/join, /new, /account, /servers); site-analytics.js, the
+public/js/site/         site.js, the site pages (/join, /new, /account, /servers); site-analytics.js and internal.js, the
                         operators' analytics page's script (served only to operators: wrangler.jsonc says how)
 public/js/shared/       used by more than one of those: ui.js (shared helpers), player3d.js (the 3D player),
                         mcfont.js and mcicons.js (Minecraft's font and tooltips; items drawn as in an inventory slot)
@@ -206,7 +212,7 @@ Keep the tops of folders short: a new file goes in the folder for its part of th
    Presence/LiveRelay/ServerLink object.
 5. Everything else falls through to `public/` (wrangler `assets`). `run_worker_first` lists the static files that
    skip the Worker, a folder at a time; a file missing from that list still works, it just runs the Worker first.
-   `/js/site/` is listed by file, never as a folder: site-analytics.js in it is only for operators, and the Worker
+   `/js/site/` is listed by file, never as a folder: site-analytics.js and internal.js in it are only for operators, and the Worker
    must see the request to check. The scripts' and icons' old addresses (`/app.js`, `/favicon.svg`) redirect to
    where they are now (`OLD_FILES` in src/index.js); leave that in place.
 
@@ -244,7 +250,7 @@ old single-server database, which nothing reads any more.
 - Per-server roles: `owner`, `admin`, `mod`, `member`, each a starting set of permissions (src/accounts/roles.js). A mod has
   Moderation and nothing else of Admin; staff by Minecraft name (src/moderation/staff.js) never get more than that either. Admin checks
   always ask "admin *of this server*".
-- Super admins (site operators) are `SUPER_ADMIN_EMAIL`. They alone see `/site-analytics`, switch `superOnly`
+- Super admins (site operators) are `SUPER_ADMIN_EMAIL`. They see all of `/internal` and let others into its pages (`internal_access`); they alone switch `superOnly`
   extensions, make a server a partner, and change owners.
 - Chat from the dashboard: `chatRefusal()` in src/live/link.js distinguishes `signed_out`, `not_member` and `blocked`;
   the composer shows a different message for each.

@@ -4602,6 +4602,8 @@ function connect() {
     failPending();
     setControls(false);
     if (!active) return;
+    // its hours for the week are used up (src/usage/): trying again would only hear the same
+    if (event.code === 4430) { setStatus('Liveview’s hours for this week are used up. See Admin → Usage.', 'off'); return; }
     setStatus(event.code === 4429 ? 'Too many pages are watching' : 'Reconnecting', 'wait');
     // the server may have gone, or the key may have been replaced: find out which before trying again
     retryLater();

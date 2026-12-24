@@ -1,4 +1,4 @@
-// The census behind the site analytics (/site-analytics): every server's data lives in its own objects
+// The census behind the site analytics (/internal/analytics): every server's data lives in its own objects
 // (docs/HOW-IT-WORKS.md, "How servers are kept apart"), so the site's totals are put together by asking each of them.
 //
 //   refreshCensus  asks the servers whose census is oldest (Tenant.census() and its ServerLink's status), a few

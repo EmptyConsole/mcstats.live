@@ -28,6 +28,12 @@ Nothing yet.
 
 ### Website
 
+- **Usage limits**, so that one server can't use up everything for the rest: world caching, Liveview hours, page visits, chat log lines, hours played and rewinds, each week from Monday. Most
+  servers won't come near them, and partners have much higher ones. Playtime, joins, deaths and advancements are always recorded, whatever you've used.
+- **Admin → Usage** shows how much you've used and what happens at each limit. The owner gets an email at 90% and at the limit; pick who gets them, or switch them off, on the same page. Admins also
+  see a note on your pages.
+- **Admin → Liveview**: "Copy of the world" is now called **World caching**.
+- **Admin → Connection and data**: the list of what happened to the mod's connection can show the time as well as how long ago. Click the heading over it.
 - **Admins can see every whisper** in the Chat log, if you switch it on: **Admin → Chat and deaths → Web chat**, off to start with. It covers whispers from that moment on, to and from
   the website and between two players in game (those need mod 2.29.0). Only people with the Admin page permission see them, and whoever whispers from the website is told so.
 - **Paintings, floating text and displays** show in Liveview (needs mod 2.29.0).

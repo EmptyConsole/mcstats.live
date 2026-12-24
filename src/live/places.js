@@ -7,7 +7,8 @@
 //        visitors  { on, live, radius, min, most, may: { inventories, chests, follow, coordinates }, cache: { looked, fill, area } }, or
 //                  null for an admin who doesn't run the server (canManage): they have the locations only
 //        copies    { <place id>: { radius, done, old, bytes, looked, filling, asked } } (src/live/democopy.js); watching: visitors on the
-//                  real server now; can: 'ok', or why none can be; room: { used, of } in bytes. Only while visitors are on
+//                  real server now; can: 'ok', or why none can be; room: { used, of } in bytes, of the server's limit
+//                  (src/usage/limits.js). spent: Liveview's hours for the week are used up. Only while visitors are on
 //   POST /api/admin/liveview   { action, … }, answered with the same
 //        save      { place }: a new one without an id, else that one
 //        remove    { id }
@@ -26,6 +27,7 @@
 import { canManage, loadPerms } from '../accounts/roles.js';
 import { limit, tooMany } from '../core/limiter.js';
 import { json } from '../core/util.js';
+import { MB } from '../usage/limits.js';
 import { cleanBackend, liveName } from '../stats/backends.js';
 import { cacheOf, FILLS, forgetDemo, MAX_PLACES, MAY, mayOf, MIN_REACH, OVERWORLD, PLACE_ID, RADIUS, reachOf, USUAL_REACH, visitedBackends } from './democonfig.js';
 
@@ -152,7 +154,8 @@ export async function handlePlaces(t, request, url, who) {
   const ask = async (which, path, method) => (await Promise.all(which.map((b) => relay(b, path, method)))).reduce((all, one) => ({
     copies: { ...all.copies, ...one.copies }, watching: (all.watching || 0) + (one.watching || 0),
     can: all.can === 'ok' || one.can === 'ok' ? 'ok' : one.can ?? all.can,
-    room: one.room ? { used: (all.room?.used || 0) + one.room.used, of: (all.room?.of || 0) + one.room.of } : all.room,
+    // (what one relay may keep is the server's limit less what the others have: src/usage/meter.js forRelay)
+    room: one.room ? { used: (all.room?.used || 0) + one.room.used, of: t.meter.limits().cache * MB } : all.room,
   }), {});
   const isOn = (value) => (home ? value.on !== false : value.on === true);
   const answer = (value, more = {}) => {
@@ -161,7 +164,7 @@ export async function handlePlaces(t, request, url, who) {
       places: (value.places || []).map((p) => ({ ...p, dimension: p.dimension || OVERWORLD, public: home ? p.public !== false : p.public === true })),
       max: MAX_PLACES, home,
       visitors: runs ? { on: isOn(value), live: value.live !== false, radius, min: MIN_REACH, most: RADIUS, may: mayOf(value.may), cache: cacheOf(value.cache, radius, home) } : null,
-      ...(runs && more),
+      ...(runs && more), ...(runs && t.meter.over('liveview') && { spent: true }),
     });
   };
   const load = async () => (home ? homeSetting(env) : { text: null, value: { ...parsed(env.LIVE_VISITORS), places: parsed(env.LIVE_PLACES) || [] } });

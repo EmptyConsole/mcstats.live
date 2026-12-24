@@ -80,6 +80,7 @@ export class DemoSeats {
     const cool = (await this.ctx.storage.get('demo_cool')) || null;
     let out;
     if (!cfg) out = { ok: false, why: 'offline' };
+    else if (cfg.spent) out = { ok: false, why: 'off' }; // its Liveview hours for the week are used up (src/usage/): the copy, as when its admins switch it off
     else if (cool && Date.now() < cool.until) out = { ok: false, why: cool.why };
     else {
       const live = await this.relay.demoLive();
