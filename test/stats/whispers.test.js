@@ -1,5 +1,5 @@
 // Whispers to and from the website, and an admin's switches for them (src/stats/whisper.js).
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { env, runInDurableObject } from 'cloudflare:test';
 import { accountCookie, call, makeServer, newKey, viewerCookie } from '../helpers.js';
 import { cleanWhispers, isWhispers, whisperRules } from '../../src/stats/whisper.js';
@@ -33,6 +33,9 @@ async function scene(slug) {
     close: () => { mod.close(); page.close(); },
   };
 }
+
+// The sockets are closed at the end of each test; what the objects do about that is let finish before the file is.
+afterAll(() => new Promise((done) => { setTimeout(done, 400); }));
 
 describe('the setting', () => {
   it('reads and checks what’s switched off', () => {
