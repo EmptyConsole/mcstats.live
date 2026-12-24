@@ -11,16 +11,16 @@ import java.util.List;
  *                 salmon's "small", "medium" or "large", a pufferfish's "small", "medium" or "big"), where it changes the
  *                 geometry, or null
  * @param variant  the serialized name of an enum variant (fox, rabbit, parrot, llama, axolotl, horse, mooshroom) or of a
- *                 tropical fish's pattern, or null
+ *                 tropical fish's pattern, or how far what's in an item frame is turned ("0" to "7"), or null
  * @param wool     sheep wool color 0xRRGGBB, -2 when sheared, -1 otherwise
  * @param armor    equipment asset ids for head, chest, legs, feet ("" for none)
  * @param dye      dyed color per armor slot, -1 for undyed
- * @param mainHand held item id, or "minecraft:air"
+ * @param mainHand held item id, or "minecraft:air"; for an item frame, what's in it; for a falling block, which it is
  * @param offHand  off-hand item id, or "minecraft:air"
  * @param cape     hashed cape asset path for players with a cape, or null
  * @param foil     enchantment glint bits: 1 head, 2 chest, 4 legs, 8 feet, 16 main hand, 32 off hand; on projectiles,
  *                 {@link #FOIL_CRIT} for a crit arrow and {@link #FOIL_DANGEROUS} for a blue wither skull; on mobs,
- *                 {@link #FOIL_EXTRA} for a part they only sometimes have
+ *                 {@link #FOIL_EXTRA} for a part they only sometimes have; {@link #FOIL_UNSEEN} on an invisible item frame
  * @param mainTint the main-hand stack's dye or potion color (0xRRGGBB), or -1; for a thrown potion or an effect
  *                 cloud, the potion's color; a tropical fish's body color
  * @param offTint  the same for the off hand; the color of a tropical fish's pattern
@@ -50,6 +50,8 @@ public record Look(
 	 * eggs, an armor stand's arms, and an illager's arms when they aren't crossed.
 	 */
 	public static final int FOIL_EXTRA = 256;
+	/** Foil bit: an item frame that isn't drawn, only what's in it (2.28.1). */
+	public static final int FOIL_UNSEEN = 512;
 
 	public Look {
 		armor = armor == null ? List.of() : List.copyOf(armor);

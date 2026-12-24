@@ -875,6 +875,9 @@ function lightTint(light) {
   return c.map((v) => Math.min(1, Math.max(0, v * 0.96 + 0.03)));
 }
 
+// The light on something that gives off some of its own.
+const glowing = (light, glow) => (typeof light === 'number' && glow ? (light & 0xF0) | Math.max(light & 15, glow) : light);
+
 function lightActor(root, light) {
   const materials = root.userData.materials;
   if (!materials) return;
@@ -1061,6 +1064,16 @@ function buildEntity(entity) {
       return root;
     }
   }
+  if (isFrame(entity.type)) return buildFrame(entity);
+  if (entity.type === 'minecraft:falling_block' || entity.type === 'minecraft:tnt') {
+    // (which block is falling: mod 2.28.1)
+    const block = atlas.ready && files.items && buildItem(entity.type === 'minecraft:tnt' ? entity.type : look0.main, 'none');
+    const root = new THREE.Group();
+    if (block) { block.position.y = 0.5; root.add(block); }
+    root.userData = { kind: 'entity', id: entity.id, type: entity.type, baby: false, hasTexture: true, hasModel: true, still: true, waits: !atlas.ready || !files.items,
+      materials: block ? block.userData.materials : [], lookKey: lookKey(look0) };
+    return root;
+  }
   if (entity.type === 'minecraft:experience_orb' && atlas.ready) {
     const key = atlas.meta.entities && atlas.meta.entities['minecraft:experience_orb'];
     const rect = key ? atlasRect(key) : null;
@@ -1129,6 +1142,13 @@ function buildEntity(entity) {
   const width = Number.isFinite(entity.width) && entity.width > 0 ? entity.width : 0.6;
   const height = Number.isFinite(entity.height) && entity.height > 0 ? entity.height : 1.0;
   const tex = entityTexture(entity.type);
+  // Something of the game's own that there's nothing to draw with: one that isn't seen there either (markers, interactions), or
+  // that isn't drawn here (paintings, displays). Only what another mod adds gets a plain box.
+  if (!tex && entity.type.startsWith('minecraft:')) {
+    const root = new THREE.Group();
+    root.userData = { kind: 'entity', id: entity.id, type: entity.type, baby: !!entity.baby, hasTexture: false, hasModel: false, still: true, materials: [] };
+    return root;
+  }
   let g;
   if (tex) {
     // Fallback model: the 8x8x8 box-UV head region of the real texture stretched over the hitbox.
@@ -1149,6 +1169,60 @@ function buildEntity(entity) {
   return root;
 }
 
+// An item frame as ItemFrameRenderer draws it: the block model item_frame (template_item_frame, or its wider one around a map) against
+// the wall, floor or ceiling it's on, and in front of it what's in it, at half size and turned an eighth at a time. The mod says what
+// that is from 2.28.1 (look.main, look.variant, and foil's 512 for a frame that isn't seen); without it a frame is empty.
+const isFrame = (type) => type === 'minecraft:item_frame' || type === 'minecraft:glow_item_frame';
+const FRAME_BACK = 0.46875; // how far its position is from the middle of the block it's in
+const FRAME_BOXES = {
+  item: [['back', 3, 3, 15.5, 13, 13, 16], ['wood', 2, 2, 15, 14, 3, 16], ['wood', 2, 13, 15, 14, 14, 16], ['wood', 2, 3, 15, 3, 13, 16], ['wood', 13, 3, 15, 14, 13, 16]],
+  map: [['back', 1, 1, 15.001, 15, 15, 16], ['wood', 0, 0, 15.001, 16, 1, 16], ['wood', 0, 15, 15.001, 16, 16, 16], ['wood', 0, 1, 15.001, 1, 15, 16], ['wood', 15, 1, 15.001, 16, 15, 16]]
+};
+function frameGeometry(type, map) {
+  const quads = [];
+  for (const [part, x0, y0, z0, x1, y1, z1] of FRAME_BOXES[map ? 'map' : 'item']) {
+    const r = atlasRect(part === 'wood' ? 'minecraft:block/birch_planks' : 'minecraft:block/' + type.slice(10));
+    if (!r) continue;
+    const at = (x, y, z) => [x / 16, y / 16, z / 16], uv = (u, v) => [(r.u + u * r.w / 16) / atlas.size, (r.v + v * r.h / 16) / atlas.size];
+    // each face's corners from its top left, seen from outside, with the texture where the block model puts it; then the side it's on, for its shade
+    const face = (corners, [u0, v0, u1, v1], side) => quads.push([...corners.flat(), ...uv(u0, v0), ...uv(u0, v1), ...uv(u1, v1), ...uv(u1, v0), -1, side, 1]);
+    face([at(x1, y1, z0), at(x1, y0, z0), at(x0, y0, z0), at(x0, y1, z0)], [16 - x1, 16 - y1, 16 - x0, 16 - y0], 2);
+    face([at(x0, y1, z1), at(x0, y0, z1), at(x1, y0, z1), at(x1, y1, z1)], [x0, 16 - y1, x1, 16 - y0], 3);
+    if (part === 'back') continue;
+    face([at(x0, y1, z0), at(x0, y0, z0), at(x0, y0, z1), at(x0, y1, z1)], [z0, 16 - y1, z1, 16 - y0], 4);
+    face([at(x1, y1, z1), at(x1, y0, z1), at(x1, y0, z0), at(x1, y1, z0)], [16 - z1, 16 - y1, 16 - z0, 16 - y0], 5);
+    face([at(x0, y1, z0), at(x0, y1, z1), at(x1, y1, z1), at(x1, y1, z0)], [x0, z0, x1, z1], 1);
+    face([at(x0, y0, z1), at(x0, y0, z0), at(x1, y0, z0), at(x1, y0, z1)], [x0, 16 - z1, x1, 16 - z0], 0);
+  }
+  return quads.length ? quadGeometry(quads, null, -1) : null;
+}
+function buildFrame(entity) {
+  const look = entity.look || {}, item = look.main && look.main !== 'minecraft:air' ? look.main : null;
+  const root = new THREE.Group(), turn = new THREE.Group(), materials = [];
+  turn.rotation.set((entity.pitch || 0) * DEG, (180 - (entity.yaw || 0)) * DEG, 0, 'XYZ');
+  root.add(turn);
+  const unseen = !!((look.foil || 0) & 512), map = item === 'minecraft:filled_map';
+  const wood = atlas.ready && !unseen ? frameGeometry(entity.type, map) : null;
+  if (wood) {
+    const mesh = new THREE.Mesh(wood, itemMaterial(false));
+    mesh.position.set(-0.5, -0.5, -0.5 - FRAME_BACK);
+    turn.add(mesh);
+    materials.push(mesh.material);
+  }
+  const obj = item && atlas.ready && files.items ? buildItem(item, 'fixed', { color: typeof look.mainTint === 'number' ? look.mainTint : -1, foil: !!((look.foil || 0) & 16) }) : null;
+  if (obj) {
+    const holder = new THREE.Group();
+    holder.position.z = (unseen ? 0.5 : 0.4375) - FRAME_BACK;
+    holder.rotation.z = (Number(look.variant) || 0) * (map ? 90 : 45) * DEG;
+    holder.scale.setScalar(0.5);
+    holder.add(obj);
+    turn.add(holder);
+    materials.push(...obj.userData.materials);
+  }
+  root.userData = { kind: 'entity', id: entity.id, type: entity.type, baby: false, hasTexture: true, hasModel: true, still: true, waits: !atlas.ready || (!!item && !files.items),
+    materials, glow: entity.type === 'minecraft:glow_item_frame' ? (item ? 15 : 5) : 0, lookKey: lookKey(look) };
+  return root;
+}
 
 // ---------- vanilla entity models ----------
 // The server reads Minecraft's own model definitions (LayerDefinitions.createRoots) out of the client jar and ships
@@ -1445,7 +1519,7 @@ function syncActors(dt) {
     seen.add(key);
     let root = actorMeshes.get(key);
     const wantsModel = !!(models.data && models.data.entities[entity.type]) || (entity.type === 'minecraft:item' && !!entity.item);
-    if (root && ((!root.userData.hasTexture && atlas.ready && entityTexture(entity.type)) || (wantsModel && !root.userData.hasModel) || root.userData.baby !== !!entity.baby
+    if (root && ((!root.userData.hasTexture && atlas.ready && entityTexture(entity.type)) || (wantsModel && !root.userData.hasModel) || (root.userData.waits && atlas.ready && files.items) || root.userData.baby !== !!entity.baby
       || (root.userData.lookKey !== undefined && root.userData.lookKey !== lookKey(entity.look)))) {
       actorRoot.remove(root); disposeActor(root); root = null;
     }
@@ -1469,15 +1543,14 @@ function syncActors(dt) {
         continue;
       }
       projectileTrail(root, entity, s, dt);
-      lightActor(root, light);
+      lightActor(root, glowing(light, root.userData.glow));
       continue;
     }
     if (root.userData.bob !== undefined) {
       root.userData.bob += dt * 2;
       root.position.y += Math.sin(root.userData.bob) * 0.1 + 0.1 + (root.userData.spin ? 0.25 : 0.05);
       if (root.userData.spin) root.userData.spin.rotation.y = root.userData.bob / 2;
-      const glow = root.userData.glow || 0;
-      if (root.userData.materials) lightActor(root, typeof light === 'number' && glow ? (light & 0xF0) | Math.max(light & 15, glow) : light);
+      if (root.userData.materials) lightActor(root, glowing(light, root.userData.glow));
       continue;
     }
     if (root.userData.model) {
@@ -3841,6 +3914,16 @@ const isKey = (event, action) => binds[action].includes(HELD.has(action) ? codeO
 
 const keys = new Set(); // held down now, as codeOf says them
 const held = (action) => binds[action].some((code) => keys.has(code));
+// The system can take keys over halfway (a screenshot, with Cmd or the Windows key), and then it's never said that they were let go
+// of. So nothing is held while one of those two is down, and what every later event says of Shift, Ctrl and Alt goes.
+const MODIFIERS = { Shift: 'shiftKey', Control: 'ctrlKey', Alt: 'altKey' };
+function checkKeys(event) {
+  if (!keys.size) return;
+  if (event.metaKey || event.key === 'Meta') { keys.clear(); return; }
+  for (const code in MODIFIERS) if (!event[MODIFIERS[code]]) keys.delete(code);
+}
+for (const kind of ['keydown', 'keyup', 'mousemove', 'pointerdown', 'wheel']) document.addEventListener(kind, checkKeys, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) keys.clear(); });
 let yaw = 0, pitch = -0.3;
 let lastCameraSent = { t: 0, x: NaN, y: NaN, z: NaN, dim: '' };
 
@@ -3966,7 +4049,7 @@ canvas.addEventListener('wheel', (event) => {
 document.addEventListener('keydown', (event) => {
   if (document.pointerLockElement !== canvas && document.activeElement !== canvas) return;
   if (chatOpen) return;
-  keys.add(codeOf(event));
+  if (!event.metaKey && event.key !== 'Meta') keys.add(codeOf(event));
   // (nor does a key that flies scroll the page, or save it with Ctrl held to go faster)
   if (event.code === 'Space' || (!event.metaKey && [...HELD].some((action) => isKey(event, action)))) event.preventDefault();
 });

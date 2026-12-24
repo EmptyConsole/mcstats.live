@@ -1195,6 +1195,15 @@ export async function mount(ctx) {
     else if (k === 'v' && cam.follow) startFollow(cam.follow, { first: 'back', back: 'front', front: 'first' }[cam.view]);
   });
   canvas.addEventListener('keyup', (e) => { keys.delete(e.code); litKeys(); });
+  // a screenshot (Cmd or the Windows key, and Shift) takes the keys over without saying they were let go of (liveview.js does the same)
+  const checkKeys = (e) => {
+    if (!keys.size) return;
+    const was = keys.size;
+    if (e.metaKey || e.key === 'Meta') keys.clear();
+    for (const [on, code] of [[e.shiftKey, 'Shift'], [e.ctrlKey, 'Control']]) if (!on) for (const side of ['Left', 'Right']) keys.delete(code + side);
+    if (keys.size !== was) litKeys();
+  };
+  for (const kind of ['keydown', 'keyup', 'mousemove', 'pointerdown', 'wheel']) document.addEventListener(kind, checkKeys, { capture: true, passive: true });
   canvas.addEventListener('blur', () => { keys.clear(); litKeys(); });
 
   // W A S D in the corner light up while they're held

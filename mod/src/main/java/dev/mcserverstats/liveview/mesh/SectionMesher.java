@@ -32,7 +32,7 @@ public final class SectionMesher {
 	 * Goes with each section's hash. Raise it when the same blocks come out drawn another way, so that the dashboard's
 	 * copy of a place (hub.Demo.Terrain) is sent what it has afresh.
 	 */
-	public static final int VERSION = 1;
+	public static final int VERSION = 2; // 2.28.1: a copy has all of a room that's lit anywhere, and more around its place
 
 	private static final int[][] OFFSETS = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
 	private static final String WATER = "minecraft:block/water_still";
@@ -144,6 +144,51 @@ public final class SectionMesher {
 			}
 		}
 		return new Mesh(out.data(), out.vertexCount(), emitters.toByteArray(), specials.toByteArray());
+	}
+
+	/**
+	 * Which cells of a section ({@link SectionSnapshot#index}) can be come to from light without going through a solid block: the
+	 * whole of a room with a lamp in it, dark corners too. What {@link dev.mcserverstats.liveview.hub.Demo} leaves out of a copy goes by it.
+	 *
+	 * @param lamps whether block light counts, or only the sky's
+	 */
+	public static boolean[] rooms(SectionSnapshot snapshot, BlockModels models, boolean lamps) {
+		int side = SectionSnapshot.SIDE;
+		boolean[] reached = new boolean[side * side * side];
+		if (snapshot.empty()) {
+			return reached;
+		}
+		String[] palette = snapshot.palette();
+		boolean[] solid = new boolean[palette.length];
+		for (int i = 0; i < palette.length; i++) {
+			solid[i] = models.render(palette[i]).opaque();
+		}
+		short[] blocks = snapshot.blocks();
+		byte[] light = snapshot.light();
+		int[] queue = new int[reached.length];
+		int end = 0;
+		for (int i = 0; i < reached.length; i++) {
+			int level = light == null ? 0xF0 : light[i] & 0xFF;
+			if (!solid[blocks[i]] && (level >> 4 > 0 || lamps && (level & 15) > 0)) {
+				reached[i] = true;
+				queue[end++] = i;
+			}
+		}
+		int[] steps = {1, side, side * side};
+		for (int at = 0; at < end; at++) {
+			int cell = queue[at];
+			for (int step : steps) {
+				int along = cell / step % side;
+				for (int way = -1; way <= 1; way += 2) {
+					int next = cell + way * step;
+					if (along + way >= 0 && along + way < side && !reached[next] && !solid[blocks[next]]) {
+						reached[next] = true;
+						queue[end++] = next;
+					}
+				}
+			}
+		}
+		return reached;
 	}
 
 	// Blocks whose particles vanilla makes on the client only (animateTick); the page animates these itself.

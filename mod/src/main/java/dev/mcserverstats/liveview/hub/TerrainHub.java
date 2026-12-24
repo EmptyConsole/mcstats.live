@@ -784,7 +784,7 @@ public final class TerrainHub {
 			Map<View, byte[]> frames = new HashMap<>();
 			for (View view : needing) {
 				if (view.demo != null) {
-					frames.put(view, view.demo.frame(snapshot, mesh, hash));
+					frames.put(view, view.demo.frame(snapshot, mesh, assets.models(), hash));
 				} else {
 					shared = shared == null ? FrameCodec.compact(id, mesh, null) : shared;
 					if (view.caches) {

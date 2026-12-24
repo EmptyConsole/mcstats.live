@@ -252,6 +252,20 @@ public final class Looks {
 			if (!stack.isEmpty() && stack.hasFoil()) {
 				foil |= 16;
 			}
+		} else if (entity instanceof net.minecraft.world.entity.decoration.ItemFrame frame) {
+			// What's in it, and how it's turned (ItemFrame.getItem and getRotation, 0 to 7: VERIFIED by javap on the 26.2 merged jar).
+			ItemStack stack = frame.getItem();
+			main = Ids.item(stack);
+			mainTint = tint(stack);
+			variant = Integer.toString(frame.getRotation());
+			if (!stack.isEmpty() && stack.hasFoil()) {
+				foil |= 16;
+			}
+			if (frame.isInvisible()) {
+				foil |= Look.FOIL_UNSEEN;
+			}
+		} else if (entity instanceof net.minecraft.world.entity.item.FallingBlockEntity falling) {
+			main = Ids.item(new ItemStack(falling.getBlockState().getBlock()));
 		//#if MC >= 1.20.5
 		} else if (entity instanceof net.minecraft.world.entity.AreaEffectCloud cloud
 				&& cloud.getParticle() instanceof net.minecraft.core.particles.ColorParticleOption color) {

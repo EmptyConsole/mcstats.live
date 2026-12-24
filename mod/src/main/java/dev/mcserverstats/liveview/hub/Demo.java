@@ -1,5 +1,6 @@
 package dev.mcserverstats.liveview.hub;
 
+import dev.mcserverstats.liveview.assets.BlockModels;
 import dev.mcserverstats.liveview.mesh.FrameCodec;
 import dev.mcserverstats.liveview.mesh.SectionMesher;
 import dev.mcserverstats.liveview.snapshot.ActionEvent;
@@ -33,8 +34,10 @@ public final class Demo {
 	public static final int MAX_RADIUS = 1000;
 	/** A copy keeps what only torches and the like light this near the place itself; further off, only what the sky lights. */
 	private static final int LIT_BLOCKS = 128;
-	/** And everything this near, lit or not. */
-	private static final int ALL_BLOCKS = 32;
+	/** And everything this near, lit or not: the caves under a place, for whoever flies down into the ground there. */
+	private static final int ALL_BLOCKS = 64;
+	/** The same in a recording, round its camera, which has to stay small. */
+	private static final int RECORD_ALL_BLOCKS = 32;
 	/** In a recording, further off than this, a tree is drawn from outside only: what's between its leaves is most of a forest. */
 	private static final int LEAF_BLOCKS = 24;
 	/** Sea and lake beds are kept however dark, from this height up: they are seen through the water. */
@@ -110,6 +113,11 @@ public final class Demo {
 	/** The dashboard itself rather than a visitor: it is shown no players, mobs or particles. */
 	public boolean blind() {
 		return terrain == Terrain.COPY || terrain == Terrain.KEEP;
+	}
+
+	/** Whether it costs the server next to nothing: its ground is the dashboard's copy, or it's what keeps that up to date. */
+	public boolean light() {
+		return terrain == Terrain.COPIED || terrain == Terrain.KEEP;
 	}
 
 	/** The place itself, in the world's own coordinates. For this side only. */
@@ -203,21 +211,22 @@ public final class Demo {
 	}
 
 	/**
-	 * A section as this viewer gets it: in its own coordinates, and compact. A copy leaves out the faces no light
-	 * reaches, which are nearly all of a world's (its caves) and would otherwise be a gigabyte to send and keep.
+	 * A section as this viewer gets it: in its own coordinates, and compact. A copy leaves out the faces of places no light
+	 * gets into, which are nearly all of a world's (its caves) and would otherwise be a gigabyte to send and keep. A room with
+	 * light anywhere in it is there whole (SectionMesher.rooms), or its dark corners would be holes (2.28.1).
 	 *
 	 * @param hash the section's {@code contentHash}, which goes with the dashboard's own copy so it can say what it has
 	 */
-	public byte[] frame(SectionSnapshot snapshot, SectionMesher.Mesh mesh, long hash) {
-		byte[] frame = frame(snapshot, mesh);
+	public byte[] frame(SectionSnapshot snapshot, SectionMesher.Mesh mesh, BlockModels models, long hash) {
+		byte[] frame = frame(snapshot, mesh, models);
 		return blind() ? FrameCodec.withHash(frame, hash) : frame;
 	}
 
-	private byte[] frame(SectionSnapshot snapshot, SectionMesher.Mesh mesh) {
+	private byte[] frame(SectionSnapshot snapshot, SectionMesher.Mesh mesh, BlockModels models) {
 		SectionId id = snapshot.id();
 		double[] from = eye;
 		double far = Math.max(Math.abs(id.blockY() + 8 - from[1]), Math.max(Math.abs(id.blockX() + 8 - from[0]), Math.abs(id.blockZ() + 8 - from[2])));
-		boolean all = !(blind() || record()) || far <= ALL_BLOCKS, lamps = far <= LIT_BLOCKS;
+		boolean all = !(blind() || record()) || far <= (record() ? RECORD_ALL_BLOCKS : ALL_BLOCKS), lamps = far <= LIT_BLOCKS;
 		boolean leaves = record() && far > LEAF_BLOCKS;
 		if ((all && !leaves) || snapshot.empty()) {
 			return FrameCodec.compact(section(id), mesh, null, !record());
@@ -230,9 +239,10 @@ public final class Demo {
 			wet[i] = id.blockY() >= BEDS_FROM && (block.startsWith("minecraft:water") || block.contains("waterlogged=true")
 					|| block.startsWith("minecraft:kelp") || block.endsWith("seagrass") || block.startsWith("minecraft:tall_seagrass"));
 		}
+		boolean[] rooms = blind() ? SectionMesher.rooms(snapshot, models, lamps) : null;
 		return FrameCodec.compact(section(id), mesh, (sky, block, x, y, z) -> {
-			int out = snapshot.blocks()[SectionSnapshot.index(x, y, z)]; // the block the face looks out on
-			return !leaf[out] && (all || sky > 0 || (lamps && block > 0) || wet[out]);
+			int cell = SectionSnapshot.index(x, y, z), out = snapshot.blocks()[cell]; // the block the face looks out on
+			return !leaf[out] && (all || sky > 0 || (lamps && block > 0) || wet[out] || rooms != null && rooms[cell]);
 		}, !record());
 	}
 

@@ -111,8 +111,11 @@ public final class RelayLink {
 	/** What the dashboard's copy has of a place is a hash for each of a few thousand sections. */
 	private static final int MAX_BINARY_BYTES = 512 * 1024;
 	private static final int HAS_BYTES = 14;
-	/** Demos stop when ticks have taken longer than this for {@link #BUSY_MS}; a tick has 50 ms before the game slows. */
-	private static final double BUSY_MSPT = 45;
+	/**
+	 * Demos stop when ticks have taken longer than this for {@link #BUSY_MS}; a tick has 50 ms before the game slows. One that has its
+	 * ground from the dashboard's copy asks next to nothing of the server, so it stays until the game really is slow (2.28.1).
+	 */
+	private static final double BUSY_MSPT = 45, STRUGGLING_MSPT = 55;
 	private static final long BUSY_MS = 30_000;
 	private static final double MAX_HORIZONTAL = 3.0e7;
 	private static final double MAX_VERTICAL = 4096;
@@ -138,8 +141,9 @@ public final class RelayLink {
 	private volatile long lastHeard;
 	private volatile long lastViewerAt;
 	private volatile String lastFailure;
-	/** Sender thread: when ticks started taking too long, or 0. */
+	/** Sender thread: when ticks started taking too long, by either measure, or 0. */
 	private long busySince;
+	private long strugglingSince;
 
 	public RelayLink(Supplier<Target> target, LiveviewRuntime runtime, PlayerHub hub, AssetStore assets) {
 		this.target = target;
@@ -852,18 +856,16 @@ public final class RelayLink {
 
 	/** Demos come after the server's players: when its ticks have been slow for a while, they are sent away. */
 	private void stopDemosWhenBusy(long now) {
-		if (!runtime.hasDemos() || runtime.mspt() <= BUSY_MSPT) {
-			busySince = 0;
+		double mspt = runtime.hasDemos() ? runtime.mspt() : 0;
+		busySince = mspt <= BUSY_MSPT ? 0 : busySince == 0 ? now : busySince;
+		strugglingSince = mspt <= STRUGGLING_MSPT ? 0 : strugglingSince == 0 ? now : strugglingSince;
+		boolean busy = busySince != 0 && now - busySince >= BUSY_MS, struggling = strugglingSince != 0 && now - strugglingSince >= BUSY_MS;
+		if (!busy) {
 			return;
 		}
-		if (busySince == 0) {
-			busySince = now;
-		} else if (now - busySince >= BUSY_MS) {
-			busySince = 0;
-			for (Viewer viewer : List.copyOf(viewers.values())) {
-				if (viewer.demo != null) {
-					fail(viewer, "busy");
-				}
+		for (Viewer viewer : List.copyOf(viewers.values())) {
+			if (viewer.demo != null && (struggling || !viewer.demo.light())) {
+				fail(viewer, "busy");
 			}
 		}
 	}

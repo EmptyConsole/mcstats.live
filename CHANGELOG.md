@@ -24,7 +24,7 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-24 · mod 2.28.0
+## 2026-12-24 · mod 2.28.0, 2.28.1
 
 ### Website
 
@@ -54,6 +54,16 @@ Nothing yet.
   or the game's own picture for a server without one, in place of the "?". Big servers like Hypixel are no longer called offline by mistake: a second service is asked before
   saying so. A server that's on mcstats has **View their page** beside its record.
 - **Home page**: the red recording light beside "Live data" blinks a little faster.
+- **Liveview for visitors is live nearly all the time.** It says **Cached** instead of "A copy" when it isn't, and pointing at that says why. It goes to Cached when you leave the
+  page or scroll well past it, when nobody has touched the page for 3 minutes, and when the Minecraft server is struggling, and back to live by itself (staying live on a server
+  that's only a little busy needs mod 2.28.1).
+- **Liveview**: item frames are drawn as item frames, where they were green and pink boxes; what's in them needs mod 2.28.1. Lit TNT looks like TNT.
+- **Liveview**: taking a screenshot with Cmd+Shift+4 no longer leaves you sinking as if Shift were still held.
+
+### Mod 2.28.1
+
+- Fixes holes in rooms and missing underground in visitors' Liveview, shows what's in item frames, and keeps visitors live while the server is only a little busy.
+  [Details](mod/CHANGELOG.md#2281-2026-12-24)
 
 ### Mod 2.28.0
 

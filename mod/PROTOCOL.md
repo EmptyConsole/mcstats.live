@@ -104,10 +104,12 @@ opened without its box. `hub/Demo.java` is the whole of it:
   the page never learns where in the world it is. `hello` carries `"demo":{"radius","x","y","z"}` (the place itself, 0 to 16 on each
   axis), and `status` has no `spawn` but `"pending"`, how much terrain round the camera is still to come.
 - **The server comes first**: chunks around a demo's camera are only read, never generated or ticked. All demos together get at
-  most 64 KiB in a batch, after the admins. When ticks have averaged over 45 ms for 30 seconds, every demo is dropped with `busy`.
+  most 64 KiB in a batch, after the admins. When ticks have averaged over 45 ms for 30 seconds, every demo is dropped with `busy`; from
+  2.28.1 those with `"terrain":"copied"` or `"keep"` (below), which cost next to nothing, only over 55 ms.
 - **Moving to another place** is another `o` with the same number.
 - With `"copy":true` in `demo` the viewer is the dashboard making the copy it shows when the places are full (src/live/democopy.js):
-  faces no light reaches are left out, except within 32 blocks of the place and on sea and lake beds.
+  faces no light reaches are left out, except within 64 blocks of the place (32 before 2.28.1) and on sea and lake beds. From 2.28.1 what light
+  can get to without going through a solid block, within the section, is there whole: the dark corners of a lit room.
 
 **The ground from the copy (2.25.0).** The dashboard has the terrain already, in that copy, so a visitor needn't be sent it from
 the server. A mod that can do this says `"keeps":true` beside `"demo"`. Then (src/live/demokeep.js):
@@ -603,7 +605,8 @@ Entity samples and player samples carry `"look":{"light","texture"?,"model"?,"va
 - `variant`: the serialized name of an enum variant (fox, rabbit, parrot, llama, axolotl, horse, mooshroom). Before 26.1 a dark brown horse is `darkbrown`, as its texture is named (2.26.3).
 - `wool`: sheep wool color as 0xRRGGBB, -2 when sheared, -1 otherwise.
 - `armor` and `dye`: equipment asset ids for head, chest, legs and feet (`""` for none), and the dyed color per slot (-1 when undyed).
-- `main` and `off`: the held item ids.
+- `main` and `off`: the held item ids. From 2.28.1 an item frame has what's in it in `main` (with `mainTint`, and `foil` 16 for a glint), how far it's
+  turned in `variant` (`"0"` to `"7"`), and `foil` 512 when the frame itself isn't seen; a falling block has its block in `main`.
 - `cape`: the hashed cape asset path, for players only.
 
 The models file adds `variants` (climate → layer, for example `cold_pig#main`), `armor` (the `#helmet`, `#chestplate`, `#leggings` and `#boots` layers per mob), and on `player`: `cape`, `wideArmor` and `slimArmor`. The atlas meta adds `equipment`, an object of the form `{asset:{kind:[[textureKey, undyedColor|null]]}}`, read from `assets/*/equipment/*.json`.

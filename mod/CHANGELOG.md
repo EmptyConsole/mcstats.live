@@ -25,6 +25,20 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.28.1 (2026-12-24)
+
+Fixes holes in the world and boxes in place of item frames in Liveview.
+
+### Liveview
+
+- **No more holes in rooms.** What visitors see of your world is kept by mcstats.live, and dark corners of rooms and tunnels were left out of it, so you could look
+  straight through a wall or a ceiling. A room with any light in it is now there whole, and so is everything underground within 64 blocks of a location
+  (it was 32). What's kept already is put right where someone looks; **Copy again** on Admin → Liveview does all of it.
+- **Item frames** show what's in them, turned the way it is in game. They were green and pink boxes. Falling blocks look like the block they are.
+- **Visitors stay live for longer.** Watching costs your server next to nothing once the ground comes from mcstats.live, so visitors are now sent
+  to the cached view only when ticks average over 55 ms for 30 seconds, when the game itself is slowing down. It was 45 ms, which is still the limit for a visitor whose
+  ground your server has to send.
+
 ## 2.28.0 (2026-12-24)
 
 Rewinds show what a flagged player's LuckPerms groups may do.
