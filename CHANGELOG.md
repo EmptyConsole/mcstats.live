@@ -73,7 +73,6 @@ Nothing yet.
 
 ### Website
 
-- **The home page's footer** has a line confirming that ShyGuyGameDev is an owner and co-founder of mcstats.live and Empty Console.
 - **Liveview for your visitors.** Tick **Liveview for visitors** on **Admin → Liveview**, make a location public, and everyone who can open your server's page gets a Liveview tab.
   They see only the public locations, as far around them as you allow, and you choose whether they can follow players, open inventories and chests or see coordinates. Eight can
   watch the real server at once; the rest see a copy of the world in line. It's off until you switch it on (needs mod 2.23.0).
