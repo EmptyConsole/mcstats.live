@@ -2,6 +2,9 @@
 // src/pages/lang.js says when it's used). {name} is filled in; Korean has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'ko', strings: {
+  "The server’s admin turned web chat off": "서버 관리자가 웹 채팅을 껐습니다",
+  "The server isn’t connected right now": "서버가 지금 연결되어 있지 않습니다",
+  "Message the server as {name}": "{name}(으)로 서버에 메시지 보내기",
   "Only some of the server’s groups can chat from here, and yours isn’t one of them": "서버의 일부 그룹만 여기서 채팅할 수 있으며, 내 그룹은 포함되지 않습니다",
   "An admin has to link your account to your Minecraft player before you can chat": "채팅하려면 관리자가 내 계정을 Minecraft 플레이어와 연결해야 합니다",
   "Link your account to chat": "계정을 연결하고 채팅하기",

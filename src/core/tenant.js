@@ -41,6 +41,7 @@ import { configFor, uploadOrigin } from '../site/site.js';
 import { cleanAddress } from '../site/status.js';
 import { chatLinkOf, cleanChatLink } from '../accounts/chatlink.js';
 import { connectedPlayer } from '../accounts/connect.js';
+import { isWhispers } from '../stats/whisper.js';
 import { handlePlaces } from '../live/places.js';
 import { makeRoom } from '../moderation/ingest.js';
 import { canModerate } from '../moderation/moderation.js';
@@ -498,6 +499,10 @@ export class Tenant extends DurableObject {
       } else if (k === 'MOD_AUTO_UPDATE') {
         // '1': the mod is offered new versions to put in place of itself (src/live/link.js); '' (as it comes): it isn't
         clean[k] = v === '1' ? '1' : '';
+      } else if (k === 'WHISPERS') {
+        // which whispers are switched off (src/stats/whisper.js)
+        if (!isWhispers(v)) return { error: 'That isn’t a setting for whispers.' };
+        clean[k] = v;
       } else if (k === 'CHAT_LINK') {
         // players linking their own Minecraft account to chat from the website (src/accounts/chatlink.js)
         let set = null;

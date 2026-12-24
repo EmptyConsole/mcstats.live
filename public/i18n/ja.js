@@ -2,6 +2,9 @@
 // src/pages/lang.js says when it's used). {name} is filled in; Japanese has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'ja', strings: {
+  "The server’s admin turned web chat off": "サーバーの管理者がウェブチャットをオフにしています",
+  "The server isn’t connected right now": "サーバーは現在接続されていません",
+  "Message the server as {name}": "{name} としてサーバーにメッセージ",
   "Only some of the server’s groups can chat from here, and yours isn’t one of them": "ここからチャットできるのはサーバーの一部のグループだけで、あなたのグループは含まれていません",
   "An admin has to link your account to your Minecraft player before you can chat": "チャットするには、管理者があなたのアカウントを Minecraft のプレイヤーと連携する必要があります",
   "Link your account to chat": "アカウントを連携してチャットする",

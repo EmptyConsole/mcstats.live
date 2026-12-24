@@ -2,6 +2,9 @@
 // "language"; src/pages/lang.js says when it's used). {name} is filled in; a count's entry has its forms by the
 // language's plural rules (one: 0 and 1). node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'hi', strings: {
+  "The server’s admin turned web chat off": "सर्वर के एडमिन ने वेब चैट बंद कर दी है",
+  "The server isn’t connected right now": "सर्वर अभी कनेक्ट नहीं है",
+  "Message the server as {name}": "{name} के रूप में सर्वर को संदेश भेजें",
   "Only some of the server’s groups can chat from here, and yours isn’t one of them": "सर्वर के कुछ ही ग्रुप यहाँ से चैट कर सकते हैं, और आपका ग्रुप उनमें नहीं है",
   "An admin has to link your account to your Minecraft player before you can chat": "चैट करने से पहले किसी एडमिन को आपका अकाउंट आपके Minecraft खिलाड़ी से जोड़ना होगा",
   "Link your account to chat": "चैट करने के लिए अपना अकाउंट लिंक करें",

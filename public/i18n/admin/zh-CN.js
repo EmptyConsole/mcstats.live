@@ -2,6 +2,11 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/zh-CN.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'zh-CN', strings: {
+  "Whispers": "私聊",
+  "Use whispers on the website": "在网站上使用私聊",
+  "People can send whispers from the website": "可以从网站发送私聊",
+  "People can receive whispers on the website": "可以在网站上接收私聊",
+  "Whispers are /w, /msg and /tell. Switched off, mcstats passes none on and keeps none, and hides the ones it kept before. Whispers between two players in game are never recorded, whatever you pick.": "私聊指 /w、/msg 和 /tell。关闭后，mcstats 不会转发或保存任何私聊，并隐藏之前保存的内容。无论如何选择，游戏内两名玩家之间的私聊都不会被记录。",
   "Advanced: only some LuckPerms groups": "高级：仅限部分 LuckPerms 用户组",
   "No groups yet. The mod sends them when players with LuckPerms groups are online.": "还没有用户组。有 LuckPerms 用户组的玩家在线时，模组会发送过来。",
   "Tick none to let every group chat. This goes by a player’s primary group, and doesn’t apply to players you linked yourself on Players.": "都不勾选则所有用户组都能聊天。以玩家的主用户组为准，不影响你在“玩家”页亲自关联的玩家。",

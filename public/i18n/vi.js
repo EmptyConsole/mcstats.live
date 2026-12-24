@@ -2,6 +2,9 @@
 // "language"; src/pages/lang.js says when it's used). {name} is filled in; Vietnamese has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'vi', strings: {
+  "The server’s admin turned web chat off": "Quản trị viên máy chủ đã tắt trò chuyện web",
+  "The server isn’t connected right now": "Máy chủ hiện chưa kết nối",
+  "Message the server as {name}": "Nhắn tới máy chủ với tên {name}",
   "Only some of the server’s groups can chat from here, and yours isn’t one of them": "Chỉ một số nhóm của máy chủ được trò chuyện từ đây, và nhóm của bạn không nằm trong đó",
   "An admin has to link your account to your Minecraft player before you can chat": "Quản trị viên phải liên kết tài khoản với người chơi Minecraft của bạn thì bạn mới trò chuyện được",
   "Link your account to chat": "Liên kết tài khoản để trò chuyện",

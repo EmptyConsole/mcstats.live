@@ -2,6 +2,11 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/id.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'id', strings: {
+  "Whispers": "Bisikan",
+  "Use whispers on the website": "Pakai bisikan di situs",
+  "People can send whispers from the website": "Orang bisa mengirim bisikan dari situs",
+  "People can receive whispers on the website": "Orang bisa menerima bisikan di situs",
+  "Whispers are /w, /msg and /tell. Switched off, mcstats passes none on and keeps none, and hides the ones it kept before. Whispers between two players in game are never recorded, whatever you pick.": "Bisikan adalah /w, /msg, dan /tell. Jika dimatikan, mcstats tidak meneruskan dan tidak menyimpan apa pun, serta menyembunyikan yang sudah tersimpan. Bisikan antar dua pemain di game tidak pernah direkam, apa pun pilihanmu.",
   "Advanced: only some LuckPerms groups": "Lanjutan: hanya beberapa grup LuckPerms",
   "No groups yet. The mod sends them when players with LuckPerms groups are online.": "Belum ada grup. Mod mengirimnya saat pemain dengan grup LuckPerms sedang online.",
   "Tick none to let every group chat. This goes by a player’s primary group, and doesn’t apply to players you linked yourself on Players.": "Jangan centang apa pun agar semua grup bisa chat. Ini mengikuti grup utama pemain dan tidak berlaku untuk pemain yang kamu tautkan sendiri di Pemain.",

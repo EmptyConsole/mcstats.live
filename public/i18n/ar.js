@@ -3,6 +3,9 @@
 // entry has its forms by the language's plural rules (zero, one, two, few: 3–10, many: 11–99, other: 100…).
 // Numbers keep the digits 0–9 (locale): the number tiles roll them. node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
+  "The server’s admin turned web chat off": "أوقف مشرف الخادم دردشة الويب",
+  "The server isn’t connected right now": "الخادم غير متصل حاليًا",
+  "Message the server as {name}": "راسل الخادم باسم {name}",
   "Only some of the server’s groups can chat from here, and yours isn’t one of them": "بعض مجموعات الخادم فقط يمكنها الدردشة من هنا، ومجموعتك ليست منها",
   "An admin has to link your account to your Minecraft player before you can chat": "يجب أن يربط أحد المشرفين حسابك بلاعبك في Minecraft قبل أن تتمكن من الدردشة",
   "Link your account to chat": "اربط حسابك للدردشة",

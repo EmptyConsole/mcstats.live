@@ -4253,7 +4253,7 @@ const REACH_ADMIN = {
   network: LA('Is your network set up in a way this page doesn’t cover?'),
   roles: LA('Need a role or permission that isn’t here?'),
   rewinds: LA('Is your anticheat not covered, or do you flag cheaters with a system of your own?'),
-  moderation: LA('Want other rules for what the chat log and deaths show?'),
+  chatlog: LA('Want other rules for what the chat log and deaths show?'),
   mod: LA('Want a command of your own in game, or something more from the mod?'),
   data: LA('Want to connect something else to your stats?'),
   analytics: LA('Want to measure something that isn’t here?'),
@@ -6224,6 +6224,7 @@ function renderComposer() {
   // without the server, whispers can still reach people who have the dashboard open
   const can = !!(me.ign || me.admin);
   chatInput.disabled = !can;
+  const toWeb = !me.whispers || (me.whispers.send && me.whispers.receive);
   // why this account can't send, when something stops it (src/live/link.js, chatRefusal)
   const refused = me.refused ?? (me.blocked ? 'blocked' : null);
   chatInput.placeholder = refused === 'signed_out' ? L('Sign in to send messages')
@@ -6232,8 +6233,9 @@ function renderComposer() {
     : refused ? L('This account isn’t allowed to send messages here · an admin can change that')
     : !me.ign && !me.admin
     ? (me.email ? L('An admin has to link your account to your Minecraft player before you can chat') : L('Sign in to send messages'))
-    : !me.linked && me.off ? L('The server’s admin turned web chat off · /w still reaches people on the website')
-    : !me.linked ? L('The server isn’t connected · /w still reaches people on the website')
+    : !me.linked && me.off ? (toWeb ? L('The server’s admin turned web chat off · /w still reaches people on the website') : L('The server’s admin turned web chat off'))
+    : !me.linked ? (toWeb ? L('The server isn’t connected · /w still reaches people on the website') : L('The server isn’t connected right now'))
+    : me.whispers?.send === false ? L('Message the server as {name}', { name: me.admin ? L('Admin') : shownName(me.ign) })
     : L('Message the server as {name} · /w to whisper', { name: me.admin ? L('Admin') : shownName(me.ign) });
   $('#chat-compose-me').replaceChildren(me.admin ? adminTag() : me.ign ? headImg(me.ign, 24) : '');
   renderConnectAsk();
@@ -6510,8 +6512,9 @@ function composeMode() {
 // Who a whisper can go to: everyone in game, and roster players with the dashboard open. { name, web }
 function whisperTargets() {
   const out = new Map();
+  const may = compose.me?.whispers;
   for (const p of onlineAll().online) out.set(p.name.toLowerCase(), { name: p.name, web: false });
-  for (const n of presence.data?.web || []) if (!out.has(n.toLowerCase())) out.set(n.toLowerCase(), { name: n, web: true });
+  for (const n of may?.receive === false ? [] : presence.data?.web || []) if (!out.has(n.toLowerCase())) out.set(n.toLowerCase(), { name: n, web: true });
   const me = compose.me?.ign?.toLowerCase();
   if (me) out.delete(me);
   return [...out.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
@@ -6523,7 +6526,7 @@ function suggestionsFor(v) {
   if (cmd) {
     const typed = cmd[1].toLowerCase();
     // (on a network, /to sends to one of its servers: src/stats/whisper.js)
-    return [...WHISPER_CMDS, ...(BK.list.length > 1 ? ['to'] : [])].filter((c) => c.startsWith(typed) && c !== typed).map((c) => ({ from: 0, text: `/${c} `, cmd: c }));
+    return [...(compose.me?.whispers?.send === false ? [] : WHISPER_CMDS), ...(BK.list.length > 1 ? ['to'] : [])].filter((c) => c.startsWith(typed) && c !== typed).map((c) => ({ from: 0, text: `/${c} `, cmd: c }));
   }
   const to = BK.list.length > 1 && v.match(/^\/to\s+(\S*)$/i);
   if (to) {
@@ -9268,7 +9271,7 @@ window.addEventListener('beforeunload', (e) => {
 // The admin page's sections, and the box each draws in (Players, Teams and the two at-once ones share #admin).
 const ADMIN_SECTIONS = {
   players: ['admin', LA('Players')], teams: ['admin', LA('Teams')], layout: ['layout-admin', LA('Layout & UI')], server: ['server-admin', LA('Server')], extensions: ['extensions-admin', LA('Extensions')],
-  roles: ['roles', LA('Roles')], moderation: ['admin', LA('Chat and deaths')], mod: ['admin', LA('Mod and commands')], data: ['admin', LA('Connection and data')], analytics: ['analytics', LA('Analytics')],
+  roles: ['roles', LA('Roles')], chatlog: ['admin', LA('Chat and deaths')], mod: ['admin', LA('Mod and commands')], data: ['admin', LA('Connection and data')], analytics: ['analytics', LA('Analytics')],
   discord: ['discord-admin', 'Discord'], network: ['network-admin', LA('Network')], liveview: ['live-admin', 'Liveview'], performance: ['perf-admin', LA('Performance')],
   import: ['import-admin', LA('Import data')], export: ['export-admin', LA('Export data')], rewinds: ['rewinds-admin', LA('Moderation')],
 };
@@ -11715,14 +11718,14 @@ async function chatSettingSave(body, fk) {
     });
     const r = await res.json().catch(() => null);
     if (!res.ok || !r?.chat_link) throw new Error(r?.error || LA('The server answered {status}.', { status: res.status }));
-    admin.data.chat_link = r.chat_link;
+    Object.assign(admin.data, { chat_link: r.chat_link, whispers: r.whispers });
     compose.checked = 0; // the Chat log asks again what it may do
     toast(LA('Saved'));
   } catch (err) {
     toast(LA('Not saved: {why}', { why: err.message }), { error: true, ms: 5000 });
   } finally {
     admin.chatBusy = false;
-    if (admin.tab === 'moderation') renderAdmin();
+    if (admin.tab === 'chatlog') renderAdmin();
     document.querySelector(`#admin [data-fk="${CSS.escape(fk)}"]`)?.focus({ preventScroll: true });
   }
 }
@@ -12465,7 +12468,21 @@ function renderAdmin() {
       !c.on ? null : c.who === 'here' ? advanced : el('div', { class: 'adm-link-more' },
         tick(c.cracked, 'link:cracked', LA('Also accounts linked on cracked servers'), (on) => ({ cracked: on }),
           `${LA('Let in accounts linked on cracked servers?')}\n\n${LA('Anyone can join a cracked server under any name, so someone could chat here as a player they aren’t.')}`),
-        el('p', { class: 'adm-note muted', text: LA('They can’t whisper, and can’t chat as a player who’s already linked, on your staff or known by that name here.') })))));
+        el('p', { class: 'adm-note muted', text: LA('They can’t whisper, and can’t chat as a player who’s already linked, on your staff or known by that name here.') })))),
+      field(LA('Whispers'), whisperTicks()));
+  };
+  // Whispers to and from people on the website (src/stats/whisper.js): all of it, or each way.
+  const whisperTicks = () => {
+    const w = d.whispers;
+    const tick = (key, text, under) => {
+      const box = el('input', { type: 'checkbox', 'data-fk': `whisper:${key}`, disabled: admin.chatBusy || (under && !w.on) ? '' : null });
+      box.checked = w[key] && (!under || w.on);
+      box.addEventListener('change', () => chatSettingSave({ whispers: { ...w, [key]: box.checked } }, `whisper:${key}`));
+      return el('label', { class: `adm-check adm-check-lg${under ? ' adm-check-under' : ''}` }, box, el('span', { text }));
+    };
+    return el('div', { class: 'adm-link-more' }, tick('on', LA('Use whispers on the website')),
+      tick('send', LA('People can send whispers from the website'), true), tick('receive', LA('People can receive whispers on the website'), true),
+      el('p', { class: 'adm-note muted', text: LA('Whispers are /w, /msg and /tell. Switched off, mcstats passes none on and keeps none, and hides the ones it kept before. Whispers between two players in game are never recorded, whatever you pick.') }));
   };
 
   const gapsCard = () => {
@@ -12749,7 +12766,7 @@ function renderAdmin() {
   const views = {
     players: playersView,
     teams: () => [sourceCard(), useCard(), wordCard(), teamsCard(), rosterCard()],
-    moderation: () => [webChatCard(), rulesCard(), deletedCard(), uncountedCard()],
+    chatlog: () => [webChatCard(), rulesCard(), deletedCard(), uncountedCard()],
     mod: () => [updateCard(), autoCard(), downloadCard(), commandsCard(), liveviewCard()],
     data: () => [linkCard(), gapsCard()],
   };
@@ -14030,10 +14047,11 @@ const AFIND_ITEMS = [
   ['rewinds', LA('What gets recorded'), LA('Hide coordinates'), 'coords hidden xyz location base'],
   ['rewinds', LA('What gets recorded'), LA('Who can use /mcstats flag'), 'flag command report player cooldown'],
   ['roles', LA('Staff by Minecraft name'), null, 'mods moderators admins username ign in game staff'],
-  ['moderation', LA('Web chat'), null, 'chat from the website link account connect self linking players minecraft luckperms groups cracked who can chat'],
-  ['moderation', LA('Chat log rules'), null, 'filter hide messages spam moderation chat filter rules block words'],
-  ['moderation', LA('Deleted messages'), null, 'restore message deleted chat removed'],
-  ['moderation', LA('Left out of Combat'), null, 'deaths excluded deaths count again kills ignore'],
+  ['chatlog', LA('Web chat'), null, 'chat from the website link account connect self linking players minecraft luckperms groups cracked who can chat'],
+  ['chatlog', LA('Web chat'), LA('Whispers'), 'whisper whispers w msg tell private messages dm send receive'],
+  ['chatlog', LA('Chat log rules'), null, 'filter hide messages spam moderation chat filter rules block words'],
+  ['chatlog', LA('Deleted messages'), null, 'restore message deleted chat removed'],
+  ['chatlog', LA('Left out of Combat'), null, 'deaths excluded deaths count again kills ignore'],
   ['mod', LA('The mcstats mod'), null, 'download install update jar fabric paper forge plugin version'],
   ['mod', LA('/mcstats commands'), null, 'commands in game switch off commands profile particles stats top link connect'],
   ['mod', LA('/mcstats commands'), LA('On the Activity page'), 'fold collapse closed in-game commands box', { label: LA('In-game commands box') }],
@@ -14501,12 +14519,14 @@ async function route() {
   showError('');
   // Extensions were called add-ons, at #/admin/addons; bookmarks of that still land there
   if (location.hash === '#/admin/addons') history.replaceState(null, '', '#/admin/extensions');
+  // Chat and deaths was at #/admin/moderation, before there was a Moderation page
+  if (location.hash === '#/admin/moderation') history.replaceState(null, '', '#/admin/chatlog');
   // from /account and the home page: the chat log, with how to link a player open
   if (location.hash === '#/chat/link') { history.replaceState(null, '', '#/chat'); compose.linkAsked = true; }
   if (location.hash !== '#/admin/layout') srvLeave(); // a look tried on Admin → Layout & UI but not saved
   const m = location.hash.match(/^#\/player\/([0-9a-fA-F-]{36})$/);
   // Admin's sections: #/admin (Players), #/admin/players/<name>, #/admin/teams, …
-  const adm = location.hash.match(/^#\/admin(?:\/(players|teams|moderation|mod|data)(?:\/([^/]{1,40}))?)?$/);
+  const adm = location.hash.match(/^#\/admin(?:\/(players|teams|chatlog|mod|data)(?:\/([^/]{1,40}))?)?$/);
   const rew = location.hash.match(/^#\/admin\/rewinds(?:\/([0-9a-f]{16}))?$/);
   // the pill at the top of every page: the admin pages that don't load it with their own data have it loaded beside them
   if (location.hash.startsWith('#/admin/') && !adm && !state.status) loadStatus().catch(() => {});

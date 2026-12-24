@@ -2,6 +2,9 @@
 // (public/js/dashboard/app.js "language"; src/pages/lang.js says when it's used). {name} is filled in; Indonesian has one form for every
 // count. node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'id', strings: {
+  "The server’s admin turned web chat off": "Admin server mematikan chat web",
+  "The server isn’t connected right now": "Server sedang tidak terhubung",
+  "Message the server as {name}": "Kirim pesan ke server sebagai {name}",
   "Only some of the server’s groups can chat from here, and yours isn’t one of them": "Hanya beberapa grup server yang bisa chat dari sini, dan grupmu tidak termasuk",
   "An admin has to link your account to your Minecraft player before you can chat": "Admin harus menautkan akunmu ke pemain Minecraft-mu sebelum kamu bisa chat",
   "Link your account to chat": "Tautkan akunmu untuk chat",

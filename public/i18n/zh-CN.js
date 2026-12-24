@@ -2,6 +2,9 @@
 // "language"; src/pages/lang.js says when it's used). {name} is filled in; Chinese has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'zh-CN', strings: {
+  "The server’s admin turned web chat off": "服务器管理员已关闭网页聊天",
+  "The server isn’t connected right now": "服务器目前未连接",
+  "Message the server as {name}": "以 {name} 的身份给服务器发消息",
   "Only some of the server’s groups can chat from here, and yours isn’t one of them": "只有服务器的部分用户组可以在这里聊天，你的用户组不在其中",
   "An admin has to link your account to your Minecraft player before you can chat": "管理员需要先将你的账号与你的 Minecraft 玩家关联，你才能聊天",
   "Link your account to chat": "关联账号即可聊天",

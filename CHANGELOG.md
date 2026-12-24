@@ -31,6 +31,8 @@ Nothing yet.
 - **Players can link their own Minecraft account to chat from the website**, if you let them: **Admin → Chat and deaths → Web chat**, off until you switch it on (it starts on
   for servers where someone has linked already). The Chat log then has a button that shows them how, and **Your account** lists the servers you can link on. You choose who it's
   for: players who have been on your server, only some LuckPerms groups, or anyone who linked on another server that uses mcstats.
+- **Whisper settings** on **Admin → Chat and deaths → Web chat**: choose whether people can send whispers from the website and whether they can receive them there, or switch
+  whispers off altogether, so none are passed on or kept. That page's address is now `#/admin/chatlog`; the old one still works.
 - **The leaderboard no longer freezes on big servers.** Switching to **All** with thousands of players used to lock the page up for several seconds. Now it draws the top of
   the list straight away and the rest as you scroll. If a range takes a moment to load, a bar shows how much of it has really loaded, and picking another range meanwhile
   always ends on the one you picked last. **Hide AFK** and the IGN / Name switch now change the list at once.

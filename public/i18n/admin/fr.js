@@ -2,6 +2,11 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/fr.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'fr', strings: {
+  "Whispers": "Messages privés",
+  "Use whispers on the website": "Utiliser les messages privés sur le site",
+  "People can send whispers from the website": "On peut envoyer des messages privés depuis le site",
+  "People can receive whispers on the website": "On peut recevoir des messages privés sur le site",
+  "Whispers are /w, /msg and /tell. Switched off, mcstats passes none on and keeps none, and hides the ones it kept before. Whispers between two players in game are never recorded, whatever you pick.": "Les messages privés sont /w, /msg et /tell. Désactivés, mcstats n’en transmet et n’en garde aucun, et masque ceux déjà gardés. Ceux entre deux joueurs en jeu ne sont jamais enregistrés, quel que soit ton choix.",
   "Advanced: only some LuckPerms groups": "Avancé : seulement certains groupes LuckPerms",
   "No groups yet. The mod sends them when players with LuckPerms groups are online.": "Aucun groupe pour l’instant. Le mod les envoie quand des joueurs ayant un groupe LuckPerms sont en ligne.",
   "Tick none to let every group chat. This goes by a player’s primary group, and doesn’t apply to players you linked yourself on Players.": "Ne coche rien pour laisser discuter tous les groupes. C’est le groupe principal du joueur qui compte, et cela ne concerne pas ceux que tu as liés toi-même dans Joueurs.",

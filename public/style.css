@@ -4247,6 +4247,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .btn.adm-danger { color: var(--critical); }
 .adm-check-lg { font-size: 13.5px; }
 .adm-link-note { margin-top: 8px; }
+.adm-check-under { margin-inline-start: 26px; }
 .adm-link-more { margin-top: 12px; display: grid; gap: 8px; }
 .adm-link-more > summary { cursor: pointer; font-size: 13.5px; }
 .adm-link-more .adm-checks { padding: 8px 0; }

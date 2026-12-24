@@ -522,6 +522,14 @@ note that it is not saved yet; everyone else still sees the saved layout. It is 
 
 ### Chat and deaths
 
+At `#/admin/chatlog` (it was `#/admin/moderation`, which still leads there).
+
+**Web chat**, saved as it's clicked: **Linking accounts** (whether players can link themselves to chat: "Sending chat"
+under Roles and accounts) and **Whispers** (`WHISPERS`, `src/stats/whisper.js`): sending them from the website, receiving them
+there, or none at all. With receiving off the mod is told nobody is on the website, so `/w` in game finds only
+players in game. Off altogether, none is passed on or kept, and the ones kept before aren't shown until it's on again. Whispers
+between two players in game are never seen by mcstats.
+
 **Done right away**: the deaths left out of Combat and the deleted chat messages (so either can be undone), filling
 gaps, and testing the mod's connection. Admins can also right-click a chat line or a death: **Delete message**
 takes it out of the chat log (and Combat), and **Don't count in combat** leaves a death out of Combat while the chat

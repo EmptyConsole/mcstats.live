@@ -2,6 +2,11 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/ko.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'ko', strings: {
+  "Whispers": "귓속말",
+  "Use whispers on the website": "웹사이트에서 귓속말 사용",
+  "People can send whispers from the website": "웹사이트에서 귓속말을 보낼 수 있음",
+  "People can receive whispers on the website": "웹사이트에서 귓속말을 받을 수 있음",
+  "Whispers are /w, /msg and /tell. Switched off, mcstats passes none on and keeps none, and hides the ones it kept before. Whispers between two players in game are never recorded, whatever you pick.": "귓속말은 /w, /msg, /tell입니다. 끄면 mcstats는 귓속말을 전달하거나 저장하지 않고, 이전에 저장한 것은 숨깁니다. 게임 안에서 두 플레이어가 나눈 귓속말은 무엇을 선택하든 기록되지 않습니다.",
   "Advanced: only some LuckPerms groups": "고급: 일부 LuckPerms 그룹만",
   "No groups yet. The mod sends them when players with LuckPerms groups are online.": "아직 그룹이 없습니다. LuckPerms 그룹이 있는 플레이어가 접속하면 모드가 보내 줍니다.",
   "Tick none to let every group chat. This goes by a player’s primary group, and doesn’t apply to players you linked yourself on Players.": "아무것도 선택하지 않으면 모든 그룹이 채팅할 수 있습니다. 플레이어의 기본 그룹을 기준으로 하며, 플레이어 페이지에서 직접 연결한 사람에게는 적용되지 않습니다.",

@@ -43,7 +43,7 @@ import { siblingEnv, tenantStub } from '../core/tenantenv.js';
 import { currentSeason } from '../stats/seasons.js';
 import { json, ingestDenied } from '../core/util.js';
 import { presence, tellPresence } from './presence.js';
-import { ADMIN_SENDER, deliverWhisper, parseCommand } from '../stats/whisper.js';
+import { ADMIN_SENDER, deliverWhisper, mayWhisper, parseCommand } from '../stats/whisper.js';
 import { editionFromAgent, modUpdateMessage } from '../mod/modupdate.js';
 import { MOD } from '../mod/modinfo.gen.js';
 import { backendIds, linkName, shownBackends } from '../stats/backends.js';
@@ -190,6 +190,13 @@ export async function recordPlayer(env, { player, minutes, who }) {
   } catch { /* the unnamed one */ }
   const res = await link(env, where).fetch('https://link/record', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ player, minutes, who }) });
   return { status: res.status, body: await res.json().catch(() => ({ error: 'Something went wrong.' })) };
+}
+
+// Whether people on the website can be whispered to changed (Admin → Chat and deaths): every connected mod hears who can be.
+export async function tellWhispers(env) {
+  if (!env.LINK) return;
+  await Promise.all((await linkIds(env)).map((b) => link(env, b).fetch('https://link/whispers', { method: 'POST' })
+    .catch((err) => console.error('link whispers:', err.message))));
 }
 
 // Whether the mod may update itself changed (Admin → Mod): send a connected mod the update message again, with or
@@ -352,6 +359,8 @@ export async function webChatMe(env, who) {
   return json({
     email: who.email, account, ign: player?.ign ?? null, team: player?.team ?? null, admin: !!player?.admin, connected: !!player?.connected,
     linked, off, max: MAX_WEB_CHAT, blocked, refused, connect: ask ? { name: ask.name, at: ask.requested_at } : null,
+    // whether whispers can be sent and received here (src/stats/whisper.js)
+    whispers: await mayWhisper(env.DB),
     linking: set.on, elsewhere: elsewhere?.name ?? null,
   });
 }
@@ -395,6 +404,7 @@ export async function sendWebChat(request, env, url, who) {
   const to = command?.to ?? null;
   if (to != null) text = command.text;
   if (command && to == null) {
+    if (!(await mayWhisper(env.DB)).send) return json({ error: 'Whispers from the website are switched off on this server.', reason: 'command' }, 403);
     if (player.elsewhere) return json({ error: 'Whispers need your player linked on this server. Type /mcstats connect in game here first.', reason: 'command' }, 400);
     const sender = player.admin ? ADMIN_SENDER : player.ign;
     if (command.target.toLowerCase() === sender.toLowerCase()) return json({ error: 'You can’t whisper to yourself.', reason: 'command' }, 400);
@@ -453,6 +463,11 @@ export class ServerLink extends DurableObject {
   async webList() {
     this.web ??= (await this.ctx.storage.get('web')) ?? [];
     return this.web;
+  }
+  // The ones someone in game can whisper to: nobody when the server's admins switched that off (src/stats/whisper.js).
+  async whisperable() {
+    const web = await this.webList();
+    return web.length && (await mayWhisper(this.env.DB)).receive ? web : [];
   }
 
   // At most one message every GAP_MS per sender, and BURST in any BURST_MS. A Response when it's too soon.
@@ -586,7 +601,7 @@ export class ServerLink extends DurableObject {
       if (ua) this.ctx.waitUntil(this.ctx.storage.put('linked_version', ua[1]));
       await this.sendModeration(server); // what to record, and who the staff are (src/moderation/)
       await this.releaseSeen();
-      server.send(JSON.stringify({ type: 'web', names: await this.webList() }));
+      server.send(JSON.stringify({ type: 'web', names: await this.whisperable() }));
       // pages' message boxes: up only if messages can reach the game (a connection for Liveview only can't take them)
       this.ctx.waitUntil(tellPresence(this.env, '/link', { up: chat, backend: this.env.BACKEND || '' }));
       return new Response(null, { status: 101, webSocket: client });
@@ -639,8 +654,15 @@ export class ServerLink extends DurableObject {
       this.web = Array.isArray(names) ? names.filter((n) => typeof n === 'string').slice(0, 500) : [];
       await this.ctx.storage.put('web', this.web);
       const ws = this.socket();
-      if (ws) try { ws.send(JSON.stringify({ type: 'web', names: this.web })); } catch {}
+      if (ws) try { ws.send(JSON.stringify({ type: 'web', names: await this.whisperable() })); } catch {}
       return json({ ok: true });
+    }
+
+    // whether people on the website can be whispered to changed (tellWhispers): the mod hears who can be now
+    if (path === '/whispers' && request.method === 'POST') {
+      const ws = this.socket();
+      if (ws) try { ws.send(JSON.stringify({ type: 'web', names: await this.whisperable() })); } catch {}
+      return json({ ok: true, told: !!ws });
     }
 
     // a whisper typed on the website: { name, admin, key, target, text }. To the player in game if
@@ -657,7 +679,7 @@ export class ServerLink extends DurableObject {
         console.error('whisper state:', err.message);
       }
       const find = (list) => (list || []).find((n) => n.toLowerCase() === target.toLowerCase());
-      const inGame = find(state.game), onWeb = find(state.web);
+      const inGame = find(state.game), onWeb = (await mayWhisper(this.env.DB)).receive ? find(state.web) : null;
       const ws = this.socket();
       const chatOff = !!ws && ws.deserializeAttachment()?.chat === false;
       if (inGame && chatOff && !onWeb) return json({ error: WEB_CHAT_OFF_TEXT, reason: 'off' }, 503);
@@ -913,7 +935,7 @@ export class ServerLink extends DurableObject {
       const answer = (error) => { try { ws.send(JSON.stringify({ type: 'ack', id: m.id, ok: !error, ...(error ? { error } : {}) })); } catch {} };
       const from = typeof m.from === 'string' && IGN_RE.test(m.from) ? m.from : null;
       const text = typeof m.text === 'string' ? cleanWebText(m.text) : '';
-      const to = typeof m.to === 'string' ? (await this.webList()).find((n) => n.toLowerCase() === m.to.toLowerCase()) : null;
+      const to = typeof m.to === 'string' ? (await this.whisperable()).find((n) => n.toLowerCase() === m.to.toLowerCase()) : null;
       if (!from || !text) return answer('bad message');
       if (!to) return answer(`${m.to} isn't on the website any more`);
       try {

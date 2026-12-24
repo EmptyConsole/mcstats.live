@@ -19,6 +19,7 @@ import { teamRows } from '../stats/teams.js';
 import { groupCatalog } from '../stats/teamsync.js';
 import { applyRules, cleanRule, MAX_RULES, rulesState } from '../stats/chatrules.js';
 import { rewordDeaths } from '../stats/chat.js';
+import { whisperRules } from '../stats/whisper.js';
 import { EMAIL_RE } from '../accounts/session.js';
 import { connectedList, disconnectPlayer } from '../accounts/connect.js';
 import { forgetLink, readChatLink } from '../accounts/chatlink.js';
@@ -219,6 +220,8 @@ export async function adminState(env, season) {
     commands: { ...commandsOf(env), needs: COMMANDS_MOD, supported: commandsSupported(link?.last_version) },
     // whether players can link their own account to chat (src/accounts/chatlink.js), and the LuckPerms groups to pick from
     chat_link: await readChatLink(db),
+    // whether people can whisper from the website, and be whispered to there (src/stats/whisper.js)
+    whispers: whisperRules(env.WHISPERS),
     chat_groups: (await groupCatalog(db)).map((g) => ({ id: g.id, name: g.name || g.id })),
     chat_rules: await rulesState(db), // which chat log lines are left out (src/stats/chatrules.js)
   });

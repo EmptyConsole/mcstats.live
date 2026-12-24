@@ -2,6 +2,9 @@
 // src/pages/lang.js says when it's used). {name} is filled in; Turkish nouns stay singular after a number.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'tr', strings: {
+  "The server’s admin turned web chat off": "Sunucunun yöneticisi web sohbetini kapattı",
+  "The server isn’t connected right now": "Sunucu şu anda bağlı değil",
+  "Message the server as {name}": "Sunucuya {name} olarak yaz",
   "Only some of the server’s groups can chat from here, and yours isn’t one of them": "Buradan yalnızca sunucunun bazı grupları sohbet edebilir ve seninki bunlardan biri değil",
   "An admin has to link your account to your Minecraft player before you can chat": "Sohbet edebilmen için bir yöneticinin hesabını Minecraft oyuncuna bağlaması gerekiyor",
   "Link your account to chat": "Sohbet etmek için hesabını bağla",

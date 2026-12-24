@@ -12,6 +12,8 @@
 //                                                                               (src/mod/commands.js)
 //                            and { chat_link: { on, who, groups, cracked } }  admins: whether players can link their own
 //                                                                               account to chat (src/accounts/chatlink.js)
+//                            and { whispers: { on, send, receive } }          admins: whispers to and from the website
+//                                                                               (src/stats/whisper.js)
 //                            and { slug, public, password + confirm }           owners
 //                            and { indexable: bool }                            owners: let search engines index a
 //                                                                               public server's pages (src/site/seo.js)
@@ -70,8 +72,9 @@ import { cleanLang, LANGS } from '../pages/lang.js';
 import { MOD } from '../mod/modinfo.gen.js';
 import { BANNER_BGS, iconFromDataUrl, layoutOf } from '../pages/layout.js';
 import { cleanCommandsOff, commandsOf } from '../mod/commands.js';
-import { tellCommands, tellSelfUpdate } from '../live/link.js';
+import { tellCommands, tellSelfUpdate, tellWhispers } from '../live/link.js';
 import { chatLinkOf, cleanChatLink } from '../accounts/chatlink.js';
+import { cleanWhispers, whisperRules } from '../stats/whisper.js';
 import { cleanTeamUse, syncTeams, TEAM_SOURCES, TEAM_WORDS, teamSourcesSeen, teamUseOf } from '../stats/teamsync.js';
 
 // Why the address can't be changed, or null. The old shared mod token finds the first server by its address
@@ -132,6 +135,8 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     commands: commandsOf(t.settings),
     // whether players can link their own Minecraft account to chat from the website, and which (src/accounts/chatlink.js)
     chat_link: chatLinkOf(t.settings.CHAT_LINK),
+    // whether people can whisper from the website, and be whispered to there (src/stats/whisper.js)
+    whispers: whisperRules(t.settings.WHISPERS),
     // whether the mod may update itself (off unless its owners switched it on)
     mod_auto_update: t.settings.MOD_AUTO_UPDATE === '1',
     extensions: extensionList(t.settings),
@@ -249,6 +254,10 @@ export async function handleServerAdmin(t, request, url, who) {
     patch.CHAT_LINK = cleanChatLink(b.chat_link);
     if (patch.CHAT_LINK == null) return bad('That isn’t a setting for players linking themselves.', 'chat_link');
   }
+  if (has('whispers')) {
+    patch.WHISPERS = cleanWhispers(b.whispers);
+    if (patch.WHISPERS == null) return bad('That isn’t a setting for whispers.', 'whispers');
+  }
   let selfUpdate;
   if (has('mod_auto_update')) {
     selfUpdate = b.mod_auto_update === true || b.mod_auto_update === '1';
@@ -342,6 +351,7 @@ export async function handleServerAdmin(t, request, url, who) {
     told = await tellCommands(env, commandsOff.split(',').filter(Boolean));
     console.log(`server: ${who.email} set the /mcstats commands switched off on ${row.slug} to [${commandsOff}]${told ? '' : ' (the mod isn’t connected)'}`);
   }
+  if ('WHISPERS' in patch) await tellWhispers(env);
   // a connected mod hears at once: offered the newer jar, or no longer
   let selfTold;
   if (selfUpdate !== undefined) {
