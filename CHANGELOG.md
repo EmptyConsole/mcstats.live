@@ -39,6 +39,9 @@ Nothing yet.
 - **Admin pages**: the count of who's online beside the server's name no longer stays at Loading… when you open an admin page directly.
 - **Elytra wings** are drawn on players in Liveview and rewinds: folded on their back, spread when they glide and tucked in when they dive, in their
   cape's colors if they have one. No mod update needed. On Minecraft 1.21.1 and older they only show while the player is flying.
+- **Calendar**: a day with nothing recorded says so, hatched as on the Daily activity chart, instead of "Nobody played". The other per-day charts say it too.
+- **Player pages**: where their playtime was imported from, and their nicknames, are on a line of their own. A stray "null" beside some players' group is gone.
+- **Home page**: the red recording light beside "Live data" blinks a little faster.
 
 ### Mod 2.28.0
 

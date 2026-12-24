@@ -385,7 +385,7 @@ has is a bug.
   (`#e4dced`, not pure white); its name is a link to the server's page too, which jumps a pixel up and left when
   pointed at while a 3px `--series-1` bar with a black 2px drop draws itself in under it in four steps.
 - **Live data is said to be live**: every part drawn from the example server has "Live data from PLEX SMP" (`.home-real`:
-  13.5px/600 `--ink` after an 8px `--critical` square, a recording light: lit for half of each 1.8s beat, while a hard 6px
+  13.5px/600 `--ink` after an 8px `--critical` square, a recording light: lit for half of each 1.5s beat, while a hard 6px
   ring of the same red steps out from it and fades, then dimmed for the other half; still with a 3px ring under reduced motion) under its
   description, in the first window's bar, once at the top left over the three small panels, and over Liveview while
   that's the server's own world. Nothing made up ever has it.

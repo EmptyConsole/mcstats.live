@@ -977,6 +977,7 @@ tr.link:hover td { background: var(--hover); }
 .card-title-stacked { flex-direction: column; align-items: flex-start; gap: 2px; }
 
 #p-status .badge { margin-right: 6px; }
+.p-status-more { margin-top: 4px; }
 
 /* ---------- header tabs ---------- */
 
@@ -3369,7 +3370,7 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
    fades, then dimmed for the other half, like a camera's REC lamp. The ring is a hard spread (no blur) that grows a pixel step at a time. */
 .home-real::before {
   content: ''; flex: none; width: 8px; height: 8px; margin: 0 2px; background: var(--critical);
-  animation: home-rec 1.8s steps(1, end) infinite, home-rec-ring 1.8s steps(5, end) infinite;
+  animation: home-rec 1.5s steps(1, end) infinite, home-rec-ring 1.5s steps(5, end) infinite;
 }
 @keyframes home-rec { 0%, 49.9% { opacity: 1; } 50%, 100% { opacity: 0.4; } }
 @keyframes home-rec-ring {

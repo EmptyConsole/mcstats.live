@@ -1313,7 +1313,9 @@ function scaleLegend(lowLabel = L('Less'), highLabel = L('More')) {
 
 // days: Map<'YYYY-MM-DD', number>, describe(date, value) -> tooltip rows. The squares grow to fill the width they're
 // given (up to 16px), and the days before `before` (when the data starts) are hatched rather than counted as empty.
-function renderHeatmap(root, days, describe, { before = null } = {}) {
+// before: the first day there's anything for; blank(date): a day after it with nothing recorded. Both are hatched, as on
+// the charts.
+function renderHeatmap(root, days, describe, { before = null, blank = () => false } = {}) {
   root.replaceChildren();
   const end = todayStr();
   let start = addDays(end, -364);
@@ -1330,7 +1332,8 @@ function renderHeatmap(root, days, describe, { before = null } = {}) {
   const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': L('Activity per day for the past year') });
 
   const level = quantileLevels(dates.map((d) => days.get(d) || 0));
-  if (before && before > start) {
+  const missing = new Set(dates.filter((d) => (before && d < before) || blank(d)));
+  if (missing.size) {
     const pattern = sv('pattern', { id: `${root.id}-hatch`, width: 5, height: 5, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
     pattern.append(sv('line', { x1: 0, y1: 0, x2: 0, y2: 5, class: 'nodata-line' }));
     svg.append(pattern);
@@ -1349,7 +1352,7 @@ function renderHeatmap(root, days, describe, { before = null } = {}) {
       }
     }
     const v = days.get(d) || 0;
-    const none = before && d < before;
+    const none = missing.has(d);
     const r = sv('rect', {
       x: left + col * (cell + gap), y: top + row * (cell + gap), width: cell, height: cell,
       class: none ? 'cell nodata-fill' : `cell lv${level(v)}`,
@@ -1790,6 +1793,15 @@ function hatchUnrecorded(svg, parent, id, x, from, to, top, height, { minX = -In
 }
 // Whether nothing was recorded at time t (for a chart's tooltip).
 const unrecordedAt = (t) => (state.status?.unrecorded || []).some(([a, b]) => t >= a && t < b);
+// Whether nothing was recorded for at least half of a stretch (a day; today, as much of it as there's been), so that
+// a day with nobody in it says so instead of claiming nobody played.
+function unrecordedOver(from, to) {
+  const end = Math.min(to, nowSec());
+  const lost = (state.status?.unrecorded || []).reduce((n, [a, b]) => n + Math.max(0, Math.min(b, end) - Math.max(a, from)), 0);
+  return end > from && lost * 2 >= end - from;
+}
+// What a day with this many players says of them, on the charts and the calendar.
+const playersOn = (n, from, to = from + 86400) => (n ? Ln(n, '{n} player', '{n} players') : unrecordedOver(from, to) ? L('Nothing recorded') : L('Nobody played'));
 
 /* ---------- line chart with crosshair ---------- */
 
@@ -4449,7 +4461,7 @@ function renderGrowth(d, animate) {
     buckets, vals, windowKey: `growth:${ins.grDays}`, labels: 'day', dataStart: chartStart(), fmtTick: (v) => num(v),
     split: days.map((x) => (x.players ? [['', (x.players - x.new) / x.players], ['dnew', x.new / x.players]] : null)),
     describe: (i) => [
-      { value: days[i].players ? Ln(days[i].players, '{n} player', '{n} players') : L('Nobody played') },
+      { value: playersOn(days[i].players, buckets[i].start, buckets[i].end) },
       ...(days[i].players ? [
         { value: num(days[i].players - days[i].new), label: L('returning'), color: 'var(--series-1)' },
         { value: num(days[i].new), label: L('new'), color: 'var(--series-2)' },
@@ -4497,11 +4509,11 @@ function renderCalendar(d) {
     if (first && date < first) return [{ value: L('No data yet') }, { label: fmtDay(date) }];
     const x = by.get(date);
     return [
-      { value: v ? Ln(v, '{n} player', '{n} players') : L('Nobody played') },
+      { value: x ? playersOn(v, x.start) : L('Nobody played') },
       ...(x?.new ? [{ label: Ln(x.new, '{n} new', '{n} new') }] : []),
       { label: fmtDay(date) },
     ];
-  }, { before: first });
+  }, { before: first, blank: (date) => !!by.get(date) && !by.get(date).players && unrecordedOver(by.get(date).start, by.get(date).start + 86400) });
   redraws.set(root, draw);
   draw();
 }
@@ -4810,12 +4822,14 @@ async function showPlayer(uuid, { refresh = false } = {}) {
   if (player.first_seen) status.append(` · ${L('first seen {date}', { date: fmt(player.first_seen, { month: 'short', day: 'numeric', year: 'numeric' }) })}`);
   // what of theirs came from an import (src/admin/imports/plan.js), said quietly so it isn't taken for mcstats's own
   const imp = player.imported;
+  const more = el('div', { class: 'p-status-more' }); // on a line of its own, under when they were seen
   if (imp) {
-    status.append(' ', el('span', { class: 'imp-tag', title: L('Imported history: Plan recorded it before mcstats was keeping track.'),
+    more.append(el('span', { class: 'imp-tag', title: L('Imported history: Plan recorded it before mcstats was keeping track.'),
       text: imp.only ? L('All from {source}', { source: importedName(imp.source) })
         : L('Playtime before {date} from {source}', { source: importedName(imp.source), date: fmt(imp.to, { month: 'short', day: 'numeric', year: 'numeric' }) }) }));
   }
-  if (player.nicknames?.length) status.append(` · ${L('Nicknames (from {source}): {names}', { source: 'Plan', names: player.nicknames.slice(0, 5).join(', ') })}`);
+  if (player.nicknames?.length) more.append(`${imp ? ' · ' : ''}${L('Nicknames (from {source}): {names}', { source: 'Plan', names: player.nicknames.slice(0, 5).join(', ') })}`);
+  if (more.childNodes.length) status.append(more);
 
   const weekAgo = nowSec() - 7 * 86400;
   let week = 0;
@@ -4901,8 +4915,8 @@ function renderPlayerName() {
     const other = nameMode === 'real' ? r.ign : r.name;
     team.replaceChildren(el('span', { class: `team-dot team-${r.team}` }),
       el('span', { class: `team-${r.team}`, text: teamLabel(r.team) }),
-      other && other.toLowerCase() !== d.name.toLowerCase() ? el('span', { class: 'muted', text: `· ${other}` }) : null,
-      ...extensions('playerTags', d.name, d.gear).flat());
+      ...(other && other.toLowerCase() !== d.name.toLowerCase() ? [el('span', { class: 'muted', text: `· ${other}` })] : []),
+      ...extensions('playerTags', d.name, d.gear).flat().filter(Boolean));
   }
 }
 
@@ -5120,7 +5134,7 @@ function renderPlayerExtensions(name, gear) {
   const wide = extensions('playerDetails', name, gear);
   $('#p-extensionwide-card').hidden = !wide.length;
   $('#p-extensionwide-body').replaceChildren(...wide);
-  const badges = extensions('playerBadges', name, gear).flat();
+  const badges = extensions('playerBadges', name, gear).flat().filter(Boolean); // (one with nothing to say answers null)
   $('#p-badges').hidden = !badges.length;
   $('#p-badges').replaceChildren(...badges);
   // the sections extensions add to the player page (the MMOCore extension: Money)
@@ -11440,7 +11454,7 @@ function renderServerAnalytics() {
     describe: (i) => {
       const x = days[i];
       return [
-        { value: x.players ? Ln(x.players, '{n} player', '{n} players') : L('Nobody played') },
+        { value: playersOn(x.players, buckets[i].start, buckets[i].end) },
         ...(x.players ? [
           { value: num(x.players - x.new), label: L('returning'), color: 'var(--series-1)' },
           { value: num(x.new), label: L('new'), color: 'var(--series-2)' },
