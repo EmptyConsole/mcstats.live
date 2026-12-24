@@ -487,6 +487,26 @@ public final class ItemModels {
 		return out;
 	}
 
+	/** One block on its own, for a block display: {@code {"q":[quads as above],"c":rgb of its tinted faces or -1}}. Null when nothing's baked for it. */
+	public static byte[] block(BlockRender render, int tint) {
+		StringBuilder b = new StringBuilder("{\"q\":[");
+		boolean any = false;
+		for (BlockRender.Part part : render.parts()) {
+			for (BakedQuad q : part.pick(0)) {
+				b.append(any ? "," : "").append('[');
+				any = true;
+				for (float v : q.positions()) {
+					num(b, v).append(',');
+				}
+				for (float v : q.uvs()) {
+					num(b, v).append(',');
+				}
+				b.append(q.tintIndex()).append(',').append(q.facing()).append(',').append(q.shade() ? 1 : 0).append(']');
+			}
+		}
+		return any ? b.append("],\"c\":").append(tint).append('}').toString().getBytes(StandardCharsets.UTF_8) : null;
+	}
+
 	private static StringBuilder num(StringBuilder b, float v) {
 		if (!Float.isFinite(v)) {
 			return b.append('0');

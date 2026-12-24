@@ -45,7 +45,7 @@ import org.slf4j.LoggerFactory;
 
 // Records public chat (plus joins, leaves, deaths and advancements) and hands it to the
 // uploader, which sends it to the dashboard in the background. Private messages
-// (/msg, /tell, /teammsg) are never recorded. Also reports what each player is wearing and
+// (/msg, /tell) are only recorded while the server's admins have switched that on (PlayersWhispers), /teammsg never. Also reports what each player is wearing and
 // carrying (GearReporter) and their advancements (AdvancementReporter), for their dashboard page,
 // shows chat sent from the dashboard in game (WebChatLink), and reports who's online (OnlineReporter).
 //
@@ -79,6 +79,8 @@ public final class ChatLogMod {
 	private static final Pattern WHISPER_COMMAND = Pattern.compile("(?i)/?(?:msg|tell|w)\\s+([A-Za-z0-9_.]{1,20})\\s+(\\S.*)", Pattern.DOTALL);
 	// set while this mod posts a web message itself, so the system-message logger doesn't log it again
 	private boolean postingWeb;
+	// whispers between players in game, for admins who see them all
+	private final PlayersWhispers whispers = new PlayersWhispers(this::sendWhisper);
 
 	// dir: the folder the mod's files go in (config/ on Fabric, plugins/mcstats/ on Paper). version: this mod's.
 	// minecraft: the game's, which goes in the User-Agent too (2.3.0), so the dashboard can offer the jar built
@@ -135,6 +137,11 @@ public final class ChatLogMod {
 			@Override
 			public void commands(java.util.List<String> off) {
 				McstatsCommands.setOff(off, server);
+			}
+
+			@Override
+			public void whispers(boolean log) {
+				whispers.set(log);
 			}
 		});
 		instance = this;
@@ -730,11 +737,15 @@ public final class ChatLogMod {
 		return out;
 	}
 
+	private boolean sendWhisper(String from, String to, String text, long at) {
+		return link.playersWhisper(from, to, text, at);
+	}
+
 	// Called by CommandsMixin before any command runs: a whisper (/msg, /tell, /w) to a player who isn't
 	// in game but has the dashboard open goes to them there instead of failing with "No player was
 	// found". The sender sees it the way the game shows one sent, with a [Web] tag. True if it was
 	// handled (the command doesn't run); anything else, including whispers between players in game,
-	// runs as usual and isn't recorded.
+	// runs as usual, and is only recorded while the server's admins see every whisper (PlayersWhispers).
 	public static boolean whisperToWeb(CommandSourceStack source, String command) {
 		ChatLogMod mod = instance;
 		MinecraftServer s = current;
@@ -743,6 +754,7 @@ public final class ChatLogMod {
 		// (AfkTracker); nothing about the command is kept
 		ServerPlayer typed = source.getPlayer();
 		if (typed != null) mod.online.active(typed.getUUID());
+		if (typed != null && mod.uploader.config().recordChat()) mod.whispers.command(s, typed, command.strip());
 		var m = WHISPER_COMMAND.matcher(command.strip());
 		if (!m.matches()) return false;
 		String to = m.group(1);

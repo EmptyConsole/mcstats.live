@@ -74,6 +74,10 @@ public final class PlayerHub {
 	private final ExecutorService tasks = dev.mcserverstats.compat.Compat.taskExecutor("mcstats-liveview-players");
 	private final TerrainHub terrain;
 	private final SkinCache skins;
+	private final AssetStore assetStore;
+	/** Where the model of each block seen in a block display is, or "" for one without (entity worker only). */
+	private final Map<String, String> blocks = new java.util.HashMap<>();
+	private static final int MAX_BLOCKS = 256;
 	private List<PlayerSample> latestList = List.of();
 	private Map<UUID, PlayerSample> latestMap = Map.of();
 	/** The samples {@link #latestMap} was made from (player worker only): one that's the same again needs no work. */
@@ -87,6 +91,7 @@ public final class PlayerHub {
 		this.entityRadiusBlocks = entityRadiusBlocks;
 		this.latestEntities = EntityFrame.empty(entityRadiusBlocks);
 		this.terrain = new TerrainHub(cameraChunkRadius);
+		this.assetStore = assetStore;
 		this.skins = new SkinCache(assetStore, tasks);
 	}
 
@@ -852,7 +857,42 @@ public final class PlayerHub {
 		}
 	}
 
-	private void publishEntities(EntityFrame frame) {
+	/** A block display says which block it shows; the page needs that block's model, kept among the assets like a skin. */
+	private EntityFrame withBlocks(EntityFrame frame) {
+		if (!terrain.atlasReady() || frame.entities().stream().noneMatch(PlayerHub::showsBlock)) {
+			return frame;
+		}
+		List<EntitySample> dressed = new ArrayList<>(frame.entities().size());
+		for (EntitySample entity : frame.entities()) {
+			dressed.add(showsBlock(entity) ? entity.withLook(entity.look().withModel(blockModel(entity.look().model()))) : entity);
+		}
+		return new EntityFrame(List.copyOf(dressed), frame.radius(), frame.throttled(), frame.at());
+	}
+
+	private static boolean showsBlock(EntitySample entity) {
+		return entity.look() != null && entity.look().display() != null && entity.look().model() != null;
+	}
+
+	private String blockModel(String state) {
+		String path = blocks.get(state);
+		if (path == null) {
+			if (blocks.size() >= MAX_BLOCKS) {
+				return null; // the page draws the block's item instead
+			}
+			byte[] bytes = terrain.block(state);
+			path = "";
+			if (bytes != null) {
+				String name = dev.mcserverstats.liveview.assets.AssetPipeline.sha256(bytes) + ".json";
+				assetStore.put(name, bytes, "application/json", true);
+				path = AssetStore.PREFIX + name;
+			}
+			blocks.put(state, path);
+		}
+		return path.isEmpty() ? null : path;
+	}
+
+	private void publishEntities(EntityFrame sampled) {
+		EntityFrame frame = withBlocks(sampled);
 		synchronized (lock) {
 			latestEntities = frame;
 			for (Viewer viewer : viewers.values()) {

@@ -62,6 +62,11 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
  */
 public final class TerrainSampler {
 	private static final Map<BlockState, String> STATE_NAMES = new ConcurrentHashMap<>();
+
+	/** A block and its state, like {@code minecraft:oak_stairs[facing=east,half=bottom]}. */
+	static String name(BlockState state) {
+		return STATE_NAMES.computeIfAbsent(state, BlockStateParser::serialize);
+	}
 	private static final Map<String, BiomeInfo> BIOMES = new ConcurrentHashMap<>();
 	private static final int SIDE = SectionSnapshot.SIDE;
 	/** Light that is the same everywhere in a section, which the game keeps as one number: by that number. */
@@ -543,7 +548,7 @@ public final class TerrainSampler {
 			}
 			Short known = ids.get(state);
 			if (known == null) {
-				String name = STATE_NAMES.computeIfAbsent(state, BlockStateParser::serialize);
+				String name = name(state);
 				int index = names.indexOf(name);
 				if (index < 0) {
 					index = names.size();

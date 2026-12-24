@@ -88,7 +88,7 @@ player was found" (the dashboard sends the mod who's on it whenever that changes
 Name: text`. In game, Tab after `/w`, `/msg` or `/tell` suggests those players too, marked `<web>`, along with everyone in
 game (the server answers that argument's suggestions instead of the game's own tab list). This uses the mod's first mixin, on the game's command handler: it only steps in for a whisper to someone who's
 on the dashboard and not in game, and if it ever can't apply, that's all that stops working. Whispers between players in
-game are never recorded or sent anywhere.
+game are left alone, and only sent to the dashboard if its admins switched on seeing them (2.29.0, below).
 From 1.6.1 the mod's answers can no longer get lost behind a ping, and a message the server was too busy to show within
 4 seconds is dropped rather than shown after the sender was told it failed. If no answer comes in time, the dashboard keeps
 the message as "sending…" and watches the log for it before saying it failed.
@@ -96,7 +96,10 @@ It's on from the start. To turn it off, set `web_chat=false` in the config file 
 seconds, and the dashboard tells people web chat was turned off on the server.
 **Liveview** (2.0.0 or newer): see [Liveview](#liveview) below.
 **/mcstats menus** (2.2.0 or newer): see [In-game menus](#in-game-menus-mcstats) below.
-**Never recorded:** private messages (`/msg`, `/tell`, `/w`, `/teammsg`) and commands. Let players know chat is logged.
+**Private messages** (`/msg`, `/tell`, `/w`) aren't recorded, unless the server's admins switch on **Admins can see all whispers** on the dashboard (2.29.0, Admin → Chat and deaths → Web chat; off
+to start with). Then the ones between players in game go to the Chat log of the server's admins, with plugins' names for them (`/pm`, `/r` and so on). They're read from the command as it's typed, so one a
+plugin then stops (a muted player's) is there too. The dashboard tells the mod whether it's on (`{"type":"whispers","log":…}`), and never with `record_chat=false`.
+**Never recorded:** `/teammsg` and every other command. Let players know chat is logged.
 **Not recording chat** (2.16.0): `record_chat=false` in the config file keeps what players say (chat, `/say`, `/me`) on
 the server: it isn't sent to the chat log or shown in Liveview. Web chat is off with it, since messages from the
 website and Discord are logged as chat. Joins, leaves, deaths and advancements are still logged unless

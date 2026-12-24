@@ -25,6 +25,23 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.29.0 (2026-12-24)
+
+Paintings, floating text and displays show in Liveview, and admins can choose to see every whisper.
+
+### Liveview
+
+- **Paintings** hang where they do in game, whichever they are. One added by a mod or data pack shows its back.
+- **Floating text** (text displays) shows with its colors, background and line breaks, turning to face you if it does in game.
+- **Item and block displays** show, with their size, turn and movement. An item with its own look from a resource pack shows as the plain item.
+  Text and items that a plugin only sends to players' games, as some hologram plugins do, aren't in the world, so they can't show.
+
+### Chat
+
+- **See every whisper**, if you switch it on: **Admin → Chat and deaths → Web chat** on your page. It's off to start with. Then `/msg`, `/tell` and `/w` between players in game,
+  and `/r` and the other names plugins like Essentials give them, show in the Chat log of everyone with the Admin page permission, from that moment on.
+  Until you switch it on, nothing about them leaves your server, and never with `record_chat=false`. Let your players know.
+
 ## 2.28.1 (2026-12-24)
 
 Fixes holes in the world and boxes in place of item frames in Liveview.

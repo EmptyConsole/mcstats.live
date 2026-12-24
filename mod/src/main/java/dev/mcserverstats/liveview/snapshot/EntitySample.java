@@ -25,6 +25,10 @@ public record EntitySample(
 		dimension = dimension == null ? "" : dimension;
 	}
 
+	public EntitySample withLook(Look other) {
+		return new EntitySample(id, uuid, type, dimension, x, y, z, yaw, pitch, health, width, height, baby, headYaw, item, other);
+	}
+
 	/** The same entity at other coordinates (a demo viewer's own, hub.Demo). */
 	public EntitySample at(double nx, double ny, double nz) {
 		return new EntitySample(id, uuid, type, dimension, nx, ny, nz, yaw, pitch, health, width, height, baby, headYaw, item, look);

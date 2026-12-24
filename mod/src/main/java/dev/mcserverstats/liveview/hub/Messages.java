@@ -530,6 +530,9 @@ public final class Messages {
 		out.append(",\"foil\":").append(look.foil());
 		out.append(",\"mainTint\":").append(look.mainTint());
 		out.append(",\"offTint\":").append(look.offTint());
+		if (look.display() != null) {
+			out.append(",\"display\":").append(look.display());
+		}
 		Look.Motion m = look.motion();
 		if (m != null) {
 			out.append(",\"motion\":{\"pose\":");

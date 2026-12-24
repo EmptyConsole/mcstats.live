@@ -120,6 +120,14 @@ public final class TerrainHub {
 		wanted = any;
 	}
 
+	/** The model of one block on its own (a block display), or null while there are no textures or for one that has none. */
+	byte[] block(String state) {
+		AssetBundle bundle = assets;
+		Tints colors = tints;
+		return bundle == null || colors == null ? null
+				: dev.mcserverstats.liveview.assets.ItemModels.block(bundle.models().render(state), colors.alone(dev.mcserverstats.liveview.assets.BlockModels.blockOf(state)));
+	}
+
 	public void setAssets(AssetBundle bundle) {
 		assets = bundle;
 		tints = new Tints(bundle.colormaps());

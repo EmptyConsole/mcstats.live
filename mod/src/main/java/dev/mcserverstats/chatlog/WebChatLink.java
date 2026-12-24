@@ -35,7 +35,8 @@ import com.google.gson.JsonParser;
 //
 // Liveview uses this connection too (see Live below), so from 2.8.0 it's open whenever web chat or Liveview is on.
 // With web_chat=false it says so when it connects (X-MCS-Web-Chat: off), and everything chat refuses: messages
-// and whispers from the dashboard, whispers typed in game to someone on the website.
+// and whispers from the dashboard, whispers typed in game to someone on the website. Whispers between players in game are
+// sent only while the server's admins have switched on seeing them (2.29.0, PlayersWhispers).
 //
 // Reconnects by itself with backoff, and pings every 30 seconds so a dead connection is noticed.
 final class WebChatLink {
@@ -79,6 +80,10 @@ final class WebChatLink {
 		// The /mcstats commands the dashboard's admins switched off (2.4.0): their ids, all of them each time.
 		// Said in the hello (commands_off) and whenever the list changes ({ type: "commands", off }).
 		default void commands(java.util.List<String> off) {}
+
+		// Whether to send whispers between players in game (2.29.0): only while the server's admins have switched on seeing
+		// them on the dashboard. Said each time the connection opens and whenever it changes ({ type: "whispers", log }).
+		default void whispers(boolean log) {}
 	}
 
 	// Liveview (2.0.0) borrows this connection for three small things: telling the dashboard whether it's on
@@ -313,6 +318,21 @@ final class WebChatLink {
 		return true;
 	}
 
+	// A whisper between two players in game (2.29.0), for the admins who see them all. at: when it was sent. False while
+	// not connected.
+	boolean playersWhisper(String from, String to, String text, long at) {
+		WebSocket ws = socket;
+		if (ws == null) return false;
+		JsonObject m = new JsonObject();
+		m.addProperty("type", "players_whisper");
+		m.addProperty("from", from);
+		m.addProperty("to", to);
+		m.addProperty("text", text);
+		m.addProperty("ts", at);
+		send(ws, m.toString());
+		return true;
+	}
+
 	// A player's mcstats account (2.3.0, the dashboard's src/accounts/connect.js): action "status", "connect" (with the
 	// email they typed) or "disconnect". done gets the dashboard's answer, { ok, error?, email?, confirmed?,
 	// emailed?, page? }, on a background thread; if the website isn't connected or doesn't answer in time,
@@ -424,6 +444,10 @@ final class WebChatLink {
 				}
 			}
 			webPlayers = Map.copyOf(names);
+			return;
+		}
+		if (type.equals("whispers")) { // whether admins see every whisper (2.29.0)
+			handler.whispers(m.has("log") && m.get("log").getAsBoolean());
 			return;
 		}
 		if (type.equals("ack")) { // the dashboard's answer to a whisper or account request sent up

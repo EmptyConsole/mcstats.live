@@ -14,6 +14,8 @@ public final class Tints {
 	private static final int FOLIAGE_DEFAULT = 0x48B518;
 	private static final int DRY_FOLIAGE_DEFAULT = 0xA0732D;
 
+	private static final int GRASS_ALONE = 0x7CBD6B; // GrassColor.getDefaultColor: temperature 0.5, downfall 1
+
 	enum Source {
 		NONE,
 		GRASS,
@@ -93,6 +95,11 @@ public final class Tints {
 			case REDSTONE -> redstone(power);
 			case STEM -> stem(age);
 		};
+	}
+
+	/** The color of a tinted block that isn't in the world (a block display), as the game has it with no biome to go by; or -1. */
+	public int alone(String block) {
+		return source(block) == Source.GRASS ? GRASS_ALONE : color(block, 0, 0, null, 0, 0);
 	}
 
 	int water(BiomeInfo biome) {

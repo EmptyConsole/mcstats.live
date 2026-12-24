@@ -601,12 +601,19 @@ Entity samples and player samples carry `"look":{"light","texture"?,"model"?,"va
 
 - `light`: sky light × 16 + block light, at the entity's block. The page tints the model with the same lightmap as the terrain.
 - `texture`: the exact texture id of a data-driven variant (wolf, cat, pig, cow, chicken, frog), already picked for baby, tame and so on.
-- `model`: the variant's model type (`normal`, `cold`, `warm`).
+- `model`: the variant's model type (`normal`, `cold`, `warm`), or a block display's model (below).
 - `variant`: the serialized name of an enum variant (fox, rabbit, parrot, llama, axolotl, horse, mooshroom). Before 26.1 a dark brown horse is `darkbrown`, as its texture is named (2.26.3).
 - `wool`: sheep wool color as 0xRRGGBB, -2 when sheared, -1 otherwise.
 - `armor` and `dye`: equipment asset ids for head, chest, legs and feet (`""` for none), and the dyed color per slot (-1 when undyed).
 - `main` and `off`: the held item ids. From 2.28.1 an item frame has what's in it in `main` (with `mainTint`, and `foil` 16 for a glint), how far it's
   turned in `variant` (`"0"` to `"7"`), and `foil` 512 when the frame itself isn't seen; a falling block has its block in `main`.
+- A painting (2.29.0) has which it is in `texture` (`minecraft:painting/kebab`) and its size in blocks in `variant` (`"4x3"`). Its position is its middle. The page takes the picture
+  from the game's own files (`/api/mc/textures/painting/`).
+- `display`: on text, item and block displays (2.29.0), `{"b","d","m"}` and what each kind adds. `b`: how it turns to the viewer (0 not, 1 around its upright axis, 2 up and down,
+  3 both). `d`: how many ticks a change of `m` takes. `m`: 14 numbers, translation, left rotation (xyzw), scale, right rotation (xyzw). Text has `text` (`[[text, rgb or -1, flags]]`, as
+  tooltips), `w` line width, `bg` argb, `o` opacity and `f` (1 shadow, 2 seen through walls, 4 the game's own background, 8 left, 16 right). An item has `ctx`, the display context,
+  and is in `main`, with `mainTint` and `foil` 16. A block display has its block in `main`, and in `model` the asset with its model, `{"q":[quads as in the items file],"c":rgb of the
+  tinted faces or -1}`; without one the page draws the block's item. `light` is the display's own brightness when it has one.
 - `cape`: the hashed cape asset path, for players only.
 
 The models file adds `variants` (climate → layer, for example `cold_pig#main`), `armor` (the `#helmet`, `#chestplate`, `#leggings` and `#boots` layers per mob), and on `player`: `cape`, `wideArmor` and `slimArmor`. The atlas meta adds `equipment`, an object of the form `{asset:{kind:[[textureKey, undyedColor|null]]}}`, read from `assets/*/equipment/*.json`.

@@ -6,12 +6,12 @@ import java.util.List;
  * How a mob or player looks right now, beyond its type. Copied on the server thread.
  *
  * @param light    sky light in the high nibble, block light in the low one, at the entity's block
- * @param texture  exact texture id from a data-driven variant (wolf, cat, pig, cow, chicken, frog), or null
- * @param model    the variant's model type ("normal", "cold", "warm"), or a fish's shape (a tropical fish's "large", a
+ * @param texture  exact texture id from a data-driven variant (wolf, cat, pig, cow, chicken, frog) or a painting's (2.29.0), or null
+ * @param model    a block display's block state, until the hub puts where its model is (2.29.0); otherwise the variant's model type ("normal", "cold", "warm"), or a fish's shape (a tropical fish's "large", a
  *                 salmon's "small", "medium" or "large", a pufferfish's "small", "medium" or "big"), where it changes the
  *                 geometry, or null
  * @param variant  the serialized name of an enum variant (fox, rabbit, parrot, llama, axolotl, horse, mooshroom) or of a
- *                 tropical fish's pattern, or how far what's in an item frame is turned ("0" to "7"), or null
+ *                 tropical fish's pattern, or how far what's in an item frame is turned ("0" to "7"), or a painting's size in blocks ("4x3"), or null
  * @param wool     sheep wool color 0xRRGGBB, -2 when sheared, -1 otherwise
  * @param armor    equipment asset ids for head, chest, legs, feet ("" for none)
  * @param dye      dyed color per armor slot, -1 for undyed
@@ -25,6 +25,7 @@ import java.util.List;
  *                 cloud, the potion's color; a tropical fish's body color
  * @param offTint  the same for the off hand; the color of a tropical fish's pattern
  * @param motion   how the body is moving right now, for the page's animation
+ * @param display  for a text, item or block display (2.29.0), how it's shown, as JSON ({@code mc.Displays}), or null
  */
 public record Look(
 		int light,
@@ -40,7 +41,8 @@ public record Look(
 		int foil,
 		int mainTint,
 		int offTint,
-		Motion motion) {
+		Motion motion,
+		String display) {
 	/** Foil bit: an arrow shot at full charge (it trails crit particles). */
 	public static final int FOIL_CRIT = 64;
 	/** Foil bit: a dangerous (blue) wither skull. */
@@ -59,7 +61,11 @@ public record Look(
 	}
 
 	public Look withCape(String path) {
-		return new Look(light, texture, model, variant, wool, armor, dye, mainHand, offHand, path, foil, mainTint, offTint, motion);
+		return new Look(light, texture, model, variant, wool, armor, dye, mainHand, offHand, path, foil, mainTint, offTint, motion, display);
+	}
+
+	public Look withModel(String path) {
+		return new Look(light, texture, path, variant, wool, armor, dye, mainHand, offHand, cape, foil, mainTint, offTint, motion, display);
 	}
 
 	/**

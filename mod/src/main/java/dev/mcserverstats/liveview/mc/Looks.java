@@ -52,7 +52,7 @@ public final class Looks {
 			return read(entity);
 		} catch (Throwable thrown) {
 			LogOnce.warn("look-" + Ids.entityType(entity), "Liveview could not read how a " + Ids.entityType(entity) + " looks", thrown);
-			return new Look(0xF0, null, null, null, -1, List.of(), List.of(), "minecraft:air", "minecraft:air", null, 0, -1, -1, Look.Motion.STILL);
+			return new Look(0xF0, null, null, null, -1, List.of(), List.of(), "minecraft:air", "minecraft:air", null, 0, -1, -1, Look.Motion.STILL, null);
 		}
 	}
 
@@ -170,6 +170,8 @@ public final class Looks {
 		//$$ 	variant = "darkbrown"; // a horse's: the page looks for the texture by this, and its file is horse_darkbrown.png
 		//$$ }
 		//#endif
+		String display = null;
+		int light = light(entity);
 		int wool = -1;
 		if (entity instanceof net.minecraft.world.entity.animal.sheep.Sheep sheep) {
 			wool = sheep.isSheared() ? -2 : color(sheep.getColor());
@@ -264,6 +266,28 @@ public final class Looks {
 			if (frame.isInvisible()) {
 				foil |= Look.FOIL_UNSEEN;
 			}
+		} else if (entity instanceof net.minecraft.world.entity.decoration.painting.Painting painting) {
+			var holder = painting.getVariant();
+			//#if MC >= 1.21
+			texture = holder.value().assetId().toString().replaceFirst(":", ":painting/");
+			variant = holder.value().width() + "x" + holder.value().height();
+			//#else
+			//$$ texture = holder.unwrapKey().map(k -> k.identifier().toString().replaceFirst(":", ":painting/")).orElse(null);
+			//$$ variant = holder.value().getWidth() / 16 + "x" + holder.value().getHeight() / 16;
+			//#endif
+		} else if (entity instanceof net.minecraft.world.entity.Display shown) {
+			Displays.Shown s = Displays.read(shown);
+			display = s.json();
+			model = s.block();
+			if (s.light() >= 0) {
+				light = s.light();
+			}
+			ItemStack stack = s.item();
+			main = model != null ? dev.mcserverstats.liveview.assets.BlockModels.blockOf(model) : Ids.item(stack);
+			mainTint = tint(stack);
+			if (stack != null && !stack.isEmpty() && stack.hasFoil()) {
+				foil |= 16;
+			}
 		} else if (entity instanceof net.minecraft.world.entity.item.FallingBlockEntity falling) {
 			main = Ids.item(new ItemStack(falling.getBlockState().getBlock()));
 		//#if MC >= 1.20.5
@@ -275,7 +299,7 @@ public final class Looks {
 		//$$ 	mainTint = cloud.getColor() & 0xFFFFFF;
 		//#endif
 		}
-		return new Look(light(entity), texture, model, variant, wool, armor, dye, main, off, null, foil, mainTint, offTint, motion(entity));
+		return new Look(light, texture, model, variant, wool, armor, dye, main, off, null, foil, mainTint, offTint, motion(entity), display);
 	}
 
 	//#if MC < 1.21.5
