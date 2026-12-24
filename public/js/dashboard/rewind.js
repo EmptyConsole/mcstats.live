@@ -19,6 +19,7 @@
 // Under the world is what a moderator looks for, over time (LANES): how fast the player turned, clicked and moved, whom
 // they hit from how far, and whether they were in the air, so the moment worth watching can be seen before it's watched.
 
+import { groupName, groupTag } from '/js/dashboard/moderation.js';
 import { evenTimes, lastAt as at, Path } from '/js/dashboard/motion.js';
 
 const TICK = 50;
@@ -362,7 +363,7 @@ const seconds = (ms, long) => {
 // given when it loaded, and its elements by id, so both stay the same ones too.
 let kept = null; // { player, stage, hooks, owner: the rewind that has it now, parts: the renderer, once it's asked for }
 let loads = 0;
-const IDLE = { place: () => null, openChests: () => [], container: () => null, inventory() {}, onFrame() {}, placeName: () => '', dt: () => 0, jumped: () => false, fullscreen() {} };
+const IDLE = { place: () => null, group: () => null, groupTag: () => null, openChests: () => [], container: () => null, inventory() {}, onFrame() {}, placeName: () => '', dt: () => 0, jumped: () => false, fullscreen() {} };
 
 function makeStage() {
   const stage = el('div', { class: 'lv-stage rw-stage', id: 'rw-stage' });
@@ -431,10 +432,14 @@ export async function mountRewind(host, d) {
   let now = from, playing = false, speed = 1, jumped = true, moved = 0, follow = 'first', mine = '', watching = null;
   const openNow = () => (rec ? rec.opened.filter((o) => now >= o.from && now < o.to && o.dimension === lv.cameraDim()).map((o) => o.at) : []);
   const base = window.MCS?.base || '';
+  const groupFor = (uuid) => (uuid === d.uuid ? d.groups?.[0] : d.around?.[uuid]) ?? null;
   Object.assign(hooks, {
     TIME: 6000,
     url: (u) => (typeof u === 'string' ? u.replace('/api/liveview/assets/', '/api/moderation/assets/') : u),
     dt: () => moved, jumped: () => jumped,
+    // whoever's LuckPerms group is known has it over their head and in the list of players
+    group: (uuid) => { const g = groupFor(uuid); return g && { name: groupName(g), color: g.color ? parseInt(g.color.slice(1), 16) : 0xaaaaaa }; },
+    groupTag: (uuid) => { const g = groupFor(uuid); return g && groupTag(g); },
     place: (key) => rec.actors.get(key)?.shown.at(now) ?? null,
     openChests: openNow, cloudsAt: () => 192 - (d.origin?.[1] ?? 64),
     // where the camera is, in the world's own coordinates when the server shows them

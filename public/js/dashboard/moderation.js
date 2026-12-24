@@ -42,6 +42,12 @@ export function what(r) {
 const VERDICTS = { cheating: LA('Cheating'), clean: LA('Not cheating'), unsure: LA('Unsure') };
 const verdictTag = (v) => (v ? el('span', { class: `rw-verdict rw-${v}`, text: VERDICTS[v] }) : null);
 
+// A LuckPerms group as a tag beside a name, in its own colour (rewind.js has them too). Its name is the one the server
+// gave it, or its id tidied up.
+export const groupName = (g) => g.name || g.id.replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+export const groupTag = (g, title = LA('LuckPerms group: {id}', { id: g.id })) => el('span', { class: 'rw-group', title, style: g.color ? `--c:${g.color}` : null }, el('i'), el('bdi', { text: groupName(g) }));
+const groupTags = (list) => (list?.length ? el('span', { class: 'rw-groups' }, ...list.map((g) => groupTag(g))) : null);
+
 /* ---------- the list ---------- */
 
 const view = { data: null, at: 0, q: '', sort: 'new', show: 'open', limit: 60 };
@@ -61,7 +67,7 @@ const plain = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').to
 
 function found() {
   const words = plain(view.q).split(/\s+/).filter(Boolean);
-  const rows = view.data.rows.filter((r) => SHOWS[view.show][1](r) && words.every((w) => (r.words ??= plain([r.name, r.source_name, r.check, r.reason, r.by, r.kind, r.verdict && VERDICTS[r.verdict], r.backend].join(' '))).includes(w)));
+  const rows = view.data.rows.filter((r) => SHOWS[view.show][1](r) && words.every((w) => (r.words ??= plain([r.name, r.source_name, r.check, r.reason, r.by, r.kind, r.verdict && VERDICTS[r.verdict], r.backend, ...(r.groups || []).flatMap((g) => [g.id, groupName(g)])].join(' '))).includes(w)));
   if (view.sort === 'often') {
     const n = new Map();
     for (const r of view.data.rows) n.set(r.uuid, (n.get(r.uuid) || 0) + 1);
@@ -73,7 +79,7 @@ function found() {
 function row(r) {
   return el('a', { class: `rw-row${r.verdict ? ' rw-done' : ''}`, href: `#/admin/rewinds/${r.id}` },
     headImg(r.name, 32),
-    el('span', { class: 'rw-who' }, el('strong', { text: r.name }), el('span', { class: 'rw-what', text: what(r), title: what(r) })),
+    el('span', { class: 'rw-who' }, el('span', { class: 'rw-name' }, el('strong', { text: r.name }), groupTags(r.groups)), el('span', { class: 'rw-what', text: what(r), title: what(r) })),
     r.flags > 1 ? el('span', { class: 'rw-count', title: LAn(r.flags, '{n} flag', '{n} flags') }, el('b', { text: num(r.flags) }), ' ', LA('flags')) : el('span', { class: 'rw-count' }),
     el('span', { class: 'rw-tags' }, verdictTag(r.verdict), r.saved ? el('span', { class: 'an-tag', text: LA('Saved') }) : null,
       r.status === 'recording' ? el('span', { class: 'an-tag rw-live', text: LA('Recording') }) : r.status === 'none' ? el('span', { class: 'an-tag', text: LA('No recording') }) : null),
@@ -97,7 +103,7 @@ function listCard() {
   const list = el('div', { class: 'rw-list' });
   const more = el('button', { type: 'button', class: 'btn', text: LA('Show more') });
   more.addEventListener('click', () => { view.limit += 100; draw(); });
-  const search = el('input', { class: 'adm-input rw-search', type: 'search', placeholder: LA('Player, check, or who flagged them'), 'aria-label': LA('Search rewinds'), autocomplete: 'off', spellcheck: 'false' });
+  const search = el('input', { class: 'adm-input rw-search', type: 'search', placeholder: LA('Player, group, check, or who flagged them'), 'aria-label': LA('Search rewinds'), autocomplete: 'off', spellcheck: 'false' });
   search.value = view.q;
   search.addEventListener('input', () => { view.q = search.value.trim(); view.limit = 60; draw(); });
   const sort = el('select', { class: 'adm-input', 'aria-label': LA('Sort by') }, ...Object.entries(SORTS).map(([v, [text]]) => el('option', { value: v, text })));
@@ -343,6 +349,37 @@ function playerCard(d) {
   d.earlier.length ? el('div', { class: 'rw-earlier' }, ...d.earlier.map((r) => el('a', { href: `#/admin/rewinds/${r.id}` }, el('span', { text: r.kind === 'record' ? LA('Recording') : r.check || LA('Flagged by a player') }), verdictTag(r.verdict), el('span', { class: 'muted', text: ago(r.at / 1000) })))) : null);
 }
 
+// What their LuckPerms groups may do, each group's own permissions and then those of the groups it inherits from. A fly or
+// bypass permission is often the whole answer to a flag.
+function permsCard(d) {
+  if (!d.groups?.length) return null;
+  const title = LA('What their group can do');
+  if (!d.perms) {
+    return card(title, null, groupTags(d.groups), note(d.perms_need ? LA('To see each group’s LuckPerms permissions here, update the mod to version {needs} or newer.', { needs: d.perms_need })
+      : LA('The server hasn’t sent this group’s permissions.')));
+  }
+  const rows = [], none = el('p', { class: 'adm-note', text: LA('No permission matches.'), hidden: '' });
+  const parts = d.perms.map((g) => {
+    const list = [...g.perms].sort((a, b) => (b.p === '*') - (a.p === '*') || a.p.localeCompare(b.p)).map((x) => {
+      const li = el('li', { class: x.no ? 'rw-denied' : '' }, el('code', { text: x.p }), x.p === '*' ? el('span', { text: LA('everything') }) : null,
+        x.no ? el('span', { text: LA('denied') }) : null, x.in ? el('span', { text: LA('only in {where}', { where: x.in }) }) : null);
+      rows.push({ li, words: plain(`${x.p} ${x.in || ''}`) });
+      return li;
+    });
+    const n = g.perms.length + (g.more || 0);
+    return el('section', {}, el('h3', {}, groupTag(g), el('span', { class: 'card-sub', text: [g.own ? null : LA('inherited'), n ? LAn(n, '{n} permission', '{n} permissions') : LA('no permissions of its own')].filter(Boolean).join(', ') })),
+      list.length ? el('ul', { dir: 'ltr' }, ...list) : null, g.more ? note(LA('and {n} more', { n: num(g.more) })) : null);
+  });
+  const search = rows.length > 12 ? el('input', { class: 'adm-input', type: 'search', placeholder: LA('Find a permission, like fly'), 'aria-label': LA('Find a permission'), autocomplete: 'off', spellcheck: 'false' }) : null;
+  search?.addEventListener('input', () => {
+    const q = plain(search.value.trim());
+    for (const r of rows) r.li.hidden = !r.words.includes(q);
+    for (const p of parts) p.hidden = !!q && !p.querySelector('li:not([hidden])');
+    none.hidden = rows.some((r) => !r.li.hidden);
+  });
+  return card(title, LA('LuckPerms permissions, as they are now'), search, el('div', { class: 'rw-perms', tabindex: '0', role: 'region', 'aria-label': title }, ...parts, none));
+}
+
 function chatCard(d) {
   if (!d.chat.length) return null;
   return card(LA('Chat around then'), null, el('div', { class: 'rw-chat' }, ...d.chat.map((m) => el('div', { class: m.name === d.name ? 'rw-them' : '' }, el('time', { text: fmt(m.at / 1000, { hour: 'numeric', minute: '2-digit', second: '2-digit' }) }), el('strong', { text: m.name || '' }), ' ', m.text))));
@@ -359,11 +396,12 @@ async function showOne(root, id) {
   document.title = `${d.name} · ${LA('Moderation')} · ${SITE}`;
   const host = el('div', { class: 'rw-host' }), left = el('div', { class: 'rw-col' }), right = el('div', { class: 'rw-col' });
   root.replaceChildren(el('a', { class: 'back', href: '#/admin/rewinds', text: LA('← All rewinds') }),
-    el('header', { class: 'rw-top' }, headImg(d.name, 64), el('div', {}, el('h1', {}, el('a', { href: `#/player/${d.uuid}`, text: d.name, title: LA('Their page') })), el('p', { text: headline(d) }))),
+    el('header', { class: 'rw-top' }, headImg(d.name, 64), el('div', {}, el('div', { class: 'rw-title' }, el('h1', {}, el('a', { href: `#/player/${d.uuid}`, text: d.name, title: LA('Their page') })), groupTags(d.groups)), el('p', { text: headline(d) }))),
     host, el('div', { class: 'rw-cols' }, left, right));
+  const perms = permsCard(d); // (made once: what's typed in its search stays when the recording is in)
   const rest = (proof) => {
     left.replaceChildren(...[reviewCard(root, d), flagsCard(d), chatCard(d)].filter(Boolean));
-    right.replaceChildren(sideCard(d, proof), playerCard(d));
+    right.replaceChildren(...[sideCard(d, proof), perms, playerCard(d)].filter(Boolean));
   };
   rest(null);
   if (!d.parts) {

@@ -150,8 +150,13 @@ place, its camera is their eyes, and what it's sent is written down.
 - from the mod, `{"type":"moderation_info","v":1,"on","liveview","anticheats":[{"id","name"}],"recording":[{"name","until"}]}`, when any of it changes.
 
 **Uploads**, with the mod's key like every other: `POST /api/ingest/moderation` takes events (a rewind started, a flag, a
-rewind ended), `/api/ingest/rewind/part?id=&n=` one part, `/api/ingest/rewind/needs` which textures the dashboard hasn't got, and
+rewind ended, and from 2.28.0 `groups`, below), `/api/ingest/rewind/part?id=&n=` one part, `/api/ingest/rewind/needs` which textures the dashboard hasn't got, and
 `/api/ingest/rewind/asset?name=` one of those.
+
+**LuckPerms groups** (2.28.0): the event that starts a rewind has `ctx.groups`, the ids of the groups the player was put in, the primary one
+first. What the groups may do is an event without a rewind's id, sent 15 seconds after the start, when it changes (looked at once a minute) and again after the
+web chat socket reconnects: `{"t":"groups","groups":[{"id","parents":[ids],"perms":[{"p","no":true,"in":"world=nether"}],"more"}]}`. It always has every group and
+replaces the last. `no`: denied; `in`: where it counts; `more`: how many were left out (500 a group are sent, and about 150 KB in all).
 
 **A part** is a zlib stream of at most about 900 KB, holding records one after another:
 

@@ -614,7 +614,7 @@ function buildPlayer(player) {
     if (built) {
       const root = new THREE.Group();
       root.add(built.turn);
-      const label = nameSprite(player.name || player.uuid.slice(0, 8));
+      const label = nameSprite(player.name || player.uuid.slice(0, 8), REWIND && player.name ? DEMO.group(player.uuid) : null);
       label.position.set(0, 2.19, 0);
       root.add(label);
       const look = player.look || {};
@@ -657,7 +657,7 @@ function buildPlayer(player) {
     model.add(joint);
     joints[name] = joint;
   }
-  const label = nameSprite(player.name || player.uuid.slice(0, 8));
+  const label = nameSprite(player.name || player.uuid.slice(0, 8), REWIND && player.name ? DEMO.group(player.uuid) : null);
   label.position.set(0, 2.25, 0);
   root.add(label);
   root.userData = { kind: 'player', uuid: player.uuid, joints, skin: player.skin || '', skinModel: player.skinModel || '', hasTexture: !!texture, walk: 0, last: null };
@@ -2707,9 +2707,11 @@ function dollCanvas(p) {
 }
 
 // ---------- name tags: the game's font, 0.025 blocks per font pixel, the 25% black background ----------
-function nameSprite(text) {
+// rank: { name, color }, a player's LuckPerms group, written before the name as servers do with a rank (rewinds only)
+function nameSprite(text, rank = null) {
   const group = new THREE.Group();
-  const segs = plain(text);
+  const segs = rank ? [...plain(`[${rank.name}] `, rank.color), ...plain(text)] : plain(text);
+  if (rank) text = `[${rank.name}] ${text}`;
   const s = 4;
   const c = files.font ? textCanvas(segs, s, { shadow: false, bg: 'rgba(0,0,0,0.25)', pad: 1 }) : null;
   let canvasEl = c;
@@ -5658,6 +5660,8 @@ function paintSide(force) {
     label.append(Object.assign(document.createElement('span'), { className: 'lv-name', textContent: p.name || p.uuid.slice(0, 8) }),
       Object.assign(document.createElement('small'), { textContent: [Number.isFinite(p.health) ? (p.health / 2).toFixed(1) + ' ♥' : '', cap(p.gameMode || ''), dimName(p.dimension),
         Number.isFinite(p.x) && !REWIND ? Math.floor(p.x) + ' ' + Math.floor(p.y) + ' ' + Math.floor(p.z) : ''].filter(Boolean).join(', ') }));
+    const tag = REWIND ? DEMO.groupTag(p.uuid) : null;
+    if (tag) label.querySelector('.lv-name').after(tag);
     head.append(faceCanvas(p, 'lv-face'), label);
     const look = document.createElement('div');
     look.className = 'lv-acts';

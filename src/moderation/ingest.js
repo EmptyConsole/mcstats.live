@@ -5,6 +5,7 @@
 //       reason, dimension, origin: [x, y, z], ctx: { … } }        someone was flagged, or staff record them; a recording began
 //     { t: 'flag', id, at, source, source_name, check, detail, vl, by?, n }   another flag while it runs (n: how many like it)
 //     { t: 'end', id, start, end, ok, why? }                      it's all been sent (ok), or why there's no recording
+//     { t: 'groups', groups: [ … ] }                             what each LuckPerms group may do (groups.js; mod 2.28.0)
 //     -> { ok: true, refused: [ids] }                             refused: this side won't keep these; stop sending them
 //   POST /api/ingest/rewind/part?id=&n=      a piece of the recording, bytes      (the next three: in the Worker, straight to
 //   POST /api/ingest/rewind/needs { id, names }   which assets it's drawn with -> { missing: [names] }    the RewindStore)
@@ -14,6 +15,7 @@
 // the button on the Moderation page). Times are unix ms. start and end are where the recording begins and ends.
 import { json, UUID_RE } from '../core/util.js';
 import { planOf, settingsOf, SOURCE_RE } from './plan.js';
+import { cleanGroups, groupOf, keepGroupPerms } from './groups.js';
 import { ASSET_NAME, MAX_ASSET, MAX_ASSETS, MAX_PART, MAX_PARTS, REWIND_ID, rewindStore } from './store.js';
 
 export const KINDS = ['anticheat', 'player', 'staff', 'record'];
@@ -47,6 +49,7 @@ export async function ingestModeration(request, env) {
   const refused = new Set();
   const on = settingsOf(env).on;
   for (const e of events) {
+    if (e?.t === 'groups') { await keepGroupPerms(env, e); continue; }
     const id = typeof e?.id === 'string' && REWIND_ID.test(e.id) ? e.id : null;
     if (!id) continue;
     if (e.t === 'start') { if (!on || !(await start(env, id, e))) refused.add(id); }
@@ -68,11 +71,15 @@ async function start(env, id, e) {
   const at = when(e.at);
   const by = { uuid: typeof e.by?.uuid === 'string' && UUID_RE.test(e.by.uuid) ? e.by.uuid.toLowerCase() : null, name: text(e.by?.name, 60) };
   const place = Array.isArray(e.origin) && e.origin.length === 3 && e.origin.every(Number.isFinite) ? e.origin : [null, null, null];
+  // their LuckPerms groups as they are at this moment: an older mod doesn't say them here, only the main one with who's online
+  const ctx = cleanCtx(e.ctx), groups = cleanGroups(e.ctx?.groups);
+  if (!groups.length) groups.push(...[await groupOf(env, uuid)].filter(Boolean));
+  if (groups.length) ctx.groups = groups;
   const row = await env.DB.prepare(
     `INSERT INTO rewinds (id, at_ms, uuid, name, kind, source, source_name, check_name, detail, reason, by_uuid, by_name, backend, dimension, x, y, z, ctx, status, flags, vl, touched_at)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, 'recording', 0, ?19, ?20) ON CONFLICT(id) DO NOTHING RETURNING id`
   ).bind(id, at, uuid, name, e.kind, source, text(e.source_name, 40), text(e.check, 80), text(e.detail, 300), text(e.reason, 200), by.uuid, by.name, env.BACKEND || '',
-    text(e.dimension, 120), ...place, JSON.stringify(cleanCtx(e.ctx)), number(e.vl), Date.now()).first();
+    text(e.dimension, 120), ...place, JSON.stringify(ctx), number(e.vl), Date.now()).first();
   // (sent again after an answer that got lost: it's here already, and its first flag with it)
   if (row && e.kind !== 'record') await flag(env, id, { ...e, at });
   return true;

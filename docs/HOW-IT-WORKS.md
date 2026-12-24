@@ -948,6 +948,12 @@ a tick, within one share of the tick for all recordings together, and again only
 reads the game; one worker thread writes it all down, the seconds before the flag first. It's sent
 here in zipped parts of about a megabyte while it's made. [mod/PROTOCOL.md](../mod/PROTOCOL.md#rewinds-2260) has the format.
 
+**LuckPerms groups** (`src/moderation/groups.js`). A rewind keeps the player's groups as they were (`ctx.groups`): all the ones they were put in from mod
+2.28.0, their primary one, as last sent with who's online, from an older mod. A rewind made before groups were kept shows the one they're in now. The tags are in
+the list, beside the name on a rewind's page, over players' heads and in its list of players (everyone else's is their primary group now). They don't need the LuckPerms
+extension to be on. **What their group can do** lists each group's own permissions and then those of the groups it inherits from, as they are now; the mod (2.28.0) sends
+them when they change, and they're kept in `group_perms`, for each backend apart. Only the Moderation API ever answers with them.
+
 **Where it's kept.** The list, flags, verdicts and notes are in the server's own database (`rewinds`, `flags`, `staff`). The recordings
 are in a **RewindStore**, a Durable Object of their own for each server (`src/moderation/store.js`), so megabytes of terrain never slow
 down the pages' own database. The textures they're drawn with are kept there once and shared by every rewind.

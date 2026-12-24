@@ -20,6 +20,7 @@ import { json } from '../core/util.js';
 import { MOD } from '../mod/modinfo.gen.js';
 import { compareVersions } from '../mod/modupdate.js';
 import { linkStatus, recordPlayer, tellModeration } from '../live/link.js';
+import { GROUPS_MOD, groupOf, groupsAround, groupsNow, permissionsOf, tagger } from './groups.js';
 import { changeSettings, planOf, settingsOf } from './plan.js';
 import { dropRewinds, makeRoom } from './ingest.js';
 import { bodyOf, playerName } from './staff.js';
@@ -39,13 +40,14 @@ export const canRun = (perms) => !!(perms?.super || perms?.admin || perms?.staff
 
 async function state(env, who) {
   const plan = planOf(env);
-  const [rows, link, sources] = await Promise.all([
+  const [rows, link, sources, now, tag] = await Promise.all([
     env.DB.prepare(
       `SELECT id, at_ms AS at, uuid, name, kind, source, source_name, check_name, reason, by_name, backend, status, start_ms, end_ms, flags, vl, verdict, verdict_by IS NOT NULL AS reviewed, saved,
-              note IS NOT NULL AS noted FROM rewinds ORDER BY at_ms DESC LIMIT ${plan.cap + 50}`
+              note IS NOT NULL AS noted, json_extract(ctx, '$.groups') AS groups FROM rewinds ORDER BY at_ms DESC LIMIT ${plan.cap + 50}`
     ).all().then((r) => r.results),
     linkStatus(env),
     env.DB.prepare('SELECT source AS id, MAX(source_name) AS name, SUM(n) AS n FROM flags GROUP BY source ORDER BY n DESC LIMIT 40').all().then((r) => r.results),
+    groupsNow(env), tagger(env),
   ]);
   const version = link?.version ?? link?.last_version ?? null;
   return json({
@@ -63,6 +65,8 @@ async function state(env, who) {
       id: r.id, at: r.at, uuid: r.uuid, name: r.name, kind: r.kind, source: r.source, source_name: r.source_name, check: r.check_name, reason: r.reason, by: named(r.by_name),
       ...(r.backend && { backend: r.backend }), status: r.status, secs: r.end_ms ? Math.round((r.end_ms - r.start_ms) / 1000) : null, flags: r.flags, vl: r.vl,
       verdict: r.verdict, saved: !!r.saved, noted: !!r.noted,
+      // their LuckPerms groups then, or for a rewind from before those were kept, the one they're in now
+      groups: (r.groups ? JSON.parse(r.groups) : [now.get(r.uuid)].filter(Boolean)).map(tag),
     })),
   });
 }
@@ -81,7 +85,14 @@ async function one(env, who, id) {
   ]).then((all) => all.map((x) => x.results));
   let ctx = {};
   try { ctx = JSON.parse(r.ctx || '{}'); } catch { /* nothing known */ }
+  const now = ctx.groups ? null : await groupOf(env, r.uuid), ids = ctx.groups ?? (now ? [now] : []);
+  const tag = await tagger(env);
+  const [around, perms] = await Promise.all([groupsAround(env, Math.floor((r.start_ms ?? r.at_ms) / 1000), Math.ceil((r.end_ms ?? r.at_ms) / 1000)), permissionsOf(env, r.backend, ids, tag)]);
+  const version = ids.length && !perms ? await linkStatus(env).then((l) => l?.version ?? l?.last_version ?? null) : null;
   return json({
+    // LuckPerms: the player's groups (then: as they were when flagged), everyone else's main one, and what the player's may do
+    groups: ids.map(tag), groups_then: !!ctx.groups, around: Object.fromEntries(Object.entries(around).map(([uuid, id]) => [uuid, tag(id)])),
+    perms, ...(!perms && ids.length && { perms_need: version && compareVersions(version, GROUPS_MOD) >= 0 ? null : GROUPS_MOD }),
     id: r.id, at: r.at_ms, uuid: r.uuid, name: r.name, kind: r.kind, source: r.source, source_name: r.source_name, check: r.check_name, detail: r.detail, reason: r.reason,
     by: named(r.by_name), backend: r.backend || null, status: r.status, why: r.why, start: r.start_ms, end: r.end_ms, parts: r.status === 'ready' ? r.parts : 0, bytes: r.bytes,
     flags: r.flags, vl: r.vl, list: flags, ctx, verdict: r.verdict, verdict_by: r.verdict_by && ((await playerName(env, r.verdict_by)) ?? (canRun(who.perms) || r.verdict_by === who.email ? r.verdict_by : null)), verdict_at: r.verdict_at, note: r.note, saved: !!r.saved,

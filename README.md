@@ -90,6 +90,7 @@ can see. mcstats keeps a copy of the ground there, so it loads quickly and your 
 - **What to look for, under the picture**: how fast they turned and clicked, how far they hit from, their speed and time in the air.
 - **`/mcstats flag`** lets players report someone themselves, once an hour each.
 - **Mods and admins** by Minecraft name or by account. A mod sees Moderation and nothing else of your admin pages.
+- **LuckPerms groups** beside every flagged player's name, with what their group is allowed to do, so you can tell a cheater from someone with permission to fly.
 - **Coordinates are hidden** unless you show them, so a recording can't give a base away.
 - Rewinds are 10 seconds long. Partner servers can save up to 2 minutes and record a player for up to 15.
 

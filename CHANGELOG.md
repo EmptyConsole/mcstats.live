@@ -24,12 +24,19 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-24
+## 2026-12-24 · mod 2.28.0
 
 ### Website
 
+- **LuckPerms groups on Moderation.** Every rewind in the list has the player's group beside their name, in the group's color, and you can search by group. In a rewind it's
+  beside their name, over everyone's head and in the list of players. Works with the mod you have; rewinds from before today show the group the player is in now.
+- **What their group can do**: a rewind lists the permissions of the player's groups, with a search, and says which are denied or only count in one place (needs mod 2.28.0).
 - **Elytra wings** are drawn on players in Liveview and rewinds: folded on their back, spread when they glide and tucked in when they dive, in their
   cape's colors if they have one. No mod update needed. On Minecraft 1.21.1 and older they only show while the player is flying.
+
+### Mod 2.28.0
+
+- Sends what each LuckPerms group may do, and every group a flagged player is in, for rewinds. [Details](mod/CHANGELOG.md#2280-2026-12-24)
 
 ## 2026-12-23 · mod 2.27.0
 

@@ -722,6 +722,20 @@ export const MIGRATIONS = [
       if (!hasColumn(sql, 'backend_online', 'perf')) sql.exec('ALTER TABLE backend_online ADD COLUMN perf TEXT');
     },
   },
+  {
+    // What each LuckPerms group may do, for the Moderation page (src/moderation/groups.js, mod 2.28.0): its permissions and
+    // the groups it inherits from as JSON, one row per group for each backend.
+    v: 22,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS group_perms (
+        backend  TEXT NOT NULL,
+        id       TEXT NOT NULL,
+        data     TEXT NOT NULL,
+        ts       INTEGER NOT NULL,
+        PRIMARY KEY (backend, id)
+      )`);
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the

@@ -370,6 +370,9 @@ the start of the server. Rewinds use Liveview's recorder, so they need `liveview
 particles, blocks breaking, chat, each player's inventory and ender chest nearby, and what's in every chest,
 barrel and shulker box within 24 blocks.
 
+**LuckPerms** (2.28.0): with it installed, a rewind also has the groups the player was in, and the dashboard's mods can see what those groups
+may do. Group permissions are only read, and only people with Moderation see them.
+
 **Anticheats it hears by itself.** On Paper: Grim, Vulcan, Matrix, Spartan, Vacan, Themis, Intave, Polar, Karhu, Kauri, Verus, NoCheatPlus,
 LightAntiCheat, TotemGuard, AntiCheatAddition, Negativity (1), Sparky, GodsEye, AntiCheatReloaded, AntiHaxerman, AstroAC, FlappyAnticheat, Gladiator,
 Reflex and Soaroma. On Fabric: Grim and Praxic. Everywhere: Minecraft's own checks ("moved too quickly", "moved wrongly", and being

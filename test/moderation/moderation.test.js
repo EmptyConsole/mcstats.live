@@ -57,6 +57,51 @@ describe('moderation', () => {
     await api(a, 'moderation/settings', a.cookie, { coords_hidden: true });
   });
 
+  it('tags a player with their LuckPerms groups, and says what those may do', async () => {
+    const s = await makeServer('mod-lp'), k = await newKey(s);
+    const uuid = '00000000-0000-4000-8000-0000000000cc', who = { player: { uuid, name: 'Ann' } };
+    const online = (group) => SELF.fetch(`${ORIGIN}/api/ingest/online`, { method: 'POST', headers: { Authorization: `Bearer ${k}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ players: [{ uuid, name: 'Ann', group }], groups: [{ id: 'vip', name: 'VIP', color: '#ffaa00' }, { id: 'default' }] }) });
+    const get = async (id) => (await api(s, `moderation/rewind/${id}`, s.cookie)).json();
+    const inList = async (id) => (await (await api(s, 'moderation', s.cookie)).json()).rows.find((r) => r.id === id).groups;
+    // before the server has said any group there's none, and then it's the one they're in now
+    const early = await rewind(k, who);
+    expect(await inList(early)).toEqual([]);
+    expect(await get(early)).toMatchObject({ groups: [], perms: null });
+    await online('vip');
+    expect(await inList(early)).toEqual([{ id: 'vip', name: 'VIP', color: '#ffaa00' }]);
+    expect(await get(early)).toMatchObject({ groups: [{ id: 'vip' }], groups_then: false, perms: null, perms_need: '2.28.0' });
+    // an older mod: the primary group, kept as it was
+    const old = await rewind(k, who);
+    await online('default');
+    expect(await inList(old)).toMatchObject([{ id: 'vip' }]);
+    expect(await inList(early)).toEqual([{ id: 'default' }]);
+    expect((await get(old)).groups_then).toBe(true);
+    // a newer one: every group, and what they may do, with what they inherit after it
+    const id = await rewind(k, { ...who, ctx: { ping: 1, groups: ['VIP', 'builder', 7, 'bad id'] } });
+    const perms = (list) => events(k, [{ t: 'groups', groups: list }]);
+    expect((await perms([{ id: 'vip', parents: ['default'], perms: [{ p: 'essentials.fly' }, { p: 'grim.exempt', no: true, in: 'world=nether' }, { p: 5 }] },
+      { id: 'default', parents: ['vip'], perms: [{ p: 'essentials.home' }], more: 3 }, { id: 'admin', perms: [{ p: '*' }] }, null])).status).toBe(200);
+    const one = await get(id);
+    expect(one.groups).toEqual([{ id: 'vip', name: 'VIP', color: '#ffaa00' }, { id: 'builder' }]);
+    expect(one.perms).toEqual([
+      { id: 'vip', name: 'VIP', color: '#ffaa00', own: true, parents: ['default'], perms: [{ p: 'essentials.fly' }, { p: 'grim.exempt', no: true, in: 'world=nether' }] },
+      { id: 'default', own: false, parents: ['vip'], perms: [{ p: 'essentials.home' }], more: 3 },
+    ]);
+    // everyone who was on then has their primary group, for the tags over their heads; nobody else's is sent
+    expect(one.around).toEqual({});
+    await runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), (t, state) => {
+      const t0 = Math.floor(Date.now() / 1000);
+      state.storage.sql.exec('INSERT INTO sessions (uuid, start_ts, end_ts) VALUES (?, ?, ?)', uuid, t0 - 600, t0);
+    });
+    expect((await get(id)).around).toEqual({ [uuid]: { id: 'default' } });
+    // the next replaces all of it
+    await perms([{ id: 'vip', perms: [] }]);
+    expect((await get(id)).perms).toEqual([{ id: 'vip', name: 'VIP', color: '#ffaa00', own: true, parents: [], perms: [] }]);
+    // and it's nobody else's to see
+    expect([401, 403]).toContain((await api(s, `moderation/rewind/${id}`, await viewerCookie(s))).status);
+  });
+
   it('is only for those who moderate this server', async () => {
     const id = await rewind(key);
     const member = await idCookie(a, 'member-mod@example.org');

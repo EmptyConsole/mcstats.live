@@ -25,6 +25,17 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.28.0 (2026-12-24)
+
+Rewinds show what a flagged player's LuckPerms groups may do.
+
+### Moderation
+
+- **LuckPerms permissions.** With LuckPerms installed, a rewind on the dashboard lists the permissions of the player's groups and of the groups
+  those inherit from, so your mods can see that someone was allowed to fly. Only people with Moderation see them. They're sent when they change, and
+  nothing in LuckPerms is changed.
+- **Every group a player is in.** A rewind has all the groups the player was put in, as they were at that moment. Older mods only send the primary one.
+
 ## 2.27.0 (2026-12-23)
 
 Smoother Liveview, less terrain to send, and Liveview for your visitors if you switch it on.

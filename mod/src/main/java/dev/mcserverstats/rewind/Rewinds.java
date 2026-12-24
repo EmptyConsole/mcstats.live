@@ -2,6 +2,7 @@ package dev.mcserverstats.rewind;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import dev.mcserverstats.chatlog.Groups;
 import dev.mcserverstats.compat.Compat;
 import dev.mcserverstats.liveview.LiveviewMod;
 import dev.mcserverstats.liveview.LiveviewRuntime;
@@ -230,6 +231,7 @@ public final class Rewinds {
 
 	/** The connection to the dashboard has just opened. Any thread. */
 	public void connected(MinecraftServer server) {
+		groupsSent = null; // (it may have missed the last ones)
 		if (server != null) {
 			server.execute(this::tellInfo);
 		}
@@ -327,6 +329,9 @@ public final class Rewinds {
 		if (tick == 200 || tick % 6_000 == 0 && !server.getPlayerList().getPlayers().isEmpty()) {
 			prepare();
 		}
+		if (tick % 1_200 == 300) {
+			sendGroups();
+		}
 		boolean flags = !waiting.isEmpty();
 		long began = System.nanoTime();
 		for (Flag flag = waiting.poll(); flag != null; flag = waiting.poll()) {
@@ -379,6 +384,25 @@ public final class Rewinds {
 			lastFlagged.values().removeIf(at -> now - at > settings.cooldown() * 1000L);
 			LogOnce.logger().debug("Rewinds: the tape takes {} µs a tick, recording {} µs", Math.round(tape.cost() * 10) / 10.0, Math.round(busy() * 10) / 10.0);
 		}
+	}
+
+	/** What the LuckPerms groups may do, as last sent; null to send it whatever it is. */
+	private volatile String groupsSent;
+
+	/** Sends what the groups may do if it changed (2.28.0): looked up on the worker, as a server can have thousands of permissions. */
+	private void sendGroups() {
+		work.execute(() -> {
+			JsonArray groups = Groups.permissions();
+			String now = groups == null ? null : groups.toString();
+			if (now == null || now.equals(groupsSent)) {
+				return;
+			}
+			groupsSent = now;
+			JsonObject event = new JsonObject();
+			event.addProperty("t", "groups");
+			event.add("groups", groups);
+			uploader.events(List.of(event));
+		});
 	}
 
 	private double mspt;
@@ -547,6 +571,11 @@ public final class Rewinds {
 		String brand = Compat.brand(player);
 		if (brand != null) {
 			ctx.addProperty("brand", brand);
+		}
+		JsonArray groups = new JsonArray();
+		Groups.of(player.getUUID()).forEach(groups::add);
+		if (!groups.isEmpty()) {
+			ctx.add("groups", groups);
 		}
 		start.add("ctx", ctx);
 		return start;
