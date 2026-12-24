@@ -108,7 +108,7 @@ export function setRoleStmt(db, email, role, by) {
   ).bind(email, role, ...PERMS.map((k) => (p[k] ? 1 : 0)), Math.floor(Date.now() / 1000), by ?? null);
 }
 
-// GET /api/admin/roles: { users: [{ email, name, role, super, custom, perms, server, seen, chat_as }], linked }
+// GET /api/admin/roles: { users: [{ email, name, role, custom, perms, server, seen, chat_as }], linked }
 //   role    'owner' | 'admin' | 'member', or null: known here (on the roster, or visited) but not a member
 //   custom  their permissions differ from their role's
 //   server  what the Minecraft server lets the account do in Liveview: 'viewer', 'control' or null
@@ -126,7 +126,7 @@ async function rolesState(env, serverAccess) {
   const users = new Map();
   const user = (email) => {
     const e = String(email).toLowerCase();
-    if (!users.has(e)) users.set(e, { email: e, name: null, role: null, super: false, custom: false, perms: { ...LOOK }, server: null, seen: null, chat_admin: false });
+    if (!users.has(e)) users.set(e, { email: e, name: null, role: null, custom: false, perms: { ...LOOK }, server: null, seen: null, chat_admin: false });
     return users.get(e);
   };
   for (const r of roster.results) user(r.email).name = r.ign; // '@admin': the roster file's admins, who chat as Admin
@@ -147,16 +147,17 @@ async function rolesState(env, serverAccess) {
   const others = [...users.values()].filter((u) => !u.name && u.role === 'member' && u.perms.chat).map((u) => u.email);
   const away = await playersElsewhere(env, others, await readChatLink(env.DB)).catch((err) => { console.error('roles: elsewhere:', err.message); return new Map(); });
   for (const [e, p] of away) users.get(e).name = p.name;
-  // site operators are only listed once they've been here
-  for (const e of list(env.SUPER_ADMIN_EMAIL)) if (users.has(e)) Object.assign(users.get(e), { super: true, perms: { ...ALL } });
+  // The site's operators can do everything on every server whatever is kept here, and which account that is stays between
+  // them: it's never in the list, not even in an operator's own.
+  for (const e of list(env.SUPER_ADMIN_EMAIL)) users.delete(e);
   if (lv?.enabled) for (const u of users.values()) u.server = !u.perms.liveview ? null : lv.control && u.perms.liveview_op ? 'control' : 'viewer';
   // who each one sends chat as, by the same rules as sending (src/live/link.js playerFor): Admin when they were
   // set to here, else their player on Admin → Players, else Admin for owners and admins; null when they can't chat
   for (const u of users.values()) {
-    const staff = u.super || u.role === 'owner' || u.role === 'admin';
+    const staff = u.role === 'owner' || u.role === 'admin';
     if (u.name === ADMIN_IGN) u.chat_admin = true;
     u.player = u.name && u.name !== ADMIN_IGN ? u.name : null;
-    u.chat_as = !u.perms.chat || !(u.role || u.super) ? null
+    u.chat_as = !u.perms.chat || !u.role ? null
       : u.chat_admin ? ADMIN_IGN
       : u.player || (staff ? ADMIN_IGN : null);
   }
@@ -202,10 +203,11 @@ export async function handleRoles(request, env, url, who, serverAccess) {
   }
   const email = typeof b?.email === 'string' ? b.email.trim().toLowerCase() : '';
   if (!EMAIL_RE.test(email)) return json({ error: 'That isn’t an email address.' }, 400);
-  // who someone chats as isn't access: it can be set for owners and super admins too
+  // who someone chats as isn't access: it can be set for owners too
   const chatOnly = typeof b.chat_as === 'string';
   const superEmail = list(env.SUPER_ADMIN_EMAIL).includes(email);
-  if (superEmail && !chatOnly) return json({ error: 'A super admin can always do everything.' }, 400);
+  // (not in the list above, so the answer doesn't say why either; an operator can still set who they chat as)
+  if (superEmail && !(chatOnly && who.perms.super)) return json({ error: 'That account can’t be changed here.' }, 400);
   const db = env.DB;
   const current = await db.prepare('SELECT role FROM user_perms WHERE email = ?').bind(email).first();
   // An owner stays an owner: only a super admin can change or remove one.

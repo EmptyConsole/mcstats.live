@@ -561,11 +561,11 @@ function removeImport(sql) {
   return hours.length;
 }
 
-// The import there is, as the page shows it: { at, by, file, plan_version, from, to, added: {…} }, or null.
+// The import there is, as the page shows it: { at, file, plan_version, from, to, added: {…} }, or null.
 export function currentImport(sql) {
   try {
-    const r = sql.exec('SELECT at, by, info FROM imports WHERE source = ?', SOURCE).toArray()[0];
-    return r ? { at: r.at, by: r.by, ...JSON.parse(r.info) } : null;
+    const r = sql.exec('SELECT at, info FROM imports WHERE source = ?', SOURCE).toArray()[0];
+    return r ? { at: r.at, ...JSON.parse(r.info) } : null;
   } catch { return null; }
 }
 

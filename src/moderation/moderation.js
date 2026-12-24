@@ -24,6 +24,7 @@ import { GROUPS_MOD, groupOf, groupsAround, groupsNow, permissionsOf, tagger } f
 import { changeSettings, planOf, settingsOf } from './plan.js';
 import { dropRewinds, makeRoom } from './ingest.js';
 import { bodyOf, playerName } from './staff.js';
+import { isSuper } from '../accounts/roles.js';
 import { ASSET_NAME, REWIND_ID, rewindStore } from './store.js';
 
 export const MODERATION_MOD = '2.26.0'; // the first mod that records
@@ -95,7 +96,7 @@ async function one(env, who, id) {
     perms, ...(!perms && ids.length && { perms_need: version && compareVersions(version, GROUPS_MOD) >= 0 ? null : GROUPS_MOD }),
     id: r.id, at: r.at_ms, uuid: r.uuid, name: r.name, kind: r.kind, source: r.source, source_name: r.source_name, check: r.check_name, detail: r.detail, reason: r.reason,
     by: named(r.by_name), backend: r.backend || null, status: r.status, why: r.why, start: r.start_ms, end: r.end_ms, parts: r.status === 'ready' ? r.parts : 0, bytes: r.bytes,
-    flags: r.flags, vl: r.vl, list: flags, ctx, verdict: r.verdict, verdict_by: r.verdict_by && ((await playerName(env, r.verdict_by)) ?? (canRun(who.perms) || r.verdict_by === who.email ? r.verdict_by : null)), verdict_at: r.verdict_at, note: r.note, saved: !!r.saved,
+    flags: r.flags, vl: r.vl, list: flags, ctx, verdict: r.verdict, verdict_by: r.verdict_by && ((await playerName(env, r.verdict_by)) ?? (r.verdict_by === who.email || (canRun(who.perms) && !isSuper(env, { email: r.verdict_by })) ? r.verdict_by : null)) /* (a site operator's email isn't told) */, verdict_at: r.verdict_at, note: r.note, saved: !!r.saved,
     expires: r.saved ? null : r.at_ms + plan.keep_days * 86_400_000,
     player: { first_seen: seen[0]?.first_seen ?? null, secs: played[0]?.secs ?? 0, sessions: played[0]?.n ?? 0 },
     earlier, chat,
