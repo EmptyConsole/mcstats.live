@@ -29,7 +29,7 @@ Nothing yet.
 ### Website
 
 - **The leaderboard no longer freezes on big servers.** Switching to **All** with thousands of players used to lock the page up for several seconds. Now it draws the top of
-  the list straight away and the rest as you scroll. If a range takes a moment to load, a moving bar says it's crunching the data, and picking another range meanwhile
+  the list straight away and the rest as you scroll. If a range takes a moment to load, a bar shows how much of it has really loaded, and picking another range meanwhile
   always ends on the one you picked last. **Hide AFK** and the IGN / Name switch now change the list at once.
 - **LuckPerms groups on Moderation.** Every rewind in the list has the player's group beside their name, in the group's color, and you can search by group. In a rewind it's
   beside their name, over everyone's head and in the list of players. Works with the mod you have; rewinds from before today show the group the player is in now.

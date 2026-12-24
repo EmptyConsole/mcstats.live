@@ -3783,7 +3783,8 @@ const LB_BATCH = 100;
 const lb = {
   key: null,    // the range on show (windowKey)
   answer: null, // what the server said for it, with its window: { w, r }
-  asked: 0,     // each request's number, so an older answer never replaces a newer one
+  asked: 0,     // each load's number, so an older answer never replaces a newer one
+  loads: new Map(), // those on their way: range -> { n, done, of, answer }
   drawn: 0,     // the number of the one on show
   rows: [],     // everyone in it: { p, rank }
   found: [],    // those the search matches (everyone, with nothing typed)
@@ -3816,23 +3817,70 @@ function filterLeaderboard(count = LB_BATCH) {
 $('#lb-q').addEventListener('input', () => { $('#leaderboard').scrollTop = 0; filterLeaderboard(); });
 
 // While another range is on its way: nothing at first, since most answers are quick and the rows just glide to their
-// new places; past LB_WAIT_MS the old rows dim under a moving bar that says what's going on.
+// new places; past LB_WAIT_MS the old rows dim under a line saying what's going on and, when the range is loaded in
+// pieces, a bar of how many are here. load: the one being waited for, or null when there's nothing to wait for.
 const LB_WAIT_MS = 300;
-let lbWait = null;
-function leaderboardWaiting(on) {
-  if (on) {
-    lbWait ??= setTimeout(() => {
-      $('#leaderboard').setAttribute('aria-busy', 'true');
-      $('#lb-loading').replaceChildren(
-        el('span', { class: 'lb-loading-text', text: L('Crunching the data…') }),
-        el('span', { class: 'lb-loading-bar', 'aria-hidden': 'true' }, el('span')));
-    }, LB_WAIT_MS);
+let lbWait = null, lbWaitFor = null;
+function leaderboardWaiting(load) {
+  const same = lbWaitFor === load;
+  lbWaitFor = load;
+  if (load) {
+    if (same) return;
+    if ($('#lb-loading').firstChild) drawLeaderboardWait();
+    else lbWait ??= setTimeout(drawLeaderboardWait, LB_WAIT_MS);
     return;
   }
   clearTimeout(lbWait);
   lbWait = null;
   $('#leaderboard').removeAttribute('aria-busy');
   $('#lb-loading').replaceChildren();
+}
+function drawLeaderboardWait() {
+  $('#leaderboard').setAttribute('aria-busy', 'true');
+  $('#lb-loading').replaceChildren(
+    el('span', { class: 'lb-loading-text', text: L('Crunching the data…') }),
+    lbWaitFor.of > 1 ? el('span', { class: 'lb-loading-bar', role: 'progressbar', 'aria-label': L('Crunching the data…'), 'aria-valuemin': '0', 'aria-valuemax': String(lbWaitFor.of) }, el('span')) : '');
+  leaderboardProgress(lbWaitFor);
+}
+function leaderboardProgress(load) {
+  const bar = $('#lb-loading .lb-loading-bar');
+  if (!bar || load !== lbWaitFor) return;
+  bar.setAttribute('aria-valuenow', String(load.done));
+  bar.firstChild.style.transform = `scaleX(${load.done / load.of})`;
+}
+
+// How many pieces a range is loaded in (src/core/api.js boardPiece): one for a couple of days, which is quick anyway.
+function boardPieces(from, to) {
+  const days = (to - Math.max(from, state.dataStart || 0)) / 86400;
+  return DUMMY || days <= 2 ? 1 : days <= 14 ? 4 : 10;
+}
+async function fetchLeaderboard(path, load) {
+  if (load.of === 1) return api(path);
+  return mergeBoard(await Promise.all(Array.from({ length: load.of }, async (_, i) => {
+    const part = await api(`${path}&piece=${i}&pieces=${load.of}`);
+    load.done++;
+    leaderboardProgress(load);
+    return part;
+  })));
+}
+// The pieces added up into the answer the whole range would have had.
+function mergeBoard(parts) {
+  const all = new Map(), away = new Map();
+  for (const part of parts) {
+    for (const [name, secs] of part.away || []) away.set(name, (away.get(name) || 0) + secs);
+    for (const p of part.players) {
+      const k = p.name.toLowerCase();
+      const have = all.get(k);
+      if (!have) { all.set(k, { ...p }); continue; }
+      have.secs += p.secs;
+      have.sessions += p.sessions;
+      have.afk += p.afk;
+      have.first_seen = Math.min(have.first_seen, p.first_seen);
+      have.last_seen = Math.max(have.last_seen, p.last_seen);
+    }
+  }
+  for (const [k, p] of all) p.afk = Math.min(p.secs, p.afk + (away.get(k) || 0));
+  return { from: parts[0].from, to: parts[0].to, players: [...all.values()].sort((a, b) => b.secs - a.secs) };
 }
 
 function syncLeaderboardFade(root) {
@@ -3906,21 +3954,28 @@ async function loadLeaderboard() {
   const from = w.unit === 'all' ? 1 : win.from;
   const path = `/api/leaderboard?from=${from}&to=${win.to}`;
   const key = windowKey(w);
-  const n = ++lb.asked;
-  leaderboardWaiting(lb.key !== key);
-  // another range was picked while this one was on its way, or a newer answer is already on show
-  const late = () => windowKey(lbCtl.get()) !== key || n < lb.drawn;
+  const fresh = lb.key !== key; // not the range on show (a refresh of that one happens quietly, in one go)
+  let load = fresh && lb.loads.get(key); // picked again while it was still on its way: that one will do
+  if (!load) {
+    load = { n: ++lb.asked, done: 0, of: fresh ? boardPieces(from, win.to) : 1 };
+    const get = () => fetchLeaderboard(path, load);
+    load.answer = (win.live ? get() : memoApi(path, get)).finally(() => { if (lb.loads.get(key) === load) lb.loads.delete(key); });
+    lb.loads.set(key, load);
+  }
+  leaderboardWaiting(fresh ? load : null);
+  // another range was picked while this one was on its way, or this answer or a newer one is already on show
+  const late = () => windowKey(lbCtl.get()) !== key || (lb.key === key && load.n <= lb.drawn);
   let r;
   try {
-    r = win.live ? await api(path) : await memoApi(path);
+    r = await load.answer;
   } catch (err) {
     if (late()) return;
-    leaderboardWaiting(false);
+    leaderboardWaiting(null);
     throw err;
   }
   if (late()) return;
-  leaderboardWaiting(false);
-  Object.assign(lb, { key, answer: { w, r }, drawn: n });
+  leaderboardWaiting(null);
+  Object.assign(lb, { key, answer: { w, r }, drawn: load.n });
   drawLeaderboard();
 }
 
@@ -4056,10 +4111,10 @@ async function loadHourly() {
 
 // Responses for windows in the past don't change, so keep a few around.
 const memo = new Map();
-async function memoApi(path) {
+async function memoApi(path, get = () => api(path)) {
   if (!memo.has(path)) {
     if (memo.size >= 8) memo.delete(memo.keys().next().value);
-    memo.set(path, await api(path));
+    memo.set(path, await get());
   }
   return memo.get(path);
 }

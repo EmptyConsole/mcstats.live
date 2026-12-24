@@ -774,7 +774,7 @@ tr.link:hover td { background: var(--hover); }
 }
 .lb-scroll.lb-end .lb-fade { opacity: 0; }
 /* another range taking a while to come (app.js leaderboardWaiting): the old rows dim, and over them a line of text and
-   a bar whose fill crosses it again and again. Only transform and opacity move, so it stays smooth while the page works */
+   a bar filled as far as the range has loaded */
 .lb-wrap { position: relative; }
 #leaderboard { transition: opacity 0.2s; }
 #leaderboard[aria-busy] { opacity: 0.3; }
@@ -787,12 +787,11 @@ tr.link:hover td { background: var(--hover); }
 .lb-loading:empty { display: none; }
 .lb-loading-text { font-size: 12.5px; color: var(--ink-2); text-align: center; }
 .lb-loading-bar { height: 6px; background: var(--surface-2); overflow: hidden; }
-.lb-loading-bar span { display: block; width: 40%; height: 100%; background: var(--series-1); animation: lb-loading 1.1s ease-in-out infinite; }
-@keyframes lb-loading { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.lb-loading-bar span { display: block; height: 100%; background: var(--series-1); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.25s ease-out; }
 @media (prefers-reduced-motion: reduce) {
   #leaderboard { transition: none; }
   .lb-loading { animation: none; }
-  .lb-loading-bar span { width: 100%; animation: none; opacity: 0.5; }
+  .lb-loading-bar span { transition: none; }
 }
 
 /* rolling digits */

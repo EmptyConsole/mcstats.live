@@ -334,6 +334,7 @@ export async function handleApi(request, env, url, ctx) {
     if (only != null || season.by) return stintBoard(env, url, season, only);
     const [from, to] = clampRange(season, ...range(url, 36500));
     if (from >= to) return json({ from, to, players: [] });
+    const piece = await boardPiece(db, url, 'sessions', from, to);
     const { results } = await db.prepare(
       `SELECT ${canonUuid('p.name', 'p.uuid')} AS uuid, ${canonName('p.name')} AS name, MIN(p.first_seen) AS first_seen,
               SUM(MIN(s.end_ts + ?3, ?2) - MAX(s.start_ts, ?1)) AS secs,
@@ -341,12 +342,21 @@ export async function handleApi(request, env, url, ctx) {
               MIN(MAX(s.end_ts), ?2 - ?3) AS last_seen,
               SUM(COALESCE(s.afk_secs, 0)) AS imported_afk
        FROM sessions s JOIN players p ON p.uuid = s.uuid
-       WHERE s.end_ts > ?1 - ?3 AND s.start_ts < ?2 AND ${notHidden('p.name')}
+       WHERE s.end_ts > ?1 - ?3 AND s.start_ts < ?2 AND ${notHidden('p.name')}${endsIn('s', piece)}
        GROUP BY lower(${canonName('p.name')}) ORDER BY secs DESC`
     ).bind(from, to, POLL_SECONDS).all();
     // how much of each one's time was AFK (src/stats/afk.js), for the leaderboard's active time and its split bars; an
     // import's AFK time is only known per session (src/admin/imports/plan.js), so it's added in whole
-    const away = afkOn(env) ? await afkTotals(db, from, to, POLL_SECONDS) : new Map();
+    const away = afkOn(env) ? await afkTotals(db, from, to, POLL_SECONDS, endsIn('a', piece)) : new Map();
+    if (piece) {
+      // a piece's AFK time goes along by itself: a stretch can end in another piece than the session it's in, so only
+      // the page, with all of them, can say how much of someone's time it was
+      for (const p of results) {
+        p.afk = afkOn(env) ? p.imported_afk : 0;
+        delete p.imported_afk;
+      }
+      return json({ from, to, players: await withoutShort(env, results), away: [...away] });
+    }
     for (const p of results) {
       p.afk = afkOn(env) ? Math.min(p.secs, (away.get(String(p.name).toLowerCase()) || 0) + p.imported_afk) : 0;
       delete p.imported_afk;
@@ -525,6 +535,20 @@ async function backendsNow(db, list) {
   return list.map((b) => ({ ...b, up: !!now.get(b.id)?.up, online: now.get(b.id)?.players ?? 0 }));
 }
 
+// A long leaderboard range can be asked for in pieces (?piece=0&pieces=10, then piece=1, …), so the page can show how far
+// along it is; it adds them up itself (app.js mergeBoard). They're cut by when a session ended, which puts each one
+// in exactly one piece, so the pieces come to what the whole range would. The first and last have no outer edge.
+// Returns { after, until } in unix seconds (null: no edge), or null when the whole range was asked for.
+async function boardPiece(db, url, table, from, to) {
+  const n = Number(url.searchParams.get('pieces')), i = Number(url.searchParams.get('piece'));
+  if (!Number.isInteger(n) || !Number.isInteger(i) || n < 2 || n > 20 || i < 0 || i >= n) return null;
+  const first = (await db.prepare(`SELECT MIN(end_ts) AS ts FROM ${table}`).first())?.ts ?? from;
+  const lo = Math.min(Math.max(from, first), to);
+  const cut = (k) => Math.floor(lo + ((to - lo) * k) / n);
+  return { after: i ? cut(i) : null, until: i < n - 1 ? cut(i + 1) : null };
+}
+const endsIn = (t, piece) => (piece?.after != null ? ` AND ${t}.end_ts > ${piece.after}` : '') + (piece?.until != null ? ` AND ${t}.end_ts <= ${piece.until}` : '');
+
 // The leaderboard from time on each backend (stints): one backend's (only), or the whole network's where a season
 // applies to one backend only, each backend counted within its own bounds (src/stats/seasons.js). AFK time isn't split
 // out per backend, so it's left out here.
@@ -535,13 +559,14 @@ async function stintBoard(env, url, season, only) {
   if (from >= to) return json({ from, to, players: [] });
   const [blo, bhi] = scopeBounds(season, 's.backend');
   const lo = `MAX(?1, ${blo})`, hi = `MIN(?2, ${bhi})`;
+  const piece = await boardPiece(db, url, 'stints', from, to);
   const { results } = await db.prepare(
     `SELECT ${canonUuid('p.name', 'p.uuid')} AS uuid, ${canonName('p.name')} AS name, MIN(p.first_seen) AS first_seen,
             SUM(MAX(0, MIN(s.end_ts + ?3, ${hi}) - MAX(s.start_ts, ${lo}))) AS secs,
             COUNT(*) AS sessions,
             MIN(MAX(s.end_ts), ?2 - ?3) AS last_seen
      FROM stints s JOIN players p ON p.uuid = s.uuid
-     WHERE s.end_ts > ?1 - ?3 AND s.start_ts < ?2 AND ${notHidden('p.name')}${only != null ? ` AND s.backend = ${sqlBackend(only)}` : ''}
+     WHERE s.end_ts > ?1 - ?3 AND s.start_ts < ?2 AND ${notHidden('p.name')}${only != null ? ` AND s.backend = ${sqlBackend(only)}` : ''}${endsIn('s', piece)}
      GROUP BY lower(${canonName('p.name')}) HAVING secs > 0 ORDER BY secs DESC`
   ).bind(from, to, POLL_SECONDS).all();
   for (const p of results) p.afk = 0;

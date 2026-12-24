@@ -66,12 +66,13 @@ export function afkSteps(db, ts, step, away, sessionStart, known) {
 }
 
 // Seconds each player was AFK in [from, to): Map lowercased name -> seconds, under their main account, with hidden
-// players left out (as the leaderboard's own sessions are).
-export async function afkTotals(db, from, to, step) {
+// players left out (as the leaderboard's own sessions are). also: one more SQL condition on the stretches (a), for one
+// piece of a range (src/core/api.js boardPiece).
+export async function afkTotals(db, from, to, step, also = '') {
   const { results } = await db.prepare(
     `SELECT lower(${canonName('p.name')}) AS k, SUM(MIN(a.end_ts + ?3, ?2) - MAX(a.start_ts, ?1)) AS secs
      FROM afk a JOIN players p ON p.uuid = a.uuid
-     WHERE a.end_ts > ?1 - ?3 AND a.start_ts < ?2 AND ${notHidden('p.name')}
+     WHERE a.end_ts > ?1 - ?3 AND a.start_ts < ?2 AND ${notHidden('p.name')}${also}
      GROUP BY k`
   ).bind(from, to, step).all();
   return new Map(results.map((r) => [r.k, Math.max(0, r.secs)]));
