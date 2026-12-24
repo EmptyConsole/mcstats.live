@@ -66,8 +66,49 @@ describe('the status lookup', () => {
   });
 
   it('says when the status service is down', async () => {
-    vi.stubGlobal('fetch', async (u, init) => (String(u?.url ?? u).includes('mcstatus.io') ? new Response('', { status: 503 }) : realFetch(u, init)));
+    vi.stubGlobal('fetch', async (u, init) => (/mcstatus\.io|mcsrvstat\.us/.test(String(u?.url ?? u)) ? new Response('', { status: 503 }) : realFetch(u, init)));
     expect((await look('down.example.net')).status).toBe(502);
+  });
+
+  // both services, each answering as told
+  const services = (first, second) => {
+    const asked = [];
+    vi.stubGlobal('fetch', async (u, init) => {
+      const s = String(u?.url ?? u);
+      const from = s.includes('mcstatus.io') ? first : s.includes('mcsrvstat.us') ? second : null;
+      if (!from) return realFetch(u, init);
+      asked.push(s);
+      return typeof from === 'number' ? new Response('', { status: from }) : Response.json(from);
+    });
+    return asked;
+  };
+  const ICON = 'data:image/png;base64,QUJD';
+
+  it('asks a second service before saying a server is offline, or when the first is busy', async () => {
+    const up = {
+      online: true, ip: '203.0.113.5', port: 25565, hostname: 'mc.second.example.net', version: '1.21.4', protocol: { version: 769, name: '1.21.4' },
+      icon: ICON, software: 'Velocity', motd: { raw: ['§aOne', 'Two'], clean: ['One', 'Two'] }, debug: { srv: true, cachetime: 5 },
+      players: { online: 7, max: 100, list: [{ name: 'Alex', uuid: '00000000-0000-4000-8000-000000000002' }] },
+    };
+    for (const [address, first] of [['second.example.net', { online: false, host: 'second.example.net' }], ['busy.example.net', 429]]) {
+      const asked = services(first, up);
+      const { status } = await (await look(address)).json();
+      expect(asked).toHaveLength(2);
+      expect(status).toMatchObject({
+        online: true, host: address, icon: ICON, motd: { raw: '§aOne\nTwo' }, version: { name: '1.21.4', protocol: 769 }, checked_at: 5000,
+        players: { online: 7, max: 100, list: [{ name: 'Alex' }] }, srv: { host: 'mc.second.example.net', port: 25565 },
+      });
+    }
+    services({ online: false, host: 'gone.example.net' }, { online: false });
+    expect((await (await look('gone.example.net')).json()).status).toMatchObject({ online: false, icon: null });
+  });
+
+  it('keeps the picture of a server that went offline', async () => {
+    fakeStatus({ icon: `data:image/png;base64,\nQUJD` }); // (some send it over several lines)
+    expect((await (await look('kept.example.net')).json()).status.icon).toBe(ICON);
+    await caches.default.delete('https://status.cache.mcstats/java/kept.example.net');
+    services({ online: false, host: 'kept.example.net' }, { online: false });
+    expect((await (await look('kept.example.net')).json()).status).toMatchObject({ online: false, icon: ICON });
   });
 
   it('names a public mcstats server with that address, and not a private one', async () => {

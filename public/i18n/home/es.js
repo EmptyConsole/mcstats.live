@@ -2,6 +2,7 @@
 // "language"; src/pages/lang.js says when it's used). The words it shares with a server's pages are in public/i18n/es.js,
 // which is on the page too. Liveview itself stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_HOME_I18N = { lang: 'es', strings: {
+  "View their page": "Ver su página",
   "+{n} more": "+{n} más",
   "{time} in the last 7 days": "{time} en los últimos 7 días",
   "Player pages": "Páginas de jugadores",

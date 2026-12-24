@@ -12,6 +12,13 @@
 //     a player's skin, for the heads of who's on (public/js/home/home.js crops the face out): the same as a server's own
 //     /api/skin (src/pages/mcassets.js serveSkin, cached an hour), here for any server's players. Counted per visitor.
 //
+// Where its picture comes from: the ping; for a Bedrock server, which has none, the Java server at the same address if
+// there is one; for one that's offline, the picture it last had (kept 30 days). The page then tries the one on its
+// mcstats page, and at last shows the game's own picture for a server without one.
+//
+// Some big servers turn the status service away now and then (Hypixel does), and it calls them offline; and it can be busy.
+// So before a server is said to be offline, a second service (https://api.mcsrvstat.us) is asked as well.
+//
 // Private servers and closed ones are never named: that an address belongs to a private mcstats server is theirs to
 // say. Answers are cached for a minute (the status service caches as long) and counted per visitor.
 import { ipKey, limit, tooMany } from '../core/limiter.js';
@@ -21,6 +28,8 @@ import { serveSkin } from '../pages/mcassets.js';
 const HOST_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/;
 const DEFAULT_PORT = { java: 25565, bedrock: 19132 };
 const CACHE_SECONDS = 60;
+const ICON_SECONDS = 30 * 86400;
+const ASK_MS = 12_000; // how long a service may take
 
 // An address as people write it ("Play.Example.net:25565", "https://play.example.net/") the one way it's kept:
 // lowercased, without a scheme, a path, a trailing dot or the edition's default port. null when it isn't an address.
@@ -51,6 +60,12 @@ export function nameOf(address) {
 const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : null);
 const int = (v) => (Number.isFinite(v) ? Math.trunc(v) : null);
 
+// A server's picture as it sends it: a 64×64 PNG as a data: address (some break it over several lines).
+function iconOf(d) {
+  const icon = typeof d?.icon === 'string' ? d.icon.replace(/\s+/g, '') : '';
+  return /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(icon) && icon.length < 120_000 ? icon : null;
+}
+
 // What the page shows, from the status service's answer (https://mcstatus.io/docs), and nothing else of it.
 function shape(d, edition) {
   const out = {
@@ -72,7 +87,7 @@ function shape(d, edition) {
       .filter((p) => p.name);
     out.srv = d.srv_record ? { host: str(d.srv_record.host, 253), port: int(d.srv_record.port) } : null;
     out.software = str(d.software, 120);
-    out.icon = typeof d.icon === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(d.icon) && d.icon.length < 120_000 ? d.icon : null;
+    out.icon = iconOf(d);
     const named = (list) => (Array.isArray(list) ? list : []).slice(0, 300)
       .map((x) => ({ name: str(x?.name, 80) ?? '', version: str(x?.version, 60) })).filter((x) => x.name);
     out.mods = named(d.mods);
@@ -102,6 +117,50 @@ async function onMcstats(env, address) {
   return { exact: [], maybe: maybe.results };
 }
 
+// A service's answer, or null when it doesn't give one.
+async function ask(url) {
+  try {
+    const res = await fetch(url, { headers: { 'User-Agent': 'mcstats.live (server status lookup)' }, signal: AbortSignal.timeout(ASK_MS) });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+const inPath = (address) => encodeURIComponent(address).replace(/%3A/g, ':');
+const first = (edition, address) => ask(`https://api.mcstatus.io/v2/status/${edition}/${inPath(address)}`);
+
+// The second service's answer, put the way the first one says it.
+async function second(edition, address) {
+  const d = await ask(`https://api.mcsrvstat.us/${edition === 'bedrock' ? 'bedrock/' : ''}3/${inPath(address)}`);
+  if (!d) return null;
+  const lines = (v) => (Array.isArray(v) ? v.join('\n') : '');
+  const at = d.debug?.cachetime ? d.debug.cachetime * 1000 : Date.now();
+  return {
+    online: d.online, host: address.replace(/:\d+$/, ''), port: d.port, ip_address: d.ip, eula_blocked: d.eula_blocked, retrieved_at: at,
+    motd: { raw: lines(d.motd?.raw), clean: lines(d.motd?.clean) }, icon: d.icon, software: d.software,
+    players: { online: d.players?.online, max: d.players?.max, list: d.players?.list?.map((p) => ({ uuid: p.uuid, name_clean: p.name })) },
+    version: { name: d.version, name_clean: d.protocol?.name ?? d.version, name_raw: d.version, protocol: d.protocol?.version },
+    mods: d.mods, plugins: d.plugins, gamemode: d.gamemode, server_id: d.serverid,
+    srv_record: d.debug?.srv && d.hostname ? { host: d.hostname, port: d.port } : null,
+  };
+}
+
+// What the page is told of an address: its status, with a picture. null when neither service answers.
+async function lookUp(address, edition) {
+  let d = await first(edition, address);
+  if (!d?.online) {
+    const other = await second(edition, address);
+    if (other?.online || !d) d = other;
+  }
+  if (!d) return null;
+  const status = shape(d, edition);
+  const kept = new Request(`https://status.cache.mcstats/icon/${edition}/${encodeURIComponent(address)}`);
+  if (status.online && edition === 'bedrock') status.icon = iconOf(await first('java', address.replace(/:\d+$/, '')));
+  if (status.icon) await caches.default.put(kept, new Response(status.icon, { headers: { 'Cache-Control': `public, max-age=${ICON_SECONDS}` } }));
+  else if (!status.online) status.icon = await caches.default.match(kept).then((r) => r?.text()) ?? null;
+  return status;
+}
+
 export async function serverStatus(request, env, url) {
   if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
   const edition = url.searchParams.get('edition') === 'bedrock' ? 'bedrock' : 'java';
@@ -118,16 +177,8 @@ export async function serverStatus(request, env, url) {
   const hit = await cache.match(cacheKey);
   if (hit) status = await hit.json();
   else {
-    let res;
-    try {
-      res = await fetch(`https://api.mcstatus.io/v2/status/${edition}/${encodeURIComponent(address).replace(/%3A/g, ':')}`, {
-        headers: { 'User-Agent': 'mcstats.live (server status lookup)' },
-      });
-    } catch {
-      res = null;
-    }
-    if (!res?.ok) return json({ error: 'The status service didn’t answer. Try again in a minute.' }, 502);
-    status = shape(await res.json(), edition);
+    status = await lookUp(address, edition);
+    if (!status) return json({ error: 'The status service didn’t answer. Try again in a minute.' }, 502);
     await cache.put(cacheKey, new Response(JSON.stringify(status), {
       headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${CACHE_SECONDS}` },
     }));

@@ -42,6 +42,14 @@ describe('the home page’s example server', () => {
     expect((await (await call('/api/site/home/now')).json()).chat).toHaveLength(3);
   });
 
+  it('says whose team each player named is on, so names have the colors they have on its pages', async () => {
+    const saved = await call(`/${s.slug}/api/admin?season=1`, { method: 'POST', cookie: s.cookie, body: { action: 'config.save', roster: [{ ign: 'Smug', name: '', team: 'red' }] } });
+    expect(saved.status, await saved.clone().text()).toBe(200);
+    const d = await (await call('/api/site/home')).json();
+    expect(d.teams.map((t) => t[0])).toContain('red');
+    expect(d.team_of).toMatchObject({ smug: 'red' });
+  });
+
   it('answers with a slightly old copy at once and gets a new one behind it; a much older one is worked out again', async () => {
     const said = async (path) => {
       const d = await (await call(path)).json();

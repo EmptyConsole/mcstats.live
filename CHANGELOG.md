@@ -41,6 +41,11 @@ Nothing yet.
   cape's colors if they have one. No mod update needed. On Minecraft 1.21.1 and older they only show while the player is flying.
 - **Calendar**: a day with nothing recorded says so, hatched as on the Daily activity chart, instead of "Nobody played". The other per-day charts say it too.
 - **Player pages**: where their playtime was imported from, and their nicknames, are on a line of their own. A stray "null" beside some players' group is gone.
+- **Home page**: the Activity example looks as the page does now: players' names in the color of their team or LuckPerms group (in the chart's hover box and the
+  chat log's row of players too), and **Heads** to show just their faces.
+- **Check any server** shows a picture for every server: the server's own; its Java side's for a Bedrock server; the last one it had if it's offline; the one on its mcstats page;
+  or the game's own picture for a server without one, in place of the "?". Big servers like Hypixel are no longer called offline by mistake: a second service is asked before
+  saying so. A server that's on mcstats has **View their page** beside its record.
 - **Home page**: the red recording light beside "Live data" blinks a little faster.
 
 ### Mod 2.28.0

@@ -189,7 +189,7 @@ const FOOT_BLOCKS = [
 const HOME_TRIMS = 'coast|dune|eye|host|raiser|rib|sentry|shaper|silence|snout|spire|tide|vex|ward|wayfinder|wild|bolt|flow';
 const HOME_PALETTES = 'trim_palette|(amethyst|copper|diamond|emerald|gold|iron|lapis|netherite|quartz|redstone|resin)(_darker)?';
 const HOME_TEXTURE_RE = new RegExp(
-  `^textures/(entity/player/(wide|slim)/(${HOME_SKINS})|entity/equipment/humanoid(_leggings)?/(${HOME_ARMOR}|leather_overlay)|misc/enchanted_glint_(armor|item)`
+  `^textures/(entity/player/(wide|slim)/(${HOME_SKINS})|entity/equipment/humanoid(_leggings)?/(${HOME_ARMOR}|leather_overlay)|misc/(enchanted_glint_(armor|item)|unknown_server)`
   + `|trims/entity/humanoid(_leggings)?/(${HOME_TRIMS})|trims/color_palettes/(${HOME_PALETTES})`
   + `|block/(flowering_)?azalea_leaves|block/(${HOME_BLOCKS})|block/(${FOOT_BLOCKS})|entity/ghast/ghast|entity/shield/shield_base_nopattern|entity/equipment/wings/elytra|environment/(clouds|end_sky|celestial/sun|celestial/moon/full_moon)`
   // the Liveview example's animals, its inventory screens (the game's own), and what's over the world when you follow someone

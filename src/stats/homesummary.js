@@ -7,7 +7,8 @@ import { handleApi } from '../core/api.js';
 import { cached } from '../core/cache.js';
 import { playerGroup } from './aliases.js';
 import { fightCounts } from './combat.js';
-import { seasonFor } from './seasons.js';
+import { currentSeason, seasonFor } from './seasons.js';
+import { teamUseOf } from './teamsync.js';
 
 const CHAT_LINES = 60; // how much of the chat log the page starts with
 const FEED_LINES = 12; // joins, leaves, deaths and advancements, for the box under Liveview
@@ -15,6 +16,7 @@ const DEATH_LINES = 14;
 const FIGHTERS = 5;
 const FIGHT_DAYS = 7;
 const HOUR = 3600, DAY = 86400;
+const PLAIN = { red: ['#d93a33', '#f27a72'], blue: ['#2a6fe3', '#6ea8f5'] };
 const FEED_KINDS = ['join', 'leave', 'death', 'advancement'];
 
 // One of the server's own GET routes, answered as it is for someone signed out.
@@ -27,16 +29,33 @@ function asker(env) {
   };
 }
 
+// The teams (or LuckPerms groups) the server's pages color names by, as { list: [[id, color, dark page's color]], of:
+// { lowercased name: team id } }. None when its admins don't have names colored by team (Admin → Teams → Use teams for).
+function teamsOf(env, get) {
+  if (!teamUseOf(env).names) return { list: [], of: {} };
+  return cached(env.DB, 'home:teams', 60, async () => {
+    const r = await get(`/api/roster?season=${currentSeason(env)}`);
+    const of = {};
+    for (const p of r.players) if (p.team) of[p.ign.toLowerCase()] = p.team;
+    for (const a of r.aliases) if (of[a.name.toLowerCase()]) of[a.alias.toLowerCase()] ??= of[a.name.toLowerCase()];
+    const list = r.teams.map((t) => [t.id, t.color, t.color_dark || null]);
+    // (a team players are on that was never set up has the color the pages give it: app.js TEAM_DEFAULTS)
+    for (const id of new Set(Object.values(of))) if (!list.some((t) => t[0] === id)) list.push([id, ...(PLAIN[id] ?? ['#7a7f87', null])]);
+    return { list, of };
+  });
+}
+
 // Who's on, and the newest of the chat log: asked for every few seconds while someone has the page open.
 export async function homeNow(env) {
   const get = asker(env);
-  const [status, chat] = await Promise.all([get('/api/status'), get('/api/chat?limit=200')]);
+  const [status, chat, teams] = await Promise.all([get('/api/status'), get('/api/chat?limit=200'), teamsOf(env, get)]);
   return {
     now: status.now,
     up: !!status.last?.up,
     online: status.last?.up ? status.last.online : 0,
     max: status.last?.max ?? null,
-    players: status.online.map((p) => ({ name: p.name, uuid: p.uuid, since: p.start_ts })),
+    // team: whose color their name is in; afk: since when they've been away from their keyboard, if they are
+    players: status.online.map((p) => ({ name: p.name, uuid: p.uuid, since: p.start_ts, team: teams.of[p.name.toLowerCase()], afk: p.afk })),
     seen: status.players_total,
     minutes: status.played_minutes,
     mod_ago: status.mod_ago,
@@ -49,19 +68,24 @@ export async function homeNow(env) {
 export async function homeRest(env, player) {
   const get = asker(env);
   const now = Math.floor(Date.now() / 1000);
-  const [snaps, sessions, hourly, deaths, combat] = await Promise.all([
+  const [snaps, sessions, hourly, deaths, combat, teams] = await Promise.all([
     get(`/api/snapshots?from=${now - DAY - HOUR}&to=${now}`),
     get(`/api/sessions?from=${now - DAY - HOUR}&to=${now}`),
     get(`/api/hourly?from=${now - 90 * DAY}&to=${now}`),
     get(`/api/combat/log?limit=${DEATH_LINES}`),
     cached(env.DB, `home:fights:${player}`, 600, () => fights(env, now, player)),
+    teamsOf(env, get),
   ]);
   const names = [...new Map(sessions.rows.map(([uuid, name]) => [name, uuid]))];
+  // (only the players named on the page: a server can have thousands)
+  const named = [...names.map((n) => n[0]), ...combat.top.map((p) => p.name), ...[...(combat.me?.victims ?? []), ...(combat.me?.killers ?? [])].map((p) => p[0])];
   const at = new Map(names.map(([name], i) => [name, i]));
   return {
     // how many were on at each minute from `from` (unix seconds), null where nothing was recorded
     minutes: series(snaps.rows.filter((r) => r[1]), 60, (r) => r[2]),
     // whoever was on in that time, and [which of them, from, to], so the chart can say who
+    // the teams names are colored by, and which of them each player named here is on
+    season: currentSeason(env), teams: teams.list, team_of: Object.fromEntries(named.map((n) => [n.toLowerCase(), teams.of[n.toLowerCase()]]).filter((x) => x[1])),
     names, sessions: sessions.rows.map(([, name, a, b]) => [at.get(name), a, b]),
     // each hour's average and most on at once, for the longer ranges and the busiest times
     hours: series(hourly.rows.filter((r) => r[1]), HOUR, (r) => Math.round((r[3] / r[1]) * 10) / 10),

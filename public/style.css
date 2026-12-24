@@ -4547,9 +4547,6 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .st-hero-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .st-hero .live { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px 3px 8px; font-size: 13px; font-weight: 600; color: #fff; background: rgba(0, 0, 0, 0.45); }
 .st-checked { font-size: 12.5px; color: #b9b2c9; }
-.st-icon-none { display: block; background: rgba(255, 255, 255, 0.08); position: relative; }
-.st-icon-none::after { content: "?"; position: absolute; inset: 0; display: grid; place-items: center; font: 400 64px/1 var(--px-40); color: rgba(255, 255, 255, 0.35); }
-.about-card[data-bg] .st-icon-none { box-shadow: -3px 0 0 #e4dced, 3px 0 0 #e4dced, 0 -3px 0 #e4dced, 0 3px 0 #e4dced, 6px 6px 0 rgba(0, 0, 0, 0.45); }
 .st-out[aria-busy="true"] .st-hero .dot { animation: st-wait 1s steps(2, end) infinite; }
 @keyframes st-wait { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .st-out[aria-busy="true"] .st-hero .dot { animation: none; } }
@@ -4585,6 +4582,10 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .st-recorded:empty { display: none; }
 .st-sub { margin: 28px 0 12px; font: 400 26px/1.1 var(--px-30); }
 .st-sub span { color: var(--ink-2); }
+/* "Recorded by mcstats since …", with the way to the server's own page at its right */
+.st-sub-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 28px 0 12px; }
+.st-sub-row .st-sub { margin: 0; }
+.st-page { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .st-top { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px 24px; }
 .st-top li { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .st-rank { width: 2ch; flex: none; text-align: right; font: 400 20px/1 var(--px-20); color: var(--muted); }

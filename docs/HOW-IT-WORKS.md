@@ -296,7 +296,7 @@ index.html lists `LANGS`.
 **The home page's example is a real server**: a public one, with its owner's agreement, named by `HOME_SERVER` in wrangler.jsonc
 (and `HOME_PLAYER`, the player whose page it shows). The Worker puts a small summary of it on the page (`window.MCS_HOME`;
 `src/site/home.js`), worked out inside that server's own object from what its pages show someone who isn't signed in
-(`src/stats/homesummary.js`), kept for a couple of minutes, with who's on and the newest chat asked for again every few seconds. A
+(`src/stats/homesummary.js`), with the teams or LuckPerms groups its pages color names by, kept for a couple of minutes, with who's on and the newest chat asked for again every few seconds. A
 copy a little older than that (up to ten minutes, or a minute for who's on) is answered with at once while the new one is
 worked out after the answer (`ctx.waitUntil`); older, it's worked out while the request waits. Each request does its own
 work: a promise is never kept between requests, since the Workers runtime won't let one request await another's. If the
@@ -1097,7 +1097,12 @@ the message of the day in the game's § colors), tiles, who's on as head chips (
 the same as a server's own `/api/skin`, 240 a minute per visitor; lines of text a server puts in its player list are left
 out) and cards for the details, mods and plugins. When the address has a public mcstats page, that page's own
 `/api/status` and last week's `/api/leaderboard` add what it has recorded: players seen, hours played, the most at once,
-cracked or premium, and the week's most played. `/?server=<address>[&edition=bedrock]#status` opens the page with that
+cracked or premium, and the week's most played, with **View their page** beside it.
+
+mcstatus.io sometimes calls a big server offline that isn't (they turn it away), so before saying so, or when it's busy,
+api.mcsrvstat.us is asked too. The picture is the ping's; for a Bedrock server the Java server's at the same address; for one that's
+offline the last it had (kept 30 days); then the one on its mcstats page; then the game's own for a server without one
+(`textures/misc/unknown_server.png`). `/?server=<address>[&edition=bedrock]#status` opens the page with that
 server looked up.
 
 It also says whether the server has a public page here. The directory keeps a copy of each server's game address

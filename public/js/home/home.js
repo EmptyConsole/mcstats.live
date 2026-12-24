@@ -126,6 +126,38 @@
   const pageOf = (uuid) => `${BASE}#/${uuid ? `player/${uuid}` : ''}`;
   const known = new Map(); // lowercased name -> uuid
   const know = (name, uuid) => { if (name && uuid) known.set(name.toLowerCase(), uuid); };
+  /* The colors names are in, as on the server's pages (app.js: writeTeamStyles, colorName): their team's or LuckPerms
+     group's, when the server colors names by it, else the one the game gives them in chat. The Worker sends the teams
+     and the players named here (src/stats/homesummary.js); looking further back on the chart asks for everyone's. */
+  const teamRank = new Map(); // team id -> its place in the server's order
+  const teamOf = new Map(); // lowercased name -> team id
+  const chatHue = new Map(); // lowercased name -> the color of their name in chat
+  function setTeams(list) {
+    const ok = (list ?? []).filter(([id, c]) => /^[a-z][a-z0-9-]{0,19}$/.test(id) && /^#[0-9a-f]{6}$/i.test(c));
+    if (!ok.length) return;
+    teamRank.clear();
+    ok.forEach(([id], i) => teamRank.set(id, i));
+    const vars = (pick) => ok.map((t) => `--team-${t[0]}:${pick(t)};`).join('');
+    const light = vars((t) => t[1]), dark = vars((t) => (/^#[0-9a-f]{6}$/i.test(t[2] || '') ? t[2] : `color-mix(in oklab, ${t[1]} 62%, white)`));
+    if (!$('team-styles')) document.head.append(h('style', { id: 'team-styles' }));
+    $('team-styles').textContent = `:root{${light}}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){${dark}}}:root[data-theme="dark"]{${dark}}`
+      + ok.map(([id]) => `.team-${id}{color:var(--team-${id})}`).join('');
+  }
+  const putOnTeams = (of) => { for (const [name, id] of Object.entries(of ?? {})) teamOf.set(name.toLowerCase(), id); };
+  const teamOfName = (name) => { const id = teamOf.get(String(name).toLowerCase()); return teamRank.has(id) ? id : null; };
+  // a node with a player's name in it, in their color
+  function colored(node, name) {
+    const id = teamOfName(name), hue = chatHue.get(String(name).toLowerCase());
+    for (const c of [...node.classList]) if (c === 'team' || c === 'mc' || c.startsWith('team-')) node.classList.remove(c);
+    node.removeAttribute('style');
+    if (id) node.classList.add('team', `team-${id}`);
+    else if (hue) { node.classList.add('mc'); node.setAttribute('style', mcStyle(hue)); }
+    return node;
+  }
+  let rosterAsked = null;
+  const askRoster = () => { rosterAsked ??= fetch(`${BASE}/api/roster?season=${D.season}`).then((r) => (r.ok ? r.json() : null)).then((r) => {
+    putOnTeams(Object.fromEntries((r?.players ?? []).filter((p) => p.team).map((p) => [p.ign, p.team])));
+  }).catch(() => { rosterAsked = null; }); };
   const uuidOf = (name) => known.get(String(name).toLowerCase()) ?? null;
 
   /* ---------------- the clock ----------------
@@ -221,6 +253,7 @@
   async function fetchMinutes(from, to) {
     const key = `${from}:${to}`;
     if (asked.has(key)) return;
+    if (teamRank.size) askRoster();
     asked.add(key);
     const unix = (t) => Math.floor(at(t) / 1000), q = `from=${unix(from)}&to=${unix(to)}`;
     try {
@@ -244,9 +277,12 @@
   const tipHeads = new Map(); // reused across redraws so heads don't blink while the pointer moves
   function playerList(names) {
     const list = h('div', { class: 'tip-players' });
+    // a team at a time, in the server's order, then anyone on none; each in the order given
+    const rank = (name) => teamRank.get(teamOfName(name)) ?? teamRank.size;
+    names = names.map((name, i) => [rank(name), i, name]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
     for (const name of names.slice(0, 10)) {
       if (!tipHeads.has(name)) tipHeads.set(name, head(name, 14));
-      list.append(h('div', { class: 'tip-player' }, tipHeads.get(name), h('span', { text: name })));
+      list.append(h('div', { class: 'tip-player' }, tipHeads.get(name), colored(h('span', { text: name }), name)));
     }
     if (names.length > 10) list.append(h('div', { class: 'tip-more', text: L('+{n} more', { n: num(names.length - 10) }) }));
     return list;
@@ -309,13 +345,14 @@
   };
   const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   const toHex = (rgb) => `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
-  function mc(color, text) {
+  function mcStyle(color) {
     const n = parseInt(color.slice(1), 16), rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
     let dark = rgb;
     for (let k = 0; k <= 1 && contrast(lum(dark), 0.01) < 4; k += 0.05) dark = rgb.map((c) => c + (255 - c) * k);
     const shadow = contrast(lum(rgb), 0.96) < 2 ? `1px 1px 0 ${toHex(rgb.map((c) => c / 4))}` : 'none';
-    return h('span', { class: 'mc', style: `--cl:${color};--cs:${shadow};--cd:${toHex(dark)}`, text });
+    return `--cl:${color};--cs:${shadow};--cd:${toHex(dark)}`;
   }
+  const mc = (color, text) => h('span', { class: 'mc', style: mcStyle(color), text });
   // An item's tooltip as the game draws it: lines of { t, c?, i? } pieces. Hovering (or focusing, or
   // tapping) the node shows it.
   const itemTipNode = (lines) => h('div', { class: 'item-tip' }, ...lines.map((line, k) => h('div', { class: `it-line${k ? '' : ' it-name'}` },
@@ -362,8 +399,44 @@
   /* ---------------- the hero window: the Activity page ---------------- */
 
   // A player badge (app.js, makeChip).
-  const chip = (p, fresh) => playerLink(p.name, p.uuid, { class: `chip${fresh && !reduced() ? ' chip-enter' : ''}`, 'data-name': p.name },
-    head(p.name, 24), h('span', { class: 'chip-name', text: p.name }), h('span', { class: 'since', text: L('since {time}', { time: clock(T(p.since)) }) }));
+  function chip(p, fresh) {
+    const node = playerLink(p.name, p.uuid, { class: `chip${fresh && !reduced() ? ' chip-enter' : ''}`, 'data-name': p.name },
+      head(p.name, 24), h('span', { class: 'chip-name', text: p.name }), h('span', { class: 'since' }));
+    markChip(node, p);
+    // as just a head (Heads) it says who it is and since when on hover
+    const name = node.querySelector('.chip-name'), since = node.querySelector('.since');
+    const show = (x, y) => {
+      if (node.closest('.chips.heads')) showTip(x, y, [{ node: h('div', { class: 'row' }, colored(h('span', { class: 'tv', text: name.textContent }), p.name), h('span', { class: `tl${node.classList.contains('afk') ? ' tip-afk' : ''}`, text: since.textContent })) }]);
+    };
+    for (const e of ['pointerenter', 'pointermove']) node.addEventListener(e, (ev) => show(ev.clientX, ev.clientY));
+    node.addEventListener('focus', () => { const r = node.getBoundingClientRect(); show(r.left, r.top); });
+    for (const e of ['pointerleave', 'blur', 'click']) node.addEventListener(e, hideTip);
+    return node;
+  }
+  // The name's color, and since when they've been on, or that they're AFK (app.js, markChip).
+  function markChip(node, p) {
+    if (p.team) teamOf.set(p.name.toLowerCase(), p.team);
+    colored(node.querySelector('.chip-name'), p.name);
+    node.querySelector('.since').textContent = p.afk ? L('AFK') : L('since {time}', { time: clock(T(p.since)) });
+    node.classList.toggle('afk', !!p.afk);
+    const team = teamOfName(p.name);
+    node.classList.toggle('shade', !!team);
+    if (team) node.style.setProperty('--shade', `var(--team-${team})`); else node.style.removeProperty('--shade');
+  }
+  // Who's on as names or just heads: the viewer's own pick, the same one as on every server's page (app.js, applyHeads).
+  {
+    const pick = $('w-heads'), scroll = $('w-online-scroll'), KEY = 'mcs-heads';
+    const fade = () => scroll.classList.toggle('lb-end', scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 2);
+    const apply = () => { $('w-chips').classList.toggle('heads', pick.checked); fade(); };
+    try { pick.checked = localStorage.getItem(KEY) === '1'; } catch { /* private browsing */ }
+    pick.addEventListener('change', () => {
+      try { localStorage.setItem(KEY, pick.checked ? '1' : '0'); } catch { /* just this page, then */ }
+      apply();
+    });
+    scroll.addEventListener('scroll', fade, { passive: true });
+    new ResizeObserver(fade).observe($('w-chips'));
+    apply();
+  }
   // Keeps a row of badges in step with who's online: a new one pops in, one that left folds away.
   function syncChips(list, fresh) {
     const on = new Set(D.now.players.map((p) => p.name));
@@ -377,7 +450,8 @@
       setTimeout(() => c.remove(), 260);
     }
     for (const p of D.now.players) {
-      if (!list.querySelector(`.chip:not(.leaving)[data-name="${CSS.escape(p.name)}"]`)) list.append(chip(p, fresh));
+      const there = list.querySelector(`.chip:not(.leaving)[data-name="${CSS.escape(p.name)}"]`);
+      if (there) markChip(there, p); else list.append(chip(p, fresh));
     }
   }
 
@@ -881,7 +955,7 @@
     const rank = (k) => (me[k] && me.of > 1 ? L('#{rank} of {n}', { rank: num(me[`${k}_rank`]), n: num(me.of) }) : '');
     const stat = (label, value, sub, cls = '') => h('div', { class: `pcb-stat ${cls}` },
       h('div', { class: 'pcb-label', text: label }), h('div', { class: 'pcb-value', text: value }), h('div', { class: 'pcb-sub', text: sub }));
-    const person = ([who, n, uuid]) => h('li', {}, playerLink(who, uuid, { class: 'pcb-who' }, head(who, 16), h('span', { text: who })), h('span', { class: 'pcb-n', text: `×${num(n)}` }));
+    const person = ([who, n, uuid]) => h('li', {}, playerLink(who, uuid, { class: 'pcb-who' }, head(who, 16), colored(h('span', { text: who }), who)), h('span', { class: 'pcb-n', text: `×${num(n)}` }));
     const thing = ([mob, cause, n]) => h('li', {}, h('span', { class: 'pcb-who', text: causeOf(mob, cause) }), h('span', { class: 'pcb-n', text: `×${num(n)}` }));
     const list = (heading, items, render, none) => h('div', { class: 'pcb-list' }, h('h3', { text: heading }),
       items.length ? h('ul', { class: 'pcb-scroll', tabindex: '0' }, items.map(render)) : h('div', { class: 'muted pcb-none', text: none }));
@@ -1077,6 +1151,8 @@
   let lastShown = null, group = null, newest = 0;
   function put(m, fresh) {
     know(m.name, m.uuid);
+    const hue = m.name && m.display?.find((p) => p.c && p.t.includes(m.name));
+    if (hue) chatHue.set(m.name.toLowerCase(), hue.c);
     const t = T(m.ts / 1000);
     if (!lastShown || Math.floor(T(lastShown.ts / 1000) / DAY) !== Math.floor(t / DAY)) { list.append(dayRow(t)); group = null; }
     let node;
@@ -1194,7 +1270,7 @@
       h('thead', {}, h('tr', {}, h('th'), h('th', { text: L('Player') }), h('th', { class: 'num sorted', text: L('Kills') }), h('th', { class: 'num', text: L('Deaths') }), h('th', { class: 'num', text: 'K/D' }))),
       h('tbody', {}, D.fights.map((p, i) => h('tr', { class: 'link', onclick: (e) => { if (!e.target.closest('a')) location.href = pageOf(p.uuid); } },
         h('td', { class: 'rank', text: num(i + 1) }),
-        h('td', {}, h('div', { class: 'pname' }, head(p.name, 22), playerLink(p.name, p.uuid)), h('div', { class: 'bar', style: `width:${Math.max(1, (p.kills / top) * 100)}%;--i:${i}` })),
+        h('td', {}, h('div', { class: 'pname' }, head(p.name, 22), colored(playerLink(p.name, p.uuid), p.name)), h('div', { class: 'bar', style: `width:${Math.max(1, (p.kills / top) * 100)}%;--i:${i}` })),
         h('td', { class: 'num sorted', text: num(p.kills) }),
         h('td', { class: 'num', text: num(p.deaths), title: L('{pvp} by players · {other} other', { pvp: num(p.pvp), other: num(p.deaths - p.pvp) }) }),
         h('td', { class: 'num', text: fmtKd(p) }))))));
@@ -1235,6 +1311,8 @@
   function start() {
     if (started || !D) return;
     started = true;
+    setTeams(D.teams);
+    putOnTeams(D.team_of);
     hours = unpack(D.hours, 3600).map(([ts, avg], i) => [T(ts), avg, i]);
     { const peaks = unpack(D.peaks, 3600); for (const x of hours) x[2] = peaks[x[2]][1]; }
     if (hours.length) START = hours[0][0];
@@ -1650,13 +1728,15 @@
       return t;
     };
 
-    // The header: the Activity page's, with the server's icon behind it (or the night sky without one).
-    function header(address, d) {
+    // The header: the Activity page's, with the server's icon behind it. Without one from the ping, it's the one on its
+    // mcstats page (slug), else the game's own picture for a server that has none, over the night sky.
+    const NO_ICON = '/api/mc/textures/misc/unknown_server.png';
+    function header(address, d, slug) {
       const state = !d ? 'paused' : d.online ? 'up' : 'down';
       const said = !d ? L('Pinging…') : d.online ? L('Online') : L('Offline');
       const hero = h('section', { class: 'card about-card st-hero', 'data-bg': d?.icon ? 'art' : 'night' },
         h('span', { class: 'about-art', 'aria-hidden': 'true' }),
-        d?.icon ? h('img', { class: 'about-icon', src: d.icon, alt: '', width: 128, height: 128 }) : h('span', { class: 'about-icon st-icon-none', 'aria-hidden': 'true' }),
+        h('img', { class: 'about-icon', src: d?.icon ?? NO_ICON, alt: '', width: 128, height: 128 }),
         h('div', { class: 'about-text' },
           h('div', { class: 'st-hero-top' },
             h('span', { class: 'live', 'data-state': state }, h('span', { class: 'dot' }), h('span', { text: said })),
@@ -1664,6 +1744,15 @@
           h('h3', { class: 'about-name', 'data-l10n-skip': true, text: address }),
           !d ? null : d.online ? motdText(d.motd.raw || d.motd.clean) : h('p', { class: 'about-desc', text: L('Can’t connect to server') })));
       if (d?.icon) hero.style.setProperty('--art', `url("${d.icon}")`);
+      else if (slug) {
+        const own = new Image();
+        own.onload = () => {
+          hero.querySelector('.about-icon').src = own.src;
+          hero.dataset.bg = 'art';
+          hero.style.setProperty('--art', `url("${own.src}")`);
+        };
+        own.src = `/${slug}/api/icon`;
+      }
       return hero;
     }
 
@@ -1741,10 +1830,11 @@
       Promise.all([get('/api/status'), get(`/api/leaderboard?from=${week}`)]).then(([st, board]) => {
         if (!st) return;
         const auth = st.accounts === 'cracked' ? L('Cracked') : st.accounts === 'premium' ? L('Premium') : null;
-        box.append(
+        box.append(h('div', { class: 'st-sub-row' },
           h('h3', { class: 'st-sub' }, ...(!st.data_start ? [L('Recorded by mcstats')]
             : L('Recorded by mcstats since {date}', { date: '\u0000' }).split('\u0000').flatMap((part, k) => (k
               ? [h('span', { text: new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium' }).format(st.data_start * 1000) }), part] : [part])))),
+          h('a', { class: 'btn st-page', href: `/${s.slug}#/` }, L('View their page'), icon(['M6 3.5 10.5 8 6 12.5'], 14))),
           tiles(
             tile(L('Players seen'), num(st.players_total ?? 0), L('all time')),
             tile(L('Total played'), num(Math.round((st.played_minutes ?? 0) / 60)), L('player-hours')),
@@ -1793,7 +1883,7 @@
         return;
       }
       const d = body.status, mine = body.mcstats.exact[0];
-      out.replaceChildren(header(body.address, d), onMcstats(body.mcstats), ...pinged(d, body.address, mine?.slug), mine ? recorded(mine) : '');
+      out.replaceChildren(header(body.address, d, mine?.slug), onMcstats(body.mcstats), ...pinged(d, body.address, mine?.slug), mine ? recorded(mine) : '');
     }
 
     form.addEventListener('submit', (e) => { e.preventDefault(); lookUp(input.value); });
