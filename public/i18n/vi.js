@@ -201,6 +201,8 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "You whisper to": "Bạn thì thầm với",
   "whispers to you": "thì thầm với bạn",
   "Only you and {name} can see this": "Chỉ bạn và {name} thấy được",
+  "You, {name} and the server’s admins can see this": "Bạn, {name} và quản trị viên máy chủ thấy được",
+  "Message the server as {name} · /w to whisper (admins see whispers too)": "Nhắn máy chủ với tên {name} · /w để thì thầm (quản trị viên cũng thấy)",
   "the admin": "quản trị viên",
   "New": "Mới",
   "Loading chat…": "Đang tải chat…",

@@ -746,6 +746,14 @@ export const MIGRATIONS = [
       sql.exec("INSERT INTO settings (key, value) VALUES ('CHAT_LINK', '{\"on\":true}') ON CONFLICT(key) DO NOTHING");
     },
   },
+  {
+    // Whether a server's admins may see a whisper (src/stats/whisper.js): the ones from while they'd switched that on. Not
+    // the ones from before, which their senders were told only the two of them could see.
+    v: 24,
+    up(sql) {
+      if (!hasColumn(sql, 'whispers', 'admins')) sql.exec('ALTER TABLE whispers ADD COLUMN admins INTEGER NOT NULL DEFAULT 0');
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the

@@ -12,7 +12,7 @@
 //   COMMANDS_OFF, COMMANDS_FOLD  which /mcstats commands are switched off, and whether the Activity page's
 //                           commands box starts closed (src/mod/commands.js)
 //   CHAT_LINK               whether players can link their own Minecraft account to chat, and which, as JSON (src/accounts/chatlink.js)
-//   WHISPERS                which whispers are switched off, of all, send and receive (src/stats/whisper.js); '' none
+//   WHISPERS                which whispers are switched off, of all, send and receive, and admins when they see every one (src/stats/whisper.js); '' none
 //   MOD_AUTO_UPDATE         '1' when its owners let the mod update itself (src/live/link.js offers it the jar); off otherwise
 //   EXTENSIONS, EXTENSION_OPTS      which extensions it has switched on, and their options (src/pages/extensions.js)
 //   TEAM_SOURCE             where its teams come from: '' the roster, 'groups' LuckPerms groups, 'guilds' MMOCore

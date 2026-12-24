@@ -201,6 +201,8 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "You whisper to": "你悄悄对",
   "whispers to you": "悄悄对你说",
   "Only you and {name} can see this": "只有你和 {name} 能看到",
+  "You, {name} and the server’s admins can see this": "你、{name} 和服务器管理员能看到",
+  "Message the server as {name} · /w to whisper (admins see whispers too)": "以 {name} 的身份发消息 · /w 私聊（管理员也能看到）",
   "the admin": "管理员",
   "New": "新消息",
   "Loading chat…": "正在加载聊天…",

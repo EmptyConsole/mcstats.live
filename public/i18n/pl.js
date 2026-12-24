@@ -201,6 +201,8 @@ window.MCS_I18N = { lang: 'pl', strings: {
   "You whisper to": "Szepczesz do",
   "whispers to you": "szepcze do ciebie",
   "Only you and {name} can see this": "Widzisz to tylko ty i {name}",
+  "You, {name} and the server’s admins can see this": "Widzisz to ty, {name} i admini serwera",
+  "Message the server as {name} · /w to whisper (admins see whispers too)": "Napisz na serwer jako {name} · /w, aby szepnąć (admini też widzą szepty)",
   "the admin": "admin",
   "New": "Nowe",
   "Loading chat…": "Wczytywanie czatu…",

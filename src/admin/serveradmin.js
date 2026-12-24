@@ -12,7 +12,7 @@
 //                                                                               (src/mod/commands.js)
 //                            and { chat_link: { on, who, groups, cracked } }  admins: whether players can link their own
 //                                                                               account to chat (src/accounts/chatlink.js)
-//                            and { whispers: { on, send, receive } }          admins: whispers to and from the website
+//                            and { whispers: { on, send, receive, admins } }  admins: whispers to and from the website
 //                                                                               (src/stats/whisper.js)
 //                            and { slug, public, password + confirm }           owners
 //                            and { indexable: bool }                            owners: let search engines index a
@@ -135,7 +135,7 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     commands: commandsOf(t.settings),
     // whether players can link their own Minecraft account to chat from the website, and which (src/accounts/chatlink.js)
     chat_link: chatLinkOf(t.settings.CHAT_LINK),
-    // whether people can whisper from the website, and be whispered to there (src/stats/whisper.js)
+    // whether people can whisper from the website and be whispered to there, and whether admins see every whisper (src/stats/whisper.js)
     whispers: whisperRules(t.settings.WHISPERS),
     // whether the mod may update itself (off unless its owners switched it on)
     mod_auto_update: t.settings.MOD_AUTO_UPDATE === '1',
@@ -351,7 +351,10 @@ export async function handleServerAdmin(t, request, url, who) {
     told = await tellCommands(env, commandsOff.split(',').filter(Boolean));
     console.log(`server: ${who.email} set the /mcstats commands switched off on ${row.slug} to [${commandsOff}]${told ? '' : ' (the mod isn’t connected)'}`);
   }
-  if ('WHISPERS' in patch) await tellWhispers(env);
+  if ('WHISPERS' in patch) {
+    await tellWhispers(env);
+    console.log(`server: ${who.email} set whispers on ${row.slug} to [${patch.WHISPERS}]`);
+  }
   // a connected mod hears at once: offered the newer jar, or no longer
   let selfTold;
   if (selfUpdate !== undefined) {

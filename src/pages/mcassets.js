@@ -10,7 +10,7 @@
 import { json } from '../core/util.js';
 
 const MANIFEST = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
-const TEXTURE_RE = /^textures\/(item|block|misc|particle|font|gui\/sprites\/advancements|gui\/advancements\/backgrounds|entity|entity\/(chest|bed|ghast|skeleton|zombie|creeper|piglin|enderdragon|decorated_pot|banner|shield|sheep|pig)|gui\/container|gui\/sprites\/container\/slot|gui\/sprites\/hud|gui\/sprites\/hud\/heart|entity\/player\/(wide|slim)|entity\/equipment\/humanoid(_leggings)?|entity\/equipment\/wings|trims\/entity\/humanoid(_leggings)?|trims\/items|trims\/color_palettes|environment|environment\/celestial|environment\/celestial\/moon)\/[a-z0-9_]{1,64}\.png$/;
+const TEXTURE_RE = /^textures\/(item|block|painting|misc|particle|font|gui\/sprites\/advancements|gui\/advancements\/backgrounds|entity|entity\/(chest|bed|ghast|skeleton|zombie|creeper|piglin|enderdragon|decorated_pot|banner|shield|sheep|pig)|gui\/container|gui\/sprites\/container\/slot|gui\/sprites\/hud|gui\/sprites\/hud\/heart|entity\/player\/(wide|slim)|entity\/equipment\/humanoid(_leggings)?|entity\/equipment\/wings|trims\/entity\/humanoid(_leggings)?|trims\/items|trims\/color_palettes|environment|environment\/celestial|environment\/celestial\/moon)\/[a-z0-9_]{1,64}\.png$/;
 const NAME_RE = /^[A-Za-z0-9_]{1,16}$/;
 const WEEK = 7 * 86400;
 
@@ -191,6 +191,7 @@ const HOME_PALETTES = 'trim_palette|(amethyst|copper|diamond|emerald|gold|iron|l
 const HOME_TEXTURE_RE = new RegExp(
   `^textures/(entity/player/(wide|slim)/(${HOME_SKINS})|entity/equipment/humanoid(_leggings)?/(${HOME_ARMOR}|leather_overlay)|misc/(enchanted_glint_(armor|item)|unknown_server)`
   + `|trims/entity/humanoid(_leggings)?/(${HOME_TRIMS})|trims/color_palettes/(${HOME_PALETTES})`
+  + `|painting/[a-z0-9_]{1,64}` // the ones hanging where its Liveview looks
   + `|block/(flowering_)?azalea_leaves|block/(${HOME_BLOCKS})|block/(${FOOT_BLOCKS})|entity/ghast/ghast|entity/shield/shield_base_nopattern|entity/equipment/wings/elytra|environment/(clouds|end_sky|celestial/sun|celestial/moon/full_moon)`
   // the Liveview example's animals, its inventory screens (the game's own), and what's over the world when you follow someone
   + `|entity/sheep/sheep(_wool)?|entity/pig/pig_temperate|gui/container/(inventory|generic_54)|gui/sprites/container/slot/(helmet|chestplate|leggings|boots|shield)`

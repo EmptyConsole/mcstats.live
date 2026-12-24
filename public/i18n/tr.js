@@ -201,6 +201,8 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "You whisper to": "Fısıldadığın kişi:",
   "whispers to you": "sana fısıldıyor",
   "Only you and {name} can see this": "Bunu yalnızca sen ve {name} görebilir",
+  "You, {name} and the server’s admins can see this": "Bunu sen, {name} ve sunucunun yöneticileri görebilir",
+  "Message the server as {name} · /w to whisper (admins see whispers too)": "Sunucuya {name} olarak yaz · fısıldamak için /w (yöneticiler de görür)",
   "the admin": "yönetici",
   "New": "Yeni",
   "Loading chat…": "Sohbet yükleniyor…",

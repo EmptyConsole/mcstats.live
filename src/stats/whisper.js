@@ -11,7 +11,12 @@
 //
 // A server's admins can switch each half off (Admin → Chat and deaths → Web chat): sending them from the website, getting them
 // there, or all of it. Off altogether, none is passed on or kept, and the ones kept before aren't shown (they come
-// back if it's switched on again). Whispers between two players in game are the game's own: mcstats never sees them.
+// back if it's switched on again).
+//
+// Whispers between two players in game are the game's own, and mcstats never sees them, unless the server's admins switch
+// on seeing every whisper (off by default). Then the mod (2.29.0) sends those too, and all of them show in the Chat log of
+// everyone with the admin permission. Only the ones from while it's on: each is kept with whether admins may see it, since
+// the people in the ones before were told nobody else could.
 import { tellPresence } from '../live/presence.js';
 import { json } from '../core/util.js';
 
@@ -20,25 +25,28 @@ const COMMAND_RE = /^\/(\S*)/;
 const IGN_RE = /^[A-Za-z0-9_.]{1,20}$/;
 export const ADMIN_SENDER = '@admin';
 const HISTORY = 200;
+const HISTORY_ALL = 500; // for admins who see everyone's
+const HELD_MS = 24 * 3600_000; // how old one from the mod may be
 
-// The setting (WHISPERS): what's switched off, of 'all', 'send' and 'receive', separated by commas; '' for nothing.
-const PARTS = ['all', 'send', 'receive'];
+// The setting (WHISPERS): what's switched off, of 'all', 'send' and 'receive', and 'admins' when admins see every whisper,
+// separated by commas; '' for nothing.
+const PARTS = ['all', 'send', 'receive', 'admins'];
 export function whisperRules(raw) {
   const off = String(raw || '').split(',');
   const on = !off.includes('all');
-  return { on, send: !off.includes('send'), receive: !off.includes('receive') };
+  return { on, send: !off.includes('send'), receive: !off.includes('receive'), admins: off.includes('admins') };
 }
-// From { on, send, receive } (true or false) to what's stored, or null when it isn't one.
+// From { on, send, receive, admins? } (true or false) to what's stored, or null when it isn't one.
 export function cleanWhispers(v) {
   if (!v || typeof v !== 'object' || ['on', 'send', 'receive'].some((k) => typeof v[k] !== 'boolean')) return null;
-  return PARTS.filter((k) => !v[k === 'all' ? 'on' : k]).join(',');
+  return PARTS.filter((k) => (k === 'admins' ? v.admins === true : !v[k === 'all' ? 'on' : k])).join(',');
 }
 export const isWhispers = (v) => v === '' || v.split(',').every((k) => PARTS.includes(k));
 // What people may do now. (Read from the database: the server's web chat connection has no settings in its env.)
 export async function mayWhisper(db) {
   const row = await db.prepare("SELECT value FROM settings WHERE key = 'WHISPERS'").first();
   const r = whisperRules(row?.value);
-  return { send: r.on && r.send, receive: r.on && r.receive, on: r.on };
+  return { send: r.on && r.send, receive: r.on && r.receive, on: r.on, admins: r.on && r.admins };
 }
 
 // A message typed on the website: null when it isn't a command (plain chat), { target, text } for a
@@ -63,25 +71,43 @@ export function parseCommand(text, backends = []) {
   return { target: m[1], text: m[2].trim() };
 }
 
-// Keeps a whisper and sends it to the open pages of the two people in it. w: { sender, target, text, via }.
+// Keeps a whisper and sends it to the open pages of the two people in it, and tells admins' pages there's one if they see
+// them all. w: { sender, target, text, via, ts? }. via: 'web', 'game' (to someone on the website) or 'players' (between two
+// players in game: only for admins, as the game shows it to the two of them).
 export async function deliverWhisper(env, w) {
-  const ts = Date.now();
-  const res = await env.DB.prepare('INSERT INTO whispers (ts_ms, sender, target, text, via) VALUES (?, ?, ?, ?, ?)')
-    .bind(ts, w.sender, w.target, w.text, w.via).run();
-  const row = { id: res.meta.last_row_id, ts, sender: w.sender, target: w.target, text: w.text, via: w.via };
+  const ts = w.ts ?? Date.now();
+  const admins = (await mayWhisper(env.DB)).admins ? 1 : 0;
+  const res = await env.DB.prepare('INSERT INTO whispers (ts_ms, sender, target, text, via, admins) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(ts, w.sender, w.target, w.text, w.via, admins).run();
+  const row = { id: res.meta.last_row_id, ts, sender: w.sender, target: w.target, text: w.text, via: w.via, admins };
   await tellPresence(env, '/whisper', { whisper: row });
   return row;
 }
 
-// GET /api/chat/whispers?since_id= — the signed-in person's whispers (sent and received) in the
-// season's span, oldest first, the latest HISTORY of them. me is the sender name they'd use.
-export async function readWhispers(env, url, me, season) {
-  if (!me || !(await mayWhisper(env.DB)).on) return json({ whispers: [] });
-  const since = Math.max(0, Number(url.searchParams.get('since_id')) || 0);
-  const lo = season.lo * 1000, hi = season.hi * 1000;
+// A whisper between two players in game, from the mod while admins see them all: { from, to, ts }, and its text, already
+// cleaned (src/live/link.js). False when it isn't kept (switched off meanwhile, or not a whisper).
+export async function keepPlayersWhisper(env, m, text) {
+  const name = (v) => (typeof v === 'string' && IGN_RE.test(v) ? v : null);
+  const sender = name(m.from), target = name(m.to);
+  if (!sender || !target || !text || !(await mayWhisper(env.DB)).admins) return false;
+  const now = Date.now(); // (the mod says when, for the ones it held on to while it wasn't connected)
+  const ts = Number.isFinite(m.ts) && m.ts <= now && m.ts > now - HELD_MS ? Math.round(m.ts) : now;
+  await deliverWhisper(env, { sender, target, text, via: 'players', ts });
+  return true;
+}
+
+// GET /api/chat/whispers?since_id=&from=&to= — the signed-in person's whispers (sent and received) in the season's span,
+// oldest first, the latest HISTORY of them. me is the sender name they'd use. all: they're an admin of the server, who
+// gets everyone's when that's switched on; from and to (ms) are then the stretch of the log their page is showing.
+export async function readWhispers(env, url, me, season, all = false) {
+  const may = await mayWhisper(env.DB);
+  const every = all && may.admins;
+  if (!(me || every) || !may.on) return json({ whispers: [] });
+  const num = (k) => Math.max(0, Number(url.searchParams.get(k)) || 0);
+  const lo = Math.max(season.lo * 1000, num('from')), hi = Math.min(season.hi * 1000, num('to') || Infinity);
   const { results } = await env.DB.prepare(
-    `SELECT id, ts_ms AS ts, sender, target, text, via FROM whispers
-     WHERE (sender = ?1 OR target = ?1) AND id > ?2 AND ts_ms >= ?3 AND ts_ms < ?4 ORDER BY id DESC LIMIT ?5`
-  ).bind(me, since, lo, hi, HISTORY).all();
-  return json({ whispers: results.reverse() });
+    `SELECT id, ts_ms AS ts, sender, target, text, via, admins FROM whispers
+     WHERE (((sender = ?1 OR target = ?1) AND via != 'players')${every ? ' OR admins = 1' : ''}) AND id > ?2 AND ts_ms >= ?3 AND ts_ms < ?4 ORDER BY ts_ms DESC, id DESC LIMIT ?5`
+  ).bind(me ?? '', num('since_id'), lo, hi, every ? HISTORY_ALL : HISTORY).all();
+  return json({ whispers: results.reverse(), more: results.length === (every ? HISTORY_ALL : HISTORY) });
 }

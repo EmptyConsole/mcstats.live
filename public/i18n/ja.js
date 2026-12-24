@@ -201,6 +201,8 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "You whisper to": "あなたからのささやき：",
   "whispers to you": "からあなたへのささやき",
   "Only you and {name} can see this": "あなたと {name} だけが見られます",
+  "You, {name} and the server’s admins can see this": "あなたと {name}、サーバーの管理者が見られます",
+  "Message the server as {name} · /w to whisper (admins see whispers too)": "{name} としてサーバーにメッセージ · /w でささやき（管理者にも見えます）",
   "the admin": "管理者",
   "New": "新着",
   "Loading chat…": "チャットを読み込み中…",

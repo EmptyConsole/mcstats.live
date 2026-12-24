@@ -173,7 +173,7 @@ export async function handleApi(request, env, url, ctx) {
   if (url.pathname === '/api/live') {
     const player = await playerFor(env, who.email, who.perms).catch(() => null);
     const watch = new Request('https://presence/watch', request);
-    watch.headers.set('X-Viewer', JSON.stringify(player?.admin ? { admin: true } : player?.ign && !player.elsewhere ? { ign: player.ign } : {}));
+    watch.headers.set('X-Viewer', JSON.stringify({ ...(player?.admin ? { admin: true } : player?.ign && !player.elsewhere ? { ign: player.ign } : {}), ...(isAdmin(env, who) && { staff: true }) }));
     return presence(env).fetch(watch);
   }
   // The admin page: this server's admins only.
@@ -199,12 +199,12 @@ export async function handleApi(request, env, url, ctx) {
   // How the server itself runs (mod 2.19.0, src/stats/perf.js): Admin → Performance, this server's admins only.
   if (url.pathname === '/api/admin/perf') return isAdmin(env, who) ? readPerf(env, url) : json({ error: 'forbidden' }, 403);
   if (url.pathname === '/api/chat/me') return webChatMe(env, who);
-  // Your own whispers (src/stats/whisper.js).
+  // Your own whispers, and everyone's for the server's admins when they've switched that on (src/stats/whisper.js).
   if (url.pathname === '/api/chat/whispers') {
     const season = seasonFor(env, url);
     if (!season) return json({ error: 'bad season' }, 400);
     const player = await playerFor(env, who.email, who.perms);
-    return readWhispers(env, url, player?.admin ? ADMIN_SENDER : player?.elsewhere ? null : player?.ign ?? null, season);
+    return readWhispers(env, url, player?.admin ? ADMIN_SENDER : player?.elsewhere ? null : player?.ign ?? null, season, isAdmin(env, who));
   }
 
   // Game textures and skins, for the 3D player model.

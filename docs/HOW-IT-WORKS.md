@@ -531,8 +531,8 @@ At `#/admin/chatlog` (it was `#/admin/moderation`, which still leads there).
 **Web chat**, saved as it's clicked: **Linking accounts** (whether players can link themselves to chat: "Sending chat"
 under Roles and accounts) and **Whispers** (`WHISPERS`, `src/stats/whisper.js`): sending them from the website, receiving them
 there, or none at all. With receiving off the mod is told nobody is on the website, so `/w` in game finds only
-players in game. Off altogether, none is passed on or kept, and the ones kept before aren't shown until it's on again. Whispers
-between two players in game are never seen by mcstats.
+players in game. Off altogether, none is passed on or kept, and the ones kept before aren't shown until it's on again. **Admins can
+see all whispers** is off to start with: see [Whispers](#whispers).
 
 **Done right away**: the deaths left out of Combat and the deleted chat messages (so either can be undone), filling
 gaps, and testing the mod's connection. Admins can also right-click a chat line or a death: **Delete message**
@@ -594,7 +594,7 @@ tracked by mcstats" notice and `/mcstats` menus, so those work with web chat off
 
 ### Roles (who may do what)
 
-`#/admin/roles` (**Roles**, super admins only) is a table of everyone the site knows about (whoever has
+`#/admin/roles` (**Roles**, owners and admins) is a table of everyone the site knows about (whoever has
 opened it, is on the roster, or was added there by email) with six permissions each, ticked independently and
 saved at once (table `user_perms`, `src/accounts/roles.js`):
 
@@ -624,7 +624,8 @@ with none can't send until they're linked or set to Admin.
 server's own say, which a tick here can't give (see [Liveview](#liveview)).
 
 **Super admins** are the account emails in the `SUPER_ADMIN_EMAIL` secret (comma-separated): the site's operators.
-Signed in on any server, they can do everything there and can't be changed from the page:
+Signed in on any server, they can do everything there. They're never in a server's list of roles, for anyone, and can't be changed from the page
+(which doesn't say why): which accounts they are is nobody else's to know. Nor is their email given as who judged a rewind.
 
 ```bash
 npx wrangler secret put SUPER_ADMIN_EMAIL
@@ -1141,7 +1142,13 @@ you: …"), and only to the two people in each (`src/stats/whisper.js`, table `w
 - In game, a `/w` to someone who's only on the dashboard reaches them there instead of "No player was found"; the mod
   knows who's on the dashboard because the `Presence` object sends it the list whenever it changes, and suggests those
   names (marked `<web>`) when you press Tab after `/w` in game. Whispers between two
-  players in game are untouched and never recorded.
+  players in game are untouched, and not recorded unless admins see them all (below).
+- **Admins can see all whispers** (`admins` in `WHISPERS`, off by default): everyone with the admin permission (not mods) gets every whisper in
+  their Chat log, as "Alex → Bert: …". The mod (2.29.0) is told over the link (`{ type: 'whispers', log }`) and only then sends the ones between
+  players in game (`players_whisper`, `PlayersWhispers.java`; kept with `via` `players`). Each whisper is kept with whether admins may see it
+  (`whispers.admins`), so ones from before the switch stay between the two people in them, and switching it off hides them all from admins.
+  `/api/live` only tells admins' pages there's a new one; they fetch it, which checks who they are again. Whoever whispers from the website is
+  told admins see it, in the message box and on the whisper.
 - A whisper that arrives while you're on another page shows as a note at the bottom of the screen.
 
 ## Missed checks (outages)

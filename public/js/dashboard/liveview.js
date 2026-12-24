@@ -726,7 +726,8 @@ function spriteActor(rect, size, cell) {
 // ---------- looks: variants, armor, held items, capes, light ----------
 function lookKey(look) {
   if (!look) return '';
-  return JSON.stringify([look.texture, look.model, look.variant, look.wool, look.armor, look.dye, look.main, look.off, look.cape, look.foil, look.mainTint, look.offTint, flyingBlind(look)]);
+  return JSON.stringify([look.texture, look.model, look.variant, look.wool, look.armor, look.dye, look.main, look.off, look.cape, look.foil, look.mainTint, look.offTint, flyingBlind(look),
+    look.display && [look.display.b, look.display.text, look.display.w, look.display.bg, look.display.o, look.display.f, look.display.ctx]]); // (its place is eased, placeDisplay)
 }
 
 function atlasTexture(key) {
@@ -1065,6 +1066,8 @@ function buildEntity(entity) {
     }
   }
   if (isFrame(entity.type)) return buildFrame(entity);
+  if (entity.type === 'minecraft:painting' && look0.texture) return buildPainting(entity);
+  if (look0.display) return buildDisplay(entity);
   if (entity.type === 'minecraft:falling_block' || entity.type === 'minecraft:tnt') {
     // (which block is falling: mod 2.28.1)
     const block = atlas.ready && files.items && buildItem(entity.type === 'minecraft:tnt' ? entity.type : look0.main, 'none');
@@ -1143,7 +1146,7 @@ function buildEntity(entity) {
   const height = Number.isFinite(entity.height) && entity.height > 0 ? entity.height : 1.0;
   const tex = entityTexture(entity.type);
   // Something of the game's own that there's nothing to draw with: one that isn't seen there either (markers, interactions), or
-  // that isn't drawn here (paintings, displays). Only what another mod adds gets a plain box.
+  // that the mod says nothing about (paintings and displays before 2.29.0). Only what another mod adds gets a plain box.
   if (!tex && entity.type.startsWith('minecraft:')) {
     const root = new THREE.Group();
     root.userData = { kind: 'entity', id: entity.id, type: entity.type, baby: !!entity.baby, hasTexture: false, hasModel: false, still: true, materials: [] };
@@ -1222,6 +1225,168 @@ function buildFrame(entity) {
   root.userData = { kind: 'entity', id: entity.id, type: entity.type, baby: false, hasTexture: true, hasModel: true, still: true, waits: !atlas.ready || (!!item && !files.items),
     materials, glow: entity.type === 'minecraft:glow_item_frame' ? (item ? 15 : 5) : 0, lookKey: lookKey(look) };
   return root;
+}
+
+// A painting as PaintingRenderer draws it: a board a sixteenth of a block thick, its picture on the front and the game's plain back
+// on the other sides. The mod says which and how many blocks it covers (2.29.0: look.texture, look.variant "4x3"); its position is its
+// middle. The pictures come from the game's own files, so one that a mod or a data pack adds shows its back.
+const PAINTING_RE = /^minecraft:painting\/([a-z0-9_]{1,64})$/;
+const paintingTexture = (name) => capeTexture('/api/mc/textures/painting/' + name + '.png');
+function buildPainting(entity) {
+  const look = entity.look, [w, h] = (/^(\d{1,2})x(\d{1,2})$/.exec(look.variant || '') || [0, 1, 1]).slice(1).map((n) => Math.max(1, Number(n)));
+  const x = w / 2, y = h / 2, z = 1 / 32, t = 1 / 16;
+  const face = (corners, [u0, v0, u1, v1], side) => [...corners.flat(), u0, v0, u0, v1, u1, v1, u1, v0, -1, side, 1];
+  const front = quadGeometry([face([[x, y, -z], [x, -y, -z], [-x, -y, -z], [-x, y, -z]], [0, 0, 1, 1], -1)], null, -1);
+  // the back's texture is one block, over and over
+  const back = [];
+  for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) {
+    const x0 = i - x, x1 = x0 + 1, y0 = j - y, y1 = y0 + 1;
+    back.push(face([[x0, y1, z], [x0, y0, z], [x1, y0, z], [x1, y1, z]], [0, 0, 1, 1], -1));
+    if (!i) back.push(face([[x0, y1, -z], [x0, y0, -z], [x0, y0, z], [x0, y1, z]], [0, 0, t, 1], -1));
+    if (i === w - 1) back.push(face([[x1, y1, z], [x1, y0, z], [x1, y0, -z], [x1, y1, -z]], [0, 0, t, 1], -1));
+    if (!j) back.push(face([[x0, y0, z], [x0, y0, -z], [x1, y0, -z], [x1, y0, z]], [0, 0, 1, t], -1));
+    if (j === h - 1) back.push(face([[x0, y1, -z], [x0, y1, z], [x1, y1, z], [x1, y1, -z]], [0, 0, 1, t], -1));
+  }
+  const name = PAINTING_RE.exec(look.texture);
+  const root = new THREE.Group(), turn = new THREE.Group();
+  turn.rotation.y = (180 - (entity.yaw || 0)) * DEG;
+  root.add(turn);
+  const materials = [[front, name ? name[1] : 'back'], [quadGeometry(back, null, -1), 'back']].map(([geometry, file]) => {
+    const material = new THREE.MeshBasicMaterial({ map: paintingTexture(file), vertexColors: true });
+    turn.add(new THREE.Mesh(geometry, material));
+    return material;
+  });
+  root.userData = { kind: 'entity', id: entity.id, type: entity.type, baby: false, hasTexture: true, hasModel: true, still: true, materials, lookKey: lookKey(look) };
+  return root;
+}
+
+// Text, item and block displays (DisplayRenderer), from what the mod says in look.display (2.29.0; mc/Displays.java): b, how it turns to
+// whoever's looking (0 not at all, 1 around its upright axis, 2 up and down, 3 both), m, its own transformation (translation, left
+// rotation, scale, right rotation), and d, how many ticks a change of that takes.
+const blockModels = new Map(); // where the mod keeps a block's model -> it, or null while it loads
+function blockModel(path) {
+  if (!blockModels.has(path)) {
+    blockModels.set(path, null);
+    retrying(async () => { const r = await fetch(path, { credentials: 'same-origin' }); if (!r.ok) throw new Error('block HTTP ' + r.status); return r.json(); })
+      .then((m) => blockModels.set(path, m), () => blockModels.set(path, { q: [] }));
+  }
+  return blockModels.get(path);
+}
+function buildDisplay(entity) {
+  const look = entity.look, d = look.display;
+  const root = new THREE.Group(), outer = new THREE.Group(), mid = new THREE.Group(), inner = new THREE.Group();
+  root.add(outer); outer.add(mid); mid.add(inner);
+  let materials = [], waits = false;
+  if (Array.isArray(d.text)) {
+    waits = !files.font;
+    const mesh = textDisplay(d);
+    if (mesh) { inner.add(mesh); materials = [mesh.material]; }
+  } else if (look.main && look.main !== 'minecraft:air') {
+    waits = !atlas.ready || !files.items;
+    const color = typeof look.mainTint === 'number' ? look.mainTint : -1;
+    if (entity.type === 'minecraft:block_display') {
+      const model = look.model && atlas.ready ? blockModel(look.model) : null;
+      waits ||= !!look.model && !model;
+      if (model?.q?.length) {
+        const tints = [...Array(4)].map(() => ['c', model.c >= 0 ? model.c : 0xFFFFFF]);
+        const mesh = new THREE.Mesh(quadGeometry(model.q, tints, -1), itemMaterial(false));
+        inner.add(mesh);
+        materials = [mesh.material];
+      } else if (!waits) {
+        // drawn by its own code in the game, not from a block model (a chest, a head): as the item is
+        const obj = buildItem(look.main, 'none');
+        if (obj) { obj.position.addScalar(0.5); inner.add(obj); materials = obj.userData.materials; }
+      }
+    } else if (!waits) {
+      const obj = buildItem(look.main, d.ctx || 'none', { color, foil: !!((look.foil || 0) & 16) });
+      if (obj) {
+        const turned = new THREE.Group();
+        turned.rotation.y = Math.PI;
+        turned.add(obj);
+        inner.add(turned);
+        materials = obj.userData.materials;
+      }
+    }
+  }
+  root.userData = { kind: 'entity', id: entity.id, type: entity.type, baby: false, hasTexture: true, hasModel: true, still: true, waitsFor: waits ? () => (Array.isArray(d.text) ? !!files.font
+    : atlas.ready && !!files.items && !(look.model && !blockModel(look.model))) : null, display: { outer, mid, inner }, materials, lookKey: lookKey(look) };
+  return root;
+}
+
+// Where a display is within itself, eased from its last transformation to a new one, and turned to the camera as it asks.
+const displayTurn = new THREE.Euler(0, 0, 0, 'YXZ');
+function placeDisplay(root, look, s) {
+  const { outer, mid, inner } = root.userData.display, d = look && look.display;
+  if (!d || !Array.isArray(d.m) || d.m.length < 14) return;
+  const st = s.display || (s.display = {}), key = d.m.join(), now = performance.now(); // (kept with its track, so new text doesn't start it over)
+  const read = (m) => ({ t: new THREE.Vector3(m[0], m[1], m[2]), l: new THREE.Quaternion(m[3], m[4], m[5], m[6]).normalize(),
+    s: new THREE.Vector3(m[7], m[8], m[9]), r: new THREE.Quaternion(m[10], m[11], m[12], m[13]).normalize() });
+  if (st.key !== key) {
+    const to = read(d.m);
+    st.from = st.at || to; st.to = to; st.start = now; st.ms = st.at ? Math.min(d.d || 0, 1200) * 50 : 0; st.key = key;
+  }
+  const f = st.ms > 0 ? Math.min(1, (now - st.start) / st.ms) : 1;
+  st.at = f >= 1 ? st.to : { t: st.from.t.clone().lerp(st.to.t, f), l: st.from.l.clone().slerp(st.to.l, f), s: st.from.s.clone().lerp(st.to.s, f), r: st.from.r.clone().slerp(st.to.r, f) };
+  outer.position.copy(st.at.t); outer.quaternion.copy(st.at.l);
+  // (a scale of nothing can't be turned back into one: as good as nothing instead)
+  mid.scale.set(st.at.s.x || 1e-4, st.at.s.y || 1e-4, st.at.s.z || 1e-4); inner.quaternion.copy(st.at.r);
+  displayTurn.setFromQuaternion(camera.quaternion, 'YXZ');
+  root.rotation.set(d.b === 2 || d.b === 3 ? displayTurn.x : s.pitch * DEG, d.b === 1 || d.b === 3 ? displayTurn.y : -s.yaw * DEG, 0, 'YXZ');
+}
+
+// A text display's lines, broken where the game breaks them (Font.split: at the last space that fits, or in the word when none does).
+function wrapText(segs, width) {
+  const lines = [];
+  let line = [], w = 0, space = -1; // line: [letter, color, flags]
+  const push = (l) => { while (l.length && l.at(-1)[0] === ' ') l.pop(); lines.push(l); };
+  const measure = (l) => l.reduce((n, [c, , f]) => n + glyphAdvance(c, f & 1), 0);
+  for (const [text, color, flags = 0] of segs) {
+    for (const c of String(text).replace(/[\ue000-\uf8ff]/g, '')) { // (a resource pack's own pictures aren't in the game's font)
+      if (c === '\n') { push(line); line = []; w = 0; space = -1; continue; }
+      if (c === ' ') space = line.length;
+      line.push([c, color, flags]);
+      w += glyphAdvance(c, flags & 1);
+      if (w <= width || c === ' ' || line.length < 2) continue;
+      const cut = space > 0 ? space : line.length - 1, rest = line.slice(space > 0 ? cut + 1 : cut);
+      push(line.slice(0, cut));
+      line = rest; w = measure(rest); space = -1;
+    }
+  }
+  push(line);
+  // letters that look the same together again, as drawText takes them
+  return lines.map((l) => {
+    const out = [];
+    for (const [c, color, flags] of l) { const p = out.at(-1); if (p && p[1] === color && p[2] === flags) p[0] += c; else out.push([c, color, flags]); }
+    return out;
+  });
+}
+const TEXT_SCALE = 4, LINE_HEIGHT = 10;
+function textDisplay(d) {
+  const lines = wrapText(d.text, d.w > 0 ? d.w : 200).slice(0, 100);
+  if (!lines.some((l) => l.length)) return null;
+  const widths = lines.map(measureText), width = Math.max(1, ...widths), height = lines.length * LINE_HEIGHT - 1;
+  const s = Math.max(1, Math.min(TEXT_SCALE, Math.floor(4096 / Math.max(width + 2, height + 2))));
+  const c = document.createElement('canvas');
+  c.width = (width + 2) * s; c.height = (height + 2) * s;
+  const g = c.getContext('2d');
+  // f: 1 shadow, 2 seen through walls, 4 the game's own background, 8 to the left, 16 to the right
+  const bg = d.f & 4 ? 0x40000000 : d.bg | 0;
+  if (bg >>> 24) { g.fillStyle = `rgba(${bg >> 16 & 255},${bg >> 8 & 255},${bg & 255},${(bg >>> 24) / 255})`; g.fillRect(0, 0, c.width - s, c.height - s); }
+  // (the game draws text that's as good as clear, under 4 of 255, solid)
+  const alpha = (d.o < 4 ? 255 : d.o) / 255;
+  lines.forEach((l, i) => {
+    const x = d.f & 8 ? 0 : d.f & 16 ? width - widths[i] : Math.floor(width / 2 - widths[i] / 2);
+    if (l.length) drawText(g, l, x + 1, i * LINE_HEIGHT + 1, s, { shadow: !!(d.f & 1), alpha });
+  });
+  const texture = pixelTexture(c);
+  texture.flipY = true; texture.needsUpdate = true;
+  const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, alphaTest: 0.01, side: THREE.FrontSide, depthTest: !(d.f & 2) });
+  material.userData.ownMap = true;
+  const PX = 0.025; // blocks to a pixel of text
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry((width + 2) * PX, (height + 2) * PX), material);
+  mesh.position.set(PX, (height + 1 - (height + 2) / 2) * PX, 0);
+  mesh.renderOrder = 3;
+  return mesh;
 }
 
 // ---------- vanilla entity models ----------
@@ -1357,7 +1522,7 @@ function disposeActor(root) {
   root.traverse((node) => {
     if (node.geometry && !node.geometry.userData.shared && !node.userData.glint) node.geometry.dispose();
     if (node.material && !node.material.userData.shared) {
-      if (node.material.map && node.isSprite) node.material.map.dispose();
+      if (node.material.map && (node.isSprite || node.material.userData.ownMap)) node.material.map.dispose();
       node.material.dispose();
     }
   });
@@ -1519,7 +1684,7 @@ function syncActors(dt) {
     seen.add(key);
     let root = actorMeshes.get(key);
     const wantsModel = !!(models.data && models.data.entities[entity.type]) || (entity.type === 'minecraft:item' && !!entity.item);
-    if (root && ((!root.userData.hasTexture && atlas.ready && entityTexture(entity.type)) || (wantsModel && !root.userData.hasModel) || (root.userData.waits && atlas.ready && files.items) || root.userData.baby !== !!entity.baby
+    if (root && ((!root.userData.hasTexture && atlas.ready && entityTexture(entity.type)) || (wantsModel && !root.userData.hasModel) || (root.userData.waits && atlas.ready && files.items) || root.userData.waitsFor?.() || root.userData.baby !== !!entity.baby
       || (root.userData.lookKey !== undefined && root.userData.lookKey !== lookKey(entity.look)))) {
       actorRoot.remove(root); disposeActor(root); root = null;
     }
@@ -1542,6 +1707,7 @@ function syncActors(dt) {
         if (now - root.userData.boltAt > 100) { root.userData.boltAt = now; jitterLightning(root); }
         continue;
       }
+      if (root.userData.display) placeDisplay(root, entity.look, s);
       projectileTrail(root, entity, s, dt);
       lightActor(root, glowing(light, root.userData.glow));
       continue;

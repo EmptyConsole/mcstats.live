@@ -5,7 +5,7 @@ import { accountCookie, call, makeServer, newKey, viewerCookie } from '../helper
 import { cleanWhispers, isWhispers, whisperRules } from '../../src/stats/whisper.js';
 
 const set = (s, whispers, cookie = s.cookie) => call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie, body: { whispers } });
-const ALL = { on: true, send: true, receive: true };
+const ALL = { on: true, send: true, receive: true, admins: false };
 const wait = async (fn) => { for (let i = 0; i < 60; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 25)); } throw new Error('never happened'); };
 
 // A server with its mod connected, Steve (a member) with the page open, and Steve's cookie.
@@ -25,6 +25,8 @@ async function scene(slug) {
   let n = 0;
   return {
     s, steve, names,
+    mod, got,
+    list: async (cookie, q = '') => (await (await call(`/${s.slug}/api/chat/whispers${q}`, { cookie })).json()).whispers.map((w) => w.text),
     kept: () => runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), (o, state) => state.storage.sql.exec('SELECT COUNT(*) AS n FROM whispers').one().n),
     read: async () => (await (await call(`/${s.slug}/api/chat/whispers`, { cookie: steve })).json()).whispers.length,
     fromGame: async () => { const id = `w${++n}`; mod.send(JSON.stringify({ type: 'whisper', id, from: 'Alex', to: 'Steve', text: 'hi' })); await wait(() => got.some((m) => m.id === id)); return got.find((m) => m.id === id); },
@@ -40,10 +42,11 @@ afterAll(() => new Promise((done) => { setTimeout(done, 400); }));
 describe('the setting', () => {
   it('reads and checks what’s switched off', () => {
     expect(whisperRules('')).toEqual(ALL);
-    for (const v of [ALL, { on: false, send: true, receive: false }, { on: true, send: false, receive: true }]) {
+    for (const v of [ALL, { ...ALL, on: false, receive: false }, { ...ALL, send: false }, { ...ALL, admins: true }]) {
       expect(isWhispers(cleanWhispers(v))).toBe(true);
       expect(whisperRules(cleanWhispers(v))).toEqual(v);
     }
+    expect(cleanWhispers({ on: true, send: true, receive: true })).toBe(''); // (a page from before admins could see them)
     for (const v of [null, 'off', {}, { on: 1, send: true, receive: true }]) expect(cleanWhispers(v)).toBe(null);
     expect(isWhispers('everything')).toBe(false);
   });
@@ -92,9 +95,92 @@ describe('whispers', () => {
     expect(await t.fromGame()).toMatchObject({ ok: false });
     expect((await t.fromWeb()).status).toBe(403);
     expect(await t.kept()).toBe(1);
-    expect(await (await call(`/${t.s.slug}/api/chat/me`, { cookie: t.steve })).json()).toMatchObject({ whispers: { on: false, send: false, receive: false } });
+    expect(await (await call(`/${t.s.slug}/api/chat/me`, { cookie: t.steve })).json()).toMatchObject({ whispers: { on: false, send: false, receive: false, admins: false, all: false } });
     await set(t.s, ALL);
     expect(await t.read()).toBe(1);
+    t.close();
+  });
+});
+
+describe('admins seeing every whisper', () => {
+  const between = (t, text, extra = {}) => t.mod.send(JSON.stringify({ type: 'players_whisper', from: 'Alex', to: 'Bert', text, ts: Date.now(), ...extra }));
+  const settle = () => new Promise((r) => { setTimeout(r, 150); });
+
+  it('is off to start with: the mod is told not to send them, and none is kept or shown', async () => {
+    const t = await scene('whisper-spy-off');
+    await wait(() => t.got.some((m) => m.type === 'whispers'));
+    expect(t.got.find((m) => m.type === 'whispers')).toEqual({ type: 'whispers', log: false });
+    between(t, 'secret');
+    await t.fromGame();
+    await settle();
+    expect(await t.kept()).toBe(1);
+    expect(await t.list(t.s.cookie)).toEqual([]);
+    t.close();
+  });
+
+  it('switched on, admins get everyone’s from then on, and nobody else does', async () => {
+    const t = await scene('whisper-spy-on');
+    await t.fromGame(); // before it: stays between the two of them
+    const page = (await call(`/${t.s.slug}/api/live`, { cookie: t.s.cookie, headers: { Upgrade: 'websocket' } })).webSocket;
+    const heard = [];
+    page.accept();
+    page.addEventListener('message', (e) => { try { heard.push(JSON.parse(e.data)); } catch { /* pong */ } });
+    const member = (await call(`/${t.s.slug}/api/live`, { cookie: t.steve, headers: { Upgrade: 'websocket' } })).webSocket;
+    const memberHeard = [];
+    member.accept();
+    member.addEventListener('message', (e) => { try { memberHeard.push(JSON.parse(e.data)); } catch { /* pong */ } });
+
+    expect((await (await set(t.s, { ...ALL, admins: true })).json()).whispers.admins).toBe(true);
+    await wait(() => t.got.some((m) => m.type === 'whispers' && m.log === true));
+    between(t, 'over §chere');
+    await wait(async () => (await t.kept()) === 2);
+    await t.fromGame();
+    await wait(async () => (await t.list(t.s.cookie)).length === 2);
+    expect(await t.list(t.s.cookie)).toEqual(['over here', 'hi']);
+    // the member sees only their own, is never told of the other, and is told admins can see theirs
+    expect(await t.list(t.steve)).toEqual(['hi', 'hi']);
+    await wait(() => heard.some((m) => m.type === 'whispers'));
+    await settle();
+    expect(memberHeard.some((m) => m.type === 'whispers' || m.whisper?.text === 'over here')).toBe(false);
+    expect((await (await call(`/${t.s.slug}/api/chat/me`, { cookie: t.steve })).json()).whispers).toMatchObject({ admins: true, all: false });
+    expect((await (await call(`/${t.s.slug}/api/chat/me`, { cookie: t.s.cookie })).json()).whispers).toMatchObject({ admins: true, all: true });
+    // someone who only looks, and a mod, get none
+    expect(await t.list(await viewerCookie(t.s))).toEqual([]);
+    await call(`/${t.s.slug}/api/admin/roles`, { method: 'POST', cookie: t.s.cookie, body: { email: 'mod@example.org', role: 'mod' } });
+    expect(await t.list(await accountCookie('mod@example.org'))).toEqual([]);
+    // nor, once the server is public, someone who isn't signed in or isn't a member
+    expect((await call(`/${t.s.slug}/api/admin/server`, { method: 'POST', cookie: t.s.cookie, body: { public: true } })).status).toBe(200);
+    for (const cookie of [undefined, await accountCookie('stranger@example.org')]) {
+      expect((await call(`/${t.s.slug}/api/chat`, { cookie })).status).toBe(200);
+      expect(await t.list(cookie)).toEqual([]);
+      expect((await (await call(`/${t.s.slug}/api/chat/me`, { cookie })).json()).whispers).toMatchObject({ all: false });
+    }
+    // a stretch of the log
+    expect(await t.list(t.s.cookie, `?from=${Date.now() + 1000}&to=${Date.now() + 2000}`)).toEqual([]);
+
+    // off again: hidden from admins, and no longer kept
+    await set(t.s, ALL);
+    expect(await t.list(t.s.cookie)).toEqual([]);
+    between(t, 'after');
+    await settle();
+    expect(await t.kept()).toBe(3);
+    page.close(); member.close();
+    t.close();
+  });
+
+  it('keeps when a held one was sent, but not a time that can’t be', async () => {
+    const t = await scene('whisper-spy-held');
+    await set(t.s, { ...ALL, admins: true });
+    await wait(() => t.got.some((m) => m.type === 'whispers' && m.log === true));
+    const now = Date.now();
+    between(t, 'held', { ts: now - 60_000 });
+    between(t, 'future', { ts: now + 3600_000 });
+    between(t, 'nobody', { from: 'not a name!' });
+    await wait(async () => (await t.kept()) === 2);
+    const { whispers } = await (await call(`/${t.s.slug}/api/chat/whispers`, { cookie: t.s.cookie })).json();
+    expect(whispers.map((w) => w.text)).toEqual(['held', 'future']);
+    expect(whispers[0].ts).toBe(now - 60_000);
+    expect(whispers[1].ts).toBeLessThan(now + 60_000);
     t.close();
   });
 });

@@ -87,7 +87,7 @@ export class Presence extends DurableObject {
       // who's signed in on that page (set by src/core/api.js): { ign } for a roster player, { admin: true }, or {}
       let viewer = {};
       try { viewer = JSON.parse(request.headers.get('X-Viewer') || '{}') || {}; } catch {}
-      server.serializeAttachment({ ign: typeof viewer.ign === 'string' ? viewer.ign : null, admin: viewer.admin === true });
+      server.serializeAttachment({ ign: typeof viewer.ign === 'string' ? viewer.ign : null, admin: viewer.admin === true, staff: viewer.staff === true });
       this.ctx.acceptWebSocket(server);
       await this.syncWeb();
       server.send(JSON.stringify(await this.view()));
@@ -135,12 +135,14 @@ export class Presence extends DurableObject {
       return json({ ok: true });
     }
 
-    // a whisper, to the pages of the two people in it: { whisper: { id, ts, sender, target, text, via } }
+    // a whisper, to the pages of the two people in it: { whisper: { id, ts, sender, target, text, via, admins } }. When the
+    // server's admins see every one, their pages are told there's a new one, and fetch it (which asks who they are again).
     if (path === '/whisper' && body?.whisper) {
       const w = body.whisper;
       const msg = JSON.stringify({ type: 'whisper', whisper: w });
       const sender = String(w.sender).toLowerCase(), target = String(w.target).toLowerCase();
-      this.send(msg, (v) => (v.admin ? sender === '@admin' : !!v.ign && (v.ign.toLowerCase() === sender || v.ign.toLowerCase() === target)));
+      if (w.via !== 'players') this.send(msg, (v) => (v.admin ? sender === '@admin' : !!v.ign && (v.ign.toLowerCase() === sender || v.ign.toLowerCase() === target)));
+      if (w.admins) this.send(JSON.stringify({ type: 'whispers' }), (v) => !!v.staff);
       return json({ ok: true });
     }
 

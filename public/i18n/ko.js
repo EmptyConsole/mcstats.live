@@ -201,6 +201,8 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "You whisper to": "귓속말 보냄:",
   "whispers to you": "님의 귓속말",
   "Only you and {name} can see this": "나와 {name}만 볼 수 있습니다",
+  "You, {name} and the server’s admins can see this": "나와 {name}, 서버 관리자가 볼 수 있습니다",
+  "Message the server as {name} · /w to whisper (admins see whispers too)": "{name}(으)로 서버에 메시지 · /w로 귓속말 (관리자도 볼 수 있음)",
   "the admin": "관리자",
   "New": "새 메시지",
   "Loading chat…": "채팅 불러오는 중…",

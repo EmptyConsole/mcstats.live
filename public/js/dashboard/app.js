@@ -5501,7 +5501,7 @@ const chat = {
   graphReq: 0,
   onlineKey: '',
   pendingJump: null, // { id, ts } to open the chat at, from a player's page
-  whispers: [], // yours, in time order: { id, ts (ms), sender, target, text, via } (src/stats/whisper.js)
+  whispers: [], // yours, and everyone's for admins who see them all, in time order: { id, ts (ms), sender, target, text, via, admins } (src/stats/whisper.js)
 };
 const chatScroll = $('#chat-scroll');
 
@@ -5838,13 +5838,21 @@ const isMe = (sender) => {
 // A name in a whisper: an admin's yellow tag, or the player in their team's color (opens their card).
 const whisperName = (n) => (n === '@admin' ? adminTag() : playerLink(teamName(el('a', { class: 'msg-name', text: shownName(n) }), n), null, n));
 
-// As the game shows them: "You whisper to Name: text" and "Name whispers to you: text".
+// As the game shows them: "You whisper to Name: text" and "Name whispers to you: text"; for an admin who sees everyone's,
+// "Name → Name: text".
 function whisperRow(w) {
   const mine = isMe(w.sender);
+  if (!mine && !isMe(w.target)) {
+    return el('div', { class: 'msg-sys sys-whisper', title: LA('A whisper between these two. You see it because admins can see all whispers here.') },
+      el('span', { class: 'msg-lead' }, icon(WHISPER_ICON, 14)),
+      el('div', { class: 'sys-text' }, whisperName(w.sender), ' → ', whisperName(w.target), ': ', ...linkify(w.text)),
+      el('time', { class: 'msg-time', text: clock(w.ts / 1000) }));
+  }
   const other = mine ? w.target : w.sender;
   const body = el('div', { class: 'sys-text' },
     ...(mine ? [`${L('You whisper to')} `, whisperName(w.target)] : [whisperName(w.sender), ` ${L('whispers to you')}`]), ': ', ...linkify(w.text));
-  return el('div', { class: 'msg-sys sys-whisper', title: L('Only you and {name} can see this', { name: other === '@admin' ? L('the admin') : shownName(other) }) },
+  const name = other === '@admin' ? L('the admin') : shownName(other);
+  return el('div', { class: 'msg-sys sys-whisper', title: w.admins ? L('You, {name} and the server’s admins can see this', { name }) : L('Only you and {name} can see this', { name }) },
     el('span', { class: 'msg-lead' }, icon(WHISPER_ICON, 14)), body,
     el('time', { class: 'msg-time', text: clock(w.ts / 1000) }));
 }
@@ -6027,6 +6035,7 @@ async function loadOlder() {
     const anchor = chatAnchor();
     chat.messages = res.messages.concat(chat.messages);
     chat.moreBefore = res.more_before;
+    whispersBetween(chat.messages[0].ts, first.ts);
     if (chat.messages.length > CHAT_KEEP) {
       chat.messages.length = CHAT_KEEP;
       chat.moreAfter = true;
@@ -6051,6 +6060,7 @@ async function loadNewer() {
     chat.messages = chat.messages.concat(res.messages);
     chat.moreAfter = res.more_after;
     chat.maxId = Math.max(chat.maxId, res.max_id);
+    whispersBetween(last.ts, chat.messages.at(-1).ts);
     if (chat.messages.length > CHAT_KEEP) {
       chat.messages.splice(0, chat.messages.length - CHAT_KEEP);
       chat.moreBefore = true;
@@ -6084,6 +6094,7 @@ async function jumpChatTo(t, id = null) {
       messages: res.messages, moreBefore: res.more_before, moreAfter: res.more_after,
       maxId: Math.max(chat.maxId, res.max_id), loaded: true,
     });
+    if (res.messages.length) whispersBetween(res.messages[0].ts, res.messages.at(-1).ts);
     renderChat();
     line = (id != null && chat.lines.find((l) => l.id === id)) || chat.lines.findLast((l) => l.ts <= t * 1000) || null;
     // a picked message sits mid-log, clear of the jump button; a picked time ends the log
@@ -6236,6 +6247,7 @@ function renderComposer() {
     : !me.linked && me.off ? (toWeb ? L('The server’s admin turned web chat off · /w still reaches people on the website') : L('The server’s admin turned web chat off'))
     : !me.linked ? (toWeb ? L('The server isn’t connected · /w still reaches people on the website') : L('The server isn’t connected right now'))
     : me.whispers?.send === false ? L('Message the server as {name}', { name: me.admin ? L('Admin') : shownName(me.ign) })
+    : me.whispers?.admins ? L('Message the server as {name} · /w to whisper (admins see whispers too)', { name: me.admin ? L('Admin') : shownName(me.ign) })
     : L('Message the server as {name} · /w to whisper', { name: me.admin ? L('Admin') : shownName(me.ign) });
   $('#chat-compose-me').replaceChildren(me.admin ? adminTag() : me.ign ? headImg(me.ign, 24) : '');
   renderConnectAsk();
@@ -6640,18 +6652,43 @@ async function sendWhisper(text) {
 // Yours, from the server: all of them at first (the latest 200), then anything newer than you have.
 async function loadWhispers() {
   const me = compose.me;
-  if (DUMMY || archived() || SEASON !== CURRENT_SEASON || !(me?.ign || me?.admin)) return;
-  const since = compose.whispersLoaded ? chat.whispers.at(-1)?.id ?? 0 : 0;
+  if (DUMMY || archived() || SEASON !== CURRENT_SEASON || !(me?.ign || me?.admin || me?.whispers?.all)) return;
+  const since = compose.whispersLoaded ? Math.max(0, ...chat.whispers.map((w) => w.id)) : 0;
   const res = await api(`/api/chat/whispers?since_id=${since}`);
+  const first = !compose.whispersLoaded;
   compose.whispersLoaded = true;
   addWhispers(res.whispers, { fresh: since > 0 });
+  if (first && chat.messages.length) whispersBetween(chat.messages[0].ts, chat.messages.at(-1).ts);
+}
+
+// For admins who see everyone's: the ones in a stretch of the log that was just loaded, which can be more than the latest.
+async function whispersBetween(from, to) {
+  if (!compose.me?.whispers?.all || !compose.whispersLoaded || !(to > from)) return;
+  try {
+    for (let i = 0; i < 5; i++) {
+      const res = await api(`/api/chat/whispers?from=${from}&to=${to + 1}`);
+      addWhispers(res.whispers);
+      if (!res.more || !(res.whispers[0]?.ts > from)) return;
+      to = res.whispers[0].ts;
+    }
+  } catch { /* they come with the next stretch */ }
+}
+// A new one between other people (over the live connection, which only says there is one).
+let whispersSoon = 0;
+function whispersNudge() {
+  clearTimeout(whispersSoon);
+  whispersSoon = setTimeout(async () => {
+    if (!compose.whispersLoaded && !chat.loaded) return; // (the Chat log asks for them when it's opened)
+    if (!compose.me?.whispers?.all) await loadComposer(); // just switched on
+    loadWhispers().catch(() => {});
+  }, 300);
 }
 
 function addWhispers(list, { fresh = false, follow = false } = {}) {
   const known = new Set(chat.whispers.map((w) => w.id));
   const add = (list || []).filter((w) => w && !known.has(w.id));
   if (!add.length) return;
-  chat.whispers = chat.whispers.concat(add).sort((a, b) => a.ts - b.ts || a.id - b.id).slice(-500);
+  chat.whispers = chat.whispers.concat(add).sort((a, b) => a.ts - b.ts || a.id - b.id).slice(compose.me?.whispers?.all ? -5000 : -500);
   if ($('#view-chat').hidden || !chat.loaded) return;
   const stick = follow || (fromBottom() < 60 && chat.pinned == null);
   const anchor = chatAnchor();
@@ -10986,7 +11023,7 @@ const stats = {
   data: null, server: null, joins: null, noAdmins: true, req: 0,
 };
 
-/* ---------- roles: what each sign-in may do (super admins only) ---------- */
+/* ---------- roles: what each sign-in may do ---------- */
 
 // One row per person the site knows about, one checkbox per permission; a change is saved at once
 // (POST /api/admin/roles, src/accounts/roles.js). The two Liveview permissions are only the dashboard's half:
@@ -11115,7 +11152,6 @@ function renderRoles() {
   };
   const ago = (ts) => { const s = nowSec() - ts; return s < 120 ? L('just now') : s < 3600 ? LA('{n} min ago', { n: Math.round(s / 60) }) : s < 86400 ? LA('{n} h ago', { n: Math.round(s / 3600) }) : fmt(ts, { month: 'short', day: 'numeric' }); };
   const roleCell = (u) => {
-    if (u.super) return el('span', { class: 'an-tag', text: LA('Super admin') });
     if (u.role === 'owner') return el('span', { class: 'an-tag', text: LA('Owner') });
     const pick = el('select', { class: 'adm-input', 'aria-label': LA('Role for {email}', { email: u.email }) },
       el('option', { value: '', text: LA('Not a member') }), el('option', { value: 'member', text: LA('Member') }), el('option', { value: 'mod', text: LA('Mod') }), el('option', { value: 'admin', text: LA('Admin') }),
@@ -11128,14 +11164,13 @@ function renderRoles() {
     });
     return pick;
   };
-  const fixed = (u) => u.super || u.role === 'owner';
+  const fixed = (u) => u.role === 'owner';
   // Who they send chat as (src/accounts/roles.js chat_as), so a Chat tick never promises more than it gives: a dropdown
   // between their player (the one their email is linked to on Players) and Admin, wherever there's a choice.
   const chatCell = (u) => {
-    const member = !!(u.role || u.super);
-    if (!member) return el('span', { class: 'muted', text: '–', title: LA('Not a member, so they can’t chat') });
+    if (!u.role) return el('span', { class: 'muted', text: '–', title: LA('Not a member, so they can’t chat') });
     if (!u.perms.chat) return el('span', { class: 'muted', text: LA('Chat is off'), title: LA('Tick Chat to let them send chat from the Chat log') });
-    const staff = u.super || u.role === 'owner' || u.role === 'admin';
+    const staff = u.role === 'owner' || u.role === 'admin';
     // an owner or admin with no player always sends as Admin: nothing to choose until they have one
     if (staff && !u.player) {
       return el('span', { class: 'role-chat-admin', text: LA('Admin'), title: LA('Owners and admins with no player send as Admin. To chat as a player, link their email to one on Players.') });
@@ -11197,10 +11232,14 @@ function renderRoles() {
   });
   root.replaceChildren(
     el('section', { class: 'card adm-card' },
-      el('div', { class: 'card-head' }, el('h2', { text: LA('Roles') }), el('span', { class: 'card-sub', text: LA('who belongs to this server, and what they may do; a change is saved at once') })),
-      el('p', { class: 'adm-note', text: LA('Members are people who signed in here with their email, or were added below. A role sets the ticks: Owner and Admin get everything, Member gets View and Chat. The difference: only an owner can make owners, and no one here can change or remove an owner; “Changed” means someone’s ticks differ from their role’s. Making someone an owner (owners only) asks for your account password, and can’t be undone here. “Chats as” is who their messages from the Chat log come from: their player (the one their email is linked to on Players) or Admin, with the yellow Admin tag instead of a name. Being a member here means nothing on any other server.') }),
-      el('p', { class: 'adm-note', text: LA('Mod gets View, Chat and Moderation: they review the rewinds of flagged players, and see nothing else of Admin.') }),
-      el('p', { class: 'adm-note', text: LA('The Liveview tick lets someone watch, and Liveview controls lets them run commands as the server console, so tick it only for people you’d make an operator. If the mod is older than 2.22.0, the Minecraft server also has to let the account in (the viewer and control keys, or /liveview access in game).') }),
+      el('div', { class: 'card-head' }, el('h2', { text: LA('Roles') }), el('span', { class: 'card-sub', text: LA('changes save instantly') })),
+      el('ul', { class: 'adm-note role-list' }, ...[
+        [LA('Owner'), LA('everything, and can make other owners. Can’t be changed or removed here.')],
+        [LA('Admin'), LA('everything, except making owners')],
+        [LA('Mod'), LA('View, Chat and Moderation')],
+        [LA('Member'), LA('View and Chat')],
+      ].map(([name, what]) => el('li', {}, el('b', { text: name }), el('span', { text: what })))),
+      el('p', { class: 'adm-note', text: LA('Liveview controls can run console commands: only for people you’d make an operator.') }),
       el('div', { class: 'adm-table-wrap' }, el('table', { class: 'adm-table role-table' },
         el('thead', {}, el('tr', {},
           el('th', { text: LA('Sign-in') }),
@@ -12482,7 +12521,9 @@ function renderAdmin() {
     };
     return el('div', { class: 'adm-link-more' }, tick('on', LA('Use whispers on the website')),
       tick('send', LA('People can send whispers from the website'), true), tick('receive', LA('People can receive whispers on the website'), true),
-      el('p', { class: 'adm-note muted', text: LA('Whispers are /w, /msg and /tell. Switched off, mcstats passes none on and keeps none, and hides the ones it kept before. Whispers between two players in game are never recorded, whatever you pick.') }));
+      tick('admins', LA('Admins can see all whispers in the Chat log'), true),
+      el('p', { class: 'adm-note muted adm-check-note', text: LA('Every whisper from when you switch this on, also between two players in game (needs mod 2.29.0). Everyone with the Admin page permission sees them. Let your players know.') }),
+      el('p', { class: 'adm-note muted', text: LA('Whispers are /w, /msg and /tell. Switched off, mcstats passes none on and keeps none, and hides the ones it kept before. Whispers between two players in game are only recorded while admins can see all whispers.') }));
   };
 
   const gapsCard = () => {
@@ -15200,6 +15241,7 @@ function connectPresence() {
     let m;
     try { m = JSON.parse(e.data); } catch { return; }
     if (m?.type === 'whisper') return onWhisper(m.whisper);
+    if (m?.type === 'whispers') return whispersNudge();
     if (m?.type === 'chat') return chatNudge();
     if (m?.type === 'link') return onLink(m.up);
     if (m?.type !== 'presence' || !Array.isArray(m.players)) return;

@@ -202,6 +202,8 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   "You whisper to": "تهمس إلى",
   "whispers to you": "يهمس إليك",
   "Only you and {name} can see this": "لا يرى هذا إلا أنت و{name}",
+  "You, {name} and the server’s admins can see this": "يمكنك أنت و{name} ومشرفو الخادم رؤية هذا",
+  "Message the server as {name} · /w to whisper (admins see whispers too)": "راسل الخادم باسم {name} · ‎/w للهمس (يرى المشرفون الهمسات أيضًا)",
   "the admin": "المشرف",
   "New": "جديد",
   "Loading chat…": "جارٍ تحميل الدردشة…",

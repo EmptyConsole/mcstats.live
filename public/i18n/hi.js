@@ -201,6 +201,8 @@ window.MCS_I18N = { lang: 'hi', strings: {
   "You whisper to": "आप फुसफुसाते हैं",
   "whispers to you": "आपसे फुसफुसाता है",
   "Only you and {name} can see this": "इसे केवल आप और {name} देख सकते हैं",
+  "You, {name} and the server’s admins can see this": "इसे आप, {name} और सर्वर के एडमिन देख सकते हैं",
+  "Message the server as {name} · /w to whisper (admins see whispers too)": "{name} के रूप में सर्वर को संदेश भेजें · फुसफुसाने के लिए /w (एडमिन भी देख सकते हैं)",
   "the admin": "एडमिन",
   "New": "नया",
   "Loading chat…": "चैट लोड हो रही है…",

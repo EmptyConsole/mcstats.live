@@ -39,6 +39,7 @@ describe('server schema', () => {
             ['time_unknown', 'INTEGER', true, '0', 0], ['span_from', 'INTEGER', false, null, 0], ['span_to', 'INTEGER', false, null, 0]],
           sessions: [['host', 'TEXT', false, null, 0], ['source', 'TEXT', false, null, 0], ['afk_secs', 'INTEGER', false, null, 0]],
           gear: [['backend', 'TEXT', true, "''", 0]],
+          whispers: [['admins', 'INTEGER', true, '0', 0]], // whether the server's admins may see it
           advancements: [['backend', 'TEXT', true, "''", 0]],
         };
         const want = added[t] ? [...d1Cols[t], ...added[t]].sort() : d1Cols[t];

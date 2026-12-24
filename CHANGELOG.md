@@ -24,10 +24,14 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-24 · mod 2.28.0, 2.28.1
+## 2026-12-24 · mod 2.28.0, 2.28.1, 2.29.0
 
 ### Website
 
+- **Admins can see every whisper** in the Chat log, if you switch it on: **Admin → Chat and deaths → Web chat**, off to start with. It covers whispers from that moment on, to and from
+  the website and between two players in game (those need mod 2.29.0). Only people with the Admin page permission see them, and whoever whispers from the website is told so.
+- **Paintings, floating text and displays** show in Liveview (needs mod 2.29.0).
+- **Admin → Roles** says what each role gets in a line each, in place of a wall of text. mcstats.live's own operators no longer show in the list.
 - **Security fixes**, from going through the whole site. Nothing for you to do:
   - Liveview's textures and models are always sent as pictures and data. A server running a changed mod could have had one opened as a web page on mcstats.live.
   - A server's Discord feeds can only go to channels of the Discord server it's linked to.
@@ -63,6 +67,11 @@ Nothing yet.
   that's only a little busy needs mod 2.28.1).
 - **Liveview**: item frames are drawn as item frames, where they were green and pink boxes; what's in them needs mod 2.28.1. Lit TNT looks like TNT.
 - **Liveview**: taking a screenshot with Cmd+Shift+4 no longer leaves you sinking as if Shift were still held.
+
+### Mod 2.29.0
+
+- Shows paintings, floating text, and item and block displays in Liveview, and can send whispers between players to your admins if you switch that on.
+  [Details](mod/CHANGELOG.md#2290-2026-12-24)
 
 ### Mod 2.28.1
 

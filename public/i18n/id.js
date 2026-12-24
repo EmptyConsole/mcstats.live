@@ -201,6 +201,8 @@ window.MCS_I18N = { lang: 'id', strings: {
   "You whisper to": "Kamu berbisik ke",
   "whispers to you": "berbisik kepadamu",
   "Only you and {name} can see this": "Hanya kamu dan {name} yang bisa melihat ini",
+  "You, {name} and the server’s admins can see this": "Kamu, {name}, dan admin server bisa melihat ini",
+  "Message the server as {name} · /w to whisper (admins see whispers too)": "Kirim pesan ke server sebagai {name} · /w untuk berbisik (admin juga melihat bisikan)",
   "the admin": "admin",
   "New": "Baru",
   "Loading chat…": "Memuat chat…",

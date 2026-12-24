@@ -43,7 +43,7 @@ import { siblingEnv, tenantStub } from '../core/tenantenv.js';
 import { currentSeason } from '../stats/seasons.js';
 import { json, ingestDenied } from '../core/util.js';
 import { presence, tellPresence } from './presence.js';
-import { ADMIN_SENDER, deliverWhisper, mayWhisper, parseCommand } from '../stats/whisper.js';
+import { ADMIN_SENDER, deliverWhisper, keepPlayersWhisper, mayWhisper, parseCommand } from '../stats/whisper.js';
 import { editionFromAgent, modUpdateMessage } from '../mod/modupdate.js';
 import { MOD } from '../mod/modinfo.gen.js';
 import { backendIds, linkName, shownBackends } from '../stats/backends.js';
@@ -192,7 +192,8 @@ export async function recordPlayer(env, { player, minutes, who }) {
   return { status: res.status, body: await res.json().catch(() => ({ error: 'Something went wrong.' })) };
 }
 
-// Whether people on the website can be whispered to changed (Admin → Chat and deaths): every connected mod hears who can be.
+// The settings for whispers changed (Admin → Chat and deaths): every connected mod hears who can be whispered to on the
+// website, and whether to send the ones between players in game.
 export async function tellWhispers(env) {
   if (!env.LINK) return;
   await Promise.all((await linkIds(env)).map((b) => link(env, b).fetch('https://link/whispers', { method: 'POST' })
@@ -359,8 +360,9 @@ export async function webChatMe(env, who) {
   return json({
     email: who.email, account, ign: player?.ign ?? null, team: player?.team ?? null, admin: !!player?.admin, connected: !!player?.connected,
     linked, off, max: MAX_WEB_CHAT, blocked, refused, connect: ask ? { name: ask.name, at: ask.requested_at } : null,
-    // whether whispers can be sent and received here (src/stats/whisper.js)
-    whispers: await mayWhisper(env.DB),
+    // whether whispers can be sent and received here, whether the server's admins see them all, and whether that's this
+    // account (src/stats/whisper.js)
+    whispers: await mayWhisper(env.DB).then((w) => ({ ...w, all: w.admins && !!who.email && !!who.perms?.admin })),
     linking: set.on, elsewhere: elsewhere?.name ?? null,
   });
 }
@@ -468,6 +470,11 @@ export class ServerLink extends DurableObject {
   async whisperable() {
     const web = await this.webList();
     return web.length && (await mayWhisper(this.env.DB)).receive ? web : [];
+  }
+  // Tells the mod who that is, and whether to send whispers between players in game (mod 2.29.0; older ones never do).
+  async sendWhispers(ws) {
+    ws.send(JSON.stringify({ type: 'web', names: await this.whisperable() }));
+    ws.send(JSON.stringify({ type: 'whispers', log: (await mayWhisper(this.env.DB)).admins }));
   }
 
   // At most one message every GAP_MS per sender, and BURST in any BURST_MS. A Response when it's too soon.
@@ -601,7 +608,7 @@ export class ServerLink extends DurableObject {
       if (ua) this.ctx.waitUntil(this.ctx.storage.put('linked_version', ua[1]));
       await this.sendModeration(server); // what to record, and who the staff are (src/moderation/)
       await this.releaseSeen();
-      server.send(JSON.stringify({ type: 'web', names: await this.whisperable() }));
+      await this.sendWhispers(server);
       // pages' message boxes: up only if messages can reach the game (a connection for Liveview only can't take them)
       this.ctx.waitUntil(tellPresence(this.env, '/link', { up: chat, backend: this.env.BACKEND || '' }));
       return new Response(null, { status: 101, webSocket: client });
@@ -658,10 +665,10 @@ export class ServerLink extends DurableObject {
       return json({ ok: true });
     }
 
-    // whether people on the website can be whispered to changed (tellWhispers): the mod hears who can be now
+    // the settings for whispers changed (tellWhispers)
     if (path === '/whispers' && request.method === 'POST') {
       const ws = this.socket();
-      if (ws) try { ws.send(JSON.stringify({ type: 'web', names: await this.whisperable() })); } catch {}
+      if (ws) try { await this.sendWhispers(ws); } catch {}
       return json({ ok: true, told: !!ws });
     }
 
@@ -928,6 +935,15 @@ export class ServerLink extends DurableObject {
         a = { ok: false, error: "the website couldn't keep it" };
       }
       try { ws.send(JSON.stringify({ type: 'ack', id: m.id, ...a })); } catch {}
+      return;
+    }
+    // between two players in game (mod 2.29.0), sent only while this server's admins see every whisper: { from, to, text, ts }
+    if (m?.type === 'players_whisper') {
+      try {
+        await keepPlayersWhisper(this.env, m, typeof m.text === 'string' ? cleanWebText(m.text) : '');
+      } catch (err) {
+        console.error('whisper between players:', err.message);
+      }
       return;
     }
     // typed in game to a player who's only on the website (mod 1.8.0): { id, from, to, text }
