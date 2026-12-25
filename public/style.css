@@ -4373,6 +4373,9 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 8' shape-rendering='crispEdges'%3E%3Cpath d='M0 4h2v2H0zM2 6h2v2H2zM4 4h2v2H4zM6 2h2v2H6zM8 0h2v2H8z'/%3E%3C/svg%3E") no-repeat center / contain;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 8' shape-rendering='crispEdges'%3E%3Cpath d='M0 4h2v2H0zM2 6h2v2H2zM4 4h2v2H4zM6 2h2v2H6zM8 0h2v2H8z'/%3E%3C/svg%3E") no-repeat center / contain; }
 .mc-select-option[aria-disabled="true"] { color: var(--muted); cursor: default; }
+/* what an option does (data-hint), under its label: it wraps, and never makes the list wider */
+.mc-select-hint { width: 0; min-width: 100%; margin-top: 2px; font-size: 12.5px; font-weight: 400; line-height: 1.35; color: var(--ink-2); white-space: normal; }
+.mc-select-option[aria-disabled="true"] .mc-select-hint { color: var(--muted); }
 .mc-select-group { padding: 8px 10px 4px; font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 /* a long list's search box (data-search on the select), kept at the top while the list scrolls under it */
 .mc-select-search { position: sticky; top: -4px; z-index: 1; display: block; width: 100%; box-sizing: border-box; margin: -4px 0 4px; padding: 8px 10px;
@@ -4412,18 +4415,26 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 /* ---------- Admin → Discord (public/js/dashboard/app.js renderDiscordAdmin) ---------- */
 .dsc-fields { max-width: 720px; }
 .dsc-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dsc-actions .btn:disabled { opacity: 0.45; cursor: default; }
 .dsc-check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .dsc-check input { margin-top: 3px; }
 .dsc-check input:disabled + span { opacity: 0.7; }
 .dsc-inline { display: inline-flex; gap: 4px; align-items: center; margin-right: 12px; font-size: 13px; }
-.dsc-hour { width: auto; padding: 2px 6px; }
+.dsc-hour { width: auto; padding: 2px 26px 2px 6px; }
 .dsc-feed { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; padding: 10px 0; border-top: 2px solid var(--grid); }
 .dsc-feed:first-child { border-top: 0; padding-top: 0; }
 .dsc-feed-state { font-size: 13px; color: var(--ink-2); text-align: right; }
 .dsc-feed-opts { grid-column: 1 / -1; }
+.dsc-chan { display: grid; gap: 8px; padding: 14px 0; border-top: 2px solid var(--grid); }
+.dsc-chan:first-child { border-top: 0; padding-top: 0; }
+.dsc-chan-head { display: flex; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.dsc-chan-head b { overflow-wrap: anywhere; }
+.dsc-chan .dsc-feed-state { text-align: left; }
+.dsc-chan-add { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.dsc-chan-add > .dsc-chan-hint { grid-column: 1 / -1; }
 .dsc-code { display: block; padding: 8px 10px; background: var(--surface-2); font-size: 13px; user-select: all; overflow-wrap: anywhere; }
 .dsc-notice { padding: 12px 16px; margin-bottom: 16px; border-left: 4px solid var(--series-1); }
-@media (max-width: 640px) { .dsc-feed { grid-template-columns: 1fr; } .dsc-feed-state { text-align: left; } }
+@media (max-width: 640px) { .dsc-chan-add { grid-template-columns: 1fr; } .dsc-feed { grid-template-columns: 1fr; } .dsc-feed-state { text-align: left; } }
 
 /* ---------- Admin → Network (public/js/dashboard/app.js renderNetworkAdmin) and backend tags on a network's pages ---------- */
 .net-fields { max-width: 820px; }

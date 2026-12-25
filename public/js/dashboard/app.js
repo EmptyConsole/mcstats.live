@@ -13037,11 +13037,13 @@ async function adminRemove(id, action) {
 // Unlike the rest of Admin, each change here is saved at once: linking happens partly on Discord's side, and
 // every change takes effect in Discord straight away.
 const dsc = { data: null, busy: false, code: null, notice: null };
-const DSC_FEEDS = {
-  status: [LA('Status message'), LA('One message kept up to date: who’s on, and today at a glance.')],
-  events: [LA('Events'), LA('Joins and leaves, deaths, advancements, the server going up or down, new seasons.')],
-  chat: [LA('Chat'), LA('The game’s chat, posted as each player. Needs “Chat” shared.')],
-  digest: [LA('Daily summary'), LA('Yesterday on the server, once a day.')],
+const DSC_FEEDS = { status: LA('Status message'), events: LA('Events'), chat: LA('Chat'), digest: LA('Daily summary') };
+// What each setting a channel can have does (their names come from src/discord/store.js PRESETS).
+const DSC_SETTINGS = {
+  commands: LA('Posts nothing here. Members can still use commands like /online and /top.'),
+  status: LA('One message kept up to date with who’s online, plus a daily summary.'),
+  community: LA('Who’s online, a daily summary, and joins, deaths and advancements as they happen.'),
+  bridge: LA('Everything: who’s online, a daily summary, joins, deaths, advancements and the game’s chat.'),
 };
 const DSC_SHARE = [
   ['online', LA('Who’s online'), LA('Always on: the least a linked server shares.')],
@@ -13052,7 +13054,7 @@ const DSC_SHARE = [
   ['joinlink', LA('Join link'), LA('A Join button on /dashboard, so Discord members get in without the password.')],
 ];
 const DSC_NOTICES = {
-  linked: LA('Linked. Now pick a setup below.'), cancelled: LA('Not added: nothing changed.'), expired: LA('That took too long. Try Add to Discord again.'),
+  linked: LA('Linked. Now pick a channel below, and what the bot does there.'), cancelled: LA('Not added: nothing changed.'), expired: LA('That took too long. Try Add to Discord again.'),
   not_owner: LA('Only the server’s owners and admins can add the bot.'), taken: LA('That Discord server is already linked to another mcstats server. Unlink it there first.'),
   failed: LA('Discord didn’t confirm the bot was added. Try again.'), not_set_up: LA('The Discord bot isn’t set up on this site yet.'),
 };
@@ -13155,7 +13157,7 @@ function renderDiscordAdmin() {
   const chans = g.channels || [];
   const chanName = (id) => chans.find((c) => c.id === id)?.name;
   const health = [];
-  if (d.link.broken) health.push(el('p', { class: 'site-err', text: LA('Posting stopped: {why} Pick a setup again to start it.', { why: d.link.broken }) }));
+  if (d.link.broken) health.push(el('p', { class: 'site-err', text: LA('Posting stopped: {why}', { why: d.link.broken }) }), el('div', { class: 'dsc-actions' }, btn(LA('Start posting again'), () => dscPost({ action: 'resume' }), true)));
   if (g.error) health.push(el('p', { class: 'site-err', text: g.error }));
   health.push(note(d.mod.off ? LA('The Minecraft server’s admin turned web chat off (web_chat=false in the mod’s config): chat and deaths still come, but /say can’t reach the game.')
     : d.mod.linked ? LA('The Minecraft server’s mod is connected ({version}).', { version: d.mod.version || LA('version unknown') })
@@ -13168,7 +13170,7 @@ function renderDiscordAdmin() {
       el('a', { class: 'btn', href: d.install_url, text: LA('Add again (fix permissions)') }),
       btn(LA('Send a test'), async () => {
         const r = await dscPost({ action: 'test' });
-        if (r?.results) toast(Object.entries(r.results).map(([f, v]) => `${DSC_FEEDS[f][0]}: ${v === 'ok' ? LA('posted') : v}`).join(' · ') || LA('No feeds to test.'), { ms: 6000 });
+        if (r?.results) toast(r.results.map((x) => `#${chanName(x.channel_id) || LA('unknown channel')}: ${x.result === 'ok' ? LA('posted') : x.result}`).join(' · ') || LA('No channels to test.'), { ms: 6000 });
       }),
       d.owner ? btn(LA('Unlink'), () => { if (confirm(LA('Unlink this Discord server? Its feeds stop and the bot’s webhooks and status message are deleted.'))) dscPost({ action: 'unlink' }); }) : null)));
 
@@ -13181,73 +13183,83 @@ function renderDiscordAdmin() {
   });
   cards.push(card(LA('Shared with Discord'), d.owner ? LA('The most Discord ever gets') : LA('Only owners and admins can change this'), ...shareRows));
 
-  /* ---- setup: a preset and channels ---- */
-  const pick = (feed, value) => {
-    const s = el('select', { class: 'adm-input', 'aria-label': LA('Channel for {feed}', { feed: DSC_FEEDS[feed][0] }) },
-      el('option', { value: '', text: LA('Off') }),
-      ...chans.map((c) => el('option', { value: c.id, text: `#${c.name}${c.parent ? ` (${c.parent})` : ''}${(feed === 'chat' ? c.missing_webhook : c.missing).length ? ' ⚠' : ''}` })));
-    s.value = value || '';
+  /* ---- channels: each one has one of the four settings ---- */
+  const field = (label, control) => el('div', { class: 'site-field' }, el('span', { class: 'site-label', text: label }), control);
+  const settingBox = (aria, value) => {
+    const s = el('select', { class: 'adm-input', 'aria-label': aria },
+      ...Object.entries(d.presets).map(([id, p]) => {
+        const blocked = p.needs.some((k) => !d.config.share[k]);
+        return el('option', { value: id, text: LA(p.label), disabled: blocked ? '' : null, 'data-hint': blocked ? LA('Turn on “Chat” under Shared with Discord first.') : DSC_SETTINGS[id] });
+      }));
+    if (value) s.value = value;
     return s;
   };
-  const sug = g.suggested || {};
-  const presetBox = el('select', { class: 'adm-input', 'aria-label': LA('Setup') },
-    ...Object.entries(d.presets).map(([id, p]) => el('option', { value: id, text: LA(p.label), disabled: p.needs.some((k) => !d.config.share[k]) ? '' : null })));
-  presetBox.value = d.feeds.chat ? 'bridge' : d.feeds.events ? 'community' : d.feeds.status ? 'status' : 'bridge';
-  const statusPick = pick('status', d.feeds.status?.channel_id || sug.status);
-  const eventsPick = pick('events', d.feeds.events?.channel_id || sug.events);
-  const chatPick = pick('chat', d.feeds.chat?.channel_id || sug.chat);
-  const make = el('input', { type: 'checkbox', disabled: g.can_make_channels ? null : '' });
-  const shown = () => {
-    const feeds = d.presets[presetBox.value].feeds;
-    statusPick.parentElement.hidden = !feeds.includes('status');
-    eventsPick.parentElement.hidden = !feeds.includes('events');
-    chatPick.parentElement.hidden = !feeds.includes('chat');
-  };
-  const field = (label, control) => el('div', { class: 'site-field' }, el('span', { class: 'site-label', text: label }), control);
-  const fields = [
-    field(LA('Setup'), presetBox),
-    field(LA('Status message and daily summary'), statusPick),
-    field(LA('Joins, deaths and advancements'), eventsPick),
-    field(LA('The game’s chat'), chatPick),
-    el('label', { class: 'dsc-check' }, make, el('span', {}, el('b', { text: LA('Make the channels for me') }), ' ',
-      el('span', { class: 'site-hint', text: g.can_make_channels ? LA('A “Minecraft” category with the channels this setup uses.') : LA('The bot needs Manage Channels: use “Add again” with it ticked on Discord’s screen.') }))),
-    el('div', { class: 'dsc-actions' }, btn(LA('Save setup'), () => dscPost({
-      action: 'preset', preset: presetBox.value, make: make.checked,
-      channels: { status: statusPick.value || null, events: eventsPick.value || null, chat: chatPick.value || null },
-    }), true)),
-  ];
-  presetBox.addEventListener('change', shown);
-  cards.push(card(LA('Setup'), LA('What the bot posts, and where'), ...fields));
-  queueMicrotask(shown);
-
-  /* ---- feeds as they are ---- */
-  const feedRows = Object.keys(DSC_FEEDS).map((f) => {
-    const x = d.feeds[f];
-    const q = d.relay?.queued?.[f]?.n;
-    const state = !x ? LA('Off')
-      : x.last_error ? `⚠ ${x.last_error}` : x.last_ok ? LA('Last post {when}', { when: fmt(x.last_ok, { hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric' }) }) : LA('Nothing posted yet');
+  const chanRows = d.channels.map((c) => {
+    const ch = chans.find((x) => x.id === c.channel_id);
+    const name = `#${ch?.name || LA('unknown channel')}`;
+    const feeds = Object.entries(c.feeds);
+    const box = settingBox(LA('What the bot does in {channel}', { channel: name }), c.setting);
+    if (!c.setting) {
+      // set up before each channel had a setting: it keeps what it gets until one is picked
+      box.prepend(el('option', { value: '', text: LA('Custom: {feeds}', { feeds: feeds.map(([f]) => DSC_FEEDS[f]).join(', ') }) }));
+      box.value = '';
+    }
+    box.addEventListener('change', () => { if (box.value) dscPost({ action: 'channel', channel_id: c.channel_id, setting: box.value }); });
+    const bad = feeds.find(([, f]) => f.last_error)?.[1];
+    const last = Math.max(0, ...feeds.map(([, f]) => f.last_ok || 0));
+    const missing = (ch && feeds.length && (c.feeds.chat ? ch.missing_webhook : ch.missing)) || [];
+    const waiting = d.relay?.queued?.[c.channel_id];
+    const state = !feeds.length ? null : missing.length ? `⚠ ${LA('The bot is missing permissions there: {list}.', { list: missing.join(', ') })}`
+      : bad ? `⚠ ${bad.last_error}`
+        : last ? LA('Last post {when}', { when: fmt(last, { hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric' }) }) : LA('Nothing posted yet');
+    const options = (feed, o) => dscPost({ action: 'channel.options', channel_id: c.channel_id, feed, options: { ...c.feeds[feed].options, ...o } });
     const extra = [];
-    if (x && f === 'events') {
+    if (c.feeds.events) {
       for (const [k, label] of [['joins', LA('joins')], ['deaths', LA('deaths')], ['advancements', LA('advancements')], ['server', LA('up/down')], ['season', LA('seasons')]]) {
-        const box = el('input', { type: 'checkbox' });
-        box.checked = x.options[k] !== false;
-        box.addEventListener('change', () => dscPost({ action: 'feeds', feeds: { events: { channel_id: x.channel_id, options: { ...x.options, [k]: box.checked } } } }));
-        extra.push(el('label', { class: 'dsc-inline' }, box, ` ${label}`));
+        const tick = el('input', { type: 'checkbox' });
+        tick.checked = c.feeds.events.options[k] !== false;
+        tick.addEventListener('change', () => options('events', { [k]: tick.checked }));
+        extra.push(el('label', { class: 'dsc-inline' }, tick, ` ${label}`));
       }
     }
-    if (x && f === 'digest') {
+    if (c.feeds.digest) {
       const hour = el('select', { class: 'adm-input dsc-hour', 'aria-label': LA('Hour of the daily summary') },
         ...Array.from({ length: 24 }, (_, h) => el('option', { value: String(h), text: `${String(h).padStart(2, '0')}:00` })));
-      hour.value = String(x.options.hour ?? 9);
-      hour.addEventListener('change', () => dscPost({ action: 'feeds', feeds: { digest: { channel_id: x.channel_id, options: { hour: Number(hour.value) } } } }));
-      extra.push(el('span', { class: 'dsc-inline' }, LA('at') + ' ', hour));
+      hour.value = String(c.feeds.digest.options.hour ?? 9);
+      hour.addEventListener('change', () => options('digest', { hour: Number(hour.value) }));
+      extra.push(el('span', { class: 'dsc-inline' }, `${LA('Daily summary')} ${LA('at')} `, hour));
     }
-    return el('div', { class: 'dsc-feed' },
-      el('div', {}, el('b', { text: DSC_FEEDS[f][0] }), x ? ` → #${chanName(x.channel_id) || LA('unknown channel')}` : '', el('div', { class: 'site-hint', text: DSC_FEEDS[f][1] })),
-      el('div', { class: 'dsc-feed-state' }, `${state}${q ? ` · ${LA('{n} waiting', { n: q })}` : ''}`), extra.length ? el('div', { class: 'dsc-feed-opts' }, ...extra) : null);
+    return el('div', { class: 'dsc-chan' },
+      el('div', { class: 'dsc-chan-head' }, el('div', {}, el('b', { text: name }), ch?.parent ? el('span', { class: 'site-hint', text: ` ${ch.parent}` }) : null),
+        el('div', { class: 'dsc-actions' },
+          bad && c.setting ? btn(LA('Try again'), () => dscPost({ action: 'channel', channel_id: c.channel_id, setting: c.setting })) : null,
+          btn(LA('Remove'), () => { if (confirm(LA('Stop posting in {channel}? The bot’s status message there is deleted. The channel itself stays.', { channel: name }))) dscPost({ action: 'channel.remove', channel_id: c.channel_id }); }))),
+      box,
+      c.setting ? el('div', { class: 'site-hint', text: DSC_SETTINGS[c.setting] }) : null,
+      extra.length ? el('div', {}, ...extra) : null,
+      state ? el('div', { class: 'dsc-feed-state', text: `${state}${waiting ? ` · ${LA('{n} waiting', { n: waiting })}` : ''}` }) : null);
   });
-  if (d.relay?.dropped) feedRows.push(note(LAn(d.relay.dropped, '{n} post was dropped while Discord couldn’t be reached.', '{n} posts were dropped while Discord couldn’t be reached.')));
-  cards.push(card(LA('Feeds'), null, ...feedRows));
+  if (d.relay?.dropped) chanRows.push(note(LAn(d.relay.dropped, '{n} post was dropped while Discord couldn’t be reached.', '{n} posts were dropped while Discord couldn’t be reached.')));
+  if (d.channels.length < d.max_channels) {
+    const free = chans.filter((c) => !d.channels.some((x) => x.channel_id === c.id));
+    const where = el('select', { class: 'adm-input', 'aria-label': LA('Channel') },
+      el('option', { value: '', text: LA('Pick a channel') }),
+      ...free.map((c) => el('option', { value: c.id, text: `#${c.name}${c.parent ? ` (${c.parent})` : ''}${c.missing.length ? ' ⚠' : ''}` })),
+      g.can_make_channels ? el('option', { value: 'new', text: LA('Make a new channel'), 'data-hint': LA('The bot makes one for you, in a “Minecraft” category.') }) : null);
+    const what = settingBox(LA('What the bot does there'), d.config.share.chat ? 'bridge' : 'community');
+    const hint = el('div', { class: 'site-hint dsc-chan-hint' });
+    const add = btn(LA('Connect channel'), () => dscPost({ action: 'channel', setting: what.value, ...(where.value === 'new' ? { make: true } : { channel_id: where.value }) }), true);
+    const sync = () => { hint.textContent = DSC_SETTINGS[what.value]; add.disabled = !where.value; };
+    where.addEventListener('change', sync);
+    what.addEventListener('change', sync);
+    sync();
+    chanRows.push(el('div', { class: 'dsc-chan' }, el('b', { text: LA('Add a channel') }),
+      el('div', { class: 'dsc-chan-add' }, field(LA('Channel'), where), field(LA('What the bot does there'), what), hint),
+      el('div', { class: 'dsc-actions' }, add,
+        d.owner && !g.error && !g.can_make_channels ? el('a', { class: 'btn btn-quiet', href: `${d.install_url}&channels=1`, text: LA('Let the bot make channels') }) : null)));
+  }
+  chanRows.push(note(LA('Commands like /online work in every channel, whatever its setting.')));
+  cards.push(card(LA('Channels'), LA('Pick a channel, then what the bot does there'), ...chanRows));
 
   /* ---- commands and /say ---- */
   const on = el('input', { type: 'checkbox' });
@@ -14309,12 +14321,8 @@ const AFIND_ITEMS = [
   ['export', LA('Format'), null, 'csv excel xlsx json zip file type'],
   ['discord', LA('Discord'), null, 'bot add to discord link discord guild invite bot'],
   ['discord', LA('Shared with Discord'), null, 'privacy what discord sees share'],
-  ['discord', LA('Setup'), null, 'preset channels posts'],
-  ['discord', LA('Setup'), LA('Status message and daily summary'), 'status daily summary channel'],
-  ['discord', LA('Setup'), LA('Joins, deaths and advancements'), 'events feed channel joins deaths advancements'],
-  ['discord', LA('Setup'), LA('The game’s chat'), 'chat relay bridge channel'],
-  ['discord', LA('Setup'), LA('Make the channels for me'), 'create channels'],
-  ['discord', LA('Feeds'), null, 'channels feeds'],
+  ['discord', LA('Channels'), null, 'setup preset feeds posts status board community full bridge just commands daily summary events joins deaths advancements chat relay'],
+  ['discord', LA('Channels'), LA('Add a channel'), 'connect create make new channel'],
   ['discord', LA('Commands'), null, 'slash commands online top seen', { label: LA('Discord commands') }],
   ['discord', LA('Commands'), LA('Commands on'), 'slash commands enable'],
   ['discord', LA('Commands'), LA('Answers only to whoever asked'), 'ephemeral private replies'],

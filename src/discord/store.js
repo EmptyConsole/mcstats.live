@@ -4,7 +4,7 @@
 //   discord_link     the Discord server ("guild") this server is linked to: one at most
 //   discord_codes    link codes made on Admin → Discord, for /mcstats setup (hashed, used once)
 //   discord_config   share (what may go to Discord at all), commands, bridge: JSON each
-//   discord_feeds    where each feed goes: its channel, its webhook, its options, how it's doing
+//   discord_feeds    what each channel gets: a row for each feed in each channel, with its webhook, options and how it's doing
 //   discord_players  Discord users linked to players here
 import { sha256Hex } from '../accounts/session.js';
 import { isSnowflake } from './api.js';
@@ -29,16 +29,25 @@ export const DEFAULT_OPTIONS = {
   digest: { hour: 9 },
 };
 
-// The presets on Admin → Discord and in /mcstats setup (DISCORD.md, "Presets"): which feeds each switches on,
-// and what each one needs shared.
+// The four settings a channel can have, on Admin → Discord and in /mcstats setup (DISCORD.md, "Channels and their
+// settings"): which feeds go to the channel, and what each setting needs shared.
 export const PRESETS = {
   commands: { label: 'Just commands', feeds: [], needs: [] },
   status: { label: 'Status board', feeds: ['status', 'digest'], needs: ['online'] },
   community: { label: 'Community', feeds: ['status', 'events', 'digest'], needs: ['online'] },
   bridge: { label: 'Full bridge', feeds: ['status', 'events', 'chat', 'digest'], needs: ['online', 'chat'] },
 };
-// The channel each feed goes to when "Make the channels for me" makes them.
-export const CHANNEL_NAMES = { status: 'server-status', events: 'mc-events', chat: 'mc-chat', digest: 'server-status' };
+// What a channel the bot makes is called, by its setting.
+export const CHANNEL_NAMES = { commands: 'minecraft', status: 'server-status', community: 'mc-events', bridge: 'mc-chat' };
+export const MAX_CHANNELS = 10; // each one is posted to on its own
+const COMMANDS_ONLY = 'commands'; // the row of a channel that gets no feeds
+
+// The setting whose feeds are exactly these, or null: servers set up before each channel had a setting could send,
+// say, only events to a channel, and that stays as it is until someone picks a setting for it.
+export function settingOf(feeds) {
+  const have = [...feeds].sort().join();
+  return Object.keys(PRESETS).find((k) => [...PRESETS[k].feeds].sort().join() === have) ?? null;
+}
 
 const parse = (s, fallback) => { try { return { ...fallback, ...JSON.parse(s) }; } catch { return { ...fallback }; } };
 
@@ -103,20 +112,31 @@ export async function setConfig(db, patch) {
   return getConfig(db);
 }
 
-// Feeds: { feed: { channel_id, webhook_id, webhook_token, options, last_ok, last_error, last_error_at } }.
-// secrets: false leaves the webhook token out (for anything that goes to a page).
+// Every feed in every channel: [{ feed, channel_id, webhook_id, webhook_token, options, last_ok, last_error, last_error_at }],
+// in the order they were set up. secrets: false leaves the webhook token out (for anything that goes to a page).
 export async function getFeeds(db, { secrets = false } = {}) {
-  const { results } = await db.prepare('SELECT * FROM discord_feeds').all();
-  const out = {};
-  for (const r of results) {
+  return (await feedRows(db)).filter((r) => FEEDS.includes(r.feed)).map((r) => ({
+    feed: r.feed, channel_id: r.channel_id, webhook_id: r.webhook_id, options: parse(r.options, DEFAULT_OPTIONS[r.feed]),
+    last_ok: r.last_ok, last_error: r.last_error, last_error_at: r.last_error_at,
+    ...(secrets ? { webhook_token: r.webhook_token } : {}),
+  }));
+}
+const feedRows = async (db) => (await db.prepare('SELECT * FROM discord_feeds ORDER BY rowid').all()).results;
+
+// The channels that have been set up: [{ channel_id, setting, feeds: { feed: { options, last_ok, … } } }]. setting is
+// null when its feeds aren't any setting's (settingOf).
+export async function getChannels(db) {
+  const out = new Map();
+  for (const r of await feedRows(db)) {
+    if (!out.has(r.channel_id)) out.set(r.channel_id, { channel_id: r.channel_id, setting: null, feeds: {} });
     if (!FEEDS.includes(r.feed)) continue;
-    out[r.feed] = {
-      channel_id: r.channel_id, webhook_id: r.webhook_id, options: parse(r.options, DEFAULT_OPTIONS[r.feed]),
-      last_ok: r.last_ok, last_error: r.last_error, last_error_at: r.last_error_at,
-      ...(secrets ? { webhook_token: r.webhook_token } : {}),
+    out.get(r.channel_id).feeds[r.feed] = {
+      webhook: !!r.webhook_id, options: parse(r.options, DEFAULT_OPTIONS[r.feed]), last_ok: r.last_ok, last_error: r.last_error, last_error_at: r.last_error_at,
     };
   }
-  return out;
+  // oldest channel first (Discord's ids count up), so a channel keeps its place when its setting changes
+  return [...out.values()].map((c) => ({ ...c, setting: settingOf(Object.keys(c.feeds)) }))
+    .sort((a, b) => a.channel_id.length - b.channel_id.length || (a.channel_id < b.channel_id ? -1 : 1));
 }
 
 // Options for one feed, with only the keys it has.
@@ -133,27 +153,34 @@ export function cleanOptions(feed, o = {}) {
   return out;
 }
 
-export async function putFeed(db, feed, { channel_id, webhook_id = null, webhook_token = null, options }) {
-  if (!FEEDS.includes(feed) || !isSnowflake(channel_id)) throw new Error('bad feed');
-  await db.prepare(
+// What a channel gets, all at once: a row for each feed, through one webhook, and none for the feeds it no longer has.
+// Feeds it had already keep their options.
+export async function putChannel(db, channelId, feeds, hook = null) {
+  if (!isSnowflake(channelId) || feeds.some((f) => !FEEDS.includes(f))) throw new Error('bad feed');
+  const rows = feeds.length ? feeds : [COMMANDS_ONLY];
+  const put = db.prepare(
     `INSERT INTO discord_feeds (feed, channel_id, webhook_id, webhook_token, options) VALUES (?1, ?2, ?3, ?4, ?5)
-     ON CONFLICT(feed) DO UPDATE SET channel_id = excluded.channel_id, webhook_id = excluded.webhook_id,
-       webhook_token = excluded.webhook_token, options = excluded.options, last_error = NULL, last_error_at = NULL`
-  ).bind(feed, channel_id, webhook_id, webhook_token, JSON.stringify(cleanOptions(feed, options))).run();
+     ON CONFLICT(feed, channel_id) DO UPDATE SET webhook_id = excluded.webhook_id, webhook_token = excluded.webhook_token,
+       last_error = NULL, last_error_at = NULL`
+  );
+  await db.batch([
+    db.prepare(`DELETE FROM discord_feeds WHERE channel_id = ? AND feed NOT IN (${rows.map(() => '?').join(',')})`).bind(channelId, ...rows),
+    ...rows.map((f) => put.bind(f, channelId, hook?.id ?? null, hook?.token ?? null, JSON.stringify(DEFAULT_OPTIONS[f] || {}))),
+  ]);
 }
 
-export async function setFeedOptions(db, feed, options) {
-  await db.prepare('UPDATE discord_feeds SET options = ? WHERE feed = ?').bind(JSON.stringify(cleanOptions(feed, options)), feed).run();
+export async function dropChannel(db, channelId) {
+  await db.prepare('DELETE FROM discord_feeds WHERE channel_id = ?').bind(channelId).run();
 }
 
-export async function dropFeed(db, feed) {
-  await db.prepare('DELETE FROM discord_feeds WHERE feed = ?').bind(feed).run();
+export async function setFeedOptions(db, feed, channelId, options) {
+  await db.prepare('UPDATE discord_feeds SET options = ? WHERE feed = ? AND channel_id = ?').bind(JSON.stringify(cleanOptions(feed, options)), feed, channelId).run();
 }
 
-// How a feed's last post went.
-export async function noteFeed(db, feed, error = null) {
-  if (error) await db.prepare('UPDATE discord_feeds SET last_error = ?, last_error_at = ? WHERE feed = ?').bind(String(error).slice(0, 200), now(), feed).run();
-  else await db.prepare('UPDATE discord_feeds SET last_ok = ?, last_error = NULL, last_error_at = NULL WHERE feed = ?').bind(now(), feed).run();
+// How a feed's last post in a channel went.
+export async function noteFeed(db, feed, channelId, error = null) {
+  if (error) await db.prepare('UPDATE discord_feeds SET last_error = ?, last_error_at = ? WHERE feed = ? AND channel_id = ?').bind(String(error).slice(0, 200), now(), feed, channelId).run();
+  else await db.prepare('UPDATE discord_feeds SET last_ok = ?, last_error = NULL, last_error_at = NULL WHERE feed = ? AND channel_id = ?').bind(now(), feed, channelId).run();
 }
 
 // ---- link codes (Way 2: /mcstats setup server: code:) ----

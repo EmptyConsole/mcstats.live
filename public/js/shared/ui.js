@@ -5,6 +5,7 @@
 //              reads and writes: .value, its options and its "change" event work as before, so code that makes
 //              or changes a select needs nothing new. A select with data-native, multiple or size > 1 is left be.
 //              An option with data-short shows that on the button instead of its whole label ("EN" for English).
+//              An option with data-hint shows that under its label in the list: what picking it does.
 //              A select with data-search has a search box at the top of its list, for long lists (time zones): what's
 //              typed narrows the list to the options whose label has every word typed, in any order.
 //   Language   mcstatsUI.setLang(code): keeps the visitor's own language (the menus in a server's footer and the
@@ -160,6 +161,7 @@
       item.setAttribute('role', 'option');
       item.setAttribute('aria-selected', String(i === sel.selectedIndex));
       item.textContent = label(opt) || ' ';
+      if (opt.dataset.hint) item.append(Object.assign(document.createElement('div'), { className: 'mc-select-hint', textContent: opt.dataset.hint }));
       if (opt.disabled || (g && g.disabled)) item.setAttribute('aria-disabled', 'true');
       else {
         item.addEventListener('click', () => pick(i));

@@ -7,6 +7,7 @@ import { _test as png } from '../../src/discord/head.js';
 import { esc } from '../../src/discord/text.js';
 import { channelPermissions, INSTALL_PERMISSIONS, P } from '../../src/discord/api.js';
 import { MOD } from '../../src/mod/modinfo.gen.js';
+import { migrate } from '../../src/core/schema.js';
 
 const APP = '100000000000000001';
 const PRIVATE_KEY = 'MC4CAQAwBQYDK2VwBCIEIFtMUFaKacdBHJufo8j9ze9Ymie1HYP7XW9kpXi9rNMa';
@@ -17,7 +18,7 @@ const newGuild = () => `2000000000000000${String(++guildN).padStart(2, '0')}`;
 // ---- a fake Discord ----
 let discord;
 function fakeDiscord() {
-  const d = { posts: [], edits: [], deletes: [], webhooks: 0, messages: 0, guilds: new Map(), followups: [], tokenGuild: null };
+  const d = { posts: [], edits: [], deletes: [], webhooks: 0, messages: 0, made: [], hooksDeleted: [], guilds: new Map(), followups: [], tokenGuild: null };
   const realFetch = globalThis.fetch;
   vi.stubGlobal('fetch', async (input, init = {}) => {
     const url = new URL(typeof input === 'string' ? input : input.url);
@@ -33,17 +34,22 @@ function fakeDiscord() {
     }
     if (/^\/guilds\/\d+\/members\/\d+$/.test(path)) return ok({ roles: [] });
     if ((m = /^\/guilds\/(\d+)\/channels$/.exec(path))) {
-      if (method === 'POST') return ok({ id: `30000000000000${String(++d.messages).padStart(4, '0')}`, name: body.name });
+      if (method === 'POST') {
+        const c = { id: `30000000000000${String(++d.messages + 100).padStart(4, '0')}`, position: 9, permission_overwrites: [], ...body };
+        d.made.push(c);
+        return ok(c);
+      }
       return ok([
         { id: '300000000000000001', type: 0, name: 'general', position: 0, permission_overwrites: [] },
         { id: '300000000000000002', type: 0, name: 'mc-chat', position: 1, permission_overwrites: [] },
+        ...d.made,
       ]);
     }
     if ((m = /^\/channels\/(\d+)\/webhooks$/.exec(path))) {
       d.webhooks++;
       return ok({ id: `40000000000000000${d.webhooks}`, token: `hooktoken${d.webhooks}`, channel_id: m[1] });
     }
-    if (method === 'DELETE' && /^\/webhooks\/\d+$/.test(path)) return ok(null, 204);
+    if (method === 'DELETE' && (m = /^\/webhooks\/(\d+)$/.exec(path))) { d.hooksDeleted.push(m[1]); return ok(null, 204); }
     if ((m = /^\/webhooks\/(\d+)\/([^/]+)\/messages\/(.+)$/.exec(path))) {
       if (m[1] === APP) { d.followups.push({ token: m[2], body }); return ok({ id: '1' }); }
       if (method === 'DELETE') { d.deletes.push(m[3]); return ok(null, 204); }
@@ -184,7 +190,7 @@ describe('linking', () => {
     const st = await (await admin(s)).json();
     expect(st.link.guild_id).toBe(guild);
     expect(st.guild.channels.map((c) => c.name)).toEqual(['general', 'mc-chat']);
-    expect(st.guild.suggested.chat).toBe('300000000000000002');
+    expect(st.channels).toEqual([]);
   });
 });
 
@@ -287,12 +293,12 @@ describe('feeds', () => {
     const g = newGuild();
     await linkWithCode(s, g);
     const chan = '300000000000000002';
-    // with chat switched off the Full bridge preset is refused; it's shared until the owner says otherwise
+    // with chat switched off the Full bridge setting is refused; it's shared until the owner says otherwise
     await admin(s, { action: 'share', share: { chat: false } });
-    const refused = await admin(s, { action: 'preset', preset: 'bridge', channels: { status: chan, chat: chan } });
+    const refused = await admin(s, { action: 'channel', channel_id: chan, setting: 'bridge' });
     expect(refused.status).toBe(400);
     await admin(s, { action: 'share', share: { chat: true, deaths: true } });
-    const set = await admin(s, { action: 'preset', preset: 'bridge', channels: { status: chan, chat: chan } });
+    const set = await admin(s, { action: 'channel', channel_id: chan, setting: 'bridge' });
     expect(set.status, await set.clone().text()).toBe(200);
     expect(discord.webhooks).toBe(1); // one channel, one webhook for every feed in it
 
@@ -326,49 +332,153 @@ describe('feeds', () => {
     const s = await makeServer('dc-elsewhere');
     await linkWithCode(s, newGuild());
     const theirs = '300000000000000999', ours = '300000000000000002';
-    for (const body of [
-      { action: 'feeds', feeds: { chat: { channel_id: theirs } } },
-      { action: 'feeds', feeds: { status: { channel_id: ours }, events: { channel_id: theirs } } },
-      { action: 'preset', preset: 'community', channels: { status: ours, events: theirs } },
-    ]) {
-      const res = await admin(s, body);
-      expect(res.status, JSON.stringify(body)).toBe(400);
-      expect((await res.json()).error).toContain('isn’t in the Discord server');
-    }
+    const res = await admin(s, { action: 'channel', channel_id: theirs, setting: 'community' });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toContain('isn’t in the Discord server');
     expect(discord.webhooks).toBe(0);
     expect(discord.posts).toEqual([]);
-    expect((await (await admin(s)).json()).feeds).toEqual({});
-    expect((await admin(s, { action: 'feeds', feeds: { chat: { channel_id: ours } } })).status).toBe(200);
-    // switching one off never needs Discord to say anything
-    expect((await admin(s, { action: 'feeds', feeds: { chat: null } })).status).toBe(200);
+    expect((await (await admin(s)).json()).channels).toEqual([]);
+    expect((await admin(s, { action: 'channel', channel_id: ours, setting: 'nonsense' })).status).toBe(400);
+    expect((await admin(s, { action: 'channel', channel_id: ours, setting: 'constructor' })).status).toBe(400);
+    expect((await admin(s, { action: 'channel', channel_id: ours, setting: 'community' })).status).toBe(200);
   });
 
-  it('the setup wizard in Discord picks a preset and saves it', async () => {
+  it('go to each channel by its own setting', async () => {
+    const s = await makeServer('dc-channels');
+    await linkWithCode(s, newGuild());
+    const general = '300000000000000001', chat = '300000000000000002';
+    const set = async (channel_id, setting) => {
+      const res = await admin(s, { action: 'channel', channel_id, setting });
+      expect(res.status, await res.clone().text()).toBe(200);
+      return res.json();
+    };
+    await set(general, 'community');
+    const st = await set(chat, 'bridge');
+    expect(st.channels.map((c) => [c.channel_id, c.setting])).toEqual([[general, 'community'], [chat, 'bridge']]);
+    expect(JSON.stringify(st)).not.toContain('hooktoken'); // webhook tokens never go to a page
+    expect(discord.webhooks).toBe(2);
+    const inGeneral = (p) => p.webhook.endsWith('1'), inChat = (p) => p.webhook.endsWith('2');
+    // deaths off in one channel only
+    await admin(s, { action: 'channel.options', channel_id: general, feed: 'events', options: { deaths: false } });
+
+    const key = await newKey(s);
+    const line = chatEvent('only in the chat channel');
+    await upload(key, [line, chatEvent('Steve fell from a high place', { kind: 'death' }), chatEvent('Steve joined the game', { kind: 'join' })]);
+    expect(await runDurableObjectAlarm(relay(s))).toBe(true);
+    const said = (where) => discord.posts.filter(where).map((p) => p.body.content || p.body.embeds[0].title).join('\n');
+    expect(said(inChat)).toContain('only in the chat channel');
+    expect(said(inGeneral)).not.toContain('only in the chat channel');
+    expect(said(inChat)).toContain('high place');
+    expect(said(inGeneral)).not.toContain('high place');
+    for (const where of [inGeneral, inChat]) {
+      expect(said(where).match(/mcstats.live is connected/g)).toHaveLength(1);
+      expect(said(where)).toContain('Server dc-channels'); // a status message in each
+      expect(said(where)).toMatch(/Steve.*joined/);
+    }
+
+    // a channel turned down to just commands: its status message and webhook go, the other channel is left alone
+    const status = discord.posts.find((p) => inGeneral(p) && p.body.embeds);
+    const less = await set(general, 'commands');
+    expect(less.channels.map((c) => c.setting)).toEqual(['commands', 'bridge']);
+    expect(discord.deletes).toContain(status.id);
+    expect(discord.hooksDeleted).toEqual(['400000000000000001']);
+    const before = discord.posts.length;
+    await admin(s, { action: 'test' });
+    expect(discord.posts.slice(before).every(inChat)).toBe(true);
+    expect(discord.posts.length).toBe(before + 1);
+
+    // and removed altogether
+    const gone = await (await admin(s, { action: 'channel.remove', channel_id: chat })).json();
+    expect(gone.channels.map((c) => c.channel_id)).toEqual([general]);
+    expect(discord.hooksDeleted).toHaveLength(2);
+  });
+
+  it('the bot makes a channel when asked, in one Minecraft category', async () => {
+    const s = await makeServer('dc-make');
+    await linkWithCode(s, newGuild());
+    await admin(s, { action: 'share', share: { chat: false } });
+    expect((await admin(s, { action: 'channel', make: true, setting: 'bridge' })).status).toBe(400);
+    expect(discord.made).toEqual([]); // refused before anything was made
+    const st = await (await admin(s, { action: 'channel', make: true, setting: 'status' })).json();
+    expect(discord.made.map((c) => c.name)).toEqual(['Minecraft', 'server-status']);
+    expect(st.channels).toMatchObject([{ channel_id: discord.made[1].id, setting: 'status' }]);
+    await admin(s, { action: 'channel', make: true, setting: 'community' });
+    expect(discord.made.map((c) => c.name)).toEqual(['Minecraft', 'server-status', 'mc-events']);
+  });
+
+  // Before each channel had a setting, each feed had one channel: those servers carry on as they were.
+  it('set up the old way are kept, status message and deletable chat included', async () => {
+    const s = await makeServer('dc-old');
+    await linkWithCode(s, newGuild());
+    const chan = '300000000000000002';
+    const channels = await runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), async (_o, st) => {
+      const sql = st.storage.sql;
+      sql.exec('DROP TABLE discord_feeds');
+      sql.exec(`CREATE TABLE discord_feeds (feed TEXT PRIMARY KEY, channel_id TEXT NOT NULL, webhook_id TEXT, webhook_token TEXT,
+        options TEXT NOT NULL DEFAULT '{}', last_ok INTEGER, last_error TEXT, last_error_at INTEGER)`);
+      sql.exec("INSERT INTO discord_feeds (feed, channel_id, webhook_id, webhook_token, options) VALUES ('status', '300000000000000001', '41', 'a', '{}'), ('chat', ?, '42', 'b', '{}')", chan);
+      sql.exec("UPDATE _meta SET value = '25' WHERE key = 'schema_version'");
+      migrate(st.storage);
+      migrate(st.storage); // and again does nothing
+      return sql.exec('SELECT feed, channel_id, webhook_token FROM discord_feeds ORDER BY rowid').toArray();
+    });
+    expect(channels).toEqual([{ feed: 'status', channel_id: '300000000000000001', webhook_token: 'a' }, { feed: 'chat', channel_id: chan, webhook_token: 'b' }]);
+    const st = await (await admin(s)).json();
+    expect(st.channels.map((c) => [c.setting, Object.keys(c.feeds)])).toEqual([[null, ['status']], [null, ['chat']]]);
+
+    await runInDurableObject(relay(s), async (o, st2) => {
+      const sql = st2.storage.sql;
+      for (const t of ['posts', 'outbox', 'state']) sql.exec(`DROP TABLE ${t}`);
+      sql.exec('CREATE TABLE outbox (seq INTEGER PRIMARY KEY AUTOINCREMENT, feed TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL, due INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL)');
+      sql.exec('CREATE TABLE posts (event_id TEXT PRIMARY KEY, feed TEXT NOT NULL, message_id TEXT NOT NULL, line TEXT NOT NULL, at INTEGER NOT NULL)');
+      sql.exec('CREATE INDEX posts_message ON posts (message_id)');
+      sql.exec('CREATE TABLE state (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+      sql.exec("INSERT INTO outbox (feed, kind, at, due, body) VALUES ('chat', 'chat', ?, 0, ?)", Date.now(), JSON.stringify({ event_id: 'w', kind: 'chat', name: 'Alex', text: 'still waiting' }));
+      sql.exec("INSERT INTO posts VALUES ('e1', 'chat', '777', 'hello', 1)");
+      sql.exec("INSERT INTO state VALUES ('status_msg', ?)", JSON.stringify({ id: '888', channel: '300000000000000001' }));
+      const fresh = new o.constructor(st2, o.raw);
+      await fresh.alarm();
+      await fresh.deleted(['e1']);
+    });
+    expect(discord.edits.map((e) => e.id)).toContain('888'); // the same status message, not a second one
+    expect(discord.posts.some((p) => p.webhook === '42' && p.body.content === 'still waiting')).toBe(true);
+    expect(discord.deletes).toEqual(['777']);
+  });
+
+  it('the setup wizard in Discord sets up one channel at a time', async () => {
     const s = await makeServer('dc-wizard');
     const g = newGuild();
     const wiz = await linkWithCode(s, g);
     const click = (message, custom_id, values, perms = MANAGE) => interact({
       type: 3, guild_id: g, member: member(perms), message: { components: message.components }, data: { custom_id, ...(values ? { values } : {}) },
     });
-    // pick "Status board": the message is redrawn with one channel menu
-    const picked = await answer(await click(wiz.data, 'setup:v1:preset', ['status']));
-    expect(picked.type).toBe(7);
-    expect(picked.data.components.filter((r) => r.components[0].type === 8)).toHaveLength(1);
+    const button = (a) => a.data.components.at(-1).components[0];
+    expect(button(wiz).disabled).toBe(true); // no channel picked yet
+    const chan = await answer(await click(wiz.data, 'setup:v1:channel', ['300000000000000001']));
+    expect(chan.type).toBe(7);
+    const picked = await answer(await click(chan.data, 'setup:v1:setting', ['status']));
+    expect(button(picked).custom_id).toBe('setup:v1:put:s:300000000000000001');
+    expect(picked.data.components[1].components[0].options.every((o) => o.description && o.description.length <= 100)).toBe(true);
     // someone without Manage Server can't press Save
-    const save = picked.data.components.at(-1).components[0].custom_id;
-    expect(save).toMatch(/^setup:v1:save:s:/);
-    expect(text(await answer(await click(picked.data, save, null, '0')))).toContain('Manage Server');
-    const done = await answer(await click(picked.data, save));
-    expect(text(done)).toContain('Saved: **Status board**');
-    const feeds = await (await admin(s)).json();
-    expect(Object.keys(feeds.feeds).sort()).toEqual(['digest', 'status']);
+    expect(text(await answer(await click(picked.data, button(picked).custom_id, null, '0')))).toContain('Manage Server');
+    const done = await answer(await click(picked.data, button(picked).custom_id));
+    expect(text(done)).toContain('Saved: <#300000000000000001> → **Status board**');
+    expect((await (await admin(s)).json()).channels).toMatchObject([{ channel_id: '300000000000000001', setting: 'status' }]);
+    // run again in that channel, it opens on it with the setting it has
+    const again = await answer(await interact({
+      type: 2, guild_id: g, channel: { id: '300000000000000001', type: 0 }, member: member(MANAGE), data: { name: 'mcstats', options: [{ type: 1, name: 'setup', options: [] }] },
+    }));
+    expect(button(again).custom_id).toBe('setup:v1:put:s:300000000000000001');
+    const dropped = await answer(await click(again.data, 'setup:v1:drop:300000000000000001'));
+    expect(text(dropped)).toContain('Removed');
+    expect((await (await admin(s)).json()).channels).toEqual([]);
   });
 
   it('unlinking deletes the webhooks and forgets the guild', async () => {
     const s = await makeServer('dc-unlink');
     const g = newGuild();
     await linkWithCode(s, g);
-    await admin(s, { action: 'preset', preset: 'status', channels: { status: '300000000000000001' } });
+    await admin(s, { action: 'channel', channel_id: '300000000000000001', setting: 'status' });
     const st = await (await admin(s, { action: 'unlink' })).json();
     expect(st.link).toBe(null);
     expect(await env.DIRECTORY.prepare('SELECT 1 FROM discord_guilds WHERE guild_id = ?').bind(g).first()).toBe(null);

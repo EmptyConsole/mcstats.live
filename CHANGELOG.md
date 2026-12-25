@@ -38,6 +38,16 @@ Nothing yet.
 - Admin → Liveview: locations are a table now, with coordinates, caching, blocks and size each in a column of their own. **Cache now**, **Cache again**
   and **Unload** moved into **Edit**, which opens under the location.
 
+### Discord bot
+
+- **Pick a channel, then what the bot does there.** Admin → Discord has a **Channels** list: add any channel of your Discord server and give it one of four
+  settings (Just commands, Status board, Community, Full bridge), each with a line on what it does. Different channels can have different settings, so
+  one can get everything while another only shows who's online.
+- The bot can make a new channel for you, and which events a channel gets and when its daily summary comes are set for each channel.
+- `/mcstats setup` works the same way in Discord, starting on the channel you run it in, and can remove a channel too.
+- What you'd already set up carries on as it was. A channel that only got part of a setting shows as **Custom** until you pick one for it.
+- Fixed: **Send a test** could give an error instead of posting. It now posts once in each channel. Unlinking also deletes the status message, as it said it would.
+
 ## 2026-12-24 · mod 2.28.0, 2.28.1, 2.29.0
 
 ### Website

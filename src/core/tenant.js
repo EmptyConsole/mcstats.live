@@ -827,7 +827,7 @@ export class Tenant extends DurableObject {
       chat_7d: count("SELECT COUNT(*) AS n FROM chat WHERE kind = 'chat' AND ts_ms >= ?", since(7) * 1000),
       discord: {
         linked: !!discord,
-        feeds: sql.exec('SELECT feed FROM discord_feeds').toArray().map((r) => r.feed),
+        feeds: sql.exec('SELECT DISTINCT feed FROM discord_feeds WHERE feed != \'commands\'').toArray().map((r) => r.feed),
         players: count('SELECT COUNT(*) AS n FROM discord_players'),
       },
     };

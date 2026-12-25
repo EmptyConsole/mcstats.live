@@ -16,9 +16,9 @@ import {
 } from './render.js';
 import { EM, loadEmojis } from './emoji.js';
 import { clip, esc, hours, nameMd, stamp } from './text.js';
-import { cleanCode, getFeeds, playerOf, PRESETS, setLink, unlinkPlayer, useCode } from './store.js';
+import { cleanCode, getChannels, playerOf, PRESETS, setLink, unlinkPlayer, useCode } from './store.js';
 import { linkGuild, openServer } from './server.js';
-import { applyPreset, FEED_WORDS, guildInfo, suggestChannels, unlink } from './setup.js';
+import { FEED_WORDS, guildInfo, removeChannel, setChannel, unlink } from './setup.js';
 import { relayOf } from './relay.js';
 import { serverBySlug, SLUG_RE } from '../core/directory.js';
 import { ADMIN_SUBCOMMANDS } from './definitions.js';
@@ -233,14 +233,14 @@ const MCSTATS = {
       const info = await guildInfo(env, i.guild_id);
       await setLink(target.db, { guild_id: i.guild_id, guild_name: info.guild?.name ?? null, guild_icon: info.guild?.icon ?? null, by });
       srv = await openServer(env, row_, origin);
-      return wizard(env, srv, i.guild_id, null, `✅ Linked to **${esc(srv.name)}**. Now pick what goes where:`);
+      return wizard(srv, { channel: here(i) }, `✅ Linked to **${esc(srv.name)}**. Now pick a channel, and what the bot does there.`);
     }
-    return wizard(env, srv, i.guild_id);
+    return wizard(srv, { channel: here(i) });
   },
 
   async status({ env, srv, i, em = EM }) {
-    const [info, feeds, relay, mod] = await Promise.all([
-      guildInfo(env, i.guild_id), getFeeds(srv.db), relayOf(env, srv.row.id).state().catch(() => null), linkStatus(srv.env),
+    const [info, channels, relay, mod] = await Promise.all([
+      guildInfo(env, i.guild_id), getChannels(srv.db), relayOf(env, srv.row.id).state().catch(() => null), linkStatus(srv.env),
     ]);
     const chan = new Map((info.channels || []).map((x) => [x.id, x]));
     const lines = [`Linked to **${esc(srv.name)}** (${srv.page})${srv.link?.linked_at ? ` since ${stamp(srv.link.linked_at, 'D')}` : ''}.`];
@@ -252,23 +252,26 @@ const MCSTATS = {
     const update = srv.hasMod ? modUpdateNotice(srv, modUpdateFor(srv.env, mod)) : null;
     if (update) lines.push(...update.lines);
     lines.push('');
-    if (!Object.keys(feeds).length) lines.push('No feeds: only commands. `/mcstats setup` picks some.');
-    for (const [feed, f] of Object.entries(feeds)) {
-      const ch = chan.get(f.channel_id);
-      const missing = ch ? (feed === 'chat' ? ch.missing_webhook : ch.missing) : null;
+    if (!channels.length) lines.push('No channels yet: only commands. `/mcstats setup` picks one.');
+    for (const c of channels) {
+      const ch = chan.get(c.channel_id);
+      const feeds = Object.values(c.feeds);
+      const missing = !ch || !feeds.length ? [] : c.feeds.chat ? ch.missing_webhook : ch.missing;
+      const bad = feeds.find((f) => f.last_error);
+      const last = Math.max(0, ...feeds.map((f) => f.last_ok || 0));
       const state = !ch ? '⚠️ the bot can’t see that channel'
         : missing.length ? `⚠️ missing ${missing.join(', ')}`
-          : f.last_error ? `⚠️ ${esc(f.last_error)} (${stamp(f.last_error_at)})`
-            : f.last_ok ? `✅ last post ${stamp(f.last_ok)}` : '✅ nothing posted yet';
-      const q = relay?.queued?.[feed]?.n;
-      lines.push(`**${FEED_WORDS[feed][0].toUpperCase()}${FEED_WORDS[feed].slice(1)}** → <#${f.channel_id}> · ${state}${q ? ` · ${q} waiting` : ''}`);
+          : bad ? `⚠️ ${esc(bad.last_error)} (${stamp(bad.last_error_at)})`
+            : !feeds.length ? '✅ nothing is posted here' : last ? `✅ last post ${stamp(last)}` : '✅ nothing posted yet';
+      const q = relay?.queued?.[c.channel_id];
+      lines.push(`<#${c.channel_id}> → **${settingName(c)}** · ${state}${q ? ` · ${q} waiting` : ''}`);
     }
     if (relay?.dropped) lines.push(`${relay.dropped} posts were dropped while Discord couldn’t be reached.`);
     const s = srv.config.share;
     lines.push('', `Shared: ${['online', 'stats', 'deaths', 'advancements', 'chat'].filter((k) => s[k]).join(', ')}. Commands answer ${srv.config.commands.ephemeral ? 'only whoever asked' : 'in the channel'}. \`/say\`: ${srv.config.bridge.say}.`);
     return private_(clip(lines.join('\n'), 2000), {
       components: [
-        ...(Object.keys(feeds).length ? [row({ type: 2, style: 2, label: 'Send a test to each feed', custom_id: 'status:v1:test' }, linkButton('Admin → Discord', `${srv.page}#/admin/discord`))] : []),
+        ...(channels.some((c) => Object.keys(c.feeds).length) ? [row({ type: 2, style: 2, label: 'Send a test to each channel', custom_id: 'status:v1:test' }, linkButton('Admin → Discord', `${srv.page}#/admin/discord`))] : []),
         ...(update ? [row(...update.buttons.slice(0, 5))] : []),
       ],
     });
@@ -283,62 +286,65 @@ const MCSTATS = {
 
 // ---------- the setup wizard (stateless: what's been picked rides in the Save button's custom_id) ----------
 
+// One channel at a time: pick the channel, pick what the bot does there, Save. It starts on the channel it was run in.
+
 const PRESET_CODE = { commands: 'c', status: 's', community: 'm', bridge: 'b' };
 const CODE_PRESET = Object.fromEntries(Object.entries(PRESET_CODE).map(([k, v]) => [v, k]));
-const CHANNEL_FEEDS = { commands: [], status: ['status'], community: ['status', 'events'], bridge: ['status', 'events', 'chat'] };
-const CHANNEL_LABEL = { status: 'Channel for the status message and daily summary', events: 'Channel for joins, deaths and advancements', chat: 'Channel for the game’s chat (both ways)' };
+const PRESET_HELP = { // (100 characters at most: Discord shows them under each choice)
+  commands: 'Posts nothing here. Members can still use commands like /online and /top.',
+  status: 'One message kept up to date with who’s online, plus a daily summary.',
+  community: 'Who’s online, a daily summary, and joins, deaths and advancements as they happen.',
+  bridge: 'Everything: who’s online, a daily summary, joins, deaths, advancements and the game’s chat.',
+};
+// A channel's setting by name; one set up before channels had settings may have a mix of its own.
+const settingName = (c) => (c.setting ? PRESETS[c.setting].label : `Custom (${Object.keys(c.feeds).map((f) => FEED_WORDS[f]).join(', ')})`);
 
-const saveId = (st) => `setup:v1:save:${PRESET_CODE[st.preset]}:${st.status || '-'}:${st.events || '-'}:${st.chat || '-'}`;
+const saveId = (st) => `setup:v1:put:${PRESET_CODE[st.setting] || '-'}:${st.channel || '-'}`;
 function stateFrom(message) {
   for (const r of message?.components || []) {
     for (const c of r.components || []) {
-      const m = /^setup:v1:save:([csmb]):(\d+|-):(\d+|-):(\d+|-)$/.exec(c.custom_id || '');
-      if (m) return { preset: CODE_PRESET[m[1]], status: m[2] === '-' ? null : m[2], events: m[3] === '-' ? null : m[3], chat: m[4] === '-' ? null : m[4] };
+      const m = /^setup:v1:put:([csmb-]):(\d+|-)$/.exec(c.custom_id || '');
+      if (m) return { setting: CODE_PRESET[m[1]] ?? null, channel: m[2] === '-' ? null : m[2] };
     }
   }
   return null;
 }
+// The channel a command was run in, if it's one the bot can be set up in (not a thread or a voice channel).
+const here = (i) => ([0, 5].includes(i.channel?.type) ? i.channel.id : null);
 
-async function wizard(env, srv, guildId, st = null, lead = null) {
-  if (!st) {
-    const feeds = await getFeeds(srv.db);
-    const info = await guildInfo(env, guildId);
-    const guess = info.error ? {} : suggestChannels(info, srv.name);
-    const preset = feeds.chat ? 'bridge' : feeds.events ? 'community' : feeds.status ? 'status' : 'bridge';
-    st = {
-      preset,
-      status: feeds.status?.channel_id || guess.status || null,
-      events: feeds.events?.channel_id || guess.events || null,
-      chat: feeds.chat?.channel_id || guess.chat || null,
-    };
-  }
+// st: { channel, setting }. Without a setting, the one the channel has now, or the fullest one for a new channel.
+async function wizard(srv, st, lead = null) {
+  const channels = await getChannels(srv.db);
+  const now = channels.find((c) => c.channel_id === st.channel);
+  const setting = st.setting !== undefined ? st.setting : now ? now.setting : srv.config.share.chat ? 'bridge' : 'community';
+  st = { channel: st.channel, setting };
   const options = Object.entries(PRESETS).map(([id, p]) => {
     const blocked = p.needs.filter((k) => !srv.config.share[k]);
     return {
-      label: p.label, value: id, default: id === st.preset,
+      label: p.label, value: id, default: id === setting,
       description: clip(blocked.length ? `Needs ${blocked.join(', ')} shared (an owner can on the dashboard)` : PRESET_HELP[id], 100),
     };
   });
-  const rows = [row({ type: 3, custom_id: 'setup:v1:preset', placeholder: 'What should the bot do here?', options })];
-  for (const feed of CHANNEL_FEEDS[st.preset]) {
-    rows.push(row({
-      type: 8, custom_id: `setup:v1:ch:${feed}`, placeholder: CHANNEL_LABEL[feed], channel_types: [0, 5],
-      ...(st[feed] ? { default_values: [{ id: st[feed], type: 'channel' }] } : {}),
-    }));
-  }
-  rows.push(row({ type: 2, style: 3, label: 'Save', custom_id: saveId(st) }, linkButton('More on the dashboard', `${srv.page}#/admin/discord`)));
-  const picked = CHANNEL_FEEDS[st.preset].map((f) => `${FEED_WORDS[f]} → ${st[f] ? `<#${st[f]}>` : '(pick one)'}`);
+  const lines = [lead || `Setup for **${esc(srv.name)}**: pick a channel, and what the bot does there.`];
+  if (channels.length) lines.push('', 'Set up now:', ...channels.map((c) => `<#${c.channel_id}> → ${settingName(c)}`));
+  if (st.channel && setting) lines.push('', `Save makes it <#${st.channel}> → **${PRESETS[setting].label}**: ${PRESET_HELP[setting]}`);
   return {
-    content: clip([lead || `Setup for **${esc(srv.name)}**:`, `**${PRESETS[st.preset].label}**: ${PRESET_HELP[st.preset]}`, ...picked].join('\n'), 2000),
-    components: rows, ephemeral: true,
+    content: clip(lines.join('\n'), 2000),
+    components: [
+      row({
+        type: 8, custom_id: 'setup:v1:channel', placeholder: 'Pick a channel', channel_types: [0, 5],
+        ...(st.channel ? { default_values: [{ id: st.channel, type: 'channel' }] } : {}),
+      }),
+      row({ type: 3, custom_id: 'setup:v1:setting', placeholder: 'What should the bot do there?', options }),
+      row(
+        { type: 2, style: 3, label: 'Save', custom_id: saveId(st), disabled: !st.channel || !setting },
+        ...(now ? [{ type: 2, style: 4, label: 'Remove this channel', custom_id: `setup:v1:drop:${st.channel}` }] : []),
+        linkButton('More on the dashboard', `${srv.page}#/admin/discord`),
+      ),
+    ],
+    ephemeral: true,
   };
 }
-const PRESET_HELP = {
-  commands: 'slash commands only, nothing posted',
-  status: 'a live status message and a daily summary',
-  community: 'status message, daily summary, and joins, deaths and advancements',
-  bridge: 'everything, plus the game’s chat in a channel',
-};
 
 // ---------- buttons and menus ----------
 
@@ -364,9 +370,9 @@ export async function component(c) {
   }
   if (!hasManage(perms)) return private_('Only people with Manage Server can do that.');
   if (kind === 'status' && rest[0] === 'test') {
-    const r = await relayOf(env, srv.row.id).test();
-    const lines = Object.entries(r?.results || {}).map(([f, v]) => `${FEED_WORDS[f]}: ${v === 'ok' ? '✅ posted' : `⚠️ ${esc(v)}`}`);
-    return private_(lines.join('\n') || 'No feeds to test.');
+    const r = await relayOf(env, srv.row.id).sendTest();
+    const lines = (r?.results || []).map((x) => `<#${x.channel_id}>: ${x.result === 'ok' ? '✅ posted' : `⚠️ ${esc(x.result)}`}`);
+    return private_(lines.join('\n') || 'No channels to test.');
   }
   if (kind === 'unlink') {
     if (rest[0] !== 'yes') return { update: true, content: 'Left as it is.', components: [] };
@@ -374,24 +380,21 @@ export async function component(c) {
     return { update: true, content: `Unlinked from **${esc(srv.name)}**. The bot can be removed from this Discord server under Server Settings → Integrations, or linked again with \`/mcstats setup\`.`, components: [] };
   }
   if (kind === 'setup') {
-    const st = stateFrom(i.message) || { preset: 'bridge', status: null, events: null, chat: null };
-    if (rest[0] === 'preset') {
-      st.preset = PRESETS[i.data.values?.[0]] ? i.data.values[0] : st.preset;
-      return { ...(await wizard(env, srv, i.guild_id, st)), update: true };
+    const st = stateFrom(i.message);
+    if (rest[0] === 'channel' && st) return { ...(await wizard(srv, { channel: i.data.values?.[0] || null })), update: true };
+    if (rest[0] === 'setting' && st) {
+      const setting = Object.hasOwn(PRESETS, i.data.values?.[0] ?? '') ? i.data.values[0] : null;
+      return { ...(await wizard(srv, { channel: st.channel, setting })), update: true };
     }
-    if (rest[0] === 'ch' && ['status', 'events', 'chat'].includes(rest[1])) {
-      st[rest[1]] = i.data.values?.[0] || null;
-      return { ...(await wizard(env, srv, i.guild_id, st)), update: true };
-    }
-    if (rest[0] === 'save') {
-      const out = await applyPreset(env, srv, { preset: st.preset, channels: st });
+    if (rest[0] === 'put' && st) {
+      const out = await setChannel(env, srv, st.channel, st.setting);
       if (out.error) return private_(out.error);
-      const done = CHANNEL_FEEDS[st.preset].map((f) => `${FEED_WORDS[f]} → <#${st[f]}>`);
-      const notes = out.notes?.length ? `\n⚠️ ${out.notes.map(esc).join('\n⚠️ ')}\n(Without Manage Webhooks, posts come from the bot instead of each player.)` : '';
-      return {
-        update: true, components: [],
-        content: clip(`✅ Saved: **${PRESETS[st.preset].label}**.${done.length ? `\n${done.join('\n')}` : ''}${notes}\n\`/mcstats status\` shows how it’s going.`, 2000),
-      };
+      const notes = out.notes.length ? `\n⚠️ ${out.notes.map(esc).join('\n⚠️ ')}\n(Without Manage Webhooks, posts come from the bot instead of each player.)` : '';
+      return { ...(await wizard(srv, { channel: st.channel }, `✅ Saved: <#${st.channel}> → **${PRESETS[st.setting].label}**.${notes}\nPick another channel to set that one up too, or you’re done.`)), update: true };
+    }
+    if (rest[0] === 'drop' && /^\d+$/.test(rest[1] || '')) {
+      await removeChannel(env, srv, rest[1]);
+      return { ...(await wizard(srv, { channel: null }, `✅ Removed <#${rest[1]}>: the bot doesn’t post there any more.`)), update: true };
     }
   }
   return private_('This message is out of date. Run the command again.');

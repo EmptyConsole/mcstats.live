@@ -58,13 +58,13 @@ What the bot can do without the mod:
   `/say`.
 - **Server owners** get their server's life into the Discord where their community already is, with nothing to
   host. They decide exactly what's shared: a private server can share only an online count.
-- **Discord admins** (often the same people) get a two-click install, a preset that sets up sensible channels,
+- **Discord admins** (often the same people) get a two-click install, a choice of channel and of what the bot does there,
   and a `/mcstats status` that says what's wrong when something stops posting.
 
 ## Adding it to a Discord server
 
 The aim is that a typical owner is done in under a minute and never types a code. There are three ways in, and
-all of them end at the same place: the guild is linked to the server, and a preset has picked what goes where.
+all of them end at the same place: the guild is linked to the server, and at least one channel has a setting.
 
 ### Way 1: from the dashboard (recommended, about 30 seconds)
 
@@ -73,14 +73,12 @@ For an owner who is also an admin of the guild.
 1. Open the server's dashboard → **Admin → Discord** → **Add to Discord**.
 2. Discord's own "Add app" screen opens. Pick the guild and click **Authorize**. Discord only lists guilds where
    you have **Manage Server**, so that check is Discord's.
-3. You land back on **Admin → Discord**, linked, with the **Choose a setup** step open:
-   - pick a preset (below);
-   - for each feed it switches on, pick a channel. The picker suggests the guild's channels whose names
-     contain `minecraft`, `mc`, `server` or the server's name, and otherwise its system channel;
-   - or tick **Make the channels for me**. That's a second, short Discord prompt that adds Manage Channels for
-     this one step, and it makes a `Minecraft` category with the channels the preset uses.
-4. **Save**. The bot posts a welcome message in the first feed channel ("mcstats is connected to Egg SMP. Try
-   `/online`."), and the status message appears if the preset has one.
+3. You land back on **Admin → Discord**, linked. Under **Channels**:
+   - pick a channel, or **Make a new channel** (needs Manage Channels, which **Let the bot make channels** asks Discord
+     for): it goes in a `Minecraft` category;
+   - pick what the bot does there: one of the four settings below.
+4. **Connect channel**. The bot posts a welcome message there ("mcstats is connected to Egg SMP. Try `/online`."), and the
+   status message if the setting has one. More channels can be added the same way, each with a setting of its own.
 
 The link button is a normal Discord OAuth2 install link with a signed `state`:
 
@@ -119,8 +117,9 @@ changed."
    15 minutes, used once, stored hashed in the server's Tenant), plus the exact command to send.
 3. The guild admin runs `/mcstats setup server:eggsmp code:K7QM-2XPA`. The `server` option is the dashboard
    address and autocompletes nothing, so no server names leak.
-4. The bot answers with the **setup wizard**: an ephemeral message with a preset picker and a channel picker for
-   each feed (Discord's own channel select menus). Submitting saves it the same as the dashboard does.
+4. The bot answers with the **setup wizard**: an ephemeral message with a channel menu (Discord's own, starting on the
+   channel the command was run in) and a menu of the four settings, each with what it does. **Save** saves that channel
+   the same as the dashboard does, and another can be picked straight after. **Remove this channel** stops the bot posting there.
 
 Wrong codes are rate limited with the existing `Limiter` (`src/core/limiter.js`): 5 tries in 15 minutes per guild, and
 per server. A wrong code and an unknown server give the same answer.
@@ -130,20 +129,25 @@ per server. A wrong code and an unknown server give the same answer.
 `/new` gets an optional last step, **Add to Discord**, after the mod key. It's Way 1 at the moment the owner is
 most motivated, and skipping it costs nothing.
 
-### Presets
+### Channels and their settings
 
-A preset only fills in feeds and channels, and anything can be changed afterwards. What's offered is limited by
-what the owner allows to be shared (see [Privacy](#privacy-and-security)). A preset that would share more than that
-is greyed out, with a note saying why.
+Each channel the bot is set up in has one of four settings (`PRESETS` in `src/discord/store.js`), up to 10 channels. What's
+offered is limited by what the owner allows to be shared (see [Privacy](#privacy-and-security)): a setting that would share
+more is greyed out, with a note saying why.
 
-| Preset | Commands | Status message | Events (joins, deaths, advancements, up/down, season) | Chat relay | `/say` | Daily summary | Channels it uses |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| **Just commands** | ✓ | | | | | | none |
-| **Status board** | ✓ | ✓ | up/down only | | | ✓ | `#server-status` |
-| **Community** | ✓ | ✓ | ✓ | | | ✓ | `#server-status`, `#mc-events` |
-| **Full bridge** (default) | ✓ | ✓ | ✓ | ✓ | owner's choice | ✓ | `#server-status`, `#mc-events`, `#mc-chat` |
+| Setting | Status message | Daily summary | Events (joins, deaths, advancements, up/down, season) | The game's chat | Name of a channel the bot makes for it |
+| --- | --- | --- | --- | --- | --- |
+| **Just commands** | | | | | `#minecraft` |
+| **Status board** | ✓ | ✓ | | | `#server-status` |
+| **Community** | ✓ | ✓ | ✓ | | `#mc-events` |
+| **Full bridge** | ✓ | ✓ | ✓ | ✓ | `#mc-chat` |
 
-All three channels can be the same channel. A preset doesn't change `/say`: it's on for Discord users who've linked their player (`linked`) until the owner sets it otherwise, on its own. **Make the channels for me** makes the ones the preset uses.
+Commands work in every channel, whatever its setting, and a setting doesn't change `/say`: it's on for Discord users who've
+linked their player (`linked`) until the owner sets it otherwise, on its own. Which events a channel gets and the hour of
+its daily summary can be changed for each channel.
+
+Before 2026-12-25 each feed had one channel for the whole server. Those servers keep what they had: a channel whose feeds
+aren't any setting's (only chat, say) shows as **Custom** until a setting is picked for it.
 
 ### Permissions
 
@@ -159,7 +163,7 @@ there" instead of failing silently.
 | Read Message History | `1 << 16` | Find and edit its own status message after a restart | a new status message is posted each time |
 | Manage Webhooks | `1 << 29` | Chat shown as each player (name and face) | chat posts as the bot, with the name in the text |
 
-Total: `536955904`. **Make the channels for me** asks once more with Manage Channels (`1 << 4`) added. Nothing
+Total: `536955904`. **Let the bot make channels** asks once more with Manage Channels (`1 << 4`) added. Nothing
 asks for Administrator, Manage Roles, Manage Messages, or any privileged gateway intent (until phase 3, which
 needs Message Content).
 
@@ -209,11 +213,11 @@ DiscordGateway (one for the app) ── Gateway WebSocket ── online, with a 
 | Commands | `src/discord/commands.js` | One handler per command. Each reads the dashboard's own API from the server's Tenant (see [The bot is a viewer](#the-bot-is-a-viewer)), so the numbers always match the site. |
 | Messages | `src/discord/render.js`, `src/discord/text.js` | Turns API answers into embeds, components and plain text. It escapes markdown and keeps to Discord's size limits. |
 | Data | `src/discord/data.js`, `src/discord/store.js`, `src/discord/server.js` | Reads a server's stats as a viewer; the server's Discord tables; finding the server for a guild. |
-| Install | `src/discord/install.js`, `src/discord/setup.js` | The OAuth callback and the account-linking page; presets, webhooks, channel permissions, unlinking. |
+| Install | `src/discord/install.js`, `src/discord/setup.js` | The OAuth callback and the account-linking page; channels' settings, webhooks, channel permissions, unlinking. |
 | Discord API | `src/discord/api.js` | A small REST client: bot-token requests, webhook requests, rate-limit buckets, error kinds. |
 | `DiscordRelay` | `src/discord/relay.js` | A new DO class, one per server, named by the server id like LINK and PRESENCE. It holds the outbox, the status message, the daily summary, and post ↔ event ids for deletes. |
 | `DiscordGateway` | `src/discord/gateway.js` | One DO for the app, holding the Gateway WebSocket. It shows the bot as online with its status (`STATUS`), asks for no intents, heartbeats on its alarm and resumes after a deploy. The hourly cron starts it. Phase 3 adds reading bridged channels. |
-| Admin → Discord | `src/discord/admin.js` and a section of the admin page | Link, presets, feeds and channels, what may be shared, health. |
+| Admin → Discord | `src/discord/admin.js` and a section of the admin page | Link, channels and their settings, what may be shared, health. |
 | Command registration | `scripts/discord/commands.mjs` | Puts the command definitions to Discord. |
 | Mod | `McstatsCommands.java`, `WebChatLink.java` | Phase 2: `/mcstats discord` (link code), and showing `via: 'discord'` chat with its own tag. |
 
@@ -257,11 +261,12 @@ CREATE TABLE IF NOT EXISTS discord_codes (
 );
 -- where each feed goes. Webhook URLs are secrets: they never leave this object.
 CREATE TABLE IF NOT EXISTS discord_feeds (
-  feed        TEXT PRIMARY KEY,           -- status | events | chat | digest
+  feed        TEXT NOT NULL,              -- status | events | chat | digest, or commands (nothing is posted there)
   channel_id  TEXT NOT NULL,
   webhook_id  TEXT,
   webhook_url TEXT,                       -- NULL: post with the bot token instead
-  options     TEXT NOT NULL DEFAULT '{}'  -- per feed: which events, digest hour, …
+  options     TEXT NOT NULL DEFAULT '{}', -- which events, digest hour, …
+  PRIMARY KEY (feed, channel_id)          -- a feed can go to several channels
 );
 -- Discord users linked to players on this server
 CREATE TABLE IF NOT EXISTS discord_players (
@@ -277,8 +282,8 @@ The relay's outbox and post map are in `DiscordRelay`'s own SQLite. They're work
 data, and they're dropped after 7 days:
 
 ```sql
-CREATE TABLE outbox (seq INTEGER PRIMARY KEY, feed TEXT, at INTEGER, kind TEXT, body TEXT, tries INTEGER DEFAULT 0);
-CREATE TABLE posts  (event_id TEXT PRIMARY KEY, feed TEXT, message_id TEXT, at INTEGER);
+CREATE TABLE outbox (seq INTEGER PRIMARY KEY, feed TEXT, channel TEXT, at INTEGER, kind TEXT, body TEXT, tries INTEGER DEFAULT 0);
+CREATE TABLE posts  (event_id TEXT, channel TEXT, feed TEXT, message_id TEXT, line TEXT, at INTEGER, PRIMARY KEY (event_id, channel));
 CREATE TABLE state  (key TEXT PRIMARY KEY, value TEXT);  -- status message id, last digest day, buckets
 ```
 
@@ -293,7 +298,7 @@ its other settings, because only the bot reads them:
 | `commands` | `{ on, ephemeral }`: commands on or off, and whether answers are seen only by whoever asked | admins |
 | `bridge` | `{ say: 'off' \| 'linked' \| 'anyone' }`: who may `/say` | owners and admins |
 
-`share` is the most a guild can ever get. Feeds and presets (on the dashboard or in Discord) can only
+`share` is the most a guild can ever get. A channel's setting (on the dashboard or in Discord) can only
 choose within it. Everything defaults to on, chat included, public server or private, except `joinlink` (a private
 server's join link lets anyone in the Discord in without the password). `bridge.say` defaults to `linked`. A
 server that saved its choices keeps them.
@@ -360,7 +365,7 @@ Buttons and menus carry what they need in their `custom_id`, so nothing is store
 ```
 top:v1:kills:week:2          page 2 of /top kills week
 player:v1:<uuid>:deaths      the Deaths tab on a /player answer
-setup:v1:preset              the setup wizard's preset menu
+setup:v1:put:s:<channel>     the setup wizard's Save: Status board in that channel
 ```
 
 Each handler checks that the guild is still linked, and the setup ones check Manage Server again. Old
@@ -457,7 +462,7 @@ in a big guild isn't left sitting in the channel.
 | `/mcstats help` | For everyone; people with Manage Server also get a line about a mod update while there's something for them to do. |
 | `/mcstats unlink` | Asks first (a confirm button), then unlinks. |
 
-Feeds and channels are chosen in the wizard or on the dashboard, not with more commands. A form is easier than
+Channels and their settings are chosen in the wizard or on the dashboard, not with more commands. A form is easier than
 remembering options.
 
 ### When something's off
@@ -490,7 +495,7 @@ It's edited when someone joins or leaves or the server goes up or down, at most 
 are coalesced), and once every 10 minutes regardless so "Updated" stays true. If it's deleted, the next update
 posts a new one.
 
-**Events** (`events` feed). Each kind can be switched off on its own (`discord_feeds.options`):
+**Events** (`events` feed). Each kind can be switched off on its own, for each channel (`discord_feeds.options`):
 
 ```
 ▶ Steve joined (4 online)
@@ -678,14 +683,13 @@ Discord straight away.
 │   [✓] Who's online   [✓] Stats   [✓] Deaths   [✓] Advancements                │
 │   [ ] Chat           [ ] Join link in /dashboard                              │
 │                                                                               │
-│ Setup  ( ) Just commands  ( ) Status board  (•) Community  ( ) Full bridge    │
+│ Channels                                                                      │
+│   #general        [ Community   ▾ ]                              [ Remove ]   │
+│     [✓]joins [✓]deaths [✓]adv…   Daily summary at [09:00] ▾                   │
+│     ✓ last post 3 min ago                                                     │
+│   #mc-chat        [ Full bridge ▾ ]                              [ Remove ]   │
+│   Add a channel   [ Pick a channel ▾ ] [ Full bridge ▾ ]  [ Connect channel ] │
 │                                                                               │
-│ Feed            Channel             What                         Health       │
-│ Status message  #server-status  ▾   —                            ✓ 20 s ago   │
-│ Events          #mc-events      ▾   [✓]joins [✓]deaths [✓]adv…   ✓ 3 min ago  │
-│ Chat            —               ▾   needs "Chat" shared          —            │
-│ Daily summary   #server-status  ▾   at [09:00] ▾                 ✓ yesterday  │
-│                                                         [ Send test ]         │
 │ Commands  [✓] on   answers ( ) public  (•) only to who asked                  │
 │ /say      (•) off  ( ) linked players  ( ) anyone (shown with *)             │
 └───────────────────────────────────────────────────────────────────────────────┘
@@ -694,10 +698,10 @@ Discord straight away.
 - Before linking, the section shows **Add to Discord** (Way 1), **Link with a code** (Way 2) and a short list of
   what the bot will and won't do.
 - The channel menus come from `GET /guilds/{id}/channels` (text and announcement channels), each marked with
-  whether the bot can post there, worked out from the guild's roles and the channel's overwrites. Choosing a
-  channel makes its webhook ("mcstats · Egg SMP") when Save is pressed. Only channels of the linked Discord server are taken
-  (`setFeeds` in `src/discord/setup.js` asks Discord), since the bot could post in every server it's in.
-- Health is the relay's per-feed last success and last error, in plain words ("Missing Manage Webhooks in
+  whether the bot can post there, worked out from the guild's roles and the channel's overwrites. Connecting a
+  channel makes its webhook ("mcstats · Egg SMP"), which all its feeds share. Only channels of the linked Discord server are taken
+  (`setChannel` in `src/discord/setup.js` asks Discord), since the bot could post in every server it's in.
+- Health is each channel's last success and last error, in plain words ("Missing Manage Webhooks in
   #mc-chat", "Discord rate limited us; caught up 2 min ago").
 - Owners and admins (`canManage` in `src/accounts/roles.js`) can do everything here: add the bot, make a code, change
   what's shared, `/say`, feeds, channels and commands, and unlink. A member with the admin permission switched
@@ -819,7 +823,7 @@ test Ed25519 key pair stands in for Discord's.
 
 - [x] `DiscordRelay` (outbox, buckets, retries, posts, deletes), and `tellRelay` from the chat ingest, admin
       deletes and seasons
-- [x] status message, events, chat (webhooks), daily summary, presets, "Make the channels for me"
+- [x] status message, events, chat (webhooks), daily summary, a setting for each channel, channels the bot makes
 - [x] `/say` through ServerLink, with `via: 'discord'` through the chat ingest
 - [x] Mod: `[Discord]` display and guests (in `mod/`, not built or released yet)
 - [ ] Mod: `/mcstats discord`, and Way A linking

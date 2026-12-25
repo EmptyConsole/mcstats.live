@@ -7,10 +7,14 @@
 //                    the server shares and where its feeds go
 //   deleted(ids)     chat lines an admin deleted on the dashboard (or deaths left out of Combat): their posts go
 //   changed()        the feeds or what's shared changed: the status message is redrawn, queued posts re-checked
-//   welcome()        after a setup: the welcome message and a fresh status message
+//   welcome(channel) a channel was set up: the welcome message there, and its status message
+//   leave(channel, keep)   a channel no longer gets some feeds (all but keep): its status message and queued posts go
 //   forget()         unlinked: the status message is deleted and everything here dropped
 //   state()          for Admin → Discord and /mcstats status: queue, last posts, errors
-//   test()           posts a test message to each feed
+//   sendTest()       posts a test message to each channel
+//
+// A feed can go to several channels (src/discord/store.js), and everything here is kept for each channel: a line of
+// chat waits in the outbox once for every channel it goes to.
 //
 // Sending: each webhook (or channel, when a feed has no webhook and posts as the bot) is its own rate-limit
 // bucket, read from Discord's headers. A 429 waits retry_after; a 5xx backs off (2 s, 4 s, … at most 6 tries);
@@ -22,7 +26,7 @@ import { serverById } from '../core/directory.js';
 import { describeDeath } from '../stats/combat.js';
 import { discord, problem } from './api.js';
 import { loadEmojis } from './emoji.js';
-import { getConfig, getFeeds, getLink, noteFeed, setBroken } from './store.js';
+import { FEEDS, getConfig, getFeeds, getLink, noteFeed, setBroken } from './store.js';
 import { openServer } from './server.js';
 import { daySummary, lastHours, onlineNow, teamsOf } from './data.js';
 import { digestEmbeds, eventLine, faceUrl, NO_PINGS, onlineEmbed } from './render.js';
@@ -105,10 +109,23 @@ export class DiscordRelay extends DurableObject {
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS outbox (seq INTEGER PRIMARY KEY AUTOINCREMENT, feed TEXT NOT NULL, kind TEXT NOT NULL,
       at INTEGER NOT NULL, due INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL)`);
-    this.sql.exec(`CREATE TABLE IF NOT EXISTS posts (event_id TEXT PRIMARY KEY, feed TEXT NOT NULL, message_id TEXT NOT NULL,
-      line TEXT NOT NULL, at INTEGER NOT NULL)`);
-    this.sql.exec('CREATE INDEX IF NOT EXISTS posts_message ON posts (message_id)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    const has = (table, column) => this.sql.exec(`PRAGMA table_info(${table})`).toArray().some((c) => c.name === column);
+    // From when each feed had one channel: rows without a channel are given their feed's first one (alarm, deleted). The old
+    // table of posts is copied, so chat deleted on the dashboard still comes off Discord.
+    if (!has('outbox', 'channel')) this.sql.exec('ALTER TABLE outbox ADD COLUMN channel TEXT');
+    const old = has('posts', 'event_id') && !has('posts', 'channel');
+    if (old) this.sql.exec('ALTER TABLE posts RENAME TO posts_old');
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS posts (event_id TEXT NOT NULL, channel TEXT NOT NULL, feed TEXT NOT NULL,
+      message_id TEXT NOT NULL, line TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (event_id, channel))`);
+    if (old) {
+      this.sql.exec("INSERT INTO posts (event_id, channel, feed, message_id, line, at) SELECT event_id, '', feed, message_id, line, at FROM posts_old");
+      this.sql.exec('DROP TABLE posts_old');
+    }
+    this.sql.exec('CREATE INDEX IF NOT EXISTS posts_message ON posts (message_id)');
+    const msg = this.get('status_msg');
+    if (msg?.channel) this.set(`status_msg:${msg.channel}`, { id: msg.id });
+    if (msg) this.set('status_msg', null);
     this.buckets = new Map(); // webhook or channel id -> don't send before (ms)
   }
 
@@ -141,7 +158,7 @@ export class DiscordRelay extends DurableObject {
 
   async enqueue(items) {
     const db = this.env.DB;
-    const [feedsRaw, linkRow] = await Promise.all([getFeeds(db), getLink(db)]);
+    const [feeds, linkRow] = await Promise.all([getFeeds(db), getLink(db)]);
     if (!linkRow || linkRow.broken) return { queued: 0 };
     const config = await getConfig(db).catch(() => null);
     const share = config?.share || {};
@@ -158,17 +175,17 @@ export class DiscordRelay extends DurableObject {
       if (e.name && hidden.has(String(e.name).toLowerCase())) continue;
       const item = { ...e, name: e.name ? aliases.get(e.name.toLowerCase()) || e.name : e.name, ...(where.size && { where: where.get(e.backend ?? '') || null }) };
       if (['join', 'leave', 'server'].includes(e.kind)) status = true;
-      let feed = null;
-      if (CHAT_KINDS.has(e.kind)) feed = share.chat && feedsRaw.chat ? 'chat' : null;
+      let to = [];
+      if (CHAT_KINDS.has(e.kind)) to = share.chat ? feeds.filter((f) => f.feed === 'chat') : [];
       else if (EVENT_OF[e.kind]) {
-        const opt = feedsRaw.events?.options || {};
         const kind = EVENT_OF[e.kind];
         const shared = kind === 'deaths' ? share.deaths : kind === 'advancements' ? share.advancements : true;
-        feed = feedsRaw.events && opt[kind] !== false && shared ? 'events' : null;
+        to = shared ? feeds.filter((f) => f.feed === 'events' && f.options[kind] !== false) : [];
       }
-      if (!feed) continue;
-      this.sql.exec('INSERT INTO outbox (feed, kind, at, due, body) VALUES (?, ?, ?, ?, ?)', feed, e.kind, e.ts || now, now, JSON.stringify(item));
-      queued++;
+      for (const f of to) {
+        this.sql.exec('INSERT INTO outbox (feed, channel, kind, at, due, body) VALUES (?, ?, ?, ?, ?, ?)', f.feed, f.channel_id, e.kind, e.ts || now, now, JSON.stringify(item));
+        queued++;
+      }
     }
     // the outbox never grows past MAX_ROWS: the oldest chat goes first
     const n = this.sql.exec('SELECT COUNT(*) AS n FROM outbox').one().n;
@@ -177,7 +194,7 @@ export class DiscordRelay extends DurableObject {
       this.sql.exec("DELETE FROM outbox WHERE seq IN (SELECT seq FROM outbox ORDER BY feed = 'chat' DESC, seq LIMIT ?)", drop);
       this.set('dropped', (this.get('dropped') || 0) + drop);
     }
-    if (status && feedsRaw.status) this.set('status_due', Math.max(now, (this.get('status_at') || 0) + STATUS_GAP));
+    if (status && feeds.some((f) => f.feed === 'status')) this.set('status_due', Math.max(now, (this.get('status_at') || 0) + STATUS_GAP));
     if (queued || status) await this.wake();
     return { queued };
   }
@@ -188,17 +205,33 @@ export class DiscordRelay extends DurableObject {
     return { ok: true };
   }
 
-  async welcome() {
-    this.set('welcome', true);
-    this.set('status_msg', null); // a new setup gets a new status message, in its (maybe new) channel
+  async welcome(channel) {
+    this.set('welcome', [...new Set([...(this.get('welcome') || []), channel])]);
     this.set('status_due', Date.now());
     await this.wake();
     return { ok: true };
   }
 
+  async leave(channel, keep = []) {
+    if (!keep.includes('status')) await this.dropStatus(channel, await getFeeds(this.env.DB, { secrets: true }));
+    for (const feed of FEEDS) if (!keep.includes(feed)) this.sql.exec('DELETE FROM outbox WHERE channel = ? AND feed = ?', channel, feed);
+    if (!keep.includes('digest')) this.set(`digest_day:${channel}`, null);
+    if (!keep.length) this.set('welcome', (this.get('welcome') || []).filter((c) => c !== channel));
+    return { ok: true };
+  }
+
+  // Deletes a channel's status message, through the webhook it was posted with.
+  async dropStatus(channel, feeds) {
+    const msg = this.get(`status_msg:${channel}`);
+    if (!msg) return;
+    const f = feeds.find((x) => x.feed === 'status' && x.channel_id === channel);
+    await this.deleteMessage({ id: msg.id, channel, webhook_id: f?.webhook_id, webhook_token: f?.webhook_token }).catch(() => {});
+    this.set(`status_msg:${channel}`, null);
+  }
+
   async forget() {
-    const msg = this.get('status_msg');
-    if (msg) await this.deleteMessage(msg).catch(() => {});
+    const feeds = await getFeeds(this.env.DB, { secrets: true }).catch(() => []);
+    for (const f of feeds) if (f.feed === 'status') await this.dropStatus(f.channel_id, feeds);
     this.sql.exec('DELETE FROM outbox');
     this.sql.exec('DELETE FROM posts');
     this.sql.exec('DELETE FROM state');
@@ -213,42 +246,44 @@ export class DiscordRelay extends DurableObject {
     for (const id of eventIds.slice(0, 100)) {
       // still waiting to be posted: it simply isn't
       this.sql.exec("DELETE FROM outbox WHERE json_extract(body, '$.event_id') = ?", id);
-      const post = this.sql.exec('SELECT feed, message_id FROM posts WHERE event_id = ?', id).toArray()[0];
-      if (!post) continue;
-      const feed = srv.feeds[post.feed];
+      const posts = this.sql.exec('SELECT feed, channel, message_id FROM posts WHERE event_id = ?', id).toArray();
       this.sql.exec('DELETE FROM posts WHERE event_id = ?', id);
-      if (!feed) continue;
-      const rest = this.sql.exec('SELECT line FROM posts WHERE message_id = ? ORDER BY at', post.message_id).toArray().map((r) => r.line);
-      const target = { feed: post.feed, id: post.message_id, channel: feed.channel_id, webhook_id: feed.webhook_id, webhook_token: feed.webhook_token };
-      if (rest.length) await this.editMessage(target, { content: clip(rest.join('\n'), 2000), allowed_mentions: NO_PINGS });
-      else await this.deleteMessage(target);
-      n++;
+      for (const post of posts) {
+        const f = srv.feeds.find((x) => x.feed === post.feed && (!post.channel || x.channel_id === post.channel));
+        if (!f) continue;
+        const rest = this.sql.exec('SELECT line FROM posts WHERE message_id = ? ORDER BY at', post.message_id).toArray().map((r) => r.line);
+        const target = { id: post.message_id, channel: f.channel_id, webhook_id: f.webhook_id, webhook_token: f.webhook_token };
+        if (rest.length) await this.editMessage(target, { content: clip(rest.join('\n'), 2000), allowed_mentions: NO_PINGS });
+        else await this.deleteMessage(target);
+        n++;
+      }
     }
     return { ok: true, removed: n };
   }
 
   async state() {
-    const queued = this.sql.exec('SELECT feed, COUNT(*) AS n, MIN(at) AS oldest FROM outbox GROUP BY feed').toArray();
+    const queued = this.sql.exec('SELECT channel, COUNT(*) AS n FROM outbox WHERE channel IS NOT NULL GROUP BY channel').toArray();
     return {
-      queued: Object.fromEntries(queued.map((r) => [r.feed, { n: r.n, oldest: r.oldest }])),
+      queued: Object.fromEntries(queued.map((r) => [r.channel, r.n])),
       dropped: this.get('dropped') || 0,
-      status_msg: this.get('status_msg'),
       status_at: this.get('status_at'),
-      digest_day: this.get('digest_day'),
       alarm: await this.ctx.storage.getAlarm(),
     };
   }
 
-  async test() {
+  // (Not called test(): the Workers runtime keeps that name for itself, and refuses calls to it.)
+  // One post in each channel, whatever it gets: { ok, results: [{ channel_id, result: 'ok' or what went wrong }] }.
+  async sendTest() {
     const srv = await this.server();
-    if (!srv) return { ok: false, results: {} };
-    const results = {};
-    for (const [feed, f] of Object.entries(srv.feeds)) {
-      const r = await this.post(srv, feed, f, {
-        content: `✅ mcstats.live test: the ${feed === 'status' ? 'status message' : feed === 'digest' ? 'daily summary' : feed} for **${esc(srv.name)}** posts here.`,
+    if (!srv) return { ok: false, results: [] };
+    const results = [];
+    for (const [channel, feeds] of byChannel(srv.feeds)) {
+      const f = feeds[0];
+      const r = await this.post(srv, f.feed, f, {
+        content: `✅ mcstats.live test: **${esc(srv.name)}** posts here. This channel gets ${gets(feeds)}.`,
         ...(f.webhook_id ? { username: 'mcstats' } : {}),
       });
-      results[feed] = r.ok ? 'ok' : problem(r);
+      results.push({ channel_id: channel, result: r.ok ? 'ok' : problem(r) });
     }
     return { ok: true, results };
   }
@@ -267,11 +302,13 @@ export class DiscordRelay extends DurableObject {
     this.sql.exec("DELETE FROM outbox WHERE (feed = 'chat' AND at < ?) OR at < ?", now - CHAT_MAX_AGE, now - EVENT_MAX_AGE);
     const em = await loadEmojis(this.raw);
     for (const feed of ['chat', 'events']) {
-      const f = srv.feeds[feed];
-      if (!f) { this.sql.exec('DELETE FROM outbox WHERE feed = ?', feed); continue; }
-      await this.flush(srv, feed, f, now, em);
+      const to = srv.feeds.filter((f) => f.feed === feed);
+      if (to.length) this.sql.exec('UPDATE outbox SET channel = ? WHERE feed = ? AND channel IS NULL', to[0].channel_id, feed);
+      // queued for a channel that doesn't get it any more
+      this.sql.exec(`DELETE FROM outbox WHERE feed = ? AND (channel IS NULL OR channel NOT IN (${to.map(() => '?').join(',')}))`, feed, ...to.map((f) => f.channel_id));
+      for (const f of to) await this.flush(srv, feed, f, now, em);
     }
-    if (this.get('welcome') && Object.keys(srv.feeds).length) await this.sendWelcome(srv, em);
+    await this.sendWelcome(srv, em);
     await this.statusMessage(srv, now, em);
     await this.digest(srv, now, em);
     await this.schedule(srv);
@@ -282,8 +319,8 @@ export class DiscordRelay extends DurableObject {
     const due = this.sql.exec('SELECT MIN(due) AS due FROM outbox').one().due;
     if (due != null) next.push(due);
     for (const until of this.buckets.values()) if (until > Date.now()) next.push(until);
-    if (srv.feeds.status) next.push(this.get('status_due') ?? (this.get('status_at') || 0) + STATUS_EVERY);
-    if (srv.feeds.digest) next.push(Math.ceil((Date.now() + 1) / 3_600_000) * 3_600_000 + 60 * SECOND); // just past each hour
+    if (srv.feeds.some((f) => f.feed === 'status')) next.push(this.get('status_due') ?? (this.get('status_at') || 0) + STATUS_EVERY);
+    if (srv.feeds.some((f) => f.feed === 'digest')) next.push(Math.ceil((Date.now() + 1) / 3_600_000) * 3_600_000 + 60 * SECOND); // just past each hour
     const at = Math.max(Date.now() + SECOND, Math.min(...next.filter((t) => t != null && Number.isFinite(t))));
     if (Number.isFinite(at)) await this.ctx.storage.setAlarm(at);
   }
@@ -295,7 +332,7 @@ export class DiscordRelay extends DurableObject {
   async flush(srv, feed, f, now, em) {
     const bucket = this.bucketOf(f);
     if ((this.buckets.get(bucket) || 0) > now) return;
-    const rows = this.sql.exec('SELECT seq, kind, at, tries, body FROM outbox WHERE feed = ? AND due <= ? ORDER BY seq LIMIT 60', feed, now).toArray();
+    const rows = this.sql.exec('SELECT seq, kind, at, tries, body FROM outbox WHERE feed = ? AND channel = ? AND due <= ? ORDER BY seq LIMIT 60', feed, f.channel_id, now).toArray();
     if (!rows.length) return;
     const items = rows.map((r) => ({ ...JSON.parse(r.body), seq: r.seq, tries: r.tries }));
     // what goes in each message: events always as one list; chat one line each (as the player), unless it's
@@ -322,15 +359,15 @@ export class DiscordRelay extends DurableObject {
       const r = await this.post(srv, feed, f, body);
       const seqs = g.map((x) => x.it.seq);
       if (r.ok) {
-        const stmt = 'INSERT OR REPLACE INTO posts (event_id, feed, message_id, line, at) VALUES (?, ?, ?, ?, ?)';
-        for (const x of g) if (x.it.event_id && r.data?.id) this.sql.exec(stmt, x.it.event_id, feed, r.data.id, x.line, Date.now());
+        const stmt = 'INSERT OR REPLACE INTO posts (event_id, channel, feed, message_id, line, at) VALUES (?, ?, ?, ?, ?, ?)';
+        for (const x of g) if (x.it.event_id && r.data?.id) this.sql.exec(stmt, x.it.event_id, f.channel_id, feed, r.data.id, x.line, Date.now());
         this.sql.exec(`DELETE FROM outbox WHERE seq IN (${seqs.map(() => '?').join(',')})`, ...seqs);
         continue;
       }
       if (r.kind === 'rate') return; // the bucket waits; everything stays queued
       if (r.kind === 'gone' || r.kind === 'bad') {
         // this feed's posts are dropped (sending them again would only fail again)
-        this.sql.exec('DELETE FROM outbox WHERE feed = ?', feed);
+        this.sql.exec('DELETE FROM outbox WHERE feed = ? AND channel = ?', feed, f.channel_id);
         return;
       }
       // retry later, backing off; after MAX_TRIES it's dropped
@@ -357,8 +394,8 @@ export class DiscordRelay extends DurableObject {
     if (r.kind === 'rate') this.buckets.set(bucket, Date.now() + r.retryAfter * SECOND);
     else if (r.remaining === 0 && r.resetAfter) this.buckets.set(bucket, Date.now() + r.resetAfter * SECOND);
     else this.buckets.delete(bucket);
-    if (r.ok) await noteFeed(srv.db, feed, null).catch(() => {});
-    else if (r.kind !== 'rate') await noteFeed(srv.db, feed, problem(r)).catch(() => {});
+    if (r.ok) await noteFeed(srv.db, feed, f.channel_id, null).catch(() => {});
+    else if (r.kind !== 'rate') await noteFeed(srv.db, feed, f.channel_id, problem(r)).catch(() => {});
     // the bot itself was refused or removed: the whole link is marked broken until it's set up again
     if (r.data?.code === 10004 || r.status === 401) await setBroken(srv.db, problem(r)).catch(() => {});
   }
@@ -376,54 +413,80 @@ export class DiscordRelay extends DurableObject {
       : discord(this.raw, 'DELETE', `/channels/${t.channel}/messages/${t.id}`);
   }
 
+  // The first message in each channel that was just set up.
   async sendWelcome(srv, em) {
+    const channels = this.get('welcome');
+    if (!channels) return;
     this.set('welcome', null);
-    const [feed, f] = Object.entries(srv.feeds).find(([k]) => k !== 'chat') || Object.entries(srv.feeds)[0];
-    const words = { status: 'the status message', events: 'joins, deaths and advancements', chat: 'the game’s chat', digest: 'a daily summary' };
-    const here = Object.entries(srv.feeds).filter(([, x]) => x.channel_id === f.channel_id).map(([k]) => words[k]);
-    await this.post(srv, feed, f, {
-      content: `${em.mcstats} mcstats.live is connected to **${esc(srv.name)}**. This channel gets ${here.join(', ')}. Try \`/online\`, \`/player\` or \`/top\`.`,
-      ...(f.webhook_id ? { username: 'mcstats' } : {}),
-    });
+    const all = byChannel(srv.feeds);
+    for (const channel of channels) {
+      const feeds = all.get(channel);
+      if (!feeds) continue;
+      await this.post(srv, feeds[0].feed, feeds[0], {
+        content: `${em.mcstats} mcstats.live is connected to **${esc(srv.name)}**. This channel gets ${gets(feeds)}. Try \`/online\`, \`/player\` or \`/top\`.`,
+        ...(feeds[0].webhook_id ? { username: 'mcstats' } : {}),
+      });
+    }
   }
 
-  // The status message: one message, edited in place.
+  // The status message: one in each channel that has it, edited in place.
   async statusMessage(srv, now, em) {
-    const f = srv.feeds.status;
-    if (!f) return;
+    const feeds = srv.feeds.filter((f) => f.feed === 'status');
+    if (!feeds.length) return;
     const due = this.get('status_due') ?? (this.get('status_at') || 0) + STATUS_EVERY;
     if (due > now) return;
-    if ((this.buckets.get(this.bucketOf(f)) || 0) > now) return;
     const [online, today, teams] = await Promise.all([onlineNow(srv), lastHours(srv, 24).catch(() => null), teamsOf(srv)]);
-    const body = { embeds: [onlineEmbed(srv, online, { today, teams, live: true, em })], ...(f.webhook_id ? { username: srv.name.slice(0, 80) } : {}) };
+    const embeds = [onlineEmbed(srv, online, { today, teams, live: true, em })];
     this.set('status_at', now);
     this.set('status_due', null);
-    const msg = this.get('status_msg');
-    if (msg && msg.channel === f.channel_id) {
-      const r = await this.editMessage({ ...msg, webhook_id: f.webhook_id, webhook_token: f.webhook_token }, { embeds: body.embeds });
+    for (const f of feeds) {
+      const until = this.buckets.get(this.bucketOf(f)) || 0;
+      if (until > now) this.set('status_due', until); // rate limited there: all of them are redrawn once it's over
+      else await this.statusIn(srv, f, embeds);
+    }
+  }
+
+  async statusIn(srv, f, embeds) {
+    const key = `status_msg:${f.channel_id}`;
+    const msg = this.get(key);
+    if (msg) {
+      const target = { id: msg.id, channel: f.channel_id, webhook_id: f.webhook_id, webhook_token: f.webhook_token };
+      const r = await this.editMessage(target, { embeds });
       await this.after(srv, 'status', f, r);
       if (r.ok || r.kind === 'rate' || r.kind === 'retry') return;
       // deleted (or its webhook changed): a new one below
+      await this.deleteMessage(target).catch(() => {});
     }
-    if (msg) await this.deleteMessage({ ...msg, webhook_id: f.webhook_id, webhook_token: f.webhook_token }).catch(() => {});
-    const r = await this.post(srv, 'status', f, body);
-    this.set('status_msg', r.ok ? { id: r.data.id, channel: f.channel_id } : null);
+    const r = await this.post(srv, 'status', f, { embeds, ...(f.webhook_id ? { username: srv.name.slice(0, 80) } : {}) });
+    this.set(key, r.ok ? { id: r.data.id } : null);
   }
 
-  // The daily summary, once a day at its hour in the server's time zone, for the day before.
+  // The daily summary, once a day in each channel that has it, at its hour in the server's time zone, for the day before.
   async digest(srv, now, em) {
-    const f = srv.feeds.digest;
-    if (!f) return;
     const secs = Math.floor(now / 1000);
     const day = dayStart(srv.tz, secs);
-    if (this.get('digest_day') === day) return;
-    if (hourIn(srv.tz, secs) < (f.options?.hour ?? 9)) return;
-    this.set('digest_day', day);
+    const hour = hourIn(srv.tz, secs);
+    // (digest_day: from when there was only one channel for it)
+    const due = srv.feeds.filter((f) => f.feed === 'digest' && hour >= (f.options?.hour ?? 9)
+      && (this.get(`digest_day:${f.channel_id}`) ?? this.get('digest_day')) !== day);
+    if (!due.length) return;
+    for (const f of due) this.set(`digest_day:${f.channel_id}`, day);
     const d = await daySummary(srv, secs).catch((err) => { console.error('discord digest:', err.message); return null; });
     if (!d) return; // nobody played: no post
-    await this.post(srv, 'digest', f, { embeds: digestEmbeds(srv, d, em), ...(f.webhook_id ? { username: srv.name.slice(0, 80) } : {}) });
+    for (const f of due) await this.post(srv, 'digest', f, { embeds: digestEmbeds(srv, d, em), ...(f.webhook_id ? { username: srv.name.slice(0, 80) } : {}) });
   }
 }
+
+// The feeds of each channel: Map(channel id -> [feed rows]).
+function byChannel(feeds) {
+  const out = new Map();
+  for (const f of feeds) out.set(f.channel_id, [...(out.get(f.channel_id) || []), f]);
+  return out;
+}
+
+// What a channel gets, in words.
+const FEED_GETS = { status: 'the status message', events: 'joins, deaths and advancements', chat: 'the game’s chat', digest: 'a daily summary' };
+const gets = (feeds) => FEEDS.filter((k) => feeds.some((f) => f.feed === k)).map((k) => FEED_GETS[k]).join(', ');
 
 // What a chat line looks like when it can't be posted as the player (no webhook, or several in one message).
 function chatLine(it, named) {

@@ -98,7 +98,8 @@ can see. mcstats keeps a copy of the world there, so it loads quickly and your s
 
 Add it to your Discord server in two clicks from your admin page. It answers `/online`, `/player`, `/top`, `/seen`,
 `/deaths` and `/server`. It can keep a live status message up to date, post joins, deaths, advancements and a daily
-summary, and share chat both ways, with players talking into the game through `/say`.
+summary, and share chat both ways, with players talking into the game through `/say`. You pick which channels it posts in, and
+what it does in each.
 
 ### Seasons and teams
 

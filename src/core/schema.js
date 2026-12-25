@@ -767,6 +767,32 @@ export const MIGRATIONS = [
       sql.exec("INSERT OR IGNORE INTO settings (key, value) VALUES ('USAGE_SINCE', ?)", String(Math.floor(Date.now() / 1000)));
     },
   },
+  {
+    // Each Discord channel has a setting of its own (src/discord/setup.js setChannel), so a feed can go to more than one:
+    // a row for each feed in each channel, where there was one for each feed. What was set up stays as it was. A channel
+    // that only answers commands has one row, with the feed 'commands'.
+    v: 26,
+    up(sql) {
+      const key = sql.exec('PRAGMA table_info(discord_feeds)').toArray().filter((c) => c.pk).map((c) => c.name);
+      if (key.includes('channel_id')) return;
+      sql.exec('DROP TABLE IF EXISTS discord_feeds_new');
+      sql.exec(`CREATE TABLE discord_feeds_new (
+        feed           TEXT NOT NULL,
+        channel_id     TEXT NOT NULL,
+        webhook_id     TEXT,
+        webhook_token  TEXT,
+        options        TEXT NOT NULL DEFAULT '{}',
+        last_ok        INTEGER,
+        last_error     TEXT,
+        last_error_at  INTEGER,
+        PRIMARY KEY (feed, channel_id)
+      )`);
+      sql.exec(`INSERT INTO discord_feeds_new (feed, channel_id, webhook_id, webhook_token, options, last_ok, last_error, last_error_at)
+        SELECT feed, channel_id, webhook_id, webhook_token, options, last_ok, last_error, last_error_at FROM discord_feeds`);
+      sql.exec('DROP TABLE discord_feeds');
+      sql.exec('ALTER TABLE discord_feeds_new RENAME TO discord_feeds');
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the

@@ -7,17 +7,20 @@
 //   POST { action: 'share', share }       owners and admins: what may go to Discord at all
 //   POST { action: 'bridge', bridge }     owners and admins: who may /say ({ say: 'off' | 'linked' | 'anyone' })
 //   POST { action: 'commands', commands } admins: commands on or off, answers seen by everyone or only the asker
-//   POST { action: 'preset', preset, channels: { status, events, chat } }   admins: a preset (Way 1's last step)
-//   POST { action: 'feeds', feeds: { status: { channel_id, options } | null, … } }   admins: feeds one by one
-//   POST { action: 'test' }               admins: a test post in each feed
+//   POST { action: 'channel', channel_id, setting }   admins: gives a channel one of the four settings (store.js PRESETS);
+//                                         make: true instead of channel_id has the bot make the channel
+//   POST { action: 'channel.options', channel_id, feed, options }   admins: which events, or the daily summary's hour
+//   POST { action: 'channel.remove', channel_id }   admins: the bot stops posting there
+//   POST { action: 'resume' }             admins: starts posting again after Discord refused the bot
+//   POST { action: 'test' }               admins: a test post in each channel
 //   POST { action: 'player.unlink', discord_id }   admins: a Discord user no longer counts as their player
 import { json } from '../core/util.js';
 import { canManage, loadPerms } from '../accounts/roles.js';
 import { linkStatus } from '../live/link.js';
 import { discordReady, isSnowflake } from './api.js';
 import { openServer } from './server.js';
-import { DEFAULT_OPTIONS, FEEDS, getFeeds, newCode, playersLinked, PRESETS, setConfig, unlinkPlayer, CODE_MINUTES } from './store.js';
-import { applyPreset, guildInfo, makeChannels, setFeeds, suggestChannels, unlink } from './setup.js';
+import { FEEDS, getChannels, MAX_CHANNELS, newCode, playersLinked, PRESETS, setConfig, setFeedOptions, unlinkPlayer, CODE_MINUTES } from './store.js';
+import { guildInfo, makeChannel, removeChannel, setChannel, unlink } from './setup.js';
 import { relayOf } from './relay.js';
 import { setBroken } from './store.js';
 
@@ -66,36 +69,42 @@ export async function discordAdmin(request, env, url, row, stub, who, origin) {
     case 'commands':
       await setConfig(srv.db, { commands: b.commands || {} });
       break;
-    case 'preset': {
+    case 'channel': {
       if (!srv.link) return needLink();
-      let channels = b.channels || {};
+      let id = b.channel_id;
       if (b.make === true) {
-        const made = await makeChannels(env, srv.link.guild_id, b.preset);
-        if (made.error) return json({ error: made.error === 'needs_manage_channels' ? 'The bot needs Manage Channels to make channels.' : made.error, reason: made.error }, 409);
-        channels = made.channels;
+        const have = await getChannels(srv.db);
+        if (have.length >= MAX_CHANNELS) return json({ error: `The bot can be set up in ${MAX_CHANNELS} channels at most. Remove one first.` }, 400);
+        // checked before the channel is made, so a setting that can't be used doesn't leave an empty one behind
+        if (b.setting === 'bridge' && !srv.config.share.chat) return json({ error: 'Chat isn’t shared with Discord.' }, 400);
+        const made = await makeChannel(env, srv.link.guild_id, b.setting);
+        if (made.error) return json({ error: made.error }, 409);
+        id = made.channel_id;
       }
-      const out = await applyPreset(env, srv, { preset: b.preset, channels });
-      if (out.error) return json(out, 400);
-      await setBroken(srv.db, null);
+      const out = await setChannel(env, srv, id, b.setting);
+      if (out.error) return json({ error: out.error }, 400);
       return json({ ...(await state(env, await openServer(env, row, origin), owner)), notes: out.notes });
     }
-    case 'feeds': {
+    case 'channel.options': {
+      if (!isSnowflake(b.channel_id) || !FEEDS.includes(b.feed)) return json({ error: 'bad channel' }, 400);
+      await setFeedOptions(srv.db, b.feed, b.channel_id, b.options);
+      await relayOf(env, row.id).changed();
+      break;
+    }
+    case 'channel.remove': {
+      if (!isSnowflake(b.channel_id)) return json({ error: 'bad channel' }, 400);
+      await removeChannel(env, srv, b.channel_id);
+      break;
+    }
+    case 'resume': {
       if (!srv.link) return needLink();
-      const wanted = {};
-      for (const f of FEEDS) {
-        if (!(f in (b.feeds || {}))) continue;
-        const v = b.feeds[f];
-        if (v && !isSnowflake(v.channel_id)) return json({ error: `Pick a channel for ${f}.` }, 400);
-        if (f === 'chat' && v && !srv.config.share.chat) return json({ error: 'Chat isn’t shared with Discord.' }, 400);
-        wanted[f] = v ? { channel_id: v.channel_id, options: v.options } : null;
-      }
-      const out = await setFeeds(env, srv, wanted);
-      if (out.error) return json({ error: out.error }, 400);
-      return json({ ...(await state(env, srv, owner)), notes: out.notes });
+      await setBroken(srv.db, null);
+      await relayOf(env, row.id).changed();
+      break;
     }
     case 'test': {
       if (!srv.link) return needLink();
-      return json({ ok: true, ...(await relayOf(env, row.id).test()) });
+      return json({ ok: true, ...(await relayOf(env, row.id).sendTest()) });
     }
     case 'player.unlink': {
       if (!isSnowflake(b.discord_id)) return json({ error: 'bad id' }, 400);
@@ -116,12 +125,12 @@ async function state(env, srv, owner) {
     public: srv.isPublic, has_mod: srv.hasMod, has_join_link: !!srv.settings.JOIN_LINK,
     config: srv.config,
     presets: Object.fromEntries(Object.entries(PRESETS).map(([k, p]) => [k, { label: p.label, feeds: p.feeds, needs: p.needs }])),
-    defaults: DEFAULT_OPTIONS,
+    max_channels: MAX_CHANNELS,
     link: null,
   };
   if (!srv.link) return base;
-  const [feeds, info, relay, mod, players] = await Promise.all([
-    getFeeds(srv.db),
+  const [channels, info, relay, mod, players] = await Promise.all([
+    getChannels(srv.db),
     ready ? guildInfo(env, srv.link.guild_id) : { error: 'not set up' },
     relayOf(env, srv.row.id).state().catch(() => null),
     linkStatus(srv.env),
@@ -130,8 +139,8 @@ async function state(env, srv, owner) {
   return {
     ...base,
     link: { ...srv.link, linked_by: owner ? srv.link.linked_by : null, guild_name: info.guild?.name ?? srv.link.guild_name },
-    guild: info.error ? { error: info.error } : { channels: info.channels, can_make_channels: info.can_make_channels, suggested: suggestChannels(info, srv.name) },
-    feeds, relay, mod: { linked: !!mod?.linked, off: !!mod?.off, version: mod?.version ?? mod?.last_version ?? null },
+    guild: info.error ? { error: info.error } : { channels: info.channels, can_make_channels: info.can_make_channels },
+    channels, relay, mod: { linked: !!mod?.linked, off: !!mod?.off, version: mod?.version ?? mod?.last_version ?? null },
     players,
   };
 }
