@@ -27,7 +27,7 @@
 // with "rw-") beside the Liveview tab's. Its hooks are window.MCS_REWIND, and it has two more than the landing page: a clock
 // that can stop, go slowly and jump (dt, place), and what was in every chest and inventory (container, inventory).
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
-import { glintPattern } from '/js/shared/mcicons.js';
+import { glintPattern, skinSheet } from '/js/shared/mcicons.js';
 import { hermite, Stream, Track, wingAim, WINGS_FOLDED } from '/js/dashboard/motion.js';
 import { Mesher, readHead } from '/js/dashboard/meshing.js';
 import { having, SectionCache, TILE } from '/js/dashboard/livecache.js';
@@ -2071,6 +2071,26 @@ const SPECIAL_PLACE = {
 // Before 1.21.9 a player's head is a head of kind "player", which the mod names no model for.
 const PLAYER_HEAD = { type: 'minecraft:player_head', layer: 'minecraft:player_head#main', tex: 'minecraft:entity/player/wide/steve' };
 
+// The skins heads in a slot show (skull or skullName, from the mod): drawn as Steve until theirs is here, and if it can't be had.
+const headSkins = new Map(); // address -> texture, or null while it loads
+function headSkin(slot) {
+  const path = /^[0-9a-f]{16,80}$/.test(slot.skull || '') ? '/api/skull/' + slot.skull : /^[A-Za-z0-9_]{1,16}$/.test(slot.skullName || '') ? '/api/skin/' + slot.skullName : null;
+  if (!path) return null;
+  if (!headSkins.has(path)) {
+    headSkins.set(path, null);
+    loadImage((window.MCS?.base ?? window.MCS_HOME?.base ?? '') + path).then((img) => {
+      const texture = pixelTexture(skinSheet(img));
+      texture.userData.path = path;
+      headSkins.set(path, texture);
+      playerSig = '';
+      if (screen) screen.sig = '';
+      if (screen && screen.kind === 'container' && screen.view) paintScreen();
+      schedulePaint();
+    }).catch(() => { /* Steve, then */ });
+  }
+  return headSkins.get(path);
+}
+
 function buildNode(node, parent, opts, display, info) {
   if (!node) return false;
   let target = parent;
@@ -2088,7 +2108,7 @@ function buildNode(node, parent, opts, display, info) {
     let built = false;
     for (const [layerKey, texKey] of [[s.layer, s.tex], [s.layer2, s.tex2]]) {
       const layer = layerKey && models.data.layers[layerKey];
-      const tex = texKey && atlasTexture(texKey);
+      const tex = opts.skin && s.type === 'minecraft:player_head' ? { texture: opts.skin } : texKey && atlasTexture(texKey);
       if (!layer || !tex) continue;
       const material = new THREE.MeshBasicMaterial({ map: tex.texture, alphaTest: 0.1, side: THREE.DoubleSide });
       const holder = new THREE.Group();
@@ -2124,7 +2144,7 @@ function buildItem(id, display, opts = {}) {
   const node = display === 'gui' ? entry.gui : (entry.hand || entry.gui);
   const inner = new THREE.Group();
   const info = { model: null, materials: [], meshes: [], generated: false };
-  if (!buildNode(node, inner, { color: opts.color === undefined ? -1 : opts.color }, display, info)) return null;
+  if (!buildNode(node, inner, { color: opts.color === undefined ? -1 : opts.color, skin: opts.skin }, display, info)) return null;
   const d = info.model && info.model.d;
   const outer = new THREE.Group();
   let key = display, mirror = false;
@@ -2200,12 +2220,12 @@ const iconCache = new Map();
 let iconGL = null;
 const iconScene = new THREE.Scene();
 const iconCam = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, -10, 10);
-function itemIconCanvas(id, color = -1) {
+function itemIconCanvas(id, color = -1, skin = null) {
   if (!id || id === 'minecraft:air' || !atlas.ready) return null;
-  const key = id + '|' + color;
+  const key = id + '|' + color + (skin ? '|' + skin.userData.path : '');
   if (iconCache.has(key)) return iconCache.get(key);
   let out = null;
-  const obj = files.items ? buildItem(id, 'gui', { color }) : null;
+  const obj = files.items ? buildItem(id, 'gui', { color, skin }) : null;
   if (obj) {
     try {
       if (!iconGL) {
@@ -2255,7 +2275,8 @@ function mcSlot(slot, x, y, { selected = false } = {}) {
   el.style.left = (x * GUI) + 'px'; el.style.top = (y * GUI) + 'px';
   el.style.width = el.style.height = (16 * GUI) + 'px';
   if (!slot || !slot.count || slot.item === 'minecraft:air') return el;
-  const icon = itemIconCanvas(slot.item, typeof slot.color === 'number' ? slot.color : -1);
+  const icon = itemIconCanvas(slot.item, typeof slot.color === 'number' ? slot.color : -1, headSkin(slot));
+  if (Array.isArray(slot.contents)) for (const inside of slot.contents) if (inside) headSkin(inside); // (here by the time it's hovered)
   if (icon) {
     const c = document.createElement('canvas');
     c.width = c.height = ICON_PX;
@@ -2345,7 +2366,7 @@ function tooltipCanvas(slot) {
       g.fillStyle = '#8b8b8b'; g.fillRect((sx + 1) * s, (sy + 1) * s, 16 * s, 16 * s);
       const item = contents[i];
       if (!item || !item.count) continue;
-      const icon = itemIconCanvas(item.item, typeof item.color === 'number' ? item.color : -1);
+      const icon = itemIconCanvas(item.item, typeof item.color === 'number' ? item.color : -1, headSkin(item));
       if (icon) g.drawImage(icon, (sx + 1) * s, (sy + 1) * s, 16 * s, 16 * s);
       if (item.count > 1) {
         const n = String(item.count);
@@ -2528,7 +2549,7 @@ let itemMoves = 1;
 function screenOwner() { return screen ? (screen.kind === 'container' ? screen.player : screen.uuid) : null; }
 function ownerReady() { const u = screenOwner(); return !!u && inventoryUuid === u && !inventoryUnavailable; }
 function filled(s) { return !!(s && s.count > 0 && s.item && s.item !== 'minecraft:air'); }
-function stackKey(s) { return s.item + '|' + (s.customName || '') + '|' + (s.color ?? '') + '|' + (s.damage || 0) + '|' + JSON.stringify(s.tooltip || '') + (s.foil ? 'f' : ''); }
+function stackKey(s) { return s.item + '|' + (s.customName || '') + '|' + (s.color ?? '') + '|' + (s.damage || 0) + '|' + (s.skull || s.skullName || '') + '|' + JSON.stringify(s.tooltip || '') + (s.foil ? 'f' : ''); }
 function sameStack(a, b) { return filled(a) && filled(b) && stackKey(a) === stackKey(b); }
 function withCount(s, n) { return s && n > 0 ? { ...s, count: n } : null; }
 // The game's slot limit: the item's own stack size, and one in an armor slot.
@@ -4897,7 +4918,7 @@ function paintAll() {
   if (DEMO) DEMO.paint(); else paintStats();
   paintSide(false);
   if (screen && (screen.kind !== 'container' || (screen.player && screen.view))) {
-    const sig = (atlas.ready ? atlas.url : '') + files.ready + inventoryUnavailable + controlsOn + [...slots.values()].map((x) => x.slot + x.item + x.count + JSON.stringify(x.tooltip || '') + (x.foil ? 'f' : '')).join('|') + (players.get(screen.uuid || screen.player) || {}).selectedSlot;
+    const sig = (atlas.ready ? atlas.url : '') + files.ready + inventoryUnavailable + controlsOn + [...slots.values()].map((x) => x.slot + x.item + x.count + (x.skull || x.skullName || '') + JSON.stringify(x.tooltip || '') + (x.foil ? 'f' : '')).join('|') + (players.get(screen.uuid || screen.player) || {}).selectedSlot;
     if (sig !== screen.sig) { screen.sig = sig; paintScreen(); }
   }
   if (currentView === 'map' && !DEMO) { paintPlayerTable($('map-players'), true); paintFeedMini(); }
@@ -5172,7 +5193,7 @@ function paintPlayer() {
   setText('p-dim', dimName(p.dimension));
   for (const b of root.querySelectorAll('#lv-p-modes [data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === p.gameMode));
   paintTpTargets(p);
-  const sig = (atlas.ready ? atlas.url : '') + files.ready + inventoryUnavailable + p.selectedSlot + lookKey(p.look) + [...slots.values()].map((s) => s.slot + s.item + s.count + JSON.stringify(s.tooltip || '') + (s.foil ? 'f' : '')).join('|');
+  const sig = (atlas.ready ? atlas.url : '') + files.ready + inventoryUnavailable + p.selectedSlot + lookKey(p.look) + [...slots.values()].map((s) => s.slot + s.item + s.count + (s.skull || s.skullName || '') + JSON.stringify(s.tooltip || '') + (s.foil ? 'f' : '')).join('|');
   if (sig === playerSig && $('p-inv').childElementCount) return;
   playerSig = sig;
   paintInventory(p);

@@ -13,8 +13,10 @@ import java.util.List;
  *                  segments, flags bit 1 bold, 2 italic, 4 underlined, 8 strikethrough, 16 obfuscated
  * @param maxStack  how many fit in one slot ({@code ItemStack.getMaxStackSize}), so the page can predict merges
  * @param contents  the stacks inside a shulker box, chest item or bundle (empty slots included for containers), or empty
+ * @param skull     a player head's skin, the hash at the end of its texture address, or null
+ * @param skullName the player a head with only a name is of (the page looks the skin up), or null
  */
-public record ItemDetail(boolean foil, int color, int damage, int maxDamage, String tooltip, List<SlotSample> contents, int maxStack) {
+public record ItemDetail(boolean foil, int color, int damage, int maxDamage, String tooltip, List<SlotSample> contents, int maxStack, String skull, String skullName) {
 	public ItemDetail {
 		contents = contents == null ? List.of() : List.copyOf(contents);
 	}

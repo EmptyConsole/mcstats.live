@@ -607,7 +607,7 @@ public final class Messages {
 		out.append(']');
 	}
 
-	/** Tooltip, glint, tint, durability and contents; see {@code ItemDetail}. The tooltip is already JSON. */
+	/** Tooltip, glint, tint, durability, a head's skin and contents; see {@code ItemDetail}. The tooltip is already JSON. */
 	static void detail(StringBuilder out, dev.mcserverstats.liveview.snapshot.ItemDetail detail) {
 		if (detail == null) {
 			return;
@@ -623,6 +623,13 @@ public final class Messages {
 		}
 		if (detail.maxStack() > 0 && detail.maxStack() != 64) {
 			out.append(",\"max\":").append(detail.maxStack());
+		}
+		if (detail.skull() != null) {
+			out.append(",\"skull\":");
+			string(out, detail.skull());
+		} else if (detail.skullName() != null) {
+			out.append(",\"skullName\":");
+			string(out, detail.skullName());
 		}
 		if (detail.tooltip() != null) {
 			out.append(",\"tooltip\":").append(detail.tooltip());

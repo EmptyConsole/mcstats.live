@@ -1,5 +1,6 @@
 package dev.mcserverstats.liveview.mc;
 
+import dev.mcserverstats.compat.HeadSkins;
 import dev.mcserverstats.compat.ItemData;
 import dev.mcserverstats.liveview.LogOnce;
 import dev.mcserverstats.liveview.snapshot.ItemDetail;
@@ -29,7 +30,7 @@ import net.minecraft.world.level.Level;
  */
 public final class Stacks {
 	private static final int CACHE = 2048;
-	/** Tooltips cost a little to build; identical stacks (same item and components) share one. */
+	/** Tooltips and head skins cost a little to build; identical stacks (same item and components) share one. */
 	private static final Map<Integer, Cached> TOOLTIPS = new LinkedHashMap<>(256, 0.75f, true) {
 		@Override
 		protected boolean removeEldestEntry(Map.Entry<Integer, Cached> eldest) {
@@ -70,7 +71,8 @@ public final class Stacks {
 			if (withContents) {
 				contents = contents(stack, level, player);
 			}
-			return new ItemDetail(foil, color, damage, maxDamage, tooltip(stack, level, player), contents, stack.getMaxStackSize());
+			Cached shown = shown(stack, level, player);
+			return new ItemDetail(foil, color, damage, maxDamage, shown.json, contents, stack.getMaxStackSize(), shown.skull, shown.skullName);
 		} catch (Throwable thrown) {
 			LogOnce.warn("stack-detail", "Liveview could not read an item's details", thrown);
 			return null;
@@ -105,12 +107,13 @@ public final class Stacks {
 		return new SlotSample(index, item, count, Ids.customName(stack), detail(stack, level, player, false));
 	}
 
-	private static String tooltip(ItemStack stack, Level level, Player player) {
+	/** The tooltip and, for a player head, its skin. */
+	private static Cached shown(ItemStack stack, Level level, Player player) {
 		int key = ItemData.hash(stack) * 31 + stack.getCount();
 		synchronized (TOOLTIPS) {
 			Cached hit = TOOLTIPS.get(key);
 			if (hit != null && ItemData.same(hit.stack, stack)) {
-				return hit.json;
+				return hit;
 			}
 		}
 		List<Component> lines = ItemData.tooltip(stack, level, player);
@@ -122,10 +125,12 @@ public final class Stacks {
 			line(out, lines.get(i));
 		}
 		String json = out.append(']').toString();
+		String skull = HeadSkins.hash(stack);
+		Cached made = new Cached(stack.copy(), json, skull, skull == null ? HeadSkins.owner(stack) : null);
 		synchronized (TOOLTIPS) {
-			TOOLTIPS.put(key, new Cached(stack.copy(), json));
+			TOOLTIPS.put(key, made);
 		}
-		return json;
+		return made;
 	}
 
 	/** One component as [[text, rgb, flags], ...], the styled runs {@code Component.visit} yields. */
@@ -174,6 +179,6 @@ public final class Stacks {
 		out.append('"');
 	}
 
-	private record Cached(ItemStack stack, String json) {
+	private record Cached(ItemStack stack, String json, String skull, String skullName) {
 	}
 }

@@ -22,7 +22,12 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
-Nothing yet.
+### Next mod release
+
+In `mod/` since 2.30.0 and not in a jar yet: goes in the next version's entry in [mod/CHANGELOG.md](mod/CHANGELOG.md) and its summary here.
+
+- **Heads show their own skin** in Liveview's inventories, ender chests and containers: villager heads and other custom heads were all drawn as Steve.
+  The website is ready for it; it needs that mod version.
 
 ## 2026-12-25 · mod 2.30.0
 

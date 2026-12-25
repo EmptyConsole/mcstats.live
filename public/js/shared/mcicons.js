@@ -51,7 +51,7 @@ function frame(img, tint, whole = false) {
 // A skin as a 64×64 sheet: an old 64×32 one keeps its top half where it is (all a head needs). As the game prepares
 // an old skin, its hat layer counts only if some of it is see-through: otherwise it's leftover paint (Notch's skin
 // has it solid black) and would cover the face.
-function skinSheet(img) {
+export function skinSheet(img) {
   const c = canvas(64, 64);
   const ctx = c.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(img, 0, 0, 64, Math.round(64 * img.naturalHeight / img.naturalWidth));
