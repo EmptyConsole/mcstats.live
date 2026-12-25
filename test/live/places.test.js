@@ -187,6 +187,34 @@ describe('visitors on any other server', () => {
     opened.webSocket.close(1000, 'x');
     expect(await (await api(shop, shop.cookie)).json()).toMatchObject({ can: 'offline', room: { used: 5 }, copies: { [id]: { radius: 120, done: true } } });
 
+    // a distance of its own, one asked for once, and letting go of what's cached
+    const place = d.places.find((p) => p.id === id);
+    for (const area of [20, 5000, 'far']) await act(shop, { action: 'save', place: { ...place, area } }, 400);
+    expect((await act(shop, { action: 'save', place: { ...place, area: 90 } })).places.find((p) => p.id === id)).toMatchObject({ area: 90 });
+    const theirs = await (await say({ action: 'save', place: { ...place, area: 60 } })).json(); // not for one who only sees to the locations
+    expect(theirs.places.find((p) => p.id === id).area).toBe(90);
+    await act(shop, { action: 'fill', id, area: 20 }, 400);
+    await act(shop, { action: 'fill', area: 80 }, 400);
+    expect((await say({ action: 'unload', id, keep: 0 })).status).toBe(403);
+    await act(shop, { action: 'unload', id: 'gone', keep: 0 }, 404);
+    for (const keep of [undefined, 10, -1, 'all']) await act(shop, { action: 'unload', id, keep }, 400);
+    d = await act(shop, { action: 'unload', id, keep: 60 });
+    expect(d.places.find((p) => p.id === id).area).toBe(60);
+    expect(d.copies[id]).toMatchObject({ radius: 60, area: 60, done: true });
+    demoStateFresh();
+    const now = (await (await visit(shop, '', shop.cookie)).json()).places[0].copy;
+    expect(now).toMatchObject({ radius: 60 });
+    expect(now.v).toBeGreaterThan(9);
+    expect((await visit(shop, `/copy/${id}/${now.v}/0.0`, shop.cookie)).status).toBe(200);
+    d = await act(shop, { action: 'unload', id, keep: 0 });
+    expect(d.copies[id]).toMatchObject({ radius: 0, bytes: 0, done: false });
+    expect((await act(shop, { action: 'fill', id, area: 80 })).copies[id]).toMatchObject({ asked: true, area: 80 });
+    await runInDurableObject(relayOf(shop), async (o, st) => {
+      o.capture.all = null;
+      await st.storage.put('demo_copies', { [id]: { rev: 1, v: 9, radius: 120, done: true, bytes: 5, center: { x: 1, y: 2, z: 3 }, atlas: { url: '/a.png', meta: '/m.json', size: 1 } } });
+    });
+    demoStateFresh();
+
     // only for those who may see the server at all, and never by another's address or the home page's
     expect((await visit(shop, '')).status).toBe(401);
     expect((await visit(shop, `/copy/${id}/9/0.0`, await accountCookie('stranger@example.org'))).status).toBe(401);

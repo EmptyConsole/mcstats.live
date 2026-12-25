@@ -887,9 +887,14 @@ On a network they pick among the servers that have a public location.
   (`LiveCopy`), with no players, mobs, inventories or chest contents. It grows in two ways, both set on Admin → Liveview:
   - **Keep what visitors look at** (on unless switched off): whatever a visitor on the real server is sent of the terrain goes in the copy too, so the next
     one gets it from Cloudflare.
-  - **Ahead of time**, a location at a time from the middle outward, as far as its admins set (at most as far as visitors may go): once, when they press **Copy now**, or by
+  - **Ahead of time**, a location at a time from the middle outward, as far as its admins set (at most as far as visitors may go): once, when they press **Cache now**, or by
     itself whenever the server's ticks take under 25 ms (what the home page's server does). It waits while more than four
-    visitors are watching live, and goes on from where it was.
+    visitors are watching live, and goes on from where it was. The distance is the server's default (`cache.area`), or a location's own
+    (its `area`, under **Edit**; 0 is never by itself), and **Cache now** on one location takes a distance for that once.
+
+  **Unload** lets go of one location's copy, all of it or what's past a distance, which becomes that location's own so it isn't filled in again
+  by itself. What's left stays in the same object, but its tiles get new addresses, since the old ones are cached for a year. Locations
+  that had stopped because the server's copies were full can go on then. What visitors look at is still kept, unless that's switched off.
 
   A server's copies may take 500 MB together, a partner's 2,000 MB (**World caching**, [Usage limits](#usage-limits)). Once they do, what's there is still kept up to date and nothing is added.
 - **The ground is only sent once** (`src/live/demokeep.js`, mod 2.25.0). Someone on the real server gets players, mobs and
@@ -903,7 +908,7 @@ On a network they pick among the servers that have a public location.
 - **Each copy keeps the textures it was made with.** A section of terrain says where on the game's texture sheet (the atlas) each
   face is, so it can only be drawn with that same sheet. The sheet's address is saved with each location's copy and the page
   loads that one. If the server's changes while a copy is being made, that copy is begun again.
-  Copying stops for ten minutes whenever the server's ticks take over 45 ms, so a full server gets its copies at a quieter time. **Copy again** on Admin →
+  Copying stops for ten minutes whenever the server's ticks take over 45 ms, so a full server gets its copies at a quieter time. **Cache again** on Admin →
   Liveview makes one afresh; raising `"rev"` in the setting below does it for all of them.
 - **The server's admins decide what visitors get**, on **Admin → Liveview** (whoever may manage the server and use Liveview): whether there are any, which
   locations are public, how far from one they may go (50 to 1000 blocks, the mod's own limit), and whether they may watch the real

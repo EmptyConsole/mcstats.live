@@ -7,7 +7,7 @@
 //
 // Where the places are is private, unless its admins say otherwise: they go only to that server's own mod. A server's are in its
 // own settings, both changed on Admin → Liveview (src/live/places.js):
-//   LIVE_PLACES     [{ "id", "name", "dimension", "x", "y", "z", "yaw", "pitch", "public", "backend" }]
+//   LIVE_PLACES     [{ "id", "name", "dimension", "x", "y", "z", "yaw", "pitch", "public", "backend", "area" }]
 //   LIVE_VISITORS   { "on": true, "radius": 300, "may": { … }, "cache": { … }, "rev": 1 }
 // The home page's server has them in the DIRECTORY's site_settings (key home_demo) instead, never in this repository:
 //   { "server": "<slug>", "on": true, "live": true, "rev": 1, "radius": 1000, "may": { "inventories", "chests", "follow", "coordinates" },
@@ -16,7 +16,8 @@
 //         switched off, off for every other unless it's switched on
 // live    false: nobody's let onto the real server, and everyone gets the copy
 // cache   looked: the ground visitors look at is kept, so the next one has it from Cloudflare; fill: 'auto' fills in the ground
-//         around each location by itself while the server isn't busy, 'manual' only when an admin says to; area: how far out, in blocks
+//         around each location by itself while the server isn't busy, 'manual' only when an admin says to; area: how far out, in blocks,
+//         for each location that has no "area" of its own (0: that one isn't filled in unless an admin says to)
 // yaw and pitch are which way a visitor first looks, as F3 shows them, and may be left out. "public" is whether visitors have the
 // location: on the home page's server unless it's false, on any other only if it's true, since its admins may have saved it before
 // there were any visitors. Raising "rev" makes every copy afresh. "coordinates", off unless they switch it on, shows visitors
@@ -45,6 +46,8 @@ export function cacheOf(set, radius, home) {
     area: Math.min(radius, reachOf(set?.area, radius)),
   };
 }
+// How far out one location's copy is filled in: its own distance if it has one, else the server's. 0: not at all.
+export const areaOf = (cfg, place) => (Number.isFinite(place.area) ? Math.min(cfg.radius, place.area) : cfg.cache.area);
 export const PLACE_ID = /^[a-z0-9-]{1,24}$/;
 const CONFIG_MS = 15_000;
 

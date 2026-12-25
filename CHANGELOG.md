@@ -24,6 +24,18 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
+## 2026-12-25
+
+### Website
+
+- Admin → Liveview: **Unload** a location to free some of your World caching, either all of it or only what's farther out than a distance you pick.
+  Each location now shows how many MB it takes, including ones you've since hidden from visitors.
+- **Cache now** and **Cache again** ask how far to cache, in blocks, for that one time.
+- A location can have a caching distance of its own, under **Edit**. The distance under World caching is now the default for the rest, and lists the
+  locations that have their own.
+- **Cache again** now starts caching right away on servers that only cache when told to. Before, it only cleared what was there.
+- Liveview's settings say "cached" where they said "copied".
+
 ## 2026-12-24 · mod 2.28.0, 2.28.1, 2.29.0
 
 ### Website

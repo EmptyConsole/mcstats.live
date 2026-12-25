@@ -2,11 +2,12 @@
 // too, what those visitors may do, and how the ground they see is kept in Cloudflare.
 //
 //   GET  /api/admin/liveview   { places, max, home, visitors, copies?, watching?, can?, room? }
-//        places    [{ id, name, dimension, x, y, z, yaw?, pitch?, backend?, public }]
+//        places    [{ id, name, dimension, x, y, z, yaw?, pitch?, backend?, public, area? }]. area: how far out its copy is filled in, when
+//                  that isn't the server's own cache.area; 0: it isn't, unless someone says to
 //        home      whether this is the server on the site's home page (HOME_SERVER), whose visitors come from there as well
 //        visitors  { on, live, radius, min, most, may: { inventories, chests, follow, coordinates }, cache: { looked, fill, area } }, or
 //                  null for an admin who doesn't run the server (canManage): they have the locations only
-//        copies    { <place id>: { radius, done, old, bytes, looked, filling, asked } } (src/live/democopy.js); watching: visitors on the
+//        copies    { <place id>: { radius, area, done, old, bytes, looked, filling, asked } } (src/live/democopy.js); watching: visitors on the
 //                  real server now; can: 'ok', or why none can be; room: { used, of } in bytes, of the server's limit
 //                  (src/usage/limits.js). spent: Liveview's hours for the week are used up. Only while visitors are on
 //   POST /api/admin/liveview   { action, … }, answered with the same
@@ -14,8 +15,11 @@
 //        remove    { id }
 //        order     { ids }: all of them, as they're to be; visitors start at the first public one
 //        visitors  { on, live, radius, may, cache }: any of them (src/live/democonfig.js says what each is)
-//        fill      { id?, stop? }: the ground around it, or around all of them, is copied now, as far as cache.area
-//        again     { id }: the copy of it is made afresh
+//        fill      { id?, area?, stop? }: the ground around it, or around all of them, is copied now: area blocks out this once (with an
+//                  id), or as far as it's set to go
+//        again     { id, area? }: the copy of it is made afresh
+//        unload    { id, keep }: its copy is let go of past `keep` blocks, or all of it (0), for the room it takes. That's its own
+//                  area from then on, or it would only be filled in again
 //
 // Each server's are its LIVE_PLACES and LIVE_VISITORS settings. The home page's server has them in the DIRECTORY's home_demo setting
 // instead (src/live/democonfig.js), so there's only ever one list. They're coordinates: only an admin who may also use Liveview,
@@ -32,6 +36,7 @@ import { cleanBackend, liveName } from '../stats/backends.js';
 import { cacheOf, FILLS, forgetDemo, MAX_PLACES, MAY, mayOf, MIN_REACH, OVERWORLD, PLACE_ID, RADIUS, reachOf, USUAL_REACH, visitedBackends } from './democonfig.js';
 
 const DIMENSION = /^[a-z0-9_.-]{1,64}:[a-z0-9_./-]{1,128}$/;
+const far = (n) => Number.isFinite(n) && n >= MIN_REACH && n <= RADIUS; // a distance there can be
 const isHome = (env) => !!env.RAW?.HOME_SERVER && env.TENANT?.slug === env.RAW.HOME_SERVER;
 const homeText = (env) => env.RAW.DIRECTORY.prepare("SELECT value FROM site_settings WHERE key = 'home_demo'").first('value');
 const parsed = (text) => { try { return JSON.parse(text) || null; } catch { return null; } };
@@ -69,6 +74,10 @@ function cleanPlace(p) {
   const backend = p.backend ? cleanBackend(p.backend) : '';
   if (backend == null) return { error: 'That isn’t one of the network’s servers.' };
   if (backend) place.backend = backend;
+  if (p.area != null) {
+    if (p.area !== 0 && !far(p.area)) return { error: `The distance has to be ${MIN_REACH} to ${RADIUS} blocks, or 0.` };
+    place.area = Math.round(p.area);
+  }
   return { place };
 }
 
@@ -95,11 +104,16 @@ function change(value, b, runs) {
       if (b.place.id != null && i < 0) return { error: 'That location is gone. Reload the page.', status: 404 };
       if (i < 0 && places.length >= MAX_PLACES) return { error: `There can be ${MAX_PLACES} locations. Remove one first.` };
       place.public = runs ? b.place.public === true : places[i]?.public === true;
+      if (!runs) { delete place.area; if (places[i]?.area != null) place.area = places[i].area; }
       const taken = new Set(places.map((p) => p.id));
       // one that's been moved is a new place to the home page: its copy is of somewhere else
       place.id = i >= 0 && !moved(places[i], place) ? places[i].id : newId(place.name, taken);
       return { value: { ...value, places: i < 0 ? [...places, place] : places.with(i, place) } };
     }
+    case 'unload':
+      if (at < 0) return { error: 'That location is gone. Reload the page.', status: 404 };
+      if (b.keep !== 0 && !far(b.keep)) return { error: `The distance has to be ${MIN_REACH} to ${RADIUS} blocks, or 0.` };
+      return { value: { ...value, places: places.with(at, { ...places[at], area: Math.round(b.keep) }) } };
     case 'remove':
       return at < 0 ? { value } : { value: { ...value, places: places.toSpliced(at, 1) } };
     case 'order': {
@@ -110,7 +124,6 @@ function change(value, b, runs) {
     case 'visitors': {
       const next = { ...value };
       for (const k of ['on', 'live']) if (b[k] !== undefined) { if (typeof b[k] !== 'boolean') return { error: `bad ${k}` }; next[k] = b[k]; }
-      const far = (n) => Number.isFinite(n) && n >= MIN_REACH && n <= RADIUS;
       if (b.radius !== undefined) {
         if (!far(b.radius)) return { error: `The distance has to be ${MIN_REACH} to ${RADIUS} blocks.` };
         next.radius = Math.round(b.radius);
@@ -184,20 +197,23 @@ export async function handlePlaces(t, request, url, who) {
     b = null;
   }
   if (!b || typeof b !== 'object') return json({ error: 'bad json' }, 400);
-  if (['visitors', 'fill', 'again'].includes(b.action) && !runs) return json({ error: 'Only those who run this server can change what its visitors see.' }, 403);
+  if (['visitors', 'fill', 'again', 'unload'].includes(b.action) && !runs) return json({ error: 'Only those who run this server can change what its visitors see.' }, 403);
   const few = await limit(env.RAW, [[`live-places:${env.TENANT.id}`, 120, 600]]);
   if (!few.ok) return tooMany(few.retry);
 
   if (b.action === 'again' || b.action === 'fill') {
     const place = value.places?.find((p) => p.id === b.id);
     if (!place && (b.action === 'again' || b.id != null)) return json({ error: 'That location is gone. Reload the page.' }, 404);
-    if (!isOn(value)) return json({ error: 'Visitors are switched off, so there’s nothing to copy for.' }, 409);
+    if (!isOn(value)) return json({ error: 'Visitors are switched off, so there’s nothing to cache for.' }, 409);
+    if (b.area != null && (!place || !far(b.area))) return json({ error: `The distance has to be ${MIN_REACH} to ${RADIUS} blocks.` }, 400);
+    const area = b.area != null ? { area: Math.round(b.area) } : {};
     console.log(`liveview: ${who.email} had ${place ? `the copy of ${b.id}` : 'every copy'} ${b.action === 'again' ? 'made again' : b.stop === true ? 'stopped' : 'filled in'}`);
-    const path = b.action === 'again' ? `/demo/again?place=${encodeURIComponent(b.id)}` : `/demo/fill?${new URLSearchParams({ ...(place && { place: b.id }), ...(b.stop === true && { stop: 1 }) })}`;
+    const path = b.action === 'again' ? `/demo/again?${new URLSearchParams({ place: b.id, ...area })}` : `/demo/fill?${new URLSearchParams({ ...(place && { place: b.id }), ...area, ...(b.stop === true && { stop: 1 }) })}`;
     const which = worlds(value), at = place ? place.backend || '' : null;
     await ask(which.filter((x) => at == null || home || x === at), path, 'POST');
     return answer(value, await ask(which, '/demo/copies'));
   }
+  if (b.action === 'unload' && !isOn(value)) return json({ error: 'Visitors are switched off. Switch them on to change what’s cached.' }, 409);
   const c = change(value, b, runs);
   if (c.error) return json({ error: c.error }, c.status || 400);
 
@@ -218,6 +234,14 @@ export async function handlePlaces(t, request, url, who) {
   if (b.action === 'visitors') console.log(`liveview: ${who.email} changed what visitors get: ${JSON.stringify({ on: b.on, live: b.live, radius: b.radius, may: b.may, cache: b.cache })}`);
   const which = [...new Set([...worlds(value), ...worlds(c.value)])];
   if (!which.length) return answer(c.value); // there are no visitors to tell
+  if (b.action === 'unload') {
+    // (the setting is saved first, so that nothing fills it in again meanwhile)
+    const { backend = '' } = value.places.find((p) => p.id === b.id), at = home ? '' : backend;
+    console.log(`liveview: ${who.email} let go of the copy of ${b.id}${b.keep ? ` past ${Math.round(b.keep)} blocks` : ''}`);
+    const gone = await relay(at, `/demo/unload?${new URLSearchParams({ place: b.id, keep: Math.round(b.keep) })}`, 'POST');
+    if (!gone.copies) return json({ error: 'That didn’t work. Try again in a moment.' }, 502);
+    return answer(c.value, await ask(worlds(c.value), '/demo/copies'));
+  }
   // Telling everyone who's watching can take seconds. The order and the permissions are saved already, so those are answered at once
   // and told behind, one after another so that the last change is the last heard.
   const told = t.liveTold = (t.liveTold || Promise.resolve()).then(() => ask(which, '/demo/changed', 'POST'));

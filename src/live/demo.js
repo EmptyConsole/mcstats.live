@@ -140,7 +140,7 @@ async function serve(request, env, url, ctx, cfg, p, own = null) {
     const other = (at) => at?.v !== Number(m[2]);
     if (other(copy) || early(copy)) copy = await find(0); // it may be newer than what's remembered here
     if (other(copy) || early(copy)) return json({ error: 'not found' }, 404);
-    body = await copyStub(env, cfg.server, `${m[1]}:${copy.v}`).tile(tx, tz);
+    body = await copyStub(env, cfg.server, `${m[1]}:${copy.at ?? copy.v}`).tile(tx, tz);
     // One that's been given a number gets another each time anything in it changes. Without one, at the edge of a copy still
     // being filled in, a tile may be missing some of its columns yet.
     if (!whole(copy, tx, tz) && !(n && inCopy(copy, tx, tz))) keep = 'public, max-age=60';

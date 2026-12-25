@@ -537,23 +537,31 @@ export class LiveRelay extends DurableObject {
       this.ctx.waitUntil(this.capture.nudge().catch((err) => console.error('liveview copy:', err.message)));
       return json({ live: can.ok, ...(await this.capture.state()) });
     }
-    // and what its admins do with them (src/live/places.js): how far the copies are, one to be made again, or something changed
+    // and what its admins do with them (src/live/places.js): how far the copies are, one to be made again or let go of, or something changed
     if (url.pathname === '/demo/copies') return json(await this.forAdmins());
-    // the ground around one, or (no place) all of them, is to be filled in now; stop: it isn't after all
+    // the ground around one, or (no place) all of them, is to be filled in now, `area` blocks out or as far as each is set to; stop: it isn't after all
     if (url.pathname === '/demo/fill' && request.method === 'POST') {
       this.seats.forget();
       const cfg = await this.seats.config(), one = url.searchParams.get('place'), stop = url.searchParams.get('stop') === '1';
-      for (const p of cfg?.places || []) if (!one || p.id === one) await this.capture.fill(p.id, !stop);
+      const area = Number(url.searchParams.get('area')) || null;
+      for (const p of cfg?.places || []) if (!one || p.id === one) await (stop ? this.capture.fill(p.id, false) : this.capture.ask(cfg, p, area));
       if (stop && this.capture.run?.by === 'asked' && (!one || this.capture.run.place.id === one)) this.capture.stop();
       this.ctx.waitUntil(this.fillOn());
       return json(await this.forAdmins());
     }
-    if ((url.pathname === '/demo/changed' || url.pathname === '/demo/again') && request.method === 'POST') {
+    if (['/demo/changed', '/demo/again', '/demo/unload'].includes(url.pathname) && request.method === 'POST') {
+      const id = url.searchParams.get('place') || '';
       forgetDemo(); // this isolate's copy of the setting is from before
       this.seats.forget();
       this.keep.closeAll(); // with what they had to put in the copies, before any of those goes
       await Promise.all(this.keep.closing.values());
-      if (url.pathname === '/demo/again') await this.capture.again(url.searchParams.get('place') || '');
+      if (url.pathname === '/demo/again') {
+        await this.capture.again(id);
+        const cfg = await this.seats.config(), place = cfg?.places.find((p) => p.id === id);
+        if (place) await this.capture.ask(cfg, place, Number(url.searchParams.get('area')) || null);
+      }
+      // all of one's copy goes, or what's past `keep` blocks
+      if (url.pathname === '/demo/unload') await this.capture.unload(id, Number(url.searchParams.get('keep')) || 0);
       await this.capture.changed();
       const { ok } = await this.seats.can();
       await this.seats.changed({ live: ok, of: SEATS, ...(await this.capture.state()) });

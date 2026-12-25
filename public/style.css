@@ -4484,10 +4484,14 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
   .live-names { flex-wrap: wrap; row-gap: 0; }
   .live-names .net-id { flex-basis: 100%; }
   .live-state { grid-column: 2 / -1; grid-row: 2; flex-wrap: wrap; row-gap: 0; }
-  .live-actions { grid-column: 3; grid-row: 1; }
+  .live-actions { grid-column: 2 / -1; grid-row: 3; flex-wrap: wrap; padding: 2px 0 4px; }
 }
 .live-form { display: grid; gap: 12px; padding: 12px 14px; background: var(--surface-2); }
 .live-form h3 { margin: 0; font-size: 14px; }
+/* what's open under a location's row */
+.live-panel { grid-column: 1 / -1; margin: 6px 0 8px; font-size: 14px; }
+.live-panel [hidden] { display: none; }
+.live-own { display: block; color: var(--ink-2); }
 .live-xyz .site-field { min-width: 0; }
 .live-xyz .adm-input, .live-reach { width: 100px; }
 .live-fields .adm-note:last-child { margin: 4px 0 0; }

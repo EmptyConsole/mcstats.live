@@ -739,4 +739,56 @@ describe('filling the copy in', () => {
     await runInDurableObject(relay(), async (o) => { (await o.capture.copies()).two.bytes = 1e12; });
     expect(await todo()).toBe(null);
   });
+
+  it('goes as far as a location’s own distance, or as far as was asked for this once', async () => {
+    await runInDurableObject(relay(), async (o, st) => { o.capture.all = null; await st.storage.delete('demo_fill'); await st.storage.put('demo_copies', { one: done(300), two: done(300) }); });
+    const own = (one, two) => setting({ ...cfg({ fill: 'auto', area: 300 }), places: [{ ...PLACES[0], ...one }, { ...PLACES[1], ...two }] });
+    await own({ area: 200 }, { area: 500 });
+    const next = () => runInDurableObject(relay(), async (o) => { const t = await o.capture.todo(); return t && [t.place.id, t.area, t.by]; });
+    expect(await next()).toEqual(['two', 500, 'auto']);
+    await own({ area: 0 }, {});
+    expect(await next()).toBe(null);
+    const ask = (id, area) => runInDurableObject(relay(), async (o) => { const c = await o.seats.config(); await o.capture.ask(c, c.places.find((p) => p.id === id), area); });
+    await ask('one', 700);
+    expect(await next()).toEqual(['one', 700, 'asked']);
+    await ask('one', 250); // it's there already
+    expect(await next()).toBe(null);
+    // asked for before there was a distance to ask for
+    await own({ area: 400 }, {});
+    await runInDurableObject(relay(), (o, st) => st.storage.put('demo_fill', ['one']));
+    expect(await next()).toEqual(['one', 400, 'asked']);
+  });
+
+  it('can be let go of, all of it or past a distance, and filled in again from there', async () => {
+    await setting(cfg({ fill: 'manual', area: 1000 }));
+    const sections = (v) => runInDurableObject(copyStub(env, s.id, `one:${v}`), (o) => [...o.sql.exec('SELECT DISTINCT tx, tz FROM section')].map((r) => `${r.tx}.${r.tz}`).sort());
+    const row = (cx, cz) => ({ cx, cz, sy: 0, frame: crypto.getRandomValues(new Uint8Array(60_000)), hash: null });
+    const before = await copyStub(env, s.id, 'one:9').put([row(0, 0), row(17, 0), row(-18, 3), row(40, 0), row(0, -50)]);
+    await runInDurableObject(relay(), async (o, st) => {
+      o.capture.all = null;
+      await st.storage.delete('demo_fill');
+      await st.storage.put('demo_copies', { one: { ...done(900), v: 9, stop: 81, bytes: before.size, edits: { '0.0': 2, '10.0': 3 } }, two: { ...done(400), stop: 99, full: true, bytes: 1000 } });
+      await o.capture.unload('one', 200);
+    });
+    const copies = () => runInDurableObject(relay(), async (o) => structuredClone(await o.capture.copies()));
+    let { one, two } = await copies();
+    expect(one).toMatchObject({ at: 9, radius: 200, done: true, edits: { '0.0': 2 } });
+    expect(Object.keys(one.edits)).toEqual(['0.0']);
+    expect(one.v).toBeGreaterThan(9); // tiles are cached for a year by their number
+    expect(one.bytes).toBeLessThan(before.size - 100_000);
+    expect(await sections(9)).toEqual(['0.0']); // columns 16 to 19 reach past 200 + 64 blocks
+    expect(two).toMatchObject({ full: false, cut: true }); // there's room for it to go on
+
+    // further again: from the ring that has what was let go of, not from the middle nor from where it had got to
+    await mod.connect();
+    await runInDurableObject(relay(), async (o) => { const c = await o.seats.config(); await o.capture.ask(c, c.places[0], 500); delete o.capture.begin; await o.capture.begin(); });
+    mod.frames(2000, JSON.stringify({ type: 'hello', view: { cameraChunkRadius: 8 }, demo: { radius: 1000, x: 1, y: 2, z: 3 } }), JSON.stringify({ type: 'atlas', url: '/a.png', meta: '/m.json', size: 256 }));
+    await runInDurableObject(relay(), (o) => { o.capture.textures = async () => {}; });
+    const kept = await until(async () => { const c = (await copies()).one; return c.cut ? null : c; });
+    expect(kept).toMatchObject({ radius: 200, stop: 1 });
+    await runInDurableObject(relay(), async (o) => { o.capture.stop(); delete o.capture.textures; await o.capture.unload('one', 0); });
+    expect((await copies()).one).toBeUndefined();
+    expect(await runInDurableObject(relay(), (o) => o.capture.asked())).toEqual(new Map());
+    expect(await runInDurableObject(copyStub(env, s.id, 'one:9'), (o) => [...o.ctx.storage.sql.exec("SELECT 1 FROM sqlite_master WHERE name = 'section'")].length)).toBe(0); // the lot
+  });
 });

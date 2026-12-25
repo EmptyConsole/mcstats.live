@@ -24,7 +24,7 @@
 // (it says ?tiles=2); the location isn't in the overworld; or the game's textures aren't the ones a finished copy was made with
 // (copy.atlas), which every section's drawing depends on. That last is only known once the mod has said which it has.
 import { KEEP_V, openMessage, OVERWORLD } from './democonfig.js';
-import { copyStub, readSection, TILE, versionOf } from './democopy.js';
+import { copyStub, objectOf, readSection, TILE, versionOf } from './democopy.js';
 
 const FLUSH_MS = 30_000;
 const FLUSH_BYTES = 2 * 1024 * 1024;
@@ -143,7 +143,7 @@ export class DemoKeeper {
   }
 
   stub(k) {
-    return copyStub(this.relay.env.RAW, this.relay.env.TENANT.id, `${k.id}:${versionOf(k.copy)}`);
+    return copyStub(this.relay.env.RAW, this.relay.env.TENANT.id, `${k.id}:${objectOf(k.copy)}`);
   }
 
   // A visitor is being opened at a place that's ready: the tiles' numbers, and what's not in them yet. From here on they're
