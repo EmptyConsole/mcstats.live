@@ -35,6 +35,8 @@ Nothing yet.
   locations that have their own.
 - **Cache again** now starts caching right away on servers that only cache when told to. Before, it only cleared what was there.
 - Liveview's settings say "cached" where they said "copied".
+- Admin → Liveview: locations are a table now, with coordinates, caching, blocks and size each in a column of their own. **Cache now**, **Cache again**
+  and **Unload** moved into **Edit**, which opens under the location.
 
 ## 2026-12-24 · mod 2.28.0, 2.28.1, 2.29.0
 

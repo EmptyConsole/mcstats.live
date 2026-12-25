@@ -4459,9 +4459,25 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 #live-admin.adm-busy { opacity: 0.6; pointer-events: none; transition: opacity 0.15s; }
 .live-fields { max-width: 920px; }
 /* a location: one line, dragged to where it goes */
-.live-rows { display: grid; }
-.live-row { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 0 12px; align-items: center; padding: 4px 0; border-top: 1px solid var(--grid); font-size: 13px; cursor: grab; user-select: none; -webkit-user-select: none; }
-.live-row:first-child { border-top: 0; }
+/* Columns shared by the heading and every row (subgrid): grip, name, X, Y, Z, then what this server has of world, visitors and caching, buttons.
+   The groups inside a row (.live-pos, .live-state) only matter when it's narrow, where they're the lines under the name. */
+.live-fields { container: live / inline-size; }
+.live-rows { --cols: auto minmax(130px, 1fr) repeat(3, auto); --text: minmax(0, auto); display: grid; grid-template-columns: var(--cols) auto; column-gap: 14px; }
+.live-rows.has-world, .live-rows.has-state { grid-template-columns: var(--cols) var(--text) auto; }
+.live-rows.has-world.has-state { grid-template-columns: var(--cols) var(--text) var(--text) auto; }
+.live-rows.has-copy { grid-template-columns: var(--cols) var(--text) var(--text) repeat(3, auto); }
+.live-rows.has-world.has-copy { grid-template-columns: var(--cols) var(--text) var(--text) var(--text) repeat(3, auto); }
+.live-head, .live-row { position: relative; display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; font-size: 13px; white-space: nowrap; }
+.live-head { padding: 0 0 6px; color: var(--muted); font-size: 12px; }
+.live-row { padding: 4px 0; border-top: 1px solid var(--grid); cursor: grab; user-select: none; -webkit-user-select: none; }
+.live-pos, .live-state { display: contents; }
+.live-n { text-align: right; font-variant-numeric: tabular-nums; }
+.live-pos, .live-copy, .live-n { color: var(--ink-2); }
+/* in a long language they give way before the buttons do */
+.live-head > span, .live-world, .live-copy, .live-state .net-up { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.live-copy.going { color: var(--series-1); }
+.live-of span { display: inline-block; min-width: 4ch; }
+.live-of span:last-child { text-align: left; }
 .live-row:hover { background: var(--surface-2); }
 .live-row.dragging { opacity: 0.4; }
 .live-rows:has(.dragging), .live-rows:has(.dragging) * { cursor: grabbing; }
@@ -4472,24 +4488,27 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .live-grip:focus-visible, .live-x:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
 .live-names { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
 .live-names strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; }
-.live-names .net-id { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.live-names .adm-tag { flex: none; }
-.live-state { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.live-names .adm-tag { flex: 0 9 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .live-actions { display: flex; align-items: center; gap: 6px; }
 .live-actions .btn { padding: 3px 10px; font-size: 12.5px; }
 .live-x { width: 26px; height: 26px; }
 .live-x:hover:not(:disabled) { color: var(--critical); }
-@media (max-width: 760px) {
-  .live-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 8px; }
-  .live-names { flex-wrap: wrap; row-gap: 0; }
-  .live-names .net-id { flex-basis: 100%; }
-  .live-state { grid-column: 2 / -1; grid-row: 2; flex-wrap: wrap; row-gap: 0; }
-  .live-actions { grid-column: 2 / -1; grid-row: 3; flex-wrap: wrap; padding: 2px 0 4px; }
+@container live (max-width: 740px) {
+  .live-rows.live-rows { display: block; }
+  .live-head { display: none; }
+  .live-row { grid-template-columns: 20px minmax(0, 1fr) auto; gap: 0 10px; padding: 8px 0; }
+  .live-actions { grid-column: 3; grid-row: 1; }
+  .live-pos { grid-column: 2 / -1; display: flex; gap: 8px; }
+  .live-state { grid-column: 2 / -1; display: grid; grid-template-columns: minmax(92px, auto) minmax(0, 1fr) 11ch 56px; gap: 8px; }
 }
 .live-form { display: grid; gap: 12px; padding: 12px 14px; background: var(--surface-2); }
 .live-form h3 { margin: 0; font-size: 14px; }
-/* what's open under a location's row */
-.live-panel { grid-column: 1 / -1; margin: 6px 0 8px; font-size: 14px; }
+/* what Edit opens under a location's row: its form, and what's cached of it */
+.live-row.open:hover { background: none; }
+.live-edit { grid-column: 1 / -1; margin: 6px 0 8px; font-size: 14px; white-space: normal; background: var(--surface-2); cursor: auto; user-select: text; -webkit-user-select: text; }
+.live-caching { display: grid; gap: 10px; margin: 0 14px; padding: 12px 0; border-top: 1px solid var(--grid); }
+.live-caching h3, .live-panel h4 { margin: 0; font-size: 14px; }
+.live-panel { display: grid; gap: 12px; }
 .live-panel [hidden] { display: none; }
 .live-own { display: block; color: var(--ink-2); }
 .live-xyz .site-field { min-width: 0; }

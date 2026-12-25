@@ -13465,9 +13465,9 @@ function renderNetworkAdmin() {
 
 /* ---------- Admin → Liveview: its locations, what visitors may do, and the copy of the world they're shown (src/live/places.js; GET/POST /api/admin/liveview) ---------- */
 
-// form: the location being added or changed, or null; panel: what's open under a row, { id, kind: 'fill', 'again' or 'unload', n, all }, or null; want: changes shown but not sent yet; turn: counts what's been sent; drag: the
+// form: the location being added or changed, or null; dirty: something in it was typed; panel: what's open under that one's form, { id, kind: 'fill', 'again' or 'unload', n, all }, or null; want: changes shown but not sent yet; turn: counts what's been sent; drag: the
 // id of the row being dragged
-const liveAdm = { data: null, busy: false, form: null, panel: null, timer: 0, want: null, chain: Promise.resolve(), turn: 0, drag: null };
+const liveAdm = { data: null, busy: false, form: null, dirty: false, panel: null, timer: 0, want: null, chain: Promise.resolve(), turn: 0, drag: null };
 const LIVE_DIMS = [['minecraft:overworld', LA('Overworld')], ['minecraft:the_nether', LA('Nether')], ['minecraft:the_end', LA('End')]];
 
 async function showLiveAdmin() {
@@ -13525,7 +13525,12 @@ async function livePost(body, done) {
   try {
     await liveQueue(async () => { liveAdm.data = await liveFetch(body); liveApply(liveAdm.want); });
     if (body.action === 'save' || (body.action === 'remove' && body.id === liveAdm.form?.id)) liveAdm.form = null;
-    if (body.id && body.id === liveAdm.panel?.id) liveAdm.panel = null;
+    if (['fill', 'again', 'unload'].includes(body.action) && body.id && body.id === liveAdm.form?.id) {
+      // done with this one, unless something typed isn't saved yet: then it stays, with the distance as it is now
+      if (!liveAdm.dirty) liveAdm.form = null;
+      else if (body.action === 'unload') liveAdm.form.area = body.keep;
+    }
+    if (!liveAdm.form || (body.id && body.id === liveAdm.panel?.id)) liveAdm.panel = null;
     toast(done || LA('Saved'));
   } catch (err) {
     toast(err.message, { error: true, ms: 6000 });
@@ -13578,17 +13583,18 @@ function renderLiveAdmin() {
 
   /* ---- the locations ---- */
   const mb = (n) => num(Math.round(n / 1e6));
-  // what a location's copy is up to
-  const copyOf = (p) => {
-    if (p.dimension !== 'minecraft:overworld') return LA('Live only: just the Overworld is cached');
-    const c = d.copies?.[p.id];
-    if (!v.on || !c) return null;
-    const text = c.old ? LA('Cached with older textures')
-      : c.filling ? LA('Caching: {n} of {max} blocks', { n: c.radius, max: c.area })
-        : c.asked ? LA('Waiting to be cached')
-          : c.radius ? (c.done || c.area <= c.radius ? LA('Cached: {n} blocks', { n: c.radius }) : LA('Cached: {n} of {max} blocks', { n: c.radius, max: c.area })) : c.looked ? LA('Cached where visitors looked') : LA('Not cached');
-    return c.bytes >= 5e5 ? `${text} · ${mb(c.bytes)} MB` : text;
+  // What a location's copy is up to: [in a word or two, in full, whether it's under way]. null when there's nothing to say.
+  const copyOf = (p, c) => {
+    if (!v?.on || !(p.public || c?.radius || c?.looked)) return null;
+    if (p.dimension !== 'minecraft:overworld') return [LA('Live only'), LA('Live only: just the Overworld is cached')];
+    if (!c) return null;
+    const one = (text) => [text, text];
+    return c.old ? [LA('Old textures'), LA('Cached with older textures')]
+      : c.filling ? [LA('Caching'), LA('It’s being cached'), true]
+        : c.asked ? [LA('Waiting'), LA('Waiting to be cached')]
+          : c.radius ? one(c.done || c.area <= c.radius ? LA('Cached') : LA('Partly cached')) : c.looked ? [LA('Partly cached'), LA('Cached where visitors looked')] : one(LA('Not cached'));
   };
+  const blocksOf = (c) => [c.radius, Math.max(c.area, c.radius)];
   // where visitors start: the first they can have
   const start = v?.on ? d.places.find((p) => p.public)?.id : null;
   const clearDrop = () => { for (const r of document.querySelectorAll('#live-admin .live-row')) r.classList.remove('drop-before', 'drop-after'); };
@@ -13600,7 +13606,7 @@ function renderLiveAdmin() {
     liveSet({ ids });
     renderLiveAdmin();
   };
-  // Under a row: how far to cache it now, or how much of what's cached to let go of.
+  // Under a location's form: how far to cache it now, or how much of what's cached to let go of.
   const panelOf = (p, c) => {
     const w = liveAdm.panel, unload = w.kind === 'unload', most = v.radius;
     const n = el('input', { class: 'adm-input live-reach', type: 'number', min: String(v.min), max: String(most), step: '1', value: String(w.n) });
@@ -13615,14 +13621,14 @@ function renderLiveAdmin() {
       return el('label', { class: 'dsc-check' }, box, el('span', { text }));
     };
     const far = el('label', { class: 'site-field' }, el('span', { class: 'site-label', text: unload ? LA('Blocks to keep around it') : LA('How far to cache, in blocks') }), n,
-      unload ? null : el('span', { class: 'site-hint', text: LA('{min} to {max} each way from the location, in a square. Only for this time: Edit sets it for good.', { min: v.min, max: most }) }));
+      unload ? null : el('span', { class: 'site-hint', text: LA('{min} to {max} each way from the location, in a square. Only for this time: the distance above stays as it is.', { min: v.min, max: most }) }));
     far.hidden = unload && w.all;
     if (unload) frees();
     const close = () => { liveAdm.panel = null; renderLiveAdmin(); };
-    const form = el('form', { class: 'live-form live-panel', novalidate: '' },
-      el('h3', { text: unload ? LA('Unload {name}', { name: p.name }) : LA('Cache {name}', { name: p.name }) }),
+    const form = el('form', { class: 'live-panel', novalidate: '' },
+      el('h4', { text: unload ? LA('Unload {name}', { name: p.name }) : LA('Cache {name}', { name: p.name }) }),
       ...(unload ? [pick(true, LA('Everything')), pick(false, LA('Only what’s farther out')), far, hint] : [far]),
-      unload ? el('span', { class: 'site-hint', text: LA('It won’t be cached that far again by itself. Edit the location to change that.') }) : null,
+      unload ? el('span', { class: 'site-hint', text: LA('It won’t be cached that far again by itself, unless you change the distance above.') }) : null,
       unload && v.cache.looked ? el('span', { class: 'site-hint', text: LA('What visitors look at there is still cached. To stop that too, untick “Keep what visitors look at”.') }) : null,
       w.kind === 'again' ? el('span', { class: 'site-hint', text: LA('It’s cached from the start again. Until it’s done, visitors waiting for a live spot can’t see it.') }) : null,
       el('div', { class: 'dsc-actions' }, el('button', { class: 'btn btn-primary', type: 'submit', text: unload ? LA('Unload') : w.kind === 'again' ? LA('Cache again') : LA('Cache now') }), btn(LA('Cancel'), close)));
@@ -13635,9 +13641,29 @@ function renderLiveAdmin() {
     });
     return form;
   };
+  // Under a location's form too: what's cached of it, and the buttons for that.
+  const cachingOf = (p) => {
+    const c = v?.on ? d.copies?.[p.id] : null, state = c && copyOf(p, c);
+    if (!state || p.dimension !== 'minecraft:overworld') return null;
+    const open = (kind, n) => () => { liveAdm.panel = { id: p.id, kind, n, all: true }; renderLiveAdmin(); document.querySelector('#live-admin .live-panel input')?.focus(); };
+    return el('div', { class: 'live-caching' },
+      el('h3', { text: LA('World caching') }),
+      el('span', { class: 'site-hint', text: [state[1], LA('{n} blocks', { n: blocksOf(c).join(' / ') }), c.bytes ? `${mb(c.bytes)} MB` : null].filter(Boolean).join(' · ') }),
+      liveAdm.panel?.id === p.id ? panelOf(p, c) : el('div', { class: 'dsc-actions' },
+        p.public && !c.done && !c.old && !c.asked && !c.filling ? btn(LA('Cache now'), open('fill', p.area || v.cache.area)) : null,
+        p.public && (c.done || c.old) ? btn(LA('Cache again'), open('again', p.area || c.radius || v.cache.area)) : null,
+        c.radius || c.looked ? btn(LA('Unload'), open('unload', Math.max(v.min, Math.round((c.radius || v.radius) / 2)))) : null));
+  };
+  // The columns, lined up over all rows. Where they are is only said when they aren't all in the same world.
+  const world = (p) => [dimension(p.dimension), servers.length > 1 ? servers.find((b) => b.id === (p.backend || ''))?.name ?? p.backend : null].filter(Boolean).join(' · ');
+  const worlds = new Set(d.places.map(world)).size > 1 || d.places.some((p) => p.dimension !== 'minecraft:overworld');
+  const cell = (cls, ...kids) => el('span', { class: cls, role: 'cell' }, ...kids), top = (cls, text) => el('span', { class: cls, role: 'columnheader', text });
+  const head = el('div', { class: 'live-head', role: 'row' }, el('span', { role: 'cell' }), top('', LA('Location')), top('live-n', 'X'), top('live-n', 'Y'), top('live-n', 'Z'),
+    worlds ? top('', LA('Dimension')) : null, v ? top('', LA('Visitors')) : null,
+    ...(v?.on ? [top('', LA('World caching')), top('live-n', LA('Blocks')), top('live-n', LA('Size'))] : []), el('span', { role: 'cell' }));
   const rows = d.places.map((p, i) => {
-    const c = v?.on ? d.copies?.[p.id] : null, shut = liveAdm.panel?.id === p.id ? liveAdm.panel.kind : null;
-    const open = (kind, n) => () => { liveAdm.panel = shut === kind ? null : { id: p.id, kind, n, all: true }; renderLiveAdmin(); document.querySelector('#live-admin .live-panel input')?.focus(); };
+    const c = v?.on ? d.copies?.[p.id] : null, state = copyOf(p, c), editing = liveAdm.form?.id === p.id;
+    const sized = state && c && p.dimension === 'minecraft:overworld';
     const grip = el('button', { type: 'button', class: 'lay-grip live-grip', title: LA('Drag to move'), 'aria-label': LA('Move {name} with the arrow keys', { name: p.name }) });
     grip.addEventListener('keydown', (e) => {
       const by = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
@@ -13649,26 +13675,29 @@ function renderLiveAdmin() {
     });
     const remove = el('button', { type: 'button', class: 'icon-btn live-x', title: LA('Remove'), 'aria-label': LA('Remove {name}', { name: p.name }) }, icon(['M4 4l8 8', 'M12 4l-8 8'], 13));
     remove.addEventListener('click', () => { if (confirm(LA('Remove {name}?', { name: p.name }))) livePost({ action: 'remove', id: p.id }, LA('Removed')); });
-    const row = el('div', { class: 'live-row', role: 'listitem', 'data-id': p.id },
-      grip,
-      el('div', { class: 'live-names' }, el('strong', { text: p.name }),
-        p.id === start ? el('span', { class: 'adm-tag', text: LA('Default'), title: LA('Where visitors start') }) : null,
-        el('span', { class: 'net-id', text: [[p.x, p.y, p.z].map(Math.floor).join(' '), dimension(p.dimension), servers.length > 1 ? servers.find((b) => b.id === (p.backend || ''))?.name ?? p.backend : null].filter(Boolean).join(' · ') })),
-      el('div', { class: 'live-state' }, ...(v ? [
-        el('span', { class: 'net-up' }, el('i', { class: `net-dot${p.public ? ' on' : ''}` }), p.public ? LA('Public') : LA('Admins only')),
-        (p.public || c?.radius || c?.looked) && copyOf(p) ? el('span', { class: 'site-hint', text: copyOf(p) }) : null] : [])),
-      el('div', { class: 'live-actions' },
-        p.public && c && !c.done && !c.old && !c.asked && !c.filling && p.dimension === 'minecraft:overworld' ? btn(LA('Cache now'), open('fill', p.area || v.cache.area)) : null,
-        p.public && (c?.done || c?.old) ? btn(LA('Cache again'), open('again', p.area || c.radius || v.cache.area)) : null,
-        c?.radius || c?.looked ? btn(LA('Unload'), open('unload', Math.max(v.min, Math.round((c.radius || v.radius) / 2)))) : null,
-        btn(LA('Edit'), () => { liveAdm.panel = null; liveAdm.form = { ...p }; renderLiveAdmin(); $('#live-place-name').focus(); }),
-        remove),
-      shut && c ? panelOf(p, c) : null);
+    const row = el('div', { class: `live-row${editing ? ' open' : ''}`, role: 'row', 'data-id': p.id },
+      cell('', grip),
+      cell('live-names', el('strong', { text: p.name }),
+        p.id === start ? el('span', { class: 'adm-tag', text: LA('Default'), title: LA('Where visitors start') }) : null),
+      el('div', { class: 'live-pos' }, ...[p.x, p.y, p.z].map((n) => cell('live-n', String(Math.floor(n)))), worlds ? cell('live-world', world(p)) : null),
+      v ? el('div', { class: 'live-state' },
+        cell('net-up', el('i', { class: `net-dot${p.public ? ' on' : ''}` }), p.public ? LA('Public') : LA('Admins only')),
+        ...(v.on ? [
+          el('span', { class: `live-copy${state?.[2] ? ' going' : ''}`, role: 'cell', title: state?.[1] ?? '', text: state?.[0] ?? '' }),
+          cell('live-n live-of', ...(sized ? [el('span', { text: String(blocksOf(c)[0]) }), ' / ', el('span', { text: String(blocksOf(c)[1]) })] : [])),
+          cell('live-n live-mb', sized && c.bytes ? `${c.bytes < 5e5 ? '<1' : mb(c.bytes)} MB` : '')] : [])) : null,
+      el('div', { class: 'live-actions', role: 'cell' },
+        el('button', { class: 'btn live-open', type: 'button', 'aria-expanded': String(editing), text: LA('Edit') }), remove));
+    row.querySelector('.live-open').addEventListener('click', () => {
+      Object.assign(liveAdm, { panel: null, dirty: false, form: editing ? null : { ...p } });
+      renderLiveAdmin();
+      if (editing) document.querySelector(`#live-admin .live-row[data-id="${p.id}"] .live-open`)?.focus(); else $('#live-place-name').focus();
+    });
     // Pointer events rather than the browser's own dragging, which phones hardly have. A finger drags by the handle only, since
     // anywhere else it scrolls the page.
     row.addEventListener('pointerdown', (e) => {
-      if (e.button || liveAdm.drag || e.target.closest('.live-actions, .live-panel') || (e.pointerType !== 'mouse' && !e.target.closest('.live-grip'))) return;
-      const all = [...row.parentElement.children], from = e.clientY;
+      if (e.button || liveAdm.drag || e.target.closest('.live-actions, .live-edit') || (e.pointerType !== 'mouse' && !e.target.closest('.live-grip'))) return;
+      const all = [...row.parentElement.querySelectorAll(':scope > .live-row')], from = e.clientY;
       let to = null;
       const move = (ev) => {
         if (ev.pointerId !== e.pointerId) return;
@@ -13722,19 +13751,22 @@ function renderLiveAdmin() {
         el('span', { class: 'site-hint', text: d.home || MCS.public ? LA('Anyone on the internet can look around there.') : LA('Anyone who can open this server’s page can look around there.') }))) : null,
       area ? el('label', { class: 'site-field' }, el('span', { class: 'site-label', text: LA('How far to cache, in blocks (optional)') }), area,
         el('span', { class: 'site-hint', text: LA('Empty is the default, {n}. 0 is only when you press Cache now.', { n: v.cache.area }) })) : null,
-      el('div', { class: 'dsc-actions' }, el('button', { class: 'btn btn-primary', type: 'submit', text: LA('Save') }), btn(LA('Cancel'), () => { liveAdm.form = null; renderLiveAdmin(); })));
+      el('div', { class: 'dsc-actions' }, el('button', { class: 'btn btn-primary', type: 'submit', text: LA('Save') }), btn(LA('Cancel'), () => { liveAdm.form = liveAdm.panel = null; renderLiveAdmin(); })));
     const typed = () => ({ ...(f.id && { id: f.id }), name: name.value, dimension: dim.value, x: num(x), y: num(y), z: num(z), yaw: num(yaw), pitch: num(pitch), area: area ? num(area) : f.area, ...(on ? { backend: on.value } : f.backend && { backend: f.backend }), ...(shown && { public: shown.checked }) });
     // kept as it's typed: the page is drawn again when a row is moved, or this isn't taken
-    form.addEventListener('input', () => { liveAdm.form = typed(); });
+    form.addEventListener('input', () => { liveAdm.form = typed(); liveAdm.dirty = true; });
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       livePost({ action: 'save', place: liveAdm.form = typed() });
     });
+    // one there is already opens under its row, with what's cached of it
+    const at = f.id ? d.places.findIndex((p) => p.id === f.id) : -1;
+    if (at >= 0) { rows[at].append(el('div', { class: 'live-edit', role: 'cell' }, form, cachingOf(d.places[at]))); form = null; }
   }
-  const cards = [card(LA('Locations'), LA('{n} of {max}', { n: d.places.length, max: d.max }),
+  const cards = [card(LA('Locations'), `${d.places.length} / ${d.max}`,
     note(v?.on ? LA('Places to jump to from the Locations button in Liveview. Visitors get the public ones, and start at the first.')
       : LA('Places to jump to from the Locations button in Liveview. Only people who can use Liveview see them.')),
-    rows.length ? el('div', { class: 'live-rows', role: 'list' }, ...rows) : null, form ?? (d.places.length < d.max ? el('div', { class: 'dsc-actions' }, btn(LA('Add a location'), () => { liveAdm.form = {}; renderLiveAdmin(); $('#live-place-name').focus(); }, ' btn-primary')) : null))];
+    rows.length ? el('div', { class: `live-rows${worlds ? ' has-world' : ''}${v ? ' has-state' : ''}${v?.on ? ' has-copy' : ''}`, role: 'table' }, head, ...rows) : null, form ?? (d.places.length < d.max ? el('div', { class: 'dsc-actions' }, btn(LA('Add a location'), () => { liveAdm.form = {}; liveAdm.panel = null; renderLiveAdmin(); $('#live-place-name').focus(); }, ' btn-primary')) : null))];
 
   /* ---- what visitors may do ---- */
   if (v) {
@@ -13795,7 +13827,7 @@ function renderLiveAdmin() {
       const why = d.can === 'offline' ? LA('The Minecraft server isn’t connected, or its mod is older than 2.23.0, so nothing can be cached right now.')
         : d.can === 'busy' ? LA('The Minecraft server is busy. Caching goes on once it’s quick again.') : null;
       const full = d.room && d.room.used >= d.room.of;
-      cards.push(card(LA('World caching'), d.room ? LA('{n} of {max}', { n: mb(d.room.used), max: `${mb(d.room.of)} MB` }) : null,
+      cards.push(card(LA('World caching'), d.room ? `${mb(d.room.used)} / ${mb(d.room.of)} MB` : null,
         note(LA('mcstats.live can keep the world around public locations, so your Minecraft server only sends updated parts and player/entity movement. This makes Liveview load faster for visitors, and significantly reduces work for your server.')),
         tick(v.cache.looked, LA('Keep what visitors look at'), LA('Your server sends each spot to the first visitor who sees it. Everyone after them gets it from the cache.'), null, (looked) => ({ cache: { looked } })),
         el('label', { class: 'site-field' }, el('span', { class: 'site-label', text: LA('Cache the area around public locations ahead of time') }), fill),
