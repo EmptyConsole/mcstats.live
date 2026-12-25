@@ -119,6 +119,8 @@ public final class RelayLink {
 	private static final long BUSY_MS = 30_000;
 	private static final double MAX_HORIZONTAL = 3.0e7;
 	private static final double MAX_VERTICAL = 4096;
+	/** Blocks on each axis between two camera messages: further than that isn't flying. */
+	private static final double MAX_FLOWN = 256;
 	private static final Pattern DIMENSION = Pattern.compile("[a-z0-9_.-]{1,64}:[a-z0-9_./-]{1,128}");
 
 	private final Supplier<Target> target;
@@ -563,6 +565,13 @@ public final class RelayLink {
 		if (dimension == null || !DIMENSION.matcher(dimension).matches() || !finite(x, MAX_HORIZONTAL) || !finite(y, MAX_VERTICAL) || !finite(z, MAX_HORIZONTAL)) {
 			fail(viewer, "bad_message");
 			return;
+		}
+		// 2.30.0: where it flew from since the last one, when it only flew: it may have gone into a portal on the way
+		Double fx = obj.number("fx"), fy = obj.number("fy"), fz = obj.number("fz");
+		if (viewer.demo == null && fx != null && fy != null && fz != null
+				&& finite(fx, MAX_HORIZONTAL) && finite(fy, MAX_VERTICAL) && finite(fz, MAX_HORIZONTAL)
+				&& Math.abs(x - fx) <= MAX_FLOWN && Math.abs(y - fy) <= MAX_FLOWN && Math.abs(z - fz) <= MAX_FLOWN) {
+			hub.flew(new PlayerHub.Flight(viewer.queue, dimension, fx, fy, fz, x, y, z));
 		}
 		long now = System.currentTimeMillis();
 		if (dimension.equals(viewer.cameraDimension) && now - viewer.cameraAt < CAMERA_INTERVAL_MS) {

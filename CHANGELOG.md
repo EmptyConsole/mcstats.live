@@ -24,10 +24,12 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-25
+## 2026-12-25 · mod 2.30.0
 
 ### Website
 
+- **Liveview: right-click a chest or a player while flying** to look inside, with the crosshair, as in the game. Close it and you're flying again.
+- **Liveview: fly through nether portals and end portals** (needs mod 2.30.0), when their other side is there already.
 - **Pin admin pages to the top bar**: Admin → Layout & UI → Tabs. Only admins see them.
 - Hiding an alert, like an available mod update, now hides it for that visit only. It's back the next time you open the site.
 - Fixed: the notice that a week's usage limit is used up never showed. Admins now see it once a week, with buttons
@@ -55,6 +57,11 @@ Nothing yet.
 - Liveview's settings say "cached" where they said "copied".
 - Admin → Liveview: locations are a table now, with coordinates, caching, blocks and size each in a column of their own. **Cache now**, **Cache again**
   and **Unload** moved into **Edit**, which opens under the location.
+
+### Mod 2.30.0
+
+Flying into a nether portal or an end portal in Liveview takes you to the other side, as it would a player. It never makes a portal or new land, so one that
+nobody has been through does nothing. [Details](mod/CHANGELOG.md#2300-2026-12-25)
 
 ### Discord bot
 

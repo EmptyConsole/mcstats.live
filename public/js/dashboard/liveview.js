@@ -4091,6 +4091,7 @@ function checkKeys(event) {
 for (const kind of ['keydown', 'keyup', 'mousemove', 'pointerdown', 'wheel']) document.addEventListener(kind, checkKeys, { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) keys.clear(); });
 let yaw = 0, pitch = -0.3;
+let carried = false; // something other than flying put the camera where it is since it was last sent
 let lastCameraSent = { t: 0, x: NaN, y: NaN, z: NaN, dim: '' };
 
 function setCameraDimension(dim) {
@@ -4132,6 +4133,21 @@ function flyTo(player) {
   sendCamera(true);
 }
 
+// The camera flew into a nether portal or an end portal: out of the other side, still flying the way it was, as a player walks on.
+// Only when there is another side: the mod never makes one.
+function onPortal(msg) {
+  if (msg.from !== cameraDim || following) return; // it went somewhere else meanwhile
+  if (msg.closed) { toast('This portal has no other side yet. A player has to go through it first.', true); return; }
+  if (typeof msg.dimension !== 'string' || ![msg.x, msg.y, msg.z].every(Number.isFinite)) return;
+  if (Number.isFinite(msg.yaw)) { yaw = Math.PI - msg.yaw * DEG; pitch = 0; velocity.set(0, 0, 0); }
+  else if (msg.turn) { yaw -= Math.PI / 2; velocity.set(-velocity.z, velocity.y, velocity.x); }
+  camera.position.set(msg.x, msg.y, msg.z);
+  movedTo.copy(camera.position); // (so that it keeps its speed)
+  carried = true;
+  cameraPlaced = true;
+  setCameraDimension(msg.dimension);
+}
+
 // Whether the world is on screen here, told to the mod (2.25.0; an older one takes no notice). While it isn't, on the
 // player list, the log or the console, or in a tab nobody's looking at, the server reads and sends nothing for this camera.
 let worldShown = true;
@@ -4151,12 +4167,16 @@ function sendCamera(force) {
   const moved = Math.hypot(p.x - lastCameraSent.x, p.y - lastCameraSent.y, p.z - lastCameraSent.z);
   const due = force || lastCameraSent.dim !== cameraDim || (now - lastCameraSent.t >= 200 && (moved > 0.5 || !(moved >= 0))) || now - lastCameraSent.t >= 2000;
   if (!due) return;
+  // where it flew from since the last one, if flying is all it did: the mod (2.30.0) looks for a portal on the way
+  const from = !DEMO && !carried && !following && moved > 0 && lastCameraSent.dim === cameraDim && p.distanceToSquared(movedTo) < 1e-6 ? lastCameraSent : null;
+  carried = false;
   lastCameraSent = { t: now, x: p.x, y: p.y, z: p.z, dim: cameraDim };
   lookAround();
   socket.send(JSON.stringify({
     type: 'camera', dimension: cameraDim,
     x: round(p.x), y: round(p.y), z: round(p.z),
-    yaw: round(180 - yaw * 180 / Math.PI), pitch: round(-pitch * 180 / Math.PI)
+    yaw: round(180 - yaw * 180 / Math.PI), pitch: round(-pitch * 180 / Math.PI),
+    ...(from && { fx: round(from.x), fy: round(from.y), fz: round(from.z) })
   }));
 }
 
@@ -4184,7 +4204,7 @@ canvas.addEventListener('click', (event) => {
   if (dragged) return;
   const hit = pick(event);
   if (hit) {
-    openInventory(hit);
+    openInventory(hit.uuid);
     return;
   }
   canvas.requestPointerLock?.();
@@ -4223,14 +4243,20 @@ document.addEventListener('keyup', (event) => keys.delete(codeOf(event)));
 window.addEventListener('blur', () => keys.clear());
 
 const raycaster = new THREE.Raycaster();
-function pick(event) {
+// Points the raycaster at what's under the cursor, or under the crosshair while flying.
+function aim(event) {
   const rect = canvas.getBoundingClientRect();
   const ndc = new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+  if (document.pointerLockElement === canvas) ndc.set(0, 0);
   raycaster.setFromCamera(ndc, camera);
-  for (const hit of raycaster.intersectObjects(actorRoot.children.filter((a) => !a.userData.far), true)) {
+}
+// The player there, and how far away. Not one who isn't drawn: in first person the camera is inside the followed player's head.
+function pick(event) {
+  aim(event);
+  for (const hit of raycaster.intersectObjects(actorRoot.children.filter((a) => a.visible && !a.userData.far), true)) {
     let node = hit.object;
     while (node && !node.userData.kind) node = node.parent;
-    if (node && node.userData.kind === 'player') return node.userData.uuid;
+    if (node && node.userData.kind === 'player') return { uuid: node.userData.uuid, distance: hit.distance };
   }
   return null;
 }
@@ -4247,7 +4273,7 @@ const FLY_EASE = { side: 0.8, up: 0.6 };
 const UP_SPEED = 0.675; // up and down is about two thirds of the sideways speed, as in the game; sprinting is sideways only
 function move(dt) {
   // anything else that put the camera somewhere (go to, follow, /tp) also stopped it
-  if (!(camera.position.distanceToSquared(movedTo) < 1e-6)) velocity.set(0, 0, 0);
+  if (!(camera.position.distanceToSquared(movedTo) < 1e-6)) { velocity.set(0, 0, 0); carried = true; }
   const fast = held('fast') ? settings.sprint : 1;
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
   const rx = Math.cos(yaw), rz = -Math.sin(yaw);
@@ -4725,6 +4751,9 @@ function onServerMessage(msg) {
     if (fresh) pushChat(chatSegmentsFor(msg), msg.time);
   } else if (msg.type === 'command_result') {
     onCommandResult(msg);
+    return;
+  } else if (msg.type === 'portal') {
+    onPortal(msg);
     return;
   } else if (msg.type === 'container_result') {
     onContainerResult(msg);
@@ -6003,6 +6032,8 @@ let screen = null;
 function newScreen(fields) {
   return { view: null, viewMap: new Map(), hold: null, drag: null, hover: null, predict: new Map(), layout: [], told: '', ...fields };
 }
+// Set when a screen took the mouse from someone flying: closing it gives the mouse back, as in the game.
+let flyAgain = false;
 function closeScreen() {
   if (screen && screen.kind === 'container' && socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'close_container' }));
   screen = null;
@@ -6010,7 +6041,12 @@ function closeScreen() {
   screenHost.replaceChildren();
   hideTooltip();
   paintHeld();
-  if (mapVisible()) canvas.focus({ preventScroll: true });
+  const fly = flyAgain;
+  flyAgain = false;
+  if (!mapVisible()) return;
+  canvas.focus({ preventScroll: true });
+  // a browser may refuse without a click; then a click on the view flies, as ever
+  if (fly) try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* the same */ }
 }
 // Clicking off the screen: with a stack held, let go of it (it is still in its slot); otherwise close.
 screenWrap.addEventListener('mousedown', (event) => {
@@ -6023,7 +6059,6 @@ screenWrap.addEventListener('contextmenu', (event) => event.preventDefault());
 function showScreen(fields) {
   if (screen && screen.kind === 'container' && fields.kind !== 'container' && socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'close_container' }));
   screen = newScreen(fields);
-  if (document.pointerLockElement === canvas) document.exitPointerLock();
   if (!side.hidden) toggleSide(false);
 }
 function openInventory(uuid, ender = false) {
@@ -6111,6 +6146,8 @@ function paintScreen() {
   else screenHost.replaceChildren(...parts);
   screen.el = el;
   screenWrap.hidden = false;
+  // Only now that there's something to show: right-clicking a block that isn't a chest doesn't stop anyone flying.
+  if (document.pointerLockElement === canvas) { flyAgain = true; document.exitPointerLock(); }
   if (tipFor) hideTooltip();
   paintHeld();
 }
@@ -6124,12 +6161,9 @@ function onContainer(msg) {
   paintScreen();
 }
 
-// Right-click a block in the world: find the block under the cursor in the terrain meshes.
+// The block under the cursor or the crosshair, found in the terrain meshes, and how far away.
 function pickBlock(event) {
-  const rect = canvas.getBoundingClientRect();
-  const ndc = new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
-  if (document.pointerLockElement === canvas) ndc.set(0, 0);
-  raycaster.setFromCamera(ndc, camera);
+  aim(event);
   raycaster.far = 64;
   const near = terrainRoot.children.filter((m) => m.visible && m.position.distanceTo(camera.position) < 90);
   const chests = blockEntityRoot.children.filter((m) => m.visible && m.position.distanceTo(camera.position) < 64);
@@ -6139,16 +6173,27 @@ function pickBlock(event) {
   const hit = hits[0];
   // a chest is a model of its own (its latch even pokes out of its block): the block is where the model stands
   for (let node = hit.object; node; node = node.parent) {
-    if (node.userData && node.userData.kind === 'chest') return [Math.floor(node.position.x), Math.round(node.position.y), Math.floor(node.position.z)];
+    if (node.userData && node.userData.kind === 'chest') return { at: [Math.floor(node.position.x), Math.round(node.position.y), Math.floor(node.position.z)], distance: hit.distance };
   }
   const normal = hit.face.normal.clone();
   const p = hit.point.clone().addScaledVector(normal, -0.01);
-  return [Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)];
+  return { at: [Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)], distance: hit.distance };
+}
+// Right-click looks inside whatever is nearest there: a player's inventory, or a chest.
+function lookInside(event) {
+  const player = pick(event), block = pickBlock(event);
+  if (player && !(block && block.distance < player.distance)) openInventory(player.uuid);
+  else if (block) openContainerAt(...block.at);
 }
 canvas.addEventListener('contextmenu', (event) => {
   event.preventDefault();
-  const hit = pickBlock(event);
-  if (hit) openContainerAt(...hit);
+  if (document.pointerLockElement !== canvas) lookInside(event);
+});
+// While flying the mouse is locked to the view, and browsers don't send contextmenu then: only the button itself.
+canvas.addEventListener('mousedown', (event) => {
+  if (event.button !== 2 || document.pointerLockElement !== canvas) return;
+  event.preventDefault();
+  lookInside(event);
 });
 
 // ---------- fullscreen ----------

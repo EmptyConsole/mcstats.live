@@ -205,6 +205,11 @@ public final class CameraChunks {
 		//#endif
 	}
 
+	/** Server thread: whether a chunk has been made and saved. Not known the first time: it's looked up meanwhile. */
+	static SavedChunks.Saved saved(MinecraftServer server, ServerLevel level, int x, int z) {
+		return SAVED.computeIfAbsent(level.dimension().identifier().toString(), key -> new SavedChunks(regionFolder(server, level))).check(x, z);
+	}
+
 	private static SavedChunks.Saved withNeighbours(SavedChunks saved, int x, int z) {
 		SavedChunks.Saved all = SavedChunks.Saved.YES;
 		for (int dx = -1; dx <= 1; dx++) {

@@ -454,6 +454,11 @@ public final class LiveviewRuntime implements KeyController {
 		return current == null ? List.of() : current.containerWatches();
 	}
 
+	public List<PlayerHub.Flight> takeFlights() {
+		PlayerHub current = hub;
+		return current == null ? List.of() : current.takeFlights();
+	}
+
 	public boolean containerDue() {
 		PlayerHub current = hub;
 		return current != null && (tick % 10 == 5 || current.pullContainerSoon());

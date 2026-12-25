@@ -322,6 +322,34 @@ public final class Messages {
 		return out.append('}').toString();
 	}
 
+	/**
+	 * {"type":"portal","from","dimension","x","y","z","yaw"?,"turn"?}: the camera went into a portal in {@code from}, and comes out here.
+	 *
+	 * @param yaw  which way it faces then, or null for the way it was
+	 * @param turn the portal there faces the other way (one along x, the other along z), so the camera turns with it
+	 */
+	public static String portal(String from, String dimension, double x, double y, double z, Integer yaw, boolean turn) {
+		StringBuilder out = new StringBuilder(160).append("{\"type\":\"portal\",\"from\":");
+		string(out, from);
+		out.append(",\"dimension\":");
+		string(out, dimension);
+		out.append(",\"x\":").append(x).append(",\"y\":").append(y).append(",\"z\":").append(z);
+		if (yaw != null) {
+			out.append(",\"yaw\":").append(yaw.intValue());
+		}
+		if (turn) {
+			out.append(",\"turn\":true");
+		}
+		return out.append('}').toString();
+	}
+
+	/** {"type":"portal","from","closed":true}: there's nothing on that portal's other side yet. */
+	public static String portalClosed(String from) {
+		StringBuilder out = new StringBuilder(80).append("{\"type\":\"portal\",\"from\":");
+		string(out, from);
+		return out.append(",\"closed\":true}").toString();
+	}
+
 	/** {"type":"particles","p":[[type,x,y,z,count,dx,dy,dz,speed,block|null,color],...]}; see mod/PROTOCOL.md. */
 	public static String particles(List<ParticleEvent> events) {
 		StringBuilder out = new StringBuilder(64 + events.size() * 96);

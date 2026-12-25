@@ -831,12 +831,14 @@ It used to be a separate mod with its own web page and passwords, and is now par
   server sends (`liveview_camera_chunks` in the mod's config: 8 chunks unless changed, 12 at most); a shorter one is easier on the
   browser. With nobody online the camera starts over the world spawn.
 - **Players** (or M) lists who's on: go to one, follow them in first person or from behind, open their inventory
-  or ender chest. Clicking a player in the world opens their inventory too; right-clicking a chest, barrel or
-  shulker box looks inside. Items show the game's own tooltips.
+  or ender chest. Right-clicking a player in the world opens their inventory too, and right-clicking a chest, barrel or
+  shulker box looks inside: what's under the crosshair while flying, or under the cursor otherwise. Closing it goes back to flying. Items show the game's own tooltips.
 - A player's page there has their health, food, game mode and position as they change, and their inventory.
 - **Keys** can be changed: click an outlined one there and press another. They're kept on the mcstats account
   (`/api/account/keys`, `accounts.liveview_keys`: only what differs from the usual ones), with a copy in the browser for
   anyone who isn't signed in to one. If another action had the key, it's left without one. The home page and rewinds keep the usual keys.
+- Flying into a nether portal or an end portal comes out of the other side (mod 2.30.0), where a player would, or at the world spawn from the End. The
+  mod finds the way (`mc/Portals.java`) and never makes one: with no portal to link to, or an End nobody has been to, you fly past it. Not for visitors.
 - Clicking the coordinates in the corner lets you type where to go (`X Y Z`, or `X Z`; `~` works as in `/tp`).
 - T or Enter types a chat message, sent the same way as from the Chat log (`[Web] <you> message`).
 - Watching never changes the world.

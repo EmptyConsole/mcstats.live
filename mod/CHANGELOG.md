@@ -25,6 +25,17 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.30.0 (2026-12-25)
+
+Fly through nether portals and end portals in Liveview.
+
+### Liveview
+
+- **Portals work.** Fly into a nether portal or an end portal and you come out where a player would. From the End you come out at the world spawn.
+- **Only when the other side is there already.** Liveview never makes a portal, a platform or new land: a nether portal has to have one it links to, and
+  somebody has to have been to the End. Otherwise you fly past, and it says the portal has no other side yet.
+- It's for those with the Liveview permission. Visitors stay in the locations you made public.
+
 ## 2.29.0 (2026-12-24)
 
 Paintings, floating text and displays show in Liveview, and admins can choose to see every whisper.

@@ -13,6 +13,7 @@ import dev.mcserverstats.liveview.mc.CameraChunks;
 import dev.mcserverstats.liveview.mc.ContainerSampler;
 import dev.mcserverstats.liveview.hub.PlayerHub;
 import dev.mcserverstats.liveview.mc.PlayerSampler;
+import dev.mcserverstats.liveview.mc.Portals;
 import dev.mcserverstats.liveview.mc.ServerChecks;
 import dev.mcserverstats.liveview.mc.TerrainSampler;
 import dev.mcserverstats.liveview.snapshot.ActionEvent;
@@ -152,6 +153,7 @@ public final class LiveviewMod {
 			actions.reset();
 			TerrainSampler.clearCaches();
 			CameraChunks.clearCaches();
+			Portals.clear();
 			PlayerSampler.clearCaches();
 			EntitySampler.clearCaches();
 		} catch (Throwable thrown) {
@@ -254,6 +256,7 @@ public final class LiveviewMod {
 			} catch (Throwable thrown) {
 				LogOnce.warn("camera-chunk-tick", "Liveview failed to load chunks around a camera", thrown);
 			}
+			Portals.tick(server, runtime.takeFlights()); // (looks after its own errors)
 			if (runtime.containerDue()) {
 				try {
 					for (PlayerHub.ContainerWatch watch : runtime.containerWatches()) {

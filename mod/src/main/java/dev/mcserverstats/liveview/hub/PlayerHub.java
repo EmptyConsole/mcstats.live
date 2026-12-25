@@ -58,6 +58,7 @@ public final class PlayerHub {
 	private volatile Interest interest = Interest.NONE;
 	private volatile List<Watch> watches = List.of();
 	private volatile List<ContainerWatch> containers = List.of();
+	private final java.util.concurrent.ConcurrentLinkedQueue<Flight> flights = new java.util.concurrent.ConcurrentLinkedQueue<>();
 	private final AtomicInteger authenticated = new AtomicInteger();
 	/** How many of those are home page demos (hub.Demo). */
 	private final AtomicInteger demos = new AtomicInteger();
@@ -512,6 +513,34 @@ public final class PlayerHub {
 				inventorySoon.set(true);
 			}
 		}
+	}
+
+	/** A stretch an admin's camera flew, to see whether it went into a portal (mc.Portals). */
+	public record Flight(Outbound outbound, String dimension, double x, double y, double z, double toX, double toY, double toZ) {
+	}
+
+	/** Far more than are flown in a tick: past it the server is stuck, and portals can wait. */
+	private static final int MAX_FLIGHTS = 64;
+
+	public void flew(Flight flight) {
+		synchronized (lock) {
+			Viewer viewer = viewers.get(flight.outbound());
+			if (viewer != null && viewer.demo == null && !viewer.paused && flights.size() < MAX_FLIGHTS) {
+				flights.add(flight);
+			}
+		}
+	}
+
+	/** Server thread, every tick: what has been flown since the last. */
+	public List<Flight> takeFlights() {
+		if (flights.isEmpty()) {
+			return List.of();
+		}
+		List<Flight> taken = new java.util.ArrayList<>();
+		for (Flight next = flights.poll(); next != null; next = flights.poll()) {
+			taken.add(next);
+		}
+		return taken;
 	}
 
 	/** A block container one viewer has open. */
