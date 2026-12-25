@@ -2056,10 +2056,26 @@ function itemMaterial(gui) {
   return m;
 }
 
+// Where the game puts the items it draws with code (heads, shulker boxes, shields…) in their slot. From 26.1 the item files say
+// it (node.t); before, only the game's code did, so these are 26.1's own numbers, laid out like node.t. Chests and pots need none.
+const HALF_TURN_X = [1, 0, 0, 0], NO_TURN = [0, 0, 0, 1];
+const HEAD_PLACE = [0.5, 0, 0.5, ...HALF_TURN_X, 1, 1, 1, ...NO_TURN];
+const SPECIAL_PLACE = {
+  'minecraft:head': HEAD_PLACE,
+  'minecraft:player_head': HEAD_PLACE,
+  'minecraft:shulker_box': [0.5, 1.4995, 0.5, ...HALF_TURN_X, 0.9995, 0.9995, 0.9995, ...NO_TURN],
+  'minecraft:shield': [0, 0, 0, ...NO_TURN, 1, -1, -1, ...NO_TURN],
+  'minecraft:trident': [0, 0, 0, ...NO_TURN, 1, -1, -1, ...NO_TURN],
+  'minecraft:conduit': [0.5, 0.5, 0.5, ...NO_TURN, 1, 1, 1, ...NO_TURN],
+};
+// Before 1.21.9 a player's head is a head of kind "player", which the mod names no model for.
+const PLAYER_HEAD = { type: 'minecraft:player_head', layer: 'minecraft:player_head#main', tex: 'minecraft:entity/player/wide/steve' };
+
 function buildNode(node, parent, opts, display, info) {
   if (!node) return false;
   let target = parent;
-  if (node.t) { const g = transformGroups(node.t); parent.add(g.outer); target = g.inner; }
+  const place = node.t || (node.s && SPECIAL_PLACE[node.s.type]);
+  if (place) { const g = transformGroups(place); parent.add(g.outer); target = g.inner; }
   if (node.c) {
     let any = false;
     for (const child of node.c) any = buildNode(child, target, opts, display, info) || any;
@@ -2067,7 +2083,7 @@ function buildNode(node, parent, opts, display, info) {
   }
   const model = itemModelData(node.m);
   if (model && !info.model) info.model = model;
-  const s = node.s;
+  const s = node.s && node.s.type === 'minecraft:head' && !node.s.layer ? PLAYER_HEAD : node.s;
   if (s && s.layer && models.data && models.data.layers[s.layer]) {
     let built = false;
     for (const [layerKey, texKey] of [[s.layer, s.tex], [s.layer2, s.tex2]]) {
@@ -2863,7 +2879,7 @@ function screenBar() {
     const who = document.createElement('span');
     who.className = 'screen-who';
     who.textContent = (p ? p.name || p.uuid.slice(0, 8) : 'Player') + (screen.kind === 'ender' ? '’s ender chest' : '’s inventory');
-    bar.append(who);
+    bar.append(who, otherScreenButton());
   } else {
     const label = document.createElement('label');
     label.textContent = 'Inventory below';
@@ -2893,6 +2909,14 @@ function screenBar() {
   return bar;
 }
 
+// From a player's inventory to their ender chest, and back.
+function otherScreenButton() {
+  const { uuid, kind } = screen;
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: kind === 'ender' ? 'Inventory' : 'Ender chest' });
+  b.addEventListener('click', () => openInventory(uuid, kind !== 'ender'));
+  return b;
+}
+
 // The landing page's: whose it is, their other screen, and following them, which starts from here.
 function demoScreenBar(bar) {
   if (screen.kind === 'container') return;
@@ -2904,7 +2928,7 @@ function demoScreenBar(bar) {
     bar.append(b);
   };
   bar.append(Object.assign(document.createElement('span'), { className: 'screen-who', textContent: (p ? p.name || 'Player' : 'Player') + (kind === 'ender' ? '’s ender chest' : '’s inventory') }));
-  button(kind === 'ender' ? 'Inventory' : 'Ender chest', () => openInventory(uuid, kind !== 'ender'));
+  bar.append(otherScreenButton());
   if (!HOME || HOME.may('follow')) button('Follow', () => { closeScreen(); startFollow(uuid); canvas.focus({ preventScroll: true }); }, ' btn-primary');
 }
 
@@ -4185,7 +4209,8 @@ const round = (value) => Math.round(value * 100) / 100;
 let drag = null;
 canvas.addEventListener('pointerdown', (event) => {
   if (document.pointerLockElement === canvas) return;
-  drag = { x: event.clientX, y: event.clientY, moved: false };
+  // what was under the cursor as it went down: whoever it is may have walked on by the time the button is up
+  drag = { x: event.clientX, y: event.clientY, x0: event.clientX, y0: event.clientY, at: performance.now(), moved: false, on: event.button === 0 ? clickable(event) : null };
   canvas.focus();
 });
 canvas.addEventListener('pointermove', (event) => {
@@ -4198,15 +4223,13 @@ canvas.addEventListener('pointermove', (event) => {
   pitch = Math.max(-1.55, Math.min(1.55, pitch - dy * 0.005 * settings.sensitivity * (settings.invertY ? -1 : 1)));
 });
 canvas.addEventListener('click', (event) => {
-  if (document.pointerLockElement === canvas) return;
-  const dragged = drag && drag.moved;
+  if (document.pointerLockElement === canvas) { openClicked(clickable(event)); return; }
+  const from = drag;
   drag = null;
-  if (dragged) return;
-  const hit = pick(event);
-  if (hit) {
-    openInventory(hit.uuid);
-    return;
-  }
+  // a quick click on a player or a chest is a click even if the hand slipped a little; anything else that moved looked around
+  const slipped = from && from.moved && from.on && performance.now() - from.at < 400 && Math.hypot(event.clientX - from.x0, event.clientY - from.y0) < 16;
+  if (from && from.moved && !slipped) return;
+  if (openClicked((from && from.on) || clickable(event))) return;
   canvas.requestPointerLock?.();
 });
 document.addEventListener('pointerlockchange', () => {
@@ -4251,14 +4274,39 @@ function aim(event) {
   raycaster.setFromCamera(ndc, camera);
 }
 // The player there, and how far away. Not one who isn't drawn: in first person the camera is inside the followed player's head.
+// Someone who's only just missed counts too (loose): between their legs, or a few pixels beside them, which far away is all of them.
+const PICK_SLACK = 6; // pixels
+const pickBox = new THREE.Box3(), pickPoint = new THREE.Vector3();
 function pick(event) {
   aim(event);
-  for (const hit of raycaster.intersectObjects(actorRoot.children.filter((a) => a.visible && !a.userData.far), true)) {
+  const there = actorRoot.children.filter((a) => a.visible && !a.userData.far && a.userData.kind === 'player');
+  for (const hit of raycaster.intersectObjects(there, true)) {
     let node = hit.object;
     while (node && !node.userData.kind) node = node.parent;
-    if (node && node.userData.kind === 'player') return { uuid: node.userData.uuid, distance: hit.distance };
+    if (node) return { uuid: node.userData.uuid, distance: hit.distance };
   }
-  return null;
+  const perPixel = 2 * Math.tan(camera.fov * DEG / 2) / Math.max(1, canvas.clientHeight);
+  let best = null;
+  for (const { position: p, userData } of there) {
+    const slack = PICK_SLACK * perPixel * p.distanceTo(camera.position);
+    pickBox.min.set(p.x - 0.3 - slack, p.y - slack, p.z - 0.3 - slack);
+    pickBox.max.set(p.x + 0.3 + slack, p.y + 1.8 + slack, p.z + 0.3 + slack);
+    if (pickBox.containsPoint(camera.position) || !raycaster.ray.intersectBox(pickBox, pickPoint)) continue;
+    const distance = pickPoint.distanceTo(camera.position);
+    if (!best || distance < best.distance) best = { uuid: userData.uuid, distance, loose: true };
+  }
+  return best;
+}
+// What a left click opens: a player, or a chest in front of them. Other containers look like any block here, so those take a right-click.
+function clickable(event) {
+  const player = pick(event), block = pickBlock(event);
+  if (block && block.chest && !(player && player.distance <= block.distance) && !(HOME && !HOME.may('chests'))) return { at: block.at };
+  return player && !(player.loose && block && block.distance < player.distance) ? { uuid: player.uuid } : null;
+}
+function openClicked(hit) {
+  if (!hit) return false;
+  if (hit.uuid) openInventory(hit.uuid); else openContainerAt(...hit.at);
+  return true;
 }
 
 // Flying as a spectator does (Player.travel while flying): each tick the keys push the velocity towards the fly speed,
@@ -6173,7 +6221,7 @@ function pickBlock(event) {
   const hit = hits[0];
   // a chest is a model of its own (its latch even pokes out of its block): the block is where the model stands
   for (let node = hit.object; node; node = node.parent) {
-    if (node.userData && node.userData.kind === 'chest') return { at: [Math.floor(node.position.x), Math.round(node.position.y), Math.floor(node.position.z)], distance: hit.distance };
+    if (node.userData && node.userData.kind === 'chest') return { at: [Math.floor(node.position.x), Math.round(node.position.y), Math.floor(node.position.z)], distance: hit.distance, chest: true };
   }
   const normal = hit.face.normal.clone();
   const p = hit.point.clone().addScaledVector(normal, -0.01);

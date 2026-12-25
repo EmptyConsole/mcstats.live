@@ -30,6 +30,10 @@ Nothing yet.
 
 - **Liveview: right-click a chest or a player while flying** to look inside, with the crosshair, as in the game. Close it and you're flying again.
 - **Liveview: fly through nether portals and end portals** (needs mod 2.30.0), when their other side is there already.
+- **Liveview: click a chest to look inside**, as you click a player. Right-click still opens barrels, shulker boxes and other containers too. None of it needs controls.
+- **Liveview: switch between a player's inventory and ender chest** with a button above the screen.
+- Fixed in Liveview: clicking a player did nothing while flying, or if the mouse slipped a little or just missed them.
+- Fixed in Liveview: heads and shulker boxes were drawn out of place in inventories on Minecraft versions before 26.1.
 - **Pin admin pages to the top bar**: Admin → Layout & UI → Tabs. Only admins see them.
 - **More room on phones**: the server's header is a short strip, with its name and description beside the icon instead of
   under it. The notice that a mod update is out (unless it's urgent) and the chat log's "Need something custom?" bar
