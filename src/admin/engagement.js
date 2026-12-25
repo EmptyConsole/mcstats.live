@@ -2,7 +2,7 @@
 // the sessions once and works out who played on which day; the functions here take that (its `ctx`) and answer what an
 // admin would ask next:
 //
-//   newcomers  how far new players get in their first week (stayed, came back, played on three days), what those who came
+//   newcomers  how many new players stayed and came back in their first week, what those who came
 //              back had in common on their first day (somebody on when they joined, a chat message, a death, how long
 //              they stayed), who was on with them, and which join address the ones who stay came in by
 //   flow       players gained and lost: each week (month, for a year) who's new, who carried on from the one before, who
@@ -24,7 +24,7 @@ const DAY = 86400;
 // and everyone counted had the same chance: this range and the one before it can be compared.
 export const CHANCE = 7;
 const STAYED = 600; // the first step: ten minutes or more on their first day
-const FIRST_DAY_BANDS = [300, 900, 1800, 3600, 7200];
+const FIRST_DAY_BANDS = [300, 600, 1800, 3600, 7200];
 const MET = 300; // on together for this long is having met
 const LIST = 8;
 
@@ -46,7 +46,7 @@ function byStartDay({ all, sessions }) {
 }
 
 // Which of the visits ([index, uuid, from, to]) had something said in chat during them, by index.
-async function whoChatted(db, visits) {
+export async function whoChatted(db, visits) {
   const out = new Set();
   for (let i = 0; i < visits.length; i += 2000) {
     const part = JSON.stringify(visits.slice(i, i + 2000).map(([n, uuid, a, b]) => [n, uuid, a * 1000, b * 1000]));
@@ -86,7 +86,7 @@ export async function newcomers(db, ctx) {
       on.add(i);
       if (i === fi) first.push(s);
     }
-    return { k, first, secs: first.reduce((n, s) => n + s[3] - s[2], 0), back: on.size > (on.has(fi) ? 1 : 0), days: on.size };
+    return { k, first, secs: first.reduce((n, s) => n + s[3] - s[2], 0), back: on.size > (on.has(fi) ? 1 : 0) };
   };
   const group = (shift) => {
     const a = newcomersFrom(ctx, shift), b = a + N;
@@ -98,7 +98,6 @@ export async function newcomers(db, ctx) {
       list.length,
       list.filter((p) => p.secs >= STAYED || p.back).length,
       list.filter((p) => p.back).length,
-      list.filter((p) => p.days >= 3).length,
     ];
     return { from: all[a].date, to: all[b - 1].date, n: list.length, steps, list };
   };

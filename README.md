@@ -43,7 +43,7 @@ It's free, with nothing to host yourself.
 - **Analytics** (for admins): how your playerbase is doing over a week, a month, three months or a year: active
   players each day, week and month, the most on at once, how many new players come back, how long sessions last, a
   retention table by the week players joined, and the busiest hours. It says what stands out in plain words, shows how
-  far new players get in their first week and what was different for the ones who came back, and names the regulars
+  far new players get as a funnel with stages you can set, and what was different for the ones who came back, and names the regulars
   you'd expect to have seen by now, the new players becoming regulars and the best times for an event. Beside it, how
   many people visit your stats pages and which ones (counted, never named).
 - **Server performance** (for admins): ticks per second, tick time, memory, entities and chunks, and every lag spike

@@ -261,8 +261,11 @@ later close. A new page or Admin section adds its question to `REACH` or `REACH_
   above it) with the question it answers beside it in 13px `--ink-2`. **What stands out** (`.an-finds`) comes first: a
   sentence a row, 14px, after an 8px square: `--good`, `--warning`, `--critical`, or `--muted` for something that's just
   so. The whole row is a button to the card it's from.
-- Steps some people don't get past (How far new players get, `.an-path`) are 14px bars, one a step, all to the same scale: how
-  many got there in `--series-1`, and the ones who fell away since the step before as its end at 28%.
+- A funnel (How far new players get, `.fn`) is a column a stage, 150px tall on `--surface-2`, all to the same scale: solid `--series-1` for who did it, over
+  that 2px of the panel and a 135° stripe of it for who missed it but did a later one, and a slope at 16% down to the next stage. Its share is
+  over it in `--px-30`, and who missed it and who was last seen there under it in 12px `--muted`. The big figures are in a 224px column
+  at its start, each group of people under a heading saying who they are; with more than five stages they go in a row over it.
+  Under 720px each stage is a row with a 14px bar across. Its switches share the card's heading row, and the stages open for changing under that.
 - Players gained and lost is stacked up from the line (stayed `--series-1`, back `--series-3`, new `--series-2`, 2px of the panel
   between them) and down from it (lost, `--critical`). The week or month still going is at half strength, with none lost yet.
 - Admin → Analytics' **Server / Page** switch is a `.seg` at the right end of the range row (`.an-mode`); on a phone it

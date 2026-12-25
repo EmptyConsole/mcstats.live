@@ -2432,7 +2432,6 @@ a.pcb-who:hover { text-decoration: underline; }
 .an-tag { display: inline-block; margin-left: 6px; padding: 0 5px; font-size: 11px; color: var(--ink-2); background: var(--surface-2); vertical-align: 1px; }
 /* Admin → Analytics: the Server/Page switch at the top right, and the Server view's own parts */
 .an-mode { margin-left: auto; }
-.an-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; }
 .an-hbars { display: grid; grid-template-columns: max-content minmax(60px, 1fr) max-content max-content; gap: 7px 12px; align-items: center; font-size: 13px; }
 .an-hbar { display: contents; }
 .an-hbar-name { color: var(--ink-2); white-space: nowrap; }
@@ -2455,9 +2454,6 @@ a.pcb-who:hover { text-decoration: underline; }
 .an-sec p { margin: 0; font-size: 13px; color: var(--ink-2); }
 .an-sec + .card, .an-sec + .grid2, .an-sec + .an-three { margin-top: 10px; }
 .an-began { margin: 0 0 12px; }
-.an-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.an-col > .card { margin: 0; }
-.an-col > .card:last-child { flex: 1; }
 .an-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 14px 0; }
 .an-three > .card { margin: 0; }
 .an-three .reg-when { line-height: 1.3; }
@@ -2473,17 +2469,94 @@ a.pcb-who:hover { text-decoration: underline; }
 .an-find-bad i { background: var(--critical); }
 .an-find-go { color: var(--muted); }
 .an-find:hover .an-find-go { color: var(--ink); }
-/* How far new players get: a bar a step, the ones who fell away since the step before as its pale end */
-.an-path { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-.an-step { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; }
-.an-step-name { font-size: 13.5px; font-weight: 600; }
-.an-step-n { display: inline-flex; align-items: baseline; gap: 6px; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.an-step-n b { font: 400 20px/1 var(--px-20); color: var(--ink); }
-.an-step-n .wk-delta { font-size: 12px; }
-.an-step-bar { grid-column: 1 / -1; display: flex; height: 14px; background: var(--surface-2); }
-.an-step-bar i { display: block; background: var(--series-1); }
-.an-step-bar .an-step-lost { opacity: 0.28; }
-.an-step-sub { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+/* How far new players get: a funnel of stages the admin picks. Each stage is a column: a solid part for those who did it, a
+   striped one for those who missed it but did a later one, and a pale slope down to the next stage. On a phone each is a
+   row with its bar across. Parts are flex-basis shares of everyone who joined, so both layouts read the same numbers. */
+.fn { transition: opacity 0.15s; }
+.fn[aria-busy="true"] { opacity: 0.55; }
+.fn h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; line-height: 1.3; }
+.fn-top { align-items: center; flex-wrap: wrap; gap: 8px; }
+.fn-top h2 { flex: 1 1 200px; }
+/* the figures beside the chart; over it when there are more stages than fit there */
+.fn-body { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 16px 24px; align-items: start; margin-top: 12px; }
+.fn-body.fn-many { grid-template-columns: minmax(0, 1fr); }
+.fn-nums, .fn-rows { display: grid; gap: 12px; }
+.fn-group + .fn-group { padding-top: 12px; border-top: 1px solid var(--grid); }
+.fn-num { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 10px; align-items: center; }
+.fn-num > b { font: 400 30px/1 var(--px-30); }
+.fn-num-label, .fn-num-sub { display: block; line-height: 1.3; }
+.fn-num-label { font-size: 13px; }
+.fn-num-sub { font-size: 12px; color: var(--muted); }
+.fn .wk-delta { font-size: 12px; }
+.fn-many .fn-nums { display: flex; flex-wrap: wrap; gap: 14px 24px; }
+.fn-many .fn-rows { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 18px; }
+.fn-many .fn-group { flex: 1 1 190px; }
+.fn-many .fn-group:first-child { flex: 3 1 400px; }
+.fn-many .fn-group + .fn-group { padding: 0; padding-inline-start: 24px; border-top: 0; border-inline-start: 1px solid var(--grid); }
+.fn-edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; margin-top: 10px; padding: 12px 14px 14px; background: var(--surface-2); }
+.fn-note { grid-column: 1 / -1; margin: 0; }
+.fn-edit .adm-input { background: var(--surface); }
+.fn-n { width: 58px; font-variant-numeric: tabular-nums; }
+.fn-cuts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.fn-cuts li { display: flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 4px 0 10px; font-size: 13px; background: var(--surface); box-shadow: var(--frame); white-space: pre; }
+.fn-x { padding: 2px 7px; font-size: 15px; line-height: 1; }
+.fn-acts { display: flex; gap: 6px; margin-top: 10px; }
+.fn-checks { display: grid; gap: 9px; justify-items: start; }
+.fn-check { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 2; cursor: pointer; }
+.legend .key.fn-key-here, .legend .key.fn-key-skip, .legend .key.fn-key-gone { width: 11px; height: 11px; margin: 0; margin-inline-end: 6px; vertical-align: -1px; }
+.fn-key-here, .fn-here { background: var(--series-1); }
+.fn-key-skip, .fn-skip { background: repeating-linear-gradient(135deg, var(--series-1) 0 2px, color-mix(in oklab, var(--series-1) 22%, var(--surface)) 2px 6px); }
+.fn-key-gone, .fn-bar { background: var(--surface-2); }
+.fn-key-gone { box-shadow: inset 0 0 0 1px var(--edge); }
+.fn-scroll { overflow-x: auto; scrollbar-width: thin; }
+.fn-stages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(98px, 1fr)); grid-template-rows: repeat(4, auto); }
+/* (the four rows are shared, so every bar starts and ends level however long the words are) */
+.fn-stages li { display: grid; grid-row: span 4; grid-template-rows: subgrid; min-width: 0; }
+.fn-many .fn-stages { grid-template-columns: repeat(var(--n), minmax(84px, 1fr)); }
+.fn-stage { display: grid; grid-row: span 4; grid-template-rows: subgrid; gap: 6px; min-width: 0; padding: 0 0 6px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.fn-stage:hover, .fn-stage[aria-expanded="true"] { background: color-mix(in oklab, var(--surface-2) 60%, transparent); }
+.fn-stage[aria-expanded="true"] { box-shadow: inset 0 -2px 0 var(--series-1); }
+.fn-stage:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
+.fn-head { display: flex; flex-direction: column; padding-inline-end: 8px; }
+.fn-name { font-size: 13.5px; font-weight: 600; line-height: 1.25; }
+.fn-sub { font-size: 12px; color: var(--muted); }
+.fn-fig { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 7px; padding-inline-end: 6px; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.fn-fig b { font: 400 30px/1 var(--px-30); color: var(--ink); }
+.fn-plot { display: flex; height: 150px; }
+.fn-bar { flex: 3; display: flex; flex-direction: column-reverse; }
+.fn-bar i { flex: 0 0 auto; min-height: 0; transition: flex-basis 0.35s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.fn-skip { border-bottom: 2px solid var(--surface); box-sizing: border-box; }
+.fn-link-end { visibility: hidden; }
+.fn-link { flex: 2; background: color-mix(in oklab, var(--series-1) 16%, var(--surface)); clip-path: polygon(0 calc(100% - var(--got)), 100% calc(100% - var(--next)), 100% 100%, 0 100%); }
+[dir="rtl"] .fn-link { transform: scaleX(-1); }
+.fn-foot { display: flex; flex-direction: column; gap: 2px; padding-inline-end: 8px; font-size: 12px; line-height: 1.3; color: var(--muted); }
+.fn .legend { margin: 8px 0 0; }
+.fn-hint { margin-inline-start: auto; color: var(--muted); }
+.fn-people { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--grid); }
+@media (max-width: 720px) {
+  .fn-edit, .fn-people, .fn-stages, .fn-many .fn-stages { grid-template-columns: minmax(0, 1fr); }
+  .fn-stages { grid-template-rows: none; }
+  .fn-stages li { display: block; border-top: 1px solid var(--grid); }
+  .fn-body { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .fn-rows { gap: 8px; }
+  .fn-many .fn-nums { display: grid; }
+  .fn-many .fn-rows { grid-template-columns: minmax(0, 1fr); }
+  .fn-many .fn-group + .fn-group { padding: 12px 0 0; border-inline-start: 0; border-top: 1px solid var(--grid); }
+  .fn-stage { width: 100%; grid-template: none / minmax(0, 1fr) auto; gap: 4px 12px; padding: 7px 0; }
+  .fn-head { flex-flow: row wrap; align-items: baseline; gap: 0 7px; padding: 0; }
+  .fn-fig { align-self: center; padding: 0; }
+  .fn-fig b { font: 400 20px/1 var(--px-20); }
+  .fn-plot { grid-column: 1 / -1; height: 14px; }
+  .fn .legend { flex-wrap: wrap; }
+  .fn .legend > span { white-space: nowrap; }
+  .fn-hint { display: none; }
+  .fn-bar { flex-direction: row; }
+  .fn-skip { border-bottom: 0; border-inline-start: 2px solid var(--surface); }
+  .fn-link { display: none; }
+  .fn-foot { grid-column: 1 / -1; min-height: 0; flex-direction: row; flex-wrap: wrap; gap: 0 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .fn, .fn-bar i { transition: none; } }
+.an-whose { margin: -4px 0 14px; font-size: 12.5px; color: var(--muted); }
 /* What goes with coming back: a question, and a bar for each answer (one set of columns for them all) */
 .an-sig + .an-sig { margin-top: 14px; }
 .an-sig h3, .an-slots h3 { margin: 0 0 7px; font-size: 13px; font-weight: 600; }
@@ -2501,10 +2574,7 @@ a.pcb-who:hover { text-decoration: underline; }
 #analytics .grid2 > .card:has(> .an-chart) { display: flex; flex-direction: column; }
 #analytics .grid2 > .card > .an-chart { flex: 1 1 240px; min-height: 240px; }
 .an-flow-now { opacity: 0.5; }
-.an-ret { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 @media (max-width: 1000px) { .an-three { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 800px) { .an-ret { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 640px) { .an-stats { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .an-finds { margin: 0 -12px -12px; } .an-find { padding-left: 12px; padding-right: 12px; } }
 
 /* ---------- home: who's on, in one slab ---------- */

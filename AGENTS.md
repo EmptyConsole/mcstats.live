@@ -108,7 +108,8 @@ src/moderation/         Admin → Moderation: players flagged for cheating, and 
 src/admin/              the Admin page's own routes
   admin.js, serveradmin.js, seasonadmin.js        Admin page actions
   analytics.js          a server's own page-view analytics (Admin → Analytics, Page); not the site's
-  serveranalytics.js    its players over time (Admin → Analytics, Server): active players, retention, cohorts
+  serveranalytics.js    its players over time (Admin → Analytics, Server): active players, cohorts
+  funnel.js             and how far new ones get: a funnel whose stages the admin picks
   engagement.js         and the people in them: new players' first week, gained and lost, who to look out for, event times
   imports/plan.js       Admin → Import data: Plan's rows staged, previewed, cut against mcstats's own time, imported, removed
   export.js             Admin → Export data: row counts and paged reads of everything a server holds (never secrets or emails)

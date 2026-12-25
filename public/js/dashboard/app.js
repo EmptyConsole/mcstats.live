@@ -11075,7 +11075,7 @@ const AN_RANGES = [7, 30, 90, 365];
 const stats = {
   days: AN_RANGES.includes(Number(recall('analyticsDays'))) ? Number(recall('analyticsDays')) : 30,
   mode: recall('analyticsMode') === 'page' ? 'page' : 'server',
-  data: null, server: null, joins: null, months: null, noAdmins: true, req: 0,
+  data: null, server: null, serverDays: 0, joins: null, months: null, noAdmins: true, req: 0,
 };
 
 /* ---------- roles: what each sign-in may do ---------- */
@@ -11323,10 +11323,10 @@ async function showAnalytics() {
   }
   const { mode, days } = stats;
   const req = ++stats.req;
-  const have = mode === 'page' ? stats.data : stats.server;
+  const have = mode === 'page' ? stats.data?.days : stats.server && stats.serverDays; // (the Server view's own `days` is the list of them)
   // what's known already shows at once (and is brought up to date); otherwise the switches stay up while it loads,
   // so another pick needn't wait for it
-  if (have && have.days === days) { if (root.dataset.mode !== mode) renderAnalytics(); }
+  if (have === days) { if (root.dataset.mode !== mode) renderAnalytics(); }
   else root.replaceChildren(analyticsControls(), el('div', { class: 'card empty', text: L('Loading…') }));
   if (mode === 'page') {
     const d = await api(`/api/admin/analytics?days=${days}`);
@@ -11338,11 +11338,16 @@ async function showAnalytics() {
       api(`/api/admin/analytics/server?days=${days}&tz=${encodeURIComponent(TZ)}`),
       DUMMY ? null : api(`/api/joins?from=${to - days * 86400}&to=${to}`).catch(() => null),
       loadInsights().catch(() => null), // (the Retention chart is Activity's)
+      loadFunnel().catch(() => { fnState.data = null; }), // (it says so in its own card)
     ]);
     if (req !== stats.req) return;
+    const again = stats.serverDays === days && root.dataset.mode === mode;
     stats.server = d;
+    stats.serverDays = days;
     stats.joins = joins;
     stats.months = months;
+    // (the minute's update waits while the funnel's stages are being changed: it would take the field away mid-word)
+    if (again && document.activeElement?.closest('.fn-edit')) return;
   }
   renderAnalytics();
 }
@@ -11518,25 +11523,6 @@ function renderServerAnalytics() {
   const onlineCard = card(LA('Online at once'), LA('at most {n} · {range}', { n: num(t.peak), range }),
     el('div', { class: 'legend' }, anKey('var(--series-1)', LA('Most at once')), anKey('var(--series-2)', LA('On average'))), online);
 
-  // new players who came back
-  const r = d.retention;
-  const stat = (x, label, of) => {
-    const pct = x?.n ? pctOf(x.back, x.n) : null;
-    return el('div', { class: 'gr-stat' },
-      el('div', { class: 'gr-stat-value', text: pct == null ? '–' : `${num(pct)}%` }),
-      el('div', { class: 'gr-stat-label', text: label }),
-      el('div', { class: 'gr-stat-sub', text: x?.n ? of(num(x.back), num(x.n)) : LA('Nobody to count yet') }),
-      el('div', { class: 'gr-meter', role: 'presentation' }, el('i', { style: `width:${pct ?? 0}%` })));
-  };
-  const newbies = (back, n) => LA('{back} of {n} new players', { back, n });
-  const backCard = card(LA('Coming back'), null,
-    el('div', { class: 'an-stats' },
-      stat(r.d1, LA('came back another day'), newbies),
-      stat(r.d7, LA('still played a week on'), newbies),
-      stat(r.d30, LA('still played a month on'), newbies),
-      r.carried ? stat(r.carried, LA('back from the {n} days before', { n: stats.days }), (back, n) => LA('{back} of {n} who played then', { back, n })) : null),
-    el('p', { class: 'reg-note', text: LA('Each new-player figure follows those who joined over {n} days, ending far enough back for all of them to have had the chance.', { n: stats.days }) }));
-
   // how long sessions last
   const bandNames = [LA('Under 5 min'), LA('5–15 min'), LA('15–30 min'), LA('30 min – 1 h'), LA('1–2 h'), LA('2–4 h'), LA('4 h or more')];
   const counts = d.lengths.counts;
@@ -11629,7 +11615,7 @@ function renderServerAnalytics() {
 
   const flowBox = el('div', { class: 'chart', id: 'an-srv-flow' });
   const flowCard = anFlowCard(d.flow, flowBox);
-  const began = d.since && days.length && d.since >= Math.min(days[0].start, Date.parse(`${d.newcomers.from}T00:00:00Z`) / 1000);
+  const began = d.since && days.length && d.since >= Math.min(days[0].start, Date.parse(`${d.newcomers.from}T00:00:00Z`) / 1000, fnState.data?.start ?? Infinity);
 
   root.replaceChildren(...[analyticsControls(),
     began ? el('p', { class: 'adm-note an-began', text: LA('The first session here is from {date}. Whoever was already playing by then counts as new that day, so early figures look better than they were.', { date: fmt(d.since, { month: 'short', day: 'numeric', year: 'numeric' }) }) }) : null,
@@ -11638,9 +11624,10 @@ function renderServerAnalytics() {
     playersCard,
     el('div', { class: 'grid2' }, flowCard, activeCard),
     anSection(L('New players'), LA('Do they stay, and what was different for those who did?')),
-    el('div', { class: 'grid2' }, el('div', { class: 'an-col' }, anPathCard(d.newcomers), anMetCard(d.newcomers)), anSignalsCard(d.newcomers)),
+    anFunnelCard(),
+    el('div', { class: 'grid2' }, anSignalsCard(d.newcomers), anMetCard(d.newcomers)),
     anSection(LA('Who’s still here'), LA('How many of the players who joined keep coming back, weeks and months later?')),
-    el('div', { class: 'grid2 an-ret' }, monthsCard, backCard),
+    monthsCard,
     cohortCard,
     anSection(LA('Regulars'), LA('Who keeps the server going, and who might need a hello?')),
     anPeople(d.people),
@@ -11710,11 +11697,11 @@ function anFindings(d) {
   if (nc.n >= 10) {
     const pct = share(back, joined), was = nc.before?.n >= 10 ? share(nc.before.steps[2], nc.before.n) : null;
     const vars = { pct: num(pct), was: num(was ?? 0) };
-    if (was != null && pct - was >= 5) out.push(['good', LA('{pct}% of new players came back within a week, up from {was}% before.', vars), LA('How far new players get')]);
-    else if (was != null && was - pct >= 5) out.push(['bad', LA('{pct}% of new players came back within a week, down from {was}% before.', vars), LA('How far new players get')]);
-    else out.push(['', LA('{pct}% of new players came back within a week.', vars), LA('How far new players get')]);
+    if (was != null && pct - was >= 5) out.push(['good', LA('{pct}% of new players came back within a week, up from {was}% before.', vars), LA('What goes with coming back')]);
+    else if (was != null && was - pct >= 5) out.push(['bad', LA('{pct}% of new players came back within a week, down from {was}% before.', vars), LA('What goes with coming back')]);
+    else out.push(['', LA('{pct}% of new players came back within a week.', vars), LA('What goes with coming back')]);
     const left = share(joined - stayed, joined);
-    if (left >= 25) out.push(['bad', LA('{pct}% of new players left within ten minutes and weren’t back that week. The first minutes on the server are the place to start.', { pct: num(left) }), LA('How far new players get')]);
+    if (left >= 25) out.push(['bad', LA('{pct}% of new players left within ten minutes and weren’t back that week. The first minutes on the server are the place to start.', { pct: num(left) }), LA('What goes with coming back')]);
   }
   // the first day's biggest difference
   const says = {
@@ -11742,32 +11729,208 @@ function anFindings(d) {
   })));
 }
 
-// How far new players get in their first week: each step a bar, with the ones who didn't get to it from the step before
-// as its pale end.
-function anPathCard(nc) {
-  const names = [LA('Joined'), LA('Stayed ten minutes'), LA('Came back another day'), LA('Played on three days')];
-  const lost = [null, LA('left sooner'), LA('didn’t come back'), LA('stopped there')];
-  const day = (x) => fmtDay(x, { month: 'short', day: 'numeric' });
-  const title = LA('How far new players get');
-  if (!nc.n) return anCard(title, null, el('div', { class: 'empty', text: LA('Nobody joined between {from} and {to}. New players show here once they’ve had a week to come back in.', { from: day(nc.from), to: day(nc.to) }) }));
-  const w = (v) => (v / nc.n) * 100;
-  return anCard(title, LA('joined {from} – {to}, in their first week', { from: day(nc.from), to: day(nc.to) }),
-    el('ol', { class: 'an-path' }, ...nc.steps.map((v, i) => {
-      const prev = i ? nc.steps[i - 1] : v;
-      const pct = Math.round(w(v)), was = i && nc.before?.n >= 10 && nc.n >= 10 ? Math.round((nc.before.steps[i] / nc.before.n) * 100) : null; // (a few players' change is chance)
-      return el('li', { class: 'an-step' },
-        el('span', { class: 'an-step-name', text: names[i] }),
-        el('span', { class: 'an-step-n' }, el('b', { text: num(v) }), i ? ` ${num(pct)}%` : null,
-          was == null || pct === was ? null : el('span', { class: `wk-delta wk-tone wk-${pct > was ? 'up' : 'down'}`, title: LA('{pct}% in the {days} days before', { pct: num(was), days: num(stats.days) }), text: `${pct > was ? '▲' : '▼'} ${num(Math.abs(pct - was))}` })),
-        el('span', { class: 'an-step-bar', role: 'presentation' }, el('i', { style: `width:${w(v)}%` }), el('i', { class: 'an-step-lost', style: `width:${w(prev - v)}%` })),
-        i && prev > v ? el('span', { class: 'an-step-sub', text: `${num(prev - v)} ${lost[i]}` }) : null);
-    })));
+// ---- How far new players get: a funnel whose stages the admin picks (src/admin/funnel.js says what each one counts) ----
+//
+// Every stage follows the same people, and its days don't overlap the next one's. People don't go through them in order:
+// someone can miss the first week and turn up in the second. So a stage's bar is solid for those who did it and striped
+// for those who didn't but did a later one; only what's missing above both has gone.
+const FN_PRESETS = [['1,2,4,7', LA('First week')], ['1,7,30', LA('First month')], ['1,7,30,90', LA('Three months')]];
+const FN_PLAIN = { cuts: [1, 7, 30], time: 10, chat: false, often: null };
+const FN_MAX = 180, FN_CUTS = 6; // (as in src/admin/funnel.js)
+const fnState = { cfg: { ...FN_PLAIN }, data: null, days: 0, req: 0, open: false, pick: null, box: null };
+try {
+  const c = JSON.parse(recall('analyticsFunnel') || 'null');
+  if (Array.isArray(c?.cuts) && c.cuts.length && c.cuts.every(Number.isInteger)) fnState.cfg = { ...FN_PLAIN, ...c };
+} catch {}
+
+// Asks for the funnel as it's set. The stages the Worker made of it are the ones kept.
+async function loadFunnel() {
+  const { cfg } = fnState, days = stats.days, req = ++fnState.req;
+  const q = new URLSearchParams({ days, tz: TZ, cuts: cfg.cuts.join(), time: cfg.time, ...(cfg.chat && { chat: 1 }), ...(cfg.often && { often: `${cfg.often.n}-${cfg.often.within}` }) });
+  const d = await api(`/api/admin/analytics/funnel?${q}`);
+  if (req !== fnState.req) return; // changed again meanwhile
+  Object.assign(fnState, { data: d, cfg: d.cfg, days });
+}
+async function setFunnel(change) {
+  const cfg = { ...fnState.cfg, ...change };
+  // (a stage about days before a cut that's gone goes to the nearest one there is)
+  if (cfg.often && !cfg.cuts.slice(1).includes(cfg.often.within)) {
+    const within = cfg.cuts.slice(1).find((c) => c >= cfg.often.n);
+    cfg.often = within ? { ...cfg.often, within } : null;
+  }
+  if (cfg.often) cfg.often = { ...cfg.often, n: Math.min(cfg.often.n, cfg.often.within) };
+  fnState.cfg = cfg;
+  fnState.pick = null;
+  remember('analyticsFunnel', JSON.stringify(cfg));
+  drawFunnel(true);
+  try { await loadFunnel(); } catch (e) { toast(e.message); }
+  drawFunnel();
+}
+
+// { from, to } as dates to show, with the year when they aren't both in this one
+const fnDates = ({ from, to }) => {
+  const year = [from, to].every((x) => Number(x.slice(0, 4)) === new Date().getFullYear()) ? {} : { year: 'numeric' };
+  const show = (x) => fmtDay(x, { month: 'short', day: 'numeric', ...year });
+  return { from: show(from), to: show(to) };
+};
+// A stage's name, and the few words under it
+function fnName(s, d) {
+  if (s.kind === 'joined') { const { from, to } = fnDates(d); return [LA('Joined'), `${from} – ${to}`]; }
+  if (s.kind === 'time') return [LA('Played {n} min or more', { n: num(s.min) }), LA('on their first day')];
+  if (s.kind === 'chat') return [LA('Said something in chat'), LA('on their first day')];
+  if (s.kind === 'often') return [LA('Played on {n} days or more', { n: num(s.n) }), LA('of their first {n}', { n: num(s.within) })];
+  return [s.to === null ? LA('Day {n} or later', { n: num(s.from) }) : s.to === s.from ? LA('Day {n}', { n: num(s.from) }) : LA('Days {a}–{b}', { a: num(s.from), b: num(s.to) }), LA('on again')];
+}
+
+function anFunnelCard() {
+  fnState.box = anCard(LA('How far new players get'), null);
+  drawFunnel();
+  return fnState.box;
+}
+
+// The card: its name and switches in one row, the stages to change under it when asked for, then the figures beside the chart.
+function drawFunnel(busy = false) {
+  const { box, data: d, cfg } = fnState;
+  if (!box) return;
+  const at = document.activeElement?.closest?.('[data-fn]')?.dataset.fn; // what's drawn again keeps the focus
+  const key = cfg.cuts.join();
+  const seg = el('div', { class: 'seg', role: 'group', 'aria-label': LA('Stages') }, ...FN_PRESETS.map(([cuts, text]) => {
+    const b = el('button', { type: 'button', text, 'data-fn': `p${cuts}`, 'aria-pressed': String(cuts === key) });
+    b.addEventListener('click', () => { if (cuts !== key) setFunnel({ cuts: cuts.split(',').map(Number) }); });
+    return b;
+  }));
+  const adjust = el('button', { type: 'button', class: 'btn', 'data-fn': 'adjust', 'aria-expanded': String(fnState.open), text: LA('Adjust stages') });
+  adjust.addEventListener('click', () => { fnState.open = !fnState.open; drawFunnel(busy); });
+  const body = !d ? el('div', { class: 'empty', text: busy ? L('Loading…') : LA('This didn’t load. Pick the stages again to retry.') })
+    : el('div', { class: `fn-body${d.stages.length > 5 ? ' fn-many' : ''}` }, fnNumbers(d),
+      d.n ? fnChart(d) : el('div', { class: 'empty', text: LA('Nobody joined in that time. A longer range, or stages that end sooner, will find more players.') }));
+  box.classList.add('fn');
+  box.setAttribute('aria-busy', String(busy));
+  box.replaceChildren(...[
+    el('div', { class: 'card-head fn-top' }, el('h2', { text: LA('How far new players get') }), seg, adjust),
+    fnState.open ? fnEditor(cfg) : null, body,
+    d?.n && fnState.pick != null && d.stages[fnState.pick] ? fnPeople(d, fnState.pick) : null].filter(Boolean));
+  if (at) box.querySelector(`[data-fn="${at}"]`)?.focus({ preventScroll: true });
+}
+
+// ▲ 8: a share against the same one of those who joined in the range before (not for a few players: that's chance)
+function fnMoved(pct, was, of, n) {
+  const before = of >= 10 && n >= 10 && was != null ? Math.round((was / of) * 100) : pct;
+  return before === pct ? null : el('span', { class: `wk-delta wk-tone wk-${pct > before ? 'up' : 'down'}`, title: LA('{pct}% of those who joined in the {days} days before them', { pct: num(before), days: num(stats.days) }), text: `${pct > before ? '▲' : '▼'} ${num(Math.abs(pct - before))}` });
+}
+
+// The big figures: of the funnel's new players, how many were on at all from a day on, whichever stages they missed. The
+// last one is about other people (everyone who played in the range before), so it's under a heading of its own.
+function fnNumbers(d) {
+  const says = { 1: LA('came back another day'), 7: LA('still played a week on'), 30: LA('still played a month on'), 90: LA('still played three months on') };
+  const row = (n, of, label, sub, was, wasOf) => {
+    const pct = of ? Math.round((n / of) * 100) : null;
+    return el('div', { class: 'fn-num' }, el('b', { text: pct == null ? '–' : `${num(pct)}%` }),
+      el('span', {}, el('span', { class: 'fn-num-label' }, label, ' ', pct == null ? null : fnMoved(pct, was, wasOf, of)), el('span', { class: 'fn-num-sub', text: of ? sub : LA('Nobody to count yet') })));
+  };
+  const group = (title, ...rows) => el('div', { class: 'fn-group' }, el('h3', { text: title }), el('div', { class: 'fn-rows' }, ...rows));
+  const show = d.since.filter((s, i) => says[s.from] || i === d.since.length - 1);
+  const c = stats.server?.carried;
+  return el('div', { class: 'fn-nums' },
+    group(LAn(d.n, '{n} new player who joined {from} – {to}', '{n} new players who joined {from} – {to}', fnDates(d)),
+      ...show.map((s) => row(s.n, d.n, says[s.from] || LA('still played {n} days on', { n: num(s.from) }), LA('{back} of {n} new players', { back: num(s.n), n: num(d.n) }), s.was, d.before))),
+    c ? group(LA('Of everyone, new or not'), row(c.back, c.n, LA('back from the {n} days before', { n: num(stats.days) }), LA('{back} of {n} who played then', { back: num(c.back), n: num(c.n) }))) : null);
+}
+
+function fnChart(d) {
+  const st = d.stages, share = (v) => (v / d.n) * 100, pct = (v) => `${num(Math.round(share(v)))}%`;
+  const got = st.map((s) => s.here + s.skip); // did this one or a later one
+  const list = el('ol', { class: 'fn-stages', style: `--n:${st.length}` }, ...st.map((s, i) => {
+    const [name, sub] = fnName(s, d), end = i === st.length - 1;
+    const b = el('button', { type: 'button', class: 'fn-stage', 'data-fn': `s${i}`, 'aria-expanded': String(fnState.pick === i), style: `--got:${share(got[i])}%;--next:${share(end ? got[i] : got[i + 1])}%` },
+      el('span', { class: 'fn-head' }, el('span', { class: 'fn-name', text: name }), el('span', { class: 'fn-sub', text: sub })),
+      el('span', { class: 'fn-fig' }, el('b', { text: pct(s.here) }), el('span', { text: num(s.here) }), i ? fnMoved(Math.round(share(s.here)), s.was, d.before, d.n) : null),
+      el('span', { class: 'fn-plot', role: 'presentation' },
+        el('span', { class: 'fn-bar' }, el('i', { class: 'fn-here', style: `flex-basis:${share(s.here)}%` }), s.skip ? el('i', { class: 'fn-skip', style: `flex-basis:${share(s.skip)}%` }) : null),
+        el('i', { class: end ? 'fn-link fn-link-end' : 'fn-link' })),
+      el('span', { class: 'fn-foot' },
+        s.skip ? el('span', { text: LA('+{n} missed it', { n: num(s.skip) }) }) : null,
+        !end && s.last ? el('span', { text: LA('−{n} last seen here', { n: num(s.last) }) }) : null));
+    b.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      showTip(e.clientX, e.clientY, [{ label: name },
+        { value: pct(s.here), label: `${LA('Did this stage')} · ${num(s.here)}`, color: 'var(--series-1)' },
+        ...(i ? [{ value: pct(s.skip), label: `${LA('Missed it, but did a later one')} · ${num(s.skip)}`, color: 'color-mix(in oklab, var(--series-1) 45%, var(--surface))' },
+          { value: pct(d.n - got[i]), label: `${LA('Gone by then')} · ${num(d.n - got[i])}`, color: 'var(--grid)' },
+          { value: got[i - 1] ? `${num(Math.round((got[i] / got[i - 1]) * 100))}%` : '–', label: LA('of those who got to the stage before got this far') }] : [])]);
+    });
+    b.addEventListener('pointerleave', hideTip);
+    b.addEventListener('click', () => { closeTip(); fnState.pick = fnState.pick === i ? null : i; drawFunnel(); });
+    return el('li', {}, b);
+  }));
+  const key = (cls, text) => el('span', {}, el('span', { class: `key ${cls}` }), text);
+  return el('div', { class: 'fn-chart' }, el('div', { class: 'fn-scroll' }, list),
+    el('div', { class: 'legend' }, key('fn-key-here', LA('Did this stage')), key('fn-key-skip', LA('Missed it, but did a later one')), key('fn-key-gone', LA('Gone by then')),
+      el('span', { class: 'fn-hint', text: LA('Pick a stage to see who') })));
+}
+
+// Who's behind a stage: the newest of those who weren't seen after it, and of those who missed it and came back.
+function fnPeople(d, i) {
+  const s = d.stages[i], end = i === d.stages.length - 1;
+  const col = (title, n, list, none) => el('div', {}, el('h3', { text: `${title} · ${num(n)}` }),
+    ...(list.length ? list.slice(0, 5).map((p) => anPerson(p, LA('joined {date}', { date: fmt(p.joined, { month: 'short', day: 'numeric' }) }), dur(p.secs), LA('Time played since they joined'))) : [el('p', { class: 'reg-note', text: none })]),
+    n > 5 ? el('p', { class: 'reg-note', text: LA('The {n} who joined last.', { n: num(5) }) }) : null);
+  return el('div', { class: 'fn-people', 'aria-label': fnName(s, d)[0], role: 'group' },
+    col(end ? LA('Got this far') : LA('Not seen after this'), s.last, s.names.last, LA('Everyone who got here went on.')),
+    i && !end ? col(LA('Missed it, but did a later one'), s.skip, s.names.skipped, LA('Nobody.')) : null);
+}
+
+// The stages, to change. The days are stretches that always join up: moving where one ends moves where the next begins, so
+// none can overlap or leave a gap.
+function fnEditor(cfg) {
+  const { cuts, time, chat, often } = cfg;
+  const number = (id, value, min, max, label, set) => {
+    const n = el('input', { type: 'number', class: 'adm-input fn-n', 'data-fn': id, min: String(min), max: String(max), step: '1', inputmode: 'numeric', value: String(value), 'aria-label': label });
+    n.addEventListener('change', () => {
+      const v = Math.round(Number(n.value));
+      if (!n.value || !Number.isFinite(v)) { n.value = String(value); return; }
+      n.value = String(Math.max(min, Math.min(max, v)));
+      if (Number(n.value) !== value) set(Number(n.value));
+    });
+    return n;
+  };
+  const stretch = cuts.map((from, i) => {
+    const end = i === cuts.length - 1;
+    const drop = el('button', { type: 'button', class: 'btn btn-quiet fn-x', 'data-fn': `x${i}`, text: '×', title: LA('Join with the stage beside it'), 'aria-label': LA('Join with the stage beside it') });
+    drop.addEventListener('click', () => setFunnel({ cuts: cuts.filter((_, j) => j !== (end ? i : i + 1)) }));
+    return el('li', {}, ...(end ? [el('span', { text: LA('Day {n} or later', { n: num(from) }) })]
+      : LAparts('Days {a} to {b}', { a: num(from), b: number(`e${i}`, cuts[i + 1] - 1, from, (cuts[i + 2] ?? FN_MAX + 1) - 2, LA('Last day of this stage'), (v) => setFunnel({ cuts: cuts.map((c, j) => (j === i + 1 ? v + 1 : c)) })) })),
+    cuts.length > 1 ? drop : null);
+  });
+  const next = [2, 4, 7, 14, 30, 60, 90, 120, FN_MAX].find((c) => c > cuts.at(-1));
+  const add = el('button', { type: 'button', class: 'btn', 'data-fn': 'add', text: LA('Add a stage'), disabled: !next || cuts.length >= FN_CUTS ? '' : null });
+  add.addEventListener('click', () => setFunnel({ cuts: [...cuts, next] }));
+  const check = (id, on, set, ...words) => {
+    const box = el('input', { type: 'checkbox', 'data-fn': id });
+    box.checked = on;
+    box.addEventListener('change', () => set(box.checked));
+    return el('label', { class: 'fn-check' }, box, el('span', {}, ...words));
+  };
+  const within = often?.within ?? cuts.slice(1).find((c) => c >= 3) ?? cuts[1];
+  const least = often?.n ?? Math.min(3, within ?? 3);
+  const pick = el('select', { class: 'adm-input', 'data-fn': 'within', 'aria-label': LA('Counted over their first days') }, ...cuts.slice(1).map((c) => el('option', { value: String(c), text: num(c), selected: c === within ? '' : null })));
+  pick.addEventListener('change', () => setFunnel({ often: { n: least, within: Number(pick.value) } }));
+  const reset = el('button', { type: 'button', class: 'btn btn-quiet', 'data-fn': 'reset', text: LA('Reset') });
+  reset.addEventListener('click', () => setFunnel({ ...FN_PLAIN }));
+  return el('div', { class: 'fn-edit' },
+    el('div', {}, el('h3', { text: LA('Days since they joined') }), el('ol', { class: 'fn-cuts' }, ...stretch), el('div', { class: 'fn-acts' }, add, reset)),
+    el('div', {}, el('h3', { text: LA('Other stages') }), el('div', { class: 'fn-checks' },
+      check('time', !!time, (on) => setFunnel({ time: on ? 10 : 0 }), ...LAparts('Played {n} minutes or more on their first day', { n: number('min', time || 10, 1, 600, LA('Minutes'), (v) => setFunnel({ time: v })) })),
+      check('chat', chat, (on) => setFunnel({ chat: on }), LA('Said something in chat on their first day')),
+      cuts.length > 1 ? check('often', !!often, (on) => setFunnel({ often: on ? { n: least, within } : null }), ...LAparts('Played on {n} different days or more of their first {days}', {
+        n: number('least', least, 2, within, LA('Days'), (v) => setFunnel({ often: { n: v, within } })), days: pick })) : null)),
+    el('p', { class: 'reg-note fn-note', text: LA('Every stage follows the same new players. They joined long enough ago to have had a whole week in the last stage, so nobody counts as gone too early; stages that end sooner follow newer players. Day 1 is the day after they joined.') }));
 }
 
 // What new players' first day had in it, and the share of each kind who came back within a week.
 function anSignalsCard(nc) {
   const s = nc.signals;
-  const bandNames = [LA('Under 5 min'), LA('5–15 min'), LA('15–30 min'), LA('30 min – 1 h'), LA('1–2 h'), LA('2 h or more')];
+  const bandNames = [LA('Under 5 min'), LA('5–10 min'), LA('10–30 min'), LA('30 min – 1 h'), LA('1–2 h'), LA('2 h or more')];
   const groups = [
     [LA('Was anyone on when they joined?'), [[LA('Somebody was'), s.company.yes], [LA('Nobody was'), s.company.no]]],
     [LA('Did they say something in chat?'), [[LA('Yes'), s.chat.yes], [LA('No'), s.chat.no]]],
@@ -11775,6 +11938,8 @@ function anSignalsCard(nc) {
     // (a question nobody answered one way says nothing: no chat at all may only mean it isn't recorded)
   ].filter(([, rows]) => rows.every(([, x]) => x.n));
   groups.push([LA('How long did they play that day?'), nc.stayed.list.map((x, i) => [bandNames[i], x]).filter(([, x]) => x.n)]);
+  // first, all of them: what the rest is to be held against
+  if (nc.n) groups.unshift([LA('Back within a week'), [[LA('All of them'), { n: nc.n, back: nc.steps[2] }]]]);
   const few = 5;
   const top = Math.max(10, ...groups.flatMap(([, rows]) => rows.map(([, x]) => (x.n >= few ? anPct(x) : 0))));
   const row = ([name, x]) => {
@@ -11786,7 +11951,8 @@ function anSignalsCard(nc) {
       el('span', { class: 'num', text: pct == null ? '–' : `${num(pct)}%` }),
       el('span', { class: 'num muted', text: LA('of {n}', { n: num(x.n) }) }));
   };
-  return anCard(LA('What goes with coming back'), LA('new players’ first day, and the share back within a week'),
+  return anCard(LA('What goes with coming back'), LAn(nc.n, '{n} new player who joined {from} – {to}', '{n} new players who joined {from} – {to}', fnDates(nc)),
+    el('p', { class: 'an-whose', text: LA('Only their first week, so these can be newer players than the ones in the chart above.') }),
     ...(groups.at(-1)[1].length ? groups.map(([q, rows]) => el('div', { class: 'an-sig' }, el('h3', { text: q }), el('div', { class: 'an-hbars' }, ...rows.map(row))))
       : [el('div', { class: 'empty', text: LA('Nobody to count yet') })]),
     el('p', { class: 'reg-note', text: LA('These go together; that doesn’t prove one causes the other. A dash is fewer than {n} players, too few to say. A longer range counts more of them.', { n: few }) }));
@@ -11806,7 +11972,7 @@ function anPerson(p, line, figure, title) {
 // Who new players met on their first visit, and how many of those came back: often the ones who make people feel welcome.
 function anMetCard(nc) {
   return anCard(LA('Who new players meet'), null,
-    ...(nc.met.length ? nc.met.slice(0, 4).map((p) => anPerson(p, LA('on with {n} new players', { n: num(p.n) }), LA('{n} came back', { n: num(p.back) }), null))
+    ...(nc.met.length ? nc.met.map((p) => anPerson(p, LA('on with {n} new players', { n: num(p.n) }), LA('{n} came back', { n: num(p.back) }), null))
       : [el('div', { class: 'empty', text: LA('Nobody has been on with three new players in this time.') })]),
     el('p', { class: 'reg-note', text: LA('On together for five minutes or more of a new player’s first visit. Good people to ask to say hello.') }));
 }
@@ -14693,10 +14859,9 @@ const AFIND_ITEMS = [
   ['analytics', LA('Players each day'), null, 'server analytics new returning players per day growth', { find: anFind('server', LA('Players each day')) }],
   ['analytics', LA('Active players'), null, 'daily weekly monthly active players dau wau mau stickiness', { find: anFind('server', LA('Active players')) }],
   ['analytics', LA('Online at once'), null, 'peak concurrent most online average online', { find: anFind('server', LA('Online at once')) }],
-  ['analytics', LA('Coming back'), null, 'retention churn returning came back new players', { find: anFind('server', LA('Coming back')) }],
   ['analytics', LA('What stands out'), null, 'insights findings summary highlights analytics', { find: anFind('server', LA('What stands out')) }],
   ['analytics', LA('Players gained and lost'), null, 'growth churn gained lost net new returning resurrected', { find: anFind('server', LA('Players gained and lost')) }],
-  ['analytics', LA('How far new players get'), null, 'funnel onboarding new players first week conversion', { find: anFind('server', LA('How far new players get')) }],
+  ['analytics', LA('How far new players get'), null, 'funnel stages steps drop off onboarding new players first week month conversion retention churn returning came back coming back', { find: anFind('server', LA('How far new players get')) }],
   ['analytics', LA('What goes with coming back'), null, 'first day first session retention reasons chat deaths alone', { find: anFind('server', LA('What goes with coming back')) }],
   ['analytics', LA('Who new players meet'), null, 'welcome greeters helpers met new players', { find: anFind('server', LA('Who new players meet')) }],
   ['analytics', L('Retention'), null, 'retention curve months churn still playing', { find: anFind('server', L('Retention')) }],

@@ -34,12 +34,16 @@ Nothing yet.
   to reach us on Discord or by email.
 - Admin → Analytics is much more about your players now. **What stands out** says the important things in words at the top, and each one
   takes you to the figures behind it. Under it, the page is in five parts: growth, new players, who's still here, regulars, and when and from where.
-- **How far new players get**: how many stayed ten minutes, came back another day and played on three days, all in their first week.
-  **What goes with coming back** compares their first day: whether anyone was on, whether they said something in chat, whether they died and how
+- **How far new players get** is a funnel you can shape: pick First week, First month or Three months, or set your own stages (stretches of days that
+  never overlap, minutes played or a chat message on the first day, playing on several days). Someone who misses a stage and comes back later is
+  striped, not counted as gone. The big figures are beside it, and picking a stage shows who stopped there and who missed it. It takes the place of
+  Coming back, which was a card of its own.
+- **What goes with coming back** compares their first day: whether anyone was on, whether they said something in chat, whether they died and how
   long they played. **Who new players meet** shows who was on with them.
 - **Usually on by now** lists regulars who've been away for longer than is usual for them, while there's still time to say hello. Beside it are
   new players **becoming regulars** and players **back after a break**.
 - **Players gained and lost** each week, **How often people play**, the **best times for an event** and the quietest hour for a restart.
+- Fixed: Analytics went back to "Loading…" and the top of the page every minute.
 - The **Retention** chart from the Activity page is on Analytics too, the retention table has a row for everyone together, and Join addresses says
   how many of each address's new players came back.
 - Admin → Liveview: **Unload** a location to free some of your World caching, either all of it or only what's farther out than a distance you pick.

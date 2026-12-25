@@ -667,18 +667,26 @@ says that whoever already played then counts as new.
 - **Players each day**: returning at the bottom, new on top, as on Activity. **Active players**: each day's players and
   how many played in the 7 and 30 days up to it (daily, weekly, monthly), with the average daily share of the
   monthly count. **Online at once**: the most on together each day (a sweep over everyone's sessions) and the average.
-- **Coming back**: of new players, the share who played again on a later day, on their 7th day or later and on their
-  30th or later. Each follows those who joined over a stretch as long as the range, ending that many days ago, so all
-  of them have had the chance. Beside them, of those who played in the range before, how many played in this one.
+- **How far new players get**: a funnel whose stages the admin picks, from a request of its own
+  (`GET /api/admin/analytics/funnel?days=&tz=&cuts=1,7,30&time=10&chat=1&often=3-7`, `src/admin/funnel.js`; kept in the browser as
+  `analyticsFunnel`). `cuts` are the days each stretch begins on (1,7,30 is days 1–6, days 7–29 and day 30 on, day 1 being the day
+  after they joined), so stretches never overlap or leave a gap; the last has no end. Before them can come minutes played and a chat message on
+  the first day, and after the first stretch, playing on some number of days. Nobody has to go through the stages in order: each
+  counts who did it (solid), who didn't but did a later one (striped), and by what's missing, who had gone. Solid and striped together only
+  go down, and what they lose from one stage to the next is who was last seen in it. Every stage follows the same players: those
+  who joined over a stretch as long as the range, ending far enough back for all of them to have had a whole week of the last
+  stage. ▲/▼ is against the same stretch before, judged as it stood then (ranges up to 90 days, ten players or more in each).
+  The big figures beside it are of the same players: how many were on at all from day 1, 7, 30 or 90 on. The one under **Of everyone, new
+  or not** isn't about them: of all who played in the range before, how many played in this one (`carried`). Picking a stage
+  lists the newest five who were last seen in it and the newest five who missed it. Only the stages that come ready made are kept in `cache`.
 - **Session lengths** in seven bands, and the median. **Retention by week joined** (by month for a year): each of the
   last twelve weeks' (months') new players and the share who played in each of the 8 weeks (6 months) after the one
   they joined in; the period still going is marked "so far". **When players are on**: the average number on at each
   hour of the day. **Join addresses** comes from `/api/joins`, as on Activity, with the share of the new players who
   first came in by each address and were back within a week.
 - **New players' first week** (`newcomers`). It follows those who joined over a stretch as long as the range, ending eight days
-  ago, so each has had seven whole days to come back in, and the range before can be compared fairly. **How far new
-  players get** counts who stayed ten minutes or more on their first day, came back on a later day and played on three
-  days; whoever got further counts for the steps before too. A day is the one a session *began* on, so an evening that
+  ago, so each has had seven whole days to come back in, and the range before can be compared fairly. (They can be newer players
+  than the funnel's, whose stages reach further; the card says when they joined.) A day, here and in the funnel, is the one a session *began* on, so an evening that
   runs past midnight isn't coming back. **What goes with coming back** compares the share who came back by what their first
   day had in it: somebody on when they joined, a chat message of theirs, a death, and how long they played. Fewer
   than five players show a dash, and a question everyone answered the same way is left out. **Who new players meet**:

@@ -1,7 +1,7 @@
 // Admin → Analytics: the Page view (the website's own visits, src/admin/analytics.js), which says how many came and
 // what they looked at but never who, and the Server view (src/admin/serveranalytics.js): players each day, new and
-// returning, the most on at once, retention and the cohort table, from the server's sessions with other accounts merged
-// and hidden players left out; and what it says about people (src/admin/engagement.js): how far new players get and what
+// returning, the most on at once and the cohort table, from the server's sessions with other accounts merged
+// and hidden players left out; and what it says about people (src/admin/engagement.js): new players' first week and what
 // their first day was like, players gained and lost, and who to look out for. Both are for this server's admins only.
 import { env, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
@@ -45,7 +45,7 @@ describe('Admin → Analytics, Page', () => {
 });
 
 describe('Admin → Analytics, Server', () => {
-  it('players each day, new and returning, the most on at once and retention, from the sessions', async () => {
+  it('players each day, new and returning, and the most on at once, from the sessions', async () => {
     const a = await makeServer('an-server');
     const now = Math.floor(Date.now() / 1000);
     const today = Math.floor(now / DAY) * DAY;
@@ -75,9 +75,7 @@ describe('Admin → Analytics, Server', () => {
     expect(day(5)).toMatchObject({ players: 2, new: 1, peak: 2, sessions: 2 });
     expect(day(1)).toMatchObject({ players: 1, new: 0 }); // Alex's other account, and not Ghost
     expect(day(20)).toMatchObject({ players: 1, new: 1 });
-    // Alex came back another day and a week on; Steve hasn't come back (yet), and is too new for "a week on"
-    expect(d.retention.d1).toEqual({ n: 2, back: 1 });
-    expect(d.retention.d7).toEqual({ n: 1, back: 1 });
+    expect(d.carried).toEqual({ n: 0, back: 0 }); // nobody played in the 30 days before
     expect(d.lengths.counts.reduce((n, v) => n + v, 0)).toBe(6);
     expect(d.hours).toHaveLength(24);
     // the cohort table: weeks, the newest last, each with the share who played in the weeks after
@@ -128,8 +126,8 @@ describe('Admin → Analytics, Server', () => {
     const d = await (await call(`/${a.slug}/api/admin/analytics/server?days=30&tz=UTC`, { cookie: a.cookie })).json();
     const nc = d.newcomers;
     expect(nc.n).toBe(3);
-    expect(nc.steps).toEqual([3, 2, 1, 1]);
-    expect(nc.before).toEqual({ n: 1, steps: [1, 1, 0, 0] });
+    expect(nc.steps).toEqual([3, 2, 1]);
+    expect(nc.before).toEqual({ n: 1, steps: [1, 1, 0] });
     expect(nc.signals.company).toEqual({ yes: { n: 1, back: 1 }, no: { n: 2, back: 0 } });
     expect(nc.signals.chat).toEqual({ yes: { n: 1, back: 1 }, no: { n: 2, back: 0 } });
     expect(nc.signals.died).toEqual({ yes: { n: 1, back: 1 }, no: { n: 2, back: 0 } });
@@ -191,7 +189,7 @@ describe('Admin → Analytics, Server', () => {
   it('a server nobody has played on yet', async () => {
     const a = await makeServer('an-nobody');
     const d = await (await call(`/${a.slug}/api/admin/analytics/server?days=90`, { cookie: a.cookie })).json();
-    expect(d.newcomers).toMatchObject({ n: 0, steps: [0, 0, 0, 0], before: null, met: [], hosts: [] });
+    expect(d.newcomers).toMatchObject({ n: 0, steps: [0, 0, 0], before: null, met: [], hosts: [] });
     expect(d.flow.list).toEqual([]);
     expect(d.people.overdue).toEqual({ n: 0, list: [] });
     expect(d.slots.list).toEqual([]);

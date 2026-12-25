@@ -7,14 +7,13 @@
 //             monthly active players)
 //   totals    the range as a whole (and the same range before it, for ranges up to 90 days, so the tiles can say
 //             how it moved)
-//   retention of new players: how many came back on a later day, a week on and a month on (each of those who joined
-//             over a range as long, ending far enough back for them to have had the chance); and of those who played
-//             in the range before, how many played again in this one
+//   carried   of those who played in the range before, how many played again in this one (how far new players get is a
+//             request of its own, as its stages are the admin's to pick: src/admin/funnel.js)
 //   cohorts   the players who joined each of the last 12 weeks (months, for a year), and the share of them who played
 //             in each week (month) after the one they joined in: the classic retention table
 //   lengths   how long the range's sessions were, in a few bands
 //   hours     how many were on, on average, at each hour of the day
-//   newcomers, flow, people, habits, slots   how far new players get, players gained and lost, who to look out for, how
+//   newcomers, flow, people, habits, slots   new players' first week, players gained and lost, who to look out for, how
 //             often people play and the best times for an event: src/admin/engagement.js
 //   since     when the first session was recorded: whoever was already playing by then counts as new
 //
@@ -161,25 +160,13 @@ export async function compute(db, { tz, days: N, now }) {
   const strip = ({ who, ...rest }) => rest;
   const totals = { ...strip(cur), median_session: median, peak: Math.max(0, ...peak.slice(R)), before: before && strip(before) };
 
-  // retention of new players: back on a later day, on their 7th day or later, on their 30th or later. Each follows
-  // the players who joined over a stretch as long as the range, ending that many days ago, so all of them have had
-  // the chance (a 7-day range still says how many of those who joined a month and a week ago were still on a month on).
-  const later = (after) => {
-    let n = 0, came = 0;
-    for (const [k, fi] of firstDay) {
-      if (fi < R - after || fi > last - after) continue;
-      n++;
-      if ((playedOn.get(k) || []).some((i) => i >= fi + after)) came++;
-    }
-    return { n, back: came };
-  };
+  // of those who played in the range before, how many played again in this one
   let carried = null;
   if (before) {
     let back = 0;
     for (const k of before.who) if (cur.who.has(k)) back++;
     carried = { n: before.who.size, back };
   }
-  const retention = { d1: later(1), d7: later(7), d30: later(30), carried };
 
   // the cohorts: whole weeks (from Monday) or calendar months, the last twelve, and for each the share of its new
   // players who played in each period after the one they joined in (the current period, not over yet, is "so far")
@@ -219,7 +206,7 @@ export async function compute(db, { tz, days: N, now }) {
   const ctx = { all, R, last, N, end, sessions: kept, of: sessionsOf(kept), seen, firstDay, playedOn, info, keyOf };
 
   return {
-    tz, days: out, totals, retention,
+    tz, days: out, totals, carried,
     cohorts: { unit, after: AFTER[unit], list: cohorts },
     lengths: { bands: BANDS, counts: lengths },
     hours: hourSecs.map((s) => Math.round((s / (3600 * out.length)) * 100) / 100),
@@ -239,6 +226,6 @@ export async function serverAnalytics(env, url, who) {
   const days = RANGES.includes(asked) ? asked : 30;
   const tz = cleanTz(url.searchParams.get('tz')) || cleanTz(env.TZ_NAME) || 'UTC';
   const now = Math.floor(Date.now() / 1000);
-  const data = await cached(env.DB, `srvanalytics2:${days}:${tz}`, 300, () => compute(env.DB, { tz, days, now }));
+  const data = await cached(env.DB, `srvanalytics3:${days}:${tz}`, 300, () => compute(env.DB, { tz, days, now }));
   return json({ days, ...data });
 }
