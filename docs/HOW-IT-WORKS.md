@@ -654,6 +654,11 @@ players are doing, worked out from `sessions` and `players` the way the Activity
 (`src/stats/insights.js`, whose day and player helpers it uses): other accounts merged into their player, hidden players
 left out, days in the page's time zone, and kept five minutes in the `cache` table. It reads the range and enough before
 it for the 30-day active count, the range before (up to 90 days) and the cohort table's twelve whole weeks or months.
+The parts about people are worked out from the same reading in `src/admin/engagement.js`. On the page the cards are in
+five groups (Growth, New players, Who's still here, Regulars, When and from where), under the tiles and **What stands
+out**: up to six sentences the page picks from the figures (`anFindings` in app.js), each leading to its card. It says
+nothing about fewer than about ten players. When the range or its new players reach back to the first session recorded, a line
+says that whoever already played then counts as new.
 
 - Tiles: players, new players, players on a typical day (with the most on at once), and time played (with the sessions
   and the median session), each with ▲/▼ against the same length of time before, for ranges up to 90 days.
@@ -666,7 +671,30 @@ it for the 30-day active count, the range before (up to 90 days) and the cohort 
 - **Session lengths** in seven bands, and the median. **Retention by week joined** (by month for a year): each of the
   last twelve weeks' (months') new players and the share who played in each of the 8 weeks (6 months) after the one
   they joined in; the period still going is marked "so far". **When players are on**: the average number on at each
-  hour of the day. **Join addresses** comes from `/api/joins`, as on Activity.
+  hour of the day. **Join addresses** comes from `/api/joins`, as on Activity, with the share of the new players who
+  first came in by each address and were back within a week.
+- **New players' first week** (`newcomers`). It follows those who joined over a stretch as long as the range, ending eight days
+  ago, so each has had seven whole days to come back in, and the range before can be compared fairly. **How far new
+  players get** counts who stayed ten minutes or more on their first day, came back on a later day and played on three
+  days; whoever got further counts for the steps before too. A day is the one a session *began* on, so an evening that
+  runs past midnight isn't coming back. **What goes with coming back** compares the share who came back by what their first
+  day had in it: somebody on when they joined, a chat message of theirs, a death, and how long they played. Fewer
+  than five players show a dash, and a question everyone answered the same way is left out. **Who new players meet**:
+  who was on with at least three of them for five minutes or more of their first visit, and how many of those came back.
+- **Players gained and lost** (`flow`): for each of the last twelve weeks (months, for a year), its players who were on the period before
+  too, who came back after missing it, and who were new; and those from the period before who weren't on.
+- **Regulars** (`people`, as of now whatever the range): **Usually on by now** is anyone on five days or more in the 60 up
+  to their last who has now been away for four days to 30, and over 1.5 times as long as nearly all their breaks in that
+  time (the 90th percentile). Days when nobody at all played don't count towards that, so a server that was off isn't everyone
+  staying away. **Becoming regulars**: joined in the last 30 days, on three days or more and in the last week. **Back after a break**: on in
+  the last 7 days after 21 or more away.
+- **How often people play** (`habits`): players by how many days of the range they were on, each group's share of all the
+  time played, and the fewest players who make up half of it. **Best times for an event** (`slots`): the three hours of the
+  week with the most on, on average, over the range (28 days at least, 90 at most), at least three hours apart. The quietest hour is the
+  one with the fewest on in and around it.
+- **Retention** is the Activity page's chart (`/api/insights`), drawn here too.
+
+`scripts/dev/fake-analytics.mjs` fills a test server with months of players who come and go, to see all this with something in it.
 
 **Page** (`GET /api/admin/analytics`, `src/admin/analytics.js`) is website analytics kept in our own database
 (table `site_visits`), with no outside service. The page sends `POST /api/hit` with only its route (home, chat, combat,

@@ -1,7 +1,8 @@
 // Admin → Analytics: the Page view (the website's own visits, src/admin/analytics.js), which says how many came and
 // what they looked at but never who, and the Server view (src/admin/serveranalytics.js): players each day, new and
 // returning, the most on at once, retention and the cohort table, from the server's sessions with other accounts merged
-// and hidden players left out. Both are for this server's admins only.
+// and hidden players left out; and what it says about people (src/admin/engagement.js): how far new players get and what
+// their first day was like, players gained and lost, and who to look out for. Both are for this server's admins only.
 import { env, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { call, idCookie, makeServer, viewerCookie } from '../helpers.js';
@@ -90,6 +91,111 @@ describe('Admin → Analytics, Server', () => {
     expect(year.cohorts.unit).toBe('month');
     expect(year.totals.before).toBeNull();
     expect(year.days).toHaveLength(365);
+  });
+
+  it('new players’ first week, and what was different for the ones who came back', async () => {
+    const a = await makeServer('an-newcomers');
+    const now = Math.floor(Date.now() / 1000);
+    const today = Math.floor(now / DAY) * DAY;
+    const at = (daysAgo, hour) => today - daysAgo * DAY + hour * 3600;
+    const id = (n) => `00000000-0000-4000-8000-00000000b00${n}`;
+    const [HOST, STAYER, LEAVER, NIGHT, LATE, BEFORE] = [1, 2, 3, 4, 5, 6].map(id);
+    const player = (uuid, name, first) => exec(a, 'INSERT INTO players (uuid, name, first_seen) VALUES (?, ?, ?)', uuid, name, first);
+    const session = (uuid, s, e, host = null) => exec(a, 'INSERT INTO sessions (uuid, start_ts, end_ts, host) VALUES (?, ?, ?, ?)', uuid, s, e, host);
+    await player(HOST, 'Host', at(150, 1));
+    await session(HOST, at(150, 1), at(150, 2));
+    await session(HOST, at(20, 9), at(20, 12));
+    // on with Host, said something, died, and came back on two more days
+    await player(STAYER, 'Stayer', at(20, 10));
+    await session(STAYER, at(20, 10), at(20, 11), 'play.example.net');
+    await session(STAYER, at(18, 10), at(18, 11));
+    await session(STAYER, at(15, 10), at(15, 11));
+    await exec(a, "INSERT INTO chat (event_id, ts_ms, kind, uuid, name, text) VALUES ('an-1', ?, 'chat', ?, 'Stayer', 'hi')", (at(20, 10) + 60) * 1000, STAYER);
+    await exec(a, "INSERT INTO deaths (id, ts_ms, victim, victim_uuid, cause) VALUES (900, ?, 'Stayer', ?, 'fall')", (at(20, 10) + 120) * 1000, STAYER);
+    // two minutes on an empty server
+    await player(LEAVER, 'Leaver', at(19, 3));
+    await session(LEAVER, at(19, 3), at(19, 3) + 120, 'yt.example.net');
+    // an evening that ran on past midnight isn't coming back; a chat message on a later visit isn't the first day's
+    await player(NIGHT, 'Night', at(17, 23));
+    await session(NIGHT, at(17, 23), at(16, 1), 'yt.example.net');
+    // too new to have had a week: not counted yet
+    await player(LATE, 'Late', at(3, 5));
+    await session(LATE, at(3, 5), at(3, 6));
+    // joined in the range before this one, and never came back
+    await player(BEFORE, 'Before', at(50, 5));
+    await session(BEFORE, at(50, 5), at(50, 6));
+
+    const d = await (await call(`/${a.slug}/api/admin/analytics/server?days=30&tz=UTC`, { cookie: a.cookie })).json();
+    const nc = d.newcomers;
+    expect(nc.n).toBe(3);
+    expect(nc.steps).toEqual([3, 2, 1, 1]);
+    expect(nc.before).toEqual({ n: 1, steps: [1, 1, 0, 0] });
+    expect(nc.signals.company).toEqual({ yes: { n: 1, back: 1 }, no: { n: 2, back: 0 } });
+    expect(nc.signals.chat).toEqual({ yes: { n: 1, back: 1 }, no: { n: 2, back: 0 } });
+    expect(nc.signals.died).toEqual({ yes: { n: 1, back: 1 }, no: { n: 2, back: 0 } });
+    expect(nc.stayed.list.map((x) => x.n)).toEqual([1, 0, 0, 0, 1, 1]);
+    expect(nc.hosts).toContainEqual({ host: 'yt.example.net', n: 2, back: 0 });
+    expect(nc.hosts).toContainEqual({ host: 'play.example.net', n: 1, back: 1 });
+    expect(nc.met).toEqual([]); // (Host met one new player: too few to say)
+    expect(d.since).toBe(at(150, 1));
+    // a year has no range before it to compare with
+    const year = await (await call(`/${a.slug}/api/admin/analytics/server?days=365&tz=UTC`, { cookie: a.cookie })).json();
+    expect(year.newcomers.n).toBe(5);
+    expect(year.newcomers.before).toBeNull();
+  });
+
+  it('who to look out for, how often people play, and players gained and lost', async () => {
+    const a = await makeServer('an-people');
+    const now = Math.floor(Date.now() / 1000);
+    const today = Math.floor(now / DAY) * DAY;
+    const id = (n) => `00000000-0000-4000-8000-00000000c00${n}`;
+    // (each an hour, before the server's first moment today)
+    const plays = async (uuid, name, days, first = days[0]) => {
+      await exec(a, 'INSERT INTO players (uuid, name, first_seen) VALUES (?, ?, ?)', uuid, name, today - first * DAY);
+      for (const n of days) await exec(a, 'INSERT INTO sessions (uuid, start_ts, end_ts) VALUES (?, ?, ?)', uuid, today - n * DAY, today - n * DAY + 3600);
+    };
+    const every = (from, to, step = 1) => Array.from({ length: Math.floor((from - to) / step) + 1 }, (_, i) => from - i * step);
+    await plays(id(1), 'Steady', every(80, 1));
+    await plays(id(2), 'Slipping', every(70, 8, 2)); // every other day, then nothing for eight
+    await plays(id(3), 'Weekly', every(78, 8, 7)); // eight days is nothing new for them
+    await plays(id(4), 'Rising', [9, 7, 4, 2]);
+    await plays(id(5), 'Returned', [75, 74, 2]);
+    await plays(id(6), 'LongAgo', [300, 3]); // away since before what's read
+    await plays(id(7), 'Hidden', [70, 68, 66, 64, 62, 60, 8]);
+    await exec(a, "INSERT INTO hidden_players (name) VALUES ('Hidden')");
+
+    const d = await (await call(`/${a.slug}/api/admin/analytics/server?days=30&tz=UTC`, { cookie: a.cookie })).json();
+    expect(d.people.overdue.n).toBe(1);
+    expect(d.people.overdue.list[0]).toMatchObject({ name: 'Slipping', away: 8, every: 2 });
+    expect(d.people.rising.list.map((p) => [p.name, p.days])).toEqual([['Rising', 4]]);
+    expect(d.people.returned.list.map((p) => [p.name, p.gap]).sort()).toEqual([['LongAgo', 297], ['Returned', 72]]);
+    expect(JSON.stringify(d.people)).not.toContain('Hidden');
+
+    // six played in the 30 days: Steady 29 days, Slipping 11, Weekly 4 (at 29, 22, 15 and 8 days ago), Rising 4, two on one day
+    expect(d.habits.bands.map((b) => [b.from, b.to, b.n])).toEqual([[1, 1, 2], [2, 3, 0], [4, 7, 2], [8, 14, 1], [15, 30, 1]]);
+    expect(d.habits.half).toBe(1);
+    expect(d.slots.list[0].hour).toBe(0);
+    expect(d.slots.days).toBe(30);
+
+    // every whole week adds up: its players are the ones before, less the lost, and the new and the returned
+    const { list } = d.flow;
+    expect(list.length).toBeGreaterThan(8);
+    for (let i = 1; i < list.length; i++) {
+      const was = list[i - 1].kept + list[i - 1].new + list[i - 1].back;
+      expect(list[i].kept + list[i].lost).toBe(was);
+    }
+    expect(list.at(-1).now).toBe(true);
+    expect(list.reduce((n, w) => n + w.new, 0)).toBeGreaterThanOrEqual(1);
+  });
+
+  it('a server nobody has played on yet', async () => {
+    const a = await makeServer('an-nobody');
+    const d = await (await call(`/${a.slug}/api/admin/analytics/server?days=90`, { cookie: a.cookie })).json();
+    expect(d.newcomers).toMatchObject({ n: 0, steps: [0, 0, 0, 0], before: null, met: [], hosts: [] });
+    expect(d.flow.list).toEqual([]);
+    expect(d.people.overdue).toEqual({ n: 0, list: [] });
+    expect(d.slots.list).toEqual([]);
+    expect(d.since).toBeNull();
   });
 
   it('is for this server’s admins only', async () => {

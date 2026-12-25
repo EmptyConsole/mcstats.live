@@ -109,6 +109,7 @@ src/admin/              the Admin page's own routes
   admin.js, serveradmin.js, seasonadmin.js        Admin page actions
   analytics.js          a server's own page-view analytics (Admin → Analytics, Page); not the site's
   serveranalytics.js    its players over time (Admin → Analytics, Server): active players, retention, cohorts
+  engagement.js         and the people in them: new players' first week, gained and lost, who to look out for, event times
   imports/plan.js       Admin → Import data: Plan's rows staged, previewed, cut against mcstats's own time, imported, removed
   export.js             Admin → Export data: row counts and paged reads of everything a server holds (never secrets or emails)
 
@@ -167,7 +168,7 @@ mod/                    the Fabric mod (mod/versions/<mc>/), Paper plugin (mod/p
                         (mod/forge/<mc>/, a Gradle build of its own), Java, Gradle
 scripts/                what builds, checks and releases, at its top: mod-info, mod-release, github-release,
                         modrinth-release, zip (reads a file out of a jar), i18n-check, egg-tooltips.py (their names are in the mod's source and every dictionary)
-scripts/dev/            for trying things on a dev or test server: fake-network (+ fake-liveview), fake-plan,
+scripts/dev/            for trying things on a dev or test server: fake-network (+ fake-liveview), fake-analytics, fake-plan,
                         wizard-preview, test-chat-ingest
 scripts/discord/        setting the Discord app up: commands, emojis, setup (npm run discord:*)
 scripts/legacy/         the old single-server database's tools: copy-tenant, roster-sql (+ roster.example.json),

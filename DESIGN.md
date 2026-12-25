@@ -257,6 +257,14 @@ later close. A new page or Admin section adds its question to `REACH` or `REACH_
   week or month still going has a 1px dashed `--ink-2` outline inside its cell.
 - A breakdown into bands (Admin → Analytics' session lengths, `.an-hbars`) is labelled horizontal bars: the name, an 8px
   `--series-1` bar on `--surface-2`, the count and its share, as on the site analytics page.
+- Admin → Analytics' Server view is in groups of cards, each under a pixel heading (`.an-sec`: `400 30px var(--px-30)`, 28px
+  above it) with the question it answers beside it in 13px `--ink-2`. **What stands out** (`.an-finds`) comes first: a
+  sentence a row, 14px, after an 8px square: `--good`, `--warning`, `--critical`, or `--muted` for something that's just
+  so. The whole row is a button to the card it's from.
+- Steps some people don't get past (How far new players get, `.an-path`) are 14px bars, one a step, all to the same scale: how
+  many got there in `--series-1`, and the ones who fell away since the step before as its end at 28%.
+- Players gained and lost is stacked up from the line (stayed `--series-1`, back `--series-3`, new `--series-2`, 2px of the panel
+  between them) and down from it (lost, `--critical`). The week or month still going is at half strength, with none lost yet.
 - Admin → Analytics' **Server / Page** switch is a `.seg` at the right end of the range row (`.an-mode`); on a phone it
   wraps under the range, still at the right.
 - Week-against-week figures (`.wk-cell`) show the change as ▲/▼ and a percentage: `--good` up, `--critical` down,

@@ -4532,10 +4532,9 @@ function renderCalendar(d) {
 
 // Each month's new players: the share still coming back one week, two weeks … twelve weeks after they joined. Drawn
 // here rather than as a time chart: its x is weeks since joining. The newest month is the strongest line.
-function renderRetention(d) {
-  const root = $('#retention');
+// (Admin → Analytics draws it too, in a box of its own.)
+function renderRetention(d, root = $('#retention'), legend = $('#ret-legend')) {
   const list = (d?.cohorts || []).filter((c) => c.n > 0);
-  const legend = $('#ret-legend');
   // the newest month in the accent, older ones fading towards the background; pointing at a month's key picks its line out
   const shade = (i) => (i === list.length - 1 ? 'var(--series-1)' : `color-mix(in oklab, var(--series-1) ${Math.round(28 + (54 * i) / Math.max(1, list.length - 1))}%, var(--surface))`);
   const monthName = (m) => fmtDay(`${m}-15`, { month: 'short', year: 'numeric' });
@@ -4655,8 +4654,9 @@ async function renderJoins() {
   }
   root.replaceChildren(...joinsTable(ins.joins));
 }
-// The join addresses' table (or what to say when there are none), for Activity and Admin → Analytics.
-function joinsTable(d) {
+// The join addresses' table (or what to say when there are none), for Activity and Admin → Analytics, which also says how
+// many of the new players who came in by each one were back within a week (stayed: host -> { n, back }).
+function joinsTable(d, stayed = null) {
   if (!d.hosts.length) return [el('div', { class: 'empty', text: d.since ? L('Nobody joined in this range.') : L('No addresses yet. The mod records them from version 2.19.0.') })];
   const top = Math.max(...d.hosts.map((h) => h.players));
   const body = d.hosts.map((h) => el('tr', {},
@@ -4664,12 +4664,15 @@ function joinsTable(d) {
       el('span', { class: 'jn-bar', role: 'presentation' }, el('i', { style: `width:${Math.max(2, (h.players / top) * 100)}%` }))),
     el('td', { class: 'num', text: num(h.players) }),
     el('td', { class: 'num', text: num(h.new_players) }),
+    stayed ? joinsBack(stayed.get(h.host)) : null,
     el('td', { class: 'num muted', text: num(h.sessions) })));
   return [el('div', { class: 'an-scroll' }, el('table', { class: 'an-table jn-table' },
-    el('thead', {}, el('tr', {}, el('th', { text: L('Address') }), el('th', { class: 'num', text: L('Players') }), el('th', { class: 'num', text: L('New') }), el('th', { class: 'num', text: L('Sessions') }))),
+    el('thead', {}, el('tr', {}, el('th', { text: L('Address') }), el('th', { class: 'num', text: L('Players') }), el('th', { class: 'num', text: L('New') }),
+      stayed ? el('th', { class: 'num', text: LA('Came back') }) : null, el('th', { class: 'num', text: L('Sessions') }))),
     el('tbody', {}, ...body))),
   ...(d.unknown ? [el('p', { class: 'reg-note', text: Ln(d.unknown, '{n} session from before the mod sent addresses isn’t counted.', '{n} sessions from before the mod sent addresses aren’t counted.') })] : [])];
 }
+const joinsBack = (x) => el('td', { class: 'num', title: x?.n ? LA('{back} of {n} new players', { back: num(x.back), n: num(x.n) }) : null, text: x?.n ? `${num(Math.round((x.back / x.n) * 100))}%` : '–' });
 $('#jn-range').addEventListener('click', (e) => {
   const v = Number(e.target.closest('button')?.dataset.v);
   if (!v || v === ins.jnDays) return;
@@ -11015,7 +11018,7 @@ const AN_RANGES = [7, 30, 90, 365];
 const stats = {
   days: AN_RANGES.includes(Number(recall('analyticsDays'))) ? Number(recall('analyticsDays')) : 30,
   mode: recall('analyticsMode') === 'page' ? 'page' : 'server',
-  data: null, server: null, joins: null, noAdmins: true, req: 0,
+  data: null, server: null, joins: null, months: null, noAdmins: true, req: 0,
 };
 
 /* ---------- roles: what each sign-in may do ---------- */
@@ -11274,13 +11277,15 @@ async function showAnalytics() {
     stats.data = d;
   } else {
     const to = nowSec();
-    const [d, joins] = await Promise.all([
+    const [d, joins, months] = await Promise.all([
       api(`/api/admin/analytics/server?days=${days}&tz=${encodeURIComponent(TZ)}`),
       DUMMY ? null : api(`/api/joins?from=${to - days * 86400}&to=${to}`).catch(() => null),
+      loadInsights().catch(() => null), // (the Retention chart is Activity's)
     ]);
     if (req !== stats.req) return;
     stats.server = d;
     stats.joins = joins;
+    stats.months = months;
   }
   renderAnalytics();
 }
@@ -11397,7 +11402,17 @@ function renderAnalytics() {
   });
 }
 
-// The Server view: who plays, how many come back, and when.
+const anCard = (title, sub, ...kids) => el('section', { class: 'card' },
+  el('div', { class: 'card-head' }, el('h2', { text: title }), sub ? el('span', { class: 'card-sub', text: sub }) : null), ...kids);
+const anPct = (x) => (x?.n ? Math.round((x.back / x.n) * 100) : null);
+// "2 days", "1.3 days", in the page's language
+const anDays = (n) => new Intl.NumberFormat(LOCALE, { style: 'unit', unit: 'day', unitDisplay: 'long', maximumFractionDigits: 1 }).format(n);
+// A heading over a few cards, with the question they answer.
+const anSection = (title, about) => el('div', { class: 'an-sec' }, el('h2', { text: title }), el('p', { text: about }));
+
+// The Server view. It's laid out by what an admin wants to know: how the server is growing, whether new players stay,
+// who is still around weeks later, who the regulars are (and who's slipping away), and when everyone's on. What stands
+// out in all that is said in words at the top (anFindings).
 function renderServerAnalytics() {
   const d = stats.server;
   if (!d) return;
@@ -11423,8 +11438,7 @@ function renderServerAnalytics() {
     anTile(L('Time played'), LA('{n} h', { n: fmtHours(t.secs / 3600) }), moved(Math.round(t.secs / 3600), b && Math.round(b.secs / 3600), (h) => LA('{n} h', { n: num(h) })),
       t.median_session ? LA('{n} sessions, usually {time}', { n: num(t.sessions), time: dur(t.median_session) }) : range));
 
-  const card = (title, sub, ...kids) => el('section', { class: 'card' },
-    el('div', { class: 'card-head' }, el('h2', { text: title }), sub ? el('span', { class: 'card-sub', text: sub }) : null), ...kids);
+  const card = anCard;
   const dayTime = (x) => fmtDay(x.date, { weekday: 'short', month: 'short', day: 'numeric' });
   const dayAt = new Map(days.map((x) => [x.start, x]));
 
@@ -11479,6 +11493,20 @@ function renderServerAnalytics() {
       el('span', { class: 'num muted', text: `${num(Math.round((n / all) * 100))}%` }))))
       : el('div', { class: 'empty', text: LA('No sessions in this range yet.') }));
 
+  // how often people play, and how much of all the time played each group makes up
+  const hb = d.habits;
+  const people = hb.bands.reduce((n, x) => n + x.n, 0), hours_ = hb.bands.reduce((n, x) => n + x.secs, 0);
+  const mostN = Math.max(1, ...hb.bands.map((x) => x.n));
+  const habitsCard = card(LA('How often people play'), people ? LA('half the time played comes from {n} of {total} players', { n: num(hb.half), total: num(people) }) : null,
+    people ? el('div', { class: 'an-hbars an-habits' },
+      el('span', { class: 'an-hbar-h', text: LA('Days played on') }), el('span'), el('span', { class: 'an-hbar-h num', text: L('Players') }), el('span', { class: 'an-hbar-h num', text: LA('Of the time') }),
+      ...hb.bands.map((x) => el('div', { class: 'an-hbar' },
+        el('span', { class: 'an-hbar-name', text: x.to >= stats.days && x.from < x.to ? LA('{n} or more', { n: num(x.from) }) : x.from === x.to ? num(x.from) : `${num(x.from)}–${num(x.to)}` }),
+        el('span', { class: 'an-hbar-track', role: 'presentation' }, el('i', { style: `width:${x.n ? Math.max(1, (x.n / mostN) * 100) : 0}%` })),
+        el('span', { class: 'num', text: num(x.n) }),
+        el('span', { class: 'num muted', text: `${num(Math.round((x.secs / Math.max(1, hours_)) * 100))}%` }))))
+      : el('div', { class: 'empty', text: LA('No sessions in this range yet.') }));
+
   // the retention table: each week's (or month's) new players, and the share who played in each one after
   const co = d.cohorts;
   const weekly = co.unit === 'week';
@@ -11497,6 +11525,16 @@ function renderServerAnalytics() {
         text: `${num(Math.round(v))}%`,
       });
     })));
+  // and all of them together, for the weeks (months) that are over
+  const every = Array.from({ length: co.after }, (_, i) => {
+    let n = 0, sum = 0;
+    for (const c of co.list) if (c.shares[i] != null && i + 1 !== c.now) { n += c.n; sum += c.n * c.shares[i]; }
+    return n ? sum / n : null;
+  });
+  if (co.list.length > 1 && every.some((v) => v != null)) {
+    cohortRows.push(el('tr', { class: 'an-coh-all' }, el('th', { scope: 'row', text: LA('All of them') }), el('td', { class: 'num', text: num(co.list.reduce((n, c) => n + c.n, 0)) }),
+      ...every.map((v) => el('td', { class: v == null ? 'an-coh' : `an-coh an-lv${level(v)}`, text: v == null ? '' : `${num(Math.round(v))}%` }))));
+  }
   const cohortCard = card(weekly ? LA('Retention by week joined') : LA('Retention by month joined'),
     weekly ? LA('the share of each week’s new players who played in each week after') : LA('the share of each month’s new players who played in each month after'),
     co.list.length ? el('div', { class: 'an-scroll' }, el('table', { class: 'an-table an-cohorts' },
@@ -11510,21 +11548,53 @@ function renderServerAnalytics() {
   // when they're on: how many on average at each hour of the day
   const hours = el('div', { class: 'chart chart-bars', id: 'an-srv-hours' });
   const busiest = d.hours.reduce((m, v, h) => (v > d.hours[m] ? h : m), 0);
-  const hoursCard = card(LA('When players are on'), d.hours[busiest] ? LA('busiest around {hour}', { hour: hourName(busiest, false) }) : null, hours);
+  // (and the quietest, for a restart: the hour with the fewest on in it and around it, so the middle of a quiet night)
+  const calm = d.hours.map((_, h) => [-3, -2, -1, 0, 1, 2, 3].reduce((n, o) => n + d.hours[(h + o + 24) % 24] / 2 ** Math.abs(o), 0));
+  const quietest = calm.reduce((m, v, h) => (v < calm[m] ? h : m), 0);
+  const slotRows = d.slots.list.map((x) => el('li', {},
+    el('span', { class: 'an-slot-when', text: anSlot(x) }),
+    el('span', { class: 'an-slot-n', text: `${LA('{n} on average', { n: anAvg(x.avg) })} · ${LA('{n} different players', { n: num(x.players) })}` })));
+  const hoursCard = card(LA('When players are on'), d.hours[busiest] ? LA('busiest around {hour}, quietest around {quiet}', { hour: hourName(busiest, false), quiet: hourName(quietest, false) }) : null, hours,
+    slotRows.length ? el('div', { class: 'an-slots' }, el('h3', { text: LA('Best times for an event') }), el('ol', {}, ...slotRows),
+      el('p', { class: 'reg-note', text: LA('When the most players were on over the last {n} days. The quietest hour is a good one for a restart.', { n: num(d.slots.days) }) })) : null);
 
   // the addresses they came in by (as on Activity, for admins)
   const joinsBox = el('div', {});
   const joinsCard = card(L('Join addresses'), range, joinsBox);
-  if (stats.joins) joinsBox.replaceChildren(...joinsTable(stats.joins));
+  if (stats.joins) joinsBox.replaceChildren(...joinsTable(stats.joins, new Map(d.newcomers.hosts.map((h) => [h.host, h]))),
+    ...(stats.joins.hosts.length ? [el('p', { class: 'reg-note', text: LA('Came back: of the new players whose first visit was by that address, those who were on again within a week.') })] : []));
   else joinsBox.replaceChildren(el('div', { class: 'empty', text: LA('These couldn’t be loaded.') }));
 
-  root.replaceChildren(analyticsControls(), tiles, playersCard,
-    el('div', { class: 'grid2' }, activeCard, onlineCard),
-    el('div', { class: 'grid2' }, backCard, lengthsCard),
-    cohortCard,
-    el('div', { class: 'grid2' }, hoursCard, joinsCard),
-    el('p', { class: 'adm-intro', text: LA('From the sessions the mod records, in the server’s time zone, with each player’s other accounts counted as them and hidden players left out. A player is new on the day they were first seen.') }));
+  // how long each month's new players keep coming back (Activity's chart)
+  const months = el('div', { class: 'chart ret-chart' }), monthsKey = el('div', { class: 'legend ret-legend' });
+  const monthsCard = card(L('Retention'), L('share of each month’s new players still playing, week by week'), monthsKey, months);
+  monthsCard.classList.add('ret-card');
 
+  const flowBox = el('div', { class: 'chart', id: 'an-srv-flow' });
+  const flowCard = anFlowCard(d.flow, flowBox);
+  const began = d.since && days.length && d.since >= Math.min(days[0].start, Date.parse(`${d.newcomers.from}T00:00:00Z`) / 1000);
+
+  root.replaceChildren(...[analyticsControls(),
+    began ? el('p', { class: 'adm-note an-began', text: LA('The first session here is from {date}. Whoever was already playing by then counts as new that day, so early figures look better than they were.', { date: fmt(d.since, { month: 'short', day: 'numeric', year: 'numeric' }) }) }) : null,
+    tiles, anFindings(d),
+    anSection(LA('Growth'), LA('Is the server gaining players or losing them?')),
+    playersCard,
+    el('div', { class: 'grid2' }, flowCard, activeCard),
+    anSection(L('New players'), LA('Do they stay, and what was different for those who did?')),
+    el('div', { class: 'grid2' }, el('div', { class: 'an-col' }, anPathCard(d.newcomers), anMetCard(d.newcomers)), anSignalsCard(d.newcomers)),
+    anSection(LA('Who’s still here'), LA('How many of the players who joined keep coming back, weeks and months later?')),
+    el('div', { class: 'grid2 an-ret' }, monthsCard, backCard),
+    cohortCard,
+    anSection(LA('Regulars'), LA('Who keeps the server going, and who might need a hello?')),
+    anPeople(d.people),
+    el('div', { class: 'grid2' }, habitsCard, lengthsCard),
+    anSection(LA('When and from where'), LA('When is everyone on, and how did they find you?')),
+    el('div', { class: 'grid2' }, hoursCard, onlineCard),
+    joinsCard,
+    el('p', { class: 'adm-intro', text: LA('From the sessions the mod records, in the time zone this page shows, with each player’s other accounts counted as them and hidden players left out. A player is new on the day they were first seen.') })].filter(Boolean));
+
+  drawFlow(flowBox, d.flow);
+  renderRetention(stats.months, months, monthsKey);
   if (!days.length) return;
   const buckets = days.map((x, i) => ({ key: x.date, date: x.date, start: x.start, end: days[i + 1]?.start ?? x.start + 86400 }));
   renderBars(perDay, {
@@ -11568,6 +11638,212 @@ function renderServerAnalytics() {
     fmtValue: anAvg, fmtTime: when,
   });
   drawHourBars(hours, d.hours);
+}
+
+// "Sat, 8 PM – 9 PM": a time of the week (src/admin/engagement.js slots)
+const anSlot = (x) => `${DOW_SHOW[x.dow]}, ${hourName(x.hour, false)} – ${hourName((x.hour + 1) % 24, false)}`;
+
+// What stands out: a few sentences picked from everything on the page, the ones an admin could do something about first.
+// Each leads to the card it's from. Nothing is said about fewer than a handful of players, where chance is most of it.
+function anFindings(d) {
+  const out = []; // [tone, words, the card's title]
+  const nc = d.newcomers;
+  const share = (a, n) => Math.round((a / n) * 100);
+  const [joined, stayed, back] = nc.steps;
+  if (nc.n >= 10) {
+    const pct = share(back, joined), was = nc.before?.n >= 10 ? share(nc.before.steps[2], nc.before.n) : null;
+    const vars = { pct: num(pct), was: num(was ?? 0) };
+    if (was != null && pct - was >= 5) out.push(['good', LA('{pct}% of new players came back within a week, up from {was}% before.', vars), LA('How far new players get')]);
+    else if (was != null && was - pct >= 5) out.push(['bad', LA('{pct}% of new players came back within a week, down from {was}% before.', vars), LA('How far new players get')]);
+    else out.push(['', LA('{pct}% of new players came back within a week.', vars), LA('How far new players get')]);
+    const left = share(joined - stayed, joined);
+    if (left >= 25) out.push(['bad', LA('{pct}% of new players left within ten minutes and weren’t back that week. The first minutes on the server are the place to start.', { pct: num(left) }), LA('How far new players get')]);
+  }
+  // the first day's biggest difference
+  const says = {
+    company: (v) => LA('New players come back more when somebody is on: {a}%, against {b}% of those who joined an empty server.', v),
+    chat: (v) => LA('New players who said something in chat came back more: {a}%, against {b}% of those who didn’t.', v),
+    died: null,
+  };
+  const gaps = Object.entries(nc.signals).filter(([k, x]) => says[k] && x.yes.n >= 8 && x.no.n >= 8)
+    .map(([k, x]) => [k, anPct(x.yes), anPct(x.no)]).filter(([, a, b]) => a - b >= 10).sort((x, y) => (y[1] - y[2]) - (x[1] - x[2]));
+  if (gaps.length) out.push(['good', says[gaps[0][0]]({ a: num(gaps[0][1]), b: num(gaps[0][2]) }), LA('What goes with coming back')]);
+  const od = d.people.overdue;
+  if (od.n) out.push(['warn', LAn(od.n, '{n} regular has been away for longer than is usual for them.', '{n} regulars have been away for longer than is usual for them.'), LA('Usually on by now')]);
+  const f = d.flow.list.filter((x) => !x.now).at(-1);
+  if (f && f.lost + f.new + f.back >= 5) {
+    const up = f.new + f.back, vars = { a: num(up), b: num(f.lost) };
+    out.push([up >= f.lost ? 'good' : 'bad', d.flow.unit === 'week' ? LA('Last week the server gained {a} players and lost {b}.', vars) : LA('Last month the server gained {a} players and lost {b}.', vars), LA('Players gained and lost')]);
+  }
+  const best = d.slots.list[0];
+  if (best && best.players >= 4) out.push(['', LA('{when} is when the most players are on: a good time for an event.', { when: anSlot(best) }), LA('When players are on')]);
+  if (!out.length) return null;
+  return anCard(LA('What stands out'), null, el('ul', { class: 'an-finds' }, ...out.slice(0, 6).map(([tone, text, title]) => {
+    const b = el('button', { type: 'button', class: `an-find${tone ? ` an-find-${tone}` : ''}` }, el('i', { 'aria-hidden': 'true' }), el('span', { text }), el('span', { class: 'an-find-go', 'aria-hidden': 'true', text: '↓' }));
+    b.addEventListener('click', () => { const c = afindCard($('#analytics'), title); if (c) revealAfind(c); });
+    return el('li', {}, b);
+  })));
+}
+
+// How far new players get in their first week: each step a bar, with the ones who didn't get to it from the step before
+// as its pale end.
+function anPathCard(nc) {
+  const names = [LA('Joined'), LA('Stayed ten minutes'), LA('Came back another day'), LA('Played on three days')];
+  const lost = [null, LA('left sooner'), LA('didn’t come back'), LA('stopped there')];
+  const day = (x) => fmtDay(x, { month: 'short', day: 'numeric' });
+  const title = LA('How far new players get');
+  if (!nc.n) return anCard(title, null, el('div', { class: 'empty', text: LA('Nobody joined between {from} and {to}. New players show here once they’ve had a week to come back in.', { from: day(nc.from), to: day(nc.to) }) }));
+  const w = (v) => (v / nc.n) * 100;
+  return anCard(title, LA('joined {from} – {to}, in their first week', { from: day(nc.from), to: day(nc.to) }),
+    el('ol', { class: 'an-path' }, ...nc.steps.map((v, i) => {
+      const prev = i ? nc.steps[i - 1] : v;
+      const pct = Math.round(w(v)), was = i && nc.before?.n >= 10 && nc.n >= 10 ? Math.round((nc.before.steps[i] / nc.before.n) * 100) : null; // (a few players' change is chance)
+      return el('li', { class: 'an-step' },
+        el('span', { class: 'an-step-name', text: names[i] }),
+        el('span', { class: 'an-step-n' }, el('b', { text: num(v) }), i ? ` ${num(pct)}%` : null,
+          was == null || pct === was ? null : el('span', { class: `wk-delta wk-tone wk-${pct > was ? 'up' : 'down'}`, title: LA('{pct}% in the {days} days before', { pct: num(was), days: num(stats.days) }), text: `${pct > was ? '▲' : '▼'} ${num(Math.abs(pct - was))}` })),
+        el('span', { class: 'an-step-bar', role: 'presentation' }, el('i', { style: `width:${w(v)}%` }), el('i', { class: 'an-step-lost', style: `width:${w(prev - v)}%` })),
+        i && prev > v ? el('span', { class: 'an-step-sub', text: `${num(prev - v)} ${lost[i]}` }) : null);
+    })));
+}
+
+// What new players' first day had in it, and the share of each kind who came back within a week.
+function anSignalsCard(nc) {
+  const s = nc.signals;
+  const bandNames = [LA('Under 5 min'), LA('5–15 min'), LA('15–30 min'), LA('30 min – 1 h'), LA('1–2 h'), LA('2 h or more')];
+  const groups = [
+    [LA('Was anyone on when they joined?'), [[LA('Somebody was'), s.company.yes], [LA('Nobody was'), s.company.no]]],
+    [LA('Did they say something in chat?'), [[LA('Yes'), s.chat.yes], [LA('No'), s.chat.no]]],
+    [LA('Did they die?'), [[LA('Yes'), s.died.yes], [LA('No'), s.died.no]]],
+    // (a question nobody answered one way says nothing: no chat at all may only mean it isn't recorded)
+  ].filter(([, rows]) => rows.every(([, x]) => x.n));
+  groups.push([LA('How long did they play that day?'), nc.stayed.list.map((x, i) => [bandNames[i], x]).filter(([, x]) => x.n)]);
+  const few = 5;
+  const top = Math.max(10, ...groups.flatMap(([, rows]) => rows.map(([, x]) => (x.n >= few ? anPct(x) : 0))));
+  const row = ([name, x]) => {
+    const pct = x.n >= few ? anPct(x) : null;
+    const title = LA('{back} of {n} new players', { back: num(x.back), n: num(x.n) });
+    return el('div', { class: 'an-hbar', title },
+      el('span', { class: 'an-hbar-name', text: name }),
+      el('span', { class: 'an-hbar-track', role: 'presentation' }, el('i', { style: `width:${pct ? Math.max(1, (pct / top) * 100) : 0}%` })),
+      el('span', { class: 'num', text: pct == null ? '–' : `${num(pct)}%` }),
+      el('span', { class: 'num muted', text: LA('of {n}', { n: num(x.n) }) }));
+  };
+  return anCard(LA('What goes with coming back'), LA('new players’ first day, and the share back within a week'),
+    ...(groups.at(-1)[1].length ? groups.map(([q, rows]) => el('div', { class: 'an-sig' }, el('h3', { text: q }), el('div', { class: 'an-hbars' }, ...rows.map(row))))
+      : [el('div', { class: 'empty', text: LA('Nobody to count yet') })]),
+    el('p', { class: 'reg-note', text: LA('These go together; that doesn’t prove one causes the other. A dash is fewer than {n} players, too few to say. A longer range counts more of them.', { n: few }) }));
+}
+
+// A player in one of the lists: their head and name, a line about them, and a figure. (As Regulars who stopped.)
+function anPerson(p, line, figure, title) {
+  knownNames.set(p.uuid, p.name);
+  const a = el('a', { class: 'reg-row', href: `#/player/${p.uuid}` },
+    headImg(p.name, 24, { width: 24, height: 24, class: 'reg-head' }),
+    el('span', { class: 'reg-who' }, teamName(el('span', { class: 'reg-name', text: shownName(p.name) }), p.name), el('span', { class: 'reg-when', text: line })),
+    el('span', { class: 'reg-time num', title, text: figure }));
+  a.addEventListener('pointerenter', () => prefetchPlayer(p.uuid));
+  return a;
+}
+
+// Who new players met on their first visit, and how many of those came back: often the ones who make people feel welcome.
+function anMetCard(nc) {
+  return anCard(LA('Who new players meet'), null,
+    ...(nc.met.length ? nc.met.slice(0, 4).map((p) => anPerson(p, LA('on with {n} new players', { n: num(p.n) }), LA('{n} came back', { n: num(p.back) }), null))
+      : [el('div', { class: 'empty', text: LA('Nobody has been on with three new players in this time.') })]),
+    el('p', { class: 'reg-note', text: LA('On together for five minutes or more of a new player’s first visit. Good people to ask to say hello.') }));
+}
+
+// Three lists of names: the regulars to miss, the new players to encourage and the ones to welcome back.
+function anPeople(p) {
+  const list = (title, x, none, note, line, timeTitle) => anCard(title, x.n ? num(x.n) : null,
+    ...(x.list.length ? x.list.map((r) => anPerson(r, line(r), dur(r.secs), timeTitle)) : [el('div', { class: 'empty', text: none })]),
+    el('p', { class: 'reg-note', text: note }));
+  const month = LA('Time played in the last 30 days');
+  return el('div', { class: 'an-three' },
+    list(LA('Usually on by now'), p.overdue, LA('No regulars are away for longer than usual.'),
+      LA('Regulars whose break is longer than nearly all their others, up to 30 days. The most active first.'),
+      (r) => LA('Away {away}, usually {usual} between visits', { away: anDays(r.away), usual: anDays(r.every) }), L('Time played in their last 30 days on')),
+    list(LA('Becoming regulars'), p.rising, LA('No new players on three days or more yet.'),
+      LA('Joined in the last 30 days and already on three days or more.'),
+      (r) => LA('On {days} so far, joined {ago}', { days: anDays(r.days), ago: ago(r.joined) }), month),
+    list(LA('Back after a break'), p.returned, LA('Nobody has come back from a long break this week.'),
+      LA('On in the last 7 days after three weeks or more away.'),
+      (r) => LA('Was away {away}', { away: anDays(r.gap) }), month));
+}
+
+// Players gained and lost: each week's (month's) players over the line, by where they came from, and under it the ones
+// from the week before who weren't on.
+function anFlowCard(f, box) {
+  const weekly = f.unit === 'week';
+  const last = f.list.filter((x) => !x.now).at(-1);
+  const net = last ? last.new + last.back - last.lost : 0;
+  return anCard(LA('Players gained and lost'), last ? (weekly ? LA('{n} last week', { n: `${net > 0 ? '+' : net < 0 ? '−' : ''}${num(Math.abs(net))}` }) : LA('{n} last month', { n: `${net > 0 ? '+' : net < 0 ? '−' : ''}${num(Math.abs(net))}` })) : null,
+    el('div', { class: 'legend' }, anKey('var(--series-1)', LA('Stayed on')), anKey('var(--series-3)', LA('Back again')), anKey('var(--series-2)', L('New')), anKey('var(--critical)', LA('Lost'))),
+    f.list.length ? box : el('div', { class: 'empty', text: LA('This needs two whole weeks of players.') }),
+    el('p', { class: 'reg-note', text: weekly ? LA('Lost: on the week before but not this one. Weeks start on Monday, and the one still going has none lost yet.') : LA('Lost: on the month before but not this one. The month still going has none lost yet.') }));
+}
+function drawFlow(root, f) {
+  if (!f.list.length) return;
+  const weekly = f.unit === 'week';
+  const parts = [['kept', 'var(--series-1)'], ['back', 'var(--series-3)'], ['new', 'var(--series-2)']];
+  const lostOf = (x) => (x.now ? 0 : x.lost);
+  const name = (x) => (weekly ? fmtDay(x.start, { month: 'short', day: 'numeric' }) : fmtDay(`${x.start}-15`, { month: 'short' }));
+  const draw = () => {
+    root.replaceChildren();
+    const W = Math.max(260, root.clientWidth), H = root.clientHeight || 240;
+    const m = { l: 34, r: 4, t: 10, b: 24 };
+    const pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const up = Math.max(1, ...f.list.map((x) => x.kept + x.back + x.new)), down = Math.max(0, ...f.list.map(lostOf));
+    const step = Math.max(1, niceStep((up + down) / 5));
+    const hi = Math.ceil(up / step) * step, lo = Math.ceil(down / step) * step;
+    const y = (v) => m.t + ((hi - v) / (hi + lo)) * ph;
+    const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': LA('Players gained and lost') });
+    for (let v = -lo; v <= hi; v += step) {
+      if (v) svg.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: 'gridline' }));
+      const tx = sv('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'axis-text' });
+      tx.textContent = v < 0 ? `−${num(-v)}` : num(v);
+      svg.append(tx);
+    }
+    const slot = pw / f.list.length, bw = Math.min(28, slot * 0.7);
+    const every = Math.ceil(46 / slot);
+    f.list.forEach((x, i) => {
+      const cx = m.l + slot * (i + 0.5);
+      let at = 0;
+      for (const [k, color] of parts) {
+        if (!x[k]) continue;
+        const a = y(at + x[k]), b = y(at);
+        // (2px of the panel between one part and the next)
+        svg.append(sv('rect', { x: cx - bw / 2, y: a, width: bw, height: Math.max(1, b - a - (at ? 2 : 0)), style: `fill:${color}`, class: x.now ? 'an-flow-now' : '' }));
+        at += x[k];
+      }
+      const lost = lostOf(x);
+      if (lost) svg.append(sv('rect', { x: cx - bw / 2, y: y(0) + 1, width: bw, height: Math.max(1, y(-lost) - y(0) - 1), style: 'fill:var(--critical)' }));
+      if ((f.list.length - 1 - i) % every === 0) {
+        const tx = sv('text', { x: cx, y: H - 6, 'text-anchor': 'middle', class: 'axis-text' });
+        tx.textContent = name(x);
+        keepInside(tx, cx, W);
+        svg.append(tx);
+      }
+      const hit = sv('rect', { x: m.l + slot * i, y: m.t, width: slot, height: ph, fill: 'transparent' });
+      const show = (e) => showTip(e.clientX, e.clientY, [
+        { value: Ln(x.kept + x.back + x.new, '{n} player', '{n} players') },
+        { value: num(x.new), label: L('new'), color: 'var(--series-2)' },
+        { value: num(x.back), label: LA('back after missing one or more'), color: 'var(--series-3)' },
+        { value: num(x.kept), label: weekly ? LA('also on the week before') : LA('also on the month before'), color: 'var(--series-1)' },
+        ...(x.now ? [] : [{ value: num(x.lost), label: LA('lost'), color: 'var(--critical)' }]),
+        { label: `${weekly ? LA('Week of') + ' ' : ''}${name(x)}${x.now ? ` (${LA('so far')})` : ''}` },
+      ]);
+      hit.addEventListener('pointermove', show);
+      hit.addEventListener('pointerdown', show);
+      hit.addEventListener('pointerleave', hideTip);
+      svg.append(hit);
+    });
+    svg.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: 'baseline' }));
+    root.append(svg);
+  };
+  redraws.set(root, draw);
+  draw();
 }
 
 // Average players on at each hour of the day, as 24 bars (the hours in the server's time zone).
@@ -14357,6 +14633,17 @@ const AFIND_ITEMS = [
   ['analytics', LA('Active players'), null, 'daily weekly monthly active players dau wau mau stickiness', { find: anFind('server', LA('Active players')) }],
   ['analytics', LA('Online at once'), null, 'peak concurrent most online average online', { find: anFind('server', LA('Online at once')) }],
   ['analytics', LA('Coming back'), null, 'retention churn returning came back new players', { find: anFind('server', LA('Coming back')) }],
+  ['analytics', LA('What stands out'), null, 'insights findings summary highlights analytics', { find: anFind('server', LA('What stands out')) }],
+  ['analytics', LA('Players gained and lost'), null, 'growth churn gained lost net new returning resurrected', { find: anFind('server', LA('Players gained and lost')) }],
+  ['analytics', LA('How far new players get'), null, 'funnel onboarding new players first week conversion', { find: anFind('server', LA('How far new players get')) }],
+  ['analytics', LA('What goes with coming back'), null, 'first day first session retention reasons chat deaths alone', { find: anFind('server', LA('What goes with coming back')) }],
+  ['analytics', LA('Who new players meet'), null, 'welcome greeters helpers met new players', { find: anFind('server', LA('Who new players meet')) }],
+  ['analytics', L('Retention'), null, 'retention curve months churn still playing', { find: anFind('server', L('Retention')) }],
+  ['analytics', LA('Usually on by now'), null, 'at risk churn slipping away inactive regulars missing', { find: anFind('server', LA('Usually on by now')) }],
+  ['analytics', LA('Becoming regulars'), null, 'rising promising new players active', { find: anFind('server', LA('Becoming regulars')) }],
+  ['analytics', LA('Back after a break'), null, 'returned comeback returning players', { find: anFind('server', LA('Back after a break')) }],
+  ['analytics', LA('How often people play'), null, 'engagement frequency days played habits power users', { find: anFind('server', LA('How often people play')) }],
+  ['analytics', LA('When players are on'), LA('Best times for an event'), 'event time schedule best hour restart maintenance quiet', { find: anFind('server', LA('When players are on')) }],
   ['analytics', LA('Session lengths'), null, 'session duration how long sessions last', { find: anFind('server', LA('Session lengths')) }],
   ['analytics', LA('Retention by week joined'), null, 'cohort cohorts retention table', { find: anFind('server', LA('Retention by week joined'), LA('Retention by month joined')) }],
   ['analytics', LA('When players are on'), null, 'busy hours time of day peak hours', { find: anFind('server', LA('When players are on')) }],

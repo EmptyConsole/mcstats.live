@@ -14,6 +14,9 @@
 //             in each week (month) after the one they joined in: the classic retention table
 //   lengths   how long the range's sessions were, in a few bands
 //   hours     how many were on, on average, at each hour of the day
+//   newcomers, flow, people, habits, slots   how far new players get, players gained and lost, who to look out for, how
+//             often people play and the best times for an event: src/admin/engagement.js
+//   since     when the first session was recorded: whoever was already playing by then counts as new
 //
 // Read from sessions and the players table the way the Activity page's playerbase sections are (src/stats/insights.js,
 // whose helpers this uses): other accounts merged into the player they belong to, hidden players left out, days in the
@@ -24,6 +27,7 @@ import { cleanTz, json } from '../core/util.js';
 import { POLL_SECONDS } from '../stats/poll.js';
 import { dayIndex, daysIn, playerKeys, zone } from '../stats/insights.js';
 import { isAdmin } from './admin.js';
+import { CHANCE, flow, habits, newcomers, people, sessionsOf, slots } from './engagement.js';
 
 const DAY = 86400;
 const RANGES = [7, 30, 90, 365];
@@ -65,15 +69,16 @@ export async function compute(db, { tz, days: N, now }) {
   const back = (n) => z.dayStart(today - n * DAY + 12 * 3600);
   const unit = N >= 365 ? 'month' : 'week';
   // The days read: the range, and before it enough for the 30-day active count, the range before (to compare
-  // with, up to 90 days) and the cohort table's twelve whole weeks or months.
-  const look = unit === 'month' ? 400 : Math.max(2 * N, N + 30, 7 * (COHORTS + 1));
+  // with, up to 90 days, and the time its new players had to come back) and the cohort table's twelve whole weeks or
+  // months, with one more before them to see who was gained and lost.
+  const look = unit === 'month' ? 430 : Math.max(2 * N + CHANCE + 1, N + 30, 7 * (COHORTS + 2));
   const all = daysIn(z, back(look - 1), end);
   const R = Math.max(0, all.length - N); // the index of the range's first day
   const rangeStart = all[R].start;
   const last = all.length - 1;
   const { keyOf, info } = await playerKeys(db);
 
-  const sessions = await db.prepare('SELECT uuid, start_ts, end_ts FROM sessions WHERE end_ts >= ? AND start_ts < ? ORDER BY start_ts')
+  const sessions = await db.prepare('SELECT uuid, start_ts, end_ts, host FROM sessions WHERE end_ts >= ? AND start_ts < ? ORDER BY start_ts')
     .bind(all[0].start - POLL_SECONDS, end).raw();
 
   const seen = all.map(() => new Set());
@@ -83,11 +88,13 @@ export async function compute(db, { tz, days: N, now }) {
   const lengths = Array(BANDS.length + 1).fill(0);
   const spans = [];
   const events = [];
-  for (const [uuid, s, e0] of sessions) {
+  const kept = []; // [key, uuid, start, end, host], for src/admin/engagement.js
+  for (const [uuid, s, e0, host] of sessions) {
     const k = keyOf.get(uuid);
     if (!k) continue;
     const e = Math.min(end, e0 + POLL_SECONDS);
     if (e <= s) continue;
+    kept.push([k, uuid, s, e, host]);
     const first = dayIndex(all, s);
     if (first >= 0) begun[first]++;
     for (let i = Math.max(0, first); i <= last && all[i].start < e; i++) {
@@ -158,13 +165,13 @@ export async function compute(db, { tz, days: N, now }) {
   // the players who joined over a stretch as long as the range, ending that many days ago, so all of them have had
   // the chance (a 7-day range still says how many of those who joined a month and a week ago were still on a month on).
   const later = (after) => {
-    let n = 0, kept = 0;
+    let n = 0, came = 0;
     for (const [k, fi] of firstDay) {
       if (fi < R - after || fi > last - after) continue;
       n++;
-      if ((playedOn.get(k) || []).some((i) => i >= fi + after)) kept++;
+      if ((playedOn.get(k) || []).some((i) => i >= fi + after)) came++;
     }
-    return { n, back: kept };
+    return { n, back: came };
   };
   let carried = null;
   if (before) {
@@ -202,11 +209,26 @@ export async function compute(db, { tz, days: N, now }) {
   // (none before the server had any players)
   while (cohorts.length && !cohorts[0].n) cohorts = cohorts.slice(1);
 
+  // the rest is about people (src/admin/engagement.js)
+  const lastBefore = new Map();
+  for (const [uuid, ts] of await db.prepare('SELECT uuid, MAX(end_ts) FROM sessions WHERE end_ts < ? GROUP BY uuid').bind(all[0].start - POLL_SECONDS).raw()) {
+    const k = keyOf.get(uuid);
+    if (k) lastBefore.set(k, Math.max(ts, lastBefore.get(k) || 0));
+  }
+  const since = await db.prepare('SELECT MIN(start_ts) AS ts FROM sessions').first();
+  const ctx = { all, R, last, N, end, sessions: kept, of: sessionsOf(kept), seen, firstDay, playedOn, info, keyOf };
+
   return {
     tz, days: out, totals, retention,
     cohorts: { unit, after: AFTER[unit], list: cohorts },
     lengths: { bands: BANDS, counts: lengths },
     hours: hourSecs.map((s) => Math.round((s / (3600 * out.length)) * 100) / 100),
+    newcomers: await newcomers(db, ctx),
+    flow: { unit, list: flow(ctx, { periods, periodOf, activeIn, from, whole: whole(periods[0]) }) },
+    people: people(ctx, lastBefore),
+    habits: habits(ctx),
+    slots: slots(ctx),
+    since: since?.ts ?? null,
   };
 }
 
@@ -217,6 +239,6 @@ export async function serverAnalytics(env, url, who) {
   const days = RANGES.includes(asked) ? asked : 30;
   const tz = cleanTz(url.searchParams.get('tz')) || cleanTz(env.TZ_NAME) || 'UTC';
   const now = Math.floor(Date.now() / 1000);
-  const data = await cached(env.DB, `srvanalytics1:${days}:${tz}`, 300, () => compute(env.DB, { tz, days, now }));
+  const data = await cached(env.DB, `srvanalytics2:${days}:${tz}`, 300, () => compute(env.DB, { tz, days, now }));
   return json({ days, ...data });
 }
