@@ -30,6 +30,7 @@ Nothing yet.
 
 - **Pin admin pages to the top bar**: Admin → Layout & UI → Tabs. Only admins see them.
 - Hiding an alert, like an available mod update, now hides it for that visit only. It's back the next time you open the site.
+- Fixed: the notice that a week's usage limit is used up never showed. Admins now see it once a week.
 - Admin → Analytics is much more about your players now. **What stands out** says the important things in words at the top, and each one
   takes you to the figures behind it. Under it, the page is in five parts: growth, new players, who's still here, regulars, and when and from where.
 - **How far new players get**: how many stayed ten minutes, came back another day and played on three days, all in their first week.

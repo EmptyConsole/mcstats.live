@@ -14301,15 +14301,15 @@ function renderUsageNote() {
   const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
   const link = (cls = null) => el('a', { href: '#/admin/usage', 'data-track': 'usage_alert_click', ...(cls && { class: cls }), text: LA('See your usage') });
-  const state = `${u.week}:${u.list.map((m) => m.id + m.level).join()}`;
+  const noteState = `${u.week}:${u.list.map((m) => m.id + m.level).join()}`;
   let seen = null;
   try { seen = sessionStorage.getItem(seenKey); } catch {}
-  box.hidden = seen === state;
+  box.hidden = seen === noteState;
   if (!box.hidden) {
     const over = u.list.filter((m) => m.level === 'over'), near = u.list.filter((m) => m.level !== 'over');
     const names = (list) => list.map((m) => USAGE[m.id][0]).join(', ');
     const x = el('button', { type: 'button', class: 'icon-btn mod-update-close', 'aria-label': LA('Hide for now'), title: LA('Hide for now') }, icon(['M4 4l8 8', 'M12 4l-8 8'], 13));
-    x.addEventListener('click', () => { try { sessionStorage.setItem(seenKey, state); } catch {} box.hidden = true; });
+    x.addEventListener('click', () => { try { sessionStorage.setItem(seenKey, noteState); } catch {} box.hidden = true; });
     box.classList.toggle('mod-update-urgent', over.length > 0);
     box.replaceChildren(el('div', { class: 'mod-update-text' },
       ...(over.length ? [el('strong', { text: LA('Usage limit reached: {what}.', { what: names(over) }) }), ' '] : []),
