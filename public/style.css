@@ -983,6 +983,14 @@ tr.link:hover td { background: var(--hover); }
 
 .top-left { display: flex; align-items: center; gap: 18px; min-width: 0; }
 .tabs { display: flex; gap: 6px; flex: none; }
+/* with admin pages pinned there can be more tabs than fit: they scroll sideways, as they do on a phone */
+.tabs.has-pins { flex: 0 100000 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; padding-block: 4px; }
+.tabs.has-pins a { flex: none; white-space: nowrap; }
+.top-left > .tabs.has-pins { padding-right: 0; }
+/* Admin stays in sight at the end, over the ones scrolled under it */
+.tabs.has-pins #tab-admin { position: sticky; right: 0; z-index: 1; }
+.tabs.has-pins #tab-admin:not([aria-current]) { background: var(--bar); }
+.tabs.has-pins #tab-admin:not([aria-current]):hover { background: var(--surface-2); }
 /* a hairline between the server and its pages */
 .top-left > .tabs { padding-left: 18px; border-left: 1px solid var(--edge); }
 .tabs a {
@@ -2385,6 +2393,8 @@ a.pcb-who:hover { text-decoration: underline; }
 .lay-tab-n { font: 400 20px/1 var(--px-20); color: var(--muted); min-width: 14px; }
 .lay-tab-label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; font-weight: 600; min-width: 0; }
 .lay-tab-name { width: 150px; }
+.lay-pins { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 16px; }
+.lay-pin { display: flex; gap: 10px; align-items: center; font-size: 14px; cursor: pointer; }
 .adm-extension-sec + .adm-extension-sec { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--grid); }
 .adm-extension-fold { margin-top: 10px; }
 .adm-extension-fold > summary { cursor: pointer; width: fit-content; font-size: 13px; font-weight: 600; color: var(--ink-2); }

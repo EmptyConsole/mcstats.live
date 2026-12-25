@@ -498,7 +498,9 @@ not seen yet offers to add that player. On a phone, picking a player hides the l
 Admin → **Layout & UI** arranges the Activity, Player and Combat pages, and any page an extension brings (the
 MMOCore extension's tab). It also has the **Look** (the accent color, the tab style, and whether the Activity page's
 header shows) and **Tabs**: the top bar's tabs in any order (Admin stays last; `tabs` in the layout), with extensions'
-tabs renamed there too (an extension setting marked `tabName` in `src/pages/extensions.js`).
+tabs renamed there too (an extension setting marked `tabName` in `src/pages/extensions.js`). **Pinned admin pages** gives admin
+pages a tab of their own before Admin, for admins only (`pins` in the layout). Their names there say which page it is
+(`PIN_NAMES` in app.js: "Liveview settings" beside the Liveview tab).
 
 Extensions can add sections to the site's pages (`layout` in `src/pages/extensions.js` for the Worker, the same with names on
 the extension's registration in its extension.js): a section put in after one of the page's own, which the extension

@@ -477,6 +477,7 @@ upload an older version there by hand once a newer one is on it.
   the files (see the headers of src/index.js, src/core/tenant.js, src/pages/extensions.js). Put a header comment at the top of
   a new file saying what it is and how it connects.
 - User-facing text is plain and specific: say what happened and what to do, not error codes.
+- In UI descriptions, favor being more concise and direct, with similar wording for similar labels.
 - The service is called "mcstats.live" where the name stands alone, "mcstats" for short where it describes something
   ("your mcstats account"); the wordmark stays "mcstats". DESIGN.md → The name.
 - When a feature changes how the site works, update docs/HOW-IT-WORKS.md (and DESIGN.md for anything visual). When it's

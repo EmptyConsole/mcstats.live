@@ -312,11 +312,11 @@ function stateFrom(message) {
 // The channel a command was run in, if it's one the bot can be set up in (not a thread or a voice channel).
 const here = (i) => ([0, 5].includes(i.channel?.type) ? i.channel.id : null);
 
-// st: { channel, setting }. Without a setting, the one the channel has now, or the fullest one for a new channel.
+// st: { channel, setting }. Without a setting, the one the channel has now, or Just commands for a new one.
 async function wizard(srv, st, lead = null) {
   const channels = await getChannels(srv.db);
   const now = channels.find((c) => c.channel_id === st.channel);
-  const setting = st.setting !== undefined ? st.setting : now ? now.setting : srv.config.share.chat ? 'bridge' : 'community';
+  const setting = st.setting !== undefined ? st.setting : now ? now.setting : 'commands';
   st = { channel: st.channel, setting };
   const options = Object.entries(PRESETS).map(([id, p]) => {
     const blocked = p.needs.filter((k) => !srv.config.share[k]);

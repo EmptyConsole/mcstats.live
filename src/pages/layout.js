@@ -14,6 +14,7 @@
 //     tiles:  { home: [{ id, hide? }], player: [...] },
 //     tabs?:  ['activity', 'combat', 'rpg', 'chat', 'live'] }   the top bar's tabs in order (Admin stays last); ones
 //                                                               not named keep their place after these
+//     pins?:  ['discord', 'analytics'] }   admin pages (ADMIN_PAGES) with a tab of their own there, for admins
 //
 // The ids are the sections' data-sec and the tiles' data-tile in public/stats.html; public/js/dashboard/app.js has the
 // same lists (LAYOUT_PAGES) with their names. A section or tile this list doesn't know is dropped, and one
@@ -34,6 +35,11 @@ export const ACCENTS = ['accent', 'red', 'orange', 'amber', 'green', 'teal', 'bl
 // times' switch between the teams: 'each' a button for every team (and All and Mix), 'mix' only All and Mix, 'pick'
 // All, one menu of the teams, and Mix, 'all' no switch at all (everyone together).
 export const VIEWS = { home: { busiest: ['each', 'mix', 'pick', 'all'] } };
+
+// The admin pages that can be pinned to the top bar, in the order they show there (public/js/dashboard/app.js PIN_NAMES has
+// the same list, with what each is called on the top bar).
+export const ADMIN_PAGES = ['players', 'teams', 'layout', 'server', 'extensions', 'liveview', 'discord', 'network', 'roles', 'rewinds', 'chatlog', 'mod', 'data',
+  'analytics', 'performance', 'usage', 'import', 'export'];
 
 // [id, default width, hidden by default?]
 const BASE_SECTIONS = {
@@ -153,6 +159,8 @@ export function cleanLayout(raw) {
   // the top bar's tabs, by id (the site's own and extensions' pages), when they've been put in an order
   const tabs = (Array.isArray(v.tabs) ? v.tabs : []).filter((id, i, a) => typeof id === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(id) && a.indexOf(id) === i).slice(0, 16);
   if (tabs.length) out.tabs = tabs;
+  const pins = Array.isArray(v.pins) ? ADMIN_PAGES.filter((id) => v.pins.includes(id)) : [];
+  if (pins.length) out.pins = pins;
   out.tiles = {};
   for (const [page, defs] of Object.entries(TILES_ALL)) {
     const ids = defs.map(([id]) => id);

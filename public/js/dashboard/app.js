@@ -849,7 +849,7 @@ for (const [id, kind] of [['extension', LA('Extension card')], ['extensionwide',
 
 // Every page and tile, in a layout's order, filled in where it says nothing (as src/pages/layout.js cleanLayout).
 function fullLayout(l) {
-  const out = { tiles: {}, ...(Array.isArray(l?.tabs) && l.tabs.length && { tabs: [...l.tabs] }) };
+  const out = { tiles: {}, ...(Array.isArray(l?.tabs) && l.tabs.length && { tabs: [...l.tabs] }), ...(Array.isArray(l?.pins) && l.pins.length && { pins: [...l.pins] }) };
   for (const [page, info] of Object.entries(LAYOUT_PAGES)) {
     const ids = info.sections.map(([id]) => id);
     const given = (Array.isArray(l?.[page]) ? l[page] : []).filter((s) => ids.includes(s?.id));
@@ -888,6 +888,40 @@ function applyTabOrder(order) {
     const a = document.getElementById(`tab-${id}`);
     if (a && a !== admin) admin.before(a, '\n        ');
   }
+  try { applyPins(); } catch { /* the page is still starting: syncLiveTab does it */ }
+}
+// Admin pages pinned to the top bar (Admin → Layout & UI → Tabs), just before Admin and only for admins. The same list
+// as src/pages/layout.js ADMIN_PAGES. Away from the Admin menu a name has to say which page it is: Liveview is a tab already.
+const PIN_NAMES = {
+  players: LA('Manage players'), teams: LA('Manage teams'), layout: LA('Layout & UI'), server: LA('Server settings'), extensions: LA('Extensions'),
+  liveview: LA('Liveview settings'), discord: LA('Discord bot'), network: LA('Network settings'), roles: LA('Roles'), rewinds: LA('Moderation'),
+  chatlog: LA('Chat settings'), mod: LA('Mod and commands'), data: LA('Connection and data'), analytics: LA('Analytics'), performance: LA('Server performance'),
+  usage: LA('Usage limits'), import: LA('Import data'), export: LA('Export data'),
+};
+function applyPins(given) {
+  const nav = $('#tab-admin').parentElement;
+  // (nothing to do for anyone else, or before /api/me has said who this is: srv and admin aren't there yet)
+  if (!site.admin && !nav.querySelector('.tab-pin')) return;
+  const pins = given ?? (srv.draft ? srv.draft.layout : layoutSaved)?.pins;
+  for (const a of nav.querySelectorAll('.tab-pin')) a.remove();
+  const shown = site.admin ? Object.keys(PIN_NAMES).filter((id) => pins?.includes(id) && (id !== 'roles' || site.super)) : [];
+  for (const id of shown) $('#tab-admin').before(el('a', { href: `#/admin/${id}`, class: 'tab-pin', 'data-pin': id, text: PIN_NAMES[id] }));
+  nav.classList.toggle('has-pins', shown.length > 0);
+  markPins();
+}
+// On a pinned admin page its own tab is the current one, rather than Admin.
+function markPins() {
+  const open = $('#view-admin').hidden ? null : admin.tab;
+  let pinned = false;
+  for (const a of document.querySelectorAll('.tab-pin')) {
+    const here = a.dataset.pin === open;
+    if (here) { a.setAttribute('aria-current', 'page'); pinned = true; } else a.removeAttribute('aria-current');
+  }
+  if (open && !pinned) $('#tab-admin').setAttribute('aria-current', 'page');
+  else $('#tab-admin').removeAttribute('aria-current');
+  // more tabs than fit: the current one is scrolled to
+  const nav = $('#tab-admin').parentElement, here = nav.querySelector('.tab-pin[aria-current]');
+  if (here && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = here.offsetLeft - nav.offsetLeft - (nav.clientWidth - here.offsetWidth) / 2;
 }
 // the tabs as they come: Activity, Combat, Chat log, extensions' pages, Liveview
 const TAB_DEFAULT_ORDER = () => ['activity', 'combat', 'chat', ...extensionPages().map((p) => p.id), 'live'];
@@ -922,7 +956,7 @@ function packLayout(box) {
 
 // Puts a layout on the page: the saved one, or Admin → Layout's while it's being changed.
 function applyLayout(layout, { redraw = true } = {}) {
-  if (extensionPageList) applyTabOrder(layout.tabs);
+  if (extensionPageList) { applyTabOrder(layout.tabs); applyPins(layout.pins || []); }
   for (const page of Object.keys(LAYOUT_PAGES)) {
     const box = document.querySelector(`.lay[data-page="${page}"]`);
     if (box) placeSections(box, layout[page]);
@@ -4349,6 +4383,7 @@ function showView(name) {
     if (t === tab) $(`#tab-${t}`).setAttribute('aria-current', 'page');
     else $(`#tab-${t}`).removeAttribute('aria-current');
   }
+  markPins();
 }
 
 async function showHome() {
@@ -9021,10 +9056,10 @@ const modUpdatesItself = (v) => {
 };
 
 // A newer version of the server's mod (src/mod/modupdate.js), on every page for admins. An ordinary one can be
-// put away with its × until the next version comes out (remembered in this browser only); an urgent one stays. The jar
+// put away with its × for this visit (sessionStorage: it's back in a new tab or browser session); an urgent one stays. The jar
 // offered is the one for the server's software (src/admin/admin.js modEdition); when that isn't known, it asks.
 // Before either: the mod has gone quiet while the server is up (src/admin/admin.js modQuiet), most often a jar for the
-// wrong software, with the right one to download. That can be put away until it happens again.
+// wrong software, with the right one to download. That can be put away for the visit too.
 const MOD_SEEN_KEY = 'mcstats:mod-update-seen';
 const MOD_QUIET_KEY = 'mcstats:mod-quiet-seen';
 function renderModUpdate() {
@@ -9032,15 +9067,15 @@ function renderModUpdate() {
   if (!box) return;
   const u = site.modUpdate, q = site.modQuiet;
   let seen = null, quietSeen = null;
-  try { seen = localStorage.getItem(MOD_SEEN_KEY); quietSeen = localStorage.getItem(MOD_QUIET_KEY); } catch {}
-  // the × on the right that puts it away: [key, value] to remember in this browser, or none (an urgent one stays)
+  try { seen = sessionStorage.getItem(MOD_SEEN_KEY); quietSeen = sessionStorage.getItem(MOD_QUIET_KEY); } catch {}
+  // the × on the right that puts it away: [key, value] to remember for this visit, or none (an urgent one stays)
   const show = (kids, dismiss) => {
     const parts = [el('div', { class: 'mod-update-text' }, ...kids)];
     if (dismiss) {
-      const b = el('button', { type: 'button', class: 'icon-btn mod-update-close', 'aria-label': LA('Hide this until the next version'), title: LA('Not now') },
+      const b = el('button', { type: 'button', class: 'icon-btn mod-update-close', 'aria-label': LA('Hide for now'), title: LA('Hide for now') },
         icon(['M4 4l8 8', 'M12 4l-8 8'], 13));
       b.addEventListener('click', () => {
-        try { localStorage.setItem(dismiss[0], dismiss[1]); } catch {}
+        try { sessionStorage.setItem(dismiss[0], dismiss[1]); } catch {}
         box.hidden = true;
       });
       parts.push(b);
@@ -9115,6 +9150,7 @@ function syncLiveTab() {
   // someone who only moderates has that one page of it, so the tab is called what the page is
   if (site.moderate && !site.admin) { $('#tab-admin').textContent = LA('Moderation'); $('#tab-admin').href = '#/admin/rewinds'; }
   $('#view-admin').classList.toggle('adm-mod', site.moderate && !site.admin);
+  applyPins();
 }
 syncLiveTab();
 const onLive = () => location.hash === '#/live' || location.hash.startsWith('#/live/');
@@ -9340,6 +9376,7 @@ function adminTab(name) {
     if (t === name) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
+  markPins();
   document.title = `${ADMIN_SECTIONS[name][1]} · ${LA('Admin')} · ${SITE}`;
   renderAdminBar();
   paintReach('admin', name);
@@ -10505,6 +10542,7 @@ function layoutChanges(baseRaw, draftRaw) {
     if (what.length) out.push(LA('{page} page layout: {what}', { page: info.name, what: [...new Set(what)].join(', ') }));
   }
   if ((base.tabs || []).join() !== (draft.tabs || []).join()) out.push(LA('The top bar’s tabs in a new order'));
+  if ((base.pins || []).join() !== (draft.pins || []).join()) out.push(LA('Pinned admin pages'));
   return out;
 }
 
@@ -10644,6 +10682,20 @@ function lookCards(redraw) {
   const order = [...(f.layout.tabs || []).filter((id) => known.includes(id)), ...known.filter((id) => !(f.layout.tabs || []).includes(id))];
   const named = (d.extension_options || []).filter((o) => o.tab_name && f.extensions.includes(o.extension) && d.extensions.includes(o.extension));
   const tabLabel = (id) => document.getElementById(`tab-${id}`)?.firstChild?.textContent?.trim() || id;
+  // admin pages with a tab of their own: ticked here, shown in the top bar straight away
+  const pinBoxes = Object.keys(PIN_NAMES).filter((id) => id !== 'roles' || site.super).map((id) => {
+    const box = el('input', { type: 'checkbox', 'data-fk': `pin:${id}` });
+    box.checked = !!f.layout.pins?.includes(id);
+    box.addEventListener('change', () => {
+      const on = new Set(f.layout.pins || []);
+      if (box.checked) on.add(id); else on.delete(id);
+      const pins = Object.keys(PIN_NAMES).filter((x) => on.has(x));
+      if (pins.length) f.layout.pins = pins; else delete f.layout.pins;
+      applyPins();
+      redraw(`pin:${id}`);
+    });
+    return el('label', { class: 'lay-pin' }, box, el('span', { text: PIN_NAMES[id] }));
+  });
   const tabsCard = card(LA('Tabs'), LA('the top bar’s tabs, in order; Admin stays last'),
     el('ol', { class: 'lay-tabs', 'aria-label': LA('Tabs, in order') }, ...order.map((id, i) => {
       const move = (by, label, d2) => {
@@ -10672,7 +10724,8 @@ function lookCards(redraw) {
         el('span', { class: 'lay-spacer' }),
         move(-1, 'earlier', 'M3.5 10 8 5.5 12.5 10'), move(1, 'later', 'M3.5 6 8 10.5 12.5 6'));
     })),
-    el('span', { class: 'site-hint', text: LA('The order shows in the top bar as you change it, for you only, until it’s saved. A renamed tab shows its new name once it’s saved.') }));
+    el('span', { class: 'site-hint', text: LA('The order shows in the top bar as you change it, for you only, until it’s saved. A renamed tab shows its new name once it’s saved.') }),
+    field(LA('Pinned admin pages'), el('div', { class: 'lay-pins', role: 'group', 'aria-label': LA('Pinned admin pages') }, ...pinBoxes), LA('Tabs in the top bar, for admins only.')));
   return [look, tabsCard].filter(Boolean);
 }
 
@@ -13522,7 +13575,7 @@ function renderDiscordAdmin() {
       el('option', { value: '', text: LA('Pick a channel') }),
       ...free.map((c) => el('option', { value: c.id, text: `#${c.name}${c.parent ? ` (${c.parent})` : ''}${c.missing.length ? ' ⚠' : ''}` })),
       g.can_make_channels ? el('option', { value: 'new', text: LA('Make a new channel'), 'data-hint': LA('The bot makes one for you, in a “Minecraft” category.') }) : null);
-    const what = settingBox(LA('What the bot does there'), d.config.share.chat ? 'bridge' : 'community');
+    const what = settingBox(LA('What the bot does there'), 'commands');
     const hint = el('div', { class: 'site-hint dsc-chan-hint' });
     const add = btn(LA('Connect channel'), () => dscPost({ action: 'channel', setting: what.value, ...(where.value === 'new' ? { make: true } : { channel_id: where.value }) }), true);
     const sync = () => { hint.textContent = DSC_SETTINGS[what.value]; add.disabled = !where.value; };
@@ -14237,8 +14290,8 @@ async function postUsage(change) {
   return out;
 }
 
-// On every page, for admins only (/api/me says it): a note at the top once a limit is 90% used or reached, which × puts away until
-// the next level or the next week. When something has stopped because of it, a box over the page says so, once a week.
+// On every page, for admins only (/api/me says it): a note at the top once a limit is 90% used or reached, which × puts away for
+// this visit, or until the next level or week. When something has stopped because of it, a box over the page says so, once a week.
 const USAGE_STOPS = ['liveview', 'views', 'chat', 'rewinds'];
 function renderUsageNote() {
   const box = $('#usage-note'), u = site.usage;
@@ -14249,12 +14302,14 @@ function renderUsageNote() {
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
   const link = (cls = null) => el('a', { href: '#/admin/usage', 'data-track': 'usage_alert_click', ...(cls && { class: cls }), text: LA('See your usage') });
   const state = `${u.week}:${u.list.map((m) => m.id + m.level).join()}`;
-  box.hidden = get(seenKey) === state;
+  let seen = null;
+  try { seen = sessionStorage.getItem(seenKey); } catch {}
+  box.hidden = seen === state;
   if (!box.hidden) {
     const over = u.list.filter((m) => m.level === 'over'), near = u.list.filter((m) => m.level !== 'over');
     const names = (list) => list.map((m) => USAGE[m.id][0]).join(', ');
-    const x = el('button', { type: 'button', class: 'icon-btn mod-update-close', 'aria-label': L('Hide'), title: L('Hide') }, icon(['M4 4l8 8', 'M12 4l-8 8'], 13));
-    x.addEventListener('click', () => { set(seenKey, state); box.hidden = true; });
+    const x = el('button', { type: 'button', class: 'icon-btn mod-update-close', 'aria-label': LA('Hide for now'), title: LA('Hide for now') }, icon(['M4 4l8 8', 'M12 4l-8 8'], 13));
+    x.addEventListener('click', () => { try { sessionStorage.setItem(seenKey, state); } catch {} box.hidden = true; });
     box.classList.toggle('mod-update-urgent', over.length > 0);
     box.replaceChildren(el('div', { class: 'mod-update-text' },
       ...(over.length ? [el('strong', { text: LA('Usage limit reached: {what}.', { what: names(over) }) }), ' '] : []),
@@ -14567,6 +14622,7 @@ const AFIND_ITEMS = [
   ['layout', LA('Look'), LA('Header'), 'banner about the server icon at the top'],
   ['layout', LA('Look'), LA('Header backdrop'), 'banner background header background icon art night'],
   ['layout', LA('Tabs'), null, 'tab order navigation top bar menu order rename tab nav', { label: LA('Top bar tabs') }],
+  ['layout', LA('Tabs'), LA('Pinned admin pages'), 'pin admin tab shortcut top bar navigation'],
   ['server', LA('Server'), LA('Name'), 'server name title rename'],
   ['server', LA('Server'), LA('Icon'), 'logo image picture avatar favicon upload'],
   ['server', LA('Server'), LA('Description'), 'about bio motd text'],

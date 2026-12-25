@@ -54,6 +54,10 @@ describe('layouts', () => {
     // the top bar's tabs in an order: ids only, once each
     expect(cleanLayout({ tabs: ['rpg', 'activity', 'rpg', 'Bad Id', 'chat'] }).tabs).toEqual(['rpg', 'activity', 'chat']);
     expect(cleanLayout({}).tabs).toBeUndefined();
+    // admin pages pinned to the top bar: known ones only, once each, in the Admin menu's order
+    expect(cleanLayout({ pins: ['analytics', 'discord', 'nope', 'discord', 3] }).pins).toEqual(['discord', 'analytics']);
+    expect(cleanLayout({ pins: [] }).pins).toBeUndefined();
+    expect(cleanLayout({ pins: 'discord' }).pins).toBeUndefined();
     expect(cleanLayout('not json')).toBeNull();
     expect(layoutSetting(cleanLayout({}))).toBe('');
     // a row of tiles is never left empty

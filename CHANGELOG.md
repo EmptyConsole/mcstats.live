@@ -28,6 +28,8 @@ Nothing yet.
 
 ### Website
 
+- **Pin admin pages to the top bar**: Admin → Layout & UI → Tabs. Only admins see them.
+- Hiding an alert, like an available mod update, now hides it for that visit only. It's back the next time you open the site.
 - Admin → Analytics is much more about your players now. **What stands out** says the important things in words at the top, and each one
   takes you to the figures behind it. Under it, the page is in five parts: growth, new players, who's still here, regulars, and when and from where.
 - **How far new players get**: how many stayed ten minutes, came back another day and played on three days, all in their first week.
@@ -54,6 +56,7 @@ Nothing yet.
   settings (Just commands, Status board, Community, Full bridge), each with a line on what it does. Different channels can have different settings, so
   one can get everything while another only shows who's online.
 - The bot can make a new channel for you, and which events a channel gets and when its daily summary comes are set for each channel.
+- A channel you add starts on **Just commands**, so nothing is posted until you pick more.
 - `/mcstats setup` works the same way in Discord, starting on the channel you run it in, and can remove a channel too.
 - What you'd already set up carries on as it was. A channel that only got part of a setting shows as **Custom** until you pick one for it.
 - Fixed: **Send a test** could give an error instead of posting. It now posts once in each channel. Unlinking also deletes the status message, as it said it would.
