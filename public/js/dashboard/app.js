@@ -4328,16 +4328,22 @@ function closeReach() {
   reach.card.hidden = true;
   accountReach({ closed: reachClosed }).catch(() => {});
 }
+// The ways to reach us, as buttons: each copies its address, and the email one opens a message too.
+function reachChips() {
+  const chip = (tag, attrs, path, via, text) => {
+    const pic = sv('svg', { viewBox: '0 0 24 24', width: 18, height: 18, 'aria-hidden': 'true' });
+    pic.append(sv('path', path));
+    const b = el(tag, { class: 'home-partner-chip', title: `${via}: ${text}`, 'aria-label': `${via}: ${text}`, ...attrs }, pic, el('span', { class: 'home-partner-via', text: via }), el('code', { text }));
+    b.addEventListener('click', () => { navigator.clipboard?.writeText(text).then(() => toast(L('Copied')), () => {}); });
+    return el('li', {}, b);
+  };
+  return el('ul', { class: 'home-partner-reach' },
+    chip('button', { type: 'button' }, { fill: 'currentColor', d: DISCORD_MARK }, 'Discord', 'emptyconsolegamedev'),
+    chip('a', { href: 'mailto:consoleempty@gmail.com' }, { fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'square', d: 'M3 5h18v14H3zM3 6l9 7 9-7' }, L('Email'), 'consoleempty@gmail.com'));
+}
 let reach = null; // { card, ask, close }
 function paintReach(page, section = null) {
   if (!reach) {
-    const chip = (tag, attrs, path, via, text) => {
-      const pic = sv('svg', { viewBox: '0 0 24 24', width: 18, height: 18, 'aria-hidden': 'true' });
-      pic.append(sv('path', path));
-      const b = el(tag, { class: 'home-partner-chip', title: `${via}: ${text}`, 'aria-label': `${via}: ${text}`, ...attrs }, pic, el('span', { class: 'home-partner-via', text: via }), el('code', { text }));
-      b.addEventListener('click', () => { navigator.clipboard?.writeText(text).then(() => toast(L('Copied')), () => {}); });
-      return el('li', {}, b);
-    };
     const ask = el('span', {});
     const x = sv('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round' });
     x.append(sv('path', { d: 'M4 4l8 8M12 4l-8 8' }));
@@ -4346,9 +4352,7 @@ function paintReach(page, section = null) {
     const title = el('h2', {}), say = el('p', {});
     reach = { ask, close, title, say, card: el('aside', { class: 'card reach' },
       el('div', { class: 'reach-say' }, title, say),
-      el('ul', { class: 'home-partner-reach' },
-        chip('button', { type: 'button' }, { fill: 'currentColor', d: DISCORD_MARK }, 'Discord', 'emptyconsolegamedev'),
-        chip('a', { href: 'mailto:consoleempty@gmail.com' }, { fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'square', d: 'M3 5h18v14H3zM3 6l9 7 9-7' }, L('Email'), 'consoleempty@gmail.com')), close) };
+      reachChips(), close) };
   }
   const plan = section === 'usage' ? USAGE_ASK[usage.data?.tier === 'partner' ? 'partner' : 'basic'] : null;
   reach.card.dataset.where = section ? `contact_admin_${section}` : `contact_${REACH[page] === undefined ? 'extension' : page}`; // (for analytics: public/js/analytics/track.js)
@@ -14329,6 +14333,7 @@ function renderUsageNote() {
   dialog.append(el('h2', { id: 'usage-dialog-title', text: LA('This week’s limit is used up') }),
     ...stopped.map((m) => el('p', {}, el('strong', { text: `${USAGE[m.id][0]}: ` }), USAGE[m.id][1])),
     el('p', { text: LA('It starts again {when}.', { when: usageResets(u.resets) }) + ' ' + (u.tier === 'partner' ? USAGE_ASK.partner[1] : USAGE_ASK.basic[1]) }),
+    reachChips(),
     el('div', { class: 'range-actions' }, close, go));
   document.body.append(dialog);
   dialog.showModal();

@@ -989,7 +989,7 @@ tr.link:hover td { background: var(--hover); }
 .top-left > .tabs.has-pins { padding-right: 0; }
 /* Admin stays in sight at the end, over the ones scrolled under it */
 .tabs.has-pins #tab-admin { position: sticky; right: 0; z-index: 1; }
-.tabs.has-pins #tab-admin:not([aria-current]) { background: var(--bar); }
+.tabs.has-pins #tab-admin:not([aria-current]) { background: var(--bar); box-shadow: 2px 0 0 var(--bar); } /* (the shadow covers a rounded-off pixel) */
 .tabs.has-pins #tab-admin:not([aria-current]):hover { background: var(--surface-2); }
 /* a hairline between the server and its pages */
 .top-left > .tabs { padding-left: 18px; border-left: 1px solid var(--edge); }
@@ -5203,3 +5203,4 @@ button.rw-flagrow:hover { background: var(--hover); }
 .usage-alerts { margin-bottom: 12px; }
 #usage-admin .site-field .adm-input { max-width: 320px; }
 .usage-dialog .btn { text-decoration: none; }
+.usage-dialog .home-partner-chip code { padding: 0; background: none; font-size: 14px; white-space: normal; }
