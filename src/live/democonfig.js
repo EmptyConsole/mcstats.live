@@ -7,7 +7,7 @@
 //
 // Where the places are is private, unless its admins say otherwise: they go only to that server's own mod. A server's are in its
 // own settings, both changed on Admin → Liveview (src/live/places.js):
-//   LIVE_PLACES     [{ "id", "name", "dimension", "x", "y", "z", "yaw", "pitch", "public", "backend", "area" }]
+//   LIVE_PLACES     [{ "id", "name", "dimension", "x", "y", "z", "yaw", "pitch", "public", "by", "backend", "area" }]
 //   LIVE_VISITORS   { "on": true, "radius": 300, "may": { … }, "cache": { … }, "rev": 1 }
 // The home page's server has them in the DIRECTORY's site_settings (key home_demo) instead, never in this repository:
 //   { "server": "<slug>", "on": true, "live": true, "rev": 1, "radius": 1000, "may": { "inventories", "chests", "follow", "coordinates" },
@@ -18,6 +18,8 @@
 // cache   looked: the ground visitors look at is kept, so the next one has it from Cloudflare; fill: 'auto' fills in the ground
 //         around each location by itself while the server isn't busy, 'manual' only when an admin says to; area: how far out, in blocks,
 //         for each location that has no "area" of its own (0: that one isn't filled in unless an admin says to)
+// by      the account (its email) whose location it is, until it's made public; none on those saved before they were each
+//         account's own
 // yaw and pitch are which way a visitor first looks, as F3 shows them, and may be left out. "public" is whether visitors have the
 // location: on the home page's server unless it's false, on any other only if it's true, since its admins may have saved it before
 // there were any visitors. Raising "rev" makes every copy afresh. "coordinates", off unless they switch it on, shows visitors
@@ -30,7 +32,7 @@ export const SEATS = 8; // visitors on the real server at a time, beside the adm
 export const FIRST_V = 1000; // their numbers on the mod's socket begin here; admins' are below
 export const RADIUS = 1000; // how far from a place anyone can go, in blocks: the most the mod takes, and what it is unless it's set
 export const MIN_REACH = 50; // the least it can be set to
-export const MAX_PLACES = 16;
+export const MAX_PLACES = 16; // public ones, and as many of each account's own
 export const OVERWORLD = 'minecraft:overworld';
 // What visitors may do, unless its server's admins say otherwise
 export const MAY = { inventories: true, chests: true, follow: true, coordinates: false };
@@ -55,7 +57,7 @@ let config = { at: 0, value: null };
 export const forgetDemo = () => { config = { at: 0, value: null }; };
 
 const parsed = (text) => { try { return JSON.parse(text) || null; } catch { return null; } };
-const usable = (places) => (Array.isArray(places) ? places : []).filter((p) => p && PLACE_ID.test(p.id) && p.name && [p.x, p.y, p.z].every(Number.isFinite)).slice(0, MAX_PLACES)
+const usable = (places) => (Array.isArray(places) ? places : []).filter((p) => p && PLACE_ID.test(p.id) && p.name && [p.x, p.y, p.z].every(Number.isFinite))
   .map((p) => ({ ...p, dimension: p.dimension || OVERWORLD }));
 
 // { server (its id), home, backend, live, rev, radius, may, cache, places (those visitors have), ids (of every place) } or null. For
@@ -66,7 +68,7 @@ function shape(c, places, shown, { server, home = false, backend = '' }) {
   const radius = reachOf(c.radius, home ? RADIUS : USUAL_REACH);
   return {
     server, home, backend, live: c.live !== false, rev: Number.isInteger(c.rev) ? c.rev : 1, radius, may: mayOf(c.may), cache: cacheOf(c.cache, radius, home),
-    places: shown, ids: places.map((p) => p.id),
+    places: shown.slice(0, MAX_PLACES), ids: places.map((p) => p.id),
   };
 }
 

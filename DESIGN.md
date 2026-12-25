@@ -263,8 +263,8 @@ later close. A new page or Admin section adds its question to `REACH` or `REACH_
   so. The whole row is a button to the card it's from.
 - A funnel (How far new players get, `.fn`) is a column a stage, 150px tall on `--surface-2`, all to the same scale: solid `--series-1` for who did it, over
   that 2px of the panel and a 135° stripe of it for who missed it but did a later one, and a slope at 16% down to the next stage. Its share is
-  over it in `--px-30`, and who missed it and who was last seen there under it in 12px `--muted`. The big figures are in a 224px column
-  at its start, each group of people under a heading saying who they are; with more than five stages they go in a row over it.
+  over it in `--px-30`, and who missed it and who was last seen there under it in 12px `--muted`. The big figures are in a card of their own
+  right under it (`.fn-nums`), in a row, each group of people under a heading saying who they are, with a line between the groups.
   Under 720px each stage is a row with a 14px bar across. Its switches share the card's heading row, and the stages open for changing under that.
 - Players gained and lost is stacked up from the line (stayed `--series-1`, back `--series-3`, new `--series-2`, 2px of the panel
   between them) and down from it (lost, `--critical`). The week or month still going is at half strength, with none lost yet.
@@ -274,9 +274,9 @@ later close. A new page or Admin section adds its question to `REACH` or `REACH_
   but `--ink-2` where neither way is good news (deaths, mob kills).
 - The Calendar's squares are sized to the card's width (9–16px), so a year always fits without scrolling; days
   before the server's data starts are hatched, like any chart's time before its data.
-- Two scales on one chart (Combat's Over time): the left one's lines are keyed at the top left, one under another,
-  the right one's at the top right, and each side's figures take its line's colour when it has only one. Both scales
-  share the gridlines. The keys are buttons (`.cbt-item`): a 12px box in the line's colour with one 2px square cut
+- A scale for each line on one chart (Combat's Over time): the left side's lines are keyed at the top left, one under another,
+  the right side's at the top right. Each scale's figures are in its line's colour, and two on one side sit one under the
+  other at each gridline, in the keys' order, with one plain 0. All the scales share the gridlines. The keys are buttons (`.cbt-item`): a 12px box in the line's colour with one 2px square cut
   from each corner, like a checkbox with no tick or shadow, filled while the line shows and hollow when it's off, on
   a `--hover` wash when pointed at. One that can't be switched on yet is grey with a help cursor and a tooltip saying
   why. Mob kills are `--series-3`, so they never match a green accent.

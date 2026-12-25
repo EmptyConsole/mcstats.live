@@ -1,8 +1,13 @@
-// Admin → Liveview: the locations a server's admins can jump to in Liveview (its Locations button), which of them its visitors have
+// Admin → Liveview: the locations an admin can jump to in Liveview (its Locations button), which of them the server's visitors have
 // too, what those visitors may do, and how the ground they see is kept in Cloudflare.
 //
+// A location is its account's own (`by`, never sent to a page): no other admin sees it or can change it. Made public it's the
+// server's, for all its admins and visitors, and whoever takes it back from the public has it as their own. Those saved before
+// locations had an account are the owners', since nothing says who saved them. An account's go with it when it's off the server.
+//
 //   GET  /api/admin/liveview   { places, max, home, visitors, copies?, watching?, can?, room? }
-//        places    [{ id, name, dimension, x, y, z, yaw?, pitch?, backend?, public, area? }]. area: how far out its copy is filled in, when
+//        places    [{ id, name, dimension, x, y, z, yaw?, pitch?, backend?, public, mine, area? }]: the public ones and this account's own
+//                  (mine; neither: one of the owners'). area: how far out its copy is filled in, when
 //                  that isn't the server's own cache.area; 0: it isn't, unless someone says to
 //        home      whether this is the server on the site's home page (HOME_SERVER), whose visitors come from there as well
 //        visitors  { on, live, radius, min, most, may: { inventories, chests, follow, coordinates }, cache: { looked, fill, area } }, or
@@ -13,7 +18,7 @@
 //   POST /api/admin/liveview   { action, … }, answered with the same
 //        save      { place }: a new one without an id, else that one
 //        remove    { id }
-//        order     { ids }: all of them, as they're to be; visitors start at the first public one
+//        order     { ids }: all of those it was given, as they're to be; visitors start at the first public one
 //        visitors  { on, live, radius, may, cache }: any of them (src/live/democonfig.js says what each is)
 //        fill      { id?, area?, stop? }: the ground around it, or around all of them, is copied now: area blocks out this once (with an
 //                  id), or as far as it's set to go
@@ -28,7 +33,7 @@
 //
 // What a visitor may do is held to by the relay (src/live/demoseats.js) and the mod (mod/…/hub/Demo.java), which never takes a command or an
 // item move from one, or lets one further than RADIUS, whatever is set here. Following a player is only the page's to refuse.
-import { canManage, loadPerms } from '../accounts/roles.js';
+import { canManage, isSuper, loadPerms } from '../accounts/roles.js';
 import { limit, tooMany } from '../core/limiter.js';
 import { json } from '../core/util.js';
 import { MB } from '../usage/limits.js';
@@ -47,11 +52,17 @@ async function homeSetting(env) {
   return { text, value: value?.server === env.TENANT.slug ? value : { server: env.TENANT.slug, live: true, rev: 1, places: [] } };
 }
 
-// What Liveview's own page gets: this backend's, on a network.
-export async function placesOf(env) {
+// Whether a location is public: on the home page's server unless it says it isn't (src/live/democonfig.js).
+const isPublic = (home, p) => (home ? p.public !== false : p.public === true);
+const emailOf = (who) => who?.email?.toLowerCase() || '';
+// Whether this account has a location: a public one, its own, or for an owner one from before they had an account.
+const has = (home, who, perms) => (p) => isPublic(home, p) || (p.by ? p.by === emailOf(who) : !!perms?.owner);
+
+// What Liveview's own page gets: those this account has, of this backend on a network.
+export async function placesOf(env, who) {
   try {
     const all = isHome(env) ? (await homeSetting(env)).value.places : parsed(env.LIVE_PLACES);
-    return (all || []).filter((p) => (p.backend || '') === (env.BACKEND || ''))
+    return (all || []).filter(has(isHome(env), who, who.perms)).filter((p) => (p.backend || '') === (env.BACKEND || ''))
       .map(({ id, name, dimension, x, y, z, yaw, pitch }) => ({ id, name, dimension: dimension || OVERWORLD, x, y, z, yaw, pitch }));
   } catch (err) {
     console.error('liveview places:', err.message);
@@ -92,18 +103,25 @@ function newId(name, taken) {
 
 const moved = (a, b) => ['x', 'y', 'z'].some((k) => a[k] !== b[k]) || (a.dimension || OVERWORLD) !== b.dimension || (a.backend || '') !== (b.backend || '');
 
-// The setting with one thing changed, or { error, status }. value: { places, …what visitors get }; runs: this admin runs the server.
-function change(value, b, runs) {
+// The setting with one thing changed, or { error, status }. value: { places, …what visitors get }; runs: this admin runs the server; me: their
+// account; open(place): whether it's public; mine(place): whether they have it. What they don't have isn't there, as far as they're told.
+function change(value, b, { runs, me, open, mine }) {
   const places = value.places || [];
-  const at = places.findIndex((p) => p.id === b.id);
+  const find = (id) => places.findIndex((p) => p.id === id && mine(p));
+  const at = find(b.id);
   switch (b.action) {
     case 'save': {
       const { place, error } = cleanPlace(b.place);
       if (error) return { error };
-      const i = b.place.id == null ? -1 : places.findIndex((p) => p.id === b.place.id);
+      const i = b.place.id == null ? -1 : find(b.place.id);
       if (b.place.id != null && i < 0) return { error: 'That location is gone. Reload the page.', status: 404 };
-      if (i < 0 && places.length >= MAX_PLACES) return { error: `There can be ${MAX_PLACES} locations. Remove one first.` };
-      place.public = runs ? b.place.public === true : places[i]?.public === true;
+      const was = places[i];
+      place.public = runs ? b.place.public === true : !!was && open(was);
+      if (!was || open(was) !== place.public) {
+        const n = places.filter((p) => mine(p) && open(p) === place.public).length;
+        if (n >= MAX_PLACES) return { error: place.public ? `There can be ${MAX_PLACES} public locations. Remove one first.` : `You can have ${MAX_PLACES} locations of your own. Remove one first.` };
+      }
+      if (!place.public && (!was || open(was) || was.by)) place.by = me;
       if (!runs) { delete place.area; if (places[i]?.area != null) place.area = places[i].area; }
       const taken = new Set(places.map((p) => p.id));
       // one that's been moved is a new place to the home page: its copy is of somewhere else
@@ -117,9 +135,10 @@ function change(value, b, runs) {
     case 'remove':
       return at < 0 ? { value } : { value: { ...value, places: places.toSpliced(at, 1) } };
     case 'order': {
-      const next = Array.isArray(b.ids) ? b.ids.map((id) => places.find((p) => p.id === id)) : [];
-      if (next.length !== places.length || next.includes(undefined) || new Set(next).size !== next.length) return { error: 'The locations have changed since. Try again.', status: 409 };
-      return { value: { ...value, places: next } };
+      const next = Array.isArray(b.ids) ? b.ids.map((id) => places[find(id)]) : [];
+      if (next.length !== places.filter(mine).length || next.includes(undefined) || new Set(next).size !== next.length) return { error: 'The locations have changed since. Try again.', status: 409 };
+      // (other accounts' stay where they are among them)
+      return { value: { ...value, places: places.map((p) => (mine(p) ? next.shift() : p)) } };
     }
     case 'visitors': {
       const next = { ...value };
@@ -151,6 +170,7 @@ export const maySave = (env, perms) => !!(perms?.admin && perms.liveview && (!is
 export async function handlePlaces(t, request, url, who) {
   const env = t.serverEnv(), home = isHome(env), perms = await loadPerms(env, who), runs = canManage(perms);
   if (!maySave(env, perms)) return json({ error: 'forbidden' }, 403);
+  const me = emailOf(who), open = (p) => isPublic(home, p), mine = has(home, who, perms);
   // asks the relay of one of its worlds (on a network each backend has its own)
   const relay = async (backend, path, method = 'GET') => {
     try {
@@ -174,14 +194,14 @@ export async function handlePlaces(t, request, url, who) {
   const answer = (value, more = {}) => {
     const radius = reachOf(value.radius, home ? RADIUS : USUAL_REACH);
     return json({
-      places: (value.places || []).map((p) => ({ ...p, dimension: p.dimension || OVERWORLD, public: home ? p.public !== false : p.public === true })),
+      places: (value.places || []).filter(mine).map(({ by, ...p }) => ({ ...p, dimension: p.dimension || OVERWORLD, public: open(p), mine: !open(p) && by === me })),
       max: MAX_PLACES, home,
       visitors: runs ? { on: isOn(value), live: value.live !== false, radius, min: MIN_REACH, most: RADIUS, may: mayOf(value.may), cache: cacheOf(value.cache, radius, home) } : null,
       ...(runs && more), ...(runs && t.meter.over('liveview') && { spent: true }),
     });
   };
-  const load = async () => (home ? homeSetting(env) : { text: null, value: { ...parsed(env.LIVE_VISITORS), places: parsed(env.LIVE_PLACES) || [] } });
-  const { text, value } = await load();
+  const own = () => ({ ...parsed(t.settings.LIVE_VISITORS), places: parsed(t.settings.LIVE_PLACES) || [] });
+  let { text, value } = home ? await homeSetting(env) : { text: null, value: own() };
 
   if (request.method === 'GET') return answer(value, runs && isOn(value) ? await ask(worlds(value), '/demo/copies') : {});
   if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
@@ -202,7 +222,7 @@ export async function handlePlaces(t, request, url, who) {
   if (!few.ok) return tooMany(few.retry);
 
   if (b.action === 'again' || b.action === 'fill') {
-    const place = value.places?.find((p) => p.id === b.id);
+    const place = value.places?.find((p) => p.id === b.id && mine(p));
     if (!place && (b.action === 'again' || b.id != null)) return json({ error: 'That location is gone. Reload the page.' }, 404);
     if (!isOn(value)) return json({ error: 'Visitors are switched off, so there’s nothing to cache for.' }, 409);
     if (b.area != null && (!place || !far(b.area))) return json({ error: `The distance has to be ${MIN_REACH} to ${RADIUS} blocks.` }, 400);
@@ -214,8 +234,14 @@ export async function handlePlaces(t, request, url, who) {
     return answer(value, await ask(which, '/demo/copies'));
   }
   if (b.action === 'unload' && !isOn(value)) return json({ error: 'Visitors are switched off. Switch them on to change what’s cached.' }, 409);
-  const c = change(value, b, runs);
+  const { results: members } = await env.DB.prepare('SELECT email FROM user_perms').all();
+  // (read again with nothing to wait for before it's saved, so that two accounts saving at once both keep theirs)
+  if (!home) value = own();
+  const c = change(value, b, { runs, me, open, mine });
   if (c.error) return json({ error: c.error }, c.status || 400);
+  // those of accounts that are no longer on this server go
+  const here = new Set([me, ...members.map((m) => m.email)]);
+  c.value.places = (c.value.places || []).filter((p) => open(p) || !p.by || here.has(p.by) || isSuper(env, { email: p.by }));
 
   if (home) {
     // only over what was read: two admins at once don't undo each other

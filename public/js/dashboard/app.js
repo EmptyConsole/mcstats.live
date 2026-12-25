@@ -737,6 +737,8 @@ const LAYOUT_PAGES = {
       ['trend', LA('Over time'), 'line', true, LA('Player kills, mob kills and deaths each day. Mob kills need mod 2.19.0.')],
       ['leaderboard', LA('Leaderboard'), 'rows', true], ['weapons', LA('Top PvP weapons'), 'rows', true]],
     tiles: null,
+    // whether Over time's mob kills line is on until whoever's looking clicks its key (trendIsOff)
+    toggles: { trend: [['mobs', LA('Mob kills by default'), true, LA('Mob kills')]] },
   },
 };
 const LAYOUT_DEFAULT_W = {
@@ -8560,7 +8562,7 @@ function renderCombat() {
   renderWeapons();
 }
 
-/* Over time: player kills, mob kills and deaths over the range's days (or hours), on one chart with two scales */
+/* Over time: player kills, mob kills and deaths over the range's days (or hours), on one chart, each on a scale of its own */
 
 // Everyone's mob kills each hour, from the game's own counts (mod 2.19.0, src/stats/gamestats.js), for the range on show:
 // fetched again when the range changes, or after two minutes.
@@ -8573,20 +8575,28 @@ async function loadMobKills(from, to) {
   return combat.mob;
 }
 
-// The lines, and which scale each is read on: kills on the left, deaths (far fewer, as a rule, or far more on a server
-// of mobs) on the right, so neither flattens the other.
+// The lines, and which side each one's scale is on: both kinds of kills on the left, deaths on the right. Every line has a
+// scale of its own, since mob kills are often a hundred times the player kills and would flatten them.
 const TREND = [
-  { id: 'kills', label: () => L('Player kills'), cls: 'kills', color: 'var(--series-1)', side: 'l' },
   // (gold, not green: the accent the kills are in is often green)
   { id: 'mobs', label: () => L('Mob kills'), cls: 'mob', color: 'var(--series-3)', side: 'l' },
+  { id: 'kills', label: () => L('Player kills'), cls: 'kills', color: 'var(--series-1)', side: 'l' },
   { id: 'deaths', label: () => L('Deaths'), cls: 'death', color: 'var(--critical)', side: 'r' },
 ];
-// the lines switched off by clicking their keys (kept in this browser); one always stays on
-const trendOff = new Set((recall('combatTrendOff') || '').split(',').filter((id) => TREND.some((t) => t.id === id)));
-if (trendOff.size >= TREND.length) trendOff.clear();
+// The lines switched on or off by clicking their keys, where that isn't how they come: id -> on (kept in this browser). The
+// rest are on, but mob kills go by Admin → Layout & UI.
+const trendPicked = new Map();
+for (const id of (recall('combatTrendOff') || '').split(',')) if (TREND.some((t) => t.id === id)) trendPicked.set(id, false);
+for (const id of (recall('combatTrendOn') || '').split(',')) if (TREND.some((t) => t.id === id)) trendPicked.set(id, true);
+const trendDefault = (id) => id !== 'mobs' || !(document.querySelector('.lay[data-page="combat"] > [data-sec="trend"]')?.dataset.hide || '').split(' ').includes('mobs');
+const trendIsOff = (id) => !(trendPicked.get(id) ?? trendDefault(id));
+function trendPick(id, on) {
+  if (on === trendDefault(id)) trendPicked.delete(id); else trendPicked.set(id, on);
+  for (const [key, v] of [['combatTrendOff', false], ['combatTrendOn', true]]) remember(key, [...trendPicked].filter(([, x]) => x === v).map(([k]) => k).join(','));
+}
 
-// The keys over the chart: Player kills and Mob kills (the left scale's) one under the other at the left, Deaths (the
-// right scale's) at the right. Each is a small box in its line's color, filled while the line shows; clicking one
+// The keys over the chart: Mob kills and Player kills (the left scales') one under the other at the left, in the order
+// their figures are in, and Deaths (the right scale's) at the right. Each is a small box in its line's color, filled while the line shows; clicking one
 // switches its line on or off. Mob kills stays unticked, and says why when pointed at, until the server's mod counts them.
 function trendKeys(root, redraw) {
   const key = (t) => {
@@ -8594,11 +8604,10 @@ function trendKeys(root, redraw) {
       el('span', { class: 'cbt-key', 'aria-hidden': 'true' }), el('span', { class: 'cbt-name', text: t.label() }), el('span', { class: 'cbt-total' }));
     b.addEventListener('click', () => {
       if (b.getAttribute('aria-disabled') === 'true') return;
-      if (trendOff.has(t.id)) trendOff.delete(t.id);
+      const off = trendIsOff(t.id);
       // (the last line showing stays: a chart of nothing would say nothing)
-      else if (TREND.some((o) => o.id !== t.id && !trendOff.has(o.id) && trendAvailable(o.id))) trendOff.add(t.id);
-      else return;
-      remember('combatTrendOff', [...trendOff].join(','));
+      if (!off && !TREND.some((o) => o.id !== t.id && !trendIsOff(o.id) && trendAvailable(o.id))) return;
+      trendPick(t.id, off);
       redraw();
     });
     // a key that can't be used yet says why, briefly
@@ -8654,14 +8663,14 @@ function renderCombatTrend() {
   const draw = (mob) => {
     combat.trendMob = mob === false ? false : mob ? true : null;
     // (lines switched off before, with the one left on now unavailable: they all come back)
-    if (TREND.every((t) => trendOff.has(t.id) || !trendAvailable(t.id))) trendOff.clear();
+    if (TREND.every((t) => trendIsOff(t.id) || !trendAvailable(t.id))) trendPicked.clear();
     const series = { kills: { vals: kills }, deaths: { vals: deaths }, mobs: mob ? { vals: mob.vals, since: mob.since } : null };
     // the keys: their totals, whether their line shows, and whether they can be clicked at all
     for (const t of TREND) {
       const b = root.querySelector(`.cbt-item[data-k="${t.id}"]`);
       const vals = series[t.id]?.vals;
       const off = !trendAvailable(t.id);
-      b.setAttribute('aria-pressed', String(!off && !trendOff.has(t.id)));
+      b.setAttribute('aria-pressed', String(!off && !trendIsOff(t.id)));
       b.setAttribute('aria-disabled', String(off));
       b.querySelector('.cbt-total').textContent = vals ? L('{n} total', { n: num(vals.reduce((a, x) => a + x, 0)) }) : '';
     }
@@ -8680,14 +8689,14 @@ function renderCombatTrend() {
   });
 }
 
-// The chart itself: the lines that are on, kills on the left scale and deaths on the right, the two sharing their
-// gridlines (the right one counts in steps of its own, as many of them). A line before its first figure (mob kills before
+// The chart itself: the lines that are on, each on its own scale: the kills' at the left, their figures one under another at
+// each gridline, and deaths' at the right. They share the gridlines: each counts in steps of its own, as many of them. A line before its first figure (mob kills before
 // the mod counted them) isn't drawn; the time before mcstats had any data, and stretches nothing was recorded, are hatched.
 function drawCombatTrend(root, { v, series, hourly, step, from, to }) {
   root.replaceChildren();
   const weekly = v.unit === 'week';
   const now = nowSec();
-  const lines = TREND.filter((t) => series[t.id] && !trendOff.has(t.id)).map((t) => ({
+  const lines = TREND.filter((t) => series[t.id] && !trendIsOff(t.id)).map((t) => ({
     ...t, vals: series[t.id].vals, since: series[t.id].since ?? null,
     // the buckets it has a figure for: not ahead of now, nor before it was counted
     has: (i) => v.buckets[i].start <= now && (series[t.id].since == null || v.buckets[i].end > series[t.id].since),
@@ -8698,39 +8707,38 @@ function drawCombatTrend(root, { v, series, hourly, step, from, to }) {
   }
   const W = Math.max(280, root.clientWidth), H = root.clientHeight || 240;
   const left = lines.filter((t) => t.side === 'l'), right = lines.filter((t) => t.side === 'r');
-  const peak = (list) => Math.max(0, ...list.flatMap((t) => t.vals.filter((_, i) => t.has(i))));
+  const peak = (t) => Math.max(0, ...t.vals.filter((_, i) => t.has(i)));
   // a scale as the other combat charts have it: about three steps, at least 0-4
   const own = (vmax) => {
     const ystep = niceStep(Math.max(1, Math.max(vmax, 4) / 3));
     const ymax = Math.max(4, Math.ceil(vmax / ystep) * ystep);
     return { ymax, ystep, k: Math.round(ymax / ystep) };
   };
-  // the right scale in as many steps as the left, so their gridlines are the same lines
+  // the other scales in as many steps as the first, so their gridlines are the same lines
   const matched = (vmax, k) => { const ystep = niceStep(Math.max(1, vmax / k)); return { ymax: ystep * k, ystep, k }; };
-  const sl = left.length ? own(peak(left)) : null;
-  const sr = right.length ? (sl ? matched(peak(right), sl.k) : own(peak(right))) : null;
-  const grid = sl || sr;
-  const m = { l: sl ? axisRoom([num(sl.ymax)], 36) : 12, r: sr ? axisRoom([num(sr.ymax)], 36) : 12, t: 10, b: 24 };
+  const grid = own(peak(lines[0]));
+  for (const t of lines) t.sc = t === lines[0] ? grid : matched(peak(t), grid.k);
+  const room = (list) => (list.length ? axisRoom(list.map((t) => num(t.sc.ymax)), 36) : 12);
+  const m = { l: room(left), r: room(right), t: left.length > 1 ? 16 : 10, b: 24 };
   const pw = W - m.l - m.r, ph = H - m.t - m.b;
   const x = (t) => m.l + ((t - from) / (to - from)) * pw;
   const yOf = (sc) => (val) => m.t + ph - (val / sc.ymax) * ph;
   const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': L('Kills and deaths over time') });
 
-  // gridlines, and each scale's figures on its own side, in its lines' color when the side has only one
+  // gridlines, and each scale's figures on its own side in its line's color, one under another (but a single plain 0)
   const y = yOf(grid);
-  const sideInk = (list) => (list.length === 1 ? `fill:${list[0].color}` : '');
+  const figures = (list, k, at) => {
+    const rows = k || list.length === 1 ? list.map((t) => [num(k * t.sc.ystep), `fill:${t.color}`]) : list.length ? [['0', '']] : [];
+    rows.forEach(([text, style], i) => {
+      const t = sv('text', { ...at, y: y(k * grid.ystep) + 4 + (i - (rows.length - 1) / 2) * 13, class: 'axis-text', style });
+      t.textContent = text;
+      svg.append(t);
+    });
+  };
   for (let k = 0; k <= grid.k; k++) {
     if (k) svg.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(k * grid.ystep), y2: y(k * grid.ystep), class: 'gridline' }));
-    if (sl) {
-      const t = sv('text', { x: m.l - 6, y: y(k * grid.ystep) + 4, 'text-anchor': 'end', class: 'axis-text', style: sideInk(left) });
-      t.textContent = num(k * sl.ystep);
-      svg.append(t);
-    }
-    if (sr) {
-      const t = sv('text', { x: W - m.r + 6, y: y(k * grid.ystep) + 4, 'text-anchor': 'start', class: 'axis-text', style: sideInk(right) });
-      t.textContent = num(k * sr.ystep);
-      svg.append(t);
-    }
+    figures(left, k, { x: m.l - 6, 'text-anchor': 'end' });
+    figures(right, k, { x: W - m.r + 6, 'text-anchor': 'start' });
   }
   svg.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: 'baseline' }));
 
@@ -8753,9 +8761,9 @@ function drawCombatTrend(root, { v, series, hourly, step, from, to }) {
   if (start && start > from) noDataBlock(svg, plot, `${root.id}-hatch`, m.l, Math.min(m.l + pw, x(start)), m.t, ph);
   hatchUnrecorded(svg, plot, `${root.id}-hatch`, x, from, to + step, m.t, ph, { minX: m.l, maxX: m.l + pw });
 
-  // the lines (deaths under the kills), each broken where it has no figure
-  for (const t of [...lines].reverse()) {
-    const ly = yOf(t.side === 'l' ? sl : sr);
+  // the lines (player kills over the others), each broken where it has no figure
+  for (const t of [...lines].sort((a, b) => (a.id === 'kills') - (b.id === 'kills'))) {
+    const ly = yOf(t.sc);
     let line = '', area = '', run = [];
     const flush = () => {
       if (run.length) {
@@ -8788,7 +8796,7 @@ function drawCombatTrend(root, { v, series, hourly, step, from, to }) {
       dots[k].setAttribute('visibility', on ? 'visible' : 'hidden');
       if (!on) return;
       dots[k].setAttribute('cx', x(b.start));
-      dots[k].setAttribute('cy', yOf(ln.side === 'l' ? sl : sr)(ln.vals[i]));
+      dots[k].setAttribute('cy', yOf(ln.sc)(ln.vals[i]));
       rows.push({ value: num(ln.vals[i]), label: ln.label(), color: ln.color });
     });
     if (!rows.length && unrecordedAt(b.start)) rows.push({ value: L('Nothing recorded') });
@@ -11483,7 +11491,7 @@ function renderAnalytics() {
 
   root.replaceChildren(analyticsControls(), tiles, chartCard,
     el('section', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', { text: LA('Pages') })), table),
-    el('p', { class: 'adm-intro', text: LA('Counted by the site itself: a view each time someone opens a page, and a minute for each minute a page is open and visible. Only signed-in visitors are counted, each one once however many pages they open; who they are isn’t shown.') }));
+    el('p', { class: 'adm-intro', text: LA('Time is minutes with a page open and visible. Only signed-in visitors count, and who they are isn’t shown.') }));
 
   const pts = (f) => days.map((x) => ({ t: dayTs(x), v: f(byDay.get(x)) }));
   renderLineChart(chart, {
@@ -11615,14 +11623,14 @@ function renderServerAnalytics() {
       ...every.map((v) => el('td', { class: v == null ? 'an-coh' : `an-coh an-lv${level(v)}`, text: v == null ? '' : `${num(Math.round(v))}%` }))));
   }
   const cohortCard = card(weekly ? LA('Retention by week joined') : LA('Retention by month joined'),
-    weekly ? LA('the share of each week’s new players who played in each week after') : LA('the share of each month’s new players who played in each month after'),
+    weekly ? LA('share of each week’s new players who played in each week after') : LA('share of each month’s new players who played in each month after'),
     co.list.length ? el('div', { class: 'an-scroll' }, el('table', { class: 'an-table an-cohorts' },
       el('thead', {}, el('tr', {},
         el('th', { text: weekly ? LA('Week of') : LA('Month') }), el('th', { class: 'num', text: L('New') }),
         ...Array.from({ length: co.after }, (_, i) => el('th', { class: 'num', text: weekly ? LA('Week {n}', { n: i + 1 }) : LA('Month {n}', { n: i + 1 }) })))),
       el('tbody', {}, ...cohortRows)))
       : el('div', { class: 'empty', text: LA('Nobody has joined in this time yet.') }),
-    co.list.length ? el('p', { class: 'reg-note', text: weekly ? LA('Weeks start on Monday. The newest figure in each row is for the week still going, so it can still rise.') : LA('The newest figure in each row is for the month still going, so it can still rise.') }) : null);
+    co.list.length ? el('p', { class: 'reg-note', text: weekly ? LA('Weeks start on Monday. The newest figure in each row can still rise.') : LA('The newest figure in each row can still rise.') }) : null);
 
   // when they're on: how many on average at each hour of the day
   const hours = el('div', { class: 'chart chart-bars', id: 'an-srv-hours' });
@@ -11635,13 +11643,13 @@ function renderServerAnalytics() {
     el('span', { class: 'an-slot-n', text: `${LA('{n} on average', { n: anAvg(x.avg) })} · ${LA('{n} different players', { n: num(x.players) })}` })));
   const hoursCard = card(LA('When players are on'), d.hours[busiest] ? LA('busiest around {hour}, quietest around {quiet}', { hour: hourName(busiest, false), quiet: hourName(quietest, false) }) : null, hours,
     slotRows.length ? el('div', { class: 'an-slots' }, el('h3', { text: LA('Best times for an event') }), el('ol', {}, ...slotRows),
-      el('p', { class: 'reg-note', text: LA('When the most players were on over the last {n} days. The quietest hour is a good one for a restart.', { n: num(d.slots.days) }) })) : null);
+      el('p', { class: 'reg-note', text: LA('From the last {n} days. The quietest hour is best for a restart.', { n: num(d.slots.days) }) })) : null);
 
   // the addresses they came in by (as on Activity, for admins)
   const joinsBox = el('div', {});
   const joinsCard = card(L('Join addresses'), range, joinsBox);
   if (stats.joins) joinsBox.replaceChildren(...joinsTable(stats.joins, new Map(d.newcomers.hosts.map((h) => [h.host, h]))),
-    ...(stats.joins.hosts.length ? [el('p', { class: 'reg-note', text: LA('Came back: of the new players whose first visit was by that address, those who were on again within a week.') })] : []));
+    ...(stats.joins.hosts.length ? [el('p', { class: 'reg-note', text: LA('Came back: new players from that address who were on again within a week.') })] : []));
   else joinsBox.replaceChildren(el('div', { class: 'empty', text: LA('These couldn’t be loaded.') }));
 
   // how long each month's new players keep coming back (Activity's chart)
@@ -11654,24 +11662,24 @@ function renderServerAnalytics() {
   const began = d.since && days.length && d.since >= Math.min(days[0].start, Date.parse(`${d.newcomers.from}T00:00:00Z`) / 1000, fnState.data?.start ?? Infinity);
 
   root.replaceChildren(...[analyticsControls(),
-    began ? el('p', { class: 'adm-note an-began', text: LA('The first session here is from {date}. Whoever was already playing by then counts as new that day, so early figures look better than they were.', { date: fmt(d.since, { month: 'short', day: 'numeric', year: 'numeric' }) }) }) : null,
+    began ? el('p', { class: 'adm-note an-began', text: LA('Sessions start on {date}. Anyone already playing then counts as new that day, so early figures run high.', { date: fmt(d.since, { month: 'short', day: 'numeric', year: 'numeric' }) }) }) : null,
     tiles, anFindings(d),
-    anSection(LA('Growth'), LA('Is the server gaining players or losing them?')),
+    anSection(LA('Growth'), LA('Gaining players or losing them?')),
     playersCard,
     el('div', { class: 'grid2' }, flowCard, activeCard),
-    anSection(L('New players'), LA('Do they stay, and what was different for those who did?')),
-    anFunnelCard(),
+    anSection(L('New players'), LA('Do they stay, and why?')),
+    ...anFunnelCards(),
     el('div', { class: 'grid2' }, anSignalsCard(d.newcomers), anMetCard(d.newcomers)),
-    anSection(LA('Who’s still here'), LA('How many of the players who joined keep coming back, weeks and months later?')),
+    anSection(LA('Who’s still here'), LA('How many keep coming back?')),
     monthsCard,
     cohortCard,
-    anSection(LA('Regulars'), LA('Who keeps the server going, and who might need a hello?')),
+    anSection(LA('Regulars'), LA('Who plays most, and who’s slipping away?')),
     anPeople(d.people),
     el('div', { class: 'grid2' }, habitsCard, lengthsCard),
     anSection(LA('When and from where'), LA('When is everyone on, and how did they find you?')),
     el('div', { class: 'grid2' }, hoursCard, onlineCard),
     joinsCard,
-    el('p', { class: 'adm-intro', text: LA('From the sessions the mod records, in the time zone this page shows, with each player’s other accounts counted as them and hidden players left out. A player is new on the day they were first seen.') })].filter(Boolean));
+    el('p', { class: 'adm-intro', text: LA('In this page’s time zone. A player’s other accounts count as them, and hidden players are left out. New means first seen that day.') })].filter(Boolean));
 
   drawFlow(flowBox, d.flow);
   renderRetention(stats.months, months, monthsKey);
@@ -11737,26 +11745,26 @@ function anFindings(d) {
     else if (was != null && was - pct >= 5) out.push(['bad', LA('{pct}% of new players came back within a week, down from {was}% before.', vars), LA('What goes with coming back')]);
     else out.push(['', LA('{pct}% of new players came back within a week.', vars), LA('What goes with coming back')]);
     const left = share(joined - stayed, joined);
-    if (left >= 25) out.push(['bad', LA('{pct}% of new players left within ten minutes and weren’t back that week. The first minutes on the server are the place to start.', { pct: num(left) }), LA('What goes with coming back')]);
+    if (left >= 25) out.push(['bad', LA('{pct}% of new players left within ten minutes and weren’t back that week.', { pct: num(left) }), LA('What goes with coming back')]);
   }
   // the first day's biggest difference
   const says = {
-    company: (v) => LA('New players come back more when somebody is on: {a}%, against {b}% of those who joined an empty server.', v),
-    chat: (v) => LA('New players who said something in chat came back more: {a}%, against {b}% of those who didn’t.', v),
+    company: (v) => LA('New players come back more when somebody is on: {a}%, against {b}% on an empty server.', v),
+    chat: (v) => LA('New players who chatted came back more: {a}%, against {b}%.', v),
     died: null,
   };
   const gaps = Object.entries(nc.signals).filter(([k, x]) => says[k] && x.yes.n >= 8 && x.no.n >= 8)
     .map(([k, x]) => [k, anPct(x.yes), anPct(x.no)]).filter(([, a, b]) => a - b >= 10).sort((x, y) => (y[1] - y[2]) - (x[1] - x[2]));
   if (gaps.length) out.push(['good', says[gaps[0][0]]({ a: num(gaps[0][1]), b: num(gaps[0][2]) }), LA('What goes with coming back')]);
   const od = d.people.overdue;
-  if (od.n) out.push(['warn', LAn(od.n, '{n} regular has been away for longer than is usual for them.', '{n} regulars have been away for longer than is usual for them.'), LA('Usually on by now')]);
+  if (od.n) out.push(['warn', LAn(od.n, '{n} regular has been away longer than usual.', '{n} regulars have been away longer than usual.'), LA('Usually on by now')]);
   const f = d.flow.list.filter((x) => !x.now).at(-1);
   if (f && f.lost + f.new + f.back >= 5) {
     const up = f.new + f.back, vars = { a: num(up), b: num(f.lost) };
     out.push([up >= f.lost ? 'good' : 'bad', d.flow.unit === 'week' ? LA('Last week the server gained {a} players and lost {b}.', vars) : LA('Last month the server gained {a} players and lost {b}.', vars), LA('Players gained and lost')]);
   }
   const best = d.slots.list[0];
-  if (best && best.players >= 4) out.push(['', LA('{when} is when the most players are on: a good time for an event.', { when: anSlot(best) }), LA('When players are on')]);
+  if (best && best.players >= 4) out.push(['', LA('Most players are on {when}: a good time for an event.', { when: anSlot(best) }), LA('When players are on')]);
   if (!out.length) return null;
   return anCard(LA('What stands out'), null, el('ul', { class: 'an-finds' }, ...out.slice(0, 6).map(([tone, text, title]) => {
     const b = el('button', { type: 'button', class: `an-find${tone ? ` an-find-${tone}` : ''}` }, el('i', { 'aria-hidden': 'true' }), el('span', { text }), el('span', { class: 'an-find-go', 'aria-hidden': 'true', text: '↓' }));
@@ -11773,7 +11781,7 @@ function anFindings(d) {
 const FN_PRESETS = [['1,2,4,7', LA('First week')], ['1,7,30', LA('First month')], ['1,7,30,90', LA('Three months')]];
 const FN_PLAIN = { cuts: [1, 7, 30], time: 10, chat: false, often: null };
 const FN_MAX = 180, FN_CUTS = 6; // (as in src/admin/funnel.js)
-const fnState = { cfg: { ...FN_PLAIN }, data: null, days: 0, req: 0, open: false, pick: null, box: null };
+const fnState = { cfg: { ...FN_PLAIN }, data: null, days: 0, req: 0, open: false, pick: null, box: null, nums: null };
 try {
   const c = JSON.parse(recall('analyticsFunnel') || 'null');
   if (Array.isArray(c?.cuts) && c.cuts.length && c.cuts.every(Number.isInteger)) fnState.cfg = { ...FN_PLAIN, ...c };
@@ -11818,15 +11826,18 @@ function fnName(s, d) {
   return [s.to === null ? LA('Day {n} or later', { n: num(s.from) }) : s.to === s.from ? LA('Day {n}', { n: num(s.from) }) : LA('Days {a}–{b}', { a: num(s.from), b: num(s.to) }), LA('on again')];
 }
 
-function anFunnelCard() {
+// Two cards: the funnel, and under it its big figures.
+function anFunnelCards() {
   fnState.box = anCard(LA('How far new players get'), null);
+  fnState.nums = el('section', { class: 'card fn fn-nums' });
   drawFunnel();
-  return fnState.box;
+  return [fnState.box, fnState.nums];
 }
 
-// The card: its name and switches in one row, the stages to change under it when asked for, then the figures beside the chart.
+// The funnel's card: its name and switches in one row, the stages to change under it when asked for, then the chart. And the
+// figures' card with it, since they follow the same stages.
 function drawFunnel(busy = false) {
-  const { box, data: d, cfg } = fnState;
+  const { box, nums, data: d, cfg } = fnState;
   if (!box) return;
   const at = document.activeElement?.closest?.('[data-fn]')?.dataset.fn; // what's drawn again keeps the focus
   const key = cfg.cuts.join();
@@ -11838,10 +11849,11 @@ function drawFunnel(busy = false) {
   const adjust = el('button', { type: 'button', class: 'btn', 'data-fn': 'adjust', 'aria-expanded': String(fnState.open), text: LA('Adjust stages') });
   adjust.addEventListener('click', () => { fnState.open = !fnState.open; drawFunnel(busy); });
   const body = !d ? el('div', { class: 'empty', text: busy ? L('Loading…') : LA('This didn’t load. Pick the stages again to retry.') })
-    : el('div', { class: `fn-body${d.stages.length > 5 ? ' fn-many' : ''}` }, fnNumbers(d),
-      d.n ? fnChart(d) : el('div', { class: 'empty', text: LA('Nobody joined in that time. A longer range, or stages that end sooner, will find more players.') }));
+    : d.n ? fnChart(d) : el('div', { class: 'empty', text: LA('Nobody joined in that time. Try a longer range or earlier stages.') });
   box.classList.add('fn');
-  box.setAttribute('aria-busy', String(busy));
+  for (const c of [box, nums]) c.setAttribute('aria-busy', String(busy));
+  nums.hidden = !d;
+  nums.replaceChildren(...(d ? fnNumbers(d) : []));
   box.replaceChildren(...[
     el('div', { class: 'card-head fn-top' }, el('h2', { text: LA('How far new players get') }), seg, adjust),
     fnState.open ? fnEditor(cfg) : null, body,
@@ -11858,7 +11870,7 @@ function fnMoved(pct, was, of, n) {
 // The big figures: of the funnel's new players, how many were on at all from a day on, whichever stages they missed. The
 // last one is about other people (everyone who played in the range before), so it's under a heading of its own.
 function fnNumbers(d) {
-  const says = { 1: LA('came back another day'), 7: LA('still played a week on'), 30: LA('still played a month on'), 90: LA('still played three months on') };
+  const says = { 1: LA('came back'), 7: LA('still played a week on'), 30: LA('still played a month on'), 90: LA('still played three months on') };
   const row = (n, of, label, sub, was, wasOf) => {
     const pct = of ? Math.round((n / of) * 100) : null;
     return el('div', { class: 'fn-num' }, el('b', { text: pct == null ? '–' : `${num(pct)}%` }),
@@ -11867,10 +11879,10 @@ function fnNumbers(d) {
   const group = (title, ...rows) => el('div', { class: 'fn-group' }, el('h3', { text: title }), el('div', { class: 'fn-rows' }, ...rows));
   const show = d.since.filter((s, i) => says[s.from] || i === d.since.length - 1);
   const c = stats.server?.carried;
-  return el('div', { class: 'fn-nums' },
+  return [
     group(LAn(d.n, '{n} new player who joined {from} – {to}', '{n} new players who joined {from} – {to}', fnDates(d)),
       ...show.map((s) => row(s.n, d.n, says[s.from] || LA('still played {n} days on', { n: num(s.from) }), LA('{back} of {n} new players', { back: num(s.n), n: num(d.n) }), s.was, d.before))),
-    c ? group(LA('Of everyone, new or not'), row(c.back, c.n, LA('back from the {n} days before', { n: num(stats.days) }), LA('{back} of {n} who played then', { back: num(c.back), n: num(c.n) }))) : null);
+    c ? group(LA('Of everyone, new or not'), row(c.back, c.n, LA('back from the {n} days before', { n: num(stats.days) }), LA('{back} of {n} who played then', { back: num(c.back), n: num(c.n) }))) : null].filter(Boolean);
 }
 
 function fnChart(d) {
@@ -11960,7 +11972,7 @@ function fnEditor(cfg) {
       check('chat', chat, (on) => setFunnel({ chat: on }), LA('Said something in chat on their first day')),
       cuts.length > 1 ? check('often', !!often, (on) => setFunnel({ often: on ? { n: least, within } : null }), ...LAparts('Played on {n} different days or more of their first {days}', {
         n: number('least', least, 2, within, LA('Days'), (v) => setFunnel({ often: { n: v, within } })), days: pick })) : null)),
-    el('p', { class: 'reg-note fn-note', text: LA('Every stage follows the same new players. They joined long enough ago to have had a whole week in the last stage, so nobody counts as gone too early; stages that end sooner follow newer players. Day 1 is the day after they joined.') }));
+    el('p', { class: 'reg-note fn-note', text: LA('Everyone counted has had a whole week in the last stage, so earlier stages follow newer players. Day 1 is the day after they joined.') }));
 }
 
 // What new players' first day had in it, and the share of each kind who came back within a week.
@@ -11988,10 +12000,10 @@ function anSignalsCard(nc) {
       el('span', { class: 'num muted', text: LA('of {n}', { n: num(x.n) }) }));
   };
   return anCard(LA('What goes with coming back'), LAn(nc.n, '{n} new player who joined {from} – {to}', '{n} new players who joined {from} – {to}', fnDates(nc)),
-    el('p', { class: 'an-whose', text: LA('Only their first week, so these can be newer players than the ones in the chart above.') }),
+    el('p', { class: 'an-whose', text: LA('First week only, so these can be newer players than above.') }),
     ...(groups.at(-1)[1].length ? groups.map(([q, rows]) => el('div', { class: 'an-sig' }, el('h3', { text: q }), el('div', { class: 'an-hbars' }, ...rows.map(row))))
       : [el('div', { class: 'empty', text: LA('Nobody to count yet') })]),
-    el('p', { class: 'reg-note', text: LA('These go together; that doesn’t prove one causes the other. A dash is fewer than {n} players, too few to say. A longer range counts more of them.', { n: few }) }));
+    el('p', { class: 'reg-note', text: LA('These go together; one may not cause the other. A dash is fewer than {n} players.', { n: few }) }));
 }
 
 // A player in one of the lists: their head and name, a line about them, and a figure. (As Regulars who stopped.)
@@ -12010,7 +12022,7 @@ function anMetCard(nc) {
   return anCard(LA('Who new players meet'), null,
     ...(nc.met.length ? nc.met.map((p) => anPerson(p, LA('on with {n} new players', { n: num(p.n) }), LA('{n} came back', { n: num(p.back) }), null))
       : [el('div', { class: 'empty', text: LA('Nobody has been on with three new players in this time.') })]),
-    el('p', { class: 'reg-note', text: LA('On together for five minutes or more of a new player’s first visit. Good people to ask to say hello.') }));
+    el('p', { class: 'reg-note', text: LA('On together for five minutes or more of a new player’s first visit.') }));
 }
 
 // Three lists of names: the regulars to miss, the new players to encourage and the ones to welcome back.
@@ -12021,10 +12033,10 @@ function anPeople(p) {
   const month = LA('Time played in the last 30 days');
   return el('div', { class: 'an-three' },
     list(LA('Usually on by now'), p.overdue, LA('No regulars are away for longer than usual.'),
-      LA('Regulars whose break is longer than nearly all their others, up to 30 days. The most active first.'),
+      LA('Regulars on a longer break than usual, up to 30 days.'),
       (r) => LA('Away {away}, usually {usual} between visits', { away: anDays(r.away), usual: anDays(r.every) }), L('Time played in their last 30 days on')),
     list(LA('Becoming regulars'), p.rising, LA('No new players on three days or more yet.'),
-      LA('Joined in the last 30 days and already on three days or more.'),
+      LA('Joined in the last 30 days, on three days or more.'),
       (r) => LA('On {days} so far, joined {ago}', { days: anDays(r.days), ago: ago(r.joined) }), month),
     list(LA('Back after a break'), p.returned, LA('Nobody has come back from a long break this week.'),
       LA('On in the last 7 days after three weeks or more away.'),
@@ -12040,7 +12052,7 @@ function anFlowCard(f, box) {
   return anCard(LA('Players gained and lost'), last ? (weekly ? LA('{n} last week', { n: `${net > 0 ? '+' : net < 0 ? '−' : ''}${num(Math.abs(net))}` }) : LA('{n} last month', { n: `${net > 0 ? '+' : net < 0 ? '−' : ''}${num(Math.abs(net))}` })) : null,
     el('div', { class: 'legend' }, anKey('var(--series-1)', LA('Stayed on')), anKey('var(--series-3)', LA('Back again')), anKey('var(--series-2)', L('New')), anKey('var(--critical)', LA('Lost'))),
     f.list.length ? box : el('div', { class: 'empty', text: LA('This needs two whole weeks of players.') }),
-    el('p', { class: 'reg-note', text: weekly ? LA('Lost: on the week before but not this one. Weeks start on Monday, and the one still going has none lost yet.') : LA('Lost: on the month before but not this one. The month still going has none lost yet.') }));
+    el('p', { class: 'reg-note', text: weekly ? LA('Lost: on the week before but not this one. Weeks start on Monday.') : LA('Lost: on the month before but not this one.') }));
 }
 function drawFlow(root, f) {
   if (!f.list.length) return;
@@ -14228,7 +14240,7 @@ function renderLiveAdmin() {
         p.id === start ? el('span', { class: 'adm-tag', text: LA('Default'), title: LA('Where visitors start') }) : null),
       el('div', { class: 'live-pos' }, ...[p.x, p.y, p.z].map((n) => cell('live-n', String(Math.floor(n)))), worlds ? cell('live-world', world(p)) : null),
       v ? el('div', { class: 'live-state' },
-        cell('net-up', el('i', { class: `net-dot${p.public ? ' on' : ''}` }), p.public ? LA('Public') : LA('Admins only')),
+        cell('net-up', el('i', { class: `net-dot${p.public ? ' on' : ''}` }), p.public ? LA('Public') : p.mine ? LA('Only you') : LA('Owners only')),
         ...(v.on ? [
           el('span', { class: `live-copy${state?.[2] ? ' going' : ''}`, role: 'cell', title: state?.[1] ?? '', text: state?.[0] ?? '' }),
           cell('live-n live-of', ...(sized ? [el('span', { text: String(blocksOf(c)[0]) }), ' / ', el('span', { text: String(blocksOf(c)[1]) })] : [])),
@@ -14310,10 +14322,12 @@ function renderLiveAdmin() {
     const at = f.id ? d.places.findIndex((p) => p.id === f.id) : -1;
     if (at >= 0) { rows[at].append(el('div', { class: 'live-edit', role: 'cell' }, form, cachingOf(d.places[at]))); form = null; }
   }
-  const cards = [card(LA('Locations'), `${d.places.length} / ${d.max}`,
+  // (as many of an account's own as public ones, which only those who run the server can add)
+  const open = d.places.filter((p) => p.public).length, room = d.places.length - open < d.max || (v && open < d.max);
+  const cards = [card(LA('Locations'), num(d.places.length),
     note(v?.on ? LA('Places to jump to from the Locations button in Liveview. Visitors get the public ones, and start at the first.')
-      : LA('Places to jump to from the Locations button in Liveview. Only people who can use Liveview see them.')),
-    rows.length ? el('div', { class: `live-rows${worlds ? ' has-world' : ''}${v ? ' has-state' : ''}${v?.on ? ' has-copy' : ''}`, role: 'table' }, head, ...rows) : null, form ?? (d.places.length < d.max ? el('div', { class: 'dsc-actions' }, btn(LA('Add a location'), () => { liveAdm.form = {}; liveAdm.panel = null; renderLiveAdmin(); $('#live-place-name').focus(); }, ' btn-primary')) : null))];
+      : LA('Places to jump to from the Locations button in Liveview.'), ' ', LA('Only you see the ones that aren’t public.')),
+    rows.length ? el('div', { class: `live-rows${worlds ? ' has-world' : ''}${v ? ' has-state' : ''}${v?.on ? ' has-copy' : ''}`, role: 'table' }, head, ...rows) : null, form ?? (room ? el('div', { class: 'dsc-actions' }, btn(LA('Add a location'), () => { liveAdm.form = {}; liveAdm.panel = null; renderLiveAdmin(); $('#live-place-name').focus(); }, ' btn-primary')) : null))];
 
   /* ---- what visitors may do ---- */
   if (v) {

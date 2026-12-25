@@ -677,7 +677,7 @@ says that whoever already played then counts as new.
   go down, and what they lose from one stage to the next is who was last seen in it. Every stage follows the same players: those
   who joined over a stretch as long as the range, ending far enough back for all of them to have had a whole week of the last
   stage. ▲/▼ is against the same stretch before, judged as it stood then (ranges up to 90 days, ten players or more in each).
-  The big figures beside it are of the same players: how many were on at all from day 1, 7, 30 or 90 on. The one under **Of everyone, new
+  The big figures, in a card of their own under it, are of the same players: how many were on at all from day 1, 7, 30 or 90 on. The one under **Of everyone, new
   or not** isn't about them: of all who played in the range before, how many played in this one (`carried`). Picking a stage
   lists the newest five who were last seen in it and the newest five who missed it. Only the stages that come ready made are kept in `cache`.
 - **Session lengths** in seven bands, and the median. **Retention by week joined** (by month for a year): each of the
@@ -891,10 +891,12 @@ GB-seconds a day. A page left on another tab of the dashboard lets go of its con
 in a background browser tab after 2 minutes; both pick it up again when you come back. At most 8 pages can watch
 at once.
 
-**Locations.** The Locations button (or L) jumps to places the server's admins saved: **Save this spot** there takes where the
-camera is, or type them on **Admin → Liveview** (`#/admin/liveview`, `GET/POST /api/admin/liveview`, `src/live/places.js`). They're the
-server's `LIVE_PLACES` setting, 16 at most, each for one server of a network, and go only to accounts that may use Liveview, but for the names of those
-marked public ([Liveview for visitors](#liveview-for-visitors)).
+**Locations.** The Locations button (or L) jumps to places you saved: **Save this spot** there takes where the
+camera is, or type them on **Admin → Liveview** (`#/admin/liveview`, `GET/POST /api/admin/liveview`, `src/live/places.js`). Each belongs to the
+account that saved it and no other admin sees it, unless it's made public: then it's the server's, for everyone who may use Liveview, and its visitors have it by name
+([Liveview for visitors](#liveview-for-visitors)). Whoever makes one private again has it as their own. Ones saved before 2026-12-25 have no account, so the server's owners have
+them. They're all in the server's `LIVE_PLACES` setting (`by` is the account), each for one server of a network, 16 public ones and 16 for each account at most.
+When an account is taken off the server, its own go the next time anyone changes a location.
 
 **Movement** (`public/js/dashboard/motion.js`). A tick's work and the network both take longer one time than the next, so positions
 drawn as they come in speed up and slow down twenty times a second. Their times are evened out first, and everyone is drawn just far
@@ -1697,10 +1699,10 @@ connections; the page reconnects by itself.
   - **Death log** (beside the page, foldable): every death message, newest at the bottom, as the game worded it, with a bar in
     the killer's faction color; All / PvP / Other filters it, a row's time opens the chat log at that moment, and new
     deaths slide in as they're logged.
-  - **Over time**: player kills, mob kills and deaths each day (or hour) on one chart: the kills on the left scale,
-    deaths on the right, the right one counting in as many steps so the two share their gridlines. Each line's key
-    (Player kills over Mob kills at the left, Deaths at the right) switches it off and on, remembered in the browser;
-    the last line on stays. Mob kills come from the game's statistics (mod 2.19.0, `GET /api/mobkills`, from
+  - **Over time**: player kills, mob kills and deaths each day (or hour) on one chart, each on a scale of its own: the kills'
+    on the left, mob kills' figures over player kills', and deaths' on the right, all counting in as many steps so they share their gridlines. Each line's key
+    (Mob kills over Player kills at the left, Deaths at the right) switches it off and on, remembered in the browser;
+    the last line on stays. Whether mob kills start on is **Mob kills by default** on Admin → Layout & UI (on unless it's unticked). Mob kills come from the game's statistics (mod 2.19.0, `GET /api/mobkills`, from
     `stat_hours`), so their line starts when the server first runs that version; on a server whose mod doesn't count
     them its key stays unticked and says why when pointed at.
   A server that has never had the mod connected (`mod_ago` null in `/api/status`) and has no deaths recorded sees one

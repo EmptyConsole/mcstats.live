@@ -72,6 +72,65 @@ describe('a server’s locations', () => {
   });
 });
 
+describe('whose a location is', () => {
+  const names = (d) => d.places.map((p) => p.name);
+  const live = async (s, cookie) => names(await (await call(`/${s.slug}/api/liveview`, { cookie })).json());
+  let s, ann, bob;
+  const say = async (cookie, body, status = 200) => { const res = await api(s, cookie, body); expect(res.status).toBe(status); return res.json(); };
+  beforeAll(async () => {
+    s = await makeServer('each-their-own');
+    [ann, bob] = [await member(s, 'ann@example.org', { admin: true, liveview: true }), await member(s, 'bob@example.org', { admin: true, liveview: true })];
+  });
+
+  it('is the account’s that saved it, and no other admin sees or changes it', async () => {
+    const d = await say(ann, { action: 'save', place: { ...SPOT, name: 'Ann’s' } });
+    expect(d.places).toMatchObject([{ name: 'Ann’s', mine: true, public: false }]);
+    expect(JSON.stringify(d)).not.toContain('ann@example.org');
+    const { id } = d.places[0];
+    expect(names(await say(bob))).toEqual([]);
+    expect(names(await say(s.cookie))).toEqual([]);
+    expect(await live(s, bob)).toEqual([]);
+    expect(await live(s, ann)).toEqual(['Ann’s']);
+    for (const cookie of [bob, s.cookie]) {
+      await say(cookie, { action: 'save', place: { ...SPOT, id, name: 'Taken' } }, 404);
+      await say(cookie, { action: 'remove', id });
+    }
+    await say(s.cookie, { action: 'unload', id, keep: 0 }, 409);
+    // each has as many as another, in an order of their own
+    for (let i = 0; i < 16; i++) await say(bob, { action: 'save', place: { ...SPOT, name: `Bob ${i}` } });
+    await say(bob, { action: 'save', place: SPOT }, 400);
+    await say(ann, { action: 'save', place: { ...SPOT, name: 'Second' } });
+    const ids = (await say(ann)).places.map((p) => p.id);
+    expect(names(await say(ann, { action: 'order', ids: ids.toReversed() }))).toEqual(['Second', 'Ann’s']);
+    expect(names(await say(bob))).toHaveLength(16);
+    expect((await say(bob)).places[0].name).toBe('Bob 0');
+  });
+
+  it('is everyone’s once it’s public, and whoever takes that back has it', async () => {
+    let d = await say(s.cookie, { action: 'save', place: { ...SPOT, name: 'Town', public: true } });
+    const town = d.places.find((p) => p.name === 'Town');
+    expect(names(await say(ann))).toContain('Town');
+    expect(await live(s, bob)).toContain('Town');
+    d = await say(s.cookie, { action: 'save', place: { ...town, public: false } });
+    expect(d.places).toMatchObject([{ name: 'Town', mine: true, public: false }]);
+    expect(names(await say(ann))).not.toContain('Town');
+  });
+
+  it('is the owners’ when it’s from before they had one, and goes with an account that’s taken off the server', async () => {
+    const tenant = env.TENANT.get(env.TENANT.idFromName(s.id));
+    const stored = (add) => runInDurableObject(tenant, (o) => {
+      if (add) { o.put('LIVE_PLACES', JSON.stringify([...JSON.parse(o.settings.LIVE_PLACES), add])); o.load(); }
+      return JSON.parse(o.settings.LIVE_PLACES).map((p) => p.name);
+    });
+    await stored({ id: 'old', name: 'Old', x: 1, y: 2, z: 3 });
+    expect((await say(s.cookie)).places.find((p) => p.name === 'Old')).toMatchObject({ mine: false, public: false });
+    expect(names(await say(ann))).not.toContain('Old');
+    await call(`/${s.slug}/api/admin/roles`, { method: 'POST', cookie: s.cookie, body: { email: 'bob@example.org', remove: true } });
+    await say(ann, { action: 'save', place: { ...SPOT, name: 'Third' } });
+    expect((await stored()).toSorted()).toEqual(['Ann’s', 'Old', 'Second', 'Third', 'Town']);
+  });
+});
+
 describe('the home page’s server', () => {
   it('shows visitors only what was made public, and never where it is unless that’s switched on', async () => {
     const page = async () => { demoStateFresh(); return runInDurableObject(relay(), (o) => o.capture.state()); };
@@ -159,7 +218,7 @@ describe('visitors on any other server', () => {
     expect((await say({ action: 'visitors', on: true })).status).toBe(403);
     expect((await say({ action: 'fill' })).status).toBe(403);
     const seen = await (await say({ action: 'save', place: { ...SPOT, name: 'Trap', public: true } })).json();
-    expect(seen).toMatchObject({ visitors: null, places: [{ public: false }, { public: true }, { name: 'Trap', public: false }] });
+    expect(seen).toMatchObject({ visitors: null, places: [{ name: 'Market', public: true }, { name: 'Trap', public: false, mine: true }] }); // (Vault is the owner's own)
     expect(seen.copies).toBeUndefined();
 
     await act(shop, { action: 'fill' }, 409);

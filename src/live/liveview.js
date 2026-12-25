@@ -114,7 +114,7 @@ export async function serverAccess(env) {
 }
 
 // GET /api/liveview: { places, may_save, server: { linked, chat_off, lv_off, version, edition, liveview, control, keys: { viewer, control } }, may_control, view, control }
-//   places           the locations its admins put on Admin → Liveview (src/live/places.js), for whoever may watch; may_save: they may add to them
+//   places           the public locations and this account's own, from Admin → Liveview (src/live/places.js); may_save: they may add some
 //   server.chat_off  not connected because the server's admin turned web chat off on a mod older than 2.8.0
 //   server.lv_off    not connected, web chat off, on a mod from 2.8.0: Liveview is off in its config (serverState)
 //   server.version   the mod's version, connected now or last heard from; edition 'fabric', 'paper', 'forge' or null
@@ -127,7 +127,7 @@ export async function serverAccess(env) {
 async function liveviewState(env, who) {
   const s = await serverState(env);
   return json({
-    places: await placesOf(env),
+    places: await placesOf(env, who),
     may_save: maySave(env, who.perms),
     server: {
       linked: s.linked,

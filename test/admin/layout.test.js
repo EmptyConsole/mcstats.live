@@ -33,6 +33,8 @@ describe('layouts', () => {
     // a board's bar color: one of the palette, or nothing
     const c = cleanLayout({ rpg: [{ id: 'profsum', w: 'half', c: 'teal' }, { id: 'levels', w: 'wide', c: 'url(x)' }, { id: 'profavg', w: 'half', c: 'pink' }] });
     expect(c.rpg.slice(0, 3)).toEqual([{ id: 'profsum', w: 'half', c: 'teal' }, { id: 'levels', w: 'wide' }, { id: 'profavg', w: 'half', c: 'pink' }]);
+    // whether Combat's mob kills line is on at first
+    expect(cleanLayout({ combat: [{ id: 'trend', w: 'full', t: { mobs: false } }] }).combat.find((s) => s.id === 'trend').t).toEqual({ mobs: false });
     // what a board shows or leaves out: short keys with true or false, nothing else
     const t = cleanLayout({ rpg: [{ id: 'profavg', w: 'half', t: { best: false, low: true, 'Bad Key': true, x: 'yes' } }, { id: 'profsum', w: 'half', t: ['low'] }] });
     expect(t.rpg.slice(0, 2)).toEqual([{ id: 'profavg', w: 'half', t: { best: false, low: true } }, { id: 'profsum', w: 'half' }]);

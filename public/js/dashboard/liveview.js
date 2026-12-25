@@ -6051,7 +6051,7 @@ function paintSide(force) {
   }));
 }
 
-// ---------- the locations: places the server's admins saved on Admin → Liveview, to jump to ----------
+// ---------- the locations: the public ones and this account's own from Admin → Liveview, to jump to ----------
 // (GET /api/liveview gives them, src/live/places.js. The landing page's own are in its side panel: homelivedemo.js.)
 const placesEl = $('places');
 function togglePlaces(open = placesEl.hidden) {

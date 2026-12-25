@@ -33,6 +33,9 @@ In `mod/` since 2.30.0 and not in a jar yet: goes in the next version's entry in
 
 ### Website
 
+- **Liveview: saved locations are your own.** Other admins no longer see the ones you save, or you theirs. Public ones are still for everyone. Locations saved before this are kept by the server's owners.
+- **Combat → Over time: mob kills and player kills each have their own scale**, so mob kills no longer flatten the rest. **Mob kills by default** on Admin → Layout & UI sets whether they show at first.
+- **Admin → Analytics: a clearer funnel.** The big numbers of How far new players get are in their own box under the chart, and the page's descriptions are shorter.
 - **Liveview: right-click a chest or a player while flying** to look inside, with the crosshair, as in the game. Close it and you're flying again.
 - **Liveview: fly through nether portals and end portals** (needs mod 2.30.0), when their other side is there already.
 - **Liveview: click a chest to look inside**, as you click a player. Right-click still opens barrels, shulker boxes and other containers too. None of it needs controls.

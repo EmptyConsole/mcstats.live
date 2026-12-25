@@ -2497,22 +2497,20 @@ a.pcb-who:hover { text-decoration: underline; }
 .fn h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; line-height: 1.3; }
 .fn-top { align-items: center; flex-wrap: wrap; gap: 8px; }
 .fn-top h2 { flex: 1 1 200px; }
-/* the figures beside the chart; over it when there are more stages than fit there */
-.fn-body { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 16px 24px; align-items: start; margin-top: 12px; }
-.fn-body.fn-many { grid-template-columns: minmax(0, 1fr); }
-.fn-nums, .fn-rows { display: grid; gap: 12px; }
-.fn-group + .fn-group { padding-top: 12px; border-top: 1px solid var(--grid); }
-.fn-num { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 10px; align-items: center; }
+.fn-chart { margin-top: 12px; }
+/* the big figures, in the card under the funnel's: each group of people with its figures side by side, a line between the groups */
+.fn-nums { display: flex; flex-wrap: wrap; gap: 14px 24px; }
+.fn-nums[hidden] { display: none; }
+.fn-group { flex: 0 1 200px; }
+.fn-group:first-child { flex: 1 1 400px; }
+.fn-group + .fn-group { padding-inline-start: 24px; border-inline-start: 1px solid var(--grid); }
+.fn-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.fn-num { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px; align-items: center; }
 .fn-num > b { font: 400 30px/1 var(--px-30); }
 .fn-num-label, .fn-num-sub { display: block; line-height: 1.3; }
 .fn-num-label { font-size: 13px; }
 .fn-num-sub { font-size: 12px; color: var(--muted); }
 .fn .wk-delta { font-size: 12px; }
-.fn-many .fn-nums { display: flex; flex-wrap: wrap; gap: 14px 24px; }
-.fn-many .fn-rows { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 18px; }
-.fn-many .fn-group { flex: 1 1 190px; }
-.fn-many .fn-group:first-child { flex: 3 1 400px; }
-.fn-many .fn-group + .fn-group { padding: 0; padding-inline-start: 24px; border-top: 0; border-inline-start: 1px solid var(--grid); }
 .fn-edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; margin-top: 10px; padding: 12px 14px 14px; background: var(--surface-2); }
 .fn-note { grid-column: 1 / -1; margin: 0; }
 .fn-edit .adm-input { background: var(--surface); }
@@ -2529,10 +2527,9 @@ a.pcb-who:hover { text-decoration: underline; }
 .fn-key-gone, .fn-bar { background: var(--surface-2); }
 .fn-key-gone { box-shadow: inset 0 0 0 1px var(--edge); }
 .fn-scroll { overflow-x: auto; scrollbar-width: thin; }
-.fn-stages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(98px, 1fr)); grid-template-rows: repeat(4, auto); }
+.fn-stages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(84px, 1fr)); grid-template-rows: repeat(4, auto); }
 /* (the four rows are shared, so every bar starts and ends level however long the words are) */
 .fn-stages li { display: grid; grid-row: span 4; grid-template-rows: subgrid; min-width: 0; }
-.fn-many .fn-stages { grid-template-columns: repeat(var(--n), minmax(84px, 1fr)); }
 .fn-stage { display: grid; grid-row: span 4; grid-template-rows: subgrid; gap: 6px; min-width: 0; padding: 0 0 6px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .fn-stage:hover, .fn-stage[aria-expanded="true"] { background: color-mix(in oklab, var(--surface-2) 60%, transparent); }
 .fn-stage[aria-expanded="true"] { box-shadow: inset 0 -2px 0 var(--series-1); }
@@ -2554,14 +2551,13 @@ a.pcb-who:hover { text-decoration: underline; }
 .fn-hint { margin-inline-start: auto; color: var(--muted); }
 .fn-people { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--grid); }
 @media (max-width: 720px) {
-  .fn-edit, .fn-people, .fn-stages, .fn-many .fn-stages { grid-template-columns: minmax(0, 1fr); }
+  .fn-edit, .fn-people, .fn-stages { grid-template-columns: minmax(0, 1fr); }
   .fn-stages { grid-template-rows: none; }
   .fn-stages li { display: block; border-top: 1px solid var(--grid); }
-  .fn-body { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .fn-rows { gap: 8px; }
-  .fn-many .fn-nums { display: grid; }
-  .fn-many .fn-rows { grid-template-columns: minmax(0, 1fr); }
-  .fn-many .fn-group + .fn-group { padding: 12px 0 0; border-inline-start: 0; border-top: 1px solid var(--grid); }
+  .fn-nums { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .fn-rows { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .fn-num { grid-template-columns: 58px minmax(0, 1fr); }
+  .fn-group + .fn-group { padding: 12px 0 0; border-inline-start: 0; border-top: 1px solid var(--grid); }
   .fn-stage { width: 100%; grid-template: none / minmax(0, 1fr) auto; gap: 4px 12px; padding: 7px 0; }
   .fn-head { flex-flow: row wrap; align-items: baseline; gap: 0 7px; padding: 0; }
   .fn-fig { align-self: center; padding: 0; }
@@ -4925,7 +4921,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 /* ---------- Combat: Every day, Top PvP weapons ---------- */
 
 .cb-trend { min-width: 0; }
-/* the keys: Player kills over Mob kills at the left (the left scale's), Deaths at the right (the right one's). Each is a
+/* the keys: Mob kills over Player kills at the left (the left scales'), Deaths at the right (the right one's). Each is a
    button: a box in its line's color with one pixel cut from each corner, like a checkbox without its tick or shadow,
    filled while the line shows */
 .cbt-keys { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 16px; margin: -2px 0 6px; }
