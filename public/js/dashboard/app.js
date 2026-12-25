@@ -920,7 +920,7 @@ function markPins() {
   if (open && !pinned) $('#tab-admin').setAttribute('aria-current', 'page');
   else $('#tab-admin').removeAttribute('aria-current');
   // more tabs than fit: the current one is scrolled to
-  const nav = $('#tab-admin').parentElement, here = nav.querySelector('.tab-pin[aria-current]');
+  const nav = $('#tab-admin').parentElement, here = nav.querySelector('[aria-current]');
   if (here && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = here.offsetLeft - nav.offsetLeft - (nav.clientWidth - here.offsetWidth) / 2;
 }
 // the tabs as they come: Activity, Combat, Chat log, extensions' pages, Liveview
@@ -1056,16 +1056,33 @@ const BANNER_BGS = [
   ['accent', LA('Accent'), LA('The accent color, darkened under the words.')],
   ['night', LA('Night'), LA('A deep purple, with the words in white.')],
 ];
+// What phones show under the name, where there's room beside the icon for a line or three: the short description from
+// Admin → Server, or without one the description's first sentence, cut at a word when that's too long.
+const MAX_ABOUT_SHORT = 100; // (as in src/pages/layout.js)
+function shortAbout(about, short = '') {
+  if (short.trim()) return short.trim();
+  const line = about.trim().split('\n')[0].trim();
+  // a sentence ends at . ! or ? with a space after it (so not in "1.21" or "play.example.net"), or at 。！？
+  const first = /^.*?(?:[.!?]+(?=\s)|[。！？]+)/.exec(line)?.[0] || line;
+  if (first.length <= MAX_ABOUT_SHORT) return first;
+  const cut = first.slice(0, MAX_ABOUT_SHORT); // (its last word goes, whole or not: the … needs the room)
+  const at = cut.search(/\s\S*$/);
+  // a language without spaces, or one very long word, is cut where it is
+  return `${(at > MAX_ABOUT_SHORT / 2 ? cut.slice(0, at) : [...cut].slice(0, -1).join('')).replace(/[\s,;:.–—-]+$/, '')}…`;
+}
 const bannerOn = (setting, iconUrl) => (setting === '1' ? true : setting === '0' ? false : !!iconUrl);
 function renderAbout() {
   const f = srv.draft;
   const about = f ? f.about.trim() : MCS.about || '';
+  const short = shortAbout(about, (f ? f.about_short : MCS.about_short) || '');
   const iconUrl = f && f.icon !== undefined ? f.icon || null : MCS.icon || null;
   const img = $('#about-icon');
-  $('#about-card').hidden = !bannerOn(f ? f.banner : MCS.banner || '', iconUrl) || (!about && !iconUrl);
+  $('#about-card').hidden = !bannerOn(f ? f.banner : MCS.banner || '', iconUrl) || (!about && !short && !iconUrl);
   $('#about-name').textContent = (f?.name.trim() || MCS.name || '');
   $('#about-desc').textContent = about;
   $('#about-desc').hidden = !about;
+  $('#about-short').textContent = short;
+  $('#about-short').hidden = !short;
   img.hidden = !iconUrl;
   if (iconUrl && img.getAttribute('src') !== iconUrl) img.src = iconUrl;
   // the backdrop: 'art' needs an icon to blow up, so without one it's the plain card
@@ -2927,12 +2944,15 @@ function renderLive() {
   }
   const tzNote = $('#foot-tz');
   if (tzNote) tzNote.textContent = L('Times in {zone}', { zone: tzName(TZ) });
-  $('#foot-info').replaceChildren(
-    (archived() ? ` · ${L('Season {n} archive', { n: SEASON })}` : last ? ` · ${L('updated {time}', { time: fmt(last.ts, { hour: 'numeric', minute: '2-digit' }) })}` : '')
-      + (DUMMY ? ` · ${L('sample data')}` : ''),
-    ...(site.admin ? [' · ', el('a', { href: '#/admin', text: L('Admin') })] : []),
+  const footBits = [
+    archived() ? L('Season {n} archive', { n: SEASON }) : last ? L('updated {time}', { time: fmt(last.ts, { hour: 'numeric', minute: '2-digit' }) }) : null,
+    DUMMY ? L('sample data') : null,
+    site.admin ? el('a', { href: '#/admin', text: L('Admin') }) : null,
     // for whoever runs a server and came looking: said plainly, so players know it isn't for them
-    ' · ', el('a', { href: '/mod', text: L('Server owners: get the mod') }));
+    el('a', { href: '/mod', text: L('Server owners: get the mod') }),
+  ].filter(Boolean);
+  // (the first dot is after the time zone; on a phone these are a line of their own, without it)
+  $('#foot-info').replaceChildren(el('span', { class: 'foot-dot', text: ' · ' }), ...footBits.flatMap((b, i) => (i ? [' · ', b] : [b])));
   renderSeasonNote();
 }
 
@@ -9072,6 +9092,8 @@ function renderModUpdate() {
   const u = site.modUpdate, q = site.modQuiet;
   let seen = null, quietSeen = null;
   try { seen = sessionStorage.getItem(MOD_SEEN_KEY); quietSeen = sessionStorage.getItem(MOD_QUIET_KEY); } catch {}
+  // phones have no room for the ordinary one (style.css): only an urgent update, or a mod that's stopped, shows there
+  box.classList.remove('mod-update-plain');
   // the × on the right that puts it away: [key, value] to remember for this visit, or none (an urgent one stays)
   const show = (kids, dismiss) => {
     const parts = [el('div', { class: 'mod-update-text' }, ...kids)];
@@ -9106,6 +9128,7 @@ function renderModUpdate() {
     return;
   }
   box.classList.toggle('mod-update-urgent', !!u.urgent);
+  box.classList.toggle('mod-update-plain', !u.urgent);
   // the mod has already put the new jar in place of itself (mod 2.14.0): nothing to download, only a restart to come
   if (u.auto?.state === 'staged' || u.auto?.state === 'live') {
     const live = u.auto.state === 'live', itself = u.auto.restart === 'when_empty';
@@ -9640,7 +9663,7 @@ const srvDraftFrom = (d) => ({ name: d.name, slug: d.slug, public: d.public, ind
   tz: d.tz || 'UTC', tz_viewer: !!d.tz_viewer, tz_pick: d.tz_pick !== false, data_note: d.data_note !== false, lang: d.lang || '', afk: d.afk !== false,
   min_on: d.min_playtime > 0, min_mins: String(d.min_playtime || 5),
   extension_opts: Object.fromEntries((d.extension_options || []).map((o) => [`${o.extension}.${o.key}`, o.value])),
-  about: d.about || '', banner: d.banner || '', banner_bg: d.banner_bg || '', icon: undefined, layout: fullLayout(d.layout) });
+  about: d.about || '', about_short: d.about_short || '', banner: d.banner || '', banner_bg: d.banner_bg || '', icon: undefined, layout: fullLayout(d.layout) });
 // The extensions' settings (src/pages/extensions.js) that are set differently from what's saved, on extensions the server keeps.
 // (Text is compared as it will be saved: spaces at the ends don't count.)
 const optDraft = (o) => { const v = srv.draft.extension_opts[`${o.extension}.${o.key}`]; return typeof v === 'string' ? v.trim() : v; };
@@ -9695,6 +9718,7 @@ function srvChanges() {
     : LA('Players with little playtime: listed like everyone else'));
   if (f.data_note !== (d.data_note !== false)) out.push(f.data_note ? LA('Leaderboard: says where the data starts when a range reaches back before it') : LA('Leaderboard: names the season, as for a new server'));
   if (f.about.trim() !== (d.about || '')) out.push(f.about.trim() ? (d.about ? LA('A new description') : LA('A description')) : LA('No description'));
+  if (f.about_short.trim() !== (d.about_short || '')) out.push(f.about_short.trim() ? LA('A new short description') : LA('Short description: the description’s first sentence'));
   if (f.icon !== undefined) out.push(f.icon ? (d.icon ? LA('A new icon') : LA('An icon')) : LA('Remove the icon'));
   out.push(...layoutChanges(d.layout, f.layout));
   out.push(...srvLookChanges());
@@ -9756,6 +9780,7 @@ async function srvSave() {
   if (d.known_extensions && f.extensions.join() !== d.extensions.join()) body.extensions = f.extensions;
   for (const o of srvOptChanges()) ((body.extension_options ??= {})[o.extension] ??= {})[o.key] = optDraft(o);
   if (f.about.trim() !== (d.about || '')) body.about = f.about.trim();
+  if (f.about_short.trim() !== (d.about_short || '')) body.about_short = f.about_short.trim();
   if (f.icon !== undefined) body.icon = f.icon;
   if (f.banner !== (d.banner || '')) body.banner = f.banner === '1';
   if (f.banner_bg !== (d.banner_bg || '')) body.banner_bg = f.banner_bg;
@@ -9779,6 +9804,7 @@ async function srvSave() {
     }
     // what every page shows from here on
     MCS.about = r.about;
+    MCS.about_short = r.about_short || '';
     MCS.banner = r.banner || '';
     MCS.banner_bg = r.banner_bg || '';
     MCS.icon = r.icon ? `${BASE}${r.icon}` : null;
@@ -10266,11 +10292,21 @@ function renderServerAdmin(focusKey) {
   const aboutBox = el('textarea', { class: 'adm-input srv-input srv-about', rows: '3', maxlength: '280', placeholder: LA('What the server is, who plays, when it’s on…'), 'aria-label': LA('Description'), 'data-fk': 'srv:about' });
   aboutBox.value = f.about;
   const aboutCount = el('span', { class: 'srv-count', text: `${f.about.length} / 280` });
-  aboutBox.addEventListener('input', () => { f.about = aboutBox.value; aboutCount.textContent = `${f.about.length} / 280`; renderAdminBar(); });
+  // the one phones show; empty, its placeholder is what they show instead
+  const shortBox = text('about_short', { type: 'text', maxlength: String(MAX_ABOUT_SHORT), autocomplete: 'off', placeholder: shortAbout(f.about), 'aria-label': LA('Short description') });
+  const shortCount = el('span', { class: 'srv-count', text: `${f.about_short.length} / ${MAX_ABOUT_SHORT}` });
+  shortBox.addEventListener('input', () => { shortCount.textContent = `${shortBox.value.length} / ${MAX_ABOUT_SHORT}`; });
+  aboutBox.addEventListener('input', () => {
+    f.about = aboutBox.value;
+    aboutCount.textContent = `${f.about.length} / 280`;
+    shortBox.placeholder = shortAbout(f.about);
+    renderAdminBar();
+  });
   const details = card(LA('Server'), null,
     field(LA('Name'), text('name', { type: 'text', maxlength: '60', autocomplete: 'off', 'aria-label': LA('Name') }), LA('Shown at the top of its pages and in emails.'), 'name'),
     iconField,
     field(LA('Description'), el('div', { class: 'srv-about-wrap' }, aboutBox, aboutCount), LA('Shown under the name at the top of the Activity page (whether that header shows is on Layout & UI). Plain text; a line break starts a new line.'), 'about'),
+    field(LA('Short description'), el('div', { class: 'srv-about-wrap' }, shortBox, shortCount), LA('Shown instead on phones, beside the icon. Leave it empty to use the description’s first sentence.'), 'about_short'),
     tzField, tzViewerField, tzPickField, langField, afkField, minField,
     field(LA('Address'), el('div', { class: 'wiz-url srv-url' }, el('span', { class: 'wiz-url-host', text: `${location.host}/` }), slugBox),
       d.slug_locked || ownerOnly || LA('3 to 32 lowercase letters, digits and dashes. Changing it moves the server: old links stop working, and everyone joins again at the new address.'), 'slug'));
@@ -14797,6 +14833,7 @@ const AFIND_ITEMS = [
   ['server', LA('Server'), LA('Name'), 'server name title rename'],
   ['server', LA('Server'), LA('Icon'), 'logo image picture avatar favicon upload'],
   ['server', LA('Server'), LA('Description'), 'about bio motd text'],
+  ['server', LA('Server'), LA('Short description'), 'about bio motd text phone mobile'],
   ['server', LA('Server'), LA('Time zone'), 'timezone tz clock hours utc region'],
   ['server', LA('Server'), LA('Viewers’ time'), 'local time own time zone viewer timezone'],
   ['server', LA('Server'), LA('Choosing a zone'), 'time zone menu footer pick timezone viewers'],

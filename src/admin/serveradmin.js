@@ -110,6 +110,8 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     tab_style: look.tabs,
     // the description and icon on its Activity page, and how its pages are laid out (src/pages/layout.js)
     about: t.settings.ABOUT || '',
+    // what phones show instead: '' the description's first sentence
+    about_short: t.settings.ABOUT_SHORT || '',
     icon: t.settings.ICON_AT ? `/api/icon?v=${t.settings.ICON_AT}` : null,
     // whether the owner shows that header: '1', '0', or '' for as it comes (shown once there's an icon)
     banner: t.settings.BANNER || '',
@@ -232,6 +234,7 @@ export async function handleServerAdmin(t, request, url, who) {
     patch.BANNER_BG = b.banner_bg;
   }
   if (has('about')) patch.ABOUT = String(b.about);
+  if (has('about_short')) patch.ABOUT_SHORT = String(b.about_short);
   if (has('layout')) {
     if (typeof b.layout !== 'object' || Array.isArray(b.layout)) return bad('That isn’t a layout.', 'layout');
     patch.LAYOUT = JSON.stringify(b.layout);
@@ -331,7 +334,7 @@ export async function handleServerAdmin(t, request, url, who) {
   if (Object.keys(patch).length) {
     const out = await t.updateSettings(patch);
     if (out.error) {
-      const field = patch.ACCENT !== undefined && /accent/i.test(out.error) ? 'accent' : /description/.test(out.error) ? 'about' : /layout/.test(out.error) ? 'layout' : undefined;
+      const field = patch.ACCENT !== undefined && /accent/i.test(out.error) ? 'accent' : /short description/.test(out.error) ? 'about_short' : /description/.test(out.error) ? 'about' : /layout/.test(out.error) ? 'layout' : undefined;
       return bad(out.error, field);
     }
   }

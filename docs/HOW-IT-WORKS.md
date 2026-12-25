@@ -244,6 +244,7 @@ Admin it is a draft on the Save bar; nothing changes until Save.
 | **Name** | admins | Shown at the top of its pages and in emails. |
 | **Icon** | admins | A square picture, dropped on the box or picked with the button, cropped to a 128px PNG. The game's own 64×64 `server-icon.png` stays sharp. It sits beside the name in the About header on Activity, and it becomes the browser tab's icon. |
 | **Description** | admins | Up to 280 characters under the name in that header. A line break starts a new line. The header stays hidden until there is an icon or a description, and Admin → Layout & UI can switch it off altogether. |
+| **Short description** | admins | Up to 100 characters, on one line (`ABOUT_SHORT`): what phones (600px and under) show in that header instead, beside the icon. Empty, it's the description's first sentence, cut at a word with … when that's over 100 (`shortAbout` in app.js); the field's placeholder shows it. |
 | **Config file builder** | admins | Not a setting: the mod's config file (`MOD.config_template`, sent with `GET /api/admin/server`) as a form, written out to copy or download. Nothing is saved or sent; the key stays blank unless typed in. |
 | **AFK time** | admins | On unless switched off. Off, nothing is recorded as AFK and the pages show none of it; what was recorded before comes back when it's switched on again. The note says after how long the server's mod calls a player AFK (its `afk_after_minutes`). See [AFK time](#afk-time). |
 | **Little playtime** | admins | Off unless switched on (`MIN_PLAYTIME`, in minutes; 5 when first ticked, up to 600). On, anyone whose time on the server in all, across every season and under their main account, is less than that is left out of the leaderboard, the player search (which reads the leaderboard) and the "Players seen" count. Nothing is deleted and nothing else changes: their time still counts in the charts and totals, they show in Who's online while they're on, and their page still opens. Unlike hidden players it's worked out when read (`shortPlayers` in `src/stats/hidden.js`, cached 5 minutes), so a player shows up once they've played long enough. |
@@ -1807,7 +1808,7 @@ connections; the page reconnects by itself.
   on the Chat log tab and in the page title, and on the jump button while you're scrolled up. The count is remembered in
   the browser, and a "New" line marks where they start when you open the page. Both the graph and the bar of who's online now
   (along the bottom) fold away, and the page remembers that. On a phone who's online starts folded into its count.
-  **Need something custom?** under the log is only for the server's admins; closed, it's back the next day, and a week
+  **Need something custom?** under the log is only for the server's admins, and never on a phone; closed, it's back the next day, and a week
   after each later close. That's kept on the mcstats account (`/api/account/reach`, `accounts.reach_closed`), so one admin
   closing it doesn't close it for the others.
 - **Liveview** (admins, and visitors if they're let in): see [Liveview](#liveview).

@@ -5,9 +5,9 @@
 //   DB                      this server's SQLite (sql.js: local inside its Tenant object, remote elsewhere)
 //   LINK, PRESENCE, LIVEVIEW, REWINDS the Durable Object namespaces, scoped: idFromName('server') is this server's
 //                           instance (named by the server's id), never another's
-//   MC_SERVER, TZ_NAME, CURRENT_SEASON, SEASONn_START, SEASONn_OPENS, CHAT_RESETS, PUBLIC, INDEXABLE, ACCENT, TAB_STYLE, LAYOUT, ABOUT, BANNER, BANNER_BG
+//   MC_SERVER, TZ_NAME, CURRENT_SEASON, SEASONn_START, SEASONn_OPENS, CHAT_RESETS, PUBLIC, INDEXABLE, ACCENT, TAB_STYLE, LAYOUT, ABOUT, ABOUT_SHORT, BANNER, BANNER_BG
 //                           this server's settings (ACCENT and TAB_STYLE are how its pages look: src/pages/look.js;
-//                           LAYOUT how they're arranged and ABOUT its description: src/pages/layout.js)
+//                           LAYOUT how they're arranged and ABOUT its description, ABOUT_SHORT the one phones show: src/pages/layout.js)
 //   LANG                    the language its pages are in: '' English, 'auto' each viewer's own, or a code (src/pages/lang.js)
 //   COMMANDS_OFF, COMMANDS_FOLD  which /mcstats commands are switched off, and whether the Activity page's
 //                           commands box starts closed (src/mod/commands.js)
@@ -46,7 +46,7 @@
 //   TENANT                  { id, slug, name }
 import { remoteDb } from './sql.js';
 
-export const SETTING_RE = /^(MC_SERVER|TZ_NAME|MIN_PLAYTIME|TZ_VIEWER|TZ_PICK|LANG|CURRENT_SEASON|CHAT_RESETS|PUBLIC|INDEXABLE|ACCENT|TAB_STYLE|LAYOUT|ABOUT|BANNER|BANNER_BG|EXTENSIONS|EXTENSION_OPTS|CHAT_LINK|WHISPERS|COMMANDS_OFF|COMMANDS_FOLD|MOD_AUTO_UPDATE|DATA_NOTE|AFK|TEAM_SOURCE|TEAM_USE|TEAM_WORD|SEASON\d{1,2}_(START|OPENS|BACKEND)|LOCKED_KEYS)$/;
+export const SETTING_RE = /^(MC_SERVER|TZ_NAME|MIN_PLAYTIME|TZ_VIEWER|TZ_PICK|LANG|CURRENT_SEASON|CHAT_RESETS|PUBLIC|INDEXABLE|ACCENT|TAB_STYLE|LAYOUT|ABOUT|ABOUT_SHORT|BANNER|BANNER_BG|EXTENSIONS|EXTENSION_OPTS|CHAT_LINK|WHISPERS|COMMANDS_OFF|COMMANDS_FOLD|MOD_AUTO_UPDATE|DATA_NOTE|AFK|TEAM_SOURCE|TEAM_USE|TEAM_WORD|SEASON\d{1,2}_(START|OPENS|BACKEND)|LOCKED_KEYS)$/;
 
 // The site-wide values every server shares.
 const SHARED = ['ASSETS', 'MC_VERSION', 'SUPER_ADMIN_EMAIL', 'SESSION_SECRET', 'RESEND_API_KEY', 'EMAIL_FROM', 'EMAIL_DEV_LOG', 'LIMITER', 'DEV_NO_AUTH', 'DEV_EMAIL'];

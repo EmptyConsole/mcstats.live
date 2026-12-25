@@ -644,6 +644,8 @@ tr.link:hover td { background: var(--hover); }
 .mod-update-text { flex: 1; min-width: 0; }
 .mod-update-close { flex: none; width: 24px; height: 24px; margin: -2px -6px -2px 0; color: var(--muted); }
 .mod-update-close:hover { color: var(--ink); }
+/* on a phone (upright, or on its side) the room is for the page: an ordinary update is on Admin → Mod and commands */
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) { .mod-update.mod-update-plain { display: none; } }
 
 .tooltip {
   position: fixed;
@@ -687,6 +689,7 @@ tr.link:hover td { background: var(--hover); }
 /* the language menu before it, for every visitor */
 .foot-lang { display: inline-flex; align-items: center; margin-right: 14px; }
 .foot-lang-select { margin-left: 0; width: auto; max-width: 240px; font-size: inherit; color: var(--ink-2); field-sizing: content; }
+@media (max-width: 600px) { #foot-info { display: block; margin-top: 6px; } .foot-dot { display: none; } }
 /* its globe has no text, so the button would sit on the globe's bottom edge, a little higher than the words beside
    it: line it up by its words instead, with the globe centred on them */
 .foot-lang .mc-select.lang-pick { align-items: baseline; }
@@ -1066,6 +1069,21 @@ tr.link:hover td { background: var(--hover); }
   .card { padding: 12px; }
   .brand { font: 400 20px/1 var(--px-20); }
   .logo { width: 16px; height: 16px; }
+  /* a network's server menu is in this row too, so the light/dark switch is only the one it's on, and the name has room */
+  .top:has(.bk-pick:not([hidden])) .theme-toggle { width: 28px; }
+  .top:has(.bk-pick:not([hidden])) .theme-knob { display: none; }
+  .top:has(.bk-pick:not([hidden])) .theme-toggle[aria-checked="false"] .icon-moon,
+  .top:has(.bk-pick:not([hidden])) .theme-toggle[aria-checked="true"] .icon-sun { display: none; }
+  .top:has(.bk-pick:not([hidden])) { column-gap: 6px; }
+  .top .bk-pick { max-width: 84px; padding: 3px 4px; font-size: 12px; }
+  /* (no colour square for All servers, so no space for one either) */
+  .bk-pick-wrap[style*="transparent"]::before { display: none; }
+}
+/* an iPhone zooms the whole page in when a box with text under 16px is tapped, and leaves it zoomed */
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 950px) {
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea { font-size: 16px !important; }
+  }
 }
 
 /* ---------- chat log page: fills the window, only the log scrolls ---------- */
@@ -1075,6 +1093,8 @@ body.chat-mode .top { width: 100%; flex: none; }
 body.chat-mode main { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; padding-top: 12px; padding-bottom: 12px; }
 body.chat-mode .foot { display: none; }
 #view-chat:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* a phone on its side is too short for the graph as well: the messages have the room */
+@media (max-height: 500px) { body.chat-mode .cg { display: none; } }
 
 /* graph of players online, following the chat */
 .cg {
@@ -4176,6 +4196,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .adm-cmd-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 10px; min-width: 0; }
 .adm-cmds code { font: 600 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); background: var(--surface-2); padding: 2px 7px; white-space: nowrap; }
 .adm-cmd-what { color: var(--ink-2); min-width: 0; }
+@media (max-width: 360px) { .adm-cmds code { white-space: normal; } .lay-tiles { grid-template-columns: minmax(0, 1fr) !important; } }
 .adm-cmds li.off code { color: var(--muted); text-decoration: line-through; }
 .adm-cmds li.off .adm-cmd-what { color: var(--muted); }
 .adm-cmd-tag { flex: none; font-size: 12.5px; }
@@ -4227,13 +4248,24 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .about-text { min-width: 0; }
 .about-name { margin: 0; font: 400 40px/1.05 var(--px-40); overflow-wrap: anywhere; }
 .about-desc { margin: 4px 0 0; font-size: 15px; line-height: 1.45; color: var(--ink-2); max-width: 70ch; white-space: pre-line; }
+/* On a phone the page's header is a strip: the words beside the icon, never under it, with the short description (app.js
+   shortAbout) instead of the whole one. The landing page's status answer (.st-hero) stacks instead. */
+.about-short { display: none; }
 @media (max-width: 600px) {
-  .about-name { font: 400 30px/1.1 var(--px-30); }
-  .about-card { flex-direction: column; align-items: flex-start; gap: 16px; }
-  .about-icon { width: 96px; height: 96px; }
-  .about-card[data-bg]:not([data-bg=""]) { min-height: 0; padding: 22px 20px 24px; }
-  .about-card:is([data-bg="art"], [data-bg="accent"], [data-bg="night"]) .about-name { font-size: 38px; text-shadow: 3px 3px 0 #000; }
-  .about-card[data-bg="art"] .about-art { background: linear-gradient(180deg, rgba(18, 8, 34, 0.35), rgba(18, 8, 34, 0.9) 55%), var(--art) 50% 30% / cover no-repeat; }
+  #about-card { gap: 16px; min-height: 0; padding: 14px 16px; }
+  #about-card .about-icon { width: 72px; height: 72px; }
+  #about-card .about-text { flex: 1; }
+  #about-card .about-name { font: 400 30px/1 var(--px-30); }
+  #about-card:not([data-bg=""]) .about-name { text-shadow: 2px 2px 0 #000; }
+  #about-card .about-desc { margin-top: 4px; font-size: 13px; line-height: 1.35; }
+  /* (the words reach the right edge here, so the icon behind them stays dark all the way across) */
+  #about-card[data-bg="art"] .about-art { background: linear-gradient(90deg, rgba(18, 8, 34, 0.9), rgba(18, 8, 34, 0.72)), var(--art) 50% 38% / cover no-repeat; }
+  #about-desc { display: none; }
+  .about-short:not([hidden]) { display: block; overflow-wrap: anywhere; }
+  .st-hero.about-card { flex-direction: column; align-items: flex-start; gap: 16px; min-height: 0; padding: 22px 20px 24px; }
+  .st-hero.about-card .about-icon { width: 96px; height: 96px; }
+  .st-hero.about-card .about-name { font-size: 38px; }
+  .st-hero.about-card .about-art { background: linear-gradient(180deg, rgba(18, 8, 34, 0.35), rgba(18, 8, 34, 0.9) 55%), var(--art) 50% 30% / cover no-repeat; }
 }
 
 /* ---------- admin: the rail, the shared Save bar ---------- */
@@ -4926,7 +4958,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .line-death { fill: none; stroke: var(--critical); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
 .area-death { fill: var(--critical); opacity: 0.14; }
 
-.wp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 2px 28px; }
+.wp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 2px 28px; }
 .wp-row { display: grid; grid-template-columns: 18px 36px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--grid); }
 .wp-rank { font-size: 12px; color: var(--muted); text-align: right; }
 /* each weapon in an inventory slot, as the game shows an item */
@@ -5078,6 +5110,8 @@ body.chat-mode .reach :is(.home-partner-via, code) { display: none; }
 .reach-close:focus-visible { outline: 2px solid var(--series-1); }
 .reach-close svg { width: 11px; height: 11px; }
 @media (max-width: 700px) { body.chat-mode .reach p { display: none; } }
+/* and none on a phone, upright or on its side: the messages need the room */
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) { body.chat-mode .reach { display: none; } }
 
 /* Admin → Moderation (public/js/dashboard/moderation.js): the list of rewinds, one rewind's page, and what gets recorded */
 .adm-mod .afind, .adm-mod .adm-rail-list > :not(#adm-tab-rewinds) { display: none; } /* all a mod has of Admin */

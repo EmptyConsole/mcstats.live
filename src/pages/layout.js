@@ -199,11 +199,15 @@ export function adminOnlySections(settings, page) {
 
 // The server's description: plain text on its Activity page, one paragraph.
 export const MAX_ABOUT = 280;
+// The short one phones show beside the icon instead (ABOUT_SHORT), on one line. Left empty, the page makes it from the
+// description's first sentence (shortAbout in public/js/dashboard/app.js, which has the same limit).
+export const MAX_ABOUT_SHORT = 100;
 // What can be behind the Activity page's header (BANNER_BG) besides the plain card: 'art' the server's icon blown up
 // across it with its pixels kept square, like the home page's partner banners; 'accent' the server's accent color; 'night'
 // a deep purple. All three keep the words light.
 export const BANNER_BGS = ['art', 'accent', 'night'];
 export const cleanAbout = (v) => String(v ?? '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim();
+export const cleanAboutShort = (v) => cleanAbout(v).replace(/\n/g, ' ');
 
 // ---- the server's icon: a square PNG, made from what was uploaded by the admin page ----
 export const MAX_ICON_BYTES = 64 * 1024;

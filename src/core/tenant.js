@@ -28,7 +28,7 @@ import { cleanTz, json } from './util.js';
 import { parseStart } from '../stats/seasons.js';
 import { cleanAccent, TAB_STYLES } from '../pages/look.js';
 import { cleanLang, LANGS } from '../pages/lang.js';
-import { BANNER_BGS, cleanAbout, cleanLayout, layoutSetting, MAX_ABOUT } from '../pages/layout.js';
+import { BANNER_BGS, cleanAbout, cleanAboutShort, cleanLayout, layoutSetting, MAX_ABOUT, MAX_ABOUT_SHORT } from '../pages/layout.js';
 import { EXTENSIONS, extensionList, extensionOptions, cleanOption } from '../pages/extensions.js';
 import { handleServerAdmin } from '../admin/serveradmin.js';
 import { handleSeasons } from '../admin/seasonadmin.js';
@@ -506,6 +506,10 @@ export class Tenant extends DurableObject {
         const about = cleanAbout(raw);
         if (about.length > MAX_ABOUT) return { error: `The description is at most ${MAX_ABOUT} characters.` };
         clean[k] = about;
+      } else if (k === 'ABOUT_SHORT') {
+        const short = cleanAboutShort(raw);
+        if (short.length > MAX_ABOUT_SHORT) return { error: `The short description is at most ${MAX_ABOUT_SHORT} characters.` };
+        clean[k] = short;
       } else if (k === 'BANNER') {
         // the header at the top of the Activity page: '1' shown, '0' hidden, '' as it comes (shown once there's an icon)
         clean[k] = v === '1' || v === '0' ? v : '';

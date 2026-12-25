@@ -185,7 +185,7 @@ multiple of its size (24px heads in badges, 14px in tooltips).
 | Admin save bar | `#adm-bar` > `.adm-bar` | one bar for every section, sticky 12px off the bottom, only while something is unsaved; 10px `--warning` square, the count, a "What changes" list, Reset and Save (`.btn-primary`) |
 | Player row | `.adm-prow` | Admin → Players list: 24px head, name 13.5px/600, the other name 12px `--muted`; current row `--picked` with the 3px accent bar. A 7px `--warning` square marks a player with unsaved edits |
 | Layout block | `.lay-block` | Admin → Layout & UI: the page drawn small on `--stage`. Each block is a panel (frame + drop) spanning 2, 3, 4 or 6 of 6 columns; grip is the same six 2px dots as a server-list row; a 44px pixel drawing of the section; width control is a `.seg`. A hidden section sits in the tray as a `.lay-chip`. Drop target is a 4px `--series-1` bar |
-| About header | `.about-card` | top of Activity once the server has an icon or a description: 64px pixel icon, name `400 40px/1.05 var(--px-40)` (30px under 600px), description 15px `--ink-2` |
+| About header | `.about-card` | top of Activity once the server has an icon or a description: 64px pixel icon, name `400 40px/1.05 var(--px-40)`, description 15px `--ink-2`. Under 600px it's a strip: a 72px icon with the words beside it, never under it, the name at 30px and the short description (`.about-short`) at 13px |
 | Colour swatch | `.srv-swatch` | a raised button (`--raise`, frame), `padding: 6px 12px 6px 8px`, 16px colour square, 13px/600; chosen: `--picked` with `--picked-line` |
 | Quiet button | `.btn-quiet` | transparent, `--muted`, `padding: 4px 10px`; hover `--surface-2` |
 | Text input | `input`, `textarea`, `.adm-input` | every text, email, password, search, url, number and date field, and every textarea: 1px `--edge` border, `--surface-2`, `--ink`, no radius. `.adm-input` is 13px with `padding: 4px 8px`. Placeholder `--muted`. Autofill is painted `--surface-2` too. The search field in the search popover stays borderless |
@@ -437,6 +437,7 @@ instead of a panel's; its button runs the width of the card.
 
 - **Admin → Usage** has a bar for each limit (`.usage-bar`: 8px, square, framed, `--surface-2`). It's the accent, then `--warning` from 90% and `--critical` once the limit is reached,
   and the number beside it always says the same, so colour is never the only sign. Under it, one line of what's counted and what happens at the limit.
+- An ordinary mod update's notice (`.mod-update-plain`) isn't shown on a phone, upright or on its side; an urgent one, or a mod that has stopped reporting, is.
 - **Warnings** are the mod update's notice (`.mod-update`), yellow, or with a red edge once a limit is reached. A box over the page (`.usage-dialog`) only when something has stopped, once a week.
 - `/internal/servers` has the same bars, 4px, one in each cell; a limit of the server's own is bold.
 

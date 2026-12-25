@@ -335,7 +335,7 @@ async function server(request, env, url, ctx, slug, rest) {
     // the signed-in account's picture for the top bar (src/accounts/picture.js): on its own, the head of the player it is here
     picture: account ? await pictureOf(env, account.id, row.id) : null,
     // how its pages are arranged, its description and its icon (Admin → Layout and Server; src/pages/layout.js)
-    layout: layoutOf(g.settings), about: g.settings.ABOUT || '',
+    layout: layoutOf(g.settings), about: g.settings.ABOUT || '', about_short: g.settings.ABOUT_SHORT || '',
     icon: g.settings.ICON_AT ? `/${row.slug}/api/icon?v=${g.settings.ICON_AT}` : null,
     banner: g.settings.BANNER || '', banner_bg: g.settings.BANNER_BG || '',
     // times in each viewer's own zone rather than the server's, and whether viewers may pick a zone in the footer

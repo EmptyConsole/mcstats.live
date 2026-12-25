@@ -31,6 +31,14 @@ Nothing yet.
 - **Liveview: right-click a chest or a player while flying** to look inside, with the crosshair, as in the game. Close it and you're flying again.
 - **Liveview: fly through nether portals and end portals** (needs mod 2.30.0), when their other side is there already.
 - **Pin admin pages to the top bar**: Admin → Layout & UI → Tabs. Only admins see them.
+- **More room on phones**: the server's header is a short strip, with its name and description beside the icon instead of
+  under it. The notice that a mod update is out (unless it's urgent) and the chat log's "Need something custom?" bar
+  don't show on phones any more; the update is still on Admin → Mod and commands.
+- **Short description**: Admin → Server has a new field, up to 100 characters, for what phones show in that header. Left empty, it's
+  the first sentence of the description.
+- Fixed on phones: the chat log had no room for messages with the phone on its side, a network's name was cut to a letter or two
+  in the top bar, the tab you're on could be cut off at the edge, a few pages scrolled sideways on the
+  smallest screens, and tapping a text box zoomed the page in on iPhones.
 - Hiding an alert, like an available mod update, now hides it for that visit only. It's back the next time you open the site.
 - Fixed: the notice that a week's usage limit is used up never showed. Admins now see it once a week, with buttons
   to reach us on Discord or by email.

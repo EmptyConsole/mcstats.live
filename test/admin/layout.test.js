@@ -120,6 +120,26 @@ describe('the server’s icon and description', () => {
   });
 });
 
+describe('the short description phones show', () => {
+  it('is set by an admin on one line, sent with the page, limited, and cleared again', async () => {
+    const a = await makeServer('about-short');
+    const owner = await idCookie(a, a.owner);
+    const viewer = await viewerCookie(a);
+    expect((await (await settings(a, owner, { about: 'A server. For friends.' })).json()).about_short).toBe('');
+    const res = await settings(a, owner, { about_short: '  Survival\nfor  friends ' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ about: 'A server. For friends.', about_short: 'Survival for friends' });
+    expect(await (await call(`/${a.slug}`, { cookie: viewer })).text()).toContain('"about_short":"Survival for friends"');
+
+    const long = await settings(a, owner, { about_short: 'x'.repeat(101) });
+    expect(long.status).toBe(400);
+    expect((await long.json()).field).toBe('about_short');
+    expect((await settings(a, owner, { about_short: 'x'.repeat(100) })).status).toBe(200);
+    expect((await settings(a, viewer, { about_short: 'Mine now' })).status).toBeGreaterThanOrEqual(401);
+    expect((await (await settings(a, owner, { about_short: '' })).json()).about_short).toBe('');
+  });
+});
+
 describe('editing a player', () => {
   it('saves a real name and the emails they chat with, and leaves names alone when they’re not sent', async () => {
     const a = await makeServer('player-edit');
