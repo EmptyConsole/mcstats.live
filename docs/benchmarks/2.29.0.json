@@ -1,0 +1,1020 @@
+{
+ "mod": "mcstats-paper-2.29.0+mc26.2.jar",
+ "paper": "26.2 build 135",
+ "java": "openjdk 25.0.5.1 2026-11-17 LTS",
+ "heap": "2G",
+ "cpu": "Apple M3",
+ "cores": 8,
+ "ram_gb": 8,
+ "os": "Darwin 27.0.0",
+ "seconds": 60,
+ "settle": 20,
+ "date": "2026-12-25",
+ "sessions": [
+  {
+   "withMod": true,
+   "points": [
+    {
+     "label": "with",
+     "players": 5,
+     "seconds": 60.19,
+     "mspt": 11,
+     "mspt_max": 79.8,
+     "cpu_cores": 0.3146702109985048,
+     "server_thread_ms_tick": 10.519587971423828,
+     "mod_ms_tick": 0.04733707002890657,
+     "samples": 4889,
+     "samples_mod": 22,
+     "mod_threads_cores": 0.0006045854793155006,
+     "http_threads_cores": 0.0004522345904635321,
+     "heap": 595.3916015625,
+     "metaspace": 162.11529296875,
+     "game_out_bytes_s": 47410.94866256853,
+     "mod_out_bytes_s": 304.18674198371826,
+     "mod_in_bytes_s": 29.30719388602758,
+     "net": {
+      "chat": {
+       "bytes_s": 21.880711081575015,
+       "requests_min": 0.9968433294567204
+      },
+      "online": {
+       "bytes_s": 44.42598438278784,
+       "requests_min": 2.9905299883701613
+      },
+      "link": {
+       "bytes_s": 0.3322811098189068,
+       "requests_min": 1.9936866589134408
+      },
+      "gear": {
+       "bytes_s": 237.54776540953648,
+       "requests_min": 3.9873733178268815
+      }
+     },
+     "load": 10.02880859375
+    },
+    {
+     "label": "with",
+     "players": 20,
+     "seconds": 60.084,
+     "mspt": 16.7,
+     "mspt_max": 52.8,
+     "cpu_cores": 0.44005059583250117,
+     "server_thread_ms_tick": 16.560806537514146,
+     "mod_ms_tick": 0.04621006341852207,
+     "samples": 7526,
+     "samples_mod": 21,
+     "mod_threads_cores": 0.0005662073097663273,
+     "http_threads_cores": 0.00044321283536382386,
+     "heap": 702.4189453125,
+     "metaspace": 162.47056640625,
+     "game_out_bytes_s": 308280.25763930497,
+     "mod_out_bytes_s": 991.345449703748,
+     "mod_in_bytes_s": 44.238066706610745,
+     "net": {
+      "online": {
+       "bytes_s": 108.96411690300246,
+       "requests_min": 2.9958058717795084
+      },
+      "link": {
+       "bytes_s": 0.33286731908661205,
+       "requests_min": 1.9972039145196725
+      },
+      "gear": {
+       "bytes_s": 882.0484654816589,
+       "requests_min": 8.987417615338526
+      }
+     },
+     "load": 3.89501953125
+    },
+    {
+     "label": "with",
+     "players": 50,
+     "seconds": 60.088,
+     "mspt": 23.8,
+     "mspt_max": 121.2,
+     "cpu_cores": 0.7950006656903214,
+     "server_thread_ms_tick": 23.309379576620955,
+     "mod_ms_tick": 0.10423794862998904,
+     "samples": 10510,
+     "samples_mod": 47,
+     "mod_threads_cores": 0.0005315537212088931,
+     "http_threads_cores": 0.0004343629343629347,
+     "heap": 866.8623046875,
+     "metaspace": 163.18630859375,
+     "game_out_bytes_s": 1040757.722007722,
+     "mod_out_bytes_s": 2333.161363333777,
+     "mod_in_bytes_s": 62.49167887098921,
+     "net": {
+      "chat": {
+       "bytes_s": 54.869524697110904,
+       "requests_min": 0.9985354812941019
+      },
+      "online": {
+       "bytes_s": 455.53188656636934,
+       "requests_min": 3.9941419251764074
+      },
+      "link": {
+       "bytes_s": 0.3328451604313673,
+       "requests_min": 1.9970709625882037
+      },
+      "gear": {
+       "bytes_s": 1822.4271069098654,
+       "requests_min": 11.982425775529222
+      }
+     },
+     "load": 3.0693359375
+    },
+    {
+     "label": "with",
+     "players": 100,
+     "seconds": 60.188,
+     "mspt": 36.9,
+     "mspt_max": 208.9,
+     "cpu_cores": 1.107363594071908,
+     "server_thread_ms_tick": 35.68458829002461,
+     "mod_ms_tick": 0.14369336134627678,
+     "samples": 16142,
+     "samples_mod": 65,
+     "mod_threads_cores": 0.0007898584435435638,
+     "http_threads_cores": 0.0002799561374360341,
+     "heap": 1072.80078125,
+     "metaspace": 164.59451171875,
+     "game_out_bytes_s": 3195426.4139031037,
+     "mod_out_bytes_s": 4611.284641456768,
+     "mod_in_bytes_s": 80.04917923838639,
+     "net": {
+      "chat": {
+       "bytes_s": 89.05429653751578,
+       "requests_min": 3.987505815112647
+      },
+      "online": {
+       "bytes_s": 451.73456502957396,
+       "requests_min": 2.990629361334485
+      },
+      "advancements": {
+       "bytes_s": 16.897055891539843,
+       "requests_min": 0.9968764537781617
+      },
+      "link": {
+       "bytes_s": 0.3322921512593872,
+       "requests_min": 1.9937529075563234
+      },
+      "gear": {
+       "bytes_s": 4053.2664318468796,
+       "requests_min": 13.956270352894263
+      }
+     },
+     "load": 4.39453125
+    },
+    {
+     "label": "watched",
+     "players": 100,
+     "seconds": 60.09,
+     "mspt": 34.4,
+     "mspt_max": 97.1,
+     "cpu_cores": 1.0723914128806789,
+     "server_thread_ms_tick": 33.958212680978534,
+     "mod_ms_tick": 0.5262073665601401,
+     "samples": 15230,
+     "samples_mod": 236,
+     "mod_threads_cores": 0.0005145614910966894,
+     "http_threads_cores": 0.000889166250624063,
+     "heap": 1161.2138671875,
+     "metaspace": 165.645888671875,
+     "game_out_bytes_s": 3108762.9056415376,
+     "mod_out_bytes_s": 104987.8182725911,
+     "mod_in_bytes_s": 79.9800299550674,
+     "net": {
+      "chat": {
+       "bytes_s": 137.82659344316858,
+       "requests_min": 3.9940089865202193
+      },
+      "online": {
+       "bytes_s": 301.64752870693957,
+       "requests_min": 1.9970044932601096
+      },
+      "advancements": {
+       "bytes_s": 23.032118488933264,
+       "requests_min": 1.9970044932601096
+      },
+      "link": {
+       "bytes_s": 0.3328340822100183,
+       "requests_min": 1.9970044932601096
+      },
+      "gear": {
+       "bytes_s": 4216.6583458146115,
+       "requests_min": 13.979031452820768
+      },
+      "liveview": {
+       "bytes_s": 100308.32085205524,
+       "requests_min": 1201.1982026959558
+      }
+     },
+     "load": 3.0556640625
+    },
+    {
+     "label": "watched",
+     "players": 20,
+     "seconds": 60.081,
+     "mspt": 16.9,
+     "mspt_max": 102.6,
+     "cpu_cores": 0.46237579267988216,
+     "server_thread_ms_tick": 16.475458131522437,
+     "mod_ms_tick": 0.45491773415062614,
+     "samples": 7533,
+     "samples_mod": 208,
+     "mod_threads_cores": 0.00035202476656513856,
+     "http_threads_cores": 0.0008784807176977751,
+     "heap": 829.1064453125,
+     "metaspace": 165.85890625,
+     "game_out_bytes_s": 342776.4351458864,
+     "mod_out_bytes_s": 68580.96569630997,
+     "mod_in_bytes_s": 44.24027562790233,
+     "net": {
+      "online": {
+       "bytes_s": 109.00284615768712,
+       "requests_min": 2.995955460128826
+      },
+      "link": {
+       "bytes_s": 0.332883940014314,
+       "requests_min": 1.9973036400858841
+      },
+      "gear": {
+       "bytes_s": 896.2400758975383,
+       "requests_min": 8.987866380386476
+      },
+      "liveview": {
+       "bytes_s": 67575.38989031473,
+       "requests_min": 1190.3929694911867
+      }
+     },
+     "load": 2.5888671875
+    }
+   ],
+   "errors": [
+    "[00:31:03 WARN]: [mcstats-liveview] Liveview has no texture minecraft:missingno (used by minecraft:item/air); drawing the missing texture",
+    "[00:31:03 WARN]: [mcstats-liveview] Liveview has no texture minecraft:all (used by minecraft:block/heavy_core); drawing the missing texture"
+   ]
+  },
+  {
+   "withMod": false,
+   "points": [
+    {
+     "label": "without",
+     "players": 5,
+     "seconds": 60.174,
+     "mspt": 11.1,
+     "mspt_max": 86.7,
+     "cpu_cores": 0.28999235550237645,
+     "server_thread_ms_tick": 10.683102336557319,
+     "mod_ms_tick": 0,
+     "samples": 4514,
+     "samples_mod": 0,
+     "mod_threads_cores": 0,
+     "http_threads_cores": 0,
+     "heap": 581.375,
+     "metaspace": 153.79068359375,
+     "game_out_bytes_s": 48644.962940805,
+     "mod_out_bytes_s": 0,
+     "mod_in_bytes_s": 0,
+     "net": {},
+     "load": 3.75048828125
+    },
+    {
+     "label": "without",
+     "players": 20,
+     "seconds": 60.192,
+     "mspt": 17.7,
+     "mspt_max": 133.5,
+     "cpu_cores": 0.4394271664008501,
+     "server_thread_ms_tick": 16.99435971557682,
+     "mod_ms_tick": 0,
+     "samples": 7796,
+     "samples_mod": 0,
+     "mod_threads_cores": 0,
+     "http_threads_cores": 0,
+     "heap": 682.6796875,
+     "metaspace": 153.985380859375,
+     "game_out_bytes_s": 302258.2901382244,
+     "mod_out_bytes_s": 0,
+     "mod_in_bytes_s": 0,
+     "net": {},
+     "load": 4.734375
+    },
+    {
+     "label": "without",
+     "players": 50,
+     "seconds": 60.081,
+     "mspt": 23.7,
+     "mspt_max": 152.5,
+     "cpu_cores": 0.7571445215625572,
+     "server_thread_ms_tick": 23.30840864832475,
+     "mod_ms_tick": 0,
+     "samples": 10517,
+     "samples_mod": 0,
+     "mod_threads_cores": 0,
+     "http_threads_cores": 0,
+     "heap": 826.4677734375,
+     "metaspace": 154.63373046875,
+     "game_out_bytes_s": 990630.365673008,
+     "mod_out_bytes_s": 0,
+     "mod_in_bytes_s": 0,
+     "net": {},
+     "load": 3.2333984375
+    },
+    {
+     "label": "without",
+     "players": 100,
+     "seconds": 60.08,
+     "mspt": 33.1,
+     "mspt_max": 100.5,
+     "cpu_cores": 0.9816910785619174,
+     "server_thread_ms_tick": 32.543616844207726,
+     "mod_ms_tick": 0,
+     "samples": 14499,
+     "samples_mod": 0,
+     "mod_threads_cores": 0,
+     "http_threads_cores": 0,
+     "heap": 1052.4208984375,
+     "metaspace": 155.93923828125,
+     "game_out_bytes_s": 3049884.3874833556,
+     "mod_out_bytes_s": 0,
+     "mod_in_bytes_s": 0,
+     "net": {},
+     "load": 3.85693359375
+    }
+   ],
+   "errors": []
+  },
+  {
+   "withMod": false,
+   "points": [
+    {
+     "label": "without",
+     "players": 5,
+     "seconds": 60.184,
+     "mspt": 11.2,
+     "mspt_max": 77.4,
+     "cpu_cores": 0.3039013691346535,
+     "server_thread_ms_tick": 11.08634354645753,
+     "mod_ms_tick": 0,
+     "samples": 4611,
+     "samples_mod": 0,
+     "mod_threads_cores": 0,
+     "http_threads_cores": 0,
+     "heap": 582.10546875,
+     "metaspace": 153.651279296875,
+     "game_out_bytes_s": 47584.19181177722,
+     "mod_out_bytes_s": 0,
+     "mod_in_bytes_s": 0,
+     "net": {},
+     "load": 2.5126953125
+    },
+    {
+     "label": "without",
+     "players": 20,
+     "seconds": 60.174,
+     "mspt": 16.8,
+     "mspt_max": 76.2,
+     "cpu_cores": 0.43274503938578124,
+     "server_thread_ms_tick": 16.596960481270987,
+     "mod_ms_tick": 0,
+     "samples": 6372,
+     "samples_mod": 0,
+     "mod_threads_cores": 0,
+     "http_threads_cores": 0,
+     "heap": 683.228515625,
+     "metaspace": 153.91126953125,
+     "game_out_bytes_s": 268980.7059527371,
+     "mod_out_bytes_s": 0,
+     "mod_in_bytes_s": 0,
+     "net": {},
+     "load": 2.68310546875
+    },
+    {
+     "label": "without",
+     "players": 50,
+     "seconds": 60.349,
+     "mspt": 24.1,
+     "mspt_max": 140.1,
+     "cpu_cores": 0.7592503604036526,
+     "server_thread_ms_tick": 23.616621650731574,
+     "mod_ms_tick": 0,
+     "samples": 9015,
+     "samples_mod": 0,
+     "mod_threads_cores": 0,
+     "http_threads_cores": 0,
+     "heap": 838.271484375,
+     "metaspace": 154.595322265625,
+     "game_out_bytes_s": 937529.9342159771,
+     "mod_out_bytes_s": 0,
+     "mod_in_bytes_s": 0,
+     "net": {},
+     "load": 12.61376953125
+    },
+    {
+     "label": "without",
+     "players": 100,
+     "seconds": 60.163,
+     "mspt": 33.9,
+     "mspt_max": 126.3,
+     "cpu_cores": 1.0065987400894227,
+     "server_thread_ms_tick": 33.32954639894953,
+     "mod_ms_tick": 0,
+     "samples": 12742,
+     "samples_mod": 0,
+     "mod_threads_cores": 0,
+     "http_threads_cores": 0,
+     "heap": 1047.701171875,
+     "metaspace": 155.957822265625,
+     "game_out_bytes_s": 3082266.1602646145,
+     "mod_out_bytes_s": 0,
+     "mod_in_bytes_s": 0,
+     "net": {},
+     "load": 6.24365234375
+    }
+   ],
+   "errors": []
+  },
+  {
+   "withMod": true,
+   "points": [
+    {
+     "label": "with",
+     "players": 5,
+     "seconds": 60.098,
+     "mspt": 11.2,
+     "mspt_max": 89.1,
+     "cpu_cores": 0.3038370661253287,
+     "server_thread_ms_tick": 10.97839362374788,
+     "mod_ms_tick": 0.06226352470426183,
+     "samples": 4937,
+     "samples_mod": 28,
+     "mod_threads_cores": 0.000600019967386602,
+     "http_threads_cores": 0.00044011447968318393,
+     "heap": 598.7021484375,
+     "metaspace": 162.20251953125,
+     "game_out_bytes_s": 47405.03843721921,
+     "mod_out_bytes_s": 310.4928616592898,
+     "mod_in_bytes_s": 32.86299044893341,
+     "net": {
+      "chat": {
+       "bytes_s": 27.8045858431229,
+       "requests_min": 1.996738660188359
+      },
+      "online": {
+       "bytes_s": 44.44407467802589,
+       "requests_min": 2.9951079902825386
+      },
+      "link": {
+       "bytes_s": 0.3327897766980598,
+       "requests_min": 1.996738660188359
+      },
+      "gear": {
+       "bytes_s": 237.911411361443,
+       "requests_min": 3.993477320376718
+      }
+     },
+     "load": 4.1767578125
+    },
+    {
+     "label": "with",
+     "players": 20,
+     "seconds": 60.177,
+     "mspt": 17.8,
+     "mspt_max": 96.9,
+     "cpu_cores": 0.4529969922063247,
+     "server_thread_ms_tick": 17.556159329976563,
+     "mod_ms_tick": 0.03943235187666311,
+     "samples": 8014,
+     "samples_mod": 18,
+     "mod_threads_cores": 0.0005438955082506604,
+     "http_threads_cores": 0.00038835435465377167,
+     "heap": 711.4951171875,
+     "metaspace": 162.5187109375,
+     "game_out_bytes_s": 281910.94604250795,
+     "mod_out_bytes_s": 977.5495621250644,
+     "mod_in_bytes_s": 40.49719992688237,
+     "net": {
+      "online": {
+       "bytes_s": 108.79571929474716,
+       "requests_min": 2.9911760307094073
+      },
+      "link": {
+       "bytes_s": 0.33235289230104526,
+       "requests_min": 1.9941173538062715
+      },
+      "gear": {
+       "bytes_s": 868.4214899380162,
+       "requests_min": 7.976469415225086
+      }
+     },
+     "load": 4.17919921875
+    },
+    {
+     "label": "with",
+     "players": 50,
+     "seconds": 60.091,
+     "mspt": 25.1,
+     "mspt_max": 87.7,
+     "cpu_cores": 0.7966251185701685,
+     "server_thread_ms_tick": 24.76740277246177,
+     "mod_ms_tick": 0.06060934507748085,
+     "samples": 10216,
+     "samples_mod": 25,
+     "mod_threads_cores": 0.00046429581800935257,
+     "http_threads_cores": 0.0004253548784343746,
+     "heap": 851.046875,
+     "metaspace": 163.172548828125,
+     "game_out_bytes_s": 998423.2580586111,
+     "mod_out_bytes_s": 2395.2838195403638,
+     "mod_in_bytes_s": 47.77753740160756,
+     "net": {
+      "chat": {
+       "bytes_s": 54.8667853755138,
+       "requests_min": 0.9984856301276398
+      },
+      "online": {
+       "bytes_s": 455.5424273185668,
+       "requests_min": 3.993942520510559
+      },
+      "link": {
+       "bytes_s": 0.3328285433758799,
+       "requests_min": 1.9969712602552796
+      },
+      "gear": {
+       "bytes_s": 1884.5417783029072,
+       "requests_min": 7.987885041021118
+      }
+     },
+     "load": 4.212890625
+    },
+    {
+     "label": "with",
+     "players": 100,
+     "seconds": 60.187,
+     "mspt": 35.7,
+     "mspt_max": 82.5,
+     "cpu_cores": 1.0641832953960157,
+     "server_thread_ms_tick": 35.15385382225396,
+     "mod_ms_tick": 0.07890876278844884,
+     "samples": 13365,
+     "samples_mod": 30,
+     "mod_threads_cores": 0.0007476697625733123,
+     "http_threads_cores": 0.0005147290943226937,
+     "heap": 1067.9169921875,
+     "metaspace": 164.503681640625,
+     "game_out_bytes_s": 3146308.5882333396,
+     "mod_out_bytes_s": 4616.511871334342,
+     "mod_in_bytes_s": 76.54476880389453,
+     "net": {
+      "chat": {
+       "bytes_s": 83.15749248176517,
+       "requests_min": 2.9906790502932528
+      },
+      "online": {
+       "bytes_s": 451.7254556631831,
+       "requests_min": 2.9906790502932528
+      },
+      "advancements": {
+       "bytes_s": 16.89733663415688,
+       "requests_min": 0.9968930167644175
+      },
+      "link": {
+       "bytes_s": 0.3322976722548059,
+       "requests_min": 1.993786033528835
+      },
+      "gear": {
+       "bytes_s": 4064.3992888829816,
+       "requests_min": 13.956502234701848
+      }
+     },
+     "load": 4.93310546875
+    },
+    {
+     "label": "watched",
+     "players": 100,
+     "seconds": 60.186,
+     "mspt": 36.5,
+     "mspt_max": 195,
+     "cpu_cores": 1.1102249692619546,
+     "server_thread_ms_tick": 35.1640580865982,
+     "mod_ms_tick": 0.5195555646472285,
+     "samples": 15702,
+     "samples_mod": 232,
+     "mod_threads_cores": 0.0005833582560728412,
+     "http_threads_cores": 0.0009783006014687792,
+     "heap": 1123.4228515625,
+     "metaspace": 165.571396484375,
+     "game_out_bytes_s": 3096282.9229388894,
+     "mod_out_bytes_s": 99087.59512178911,
+     "mod_in_bytes_s": 80.05183929817565,
+     "net": {
+      "chat": {
+       "bytes_s": 131.72498587711428,
+       "requests_min": 2.9907287409032
+      },
+      "online": {
+       "bytes_s": 451.71634599408503,
+       "requests_min": 2.9907287409032
+      },
+      "advancements": {
+       "bytes_s": 22.995380985611273,
+       "requests_min": 1.9938191606021334
+      },
+      "link": {
+       "bytes_s": 0.3323031934336889,
+       "requests_min": 1.9938191606021334
+      },
+      "gear": {
+       "bytes_s": 4196.657029874057,
+       "requests_min": 13.956734124214933
+      },
+      "liveview": {
+       "bytes_s": 94284.16907586482,
+       "requests_min": 1195.294586780979
+      }
+     },
+     "load": 4.19189453125
+    },
+    {
+     "label": "watched",
+     "players": 20,
+     "seconds": 60.086,
+     "mspt": 16.7,
+     "mspt_max": 66.5,
+     "cpu_cores": 0.46583230702659517,
+     "server_thread_ms_tick": 16.5040858103385,
+     "mod_ms_tick": 0.4512664822046364,
+     "samples": 7534,
+     "samples_mod": 206,
+     "mod_threads_cores": 0.00042838598009519796,
+     "http_threads_cores": 0.000845454848051126,
+     "heap": 831.189453125,
+     "metaspace": 165.766904296875,
+     "game_out_bytes_s": 329327.5638251839,
+     "mod_out_bytes_s": 68122.20816829211,
+     "mod_in_bytes_s": 47.914655660220355,
+     "net": {
+      "online": {
+       "bytes_s": 109.01041840029292,
+       "requests_min": 2.995706154511866
+      },
+      "link": {
+       "bytes_s": 0.33285623939020736,
+       "requests_min": 1.9971374363412442
+      },
+      "gear": {
+       "bytes_s": 773.7409712745066,
+       "requests_min": 9.98568718170622
+      },
+      "liveview": {
+       "bytes_s": 67239.12392237793,
+       "requests_min": 1191.292480777552
+      }
+     },
+     "load": 3.08056640625
+    }
+   ],
+   "errors": [
+    "[00:55:42 WARN]: [mcstats-liveview] Liveview has no texture minecraft:missingno (used by minecraft:item/air); drawing the missing texture",
+    "[00:55:42 WARN]: [mcstats-liveview] Liveview has no texture minecraft:all (used by minecraft:block/heavy_core); drawing the missing texture"
+   ]
+  },
+  {
+   "withMod": true,
+   "points": [
+    {
+     "label": "with",
+     "players": 5,
+     "seconds": 60.166,
+     "mspt": 10.9,
+     "mspt_max": 112.6,
+     "cpu_cores": 0.30997573380314464,
+     "server_thread_ms_tick": 10.780980952697538,
+     "mod_ms_tick": 0.05104210825690477,
+     "samples": 4858,
+     "samples_mod": 23,
+     "mod_threads_cores": 0.0005165708207293156,
+     "http_threads_cores": 0.0004765149752351827,
+     "heap": 597.423828125,
+     "metaspace": 162.241513671875,
+     "game_out_bytes_s": 46394.92404347971,
+     "mod_out_bytes_s": 302.67925406375696,
+     "mod_in_bytes_s": 29.318884419771965,
+     "net": {
+      "chat": {
+       "bytes_s": 21.889439218163083,
+       "requests_min": 0.9972409666589104
+      },
+      "online": {
+       "bytes_s": 44.427085064654456,
+       "requests_min": 2.991722899976731
+      },
+      "link": {
+       "bytes_s": 0.33241365555297014,
+       "requests_min": 1.9944819333178208
+      },
+      "gear": {
+       "bytes_s": 236.03031612538643,
+       "requests_min": 3.9889638666356415
+      }
+     },
+     "load": 4.26025390625
+    },
+    {
+     "label": "with",
+     "players": 20,
+     "seconds": 60.232,
+     "mspt": 16.9,
+     "mspt_max": 105.5,
+     "cpu_cores": 0.43631292336299643,
+     "server_thread_ms_tick": 16.677040443618008,
+     "mod_ms_tick": 0.0386042602861528,
+     "samples": 6480,
+     "samples_mod": 15,
+     "mod_threads_cores": 0.0004960818169743655,
+     "http_threads_cores": 0.00036508832514278093,
+     "heap": 704.662109375,
+     "metaspace": 162.55923828125,
+     "game_out_bytes_s": 292326.4045689999,
+     "mod_out_bytes_s": 934.6194713773409,
+     "mod_in_bytes_s": 40.46022048080754,
+     "net": {
+      "online": {
+       "bytes_s": 108.76278390224465,
+       "requests_min": 2.9884446805684686
+      },
+      "link": {
+       "bytes_s": 0.3320494089520521,
+       "requests_min": 1.9922964537123122
+      },
+      "gear": {
+       "bytes_s": 825.5246380661442,
+       "requests_min": 7.969185814849249
+      }
+     },
+     "load": 3.71240234375
+    },
+    {
+     "label": "with",
+     "players": 50,
+     "seconds": 60.086,
+     "mspt": 23.7,
+     "mspt_max": 64.9,
+     "cpu_cores": 0.7589122258096729,
+     "server_thread_ms_tick": 23.381137036913756,
+     "mod_ms_tick": 0.07796311116009923,
+     "samples": 8997,
+     "samples_mod": 30,
+     "mod_threads_cores": 0.0005210864427653687,
+     "http_threads_cores": 0.00041590387111806475,
+     "heap": 846.6767578125,
+     "metaspace": 163.207919921875,
+     "game_out_bytes_s": 996415.2880870752,
+     "mod_out_bytes_s": 2474.353426754985,
+     "mod_in_bytes_s": 58.64926938055454,
+     "net": {
+      "chat": {
+       "bytes_s": 60.779549312651866,
+       "requests_min": 1.9971374363412442
+      },
+      "online": {
+       "bytes_s": 455.5137636054988,
+       "requests_min": 3.9942748726824884
+      },
+      "link": {
+       "bytes_s": 0.33285623939020736,
+       "requests_min": 1.9971374363412442
+      },
+      "gear": {
+       "bytes_s": 1957.7272575974437,
+       "requests_min": 9.98568718170622
+      }
+     },
+     "load": 2.5908203125
+    },
+    {
+     "label": "with",
+     "players": 100,
+     "seconds": 60.086,
+     "mspt": 33.8,
+     "mspt_max": 78.6,
+     "cpu_cores": 1.0092201178311089,
+     "server_thread_ms_tick": 33.27721099757016,
+     "mod_ms_tick": 0.08901850306195007,
+     "samples": 12710,
+     "samples_mod": 34,
+     "mod_threads_cores": 0.000741770129481077,
+     "http_threads_cores": 0.0004541823386479388,
+     "heap": 1065.9521484375,
+     "metaspace": 164.61091796875,
+     "game_out_bytes_s": 3121689.0124155376,
+     "mod_out_bytes_s": 4641.547115800686,
+     "mod_in_bytes_s": 83.86312951436275,
+     "net": {
+      "chat": {
+       "bytes_s": 83.2972739073994,
+       "requests_min": 2.995706154511866
+      },
+      "online": {
+       "bytes_s": 452.4847718270479,
+       "requests_min": 2.995706154511866
+      },
+      "advancements": {
+       "bytes_s": 28.259494724228606,
+       "requests_min": 1.9971374363412442
+      },
+      "link": {
+       "bytes_s": 0.33285623939020736,
+       "requests_min": 1.9971374363412442
+      },
+      "gear": {
+       "bytes_s": 4077.17271910262,
+       "requests_min": 14.978530772559331
+      }
+     },
+     "load": 3.45751953125
+    },
+    {
+     "label": "watched",
+     "players": 100,
+     "seconds": 60.16,
+     "mspt": 35.1,
+     "mspt_max": 221.2,
+     "cpu_cores": 1.0831117021276595,
+     "server_thread_ms_tick": 34.13422539893619,
+     "mod_ms_tick": 0.4840626657671646,
+     "samples": 13116,
+     "samples_mod": 186,
+     "mod_threads_cores": 0.000646442819148936,
+     "http_threads_cores": 0.0006092087765957454,
+     "heap": 1110.75390625,
+     "metaspace": 165.743896484375,
+     "game_out_bytes_s": 3088754.28856383,
+     "mod_out_bytes_s": 98183.27792553192,
+     "mod_in_bytes_s": 80.25265957446808,
+     "net": {
+      "chat": {
+       "bytes_s": 131.78191489361703,
+       "requests_min": 2.9920212765957452
+      },
+      "online": {
+       "bytes_s": 451.9281914893617,
+       "requests_min": 2.9920212765957452
+      },
+      "advancements": {
+       "bytes_s": 11.28656914893617,
+       "requests_min": 0.9973404255319149
+      },
+      "link": {
+       "bytes_s": 0.3324468085106383,
+       "requests_min": 1.9946808510638299
+      },
+      "gear": {
+       "bytes_s": 4312.416888297873,
+       "requests_min": 14.960106382978724
+      },
+      "liveview": {
+       "bytes_s": 93275.53191489363,
+       "requests_min": 1195.811170212766
+      }
+     },
+     "load": 4.73681640625
+    },
+    {
+     "label": "watched",
+     "players": 20,
+     "seconds": 60.089,
+     "mspt": 16.3,
+     "mspt_max": 59.7,
+     "cpu_cores": 0.4571552197573599,
+     "server_thread_ms_tick": 16.133909700610765,
+     "mod_ms_tick": 0.5285558983338038,
+     "samples": 6227,
+     "samples_mod": 204,
+     "mod_threads_cores": 0.0004208757010434535,
+     "http_threads_cores": 0.0008600575812544737,
+     "heap": 820.5146484375,
+     "metaspace": 165.948759765625,
+     "game_out_bytes_s": 311887.64998585434,
+     "mod_out_bytes_s": 69150.32701492785,
+     "mod_in_bytes_s": 44.234385661269116,
+     "net": {
+      "online": {
+       "bytes_s": 108.98833397127595,
+       "requests_min": 2.9955565910565993
+      },
+      "link": {
+       "bytes_s": 0.3328396212285111,
+       "requests_min": 1.9970377273710662
+      },
+      "gear": {
+       "bytes_s": 836.4592521093712,
+       "requests_min": 8.9866697731698
+      },
+      "liveview": {
+       "bytes_s": 68204.54658922598,
+       "requests_min": 1185.241891194728
+      }
+     },
+     "load": 2.51220703125
+    }
+   ],
+   "errors": [
+    "[01:05:54 WARN]: [mcstats-liveview] Liveview has no texture minecraft:missingno (used by minecraft:item/air); drawing the missing texture",
+    "[01:05:54 WARN]: [mcstats-liveview] Liveview has no texture minecraft:all (used by minecraft:block/heavy_core); drawing the missing texture"
+   ]
+  },
+  {
+   "withMod": false,
+   "points": [
+    {
+     "label": "without",
+     "players": 5,
+     "seconds": 60.164,
+     "mspt": 11.5,
+     "mspt_max": 53.4,
+     "cpu_cores": 0.3045010305165878,
+     "server_thread_ms_tick": 11.33368791968619,
+     "mod_ms_tick": 0,
+     "samples": 4467,
+     "samples_mod": 0,
+     "mod_threads_cores": 0,
+     "http_threads_cores": 0,
+     "heap": 579.02734375,
+     "metaspace": 153.70388671875,
+     "game_out_bytes_s": 46437.155109367726,
+     "mod_out_bytes_s": 0,
+     "mod_in_bytes_s": 0,
+     "net": {},
+     "load": 2.86328125
+    },
+    {
+     "label": "without",
+     "players": 20,
+     "seconds": 60.293,
+     "mspt": 16.6,
+     "mspt_max": 68.9,
+     "cpu_cores": 0.42641766042492496,
+     "server_thread_ms_tick": 16.45444744829416,
+     "mod_ms_tick": 0,
+     "samples": 6329,
+     "samples_mod": 0,
+     "mod_threads_cores": 0,
+     "http_threads_cores": 0,
+     "heap": 684.544921875,
+     "metaspace": 153.978818359375,
+     "game_out_bytes_s": 302214.6351981159,
+     "mod_out_bytes_s": 0,
+     "mod_in_bytes_s": 0,
+     "net": {},
+     "load": 3.36865234375
+    },
+    {
+     "label": "without",
+     "players": 50,
+     "seconds": 60.261,
+     "mspt": 28.6,
+     "mspt_max": 272.6,
+     "cpu_cores": 0.8352002124093526,
+     "server_thread_ms_tick": 25.065904980003644,
+     "mod_ms_tick": 0,
+     "samples": 11503,
+     "samples_mod": 0,
+     "mod_threads_cores": 0,
+     "http_threads_cores": 0,
+     "heap": 849.2041015625,
+     "metaspace": 154.682705078125,
+     "game_out_bytes_s": 1015376.5619554935,
+     "mod_out_bytes_s": 0,
+     "mod_in_bytes_s": 0,
+     "net": {},
+     "load": 4.03271484375
+    },
+    {
+     "label": "without",
+     "players": 100,
+     "seconds": 60.196,
+     "mspt": 40.9,
+     "mspt_max": 222.7,
+     "cpu_cores": 1.132467273572995,
+     "server_thread_ms_tick": 37.143506213037405,
+     "mod_ms_tick": 0,
+     "samples": 17235,
+     "samples_mod": 0,
+     "mod_threads_cores": 0,
+     "http_threads_cores": 0,
+     "heap": 1097.5625,
+     "metaspace": 155.991513671875,
+     "game_out_bytes_s": 3109584.474051432,
+     "mod_out_bytes_s": 0,
+     "mod_in_bytes_s": 0,
+     "net": {},
+     "load": 4.04638671875
+    }
+   ],
+   "errors": []
+  }
+ ]
+}

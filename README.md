@@ -147,6 +147,20 @@ join link. Chatting from the site and the admin pages need an mcstats account th
 There's a generous weekly limit on a few things, like chat log lines and Liveview hours, so that one server can't slow things down for the rest. Most servers never get close. Your admins see
 what you've used on the Usage page, and we email you well before you get there. Playtime, joins, deaths and advancements are always recorded. Partners have much higher limits.
 
+## Will it slow my server down?
+
+You shouldn't notice it. We ran a Paper server with and without mcstats, with up to 100 players on:
+
+| Players on | Time per tick (a tick is 50 ms) | Upload |
+|---:|---:|---:|
+| 5 | 0.05 ms | 0.3 KB/s |
+| 20 | 0.04 ms | 1.0 KB/s |
+| 50 | 0.08 ms | 2.4 KB/s |
+| 100 | 0.10 ms | 4.6 KB/s |
+
+It uses around 25 MB of memory. While an admin watches Liveview, it takes about 0.5 ms a tick and uploads 70 to 100 KB/s. That was mod 2.29.0 on an Apple M3
+laptop with computer-controlled players, so expect somewhat more on a slower server. [All the results and how we measured](docs/BENCHMARKS.md)
+
 ## Become a partner!
 We'd love to partner with your server! We can implement custom features and extensions for your server on mcstats.live. Contact us at @emptyconsolegamedev or email [consoleempty@gmail.com](mailto:consoleempty@gmail.com)!
 

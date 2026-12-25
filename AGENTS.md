@@ -159,6 +159,7 @@ public/partners/, trims/   partner banners on the landing page; armor trim patte
 public/extensions/<id>/     extensions: extension.js/.css for the page, optional server.js bundled into the Worker
 public/downloads/       released mod jars (counted by the Worker, so not in run_worker_first's exclusions)
 
+docs/BENCHMARKS.md      what the mod costs a server (CPU, memory, network), measured by scripts/dev/bench-mod.mjs; raw numbers in docs/benchmarks/
 docs/HOW-IT-WORKS.md    how the site works underneath (was the README): deploy, isolation, every feature in detail
 brand/                  images for outside services, not served: the logos (the 120×120 Google sign-in logo),
                         discord/ (the bot's banner, and emojis/ that scripts/discord/emojis.mjs writes),
@@ -170,7 +171,8 @@ mod/                    the Fabric mod (mod/versions/<mc>/), Paper plugin (mod/p
 scripts/                what builds, checks and releases, at its top: mod-info, mod-release, github-release,
                         modrinth-release, zip (reads a file out of a jar), i18n-check, egg-tooltips.py (their names are in the mod's source and every dictionary)
 scripts/dev/            for trying things on a dev or test server: fake-network (+ fake-liveview), fake-analytics, fake-plan,
-                        wizard-preview, test-chat-ingest
+                        wizard-preview, test-chat-ingest,
+                        bench-mod (+ BenchJfr.java: a real Paper server with and without the mod; about an hour)
 scripts/discord/        setting the Discord app up: commands, emojis, setup (npm run discord:*)
 scripts/legacy/         the old single-server database's tools: copy-tenant, roster-sql (+ roster.example.json),
                         seed-fake, backfill-presence. Kept for the record; nothing new goes here
