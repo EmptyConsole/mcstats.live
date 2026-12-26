@@ -1,6 +1,6 @@
 // Tests run inside the Workers runtime (Miniflare), against the real Worker and its Durable Objects:
 // npm test. Each test file gets its own storage.
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
 
 export default defineConfig(async () => {
@@ -30,6 +30,7 @@ export default defineConfig(async () => {
         },
       },
     })],
-    test: { setupFiles: ['./test/setup.js'] },
+    // (.claude/worktrees holds other checkouts of this repository, with tests of their own)
+    test: { setupFiles: ['./test/setup.js'], exclude: [...configDefaults.exclude, '.claude/**'] },
   };
 });

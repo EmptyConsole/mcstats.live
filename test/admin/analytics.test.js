@@ -5,6 +5,7 @@
 // their first day was like, players gained and lost, and who to look out for. Both are for this server's admins only.
 import { env, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
+import { people } from '../../src/admin/engagement.js';
 import { call, idCookie, makeServer, viewerCookie } from '../helpers.js';
 
 const DAY = 86400;
@@ -140,6 +141,17 @@ describe('Admin → Analytics, Server', () => {
     const year = await (await call(`/${a.slug}/api/admin/analytics/server?days=365&tz=UTC`, { cookie: a.cookie })).json();
     expect(year.newcomers.n).toBe(5);
     expect(year.newcomers.before).toBeNull();
+  });
+
+  it('counts the days someone was away the same at any time of day', () => {
+    const all = Array.from({ length: 10 }, (_, i) => ({ start: (1000 + i) * DAY }));
+    const gapAt = (end, wasOn) => people({
+      all, last: 9, end, sessions: [['a', 'u', all[8].start, all[8].start + 60]], of: new Map(), seen: all.map(() => new Set()),
+      playedOn: new Map([['a', [8]]]), firstDay: new Map(), info: new Map([['a', { name: 'A', uuid: 'u' }]]),
+    }, new Map([['a', wasOn]])).returned.list[0].gap;
+    for (const now of [60, DAY / 2, DAY - 60]) {
+      for (const on of [60, DAY / 2, DAY - 60]) expect(gapAt(all[9].start + now, 900 * DAY + on)).toBe(108);
+    }
   });
 
   it('who to look out for, how often people play, and players gained and lost', async () => {

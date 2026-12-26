@@ -188,7 +188,7 @@ export function flow({ firstDay }, { periods, periodOf, activeIn, from, whole })
 }
 
 // lastBefore: key -> when they were last on before the days read.
-export function people({ last, sessions, of, seen, playedOn, firstDay, info, end }, lastBefore) {
+export function people({ all, last, sessions, of, seen, playedOn, firstDay, info, end }, lastBefore) {
   const lastSeen = new Map(), recent = new Map(); // recent: time played in the last 30 days
   for (const [k, , s, e] of sessions) {
     lastSeen.set(k, Math.max(e, lastSeen.get(k) || 0));
@@ -223,7 +223,8 @@ export function people({ last, sessions, of, seen, playedOn, firstDay, info, end
     // Back after three weeks or more away, in the last 7 days.
     const i = days.findIndex((d) => d >= last - 6);
     if (i < 0) continue;
-    const gap = i > 0 ? days[i] - days[i - 1] : lastBefore.has(k) ? Math.round((end - lastBefore.get(k)) / DAY) - (last - days[i]) : 0;
+    // (from before the days read: whole days, counted back from where the first of them starts, whatever the time is now)
+    const gap = i > 0 ? days[i] - days[i - 1] : lastBefore.has(k) ? days[i] + Math.ceil((all[0].start - lastBefore.get(k)) / DAY) : 0;
     if (gap >= 21) returned.push({ k, gap });
   }
   const time = (k) => recent.get(k) || 0;

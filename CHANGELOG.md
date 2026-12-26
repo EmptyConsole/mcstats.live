@@ -33,6 +33,7 @@ Nothing yet.
 - **Chat log: filter by whispers.** Type → Whispers finds the ones you sent or got, or everyone's for admins who can see all whispers.
 - **In-game commands match your server's mod**: the list leaves out commands its version doesn't have, and shows `/mcstats page` (needs mod 2.32.0) or `/mcstats link`, whichever it is there.
 - **Activity: Hide AFK shows the scale changing.** The Players online chart drops to the active players first, then zooms in on them. Turning it off zooms out first.
+- Fixed: Admin → Analytics could say a returning player had been away a day longer than they were, depending on the time of day.
 - Fixed: the Filters button on the Chat log did nothing until you clicked into the search box.
 - Fixed: closing the steps for linking your account to chat and opening them again showed nothing.
 - **Liveview works on phones.** A round stick in the bottom left corner flies you where you're looking, up and down too, faster the further you push. Drag to look around, tap a player or chest to open it, and hold a finger on a furnace or anything else that holds items.
