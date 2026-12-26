@@ -27,3 +27,6 @@ mod/forge/build/
 mod/forge/.gradle/
 mod/forge/*/build/
 mod/forge/*/.gradle/
+
+# private files
+private/
