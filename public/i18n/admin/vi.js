@@ -1774,4 +1774,5 @@ window.MCS_ADMIN_I18N = { lang: 'vi', strings: {
   "+{n} missed it": "+{n} bỏ lỡ",
   "−{n} last seen here": "−{n} dừng ở đây",
   "Pick a stage to see who": "Chọn giai đoạn để xem là ai",
+  "Chat isn’t recorded here (record_chat=false in the mod’s config file), so members and guests don’t get this page.": "Chat không được ghi lại ở đây (record_chat=false trong tệp cấu hình của mod), nên thành viên và khách không thấy trang này.",
 } };

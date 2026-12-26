@@ -1774,4 +1774,5 @@ window.MCS_ADMIN_I18N = { lang: 'ru', strings: {
   "+{n} missed it": "+{n} пропустили",
   "−{n} last seen here": "−{n} последний раз здесь",
   "Pick a stage to see who": "Выберите этап, чтобы увидеть игроков",
+  "Chat isn’t recorded here (record_chat=false in the mod’s config file), so members and guests don’t get this page.": "Чат здесь не записывается (record_chat=false в файле настроек мода), поэтому участники и гости не видят эту страницу.",
 } };

@@ -22,19 +22,15 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
-### Next mod release
+Nothing yet.
 
-In `mod/` since 2.30.0 and not in a jar yet: goes in the next version's entry in [mod/CHANGELOG.md](mod/CHANGELOG.md) and its summary here.
-
-- **Heads show their own skin** in Liveview's inventories, ender chests and containers: villager heads and other custom heads were all drawn as Steve.
-  The website is ready for it; it needs that mod version.
-- **No Chat log page when chat isn't recorded.** With `record_chat=false`, only the server's admins see the Chat log tab. On a network, that's when every
-  server has it off. The website is ready for it; it needs that mod version.
-
-## 2026-12-25 · mod 2.30.0
+## 2026-12-25 · mod 2.30.0, 2.31.0
 
 ### Website
 
+- **No Chat log page when chat isn't recorded** (needs mod 2.31.0). With `record_chat=false`, only the server's admins see it, with a note saying so. On a network, that's
+  when every server has it off.
+- **Liveview: heads show their own skin** in inventories, ender chests and containers (needs mod 2.31.0). Custom heads were all drawn as Steve.
 - **Liveview: saved locations are your own.** Other admins no longer see the ones you save, or you theirs. Public ones are still for everyone. Locations saved before this are kept by the server's owners.
 - **Combat → Over time: mob kills and player kills each have their own scale**, so mob kills no longer flatten the rest. **Mob kills by default** on Admin → Layout & UI sets whether they show at first.
 - **Admin → Analytics: a clearer funnel.** The big numbers of How far new players get are in their own box under the chart, and the page's descriptions are shorter.
@@ -79,6 +75,11 @@ In `mod/` since 2.30.0 and not in a jar yet: goes in the next version's entry in
 - Liveview's settings say "cached" where they said "copied".
 - Admin → Liveview: locations are a table now, with coordinates, caching, blocks and size each in a column of their own. **Cache now**, **Cache again**
   and **Unload** moved into **Edit**, which opens under the location.
+
+### Mod 2.31.0
+
+Tells the website when chat isn't recorded, so players don't get an empty Chat log page, and sends custom heads' own skins to Liveview.
+[Details](mod/CHANGELOG.md#2310-2026-12-25)
 
 ### Mod 2.30.0
 

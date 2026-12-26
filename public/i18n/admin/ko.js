@@ -1774,4 +1774,5 @@ window.MCS_ADMIN_I18N = { lang: 'ko', strings: {
   "+{n} missed it": "+{n}명 건너뜀",
   "−{n} last seen here": "−{n}명 여기가 마지막",
   "Pick a stage to see who": "단계를 선택하면 누구인지 볼 수 있음",
+  "Chat isn’t recorded here (record_chat=false in the mod’s config file), so members and guests don’t get this page.": "여기서는 채팅이 기록되지 않으므로(모드 설정 파일의 record_chat=false) 멤버와 손님에게는 이 페이지가 보이지 않습니다.",
 } };

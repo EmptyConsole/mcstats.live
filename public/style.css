@@ -4910,6 +4910,9 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 
 /* Join addresses (admins only) */
 .adm-only-tag { font-size: 11.5px; font-weight: 600; color: var(--admin-only); background: color-mix(in srgb, var(--admin-only) 13%, var(--surface)); padding: 1px 7px; align-self: center; white-space: nowrap; }
+/* the same over the Chat log, when the server doesn't record chat, with why */
+.chat-only { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 10px; font-size: 13px; color: var(--ink-2); }
+.chat-only[hidden] { display: none; }
 /* a heading with its words under it, and its "Only admins see this" beside it */
 .card-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
 .jn-table td { vertical-align: middle; }

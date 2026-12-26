@@ -1774,4 +1774,5 @@ window.MCS_ADMIN_I18N = { lang: 'id', strings: {
   "+{n} missed it": "+{n} melewatkannya",
   "−{n} last seen here": "−{n} terakhir di sini",
   "Pick a stage to see who": "Pilih tahap untuk melihat siapa saja",
+  "Chat isn’t recorded here (record_chat=false in the mod’s config file), so members and guests don’t get this page.": "Chat tidak direkam di sini (record_chat=false di file konfigurasi mod), jadi anggota dan tamu tidak melihat halaman ini.",
 } };

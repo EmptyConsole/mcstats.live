@@ -893,6 +893,8 @@
 
     <!-- Chat log -->
     <section id="view-chat" hidden>
+      <!-- for admins, when only they get this page: the server doesn't record chat (app.js syncLiveTab) -->
+      <p class="chat-only" id="chat-only" hidden></p>
       <section class="card cg" id="cg">
         <div class="cg-main">
           <div class="cg-head">

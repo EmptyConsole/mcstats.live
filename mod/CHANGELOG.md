@@ -25,6 +25,19 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.31.0 (2026-12-25)
+
+No Chat log page for players when chat isn't recorded, and heads in Liveview show their own skin.
+
+### Chat log
+
+- **Hidden when chat isn't recorded.** With `record_chat=false`, members and guests no longer get the Chat log page, which had next to nothing on it. Admins still
+  do, with a note that only they see it. On a network, every server has to have it off, and each needs this version.
+
+### Liveview
+
+- **Heads show their own skin** in inventories, ender chests and containers. Villager heads and other custom heads were all drawn as Steve.
+
 ## 2.30.0 (2026-12-25)
 
 Fly through nether portals and end portals in Liveview.

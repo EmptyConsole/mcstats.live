@@ -51,7 +51,8 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 			backend=
 
 			# Log what players say in chat (and /say and /me), for the page's Chat log. false = players' messages
-			# are never sent to mcstats.live; web chat is then off too. Commands are never sent, and
+			# are never sent to mcstats.live; web chat is then off too, and only the server's admins see the
+			# Chat log page (2.31.0). Commands are never sent, and
 			# private messages only if you switch that on there (Admin > Chat and deaths). A file without this line has it on.
 			record_chat=true
 

@@ -1774,4 +1774,5 @@ window.MCS_ADMIN_I18N = { lang: 'ja', strings: {
   "+{n} missed it": "+{n} 飛ばした",
   "−{n} last seen here": "−{n} ここが最後",
   "Pick a stage to see who": "ステージを選ぶと誰かが見られます",
+  "Chat isn’t recorded here (record_chat=false in the mod’s config file), so members and guests don’t get this page.": "ここではチャットが記録されていないため（Mod の設定ファイルで record_chat=false）、メンバーとゲストにはこのページが表示されません。",
 } };

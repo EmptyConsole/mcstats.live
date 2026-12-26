@@ -597,7 +597,7 @@ tracked by mcstats" notice and `/mcstats` menus, so those work with web chat off
 
 From 2.31.0 each upload also says whether the mod records chat (`X-MCS-Record-Chat`). With `record_chat=false` the
 Chat log page is only for the server's admins: everyone else gets no tab, no links to it, and Activity at its address
-(`noteRecordChat()` in src/core/tenant.js, `chatLogShown()` in app.js). It stays that way while the server is down, and on
+(`noteRecordChat()` in src/core/tenant.js, `chatLogShown()` in app.js), and admins see a note over it that only they do. It stays that way while the server is down, and on
 a network it takes every backend having it off. The chat API still answers, since Liveview's recent activity reads it.
 
 ### Roles (who may do what)

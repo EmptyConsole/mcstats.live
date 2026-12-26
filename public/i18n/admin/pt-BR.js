@@ -1774,4 +1774,5 @@ window.MCS_ADMIN_I18N = { lang: 'pt-BR', strings: {
   "+{n} missed it": "+{n} pularam",
   "−{n} last seen here": "−{n} vistos aqui por último",
   "Pick a stage to see who": "Escolha uma etapa para ver quem",
+  "Chat isn’t recorded here (record_chat=false in the mod’s config file), so members and guests don’t get this page.": "O chat não é registrado aqui (record_chat=false no arquivo de configuração do mod), então membros e convidados não veem esta página.",
 } };

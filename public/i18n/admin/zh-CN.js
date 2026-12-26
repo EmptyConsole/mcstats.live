@@ -1776,4 +1776,5 @@ window.MCS_ADMIN_I18N = { lang: 'zh-CN', strings: {
   "+{n} missed it": "+{n} 错过",
   "−{n} last seen here": "−{n} 止步于此",
   "Pick a stage to see who": "选择阶段查看是谁",
+  "Chat isn’t recorded here (record_chat=false in the mod’s config file), so members and guests don’t get this page.": "此处不记录聊天（模组配置文件中 record_chat=false），因此成员和访客看不到此页面。",
 } };

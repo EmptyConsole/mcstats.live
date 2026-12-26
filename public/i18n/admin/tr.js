@@ -1774,4 +1774,5 @@ window.MCS_ADMIN_I18N = { lang: 'tr', strings: {
   "+{n} missed it": "+{n} atladı",
   "−{n} last seen here": "−{n} en son burada",
   "Pick a stage to see who": "Kimler olduğunu görmek için aşama seç",
+  "Chat isn’t recorded here (record_chat=false in the mod’s config file), so members and guests don’t get this page.": "Burada sohbet kaydedilmiyor (modun yapılandırma dosyasında record_chat=false), bu yüzden üyeler ve misafirler bu sayfayı görmez.",
 } };

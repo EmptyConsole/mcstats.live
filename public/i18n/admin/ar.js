@@ -1774,4 +1774,5 @@ window.MCS_ADMIN_I18N = { lang: 'ar', strings: {
   "+{n} missed it": "+{n} فاتتهم",
   "−{n} last seen here": "−{n} آخر ظهور لهم هنا",
   "Pick a stage to see who": "اختر مرحلة لترى من هم",
+  "Chat isn’t recorded here (record_chat=false in the mod’s config file), so members and guests don’t get this page.": "لا تُسجَّل الدردشة هنا (record_chat=false في ملف إعدادات المود)، لذا لا تظهر هذه الصفحة للأعضاء والزوار.",
 } };

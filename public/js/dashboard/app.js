@@ -9188,6 +9188,10 @@ const liveVisits = () => !DUMMY && SEASON === CURRENT_SEASON && !!MCS.live_visit
 function syncLiveTab() {
   $('#tab-live').hidden = !site.perms?.liveview && !liveVisits();
   $('#tab-chat').hidden = !chatLogShown();
+  // an admin who still gets the Chat log is told nobody else does, and why
+  $('#chat-only').hidden = !MCS.no_chat_log || !seesAdminOnly();
+  $('#chat-only').replaceChildren(el('span', { class: 'adm-only-tag', text: L('Only admins see this') }),
+    el('span', { text: LA('Chat isn’t recorded here (record_chat=false in the mod’s config file), so members and guests don’t get this page.') }));
   $('#tab-admin').hidden = !(site.admin || site.moderate);
   // someone who only moderates has that one page of it, so the tab is called what the page is
   if (site.moderate && !site.admin) { $('#tab-admin').textContent = LA('Moderation'); $('#tab-admin').href = '#/admin/rewinds'; }

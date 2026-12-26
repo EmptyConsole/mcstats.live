@@ -1774,4 +1774,5 @@ window.MCS_ADMIN_I18N = { lang: 'hi', strings: {
   "+{n} missed it": "+{n} ने छोड़ा",
   "−{n} last seen here": "−{n} आख़िरी बार यहीं दिखे",
   "Pick a stage to see who": "कौन हैं, यह देखने के लिए चरण चुनें",
+  "Chat isn’t recorded here (record_chat=false in the mod’s config file), so members and guests don’t get this page.": "यहाँ चैट रिकॉर्ड नहीं होती (मॉड की कॉन्फ़िग फ़ाइल में record_chat=false), इसलिए सदस्यों और मेहमानों को यह पेज नहीं दिखता।",
 } };
