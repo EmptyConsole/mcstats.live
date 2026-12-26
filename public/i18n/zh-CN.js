@@ -447,6 +447,7 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "Anyone": "任何人",
   "Type": "类型",
   "Joins & leaves": "进出服务器",
+  "Whispers": "私聊",
   "Back to mcstats.live": "返回 mcstats.live",
   "Pages": "页面",
   "Find a player (/)": "查找玩家 (/)",

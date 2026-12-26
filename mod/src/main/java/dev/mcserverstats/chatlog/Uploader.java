@@ -277,7 +277,7 @@ final class Uploader {
 	private record Reply(int status, String body) {}
 
 	// Where this server's pages are on the dashboard, as uploads say (X-MCS-Page, 2.7.1): what the tracking notice
-	// and /mcstats link to when the web chat connection hasn't said, because web_chat=false never opens it. Null
+	// and /mcstats page to when the web chat connection hasn't said, because web_chat=false never opens it. Null
 	// until an upload has got in, or from a dashboard that doesn't say.
 	String page() {
 		return page;

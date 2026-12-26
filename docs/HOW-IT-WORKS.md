@@ -1293,7 +1293,9 @@ runs), what changed when a newer one is out, and the mod's in-game commands (`sr
 command has a switch, saved as it's clicked: one that's off is gone in game for everyone (it doesn't run, and
 leaves tab completion, `/mcstats help`, the menus and the list on the Activity page). `/mcstats help` always stays,
 and the `/liveview` commands are listed to read. The mod hears at once over its connection, and again every time it
-connects; it needs mod 2.4.0, and an older mod keeps every command. The same section decides whether the **In-game
+connects; it needs mod 2.4.0, and an older mod keeps every command. Both lists show what the server's own mod has: its
+uploads say which version it is (`MOD_VERSIONS`; the oldest, on a network), commands newer than that are left out, and
+`/mcstats page` shows as `/mcstats link` before 2.32.0. The same section decides whether the **In-game
 commands** box on the Activity page starts closed (it does unless switched off; its heading opens it).
 
 ## Getting the mod
@@ -1821,7 +1823,7 @@ connections; the page reconnects by itself.
   game colors: a killer's name, a named weapon, the advancement's title. Deaths are highlighted in red, as are leaves.
   **Search** (the button at the top, or ⌘F / Ctrl+F on the chat page) finds messages and names as you type; its filters
   narrow it to message text or names only, one player, or one kind of message (chat, deaths, advancements, joins and
-  leaves). Picking a result opens the chat there. When the server shuts down (the mod logs "Server stopped"), the status
+  leaves, or whispers for whoever can see some here: `searchWhispers` in `src/stats/whisper.js`). Picking a result opens the chat there. When the server shuts down (the mod logs "Server stopped"), the status
   at the top says **Offline** until it's back. Chat, deaths and advancements you haven't seen yet are counted in red
   on the Chat log tab and in the page title, and on the jump button while you're scrolled up. The count is remembered in
   the browser, and a "New" line marks where they start when you open the page. Both the graph and the bar of who's online now

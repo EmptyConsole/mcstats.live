@@ -447,6 +447,7 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "Anyone": "誰でも",
   "Type": "種類",
   "Joins & leaves": "参加と退出",
+  "Whispers": "ささやき",
   "Back to mcstats.live": "mcstats.live に戻る",
   "Pages": "ページ",
   "Find a player (/)": "プレイヤーを探す (/)",

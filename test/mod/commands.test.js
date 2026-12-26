@@ -2,6 +2,7 @@
 // what the mod is told over its connection, and what the server's pages are told.
 import { describe, expect, it } from 'vitest';
 import { accountCookie, call, makeServer, newKey, viewerCookie } from '../helpers.js';
+import { modVersionOf } from '../../src/mod/commands.js';
 import { MOD } from '../../src/mod/modinfo.gen.js';
 
 const settings = (server, cookie, body) => call(`/${server.slug}/api/admin/server`, { method: body ? 'POST' : 'GET', cookie, body });
@@ -88,6 +89,35 @@ describe('switching /mcstats commands off', () => {
     const b = await makeServer('cmd-own-b');
     expect((await settings(a, await accountCookie(a.owner), { commands_off: ['profile'], commands_fold: false })).status).toBe(200);
     expect((await (await settings(b, await accountCookie(b.owner))).json()).commands).toEqual({ off: [], fold: true });
+  });
+});
+
+describe('the commands the server’s mod has', () => {
+  const upload = async (server, version, backend) => {
+    const res = await call('/api/ingest/online', { method: 'POST', headers: { Authorization: `Bearer ${server.key}`, 'User-Agent': `mcstats-chat/${version} (Minecraft 26.2)`, ...(backend && { 'X-MCS-Backend': backend }) }, body: { players: [] } });
+    expect(res.status).toBe(200);
+  };
+  it('follow the version its uploads say, on the pages and for admins', async () => {
+    const a = await makeServer('cmd-version');
+    a.key = await newKey(a);
+    const commands = async () => (await pageConfig(a, await viewerCookie(a))).commands;
+    expect(await commands()).toEqual({ off: [], fold: true }); // not known yet
+    await upload(a, '2.2.0');
+    expect(await commands()).toEqual({ off: [], fold: true, gone: ['connect', 'disconnect', 'flag', 'record'], page: false });
+    await upload(a, '2.31.0');
+    expect(await commands()).toMatchObject({ gone: [], page: false });
+    await upload(a, '2.32.0');
+    expect(await commands()).toMatchObject({ gone: [], page: true });
+    const state = await (await call(`/${a.slug}/api/admin?season=1`, { cookie: await accountCookie(a.owner) })).json();
+    expect(state.commands).toMatchObject({ gone: [], page: true });
+  });
+
+  it('are the oldest mod’s on a network, but for one that stopped uploading long ago', () => {
+    const of = (v) => modVersionOf({ MOD_VERSIONS: JSON.stringify(v) });
+    expect(of({ lobby: ['2.32.0', 100], survival: ['2.9.4', 99] })).toBe('2.9.4');
+    expect(of({ lobby: ['2.32.0', 100], old: ['2.2.0', 80] })).toBe('2.32.0');
+    expect(of({})).toBe(null);
+    expect(modVersionOf({})).toBe(null);
   });
 });
 

@@ -15,7 +15,7 @@ import { connectLink, playerFor, sendWebChat, webChatMe } from '../live/link.js'
 import { answerConnect, connectedPlayer } from '../accounts/connect.js';
 import { noteLink } from '../accounts/chatlink.js';
 import { notePlayer, playerOfEmail } from '../accounts/picture.js';
-import { ADMIN_SENDER, readWhispers } from '../stats/whisper.js';
+import { ADMIN_SENDER, readWhispers, searchWhispers } from '../stats/whisper.js';
 import { canonName, canonUuid, marks, playerGroup } from '../stats/aliases.js';
 import { hiddenAfk, hiddenSessions, hourlyWithoutHidden, minPlaytime, notHidden, shortPlayers, withoutHidden } from '../stats/hidden.js';
 import { afkAt, afkFor, afkOn, afkRows, afkState, afkTotals } from '../stats/afk.js';
@@ -202,11 +202,13 @@ export async function handleApi(request, env, url, ctx) {
   if (url.pathname === '/api/admin/perf') return isAdmin(env, who) ? readPerf(env, url) : json({ error: 'forbidden' }, 403);
   if (url.pathname === '/api/chat/me') return webChatMe(env, who);
   // Your own whispers, and everyone's for the server's admins when they've switched that on (src/stats/whisper.js).
-  if (url.pathname === '/api/chat/whispers') {
+  const findWhispers = url.pathname === '/api/chat/search' && url.searchParams.get('kind') === 'whisper';
+  if (url.pathname === '/api/chat/whispers' || findWhispers) {
     const season = seasonFor(env, url);
     if (!season) return json({ error: 'bad season' }, 400);
     const player = await playerFor(env, who.email, who.perms);
-    return readWhispers(env, url, player?.admin ? ADMIN_SENDER : player?.elsewhere ? null : player?.ign ?? null, season, isAdmin(env, who));
+    const me = player?.admin ? ADMIN_SENDER : player?.elsewhere ? null : player?.ign ?? null;
+    return findWhispers ? searchWhispers(env, url, me, chatSeason(env, season), isAdmin(env, who)) : readWhispers(env, url, me, season, isAdmin(env, who));
   }
 
   // Game textures and skins, for the 3D player model.

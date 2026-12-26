@@ -25,6 +25,16 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.32.0 (2026-12-26)
+
+`/mcstats link` is now `/mcstats page`, and connecting an account says what to do next more clearly.
+
+### Commands
+
+- **`/mcstats page [player]`** gives a link to your page, or another player's. It was `/mcstats link`, which people also typed to link their account.
+- **`/mcstats link` asks which you meant**: `/mcstats connect`, to link your mcstats.live account by email, or `/mcstats page`, to see your profile. If you switched `/mcstats link` off on the website, `/mcstats page` is off too.
+- **`/mcstats connect` sends you back to the page** to click Connect, with a link if it isn't open. It used to sound as if you had to open the email.
+
 ## 2.31.0 (2026-12-25)
 
 No Chat log page for players when chat isn't recorded, and heads in Liveview show their own skin.

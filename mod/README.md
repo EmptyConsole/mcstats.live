@@ -268,7 +268,8 @@ Choices are kept in `config/mcstats-profiles.json`.
 | `/mcstats profile` | Your Profile |
 | `/mcstats stats [player]` | Every player's heads, or one player's stats |
 | `/mcstats top` | Leaderboards |
-| `/mcstats link [player]` | A link to your (or their) dashboard page |
+| `/mcstats page [player]` | A link to your (or their) dashboard page (`/mcstats link` before 2.32.0) |
+| `/mcstats link` | Asks whether you meant `/mcstats connect` or `/mcstats page` |
 | `/mcstats connect [email]` | Connect your mcstats account: an anvil to type the email in (or give it here). Once someone signed in with that email clicks Connect above the dashboard's chat box, they chat from the website as you |
 | `/mcstats disconnect` | Stop that account chatting as you |
 | `/mcstats particle <name\|none>` | Set your particle effect without the menu |

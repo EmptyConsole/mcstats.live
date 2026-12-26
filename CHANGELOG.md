@@ -24,10 +24,14 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-26
+## 2026-12-26 · mod 2.32.0
 
 ### Website
 
+- **Chat log: filter by whispers.** Type → Whispers finds the ones you sent or got, or everyone's for admins who can see all whispers.
+- **In-game commands match your server's mod**: the list leaves out commands its version doesn't have, and shows `/mcstats page` (needs mod 2.32.0) or `/mcstats link`, whichever it is there.
+- Fixed: the Filters button on the Chat log did nothing until you clicked into the search box.
+- Fixed: closing the steps for linking your account to chat and opening them again showed nothing.
 - **Liveview works on phones.** A round stick in the bottom left corner flies you where you're looking, up and down too, faster the further you push. Drag to look around, tap a player or chest to open it, and hold a finger on a furnace or anything else that holds items.
 - **Liveview: fullscreen works on iPhones**, for rewinds too, and phones get a fullscreen button by your right thumb.
 - **Liveview: the chat is smaller on phones**, so it covers less of the view.
@@ -40,6 +44,11 @@ Nothing yet.
 - **Liveview: opening a double chest opens only that one.** Half of another double chest next to it used to open too.
 - **Liveview: clicking into the view always starts flying**, even with a chest under the cursor. Chests open with a click while you're flying, or a right-click any time. Leaving Liveview closes whatever you had open.
 - **The email about connecting your Minecraft player names the server** it was asked on. It said "the Minecraft server".
+
+### Mod 2.32.0
+
+`/mcstats link` is now `/mcstats page`, since people typed it to link their account; it asks which you meant. After `/mcstats connect`, the message sends you back to
+the page to click Connect, not to your email. [Details](mod/CHANGELOG.md#2320-2026-12-26)
 
 ## 2026-12-25 · mod 2.30.0, 2.31.0
 

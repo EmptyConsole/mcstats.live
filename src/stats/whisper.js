@@ -18,7 +18,9 @@
 // everyone with the admin permission. Only the ones from while it's on: each is kept with whether admins may see it, since
 // the people in the ones before were told nobody else could.
 import { tellPresence } from '../live/presence.js';
-import { json } from '../core/util.js';
+import { json, UUID_RE } from '../core/util.js';
+import { marks, playerGroup } from './aliases.js';
+import { likeArg } from './chat.js';
 
 export const WHISPER_COMMANDS = ['w', 'msg', 'tell']; // the game's own names for it
 const COMMAND_RE = /^\/(\S*)/;
@@ -110,4 +112,39 @@ export async function readWhispers(env, url, me, season, all = false) {
      WHERE (((sender = ?1 OR target = ?1) AND via != 'players')${every ? ' OR admins = 1' : ''}) AND id > ?2 AND ts_ms >= ?3 AND ts_ms < ?4 ORDER BY ts_ms DESC, id DESC LIMIT ?5`
   ).bind(me ?? '', num('since_id'), lo, hi, every ? HISTORY_ALL : HISTORY).all();
   return json({ whispers: results.reverse(), more: results.length === (every ? HISTORY_ALL : HISTORY) });
+}
+
+// GET /api/chat/search?kind=whisper — the Chat log's search, among the whispers this person can read (the same ones as
+// readWhispers), newest first. q, in, from (who sent it), before and limit are as in src/stats/chat.js searchChat.
+export async function searchWhispers(env, url, me, season, all = false) {
+  const may = await mayWhisper(env.DB);
+  const every = all && may.admins;
+  if (!(me || every) || !may.on) return json({ results: [], more: false });
+  const q = url.searchParams;
+  const limit = Math.min(50, Math.max(1, Math.floor(Number(q.get('limit'))) || 30));
+  const where = [`(((sender = ? OR target = ?) AND via != 'players')${every ? ' OR admins = 1' : ''})`, 'ts_ms >= ?', 'ts_ms < ?'];
+  const args = [me ?? '', me ?? '', season.lo * 1000, season.hi * 1000];
+  const text = (q.get('q') || '').trim().slice(0, 100);
+  if (text) {
+    const cols = { text: ['text'], name: ['sender', 'target'] }[q.get('in')] ?? ['text', 'sender', 'target'];
+    where.push(`(${cols.map((c) => `${c} LIKE ? ESCAPE '\\'`).join(' OR ')})`);
+    args.push(...cols.map(() => likeArg(text)));
+  }
+  const from = q.get('from');
+  if (from) {
+    if (!UUID_RE.test(from)) return json({ error: 'bad uuid' }, 400);
+    // whispers are kept by name: every name of all of their accounts (src/stats/aliases.js)
+    const uuids = (await playerGroup(env.DB, { uuid: from.toLowerCase() }))?.uuids || [from.toLowerCase()];
+    where.push(`lower(sender) IN (SELECT lower(name) FROM players WHERE uuid IN (${marks(uuids)}))`);
+    args.push(...uuids);
+  }
+  const before = /^(\d+):(\d+)$/.exec(q.get('before') || '');
+  if (before) {
+    where.push('(ts_ms < ? OR (ts_ms = ? AND id < ?))');
+    args.push(Number(before[1]), Number(before[1]), Number(before[2]));
+  }
+  const { results } = await env.DB.prepare(
+    `SELECT id, ts_ms AS ts, 'whisper' AS kind, sender, target, text, via, admins FROM whispers WHERE ${where.join(' AND ')} ORDER BY ts_ms DESC, id DESC LIMIT ?`
+  ).bind(...args, limit + 1).all();
+  return json({ results: results.slice(0, limit), more: results.length > limit });
 }

@@ -23,6 +23,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -31,7 +32,8 @@ import net.minecraft.server.level.ServerPlayer;
 //   /mcstats profile               Your Profile: what you hold and your particles on the website
 //   /mcstats stats [player]        every player's head, or one player's stats
 //   /mcstats top                   leaderboards
-//   /mcstats link [player]         a link to your (or their) page on the website
+//   /mcstats page [player]         a link to your (or their) page on the website (/mcstats link before 2.32.0)
+//   /mcstats link                  asks whether they meant connect or page: people type it for both
 //   /mcstats connect [email]       connect your mcstats account (an anvil to type it in, without one)
 //   /mcstats disconnect            stop it chatting as you on the website
 //   /mcstats particle <name|none>  set your particles without the menu
@@ -61,7 +63,7 @@ final class McstatsCommands {
 			{"/mcstats stats", "Every player's stats", "stats"},
 			{"/mcstats stats <player>", "One player's stats", "stats"},
 			{"/mcstats top", "Leaderboards", "top"},
-			{"/mcstats link", "A link to your page on the website", "link"},
+			{"/mcstats page", "A link to your page on the website", "link"},
 			{"/mcstats connect", "Connect your mcstats account, to chat as yourself on the website", "connect"},
 			{"/mcstats disconnect", "Disconnect your mcstats account", "disconnect"},
 			{"/mcstats particle <name>", "Set your particles (or none)", "particle"},
@@ -137,12 +139,16 @@ final class McstatsCommands {
 										PlayerRecords.all(c.getSource().getServer()).stream().map(Entry::name), b))
 								.executes(McstatsCommands::statsOf)))
 				.then(Commands.literal("link")
+						.requires(s -> on("link") || on("connect"))
+						.executes(McstatsCommands::whichLink)
+						.then(Commands.argument("anything", StringArgumentType.greedyString()).executes(McstatsCommands::whichLink)))
+				.then(Commands.literal("page")
 						.requires(s -> on("link"))
-						.executes(c -> link(c, null))
+						.executes(c -> page(c, null))
 						.then(Commands.argument("player", StringArgumentType.word())
 								.suggests((c, b) -> SharedSuggestionProvider.suggest(
 										PlayerRecords.all(c.getSource().getServer()).stream().map(Entry::name), b))
-								.executes(c -> link(c, StringArgumentType.getString(c, "player")))))
+								.executes(c -> page(c, StringArgumentType.getString(c, "player")))))
 				.then(Commands.literal("connect")
 						.requires(s -> on("connect"))
 						.executes(c -> connect(c, null))
@@ -260,7 +266,24 @@ final class McstatsCommands {
 		return 1;
 	}
 
-	private static int link(CommandContext<CommandSourceStack> c, String name) {
+	// /mcstats link: people mean linking their account by it as often as a link to their page, so it says what each is
+	// called (only the ones that are on). Clicking one types it.
+	private static int whichLink(CommandContext<CommandSourceStack> c) {
+		MutableComponent m = Component.literal("Did you mean ").withStyle(ChatFormatting.YELLOW);
+		if (on("connect")) m.append(suggested("/mcstats connect")).append(" (link your mcstats.live account by email)");
+		if (on("connect") && on("link")) m.append(", or ");
+		if (on("link")) m.append(suggested("/mcstats page")).append(" (see your profile on mcstats.live)");
+		m.append("?");
+		c.getSource().sendSuccess(() -> m, false);
+		return 1;
+	}
+
+	private static Component suggested(String command) {
+		return Component.literal(command).withStyle(s -> s.withColor(ChatFormatting.AQUA)
+				.withClickEvent(dev.mcserverstats.compat.Compat.suggestCommand(command)));
+	}
+
+	private static int page(CommandContext<CommandSourceStack> c, String name) {
 		ServerPlayer p = playerOrSay(c.getSource());
 		if (p == null) return 0;
 		if (name == null) {

@@ -447,6 +447,7 @@ window.MCS_I18N = { lang: 'it', strings: {
   "Anyone": "Chiunque",
   "Type": "Tipo",
   "Joins & leaves": "Entrate e uscite",
+  "Whispers": "Sussurri",
   "Back to mcstats.live": "Torna a mcstats.live",
   "Pages": "Pagine",
   "Find a player (/)": "Trova un giocatore (/)",

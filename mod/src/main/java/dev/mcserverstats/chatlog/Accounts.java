@@ -64,17 +64,20 @@ final class Accounts {
 			}
 			known.put(uuid, new Status(email, false));
 			McstatsMenus.say(p, Component.literal("Almost done! ").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)
-					.append(Component.literal("Sign in to mcstats as " + email + " and click Connect above the chat box to say it's you."
-							+ (a.has("emailed") && a.get("emailed").getAsBoolean() ? " We emailed you a link." : "")).withStyle(ChatFormatting.GREEN)));
+					.append(Component.literal("Go back to the Chat log on mcstats.live and click Connect. (Signed in as " + email + ".)").withStyle(ChatFormatting.GREEN)));
 			String page = string(a, "page");
 			if (page != null) {
 				try {
 					java.net.URI uri = java.net.URI.create(page);
-					McstatsMenus.say(p, Component.literal("Open the chat: ").withStyle(ChatFormatting.GRAY)
+					McstatsMenus.say(p, Component.literal("Don't have it open? ").withStyle(ChatFormatting.GRAY)
 							.append(Component.literal(page).withStyle(s -> s.withColor(ChatFormatting.AQUA).withUnderlined(true)
 									.withClickEvent(dev.mcserverstats.compat.Compat.openUrl(uri))
 									.withHoverEvent(dev.mcserverstats.compat.Compat.showText(Component.literal("Click to open in your browser"))))));
 				} catch (IllegalArgumentException ignored) { }
+			}
+			// the page is the way to do it; the email is only there for later
+			if (a.has("emailed") && a.get("emailed").getAsBoolean()) {
+				McstatsMenus.say(p, Component.literal("We also sent the link to your email, in case you want it later.").withStyle(ChatFormatting.GRAY));
 			}
 		}));
 	}

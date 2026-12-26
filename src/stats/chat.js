@@ -352,12 +352,12 @@ const SEARCH_KINDS = {
   advancement: "kind = 'advancement'",
   joins: "kind IN ('join', 'leave')",
 };
-const likeArg = (s) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+export const likeArg = (s) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
 // GET /api/chat/search — newest first, `limit` at a time:
 //   q=TEXT      words to find; in=all (text or name, the default) | text | name
 //   from=UUID   only messages from (or about) this player
-//   kind=chat | death | advancement | joins
+//   kind=chat | death | advancement | joins (kind=whisper is searchWhispers in whisper.js)
 //   before=TS:ID  the next page
 export async function searchChat(env, url, season) {
   const q = url.searchParams;

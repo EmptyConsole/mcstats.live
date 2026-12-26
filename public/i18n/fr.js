@@ -447,6 +447,7 @@ window.MCS_I18N = { lang: 'fr', strings: {
   "Anyone": "Tout le monde",
   "Type": "Type",
   "Joins & leaves": "Arrivées et départs",
+  "Whispers": "Messages privés",
   "Back to mcstats.live": "Retour à mcstats.live",
   "Pages": "Pages",
   "Find a player (/)": "Trouver un joueur (/)",

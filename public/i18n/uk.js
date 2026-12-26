@@ -447,6 +447,7 @@ window.MCS_I18N = { lang: 'uk', strings: {
   "Anyone": "Усі",
   "Type": "Тип",
   "Joins & leaves": "Входи й виходи",
+  "Whispers": "Особисті повідомлення",
   "Back to mcstats.live": "Назад на mcstats.live",
   "Pages": "Сторінки",
   "Find a player (/)": "Знайти гравця (/)",

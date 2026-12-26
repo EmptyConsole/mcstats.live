@@ -5,6 +5,7 @@ import { accountCookie, call, makeServer, newKey, viewerCookie } from '../helper
 import { cleanWhispers, isWhispers, whisperRules } from '../../src/stats/whisper.js';
 
 const set = (s, whispers, cookie = s.cookie) => call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie, body: { whispers } });
+const inside = (s, fn) => runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), (o, state) => fn(state.storage.sql));
 const ALL = { on: true, send: true, receive: true, admins: false };
 const wait = async (fn) => { for (let i = 0; i < 60; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 25)); } throw new Error('never happened'); };
 
@@ -181,6 +182,45 @@ describe('admins seeing every whisper', () => {
     expect(whispers.map((w) => w.text)).toEqual(['held', 'future']);
     expect(whispers[0].ts).toBe(now - 60_000);
     expect(whispers[1].ts).toBeLessThan(now + 60_000);
+    t.close();
+  });
+});
+
+describe('searching whispers', () => {
+  it('finds only the ones this person can read', async () => {
+    const t = await scene('whisper-search');
+    const found = async (cookie, q = '') => (await (await call(`/${t.s.slug}/api/chat/search?kind=whisper${q}`, { cookie })).json()).results?.map((w) => w.text);
+    await inside(t.s, (sql) => {
+      const add = (ts, a, b, text, via, admins) => sql.exec('INSERT INTO whispers (ts_ms, sender, target, text, via, admins) VALUES (?, ?, ?, ?, ?, ?)', ts, a, b, text, via, admins);
+      const now = Date.now();
+      add(now - 5000, 'Steve', 'Alex', 'my base is north', 'web', 0);
+      add(now - 4000, 'Alex', 'Steve', 'on my way', 'game', 0);
+      add(now - 3000, 'Alex', 'Bert', 'a secret', 'web', 0);
+      add(now - 2000, 'Alex', 'Bert', 'seen by admins', 'players', 1);
+      add(now - 1000, 'Alex', 'Steve', 'in game only', 'players', 1);
+    });
+    expect(await found(t.steve)).toEqual(['on my way', 'my base is north']);
+    expect(await found(t.steve, '&q=north')).toEqual(['my base is north']);
+    expect(await found(t.steve, '&q=alex&in=text')).toEqual([]);
+    expect(await found(t.steve, '&q=alex&in=name')).toHaveLength(2);
+    expect(await found(t.steve, '&q=secret')).toEqual([]);
+    // the owner sees everyone's only once that's on, and then only the ones from while it was
+    expect(await found(t.s.cookie)).toEqual([]);
+    await set(t.s, { ...ALL, admins: true });
+    expect(await found(t.s.cookie)).toEqual(['in game only', 'seen by admins']);
+    expect(await found(t.steve)).toEqual(['on my way', 'my base is north']);
+    // someone with only the server's password, a stranger, and whispers switched off
+    expect(await found(await viewerCookie(t.s))).toEqual([]);
+    expect((await call(`/${t.s.slug}/api/chat/search?kind=whisper`, { cookie: await accountCookie('stranger@example.org') })).status).toBe(401);
+    // a page at a time, and from one player
+    const first = await (await call(`/${t.s.slug}/api/chat/search?kind=whisper&limit=1`, { cookie: t.steve })).json();
+    expect(first).toMatchObject({ more: true, results: [{ kind: 'whisper', sender: 'Alex', target: 'Steve' }] });
+    expect(await found(t.steve, `&before=${first.results[0].ts}:${first.results[0].id}`)).toEqual(['my base is north']);
+    await inside(t.s, (sql) => sql.exec("INSERT INTO players (uuid, name, first_seen) VALUES ('00000000-0000-4000-8000-0000000000a1', 'Alex', 1)"));
+    expect(await found(t.steve, '&from=00000000-0000-4000-8000-0000000000a1')).toEqual(['on my way']);
+    expect((await call(`/${t.s.slug}/api/chat/search?kind=whisper&from=x`, { cookie: t.steve })).status).toBe(400);
+    await set(t.s, { ...ALL, on: false });
+    expect(await found(t.steve)).toEqual([]);
     t.close();
   });
 });

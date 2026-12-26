@@ -447,6 +447,7 @@ window.MCS_I18N = { lang: 'hi', strings: {
   "Anyone": "कोई भी",
   "Type": "प्रकार",
   "Joins & leaves": "आना और जाना",
+  "Whispers": "व्हिस्पर",
   "Back to mcstats.live": "mcstats.live पर वापस",
   "Pages": "पेज",
   "Find a player (/)": "खिलाड़ी खोजें (/)",

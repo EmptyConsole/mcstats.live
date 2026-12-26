@@ -1106,7 +1106,7 @@ const MC_COMMANDS = [
   ['/mcstats stats', 'Every player’s stats', 'stats'],
   ['/mcstats stats <player>', 'One player’s stats', 'stats'],
   ['/mcstats top', 'Leaderboards', 'top'],
-  ['/mcstats link', 'A link to your page on the website', 'link'],
+  ['/mcstats page', 'A link to your page on the website', 'link'], // ('/mcstats link' before mod 2.32.0)
   ['/mcstats connect', 'Connect your mcstats account, to chat as yourself here', 'connect'],
   ['/mcstats disconnect', 'Disconnect your mcstats account', 'disconnect'],
   ['/mcstats particle <name>', 'Set your particles (or none)', 'particle'],
@@ -1115,6 +1115,9 @@ const MC_COMMANDS = [
   ['/mcstats record <player> <minutes>', 'Record a player for a while (mods and admins)', 'record'],
   ['/mcstats help', 'This list, in game', null],
 ];
+// The ones the server's mod has, as that version calls them (src/mod/commands.js works out which from its version).
+const modCommands = () => MC_COMMANDS.filter(([, , id]) => !MCS.commands?.gone?.includes(id))
+  .map(([cmd, what, id]) => [id === 'link' && MCS.commands?.page === false ? '/mcstats link' : cmd, what, id]);
 // The mod's /liveview commands (LiveviewCommands.java), for Admin → Mod and commands. op: operators only.
 const LIVEVIEW_COMMANDS = [
   ['/liveview help', LA('List these commands in game'), false],
@@ -1135,7 +1138,7 @@ function renderCommands() {
   if (!list) return;
   const off = MCS.commands?.off || [];
   const fold = MCS.commands ? MCS.commands.fold !== false : true;
-  const rows = MC_COMMANDS.filter(([, , id]) => !id || !off.includes(id));
+  const rows = modCommands().filter(([, , id]) => !id || !off.includes(id));
   list.replaceChildren(...rows.map(([cmd, what]) => {
     // up to the first "<": the part that can be typed as it is, as the mod's own help does
     const typed = cmd.includes('<') ? cmd.slice(0, cmd.indexOf('<')) : cmd;
@@ -5981,6 +5984,7 @@ function renderChat(fresh = new Set(), freshWhispers = new Set()) {
       const w = whispers[wi++];
       dayBreak(w.ts);
       const row = whisperRow(w);
+      row.dataset.w = w.id;
       if (freshWhispers.has(w.id)) row.classList.add('msg-new');
       frag.append(row);
       group = null;
@@ -6160,7 +6164,8 @@ function fillChat() {
 
 // The graph jumps the chat: messages up to that moment end at the bottom of the log.
 // With an id (a search result, a message picked on a player's page), that message is the one shown.
-async function jumpChatTo(t, id = null) {
+// id: a message to land on; whisper: or a whisper, which has ids of its own.
+async function jumpChatTo(t, id = null, whisper = null) {
   if (chat.loading === 'jump') return;
   // let a load that's already out finish first, so it doesn't land on top of the jump
   for (let i = 0; chat.loading && i < 100; i++) await new Promise((r) => setTimeout(r, 50));
@@ -6175,9 +6180,10 @@ async function jumpChatTo(t, id = null) {
     });
     if (res.messages.length) whispersBetween(res.messages[0].ts, res.messages.at(-1).ts);
     renderChat();
-    line = (id != null && chat.lines.find((l) => l.id === id)) || chat.lines.findLast((l) => l.ts <= t * 1000) || null;
+    const row = whisper != null && $(`#chat-list [data-w="${whisper}"]`);
+    line = (row && { el: row }) || (id != null && chat.lines.find((l) => l.id === id)) || chat.lines.findLast((l) => l.ts <= t * 1000) || null;
     // a picked message sits mid-log, clear of the jump button; a picked time ends the log
-    const below = id != null ? chatScroll.clientHeight / 2 - line?.el.offsetHeight / 2 : 10;
+    const below = id != null || row ? chatScroll.clientHeight / 2 - line?.el.offsetHeight / 2 : 10;
     setScroll(line ? line.el.offsetTop + line.el.offsetHeight - chatScroll.clientHeight + below : 0);
     chat.bottomGap = fromBottom();
     chat.pinned = t;
@@ -6310,6 +6316,7 @@ function renderComposer() {
   const me = compose.me;
   const form = $('#chat-compose');
   form.hidden = !me;
+  syncWhisperKind();
   if (!me) return;
   // without the server, whispers can still reach people who have the dashboard open
   const can = !!(me.ign || me.admin);
@@ -6374,7 +6381,7 @@ function renderHowto() {
   const me = compose.me;
   const show = !!compose.linking && !!me?.linking && !!me.account && !me.ign && !me.admin && !me.connect && !$('#chat-cta').hidden;
   box.hidden = !show;
-  if (!show) return box.replaceChildren();
+  if (!show) { delete box.dataset.for; return box.replaceChildren(); } // (so opening it again draws it again)
   if (box.dataset.for === `${me.account} ${me.elsewhere}`) return; // as it is, so asking again doesn't take the focus away
   box.dataset.for = `${me.account} ${me.elsewhere}`;
   const cmd = `/mcstats connect ${me.account}`;
@@ -6387,13 +6394,15 @@ function renderHowto() {
   hide.addEventListener('click', () => { linkOpen(false); $('#chat-cta').focus(); });
   const as = me.elsewhere ? el('button', { type: 'button', class: 'btn btn-primary', text: L('Chat as {name}', { name: me.elsewhere }) }) : null;
   as?.addEventListener('click', () => answerLink({ elsewhere: true }, me.elsewhere, box));
-  const steps = (MCS.commands?.off || []).includes('connect')
+  const old = el('p', { class: 'chat-howto-text muted', text: L('No such command? The server’s mod may be older than 2.3.0: an admin can link your email on Admin → Players instead.') });
+  const gone = MCS.commands?.gone; // the commands the server's mod is too old for (undefined: its version isn't known)
+  const steps = gone?.includes('connect') ? [old] : (MCS.commands?.off || []).includes('connect')
     ? [el('p', { class: 'chat-howto-text', text: L('This server has /mcstats connect switched off, so an admin has to link {email} to your player, on Admin → Players.', { email: me.account }) })]
     : [el('ol', { class: 'chat-howto-steps' },
       el('li', {}, MCS.name ? L('Join {server} in Minecraft.', { server: MCS.name }) : L('Join the server in Minecraft.')),
       el('li', {}, `${L('Type this in chat:')} `, el('code', { text: cmd }), copy),
       el('li', {}, L('A Connect button shows up here (and we email you). Click it, and you chat as your player.'))),
-    el('p', { class: 'chat-howto-text muted', text: L('No such command? The server’s mod may be older than 2.3.0: an admin can link your email on Admin → Players instead.') })];
+    gone ? null : old];
   box.replaceChildren(...[
     el('div', { class: 'chat-howto-head' }, el('b', { text: L('Link your Minecraft account to chat from here') }), hide),
     as ? el('div', { class: 'chat-howto-as' }, headImg(me.elsewhere, 20), el('span', { text: L('You’re linked to {name} on another server.', { name: me.elsewhere }) }), as) : null,
@@ -7365,14 +7374,16 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 $('#search-kbd').textContent = isMac ? '⌘F' : 'Ctrl F';
 
 // The search sits at the head of the chat log; its results and filters drop down over the log while it's open.
-function openSearch() {
+// typing: put the cursor in the search box (not when it's opened for its filters, which would bring up a phone's keyboard).
+function openSearch(typing = true) {
   const q = $('#search-q');
-  if (!$('#search-pop').hidden) { q.focus(); q.select(); return; }
+  if (!$('#search-pop').hidden) { if (typing) { q.focus(); q.select(); } return; }
   closeCard();
   $('#search-pop').hidden = false;
   $('#search-close').hidden = false;
   q.setAttribute('aria-expanded', 'true');
-  if (document.activeElement !== q) { q.focus(); q.select(); }
+  $('#search-filter-btn').setAttribute('aria-expanded', String(!$('#search-filters').hidden));
+  if (typing && document.activeElement !== q) { q.focus(); q.select(); }
   loadSearchPlayers().catch(() => {});
   if (!search.results.length) renderSearch();
 }
@@ -7381,6 +7392,7 @@ function closeSearch() {
   $('#search-pop').hidden = true;
   $('#search-close').hidden = true;
   $('#search-q').setAttribute('aria-expanded', 'false');
+  $('#search-filter-btn').setAttribute('aria-expanded', 'false');
 }
 
 async function loadSearchPlayers() {
@@ -7389,6 +7401,20 @@ async function loadSearchPlayers() {
   search.players = players;
   for (const p of players) knownNames.set(p.uuid, p.name);
   $('#sf-from').append(...players.map((p) => el('option', { value: p.uuid, text: p.n ? `${p.name} (${p.n.toLocaleString()})` : p.name })));
+}
+
+// Whispers is one of the kinds for whoever can see some here: their own, or everyone's for admins who switched that on.
+function syncWhisperKind() {
+  const me = compose.me, sel = $('#sf-kind');
+  const can = !!me?.whispers?.on && !!(me.ign || me.admin || me.whispers.all) && !archived() && SEASON === CURRENT_SEASON;
+  const opt = sel.querySelector('option[value="whisper"]');
+  if (can === !!opt) return;
+  if (can) return sel.append(el('option', { value: 'whisper', text: L('Whispers') }));
+  opt.remove();
+  if (search.kind !== 'whisper') return;
+  search.kind = sel.value = '';
+  syncSearchFilters();
+  searchSoon();
 }
 
 function syncSearchFilters() {
@@ -7447,6 +7473,7 @@ function highlighted(text, q) {
 }
 
 function searchItem(m) {
+  if (m.kind === 'whisper') return searchWhisper(m);
   const talk = m.kind === 'chat' || m.kind === 'say' || m.kind === 'emote';
   const q = search.q.trim();
   const shown = displayText(m);
@@ -7464,6 +7491,25 @@ function searchItem(m) {
     for (const x of $('#search-results').querySelectorAll('.sr-item.current')) x.classList.remove('current');
     item.classList.add('current');
     jumpChatTo(m.ts / 1000, m.id).catch((e) => showError(e.message));
+  });
+  return item;
+}
+
+// A whisper that was found: who to whom, and what. Picking it goes to its place in the log, where it's put if it wasn't loaded.
+function searchWhisper(w) {
+  const q = search.q.trim();
+  const who = (n) => highlighted(n === '@admin' ? L('Admin') : shownName(n), search.in === 'text' ? '' : q);
+  const item = el('button', { type: 'button', class: 'sr-item sr-whisper' },
+    el('div', { class: 'sr-meta' },
+      el('span', { class: 'sr-icon' }, icon(WHISPER_ICON, 13)),
+      el('span', { class: 'sr-name' }, ...who(w.sender), ' → ', ...who(w.target)),
+      el('time', { text: `${relativeDay(hourInfo(w.ts / 1000).date, { month: 'short', day: 'numeric' })} · ${clock(w.ts / 1000)}` })),
+    el('div', { class: 'sr-text' }, ...highlighted(w.text, search.in === 'name' ? '' : q)));
+  item.addEventListener('click', () => {
+    for (const x of $('#search-results').querySelectorAll('.sr-item.current')) x.classList.remove('current');
+    item.classList.add('current');
+    addWhispers([w]);
+    jumpChatTo((w.ts + 0.5) / 1000, null, w.id).catch((e) => showError(e.message));
   });
   return item;
 }
@@ -7511,7 +7557,11 @@ document.addEventListener('pointerdown', (e) => {
 $('#search-results').addEventListener('click', (e) => {
   if (e.target.closest('.sr-item') && matchMedia('(max-width: 640px)').matches) closeSearch();
 });
-$('#search-filter-btn').addEventListener('click', () => toggleFilters());
+$('#search-filter-btn').addEventListener('click', () => {
+  if (!$('#search-pop').hidden) return toggleFilters();
+  openSearch(false); // (the filters are in the panel the search opens)
+  toggleFilters(true);
+});
 $('#search-q').addEventListener('input', (e) => { search.q = e.target.value; searchSoon(); });
 $('#search-q').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { clearTimeout(search.timer); runSearch().catch((err) => showError(err.message)); }
@@ -13242,7 +13292,7 @@ function renderAdmin() {
     if (!c) return null;
     const busy = !!admin.cmdBusy;
     const groups = [];
-    for (const [cmd, what, id] of MC_COMMANDS) {
+    for (const [cmd, what, id] of modCommands()) {
       const g = id && groups.find((x) => x.id === id);
       if (g) g.rows.push([cmd, what]);
       else groups.push({ id, rows: [[cmd, what]] });

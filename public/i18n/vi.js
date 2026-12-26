@@ -447,6 +447,7 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "Anyone": "Bất kỳ ai",
   "Type": "Loại",
   "Joins & leaves": "Vào & rời",
+  "Whispers": "Thì thầm",
   "Back to mcstats.live": "Quay lại mcstats.live",
   "Pages": "Trang",
   "Find a player (/)": "Tìm người chơi (/)",

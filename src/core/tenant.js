@@ -456,13 +456,27 @@ export class Tenant extends DurableObject {
   // (Its web chat connection says the same when it connects, but a mod with web chat and Liveview off never does.)
   noteAgent(agent, backend = '') {
     this.agentSeen ??= new Map();
-    if (!agent || !/mcstats-chat\//.test(agent) || agent === this.agentSeen.get(backend)) return;
-    this.agentSeen.set(backend, agent);
+    const day = Math.floor(Date.now() / 86_400_000);
+    if (!agent || !/mcstats-chat\//.test(agent) || `${day} ${agent}` === this.agentSeen.get(backend)) return;
+    this.agentSeen.set(backend, `${day} ${agent}`);
+    this.noteModVersion(agent, backend, day);
     const env = this.serverEnv();
     if (!env.LINK) return;
     // (each backend of a network has its own connection, which keeps its own mod's version)
     const stub = env.LINK.get(env.LINK.idFromName(linkName(backend)));
     this.ctx.waitUntil(stub.fetch('https://link/agent', { method: 'POST', headers: { 'X-MCS-Agent': agent } }).catch(() => {}));
+  }
+
+  // The same version kept here too, with the day it was last heard, for the pages to list the commands that mod has
+  // (src/mod/commands.js): MOD_VERSIONS, { backend: [version, day] } as JSON ('' is a single server's).
+  noteModVersion(agent, backend, day) {
+    const version = /mcstats-chat\/(\d+\.\d+\.\d+)/.exec(agent)?.[1];
+    if (!version) return;
+    let all = {};
+    try { all = JSON.parse(this.settings.MOD_VERSIONS || '{}'); } catch { /* starts over */ }
+    if (all[backend]?.[0] === version && all[backend][1] === day) return;
+    this.put('MOD_VERSIONS', JSON.stringify({ ...all, [backend]: [version, day] }));
+    this.load();
   }
 
   noteWebChat(said) {

@@ -447,6 +447,7 @@ window.MCS_I18N = { lang: 'ru', strings: {
   "Anyone": "Все",
   "Type": "Тип",
   "Joins & leaves": "Входы и выходы",
+  "Whispers": "Личные сообщения",
   "Back to mcstats.live": "Назад на mcstats.live",
   "Pages": "Страницы",
   "Find a player (/)": "Найти игрока (/)",

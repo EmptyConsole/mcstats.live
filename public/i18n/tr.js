@@ -447,6 +447,7 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "Anyone": "Herkes",
   "Type": "Tür",
   "Joins & leaves": "Girişler ve çıkışlar",
+  "Whispers": "Fısıltılar",
   "Back to mcstats.live": "mcstats.live’a dön",
   "Pages": "Sayfalar",
   "Find a player (/)": "Oyuncu bul (/)",
