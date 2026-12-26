@@ -285,7 +285,8 @@ final class Uploader {
 
 	// One POST with the token. Null if the dashboard couldn't be reached. X-MCS-Web-Chat (2.7.0) says whether
 	// web_chat is on, so that with it off the dashboard can say web chat was turned off here, rather than that
-	// the server isn't connected (with it off, the web chat connection is never opened).
+	// the server isn't connected (with it off, the web chat connection is never opened). X-MCS-Record-Chat (2.31.0) says
+	// whether record_chat is on: with it off the dashboard shows its Chat log page to the server's admins only.
 	private Reply post(String url, JsonObject body, Duration timeout) {
 		Config c = config;
 		try {
@@ -294,7 +295,8 @@ final class Uploader {
 					.header("Content-Type", "application/json")
 					.header("Authorization", "Bearer " + c.token())
 					.header("User-Agent", userAgent)
-					.header("X-MCS-Web-Chat", c.webChat() ? "on" : "off");
+					.header("X-MCS-Web-Chat", c.webChat() ? "on" : "off")
+					.header("X-MCS-Record-Chat", c.recordChat() ? "on" : "off");
 			// which server of a network this is (2.18.0); none on a single server
 			if (!c.backend().isEmpty()) req.header("X-MCS-Backend", c.backend());
 			req.POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8));

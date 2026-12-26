@@ -2627,7 +2627,7 @@ a.pcb-who:hover { text-decoration: underline; }
    stage copy the game, like item tooltips elsewhere. Amber marks controls: the button that turns them
    on, and anything that would change the world. */
 :is(#view-live, #view-rewind) [hidden] { display: none !important; }
-#tab-live[hidden] { display: none; }
+#tab-live[hidden], #tab-chat[hidden] { display: none; }
 /* names here are always the game's own, so the IGN / Name switch has nothing to do */
 .live-mode .name-toggle { display: none; }
 .lv-top { margin-bottom: 10px; }

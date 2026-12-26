@@ -238,9 +238,12 @@ async function ingest(request, env, url, ctx, kind) {
   // whether the mod's web chat is switched on (mod 2.7.0, src/core/tenant.js noteWebChat): forServer drops every
   // X-MCS- header the request came with, so the one the mod sends is passed on here, as 'on' or 'off' only
   const webChat = request.headers.get('X-MCS-Web-Chat');
+  // and whether it records what players say (record_chat, mod 2.31.0; noteRecordChat)
+  const recordChat = request.headers.get('X-MCS-Record-Chat');
   const res = await stub.fetch(forServer(request, url, url.pathname, {
     'X-MCS-Ingest': '1', ...(said && { 'X-MCS-Backend': said }),
     ...(webChat === 'on' || webChat === 'off' ? { 'X-MCS-Web-Chat': webChat } : {}),
+    ...(recordChat === 'on' || recordChat === 'off' ? { 'X-MCS-Record-Chat': recordChat } : {}),
   }));
   if (!res.ok) return res;
   // Where this server's pages are, on every upload that got in (mod 2.7.1): the mod links to it in its "stats are
@@ -327,6 +330,8 @@ async function server(request, env, url, ctx, slug, rest) {
     moderate: !!g.moderate,
     // slow: past the server's limit of page visits, so a visitor's page doesn't update by itself (src/usage/meter.js)
     ...(g.slow && { slow: true }),
+    // no_chat_log: the server doesn't record chat (record_chat=false), so only its admins get the Chat log page
+    ...(g.unrecorded && { no_chat_log: true }),
     email: g.who.email, account: who.email, public: g.settings.PUBLIC === '1', accent: look.accent, tabs: look.tabs, lang, lang_menu: langMenu, extensions,
     // how its admins set its extensions' options ({ extension: { key: true|false } }), for the extensions' own scripts
     extension_options: extensionOptions(g.settings),

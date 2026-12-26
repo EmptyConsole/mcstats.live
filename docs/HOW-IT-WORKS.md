@@ -595,6 +595,11 @@ was turned off on the server, rather than that the server isn't connected (`webC
 (`X-MCS-Page`, src/index.js `ingest()`), as the link's hello is: mod 2.7.1 and newer link to it in their "stats are
 tracked by mcstats" notice and `/mcstats` menus, so those work with web chat off too.
 
+From 2.31.0 each upload also says whether the mod records chat (`X-MCS-Record-Chat`). With `record_chat=false` the
+Chat log page is only for the server's admins: everyone else gets no tab, no links to it, and Activity at its address
+(`noteRecordChat()` in src/core/tenant.js, `chatLogShown()` in app.js). It stays that way while the server is down, and on
+a network it takes every backend having it off. The chat API still answers, since Liveview's recent activity reads it.
+
 ### Roles (who may do what)
 
 `#/admin/roles` (**Roles**, owners and admins) is a table of everyone the site knows about (whoever has

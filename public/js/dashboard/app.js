@@ -779,6 +779,9 @@ const adminOnlyOf = (page, s) => !!LAYOUT_ALWAYS_ADMIN[page]?.includes(s.id) || 
 // /api/me answers: setMe), or anyone on the sample data, which shows everything the page can.
 const layoutWho = { known: false, admin: false };
 const seesAdminOnly = () => DUMMY || (layoutWho.known ? layoutWho.admin : !!MCS.admin);
+// Whether they get the Chat log page: a server that doesn't record chat (record_chat=false in the mod's config, from
+// 2.31.0) has next to nothing on it, so there it's for its admins only.
+const chatLogShown = () => !MCS.no_chat_log || seesAdminOnly();
 
 // Extensions' places in the layout (each one's `layout`, as src/pages/extensions.js has it for src/pages/layout.js): sections they
 // add to the site's pages, put in after one of the page's own, and pages of their own (the MMOCore extension's
@@ -6220,7 +6223,7 @@ function renderUnread() {
 
 // From the other pages: just the count, every 30 seconds.
 async function checkUnread() {
-  if (DUMMY || archived()) return; // no new messages in sample data or a finished season
+  if (DUMMY || archived() || !chatLogShown()) return; // no new messages in sample data or a finished season
   if (chat.seenId == null) {
     const res = await api(`/api/chat?since_id=${Number.MAX_SAFE_INTEGER}&limit=1`);
     chat.seenId = res.max_id;
@@ -7350,7 +7353,7 @@ function openChatPeek([id, ts, kind, text], x, y) {
     el('div', { class: `peek-text peek-${kind}` },
       ...(talk ? [el('span', { class: 'msg-name' }, ...nameParts(d?.chat?.display, name)), kind === 'emote' ? ' ' : ': '] : []),
       text.length >= 200 ? `${text}…` : text),
-    go);
+    ...(chatLogShown() ? [go] : []));
   pcard.hidden = false;
   placeCard();
 }
@@ -8371,6 +8374,9 @@ function deathRow(m, { when = clock(m.ts / 1000) } = {}) {
     time = el('span', { class: 'dl-time dl-time-unknown', text: m.time_unknown ? L('Unknown time') : when,
       title: span || fmt(m.ts / 1000, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) });
     if (span) text.append(el('span', { class: 'dl-span', text: L('During a session, {span}', { span: spanText(m.span_from / 1000, m.span_to / 1000) }) }));
+  } else if (!chatLogShown()) {
+    time = el('span', { class: 'dl-time', text: when,
+      title: fmt(m.ts / 1000, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) });
   } else {
     time = el('button', { type: 'button', class: 'dl-time', text: when,
       title: `${fmt(m.ts / 1000, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${L('open the chat log here')}` });
@@ -9181,6 +9187,7 @@ if (!DUMMY) {
 const liveVisits = () => !DUMMY && SEASON === CURRENT_SEASON && !!MCS.live_visitors?.length;
 function syncLiveTab() {
   $('#tab-live').hidden = !site.perms?.liveview && !liveVisits();
+  $('#tab-chat').hidden = !chatLogShown();
   $('#tab-admin').hidden = !(site.admin || site.moderate);
   // someone who only moderates has that one page of it, so the tab is called what the page is
   if (site.moderate && !site.admin) { $('#tab-admin').textContent = LA('Moderation'); $('#tab-admin').href = '#/admin/rewinds'; }
@@ -15372,6 +15379,8 @@ async function route() {
   if (location.hash === '#/admin/addons') history.replaceState(null, '', '#/admin/extensions');
   // Chat and deaths was at #/admin/moderation, before there was a Moderation page
   if (location.hash === '#/admin/moderation') history.replaceState(null, '', '#/admin/chatlog');
+  // no Chat log page here for them (chatLogShown): an old link to it lands on Activity
+  if (/^#\/chat(\/link)?$/.test(location.hash) && !chatLogShown()) history.replaceState(null, '', '#/');
   // from /account and the home page: the chat log, with how to link a player open
   if (location.hash === '#/chat/link') { history.replaceState(null, '', '#/chat'); compose.linkAsked = true; }
   if (location.hash !== '#/admin/layout') srvLeave(); // a look tried on Admin → Layout & UI but not saved

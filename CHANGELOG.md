@@ -28,6 +28,8 @@ In `mod/` since 2.30.0 and not in a jar yet: goes in the next version's entry in
 
 - **Heads show their own skin** in Liveview's inventories, ender chests and containers: villager heads and other custom heads were all drawn as Steve.
   The website is ready for it; it needs that mod version.
+- **No Chat log page when chat isn't recorded.** With `record_chat=false`, only the server's admins see the Chat log tab. On a network, that's when every
+  server has it off. The website is ready for it; it needs that mod version.
 
 ## 2026-12-25 · mod 2.30.0
 

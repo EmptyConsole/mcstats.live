@@ -31,6 +31,8 @@
 //                           and INGEST_OK says it was
 //   WEB_CHAT_OFF            when an upload from the mod last said its web chat is switched off (src/core/tenant.js
 //                           noteWebChat; read by src/live/link.js webChatOff). Not a setting anyone can change
+//   CHAT_UNRECORDED         the backends whose mod says record_chat=false, as a JSON list (src/core/tenant.js noteRecordChat).
+//                           Not a setting anyone can change, and not passed on
 //   PING_SOFTWARE           the server software the status ping last named, { edition, name } as JSON (src/core/tenant.js
 //                           noteSoftware; read by src/admin/admin.js modEdition). Not a setting anyone can change
 //   PARTNER                 its tier: '1' a partner, '0' Basic, missing until it has been looked up (src/usage/limits.js). Only the

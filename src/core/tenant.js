@@ -36,7 +36,7 @@ import { modOnline } from '../stats/online.js';
 import { homeNow, homeRest } from '../stats/homesummary.js';
 import { cleanCommandsOff } from '../mod/commands.js';
 import { TEAM_SOURCES, TEAM_USES, TEAM_WORDS } from '../stats/teamsync.js';
-import { cleanBackend, handleNetwork, linkName, shownBackends } from '../stats/backends.js';
+import { cleanBackend, handleNetwork, linkName, listBackends, shownBackends } from '../stats/backends.js';
 import { configFor, uploadOrigin } from '../site/site.js';
 import { cleanAddress } from '../site/status.js';
 import { chatLinkOf, cleanChatLink } from '../accounts/chatlink.js';
@@ -476,6 +476,30 @@ export class Tenant extends DurableObject {
     this.load();
   }
 
+  // Whether the mod records what players say (record_chat in its config), as each upload says (mod 2.31.0,
+  // X-MCS-Record-Chat). CHAT_UNRECORDED is the backends that last said "off", as a JSON list ('' is a single server's).
+  // It stays while the server is down, so the Chat log page doesn't come and go with it; an upload saying "on", or an
+  // older mod saying nothing, takes that backend off the list.
+  noteRecordChat(said, backend = '') {
+    const off = this.unrecordedList();
+    if ((said === 'off') === off.includes(backend)) return;
+    const next = said === 'off' ? [...off, backend] : off.filter((b) => b !== backend);
+    this.put('CHAT_UNRECORDED', next.length ? JSON.stringify(next) : '');
+    this.load();
+  }
+
+  unrecordedList() {
+    try { return JSON.parse(this.settings.CHAT_UNRECORDED || '[]'); } catch { return []; }
+  }
+
+  // Whether no chat is recorded here at all, so the Chat log page is for admins only: on a network, only when every
+  // backend that isn't hidden has it off.
+  async chatUnrecorded() {
+    const off = this.unrecordedList();
+    if (!off.length) return false;
+    return (await listBackends(this.db)).filter((b) => !b.hidden).every((b) => off.includes(b.id));
+  }
+
   // Changes from /new's settings step. Returns info(), or { error }.
   async updateSettings(patch) {
     const clean = {};
@@ -714,13 +738,13 @@ export class Tenant extends DurableObject {
   // member: the signed-in account has a role here (not just a super admin looking in). admin: it may open the
   // admin pages here (so the page gets their dictionary too, src/index.js). moderate: it may open Admin → Moderation.
   // view: one of its pages is being opened, which is counted; slow: past its limit of those, so this page, unless it's a member's,
-  // isn't to update by itself (src/usage/meter.js)
+  // isn't to update by itself (src/usage/meter.js). unrecorded: with view, whether the server records no chat (chatUnrecorded)
   async gate(proof, { view = false } = {}) {
     const who = await this.access(proof);
     const perms = who?.email ? await loadPerms(this.serverEnv(), { email: who.email }) : null;
     if (view && who) this.meter.add('views');
     const slow = view && !perms?.role && !perms?.super && this.meter.over('views');
-    return { who, slow, member: !!perms?.role, admin: !!(perms?.admin || perms?.super), moderate: canModerate(perms), tenant: this.tenant, settings: { ...this.settings }, backends: await this.shownBackends() };
+    return { who, slow, member: !!perms?.role, admin: !!(perms?.admin || perms?.super), moderate: canModerate(perms), tenant: this.tenant, settings: { ...this.settings }, backends: await this.shownBackends(), unrecorded: view && await this.chatUnrecorded() };
   }
 
   // One row of an account's "Your servers" list (src/accounts/myservers.js): what the account is here, and who's on now.
@@ -916,6 +940,7 @@ export class Tenant extends DurableObject {
       if (!ok) return json({ error: 'unauthorized' }, 401);
       this.noteHeard(url.pathname);
       this.noteWebChat(request.headers.get('X-MCS-Web-Chat'));
+      this.noteRecordChat(request.headers.get('X-MCS-Record-Chat'), backend || '');
       this.noteAgent(request.headers.get('User-Agent'), backend);
       // while the server's old data is being copied in, uploads wait (the mod keeps them and tries again)
       if (paused) return json({ error: 'paused' }, 503);
