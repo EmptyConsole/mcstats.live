@@ -216,6 +216,7 @@ describe('the home page’s Liveview', () => {
     const tenant = (fn) => runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), fn);
     const a = await page('10.0.0.1');
     await until(() => a.seat().live);
+    await until(() => mod.opened().length === 1); // the seat can come before the mod has connected
     // the mod connected two hours ago, as far as the relay knows
     const count = (hours) => runInDurableObject(relay(), (o) => { const ws = o.mod(); ws.serializeAttachment({ ...ws.deserializeAttachment(), counted: Date.now() - hours * 3600_000 }); return o.count(ws); });
     const before = await tenant((t) => t.meter.used().liveview);

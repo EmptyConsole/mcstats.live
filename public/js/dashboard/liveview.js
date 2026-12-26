@@ -4357,6 +4357,7 @@ const round = (value) => Math.round(value * 100) / 100;
 // job). They're there from the start where a finger is what there is, and from the first touch where there's a mouse as well.
 const stick = { right: 0, forward: 0, up: 0 }; // -1 to 1 each
 const sticks = []; // each one's way back to the middle
+let bigButton = null; // fullscreen, by the other thumb
 let lastPointer = 'mouse';
 // The home page and a server's visitors scroll past the view with a finger on it until they've tapped it (style.css .touching).
 const touching = (on) => stage.classList.toggle('touching', on);
@@ -4402,6 +4403,13 @@ function useTouch() {
   };
   pad.append(make('lift', (_, y) => { stick.up = y; }), make('stick', (x, y) => { stick.right = x; stick.forward = y; }));
   stage.append(pad);
+  if (REWIND) return; // (its own is in the bar under it)
+  bigButton = document.createElement('button');
+  bigButton.type = 'button';
+  bigButton.className = 'btn lv-big';
+  bigButton.textContent = 'Fullscreen';
+  bigButton.addEventListener('click', toggleFullscreen);
+  stage.append(bigButton);
 }
 const letGoSticks = () => { for (const rest of sticks) rest(); };
 if (matchMedia('(pointer: coarse)').matches) useTouch();
@@ -6615,6 +6623,7 @@ document.addEventListener('fullscreenchange', fullChanged);
 function fullChanged() {
   const on = document.fullscreenElement === stage || isFilled();
   touching(on);
+  if (bigButton) bigButton.textContent = on ? 'Exit fullscreen' : 'Fullscreen';
   $('full-btn').lastElementChild.textContent = on ? 'Exit' : 'Fullscreen';
   const t = $('toast');
   (on ? stage : root).append(t);
