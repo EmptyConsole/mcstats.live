@@ -25,7 +25,7 @@
 import { handleApi } from './core/api.js';
 import { body, handleSite } from './site/site.js';
 import { noteServer, saveServer, unsaveServer } from './accounts/myservers.js';
-import { accountOf, handleAccount } from './accounts/account.js';
+import { accountOf, handleAccount, withRenewal } from './accounts/account.js';
 import { pictureOf } from './accounts/picture.js';
 import { handleOps } from './site/ops.js';
 import { serverById, serverBySlug, SITE_PATHS, SLUG_RE } from './core/directory.js';
@@ -419,65 +419,71 @@ export default {
     ctx.waitUntil(keepOnline(env).catch((err) => console.error('discord gateway:', err.message)));
   },
 
+  // Every visit by someone who's signed in keeps them signed in for longer (src/accounts/account.js).
   async fetch(request, env, ctx) {
-    const url = new URL(request.url);
-    const p = url.pathname;
-
-    const ing = INGEST.exec(p);
-    // The old workers.dev address: everything goes to the same place on the site's domain. Not the mod's own
-    // requests, though: a server set up before the domain still uploads here (and fetches its updates from
-    // /downloads/), and the mod doesn't follow redirects.
-    const home = mainOrigin(env, url);
-    if (home && !ing && !p.startsWith('/downloads/')) return moved(request, `${home}${p}${url.search}`);
-
-    if (ing) return ingest(request, env, url, ctx, ing[1]);
-    // Extensions were add-ons, at /addons/<id>/addon.js and addon.css: a page or bookmark from then finds them here.
-    if (p.startsWith('/addons/')) return moved(request, p.replace(/^\/addons\//, '/extensions/').replace(/\/addon\.(js|css)$/, '/extension.$1') + url.search);
-    if (OLD_FILES.has(p)) return moved(request, OLD_FILES.get(p) + url.search);
-    if (p === '/api/site/visit') return recordVisit(request, env, url);
-    if (p === '/sitemap.xml') return sitemap(env, url);
-    if (p === '/api/site/status') return serverStatus(request, env, url);
-    if (p.startsWith('/api/site/skin/')) return statusSkin(request, env, url);
-    if (p === '/api/site/demo' || p.startsWith('/api/site/demo/')) return handleDemo(request, env, url, ctx);
-    if (p === '/api/site/home' || p.startsWith('/api/site/home/')) return handleHome(request, env, url, ctx);
-    if (p.startsWith('/api/site/')) return handleSite(request, env, url);
-    if (p.startsWith('/api/site-analytics/')) return handleSiteAnalytics(request, env, url);
-    if (p.startsWith('/api/internal/')) return handleInternal(request, env, url);
-    if (isInternalPage(p)) return internalPage(request, env, url);
-    // the mod's jars (and the readme beside them), counted for the site analytics
-    if (p.startsWith('/downloads/')) return serveDownload(request, env, url, ctx);
-    if (p.startsWith('/api/account/')) return handleAccount(request, env, url);
-    if (p.startsWith('/api/ops/')) return handleOps(request, env, url);
-    if (p.startsWith('/api/discord/')) return handleDiscord(request, env, url, ctx);
-
-    const s = /^\/s\/([^/]+)(\/.*)?$/.exec(p);
-    if (s) return oldAddress(request, env, url, s[1], s[2] || '');
-
-    // The old addresses: the season 1 archive belonged to the first server.
-    const old = /^\/s(\d{1,2})(\/.*)?$/.exec(p);
-    if (old && env.LEGACY_SLUG) return page(`/${env.LEGACY_SLUG}/s${old[1]}${url.search}`);
-
-    // A server: /<slug> and everything under it. The site's own pages come first (SITE_PATHS), and nothing with
-    // a dot in it (a file) or shorter than three characters can be a server's address.
-    const m = /^\/([^/]+)(\/.*)?$/.exec(p);
-    if (m) {
-      let name = '';
-      try { name = decodeURIComponent(m[1]); } catch { /* not a server */ }
-      const slug = name.toLowerCase();
-      if (SLUG_RE.test(slug) && !SITE_PATHS.has(slug)) {
-        // one spelling per server, or its cookies (Path=/<slug>) wouldn't be sent
-        if (name !== slug) return page(`/${slug}${m[2] || ''}${url.search}`);
-        return server(request, env, url, ctx, slug, m[2] || '');
-      }
-    }
-
-    // The stats page only makes sense inside a server.
-    if (p === '/stats' || p === '/stats.html') return new Response('Not found', { status: 404 });
-    // the landing page, in the language its visitor picked (English unless they did)
-    if (p === '/' && (request.method === 'GET' || request.method === 'HEAD')) return homePage(request, env, url, ctx);
-    // the landing page's example players, in the game's own textures (only the few it uses)
-    if (p.startsWith('/api/mc/') && request.method === 'GET') return serveHomeAsset(env, p.slice(8));
-    if (p.startsWith('/api/')) return json({ error: 'not found' }, 404);
-    return withPreviewTags(await env.ASSETS.fetch(request), url);
+    return withRenewal(request, env, await route(request, env, ctx));
   },
 };
+
+// Where a request goes.
+async function route(request, env, ctx) {
+  const url = new URL(request.url);
+  const p = url.pathname;
+
+  const ing = INGEST.exec(p);
+  // The old workers.dev address: everything goes to the same place on the site's domain. Not the mod's own
+  // requests, though: a server set up before the domain still uploads here (and fetches its updates from
+  // /downloads/), and the mod doesn't follow redirects.
+  const home = mainOrigin(env, url);
+  if (home && !ing && !p.startsWith('/downloads/')) return moved(request, `${home}${p}${url.search}`);
+
+  if (ing) return ingest(request, env, url, ctx, ing[1]);
+  // Extensions were add-ons, at /addons/<id>/addon.js and addon.css: a page or bookmark from then finds them here.
+  if (p.startsWith('/addons/')) return moved(request, p.replace(/^\/addons\//, '/extensions/').replace(/\/addon\.(js|css)$/, '/extension.$1') + url.search);
+  if (OLD_FILES.has(p)) return moved(request, OLD_FILES.get(p) + url.search);
+  if (p === '/api/site/visit') return recordVisit(request, env, url);
+  if (p === '/sitemap.xml') return sitemap(env, url);
+  if (p === '/api/site/status') return serverStatus(request, env, url);
+  if (p.startsWith('/api/site/skin/')) return statusSkin(request, env, url);
+  if (p === '/api/site/demo' || p.startsWith('/api/site/demo/')) return handleDemo(request, env, url, ctx);
+  if (p === '/api/site/home' || p.startsWith('/api/site/home/')) return handleHome(request, env, url, ctx);
+  if (p.startsWith('/api/site/')) return handleSite(request, env, url);
+  if (p.startsWith('/api/site-analytics/')) return handleSiteAnalytics(request, env, url);
+  if (p.startsWith('/api/internal/')) return handleInternal(request, env, url);
+  if (isInternalPage(p)) return internalPage(request, env, url);
+  // the mod's jars (and the readme beside them), counted for the site analytics
+  if (p.startsWith('/downloads/')) return serveDownload(request, env, url, ctx);
+  if (p.startsWith('/api/account/')) return handleAccount(request, env, url);
+  if (p.startsWith('/api/ops/')) return handleOps(request, env, url);
+  if (p.startsWith('/api/discord/')) return handleDiscord(request, env, url, ctx);
+
+  const s = /^\/s\/([^/]+)(\/.*)?$/.exec(p);
+  if (s) return oldAddress(request, env, url, s[1], s[2] || '');
+
+  // The old addresses: the season 1 archive belonged to the first server.
+  const old = /^\/s(\d{1,2})(\/.*)?$/.exec(p);
+  if (old && env.LEGACY_SLUG) return page(`/${env.LEGACY_SLUG}/s${old[1]}${url.search}`);
+
+  // A server: /<slug> and everything under it. The site's own pages come first (SITE_PATHS), and nothing with
+  // a dot in it (a file) or shorter than three characters can be a server's address.
+  const m = /^\/([^/]+)(\/.*)?$/.exec(p);
+  if (m) {
+    let name = '';
+    try { name = decodeURIComponent(m[1]); } catch { /* not a server */ }
+    const slug = name.toLowerCase();
+    if (SLUG_RE.test(slug) && !SITE_PATHS.has(slug)) {
+      // one spelling per server, or its cookies (Path=/<slug>) wouldn't be sent
+      if (name !== slug) return page(`/${slug}${m[2] || ''}${url.search}`);
+      return server(request, env, url, ctx, slug, m[2] || '');
+    }
+  }
+
+  // The stats page only makes sense inside a server.
+  if (p === '/stats' || p === '/stats.html') return new Response('Not found', { status: 404 });
+  // the landing page, in the language its visitor picked (English unless they did)
+  if (p === '/' && (request.method === 'GET' || request.method === 'HEAD')) return homePage(request, env, url, ctx);
+  // the landing page's example players, in the game's own textures (only the few it uses)
+  if (p.startsWith('/api/mc/') && request.method === 'GET') return serveHomeAsset(env, p.slice(8));
+  if (p.startsWith('/api/')) return json({ error: 'not found' }, 404);
+  return withPreviewTags(await env.ASSETS.fetch(request), url);
+}

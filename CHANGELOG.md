@@ -24,6 +24,12 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
+## 2026-12-27
+
+### Website
+
+- **You stay signed in for longer**: 90 days instead of 30, and every visit starts the 90 days again.
+
 ## 2026-12-26 · mod 2.32.0
 
 ### Website

@@ -1410,8 +1410,9 @@ Making a member of someone shows the owners their email, and the page says so fi
   derived from `SESSION_SECRET`, so a copy of the database alone isn't enough to start guessing. The parameters are
   written into each hash; a hash made with older ones is replaced at the next sign-in. A password needs 8 to 200
   characters and can't be one of the most common ones or the email itself.
-- **Sessions**: the cookie (`__Host-mcs`: HttpOnly, Secure, SameSite=Lax, 30 days) holds a random token and nothing
-  else. The directory keeps the token's SHA-256 and which account it is, so nothing in the database can be used as a
+- **Sessions**: the cookie (`__Host-mcs`: HttpOnly, Secure, SameSite=Lax) holds a random token and nothing
+  else. It lasts 90 days from the last visit: opening a page or using the site renews it, in the directory and in the
+  browser, once a day at most (`withRenewal` in `src/accounts/account.js`). The directory keeps the token's SHA-256 and which account it is, so nothing in the database can be used as a
   cookie, and a session can be ended from the server: **Sign out** deletes it, **Sign out everywhere** and a new
   password delete them all. (An ended session may still be honoured for up to 10 seconds, the time who's-signed-in is
   remembered in memory.)

@@ -2,8 +2,8 @@
 // signed out for good when asked. And what the database holds afterwards.
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { call, cookieOf, makeServer } from '../helpers.js';
-import { codeHash, signToken } from '../../src/accounts/session.js';
+import { accountCookie, call, cookieOf, makeServer } from '../helpers.js';
+import { codeHash, sha256Hex, signToken } from '../../src/accounts/session.js';
 import { accountCodeEmail, signInLink } from '../../src/accounts/email.js';
 import { checkAccountPassword, hashAccountPassword, passwordProblem } from '../../src/accounts/password.js';
 import { localPath } from '../../src/accounts/account.js';
@@ -154,6 +154,62 @@ describe('signing in', () => {
     expect((await call(`/${a.slug}/api/me`, { cookie: old })).status).toBe(401);
     expect((await (await call('/api/site/me', { cookie: old })).json()).email).toBe(null);
     expect(await me(old)).toBe(null);
+  });
+});
+
+describe('staying signed in', () => {
+  const DAYS = 86400;
+  const now = () => Math.floor(Date.now() / 1000);
+  const hashOf = (cookie) => sha256Hex(cookie.split('=')[1]);
+  const left = async (cookie) => (await env.DIRECTORY.prepare('SELECT expires_at FROM sessions WHERE token_hash = ?').bind(await hashOf(cookie)).first('expires_at')) - now();
+  const renewed = (res) => res.headers.getSetCookie().find((c) => c.startsWith('__Host-mcs='));
+  // a session with that many seconds left, not asked about yet (who's signed in is remembered for a few seconds)
+  async function sessionWith(email, seconds) {
+    const cookie = await accountCookie(email);
+    await env.DIRECTORY.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?').bind(now() + seconds, await hashOf(cookie)).run();
+    return cookie;
+  }
+
+  it('signing in lasts 90 days', async () => {
+    await signUp('stay@example.org', 'correct horse battery');
+    const res = await post('login', { email: 'stay@example.org', password: 'correct horse battery' });
+    expect(renewed(res)).toContain('Max-Age=7776000');
+    expect(await left(session(res))).toBeGreaterThan(90 * DAYS - 60);
+  });
+
+  it('a visit starts the 90 days again, in the browser and in the directory, once a day', async () => {
+    const cookie = await sessionWith('visit@example.org', 5 * DAYS);
+    const res = await call('/api/account/me', { cookie });
+    expect(renewed(res)).toBe(`${cookie}; Path=/; Max-Age=7776000; HttpOnly; Secure; SameSite=Lax`);
+    expect(await left(cookie)).toBeGreaterThan(90 * DAYS - 60);
+    expect(renewed(await call('/api/account/me', { cookie }))).toBe(undefined);
+    const today = await sessionWith('visit@example.org', 90 * DAYS - 3600);
+    expect(renewed(await call('/api/account/me', { cookie: today }))).toBe(undefined);
+  });
+
+  it('opening any page counts, a server’s or the site’s own', async () => {
+    const a = await makeServer('acct-stay');
+    for (const path of ['/', '/mod', `/${a.slug}`]) {
+      const cookie = await sessionWith(a.owner, 5 * DAYS);
+      const res = await call(path, { cookie, headers: { Accept: 'text/html' } });
+      expect(res.status, path).toBe(200);
+      expect(renewed(res), path).toContain(cookie);
+      expect(res.headers.get('Cache-Control'), path).not.toContain('public');
+      await res.text();
+    }
+  });
+
+  it('never brings back a session that has ended', async () => {
+    const over = await sessionWith('over@example.org', -1);
+    const res = await call('/api/account/me', { cookie: over });
+    expect((await res.json()).email).toBe(null);
+    expect(renewed(res)).toBe(undefined);
+    // signing out answers with the cookie cleared, and nothing after it
+    const out = await sessionWith('over@example.org', 5 * DAYS);
+    const bye = await post('logout', {}, out);
+    expect(bye.headers.getSetCookie().filter((c) => c.startsWith('__Host-mcs='))).toHaveLength(1);
+    expect(renewed(bye)).toContain('Max-Age=0');
+    expect(renewed(await call('/', { cookie: out, headers: { Accept: 'text/html' } }))).toBe(undefined);
   });
 });
 

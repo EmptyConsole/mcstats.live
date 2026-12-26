@@ -27,7 +27,8 @@
 //   accounts  the email and the password's hash (src/accounts/password.js). The password itself is never stored or logged.
 //   sessions  the SHA-256 of each signed-in browser's token. The cookie (__Host-mcs: HttpOnly, Secure,
 //             SameSite=Lax) holds the token and nothing else, so nothing about the account is in the browser
-//             and a session can be ended from here: sign out, sign out everywhere, a new password.
+//             and a session can be ended from here: sign out, sign out everywhere, a new password. One ends by
+//             itself 90 days after the last visit: each visit starts the 90 days again (withRenewal, below).
 //
 // Guessing is slowed three ways: every answer about a wrong email or password is the same and takes as long
 // (a made-up hash is checked when there's no account); attempts are counted per address and email, per email
@@ -56,10 +57,14 @@ export const localPath = (v) => (typeof v === 'string' && /^\/(?![/\\])[A-Za-z0-
 
 // ---- sessions ----
 
-// token hash -> { at, account } for a few seconds, per isolate: every API call on a page asks who's signed in.
+// token hash -> { at, account, due } for a few seconds, per isolate: every API call on a page asks who's signed in.
 // Signing out clears it here at once; another isolate may honour an ended session for up to CACHE_MS more.
 const CACHE_MS = 10_000;
 const cache = new Map();
+// A session is renewed once it has lost a day, so a visit writes to the directory once a day at most.
+const RENEW_AFTER = DAY;
+// The requests that came with a session that's due to be renewed: request -> { token, hash }.
+const renewals = new WeakMap();
 
 const tokenOf = (request) => {
   const t = parseCookies(request)[SESSION_COOKIE];
@@ -72,14 +77,19 @@ export async function accountOf(request, env) {
   if (!token) return null;
   const hash = await sha256Hex(token);
   const hit = cache.get(hash);
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit.account;
+  if (hit && Date.now() - hit.at < CACHE_MS) {
+    if (hit.due) renewals.set(request, { token, hash });
+    return hit.account;
+  }
   const row = await env.DIRECTORY.prepare(
-    'SELECT a.id, a.email, a.seen_day FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ? AND s.expires_at > ?'
+    'SELECT a.id, a.email, a.seen_day, s.expires_at FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ? AND s.expires_at > ?'
   ).bind(hash, now()).first();
   const account = row ? { id: row.id, email: row.email, session: hash } : null;
   // the first time today: the account counts as active (site analytics, src/site/sitecounts.js). One write a day at most.
   if (row) await noteAccountSeen(env, row.id, row.seen_day);
-  cache.set(hash, { at: Date.now(), account });
+  const due = !!row && row.expires_at < now() + SESSION_DAYS * DAY - RENEW_AFTER;
+  if (due) renewals.set(request, { token, hash });
+  cache.set(hash, { at: Date.now(), account, due });
   if (cache.size > 5000) cache.delete(cache.keys().next().value);
   return account;
 }
@@ -94,6 +104,38 @@ export async function startSession(env, accountId) {
       .bind(await sha256Hex(token), accountId, t, t + SESSION_DAYS * DAY),
   ]);
   return cookie(SESSION_COOKIE, token, { path: '/', maxAge: SESSION_DAYS * DAY });
+}
+
+// The response to a request, renewing the session the request came with if it's due: another 90 days in the directory,
+// and the same cookie again with a new Max-Age, since the browser drops it by its own count. Both or neither, so
+// a response that can't carry a cookie (a WebSocket, a file browsers keep) leaves it to the next request.
+export async function withRenewal(request, env, res) {
+  if (res.status === 101 || res.webSocket) return res;
+  // Opening a page counts as a visit even where the page itself doesn't ask who's signed in (the landing page, /mod).
+  const opened = request.method === 'GET' && (request.headers.get('Accept') || '').includes('text/html');
+  const shared = /\bpublic\b/.test(res.headers.get('Cache-Control') || '');
+  if (shared && !opened) return res;
+  // signing in or out has just set the cookie itself
+  if (res.headers.getSetCookie().some((c) => c.startsWith(`${SESSION_COOKIE}=`))) return res;
+  try {
+    if (opened) await accountOf(request, env);
+    const due = renewals.get(request);
+    if (!due) return res;
+    // Only a session that's still there: one that was ended meanwhile stays ended.
+    const { meta } = await env.DIRECTORY.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ? AND expires_at > ?')
+      .bind(now() + SESSION_DAYS * DAY, due.hash, now()).run();
+    const hit = cache.get(due.hash);
+    if (hit) hit.due = false;
+    if (!meta.changes) return res;
+    const out = new Response(res.body, res);
+    out.headers.append('Set-Cookie', cookie(SESSION_COOKIE, due.token, { path: '/', maxAge: SESSION_DAYS * DAY }));
+    if (shared) out.headers.set('Cache-Control', 'private, no-cache');
+    return out;
+  } catch (err) {
+    // the session is good as it is, and the next visit tries again
+    console.error('renewing a session:', err.message);
+    return res;
+  }
 }
 
 // Ends the account's sessions (all of them, or all but `keep`), here and in this isolate's memory.
