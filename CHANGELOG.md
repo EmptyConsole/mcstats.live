@@ -28,8 +28,9 @@ Nothing yet.
 
 ### Website
 
-- **Liveview works on phones.** A round stick in the bottom right corner moves you and the slider beside it takes you up and down, both faster the further you push. Drag to look around, tap a player or chest to open it, and hold a finger on a furnace or anything else that holds items.
-- **Liveview: fullscreen works on iPhones**, for rewinds too, and phones get a **Fullscreen** button by your left thumb.
+- **Liveview works on phones.** A round stick in the bottom left corner flies you where you're looking, up and down too, faster the further you push. Drag to look around, tap a player or chest to open it, and hold a finger on a furnace or anything else that holds items.
+- **Liveview: fullscreen works on iPhones**, for rewinds too, and phones get a fullscreen button by your right thumb.
+- **Liveview: the chat is smaller on phones**, so it covers less of the view.
 - **Liveview runs more smoothly.** Flying, turning around quickly and standing among lots of mobs no longer make it stutter, ground you've already seen fills in without holding up your flying, and it uses less memory. When a graphics card can't keep up, the world is drawn slightly less sharp instead of stuttering.
 - **Liveview: furnaces, blast furnaces, smokers, brewing stands and crafters open their own screens**, not a chest's.
 - **Liveview: containers open on their own**, without a player's inventory under them. **Show inventory** above adds one, to move items between the two.

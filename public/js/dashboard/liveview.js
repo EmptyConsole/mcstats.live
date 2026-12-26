@@ -4352,70 +4352,65 @@ function sendCamera(force) {
 const round = (value) => Math.round(value * 100) / 100;
 
 // ---------- a finger instead of a mouse ----------
-// On a phone or a tablet: drag the view to look around, a stick in the corner to move and a slider beside it to go up and down, both
-// as fast as they're pushed. A tap opens a player or a chest, holding a finger on a block opens any other container (a right-click's
-// job). They're there from the start where a finger is what there is, and from the first touch where there's a mouse as well.
-const stick = { right: 0, forward: 0, up: 0 }; // -1 to 1 each
-const sticks = []; // each one's way back to the middle
+// On a phone or a tablet: drag the view to look around, and a stick in the corner to move, as fast as it's pushed. Forward is wherever
+// the camera looks, up and down too, so the one stick goes everywhere. A tap opens a player or a chest, holding a finger on a block
+// opens any other container (a right-click's job). They're there from the start where a finger is what there is, and from the first
+// touch where there's a mouse as well.
+const stick = { right: 0, forward: 0 }; // -1 to 1 each
+let letGoStick = () => {}; // back to the middle
 let bigButton = null; // fullscreen, by the other thumb
 let lastPointer = 'mouse';
 // The home page and a server's visitors scroll past the view with a finger on it until they've tapped it (style.css .touching).
 const touching = (on) => stage.classList.toggle('touching', on);
+const FULL_ICON = 'M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10', EXIT_ICON = 'M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5';
 function useTouch() {
   if (stage.classList.contains('touch')) return;
   stage.classList.add('touch');
   const help = stage.querySelector('.lv-help');
   if (help) help.textContent = 'Drag to look around. Hold a block to open it.';
-  const pad = document.createElement('div');
+  const pad = document.createElement('div'), knob = document.createElement('i');
   pad.className = 'lv-pad';
   pad.setAttribute('aria-hidden', 'true'); // (keys do the same)
-  const make = (kind, moved) => {
-    const el = document.createElement('div'), knob = document.createElement('i');
-    el.className = 'lv-pad-' + kind;
-    el.append(knob);
-    let id = null;
-    const put = (x, y) => { knob.style.transform = 'translate(' + x + 'px,' + y + 'px)'; };
-    const rest = () => { id = null; el.classList.remove('on'); put(0, 0); moved(0, 0); };
-    const follow = (event) => {
-      const r = el.getBoundingClientRect(), reach = (r.height - knob.offsetHeight) / 2 - 2;
-      let x = kind === 'lift' ? 0 : (event.clientX - r.left - r.width / 2) / reach, y = (event.clientY - r.top - r.height / 2) / reach;
-      const far = Math.max(1, Math.hypot(x, y));
-      x /= far; y /= far;
-      put(x * reach, y * reach);
-      // nothing right by the middle, and finer near it than at the edge
-      const push = Math.hypot(x, y), pushed = push < 0.12 ? 0 : ((push - 0.12) / 0.88) ** 1.5 / push;
-      moved(x * pushed, -y * pushed);
-    };
-    el.addEventListener('pointerdown', (event) => {
-      if (id !== null) return;
-      event.preventDefault();
-      id = event.pointerId;
-      el.setPointerCapture?.(id);
-      el.classList.add('on');
-      touching(true);
-      follow(event);
-    });
-    el.addEventListener('pointermove', (event) => { if (event.pointerId === id) follow(event); });
-    for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(end, (event) => { if (event.pointerId === id) rest(); });
-    el.addEventListener('contextmenu', (event) => event.preventDefault());
-    sticks.push(rest);
-    return el;
+  pad.append(knob);
+  let id = null;
+  const put = (x, y) => { knob.style.transform = 'translate(' + x + 'px,' + y + 'px)'; };
+  letGoStick = () => { id = null; pad.classList.remove('on'); put(0, 0); stick.right = stick.forward = 0; };
+  const follow = (event) => {
+    const r = pad.getBoundingClientRect(), reach = (r.height - knob.offsetHeight) / 2 - 2;
+    let x = (event.clientX - r.left - r.width / 2) / reach, y = (event.clientY - r.top - r.height / 2) / reach;
+    const far = Math.max(1, Math.hypot(x, y));
+    x /= far; y /= far;
+    put(x * reach, y * reach);
+    // nothing right by the middle, and finer near it than at the edge
+    const push = Math.hypot(x, y), pushed = push < 0.12 ? 0 : ((push - 0.12) / 0.88) ** 1.5 / push;
+    stick.right = x * pushed; stick.forward = -y * pushed;
   };
-  pad.append(make('lift', (_, y) => { stick.up = y; }), make('stick', (x, y) => { stick.right = x; stick.forward = y; }));
+  pad.addEventListener('pointerdown', (event) => {
+    if (id !== null) return;
+    event.preventDefault();
+    id = event.pointerId;
+    pad.setPointerCapture?.(id);
+    pad.classList.add('on');
+    touching(true);
+    follow(event);
+  });
+  pad.addEventListener('pointermove', (event) => { if (event.pointerId === id) follow(event); });
+  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(end, (event) => { if (event.pointerId === id) letGoStick(); });
+  pad.addEventListener('contextmenu', (event) => event.preventDefault());
   stage.append(pad);
-  if (REWIND) return; // (its own is in the bar under it)
+  if (REWIND) return; // (its fullscreen is in the bar under it)
   bigButton = document.createElement('button');
   bigButton.type = 'button';
   bigButton.className = 'btn lv-big';
-  bigButton.textContent = 'Fullscreen';
+  bigButton.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="' + FULL_ICON + '"/></svg>';
+  bigButton.setAttribute('aria-label', 'Fullscreen');
   bigButton.addEventListener('click', toggleFullscreen);
   stage.append(bigButton);
 }
-const letGoSticks = () => { for (const rest of sticks) rest(); };
 if (matchMedia('(pointer: coarse)').matches) useTouch();
-stage.addEventListener('pointerdown', (event) => { lastPointer = event.pointerType; if (event.pointerType === 'touch') useTouch(); }, { capture: true });
+stage.addEventListener('pointerdown', (event) => { lastPointer = event.pointerType; if (event.pointerType === 'touch' && !stage.classList.contains('touch')) { useTouch(); redrawChat(); } }, { capture: true });
 document.addEventListener('pointerdown', (event) => { if (!stage.contains(event.target)) touching(false); }, { passive: true });
-document.addEventListener('visibilitychange', () => { if (document.hidden) letGoSticks(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) letGoStick(); });
 // Without this the browser follows a tap with a mouse click in the same place, which would land on what the tap has just opened.
 canvas.addEventListener('touchend', (event) => { if (event.cancelable) event.preventDefault(); }, { passive: false });
 
@@ -4498,7 +4493,7 @@ document.addEventListener('keydown', (event) => {
   if (event.code === 'Space' || (!event.metaKey && [...HELD].some((action) => isKey(event, action)))) event.preventDefault();
 });
 document.addEventListener('keyup', (event) => keys.delete(codeOf(event)));
-window.addEventListener('blur', () => { keys.clear(); letGoSticks(); });
+window.addEventListener('blur', () => { keys.clear(); letGoStick(); });
 
 const raycaster = new THREE.Raycaster();
 // Points the raycaster at what's under the cursor, or under the crosshair while flying.
@@ -4554,6 +4549,7 @@ const velocity = new THREE.Vector3();
 const movedTo = new THREE.Vector3(NaN, NaN, NaN);
 const FLY_EASE = { side: 0.8, up: 0.6 };
 const UP_SPEED = 0.675; // up and down is about two thirds of the sideways speed, as in the game; sprinting is sideways only
+let byStick = false; // flown with the stick: up and down speed up and glide like sideways, so it goes straight where it's pointed
 function move(dt) {
   // anything else that put the camera somewhere (go to, follow, /tp) also stopped it
   if (!(camera.position.distanceToSquared(movedTo) < 1e-6)) { velocity.set(0, 0, 0); carried = true; }
@@ -4567,15 +4563,16 @@ function move(dt) {
   if (held('left')) { ix -= rx; iz -= rz; }
   if (held('up')) iy += 1;
   if (held('down')) iy -= 1;
-  ix += fx * stick.forward + rx * stick.right;
-  iz += fz * stick.forward + rz * stick.right;
-  iy = Math.max(-1, Math.min(1, iy + stick.up));
+  const level = Math.cos(pitch) * stick.forward; // the stick's forward is where the camera looks, so some of it is up or down
+  ix += fx * level + rx * stick.right;
+  iz += fz * level + rz * stick.right;
+  if (iy) byStick = false; else if (stick.forward || stick.right) byStick = true;
   const len = Math.max(1, Math.hypot(ix, iz)); // (a stick pushed halfway is half the speed)
   const top = settings.speed * fast;
   const targetX = ix / len * top, targetZ = iz / len * top;
-  const targetY = iy * settings.speed * UP_SPEED;
+  const targetY = iy * settings.speed * UP_SPEED + Math.sin(pitch) * stick.forward * top;
   const ticks = dt * 20;
-  const keepH = Math.pow(FLY_EASE.side, ticks), keepV = Math.pow(FLY_EASE.up, ticks);
+  const keepH = Math.pow(FLY_EASE.side, ticks), keepV = byStick ? keepH : Math.pow(FLY_EASE.up, ticks);
   velocity.x = targetX + (velocity.x - targetX) * keepH;
   velocity.z = targetZ + (velocity.z - targetZ) * keepH;
   velocity.y = targetY + (velocity.y - targetY) * keepV;
@@ -5786,6 +5783,13 @@ let chatOpen = false;
 const CHAT_WIDTH = 320, CHAT_ROW = 9, CHAT_SHOW_MS = 10000, CHAT_MAX = 100;
 const chatEntries = []; // { segs, time }
 let chatDrawnWidth = 0;
+// CSS pixels to one of the chat's. Smaller on a phone, where it would cover much of the view: about 4/3, to a whole number of the
+// screen's own pixels so the letters stay even.
+const chatScale = () => {
+  if (!stage.classList.contains('touch')) return GUI;
+  const dpr = window.devicePixelRatio || 1;
+  return Math.max(2, Math.round(dpr * 1.35)) / dpr;
+};
 // Only chat and the server's own messages: joins, leaves and deaths reach the chat as server messages too, so the
 // events for them would print each one twice.
 function chatSegmentsFor(a) {
@@ -5813,7 +5817,7 @@ function legacyText(text) {
 }
 function chatWidth() {
   const w = stage.getBoundingClientRect().width;
-  return Math.max(80, Math.min(CHAT_WIDTH, Math.floor((w - 8) / GUI) - 8));
+  return Math.max(80, Math.min(CHAT_WIDTH, Math.floor((w - 8) / chatScale()) - 8));
 }
 // ComponentRenderUtils.wrapComponents: break at the last space that fits (the space goes), or mid-word if one word
 // is wider than the chat.
@@ -5850,11 +5854,11 @@ function wrapSegs(segs, width) {
   });
 }
 function chatRow(segs, width, time) {
-  const s = 2;
+  const scale = chatScale(), s = scale === GUI ? 2 : Math.max(2, Math.round(scale * (window.devicePixelRatio || 1)));
   const c = document.createElement('canvas');
   c.width = (width + 8) * s; c.height = CHAT_ROW * s;
   drawText(c.getContext('2d'), segs, 4, 0, s, { shadow: true });
-  c.style.width = (width + 8) * GUI + 'px'; c.style.height = CHAT_ROW * GUI + 'px';
+  c.style.width = (width + 8) * scale + 'px'; c.style.height = CHAT_ROW * scale + 'px';
   const age = Date.now() - time;
   if (age >= CHAT_SHOW_MS) c.classList.add('gone');
   else setTimeout(() => c.classList.add('gone'), Math.max(0, CHAT_SHOW_MS - 1000 - age));
@@ -6075,7 +6079,7 @@ const TURN_S = 0.3, SWAY_S = 0.45, SWAY = 0.18, LOOK_DOWN = 0.2;
 const orbit = { who: null, mode: '', yaw: 0, pitch: 0, eye: 1.62, back: 4, x: 0, y: 0, z: 0 };
 const toward = (dt, seconds) => 1 - Math.exp(-dt / seconds);
 function updateFollow(dt) {
-  const moving = ['forward', 'left', 'back', 'right', 'up', 'down'].some(held) || stick.forward || stick.right || stick.up;
+  const moving = ['forward', 'left', 'back', 'right', 'up', 'down'].some(held) || stick.forward || stick.right;
   const target = players.get(following);
   if (moving || !target) { stopFollow(); return; }
   if (target.dimension !== cameraDim) setCameraDimension(target.dimension);
@@ -6623,7 +6627,10 @@ document.addEventListener('fullscreenchange', fullChanged);
 function fullChanged() {
   const on = document.fullscreenElement === stage || isFilled();
   touching(on);
-  if (bigButton) bigButton.textContent = on ? 'Exit fullscreen' : 'Fullscreen';
+  if (bigButton) {
+    bigButton.querySelector('path').setAttribute('d', on ? EXIT_ICON : FULL_ICON);
+    bigButton.setAttribute('aria-label', on ? 'Exit fullscreen' : 'Fullscreen');
+  }
   $('full-btn').lastElementChild.textContent = on ? 'Exit' : 'Fullscreen';
   const t = $('toast');
   (on ? stage : root).append(t);
@@ -6950,7 +6957,7 @@ export function hide() {
   if (document.pointerLockElement === canvas) document.exitPointerLock();
   if (document.fullscreenElement === stage) document.exitFullscreen().catch(() => {});
   if (isFilled()) fill(false);
-  letGoSticks();
+  letGoStick();
   if (chatOpen) closeChat();
   hideTooltip();
   tellView();

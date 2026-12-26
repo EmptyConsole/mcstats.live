@@ -2692,21 +2692,18 @@ html.lv-filled { overflow: hidden; }
 /* a finger looks around instead of scrolling the page; the home page and visitors scroll past it until they've tapped it */
 #lv-view:not(.ld-view), .rw-stage canvas, .lv-stage.touching canvas { touch-action: none; }
 .lv-stage.touch { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-/* the stick to move with and the slider for up and down, in reach of the right thumb */
-.lv-pad { position: absolute; right: 14px; bottom: 14px; z-index: 3; display: flex; gap: 10px; }
-.lv-pad > div { position: relative; display: grid; place-items: center; height: 104px; border-radius: 52px; touch-action: none; background: rgba(0, 0, 0, 0.38); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45); }
-.lv-pad-stick { width: 104px; }
-.lv-pad-lift { width: 34px; }
-.lv-pad > div::before, .lv-pad > div::after { content: ''; position: absolute; left: calc(50% - 5px); width: 10px; height: 5px; background: rgba(255, 255, 255, 0.6); pointer-events: none; }
-.lv-pad > div::before { top: 8px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-.lv-pad > div::after { bottom: 8px; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+/* the stick to move with, under the left thumb, and fullscreen by the right */
+.lv-pad { position: absolute; left: 14px; bottom: 14px; z-index: 3; display: grid; place-items: center; width: 104px; height: 104px; border-radius: 50%; touch-action: none; background: rgba(0, 0, 0, 0.38); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45); }
+.lv-pad::before, .lv-pad::after { content: ''; position: absolute; left: calc(50% - 5px); width: 10px; height: 5px; background: rgba(255, 255, 255, 0.6); pointer-events: none; }
+.lv-pad::before { top: 8px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.lv-pad::after { bottom: 8px; clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .lv-pad i { width: 42px; height: 42px; border-radius: 50%; background: rgba(255, 255, 255, 0.72); box-shadow: inset 0 0 0 2px #fff; pointer-events: none; }
-.lv-pad-lift i { width: 26px; height: 26px; }
-.lv-pad .on i { background: #fff; }
-.lv-stage.touch .lv-help { max-width: calc(100% - 190px); }
-.lv-big { position: absolute; left: 12px; bottom: 56px; z-index: 3; min-height: 40px; }
+.lv-pad.on i { background: #fff; }
+.lv-stage.touch .lv-help { left: 132px; right: 70px; bottom: 14px; }
+.lv-big { position: absolute; right: 14px; bottom: 14px; z-index: 3; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
+.lv-big svg { width: 20px; height: 20px; }
 .lv-stage.touch #lv-full-btn { display: none; } /* that one instead */
-.lv-stage.touch .lv-chat:not(.open) { bottom: 126px; max-height: calc(100% - 182px); justify-content: flex-end; } /* above them */
+.lv-stage.touch .lv-chat:not(.open) { bottom: 126px; max-height: calc(100% - 182px); justify-content: flex-end; } /* above the stick */
 .lv-stage.touch .lv-screen-wrap { place-items: safe center; }
 .lv-stage:has(.lv-chat-input:not([hidden]), .lv-side:not([hidden]), .lv-pop:not([hidden]), .lv-screen-wrap:not([hidden])) :is(.lv-pad, .lv-big) { display: none; }
 @media (hover: none) { .lv-stage.touch #lv-keys-btn { display: none; } }
