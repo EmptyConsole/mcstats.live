@@ -106,7 +106,19 @@ window[REWIND ? 'rewindDebug' : 'liveviewDebug'] = debugState;
 THREE.ColorManagement.enabled = false;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); // (sharpness() may lower it)
+// Reading back whether a shader compiled stops everything until the graphics card has answered, for something that only helps whoever
+// writes them (rewrite one below and this wants to be true).
+renderer.debug.checkShaderErrors = false;
+// three.js throws a shader away with the last thing drawn by it, and makes it again for the next, a frame or more each time as mobs come
+// and go. There are only a dozen or so kinds: each is held on to once it's been made.
+let shadersKept = 0;
+function keepShaders() {
+  const { programs } = renderer.info;
+  if (!programs || programs.length === shadersKept) return;
+  shadersKept = programs.length;
+  for (const program of programs) if (!program.held) { program.held = true; program.usedTimes++; }
+}
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 400);
 camera.rotation.order = 'YXZ';
@@ -114,6 +126,10 @@ camera.position.set(0, 80, 0);
 const terrainRoot = new THREE.Group();
 const actorRoot = new THREE.Group();
 scene.add(terrainRoot, actorRoot);
+// three.js goes over everything in the scene each frame to see where it is now. The ground never moves (handleFrame says where each
+// piece is, once), and mobs and players nobody can see (userData.out, syncActors) needn't be asked.
+terrainRoot.updateMatrixWorld = () => {};
+actorRoot.updateMatrixWorld = (force) => { for (const actor of actorRoot.children) if (!actor.userData.out) actor.updateMatrixWorld(force); };
 const SKY = { 'minecraft:overworld': 0x9fc3f5, 'minecraft:the_nether': 0x2a0b0b, 'minecraft:the_end': 0x120e1a };
 const fog = { color: new THREE.Color(0x9fc3f5), near: 80, far: 140 };
 scene.fog = new THREE.Fog(fog.color, fog.near, fog.far);
@@ -129,8 +145,8 @@ const uniforms = {
 };
 const vertexShader = `
 attribute vec2 origin;
-attribute vec3 tint;
-attribute vec2 light;
+attribute vec4 tint;
+attribute vec4 light;
 uniform float atlasSize;
 varying vec2 vPx;
 varying vec2 vOrigin;
@@ -140,8 +156,8 @@ varying float vDepth;
 void main() {
   vPx = uv * atlasSize;
   vOrigin = origin * atlasSize;
-  vTint = tint;
-  vLight = light;
+  vTint = tint.rgb;
+  vLight = light.xy / 16.0;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vDepth = -mv.z;
   gl_Position = projectionMatrix * mv;
@@ -180,7 +196,8 @@ vec3 lightmap(vec2 l) {
   c += mix(vec3(skyBright, skyBright, 1.0), vec3(1.0), 0.35) * sky;
   if (endTint > 0.5) c = mix(c, vec3(0.99, 1.12, 1.0), 0.25);
   c = clamp(mix(c, vec3(0.75), 0.04), 0.0, 1.0);
-  vec3 lifted = 1.0 - pow(1.0 - c, vec3(4.0));
+  vec3 dark = (1.0 - c) * (1.0 - c);
+  vec3 lifted = 1.0 - dark * dark;
   c = mix(c, lifted, 0.5);
   return clamp(mix(c, vec3(0.75), 0.04), 0.0, 1.0);
 }
@@ -395,10 +412,13 @@ function buildWaiting() {
 
 // Hundreds of sections can be ready at the same moment. They go in a few at a time, between frames, so that everyone keeps moving.
 // Where frames are far apart anyway (a slow computer, a window that's behind others) it's more at a time, or it would never be done.
-const PLACING_MS = 5, PLACING_VERTICES = 90_000, PLACING_SHARE = 0.3;
+// While someone flies or looks around it's fewer, since a frame that's late is seen then, and the far edge filling in a little later isn't.
+const PLACING_MS = 5, PLACING_VERTICES = 90_000, PLACING_SHARE = 0.3, PLACING_MOVING = 0.35;
 let placingSince = 0, placed = 0, placingMs = PLACING_MS;
+let movedAt = -Infinity; // when the camera last moved or turned (frame)
 async function breathe() {
-  if (document.hidden || (performance.now() - placingSince < placingMs && placed < PLACING_VERTICES * placingMs / PLACING_MS)) return;
+  const share = performance.now() - movedAt < 250 ? PLACING_MOVING : 1;
+  if (document.hidden || (performance.now() - placingSince < placingMs * share && placed < PLACING_VERTICES * share * placingMs / PLACING_MS)) return;
   await new Promise((done) => { const late = setTimeout(done, 100); requestAnimationFrame(() => { clearTimeout(late); done(); }); });
   const now = performance.now();
   placingMs = Math.max(PLACING_MS, Math.min(250, (now - placingSince) * PLACING_SHARE));
@@ -406,6 +426,12 @@ async function breathe() {
   placed = 0;
 }
 
+const drawnOnce = () => {};
+// What's on the graphics card needn't be here as well, but for the shape, which clicks are looked up in. It's hundreds of megabytes on
+// a big server, and the browser stops everything for a moment whenever it tidies that up. Should the card lose it all, the ground is
+// drawn again from what's kept (so where nothing is, this isn't done).
+function letGo() { this.array = new this.array.constructor(0); }
+canvas.addEventListener('webglcontextrestored', () => { if (kept) { clearSections(); lookAround(true); } });
 async function handleFrame(buffer, started) {
   const head = readHead(buffer);
   if (!head) return;
@@ -432,16 +458,22 @@ async function handleFrame(buffer, started) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(part.pos, 3));
     geometry.setAttribute('uv', new THREE.BufferAttribute(part.uv, 2));
-    geometry.setAttribute('tint', new THREE.BufferAttribute(part.tint, 3));
+    geometry.setAttribute('tint', new THREE.BufferAttribute(part.tint, 4, true));
     geometry.setAttribute('origin', new THREE.BufferAttribute(part.origin, 2));
-    geometry.setAttribute('light', new THREE.BufferAttribute(part.light, 2));
+    geometry.setAttribute('light', new THREE.BufferAttribute(part.light, 4));
     geometry.setIndex(new THREE.BufferAttribute(quadIndices(part.n), 1));
     geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(8, 8, 8), 14);
+    if (kept) for (const name of ['uv', 'tint', 'origin', 'light']) geometry.attributes[name].onUpload(letGo);
     const mesh = new THREE.Mesh(geometry, index === 0 ? opaqueMaterial : translucentMaterial);
     mesh.position.set(cx * 16, sy * 16, cz * 16);
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
+    mesh.matrixWorld.copy(mesh.matrix);
     if (index === 1) mesh.renderOrder = 1;
+    // Drawn once wherever it is, so that it's on the graphics card from the start. Left until it came into view, everything behind
+    // the camera would go there at the moment someone turns around, and turning would stutter.
+    mesh.frustumCulled = false;
+    mesh.onAfterRender = () => { mesh.frustumCulled = true; mesh.onAfterRender = drawnOnce; };
     terrainRoot.add(mesh);
     meshes.push(mesh);
   });
@@ -470,6 +502,17 @@ function inView(cx, sy, cz) {
   const [x, y, z] = cameraChunk(), r = view.cameraChunkRadius;
   return Math.abs(cx - x) <= r && Math.abs(sy - y) <= r && Math.abs(cz - z) <= r;
 }
+// What's been left behind goes a few pieces a frame: flying into the next chunk leaves hundreds at the same moment.
+const LEAVING = 24;
+let leaving = [];
+function dropLeft() {
+  if (!leaving.length) return;
+  const [x, y, z] = cameraChunk(), r = view.cameraChunkRadius + 1;
+  for (const key of leaving.splice(-LEAVING)) {
+    const at = sections.get(key);
+    if (at && (Math.abs(at.cx - x) > r || Math.abs(at.sy - y) > r || Math.abs(at.cz - z) > r)) dropSection(key);
+  }
+}
 // again: even if the camera is where it was
 function lookAround(again = false) {
   if (!kept?.atlas || !cameraPlaced || !socket) return;
@@ -478,7 +521,8 @@ function lookAround(again = false) {
   lookedFrom = from;
   const r = view.cameraChunkRadius, near = [];
   const past = (a, b) => Math.abs(a - b) > r + 1;
-  for (const [key, at] of [...sections]) if (past(at.cx, x) || past(at.sy, y) || past(at.cz, z)) dropSection(key);
+  leaving = [];
+  for (const [key, at] of sections) if (past(at.cx, x) || past(at.sy, y) || past(at.cz, z)) leaving.push(key);
   const lo = (v) => Math.floor((v - r) / TILE), hi = (v) => Math.floor((v + r) / TILE);
   for (let tx = lo(x); tx <= hi(x); tx++) for (let tz = lo(z); tz <= hi(z); tz++) near.push([Math.hypot((tx + 0.5) * TILE - x, (tz + 0.5) * TILE - z), tx, tz]);
   near.sort((a, b) => a[0] - b[0]);
@@ -861,9 +905,21 @@ function dress(root, built, look, opts) {
 }
 
 // The lightmap from the terrain shader, on the CPU: mobs and players take the light where they stand.
+// Each light is worked out once for as long as the sky stays as it is; what comes back is shared, so it's only to be read.
+const FULL_LIGHT = [1, 1, 1];
+const lightTints = { sky: NaN, ambient: NaN, end: NaN, of: new Map() };
 function lightTint(light) {
-  if (fullbright || typeof light !== 'number') return [1, 1, 1];
+  if (fullbright || typeof light !== 'number') return FULL_LIGHT;
   const u = opaqueMaterial.uniforms;
+  if (lightTints.sky !== u.skyBright.value || lightTints.ambient !== u.ambient.value || lightTints.end !== u.endTint.value) {
+    Object.assign(lightTints, { sky: u.skyBright.value, ambient: u.ambient.value, end: u.endTint.value });
+    lightTints.of.clear();
+  }
+  let tint = lightTints.of.get(light);
+  if (!tint) lightTints.of.set(light, tint = lightTintOf(light, u));
+  return tint;
+}
+function lightTintOf(light, u) {
   const skyB = u.skyBright.value, amb = u.ambient.value;
   const curve = (l) => { const f = l / 15, g = f / (4 - 3 * f); return g + amb * (1 - g); };
   const sky = curve(light >> 4) * skyB, blk = curve(light & 15) * 1.5;
@@ -1604,7 +1660,21 @@ function projectileTrail(root, entity, s, dt) {
   }
 }
 
+// Whether a player or mob is out of the picture: then it's only kept track of, not posed, lit or drawn. Generous, since a model can
+// reach well out of its hitbox. frame() has turned the camera by now, but it moves after this: that's what the 4 is for.
+const inPicture = new THREE.Frustum(), picture = new THREE.Matrix4(), aroundActor = new THREE.Sphere();
+function outOfSight(root, s, width) {
+  aroundActor.center.set(s.x, s.y + 1, s.z);
+  aroundActor.radius = 4 + (width || 0.6) * 3;
+  const out = !inPicture.intersectsSphere(aroundActor);
+  root.userData.out = out;
+  root.visible = !out && !root.userData.far;
+  if (out && root.userData.shadow) root.userData.shadow.visible = false;
+  return out;
+}
 function syncActors(dt) {
+  camera.updateMatrixWorld();
+  inPicture.setFromProjectionMatrix(picture.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   const seen = new Set();
   glintUniforms.time.value = performance.now() / 1000;
   for (const player of players.values()) {
@@ -1622,9 +1692,10 @@ function syncActors(dt) {
     const motion = look.motion || {};
     const s = ease(root, key, player, dt);
     root.position.set(s.x, s.y, s.z);
+    if (root.userData.model && outOfSight(root, s, 0.6)) { swingProgress(root.userData, motion, dt); continue; }
     updateShadow(root, 'minecraft:player', 0.6, false, s.x, s.y, s.z, look.light);
     // In their own view you do not see their body, name tag or shadow, as in game.
-    root.visible = !(following === player.uuid && followMode === 'first');
+    root.visible = !root.userData.far && !(following === player.uuid && followMode === 'first');
     if (!root.visible && root.userData.shadow) root.userData.shadow.visible = false;
     const pose = motion.pose || 'standing';
     const crouch = pose === 'crouching';
@@ -1691,6 +1762,11 @@ function syncActors(dt) {
     if (!root) { root = buildEntity(entity); actorMeshes.set(key, root); actorRoot.add(root); }
     const s = ease(root, key, entity, dt);
     root.position.set(s.x, s.y, s.z);
+    // (what only has its own shape or trail to go by, such as displays and projectiles, is always drawn)
+    if (root.userData.model && !root.userData.projectile && !root.userData.still && outOfSight(root, s, entity.width)) {
+      swingProgress(root.userData, (entity.look && entity.look.motion) || {}, dt);
+      continue;
+    }
     updateShadow(root, entity.type, entity.width, !!entity.baby, s.x, s.y, s.z, entity.look && entity.look.light);
     const light = entity.look && entity.look.light;
     if (root.userData.projectile) {
@@ -1791,6 +1867,7 @@ async function loadFiles(meta) {
   jobs.sort((a, b) => fileRank(a[0]) - fileRank(b[0]));
   await pooled(jobs.map(([, job]) => job), 4);
   buildFont();
+  standIns.clear();
   // text drawn before the font arrived used stand-ins: draw it again in the game's font
   textCache.clear();
   redrawChat();
@@ -1860,17 +1937,19 @@ function buildFont() {
 const NAMED_COLORS = { 0: 0x000000, 1: 0x0000AA, 2: 0x00AA00, 3: 0x00AAAA, 4: 0xAA0000, 5: 0xAA00AA, 6: 0xFFAA00, 7: 0xAAAAAA, 8: 0x555555, 9: 0x5555FF, a: 0x55FF55, b: 0x55FFFF, c: 0xFF5555, d: 0xFF55FF, e: 0xFFFF55, f: 0xFFFFFF };
 function glyphAdvance(chr, bold) {
   const g = files.font && files.font.get(chr);
-  return (g ? g.adv : chr === ' ' ? 4 : standInAdvance(chr)) + (bold && chr !== ' ' ? 1 : 0);
+  return (g ? g.adv : chr === ' ' && files.font ? 4 : standInAdvance(chr)) + (bold && chr !== ' ' ? 1 : 0);
 }
 // A character the game's bitmap fonts don't have (the game falls back to Unifont, which isn't sent): drawn in the
-// browser's own font, and given its real width so the letters after it don't pile up on it.
-const STAND_IN_FONT = '9px sans-serif';
+// browser's own fixed-width font. So is everything when the game's font isn't here (yet): each letter then has the same 5 pixels, about
+// what the game's letters take, and only what's wider (Chinese, emoji) gets the room it needs.
+const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+const STAND_IN_FONT = '8px ' + MONO;
 const standIns = new Map();
 function standInAdvance(chr) {
   if (!standIns.has(chr)) {
     const m = standInAdvance.ctx || (standInAdvance.ctx = document.createElement('canvas').getContext('2d'));
     m.font = STAND_IN_FONT;
-    standIns.set(chr, Math.max(2, Math.ceil(m.measureText(chr).width)) + 1);
+    standIns.set(chr, Math.max(5, Math.ceil(m.measureText(chr).width)) + (files.font ? 1 : 0));
   }
   return standIns.get(chr);
 }
@@ -1904,8 +1983,8 @@ function drawText(ctx, segs, x, y, s, { shadow = true, color = 0xFFFFFF, alpha =
           t.setTransform(1, 0, 0, 1, 0, 0);
         } else if (chr !== ' ') {
           // on the bitmap glyphs' baseline (row 7 of 8), at the bitmap font's size
-          t.fillStyle = '#fff'; t.font = (9 * s) + 'px sans-serif'; t.textBaseline = 'alphabetic';
-          t.fillText(chr, (px + dx) * s, 8 * s);
+          t.fillStyle = '#fff'; t.font = (8 * s) + 'px ' + MONO; t.textBaseline = 'alphabetic';
+          t.fillText(chr, (px + dx) * s, (files.font ? 8 : 7.4) * s); // (a little higher on its own, or a g's tail is cut off)
         }
       };
       drawGlyph(0);
@@ -2489,34 +2568,52 @@ function chestScreen(titleSegs, rows, slotList, base = 0) {
   for (let i = 0; i < rows * 9; i++) el.append(mcSlot(map.get(base + i), 8 + (i % 9) * 18, 18 + Math.floor(i / 9) * 18));
   return framedSlots(el);
 }
-// The vanilla container screens with the player's inventory underneath (ChestMenu, ShulkerBoxMenu, DispenserMenu,
-// HopperMenu, and the ender chest's ChestMenu): main rows at invY, the hotbar 58 below. Slots move items (see slotDown).
+// The vanilla container screens with the player's inventory underneath (ChestMenu, ShulkerBoxMenu, DispenserMenu, HopperMenu,
+// FurnaceMenu and so on, and the ender chest's ChestMenu): main rows at invY, the hotbar 58 below. Slots move items (see slotDown).
+// Which one goes by the block, since the mod's `kind` only knows a few. slots: where each is; centered: the title is in the middle.
+const grid = (n, across, x, y) => Array.from({ length: n }, (_, i) => [x + (i % across) * 18, y + Math.floor(i / across) * 18]);
+const FURNACE = { slots: [[56, 17], [56, 53], [116, 35]], centered: true };
+const SCREENS = {
+  shulker: { img: 'shulker_box', slots: grid(27, 9, 8, 18) },
+  dispenser: { img: 'dispenser', slots: grid(9, 3, 62, 17), centered: true },
+  hopper: { img: 'hopper', height: 133, slots: grid(5, 5, 44, 20) },
+  crafter: { img: 'crafter', slots: grid(9, 3, 26, 17), centered: true, result: [134, 35] },
+  furnace: { img: 'furnace', ...FURNACE }, blast_furnace: { img: 'blast_furnace', ...FURNACE }, smoker: { img: 'smoker', ...FURNACE },
+  brewing_stand: { img: 'brewing_stand', slots: [[56, 51], [79, 58], [102, 51], [79, 17], [17, 17]], centered: true },
+};
+function screenOf(view) {
+  const block = String(view.block || '').replace(/^minecraft:/, '');
+  if (Object.hasOwn(SCREENS, block)) return SCREENS[block];
+  if (Object.hasOwn(SCREENS, view.kind)) return SCREENS[view.kind];
+  const n = (view.slots || []).length;
+  // something with a few slots and no screen in the game (a jukebox, a shelf, a decorated pot): just those, in the middle
+  if (view.kind === 'other' && n > 0 && n < 9) return { img: null, height: 133, slots: grid(n, n, 89 - n * 9, 20) };
+  const rows = Math.max(1, Math.min(6, view.rows || Math.ceil(n / 9) || 3));
+  return { img: 'generic_54', rows, slots: grid(rows * 9, 9, 8, 18) };
+}
+// The mod sends the pictures of the first few screens; the rest come from the game's own files the first time one's opened.
+const askedScreens = new Set();
+function wantScreen(name) {
+  if (!name || files.images.has(name) || askedScreens.has(name) || !/^(furnace|blast_furnace|smoker|brewing_stand|crafter)$/.test(name)) return;
+  askedScreens.add(name);
+  loadImage('/api/mc/textures/gui/container/' + name + '.png').then((img) => { files.images.set(name, img); if (screen && screen.kind === 'container') paintScreen(); }, () => {});
+}
 function containerScreen(view) {
   const title = Array.isArray(view.title) && view.title.length ? view.title : plain(prettyId(view.block));
   // A chest the game fills when it's first opened: looking here never makes it decide, so there's nothing to show yet.
   if (view.unopened) return Object.assign(document.createElement('div'), { className: 'empty', textContent: 'Not opened yet. The game decides what’s inside when a player first opens it.' });
-  if (HOME) return chestScreen(title, Math.max(1, Math.min(6, view.rows || Math.ceil((view.slots || []).length / 9) || 3)), view.slots || []);
-  let el, invY;
-  if (view.kind === 'shulker') {
-    el = screenBase('shulker_box', 176, [[0, 166]]);
-    for (let i = 0; i < 27; i++) el.append(editSlot('c', i, 8 + (i % 9) * 18, 18 + Math.floor(i / 9) * 18));
-    invY = 84;
-  } else if (view.kind === 'dispenser') {
-    el = screenBase('dispenser', 176, [[0, 166]]);
-    for (let i = 0; i < 9; i++) el.append(editSlot('c', i, 62 + (i % 3) * 18, 17 + Math.floor(i / 3) * 18));
-    invY = 84;
-  } else if (view.kind === 'hopper') {
-    el = screenBase('hopper', 176, [[0, 133]]);
-    for (let i = 0; i < 5; i++) el.append(editSlot('c', i, 44 + i * 18, 20));
-    invY = 51;
-  } else {
-    const rows = Math.max(1, Math.min(6, view.rows || Math.ceil((view.slots || []).length / 9) || 3));
-    el = screenBase('generic_54', 176, [[0, 17 + rows * 18], [126, 96]]);
-    for (let i = 0; i < rows * 9; i++) el.append(editSlot('c', i, 8 + (i % 9) * 18, 18 + Math.floor(i / 9) * 18));
-    invY = 31 + rows * 18;
-  }
-  screenLabel(el, title, 8, 6);
-  playerRows(el, invY);
+  const like = screenOf(view), { img, rows } = like, height = like.height || 166;
+  wantScreen(img);
+  const invY = rows ? 31 + rows * 18 : height - 82;
+  // with nobody's inventory under it, it's the top and then the texture's bottom edge
+  const alone = !screen || !screen.player;
+  const parts = rows ? [[0, 17 + rows * 18], alone ? [215, 7] : [126, 96]] : alone ? [[0, invY - 12], [height - 7, 7]] : [[0, height]];
+  const el = screenBase(img, 176, parts);
+  const seen = HOME && new Map((view.slots || []).map((s) => [s.slot, s]));
+  like.slots.forEach(([x, y], i) => el.append(HOME ? mcSlot(seen.get(i), x, y) : editSlot('c', i, x, y)));
+  screenLabel(el, title, like.centered ? Math.floor((176 - measureText(title)) / 2) : 8, 6);
+  if (like.result && el.fallbackPanel) el.append(mcSlot(null, ...like.result));
+  if (!alone) playerRows(el, invY);
   return framedSlots(el);
 }
 // The ender chest is a three-row ChestMenu over the player's own inventory.
@@ -2529,7 +2626,7 @@ function enderScreen() {
 }
 function playerRows(el, invY) {
   const p = players.get(screenOwner());
-  screenLabel(el, plain(p ? (p.name || 'Inventory') : 'No player picked'), 8, invY - 11);
+  screenLabel(el, plain((p && p.name) || 'Inventory'), 8, invY - 11);
   for (let r = 0; r < 3; r++) for (let c = 0; c < 9; c++) el.append(editSlot('p', 9 + r * 9 + c, 8 + c * 18, invY + r * 18));
   for (let c = 0; c < 9; c++) el.append(editSlot('p', c, 8 + c * 18, invY + 58, { selected: p && c === p.selectedSlot }));
 }
@@ -2636,7 +2733,7 @@ function canEdit(side) {
   else if (!socket || socket.readyState !== WebSocket.OPEN) why = 'Not connected to the server, so nothing can move.';
   else if (itemMoves < 2) why = 'Moving items needs the newer mcstats mod on the Minecraft server. Update it, then reopen this screen.';
   else if (side === 'c' && !screen.view) why = 'The container is still loading.';
-  else if (side !== 'c' && !screenOwner()) why = 'Pick whose inventory goes under the chest first.';
+  else if (side !== 'c' && !screenOwner()) why = 'Pick whose inventory to show first, in the bar above.';
   else if (side !== 'c' && !ownerReady()) why = inventoryUnavailable ? 'This inventory is hidden: the player left the server.' : 'The inventory is still loading.';
   if (!why) return true;
   if (screen.told !== why) { screen.told = why; toast(why, true); }
@@ -2877,16 +2974,16 @@ function keysList(rows) {
   }
   return dl;
 }
-let screenKeysOpen = true;
-try { screenKeysOpen = localStorage.getItem('liveview-screen-keys') !== '0'; } catch (error) { screenKeysOpen = true; }
+let screenKeysOpen = false; // (until someone asks for them: Keys, in the bar)
+try { screenKeysOpen = localStorage.getItem('liveview-screen-keys') === '1'; } catch (error) { screenKeysOpen = false; }
 
 // Above the screen: whether clicks move things, and (for a block) whose inventory sits underneath.
 function screenBar() {
   const bar = document.createElement('div');
-  bar.className = 'screen-bar';
+  bar.className = 'screen-bar' + (screen.kind === 'container' ? ' of-block' : '');
   const mode = document.createElement('span');
   mode.className = 'screen-mode' + (controlsOn ? ' on' : '');
-  mode.textContent = controlsOn ? 'Editing: moves happen in game' : 'Looking only';
+  mode.textContent = controlsOn ? 'Editing in game' : 'Looking only';
   bar.append(mode);
   if (DEMO) { demoScreenBar(bar); return bar; }
   if (!controlsOn) {
@@ -2900,12 +2997,12 @@ function screenBar() {
     const who = document.createElement('span');
     who.className = 'screen-who';
     who.textContent = (p ? p.name || p.uuid.slice(0, 8) : 'Player') + (screen.kind === 'ender' ? '’s ender chest' : '’s inventory');
-    bar.append(who, otherScreenButton());
+    bar.append(who, otherScreenButton(), whoseButton());
   } else {
     const label = document.createElement('label');
-    label.textContent = 'Inventory below';
+    label.textContent = 'Show inventory';
     const select = document.createElement('select');
-    select.append(new Option('No player', ''));
+    select.append(new Option('Nobody’s', ''));
     for (const p of sortedPlayers()) select.append(new Option((p.name || p.uuid.slice(0, 8)) + (p.dimension !== cameraDim ? ' (' + dimName(p.dimension) + ')' : ''), p.uuid));
     select.value = screen.player || '';
     select.addEventListener('change', () => {
@@ -2930,11 +3027,18 @@ function screenBar() {
   return bar;
 }
 
-// From a player's inventory to their ender chest, and back.
+// From a player's inventory to their ender chest, and back; and from one opened from an ender chest in the world, to someone else's.
+function whoseButton() {
+  const { at } = screen;
+  if (screen.kind !== 'ender' || !at) return '';
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: 'Other players' });
+  b.addEventListener('click', () => openEnderChest(at));
+  return b;
+}
 function otherScreenButton() {
-  const { uuid, kind } = screen;
+  const { uuid, kind, at } = screen;
   const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: kind === 'ender' ? 'Inventory' : 'Ender chest' });
-  b.addEventListener('click', () => openInventory(uuid, kind !== 'ender'));
+  b.addEventListener('click', () => openInventory(uuid, kind !== 'ender', at));
   return b;
 }
 
@@ -2949,7 +3053,7 @@ function demoScreenBar(bar) {
     bar.append(b);
   };
   bar.append(Object.assign(document.createElement('span'), { className: 'screen-who', textContent: (p ? p.name || 'Player' : 'Player') + (kind === 'ender' ? '’s ender chest' : '’s inventory') }));
-  bar.append(otherScreenButton());
+  bar.append(otherScreenButton(), whoseButton());
   if (!HOME || HOME.may('follow')) button('Follow', () => { closeScreen(); startFollow(uuid); canvas.focus({ preventScroll: true }); }, ' btn-primary');
 }
 
@@ -3002,10 +3106,10 @@ function nameSprite(text, rank = null) {
   if (!canvasEl) {
     canvasEl = document.createElement('canvas');
     const g = canvasEl.getContext('2d');
-    g.font = '32px sans-serif';
+    g.font = '32px ' + MONO;
     canvasEl.width = Math.ceil(g.measureText(text).width) + 8; canvasEl.height = 40;
     g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 0, canvasEl.width, 40);
-    g.font = '32px sans-serif'; g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(text, 4, 22);
+    g.font = '32px ' + MONO; g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(text, 4, 22);
   }
   const texture = new THREE.CanvasTexture(canvasEl);
   texture.colorSpace = THREE.NoColorSpace;
@@ -3276,16 +3380,20 @@ const NO_SHADOW = new Set(['minecraft:area_effect_cloud', 'minecraft:marker', 'm
   'minecraft:breeze_wind_charge', 'minecraft:snowball', 'minecraft:egg', 'minecraft:ender_pearl', 'minecraft:splash_potion',
   'minecraft:lingering_potion', 'minecraft:experience_bottle', 'minecraft:fireball', 'minecraft:small_fireball',
   'minecraft:dragon_fireball', 'minecraft:eye_of_ender', 'minecraft:firework_rocket']);
-const groundRay = new THREE.Raycaster();
-const DOWN = new THREE.Vector3(0, -1, 0);
+// The nearest ground up to 6.5 blocks below, for shadows, or null. From the sections' own lists of what faces up (as surfaceAt): asking
+// three.js means going through every triangle around, for every mob, several times a second.
 function groundBelow(x, y, z) {
-  const cx = Math.floor(x / 16) * 16, cz = Math.floor(z / 16) * 16;
-  const meshes = terrainRoot.children.filter((m) => m.position.x === cx && m.position.z === cz && m.position.y <= y + 1 && m.position.y >= y - 24);
-  if (!meshes.length) return null;
-  groundRay.set(new THREE.Vector3(x, y + 0.25, z), DOWN);
-  groundRay.far = 6.5;
-  const hit = groundRay.intersectObjects(meshes, false).find((h) => h.face && h.face.normal.y > 0.5);
-  return hit ? hit.point.y : null;
+  const cx = Math.floor(x / 16), cz = Math.floor(z / 16), lx = x - cx * 16, lz = z - cz * 16, from = y + 0.25;
+  let best = -Infinity;
+  for (let sy = Math.floor(from / 16); sy >= Math.floor((from - 6.5) / 16) - 1; sy--) {
+    const tops = sections.get(sectionKey(cx, sy, cz))?.tops;
+    if (!tops) continue;
+    for (let i = 0; i < tops.length; i += 5) {
+      const top = sy * 16 + tops[i + 4];
+      if (top > best && top <= from && lx >= tops[i] && lx <= tops[i + 2] && lz >= tops[i + 1] && lz <= tops[i + 3]) best = top;
+    }
+  }
+  return best >= from - 6.5 ? best : null;
 }
 function shadowRadiusOf(type, width, baby) {
   let r = SHADOW_RADIUS[type];
@@ -3937,6 +4045,10 @@ function jitterLightning(root) {
 // lid and latch swing open (xRot -openness * 90 degrees, eased as 1 - (1 - t)^3) while you look inside.
 const blockEntityRoot = new THREE.Group();
 scene.add(blockEntityRoot);
+// (a storage room has hundreds of chests, which stay where they are: only one that's new or whose lid moves is looked at again)
+blockEntityRoot.updateMatrixWorld = () => {
+  for (const chest of blockEntityRoot.children) if (chest.userData.moved) { chest.userData.moved = false; chest.updateMatrixWorld(true); }
+};
 const sectionChests = new Map();
 const CHEST_TEXTURES = ['normal', 'trapped', 'ender', 'copper', 'copper_exposed', 'copper_weathered', 'copper_oxidized'];
 const CHEST_LAYERS = ['minecraft:chest#main', 'minecraft:double_chest_left#main', 'minecraft:double_chest_right#main'];
@@ -3970,16 +4082,27 @@ function buildChest(c) {
   const root = new THREE.Group();
   root.add(built.turn);
   root.position.set(c.x + 0.5, c.y, c.z + 0.5);
-  root.userData = { kind: 'chest', materials: [built.material] };
+  root.userData = { kind: 'chest', materials: [built.material], moved: true };
   c.root = root;
   c.parts = built.parts;
   blockEntityRoot.add(root);
   farAt = '';
   return true;
 }
+// The other half of a double chest, as { x, z }: to the right of the way it faces for the left half, to the left for the right one
+// (ChestBlock.getConnectedDirection). Not just any half next to it: two double chests side by side are two.
+const CHEST_OTHER = [[1, 0], [-1, 0], [0, -1], [0, 1]]; // of a left half facing north, south, west, east
+function otherHalf(c) {
+  if (!c.type) return null;
+  const [dx, dz] = CHEST_OTHER[c.facing], way = c.type === 1 ? 1 : -1;
+  return { x: c.x + dx * way, z: c.z + dz * way };
+}
+function chestAt(x, y, z) {
+  return (sectionChests.get(sectionKey(Math.floor(x / 16), Math.floor(y / 16), Math.floor(z / 16))) || []).find((c) => c.x === x && c.y === y && c.z === z) || null;
+}
 function updateChests(dt) {
   if (!atlas.ready || !models.data) return;
-  const looking = screen && screen.kind === 'container' && screen.at;
+  const looking = screen && screen.at; // (an ender chest too, while its players or one of theirs is up)
   // (in a rewind, the ones someone in it had open at the time too)
   const open = [...(looking ? [looking] : []), ...(REWIND ? DEMO.openChests() : [])];
   let builds = 0;
@@ -3988,15 +4111,16 @@ function updateChests(dt) {
       if (!c.root) {
         if (builds++ > 24 || !buildChest(c)) continue;
       }
-      lightActor(c.root, c.light);
+      const lit = lightTint(c.light);
+      if (c.lit !== lit) { c.lit = lit; lightActor(c.root, c.light); }
       // Open while its screen is up here; a double chest's other half opens with it.
-      const near = open.some((at) => at[1] === c.y && (at[0] === c.x && at[2] === c.z
-        || (c.type > 0 && Math.abs(at[0] - c.x) + Math.abs(at[2] - c.z) === 1)));
-      const target = near ? 1 : 0;
+      const other = open.length && c.type ? otherHalf(c) : null;
+      const target = open.some((at) => at[1] === c.y && (at[0] === c.x && at[2] === c.z || (other && at[0] === other.x && at[2] === other.z))) ? 1 : 0;
       if (c.open === target && !c.dirty) continue;
       c.open = target > c.open ? Math.min(1, c.open + dt * 2) : Math.max(0, c.open - dt * 2);
       const angle = -(1 - Math.pow(1 - c.open, 3)) * Math.PI / 2;
       for (const name of ['lid', 'lock']) if (c.parts[name]) c.parts[name].node.rotation.x = angle;
+      c.root.userData.moved = true;
     }
   }
 }
@@ -4250,7 +4374,10 @@ canvas.addEventListener('click', (event) => {
   // a quick click on a player or a chest is a click even if the hand slipped a little; anything else that moved looked around
   const slipped = from && from.moved && from.on && performance.now() - from.at < 400 && Math.hypot(event.clientX - from.x0, event.clientY - from.y0) < 16;
   if (from && from.moved && !slipped) return;
-  if (openClicked((from && from.on) || clickable(event))) return;
+  // The click that takes hold of the view only does that, whatever chest is under the cursor: it's the one that comes back in after
+  // Esc. Chests open with a click while flying, or a right-click. (Where there's no mouse to take hold of, a tap opens them.)
+  const on = (from && from.on) || clickable(event);
+  if (!(on && on.at && canvas.requestPointerLock && matchMedia('(any-pointer: fine)').matches) && openClicked(on)) return;
   canvas.requestPointerLock?.();
 });
 document.addEventListener('pointerlockchange', () => {
@@ -4388,26 +4515,58 @@ function resize() {
 }
 new ResizeObserver(resize).observe(stage);
 
+// On a big screen with small pixels the graphics card may not keep up, however little else there is to do. Then the world is drawn a
+// little less sharp, a step at a time, as long as that helps: if frames come no faster for it, what holds them up is something else (or
+// the browser is saving power), and it's put back. Frames that are late while the ground is still coming in don't count.
+const SHARP_MS = 1500, SLOW_FRAME = 21; // ms: under 48 frames a second
+const fullSharp = () => Math.min(2, window.devicePixelRatio || 1);
+const sharp = { ratio: fullSharp(), screen: fullSharp(), from: 0, frames: 0, last: 0, before: 0, done: false };
+function setSharp(ratio) { sharp.ratio = ratio; renderer.setPixelRatio(ratio); }
+function sharpness(now) {
+  if (sharp.screen !== fullSharp()) { Object.assign(sharp, { screen: fullSharp(), before: 0, done: false }); setSharp(sharp.screen); } // moved to another screen, or zoomed
+  if (sharp.done) return;
+  const gap = now - sharp.last;
+  sharp.last = now;
+  if (!mapVisible() || document.hidden || gap > 250 || now - placingSince < 500) { sharp.from = now; sharp.frames = 0; return; }
+  sharp.frames++;
+  if (now - sharp.from < SHARP_MS) return;
+  const each = (now - sharp.from) / sharp.frames;
+  sharp.from = now; sharp.frames = 0;
+  if (sharp.before && each > sharp.before * 0.9) { setSharp(Math.min(sharp.screen, sharp.ratio * 4 / 3)); sharp.done = true; return; }
+  sharp.before = 0;
+  if (each < SLOW_FRAME || sharp.ratio <= 1) return;
+  sharp.before = each;
+  setSharp(Math.max(1, sharp.ratio * 0.75));
+}
+
 let lastFrame = performance.now();
 let hudAt = 0;
+const lookedAt = { yaw: 0, pitch: 0, from: new THREE.Vector3() };
 function frame(now) {
   const dt = Math.min(0.1, (now - lastFrame) / 1000);
   lastFrame = now;
   // a rewind's own time: none while it's paused, a quarter of it in slow motion. The camera always moves in ours.
   const going = REWIND ? DEMO.dt(dt) : dt;
+  if (yaw !== lookedAt.yaw || pitch !== lookedAt.pitch || !camera.position.equals(lookedAt.from)) {
+    movedAt = now;
+    lookedAt.yaw = yaw; lookedAt.pitch = pitch; lookedAt.from.copy(camera.position);
+  }
+  if (!following) camera.rotation.set(pitch, yaw, 0);
   // whoever's followed is put where they are first, and the camera after them: the other way round it trails a frame behind, and
   // they shake as the frames' lengths vary
   syncActors(going);
   if (following) updateFollow(dt);
   move(dt);
   sendCamera(false);
+  dropLeft();
   hideFar();
   DEMO?.onFrame(dt);
   updateSky(going);
   updateChests(REWIND ? dt : going);
   updateParticles(going);
   animateAtlas(now);
-  if (mapVisible()) renderer.render(scene, camera);
+  if (mapVisible()) { renderer.render(scene, camera); keepShaders(); }
+  sharpness(now);
   if (now - hudAt > 250) {
     hudAt = now;
     const p = camera.position;
@@ -4795,7 +4954,7 @@ function onServerMessage(msg) {
     for (const uuid of msg.uuids) { DEMO?.onGone(players.get(uuid), following === uuid); players.delete(uuid); }
   } else if (msg.type === 'inventory' && typeof msg.uuid === 'string') {
     if (msg.uuid !== inventoryUuid) return;
-    slots.clear();
+    slots.clear(); slotsSaid = null;
     inventoryUnavailable = !!msg.unavailable;
     applySlots(msg.slots);
     if (settleScreen(['p', 'e'])) paintScreen();
@@ -4859,7 +5018,13 @@ function merge(delta) {
   recordSample('p:' + delta.uuid, current);
 }
 function setThrottled(on) { throttleEl.hidden = !on; }
+// What's in the slots, as text to compare: worked out again only when some have come (slot rows are replaced whole, never changed).
+let slotsSaid = null;
+function slotsSig() {
+  return slotsSaid ??= [...slots.values()].map((x) => x.slot + x.item + x.count + (x.skull || x.skullName || '') + JSON.stringify(x.tooltip || '') + (x.foil ? 'f' : '')).join('|');
+}
 function applySlots(rows) {
+  slotsSaid = null;
   if (!Array.isArray(rows)) return;
   for (const slot of rows) {
     if (!slot || typeof slot.slot !== 'number') continue;
@@ -4880,6 +5045,7 @@ function route() {
     name = 'map';
   }
   currentView = name;
+  if (name !== 'map' && screen) closeScreen();
   for (const section of root.querySelectorAll('[data-view]')) section.hidden = section.dataset.view !== name;
   const tab = name === 'player' ? 'players' : name;
   for (const link of root.querySelectorAll('[data-tab]')) link.setAttribute('aria-selected', String(link.dataset.tab === tab));
@@ -4894,7 +5060,7 @@ function subscribe(uuid) {
   if (inventoryUuid === uuid) return;
   selected = uuid;
   inventoryUuid = uuid;
-  slots.clear();
+  slots.clear(); slotsSaid = null;
   inventoryUnavailable = false;
   if (REWIND) DEMO.inventory(uuid);
   if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'subscribe_inventory', uuid }));
@@ -4909,16 +5075,23 @@ function selectPlayer(uuid) {
 
 // ---------- painting ----------
 let paintQueued = false;
+// Something arrives nearly every frame, and what's painted here is the lists and numbers around the world: a few times a second does. An
+// open inventory is painted right away.
+const PAINT_MS = 200;
+let paintedAt = -Infinity;
 function schedulePaint() {
   if (paintQueued) return;
   paintQueued = true;
-  requestAnimationFrame(() => { paintQueued = false; paintAll(); });
+  const wait = screen || currentView !== 'map' ? 0 : paintedAt + PAINT_MS - performance.now();
+  const paint = () => requestAnimationFrame(() => { paintQueued = false; paintedAt = performance.now(); paintAll(); });
+  if (wait > 0) setTimeout(paint, wait); else paint();
 }
 function paintAll() {
   if (DEMO) DEMO.paint(); else paintStats();
   paintSide(false);
-  if (screen && (screen.kind !== 'container' || (screen.player && screen.view))) {
-    const sig = (atlas.ready ? atlas.url : '') + files.ready + inventoryUnavailable + controlsOn + [...slots.values()].map((x) => x.slot + x.item + x.count + (x.skull || x.skullName || '') + JSON.stringify(x.tooltip || '') + (x.foil ? 'f' : '')).join('|') + (players.get(screen.uuid || screen.player) || {}).selectedSlot;
+  if (screen && screen.kind === 'whose') paintWhose();
+  else if (screen && (screen.kind !== 'container' || screen.view)) {
+    const sig = (atlas.ready ? atlas.url : '') + files.ready + inventoryUnavailable + controlsOn + slotsSig() + (players.get(screen.uuid || screen.player) || {}).selectedSlot;
     if (sig !== screen.sig) { screen.sig = sig; paintScreen(); }
   }
   if (currentView === 'map' && !DEMO) { paintPlayerTable($('map-players'), true); paintFeedMini(); }
@@ -4954,7 +5127,7 @@ const sortedPlayers = () => [...players.values()].sort((a, b) => String(a.name |
 let tableSignatures = new Map();
 function paintPlayerTable(host, compact) {
   const rows = sortedPlayers();
-  const sig = (faceVersion) + '|' + rows.map((p) => [p.uuid, p.name, p.dimension, Math.round(p.x), Math.round(p.y), Math.round(p.z), p.health, p.gameMode, p.skin].join(',')).join('|');
+  const sig = (faceVersion) + '|' + rows.map((p) => [p.uuid, p.name, p.dimension, ...(compact ? [] : [Math.round(p.x), Math.round(p.y), Math.round(p.z)]), p.health, p.gameMode, p.skin].join(',')).join('|');
   if (tableSignatures.get(host) === sig) return;
   tableSignatures.set(host, sig);
   if (!rows.length) {
@@ -6096,7 +6269,7 @@ if (!DEMO) {
 // ---------- game screens over the world: a player's inventory, an ender chest, a block container ----------
 const screenWrap = $('screen-wrap'), screenHost = $('screen-host');
 screenWrap.tabIndex = -1;
-// { kind: 'inventory'|'ender'|'container', uuid?, player?, view?, viewMap?, at?, hold, drag, hover, predict, layout }
+// { kind: 'inventory'|'ender'|'container'|'whose' (picking whose ender chest), uuid?, player?, view?, viewMap?, at?, hold, drag, hover, predict, layout }
 let screen = null;
 function newScreen(fields) {
   return { view: null, viewMap: new Map(), hold: null, drag: null, hover: null, predict: new Map(), layout: [], told: '', ...fields };
@@ -6130,15 +6303,78 @@ function showScreen(fields) {
   screen = newScreen(fields);
   if (!side.hidden) toggleSide(false);
 }
-function openInventory(uuid, ender = false) {
+// at: the ender chest in the world it was opened from, if one was
+function openInventory(uuid, ender = false, at = null) {
   if (HOME && !HOME.may('inventories')) { // (the server's admins switched them off for visitors: Admin → Liveview)
     if (HOME.may('follow')) startFollow(uuid); else toast('Inventories are switched off here.', true);
     return;
   }
   subscribe(uuid);
-  showScreen({ kind: ender ? 'ender' : 'inventory', uuid });
+  showScreen({ kind: ender ? 'ender' : 'inventory', uuid, at });
   paintScreen();
   screenWrap.focus({ preventScroll: true });
+}
+// An ender chest holds something else for everyone, so opening one asks whose to look in: everyone online, the nearest first.
+function openEnderChest(at) {
+  if (HOME && !HOME.may('inventories')) { toast('Inventories are switched off here.', true); return; }
+  showScreen({ kind: 'whose', at, find: '' });
+  paintScreen();
+  (screenHost.querySelector('.lv-whose input, .lv-whose-list button') || screenWrap).focus({ preventScroll: true });
+}
+const WHOSE_FIND = 9; // with this many players there's a box to type a name in
+function whoseRows() {
+  const [x, y, z] = screen.at, find = screen.find.trim().toLowerCase();
+  const far = (p) => (p.dimension === cameraDim && Number.isFinite(p.x) ? Math.hypot(p.x - x, p.y - y, p.z - z) : Infinity);
+  return sortedPlayers().filter((p) => !find || String(p.name || '').toLowerCase().includes(find))
+    .map((p) => ({ p, far: far(p) })).sort((a, b) => (a.far === b.far ? 0 : a.far - b.far));
+}
+function whosePanel() {
+  const el = document.createElement('div');
+  el.className = 'lv-whose';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', 'Ender chest');
+  const head = document.createElement('div');
+  head.className = 'lv-pop-head';
+  const close = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-quiet', textContent: 'Close', title: 'Close (Esc)' });
+  close.addEventListener('click', closeScreen);
+  head.append(Object.assign(document.createElement('h3'), { textContent: 'Ender chest' }), close);
+  el.append(head, Object.assign(document.createElement('p'), { textContent: 'Pick a player to see theirs.' }));
+  if (players.size >= WHOSE_FIND) {
+    const input = Object.assign(document.createElement('input'), { type: 'text', placeholder: 'Find a player', autocomplete: 'off', spellcheck: false });
+    input.setAttribute('aria-label', 'Find a player');
+    input.addEventListener('input', () => { screen.find = input.value; paintWhose(); });
+    input.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+      if (event.key === 'Escape') { event.preventDefault(); closeScreen(); }
+      else if (event.key === 'Enter') { event.preventDefault(); el.querySelector('.lv-whose-list button')?.click(); }
+    });
+    el.append(input);
+  }
+  el.append(Object.assign(document.createElement('div'), { className: 'lv-whose-list' }));
+  return el;
+}
+// The list again when who's on changed. How far everyone is only sorts it as it opens: rows that trade places get misclicked.
+function paintWhose() {
+  const list = screen.el && screen.el.querySelector('.lv-whose-list');
+  if (!list) return;
+  let rows = whoseRows();
+  screen.order ??= rows.map(({ p }) => p.uuid);
+  const place = (uuid) => { const i = screen.order.indexOf(uuid); return i < 0 ? Infinity : i; };
+  rows = rows.sort((a, b) => (place(a.p.uuid) === place(b.p.uuid) ? 0 : place(a.p.uuid) - place(b.p.uuid)));
+  const sig = faceVersion + screen.find + rows.map(({ p }) => p.uuid + p.name + p.dimension).join();
+  if (screen.whoseSig === sig) return;
+  screen.whoseSig = sig;
+  const on = list.contains(document.activeElement) ? document.activeElement.dataset.uuid : null, { at } = screen;
+  list.replaceChildren(...rows.map(({ p }) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button' });
+    b.dataset.uuid = p.uuid;
+    b.append(faceCanvas(p, 'lv-face'), Object.assign(document.createElement('span'), { className: 'lv-name', textContent: p.name || p.uuid.slice(0, 8) }));
+    if (p.dimension && p.dimension !== cameraDim) b.append(Object.assign(document.createElement('small'), { textContent: dimName(p.dimension) }));
+    b.addEventListener('click', () => openInventory(p.uuid, true, at));
+    return b;
+  }));
+  if (!rows.length) list.append(Object.assign(document.createElement('div'), { className: 'empty', textContent: screen.find ? 'Nobody online has that name.' : REWIND ? 'Nobody is here.' : 'Nobody is online.' }));
+  if (on) (list.querySelector('[data-uuid="' + CSS.escape(on) + '"]') || screenWrap).focus({ preventScroll: true });
 }
 function nearestPlayer(x, y, z) {
   let best = Infinity, uuid = null;
@@ -6150,10 +6386,12 @@ function nearestPlayer(x, y, z) {
   return uuid;
 }
 function openContainerAt(x, y, z) {
+  const chest = chestAt(x, y, z);
+  if (chest && chest.variant === 2) { openEnderChest([x, y, z]); return; }
   if (REWIND) {
     const player = following && players.get(following) ? following : nearestPlayer(x, y, z);
-    const view = DEMO.container(cameraDim, x, y, z);
-    if (!view) { toast('Nothing to open there: right-click a chest, barrel, shulker box, hopper, dispenser or dropper near the player.', true); return; }
+    const view = DEMO.container(cameraDim, x, y, z, chest && otherHalf(chest));
+    if (!view) { toast('Nothing to open there: right-click a chest, barrel, furnace or anything else that holds items near the player.', true); return; }
     showScreen({ kind: 'container', at: [view.x, view.y, view.z], player });
     if (player) subscribe(player);
     onContainer(view);
@@ -6161,16 +6399,26 @@ function openContainerAt(x, y, z) {
   }
   if (!socket || socket.readyState !== WebSocket.OPEN) return;
   if (HOME && !HOME.may('chests')) { toast('Opening chests is switched off here.', true); return; }
-  // The inventory underneath: the player you follow, else the nearest one in this dimension.
-  const player = HOME ? null : following && players.get(following) ? following : nearestPlayer(x, y, z);
-  showScreen({ kind: 'container', at: [x, y, z], player });
-  if (player) subscribe(player);
+  // (nobody's inventory is under it until one is picked in the bar above: screenBar)
+  showScreen({ kind: 'container', at: [x, y, z], player: null });
   socket.send(JSON.stringify({ type: 'open_container', dimension: cameraDim, x, y, z }));
 }
 function paintScreen() {
   if (!screen) return;
   screen.layout = [];
   let el = null;
+  if (screen.kind === 'whose') {
+    if (!screen.el) {
+      screen.el = whosePanel();
+      screenHost.replaceChildren(screen.el);
+      screenWrap.hidden = false;
+      if (document.pointerLockElement === canvas) { flyAgain = true; document.exitPointerLock(); }
+      hideTooltip();
+      paintHeld();
+    }
+    paintWhose();
+    return;
+  }
   if (screen.kind === 'inventory' || screen.kind === 'ender') {
     const p = players.get(screen.uuid);
     if (inventoryUnavailable || !p) el = Object.assign(document.createElement('div'), { className: 'empty', textContent: REWIND ? 'What they carried wasn’t recorded: they were too far away.' : DEMO ? 'This player isn’t in this location any more.' : 'This inventory is hidden: the player left the server.' });
@@ -6223,7 +6471,7 @@ function paintScreen() {
 function onContainer(msg) {
   if (!screen || screen.kind !== 'container' || !screen.at) return;
   if (msg.x !== screen.at[0] || msg.y !== screen.at[1] || msg.z !== screen.at[2]) return;
-  if (msg.missing) { toast('Nothing to open there: right-click a chest, barrel, shulker box, hopper, dispenser or dropper.', true); closeScreen(); return; }
+  if (msg.missing) { toast('Nothing to open there: right-click a chest, barrel, furnace or anything else that holds items.', true); closeScreen(); return; }
   screen.view = msg;
   screen.viewMap = new Map((msg.slots || []).map((s) => [s.slot, s]));
   settleScreen(['c']);
@@ -6311,6 +6559,16 @@ document.addEventListener('keydown', (event) => {
 }, true);
 // Keys while a screen is open go to it and nowhere else (no flying, no chat), as in the game.
 function screenKey(event) {
+  // picking whose ender chest: the page's own keys go through the list and press its buttons
+  if (screen.kind === 'whose' && event.key !== 'Escape' && !isKey(event, 'inventory')) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      const all = [...screenHost.querySelectorAll('.lv-whose-list button')], i = all.indexOf(document.activeElement);
+      all[Math.max(0, Math.min(all.length - 1, i + (event.key === 'ArrowDown' ? 1 : -1)))]?.focus();
+      event.preventDefault();
+    }
+    event.stopPropagation();
+    return;
+  }
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   event.preventDefault();
   event.stopPropagation();
@@ -6585,6 +6843,7 @@ export function hide() {
   if (!active) return;
   active = false;
   clearTimeout(retryTimer);
+  if (screen) closeScreen(); // (coming back is to the world, not to a chest someone left open)
   if (document.pointerLockElement === canvas) document.exitPointerLock();
   if (document.fullscreenElement === stage) document.exitFullscreen().catch(() => {});
   if (chatOpen) closeChat();
@@ -6623,7 +6882,7 @@ export const parts = DEMO && {
     cameraPlaced = true; // by the landing page, never by who's online
     stopFollow();
     if (screen) closeScreen();
-    players.clear(); entities.clear(); slots.clear();
+    players.clear(); entities.clear(); slots.clear(); slotsSaid = null;
     inventoryUuid = null;
     lastStatus = null;
     Object.assign(weather, { rainTarget: 0, thunderTarget: 0 });
@@ -6656,10 +6915,10 @@ export const parts = DEMO && {
     // what an open screen shows has changed with the time
     repaint() {
       if (!screen) return;
-      if (screen.kind === 'container' && screen.at) { const view = DEMO.container(cameraDim, ...screen.at); if (view && view !== screen.view) onContainer(view); }
+      if (screen.kind === 'container' && screen.at) { const chest = chestAt(...screen.at), view = DEMO.container(cameraDim, ...screen.at, chest && otherHalf(chest)); if (view && view !== screen.view) onContainer(view); }
       schedulePaint();
     },
-    setInventory(rows) { slots.clear(); inventoryUnavailable = !rows; applySlots(rows || []); schedulePaint(); },
+    setInventory(rows) { slots.clear(); slotsSaid = null; inventoryUnavailable = !rows; applySlots(rows || []); schedulePaint(); },
     // between two rewinds: everything of the last one goes; the textures, models and shaders stay for the next
     reset() {
       this.alone();

@@ -324,7 +324,7 @@ What needs controls is swapped for a short note and a **Turn on controls** butto
 **The game's own screens are copied, not restyled**: inventories and chests (`.mc-screen`), item tooltips
 (`.mc-tip`), chat lines and the crosshair are drawn from the game's textures and font, like item tooltips elsewhere.
 On a page (a player's inventory) they sit on a `--stage` backdrop. The controls around them (close button, the
-"inventory below" dropdown) are ours.
+"inventory below" dropdown) are ours. The bar above an open screen (`.screen-bar`) is exactly as wide as the screen; with Keys pressed, as wide as the screen and the keys together. Until the game's font is in, text drawn like the game's is `ui-monospace`.
 
 The gate card (`.lv-gate`, max 480px, centred) is what shows when something is in the way of watching: one pixel-art
 eye, a title, one or two sentences, and at most one field and one button.

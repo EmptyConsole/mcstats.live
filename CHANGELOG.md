@@ -24,6 +24,19 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
+## 2026-12-26
+
+### Website
+
+- **Liveview runs more smoothly.** Flying, turning around quickly and standing among lots of mobs no longer make it stutter, ground you've already seen fills in without holding up your flying, and it uses less memory. When a graphics card can't keep up, the world is drawn slightly less sharp instead of stuttering.
+- **Liveview: furnaces, blast furnaces, smokers, brewing stands and crafters open their own screens**, not a chest's.
+- **Liveview: containers open on their own**, without a player's inventory under them. **Show inventory** above adds one, to move items between the two.
+- **Liveview: the keys beside an open inventory are hidden** until you press **Keys**, and the bar above is as wide as the inventory.
+- **Liveview: a clean fixed-width font** stands in while the game's own font isn't loaded.
+- **Liveview: click an ender chest to pick a player** and see what's in theirs.
+- **Liveview: opening a double chest opens only that one.** Half of another double chest next to it used to open too.
+- **Liveview: clicking into the view always starts flying**, even with a chest under the cursor. Chests open with a click while you're flying, or a right-click any time. Leaving Liveview closes whatever you had open.
+
 ## 2026-12-25 · mod 2.30.0, 2.31.0
 
 ### Website

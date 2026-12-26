@@ -837,8 +837,9 @@ It used to be a separate mod with its own web page and passwords, and is now par
   server sends (`liveview_camera_chunks` in the mod's config: 8 chunks unless changed, 12 at most); a shorter one is easier on the
   browser. With nobody online the camera starts over the world spawn.
 - **Players** (or M) lists who's on: go to one, follow them in first person or from behind, open their inventory
-  or ender chest, and switch between the two there. Clicking a player in the world opens their inventory too, clicking a chest
-  looks inside, and so does right-clicking a barrel, shulker box or any other container. None of it needs controls on: what's under the crosshair while flying, or under the cursor otherwise. Closing it goes back to flying. Items show the game's own tooltips.
+  or ender chest, and switch between the two there. Clicking a player in the world opens their inventory too. Clicking a chest while flying
+  looks inside, and right-clicking does for any container, flying or not: a click that starts flying never opens a chest. Each has its own screen (`SCREENS` in liveview.js; the pictures the mod
+  doesn't send come from `/api/mc/textures/gui/container/`), and an ender chest asks whose to show. None of it needs controls on: what's under the crosshair while flying, or under the cursor otherwise. Closing it goes back to flying. Items show the game's own tooltips.
 - A player's page there has their health, food, game mode and position as they change, and their inventory.
 - **Keys** can be changed: click an outlined one there and press another. They're kept on the mcstats account
   (`/api/account/keys`, `accounts.liveview_keys`: only what differs from the usual ones), with a copy in the browser for
@@ -914,6 +915,11 @@ sways a little with how far up or down they look; first person is exactly their 
 at most 128 MB, 21 days), and draws it at once the next time the camera is near. It then tells the mod (2.27.0) a hash of each section it has, and is
 sent only those that differ. An older mod sends everything again, over what's already on screen. What's kept is per server, and
 deleted when the account may no longer use Liveview. Drawing itself is done off the page's main thread (`meshing.js`).
+
+**Keeping frames even.** New ground goes in a little per frame, less while the camera moves (`breathe`), and is sent to the graphics card then rather than when
+it's first looked at, after which most of it is let go of here (`letGo`). Players and mobs out of the picture aren't posed (`outOfSight`), and shadows find
+the ground from each section's list of what faces up (`groundBelow`). Shaders are held on to once made (`keepShaders`). If frames still come slower than 48 a second, the picture's resolution is lowered in steps,
+and put back if that doesn't help (`sharpness`).
 
 ### Liveview for visitors
 

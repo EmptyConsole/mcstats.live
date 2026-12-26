@@ -92,7 +92,7 @@ const page = (words) => `
         <dl>
           <dt><kbd>Click</kbd> a player</dt><dd>See what they carry, or follow them.</dd>
           <dt><kbd>E</kbd></dt><dd>Inventory of the player you follow, or the nearest one.</dd>
-          <dt><kbd>Right-click</kbd> a block</dt><dd>Look in a chest, barrel, shulker box, hopper, dispenser or dropper.</dd>
+          <dt><kbd>Right-click</kbd> a block</dt><dd>Look in anything that holds items: chests, barrels, furnaces, hoppers and more.</dd>
           <dt><kbd>V</kbd></dt><dd>Switch the view while following. <kbd>Esc</kbd> stops.</dd>
         </dl>
         <h4>Chat and the page</h4>

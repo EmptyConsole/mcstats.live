@@ -2,8 +2,9 @@
 // server of the test network, with a world of its own to watch. Nothing here is a real server's: every block is placed
 // by the code below, the same way each run, like the landing page's example (public/js/home/homeworld.js), and about its size.
 //
-//   lobby      an island in the sea: a spawn plaza with a fountain, lamps, and a portal to each of the other servers
-//   survival   hills, a lake, forests, a village with a farm, and a player's base
+//   lobby      an island in the sea: a spawn plaza with a fountain, lamps, a row of everything that can be opened (chests side by
+//              side, an ender chest, furnaces, …), and a portal to each of the other servers
+//   survival   hills with caves under them, a lake, forests, a village with a farm, and a player's base
 //   creative   a flat world of builds: a castle, a glass dome, a tower, pixel art, a street of houses
 //   skyblock   islands in the void: the starting island, a cobblestone generator, and four players' islands
 //
@@ -77,7 +78,7 @@ const GRASS = 0x91bd59, OAK = 0x77ab2f, BIRCH = 0x80a755, SPRUCE = 0x619961, WAT
 const BLOCKS = [{ name: 'air', kind: 'air', opaque: false, light: 0 }];
 const ID = { air: 0 };
 function block(name, faces, o = {}) {
-  const f = typeof faces === 'string' ? { up: faces, down: faces, side: faces } : faces;
+  const f = !faces ? {} : typeof faces === 'string' ? { up: faces, down: faces, side: faces } : faces;
   ID[name] = BLOCKS.length;
   BLOCKS.push({ name, kind: 'cube', opaque: true, light: 0, item: name, ...o, faces: { up: f.up ?? f.side, down: f.down ?? f.side ?? f.up, north: f.north ?? f.side, south: f.south ?? f.side, east: f.east ?? f.side, west: f.west ?? f.side } });
 }
@@ -116,6 +117,17 @@ plant('fern', 'fern', { tintAll: GRASS });
 for (const f of ['poppy', 'dandelion', 'oxeye_daisy', 'cornflower', 'allium', 'azure_bluet', 'blue_orchid', 'oak_sapling']) plant(f, f);
 plant('sugar_cane', 'sugar_cane', { tintAll: GRASS });
 plant('wheat', 'wheat_stage7', { kind: 'crop' });
+// blocks with something in them (CONTAINERS below says how many slots); a chest has no faces, the page draws its model
+for (const n of ['blast_furnace', 'smoker']) block(n, { up: `${n}_top`, down: `${n}_top`, side: `${n}_side`, south: `${n}_front` });
+block('barrel', { up: 'barrel_top', down: 'barrel_bottom', side: 'barrel_side' });
+block('dispenser', { up: 'furnace_top', down: 'furnace_top', side: 'furnace_side', south: 'dispenser_front' });
+block('crafter', { up: 'crafter_top', down: 'crafter_bottom', side: 'crafter_north' });
+block('jukebox', { up: 'jukebox_top', side: 'jukebox_side' });
+block('hopper', 'hopper_outside');
+block('brewing_stand', 'brewing_stand_base');
+block('white_shulker_box', 'white_shulker_box');
+for (const n of ['chest', 'ender_chest']) { block(n, null, { kind: 'chest', opaque: false, solid: false }); }
+const CONTAINERS = { furnace: 3, blast_furnace: 3, smoker: 3, barrel: 27, dispenser: 9, crafter: 9, jukebox: 1, hopper: 5, brewing_stand: 5, white_shulker_box: 27, chest: 27 };
 block('torch', 'torch', { kind: 'torch', opaque: false, solid: false, light: 14 });
 
 const SOLID = BLOCKS.map((b) => b.kind === 'cube' && b.solid !== false);
@@ -139,6 +151,9 @@ const MOBS = {
 };
 for (const m of Object.values(MOBS)) TEXTURES.add(m.tex);
 TEXTURES.add('entity/sheep/sheep_wool');
+for (const t of ['normal', 'normal_left', 'normal_right', 'ender']) TEXTURES.add(`entity/chest/${t}`);
+// what the mod sends of the game's screens; the page gets the rest (furnaces and so on) from /api/mc
+const SCREENS = ['inventory', 'generic_54', 'shulker_box', 'dispenser', 'hopper'];
 
 // The entity models file (mod/PROTOCOL.md: the mod reads these out of the game's code, which a script can't), written
 // out by hand for what these worlds have: the game's own part names, pivots, boxes and texture corners (its
@@ -168,8 +183,17 @@ function quadruped(head, body, leg, legY, [hx, hz, fz]) {
     right_front_leg: part(P(-hx, legY, fz), [leg]), left_front_leg: part(P(hx, legY, fz), [leg]),
   });
 }
+// ChestModel: a single one and the two halves of a double one
+const chest = (x, w, lockX, lockW) => ({ tw: 64, th: 64, root: part(P(), [], {
+  bottom: part(P(), [C(x, 0, 1, w, 10, 14, 0, 19)]),
+  lid: part(P(0, 9, 1), [C(x, 0, 0, w, 5, 14, 0, 0)]),
+  lock: part(P(0, 9, 1), [C(lockX, -2, 14, lockW, 4, 1, 0, 0)]),
+}) });
 const MODELS = {
   layers: {
+    'minecraft:chest#main': chest(1, 14, 7, 2),
+    'minecraft:double_chest_left#main': chest(0, 15, 0, 1),
+    'minecraft:double_chest_right#main': chest(1, 15, 15, 1),
     'minecraft:player#main': { tw: 64, th: 64, root: humanoid(false, true) },
     'minecraft:player_slim#main': { tw: 64, th: 64, root: humanoid(true, true) },
     'minecraft:zombie#main': { tw: 64, th: 64, root: humanoid(false, false) },
@@ -267,6 +291,7 @@ export async function buildAssets() {
   const assets = new Map();
   const add = (bytes, ext, type) => { const name = `${createHash('sha256').update(bytes).digest('hex')}.${ext}`; assets.set(name, { bytes, type }); return name; };
   meta.models = `/api/liveview/assets/${add(Buffer.from(JSON.stringify(MODELS)), 'json', 'application/json')}`;
+  meta.files = Object.fromEntries(SCREENS.map((n) => [n, `/api/liveview/assets/${add(file(`textures/gui/container/${n}.png`), 'png', 'image/png')}`]));
   const metaBytes = Buffer.from(JSON.stringify(meta));
   const atlas = { png: add(png, 'png', 'image/png'), meta: add(metaBytes, 'json', 'application/json'), size };
   // the game's nine default skins, wide and slim, to dress the players in
@@ -311,6 +336,23 @@ class World {
     this.blk = new Uint8Array(W * W * H);
     this.spawn = { x: 0.5, y: 70, z: 0.5 };
     this.mobs = [];
+    this.chests = new Map(); // "x,y,z" -> { variant, type, facing }, as the mod's section frames have them
+  }
+  // facing: 0 north, 1 south, 2 west, 3 east; type: 0 single, 1 the left half of a double one, 2 the right
+  chest(x, y, z, facing = 1, type = 0, ender = false) {
+    this.set(x, y, z, ender ? 'ender_chest' : 'chest');
+    this.chests.set(`${x},${y},${z}`, { variant: ender ? 2 : 0, type, facing });
+  }
+  // The block at a place as Liveview shows a container (mod/PROTOCOL.md, open_container), with a few things in it.
+  container(x, y, z) {
+    const block = BLOCKS[this.get(x, y, z)].name, c = this.chests.get(`${x},${y},${z}`), size = CONTAINERS[block];
+    const at = { type: 'container', dimension: DIM, x, y, z };
+    if (!size) return { ...at, block: 'minecraft:air', kind: 'other', title: [], rows: 0, slots: [], missing: true };
+    const n = c?.type ? 54 : size, r = mulberry(x * 31 + z * 7 + y);
+    const kind = block.endsWith('shulker_box') ? 'shulker' : block === 'dispenser' || block === 'crafter' ? 'dispenser' : block === 'hopper' ? 'hopper' : n % 9 ? 'other' : 'generic';
+    const title = c?.type ? 'Large Chest' : block.split('_').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
+    return { ...at, block: `minecraft:${block}`, kind, title: [[title, -1, 0]], rows: kind === 'generic' ? n / 9 : 0, missing: false,
+      slots: Array.from({ length: n }, (_, slot) => (r() < 0.5 && n > 9 ? { slot, item: 'minecraft:air', count: 0 } : { slot, item: `minecraft:${ITEMS[Math.floor(r() * ITEMS.length)]}`, count: 1 + Math.floor(r() * 9) })) };
   }
   idx(x, y, z) { return (y * W + (z + HALF)) * W + (x + HALF); }
   inside(x, y, z) { return x >= -HALF && x < HALF && z >= -HALF && z < HALF && y >= 0 && y < H; }
@@ -455,6 +497,12 @@ function lobby() {
   // the fountain
   w.fill(-4, 64, -4, 4, 65, 4, 'stone_bricks'); w.fill(-3, 64, -3, 3, 65, 3, 'water'); w.fill(-3, 63, -3, 3, 63, 3, 'stone_bricks');
   w.fill(0, 64, 0, 0, 67, 0, 'quartz_pillar'); w.set(0, 68, 0, 'sea_lantern');
+  // a row of everything that can be opened, on the plaza's south side: chests on their own and in twos, close together
+  const row = 11;
+  for (const x of [-12, -10, -8]) { w.chest(x, 65, row, 1, 2); w.chest(x + 1, 65, row, 1, 1); }
+  w.chest(-6, 65, row); w.chest(-5, 65, row);
+  w.chest(-3, 65, row, 1, 0, true);
+  ['furnace', 'blast_furnace', 'smoker', 'brewing_stand', 'crafter', 'dispenser', 'hopper', 'barrel', 'white_shulker_box', 'jukebox'].forEach((b, i) => w.set(-1 + i, 65, row, b));
   // paths to four portals, each with its server's colour above it
   const portals = [[0, -40, 'lime', 'z'], [40, 0, 'yellow', 'x'], [0, 40, 'light_blue', 'z'], [-40, 0, 'red', 'x']];
   for (const [px, pz, color, axis] of portals) {
@@ -510,6 +558,8 @@ function survival() {
     for (let y = 1; y <= top; y++) {
       let b = 'stone';
       if (y > top - 4) b = beach ? (top < SEA - 2 ? 'gravel' : 'sand') : rocky ? 'stone' : y === top ? 'grass_block' : 'dirt';
+      // caves, so that there's about as much to draw as in a real world
+      if (y > 4 && y < top - 5 && Math.abs(noise(x / 13 + y / 8, z / 13, 71) - 0.5) < 0.09 && Math.abs(noise(x / 13, z / 13 + y / 8, 72) - 0.5) < 0.22) continue;
       if (b === 'stone' && w.rand() < 0.012) b = w.rand() < 0.6 ? 'coal_ore' : 'iron_ore';
       if (b === 'stone' && fbm(x / 12, y / 12 + z / 12, 40) > 0.7) b = 'andesite';
       w.set(x, y, z, b);
@@ -741,7 +791,7 @@ export function makeMesher(world, A) {
     const key = `${cx},${sy},${cz}`;
     if (cache.has(key)) return cache.get(key);
     const verts = [];
-    const emitters = [];
+    const emitters = [], chests = [];
     const quad = (cs, u0, v0, us, vs, tint, sky, blk) => {
       const [r, g, b] = tintRGB(tint);
       for (const [x, y, z, a, c] of cs) verts.push(x, y, z, u0 + a * us, v0 + c * vs, r, g, b, sky, blk);
@@ -819,6 +869,11 @@ export function makeMesher(world, A) {
     // plants, crops and torches, one at a time
     for (let y = 0; y < 16; y++) for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
       const id = at(x, y, z), b = BLOCKS[id];
+      if (b.kind === 'chest') {
+        const c = world.chests.get(`${X + x},${Y + y},${Z + z}`), [cs, cb] = lightAt(x, y, z);
+        if (c) chests.push(x, y, z, 1 + c.variant * 12 + c.type * 4 + c.facing, (cs << 4) | cb);
+        continue;
+      }
       if (b.kind === 'air' || b.kind === 'cube' || b.kind === 'fluid') continue;
       const [sky, blk] = lightAt(x, y, z);
       const [u0, v0] = faceUV[id].north;
@@ -850,15 +905,16 @@ export function makeMesher(world, A) {
       }
     }
     for (let y = 0; y < 16; y++) for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) if (at(x, y, z) === ID.lava && !at(x, y + 1, z)) emitters.push(x, y, z, 6);
-    // the payload: vertex count, the vertices (10 little-endian floats each), the emitters, no chests
+    // the payload: vertex count, the vertices (10 little-endian floats each), the emitters, the chests
     const count = verts.length / 10;
-    const body = Buffer.alloc(4 + verts.length * 4 + 4 + emitters.length + 4);
+    const body = Buffer.alloc(4 + verts.length * 4 + 4 + emitters.length + 4 + chests.length);
     body.writeUInt32BE(count, 0);
     new Float32Array(body.buffer, body.byteOffset + 4, verts.length).set(verts);
     let o = 4 + verts.length * 4;
     body.writeUInt32BE(emitters.length / 4, o); o += 4;
     for (const e of emitters) body[o++] = e;
-    body.writeUInt32BE(0, o);
+    body.writeUInt32BE(chests.length / 5, o); o += 4;
+    for (const c of chests) body[o++] = c;
     const dim = Buffer.from(DIM);
     const head = Buffer.alloc(16 + dim.length);
     head[0] = 1; head[1] = 1 | 2 | 4; // zlib, lit, little-endian vertices
@@ -1027,8 +1083,10 @@ class Server {
     } else if (m.type === 'command') {
       const out = v.armed ? this.command(String(m.command || ''), v) : null;
       this.send(v, out ? { type: 'command_result', id: m.id, ok: out.ok, lines: out.lines } : { type: 'command_result', id: m.id, ok: false, locked: true, lines: [] });
+    } else if (m.type === 'open_container') {
+      this.send(v, this.world.container(m.x, m.y, m.z));
     } else if (m.type === 'container_move') {
-      this.send(v, { type: 'container_result', id: m.id, ok: false, message: 'There are no containers on this test server.', ...(v.armed ? {} : { locked: true }) });
+      this.send(v, { type: 'container_result', id: m.id, ok: false, message: 'Nothing can be moved on this test server.', ...(v.armed ? {} : { locked: true }) });
     }
   }
   // the sections in view of this page's camera, nearest first: what it lacks is queued, what it's left behind is removed
@@ -1199,6 +1257,8 @@ function inventoryOf(backend, p) {
   }[backend];
   const slots = list.map(([item, count], i) => ({ slot: i < 9 ? i : 9 + (i - 9) * 2, item: `minecraft:${item}`, count: count > 1 ? Math.max(1, Math.round(count * (0.5 + r() / 2))) : 1 }));
   if (backend === 'survival') slots.push({ slot: 36, item: 'minecraft:iron_boots', count: 1 }, { slot: 37, item: 'minecraft:iron_leggings', count: 1 }, { slot: 38, item: 'minecraft:iron_chestplate', count: 1 });
+  // their ender chest, in the slots from 100 on
+  for (let i = 0; i < 27; i++) if (r() < 0.4) slots.push({ slot: 100 + i, item: `minecraft:${ITEMS[Math.floor(r() * ITEMS.length)]}`, count: 1 + Math.floor(r() * 16) });
   return slots;
 }
 

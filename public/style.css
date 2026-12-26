@@ -2800,7 +2800,7 @@ a.pcb-who:hover { text-decoration: underline; }
 #view-live .btn.lv-danger { color: var(--critical); }
 #view-live .btn.lv-danger.armed { color: #fff; --pc: var(--critical); background: var(--critical); box-shadow: var(--pixel); }
 .lv-face { flex: none; image-rendering: pixelated; background: var(--surface-2); }
-.pname .lv-face { width: 24px; height: 24px; }
+:is(.pname, .lv-whose-list) .lv-face { width: 24px; height: 24px; }
 .lv-name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* game screens (an inventory, a chest) over the world, and on a player's page */
@@ -2808,6 +2808,15 @@ a.pcb-who:hover { text-decoration: underline; }
 .lv-screen-wrap > div > .empty { position: relative; padding: 10px 14px; color: var(--ink); background: var(--surface); box-shadow: var(--frame), var(--lift); }
 .mc-screen { position: relative; image-rendering: pixelated; }
 .mc-screen canvas.label, .mc-screen canvas.doll { position: absolute; image-rendering: pixelated; pointer-events: none; }
+/* whose ender chest: everyone online, to pick from */
+.lv-whose { grid-area: bar; box-sizing: border-box; width: min(300px, 100%); justify-self: center; padding: 10px 12px 12px; font-size: 13px; color: var(--ink-2); background: var(--surface); box-shadow: var(--frame), var(--lift); }
+.lv-whose p { margin: 2px 0 8px; }
+.lv-whose input { box-sizing: border-box; width: 100%; margin-bottom: 8px; padding: 5px 8px; font: inherit; color: var(--ink); background: var(--surface-2); border: 1px solid var(--edge); }
+.lv-whose-list { display: grid; gap: 2px; max-height: min(320px, 55cqh); overflow: auto; }
+.lv-whose-list button { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border: 0; font: inherit; text-align: left; color: var(--ink); background: none; cursor: pointer; }
+.lv-whose-list button:hover { background: var(--surface-2); }
+.lv-whose-list :is(button, input):focus-visible, .lv-whose input:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
+.lv-whose-list small { margin-left: auto; color: var(--ink-2); }
 .lv-screen-close { position: absolute; right: -14px; top: -14px; z-index: 2; width: 26px; height: 26px; padding: 0; border: 0; font-size: 17px; line-height: 1; cursor: pointer;
   color: var(--ink); background: var(--surface); --pc: var(--surface); box-shadow: var(--pixel), var(--lift); }
 .lv-screen-close:hover { --pc: var(--raise); background: var(--raise); }
@@ -2848,6 +2857,17 @@ a.pcb-who:hover { text-decoration: underline; }
 .screen-bar .mc-select { padding: 3px 24px 3px 6px; font: inherit; color: var(--ink); border: 1px solid var(--edge); background-color: var(--surface-2); }
 .screen-bar .btn { padding: 3px 9px; font-size: 12.5px; }
 .screen-bar .screen-keys-btn { margin-left: auto; }
+/* without the keys beside it, the bar is as wide as the screen under it: whose it is (or, for a block, whether it's being edited) with
+   Keys and Close, and what can be done on a line of its own. "Turn on controls" says that it's only being looked at. */
+.lv-screen-wrap > div:not(:has(.screen-keys)) { grid-template-columns: minmax(0, 352px); grid-template-areas: "bar" "screen"; }
+div:not(:has(.screen-keys)) > .screen-bar > * { order: 3; }
+div:not(:has(.screen-keys)) > .screen-bar > :is(.screen-who, .btn-quiet), div:not(:has(.screen-keys)) > .screen-bar.of-block > .screen-mode { order: 1; }
+div:not(:has(.screen-keys)) > .screen-bar:not(:has(.screen-keys-btn)) > .btn-quiet { margin-left: auto; }
+div:not(:has(.screen-keys)) > .screen-bar:has(> .btn:not(.btn-quiet), > label)::after { content: ''; order: 2; flex-basis: 100%; }
+div:not(:has(.screen-keys)) > .screen-bar:not(.of-block) > .screen-mode:not(.on) { display: none; }
+div:not(:has(.screen-keys)) > .screen-bar > .screen-who { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ink); }
+div:not(:has(.screen-keys)) > .screen-bar > label { margin-left: auto; min-width: 0; }
+.screen-bar select { max-width: 150px; }
 .screen-mode { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; color: var(--ink); }
 .screen-mode::before { content: ''; width: 8px; height: 8px; background: var(--muted); }
 .screen-mode.on::before { background: var(--warning); }

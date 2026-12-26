@@ -44,7 +44,8 @@ function shadeOf(q, stride, o = 0) {
 
 // cells: { size, count, translucent }: the texture sheet's size, how many 16-pixel cells it has along a side, and which of them
 // can be seen through. Returns { count (vertices), parts: [solid, see-through], tops, rest }: rest is what comes after the
-// vertices (what gives off particles, and chests), which the page reads itself.
+// vertices (what gives off particles, and chests), which the page reads itself. A part's tint and light are bytes, four to a vertex
+// (the graphics card wants them in fours): tint r g b of 255, light sky and block times 16.
 export function build(raw, flags, cells) {
   const data = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
   const count = data.getUint32(0);
@@ -99,7 +100,7 @@ export function build(raw, flags, cells) {
     side[q] = translucent[cell(v) * along + cell(u)] ? 1 : 0;
     used[side[q]]++;
   }
-  const parts = used.map((n) => ({ n: 0, pos: new Float32Array(n * 12), uv: new Float32Array(n * 8), tint: new Float32Array(n * 12), light: new Float32Array(n * 8), origin: new Float32Array(n * 8) }));
+  const parts = used.map((n) => ({ n: 0, pos: new Float32Array(n * 12), uv: new Float32Array(n * 8), tint: new Uint8ClampedArray(n * 16), light: new Uint8ClampedArray(n * 16), origin: new Float32Array(n * 8) }));
   for (let q = 0; q < quads; q++) {
     const o = q * qs;
     const part = parts[side[q]];
@@ -111,8 +112,8 @@ export function build(raw, flags, cells) {
       const b = o + v * stride, w = k * 4 + v;
       part.pos[w * 3] = f[b]; part.pos[w * 3 + 1] = f[b + 1]; part.pos[w * 3 + 2] = f[b + 2];
       part.uv[w * 2] = f[b + 3]; part.uv[w * 2 + 1] = f[b + 4];
-      part.tint[w * 3] = f[b + 5] * shade; part.tint[w * 3 + 1] = f[b + 6] * shade; part.tint[w * 3 + 2] = f[b + 7] * shade;
-      part.light[w * 2] = stride === 10 ? f[b + 8] : 15; part.light[w * 2 + 1] = stride === 10 ? f[b + 9] : 0;
+      part.tint[w * 4] = f[b + 5] * shade * 255; part.tint[w * 4 + 1] = f[b + 6] * shade * 255; part.tint[w * 4 + 2] = f[b + 7] * shade * 255;
+      part.light[w * 4] = (stride === 10 ? f[b + 8] : 15) * 16; part.light[w * 4 + 1] = stride === 10 ? f[b + 9] * 16 : 0;
       part.origin[w * 2] = ou; part.origin[w * 2 + 1] = ov;
     }
   }

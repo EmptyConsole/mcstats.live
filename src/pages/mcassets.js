@@ -194,7 +194,7 @@ const HOME_TEXTURE_RE = new RegExp(
   + `|painting/[a-z0-9_]{1,64}` // the ones hanging where its Liveview looks
   + `|block/(flowering_)?azalea_leaves|block/(${HOME_BLOCKS})|block/(${FOOT_BLOCKS})|entity/ghast/ghast|entity/shield/shield_base_nopattern|entity/equipment/wings/elytra|environment/(clouds|end_sky|celestial/sun|celestial/moon/full_moon)`
   // the Liveview example's animals, its inventory screens (the game's own), and what's over the world when you follow someone
-  + `|entity/sheep/sheep(_wool)?|entity/pig/pig_temperate|gui/container/(inventory|generic_54)|gui/sprites/container/slot/(helmet|chestplate|leggings|boots|shield)`
+  + `|entity/sheep/sheep(_wool)?|entity/pig/pig_temperate|gui/container/(inventory|generic_54|furnace|blast_furnace|smoker|brewing_stand|crafter)|gui/sprites/container/slot/(helmet|chestplate|leggings|boots|shield)`
   + `|gui/sprites/hud/(hotbar|hotbar_selection|heart/(container|full|half)|food_(empty|full|half)|experience_bar_(background|progress)))\\.png$`);
 const HOME_ITEM_TEXTURE_RE = /^textures\/item\/([a-z_]+?)(_overlay|_in_hand)?\.png$/;
 

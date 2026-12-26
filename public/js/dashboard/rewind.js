@@ -444,12 +444,12 @@ export async function mountRewind(host, d) {
     openChests: openNow, cloudsAt: () => 192 - (d.origin?.[1] ?? 64),
     // where the camera is, in the world's own coordinates when the server shows them
     placeName: (p) => (d.origin ? [p.x + d.origin[0], p.y + d.origin[1], p.z + d.origin[2]].map((v) => v.toFixed(1)).join('  ') : d.coords_hidden ? LA('coordinates hidden').replace(/^./, (x) => x.toUpperCase()) : ''),
-    container(dimension, x, y, z) {
-      // (either half of a double chest opens it)
-      for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const list = rec.containers.get(`${dimension}|${x + dx},${y},${z + dz}`);
+    container(dimension, x, y, z, half) {
+      // (either half of a double chest opens it; half: where the other one is)
+      for (const one of half ? [{ x, z }, half] : [{ x, z }]) {
+        const list = rec.containers.get(`${dimension}|${one.x},${y},${one.z}`);
         const m = list?.[Math.max(0, at(list, now))]?.m;
-        if (m && !m.missing && (!dx && !dz || m.slots.some((s) => s.slot > 26) || (m.rows || 0) > 3)) return m;
+        if (m && !m.missing) return m;
       }
       return null;
     },

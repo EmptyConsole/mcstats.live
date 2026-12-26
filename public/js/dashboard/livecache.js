@@ -14,6 +14,7 @@ const LIMIT = 128 * 1024 * 1024; // on this device, for all servers together
 const NEARBY = 48 * 1024 * 1024; // in memory, of what's no longer near
 const DAYS = 21;
 const SAVE_MS = 4000;
+const AT_ONCE = 2; // tiles written down in one go: they're copied on the page's own thread, and more is a frame missed while flying
 const DB = 'mcs-liveview';
 
 const sectionOf = (cx, sy, cz) => `${cx},${sy},${cz}`;
@@ -150,10 +151,10 @@ export class SectionCache {
         return atlas === this.atlas ? this.load(dimension, tx, tz) : null;
       }));
       const db = await database();
-      for (let i = 0; i < todo.length; i += 16) {
+      for (let i = 0; i < todo.length; i += AT_ONCE) {
         const tx = db.transaction(['tiles', 'about'], 'readwrite');
         const written = new Promise((done, fail) => { tx.oncomplete = done; tx.onabort = tx.onerror = () => fail(tx.error); });
-        for (const [id, tile] of todo.slice(i, i + 16)) {
+        for (const [id, tile] of todo.slice(i, i + AT_ONCE)) {
           if (!tile.loaded) continue;
           if (tile.dirty) tx.objectStore('tiles').put(pack(tile.frames), id);
           tx.objectStore('about').put({ id, scope, atlas, at: now, size: tile.size + tile.frames.size * 4 });
