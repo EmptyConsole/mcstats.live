@@ -1,6 +1,6 @@
 // Players linking their own Minecraft account to chat from the website (src/accounts/chatlink.js): off until a server's
 // admins switch it on, who it lets in, and that another server's word gives the chat log and nothing else.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { env, runInDurableObject } from 'cloudflare:test';
 import { accountCookie, call, makeServer, newKey, viewerCookie } from '../helpers.js';
 import { migrate } from '../../src/core/schema.js';
@@ -65,6 +65,21 @@ describe('linking on this server', () => {
     expect((await call(`/${s.slug}/api/admin/staff`, { method: 'POST', cookie: s.cookie, body: { name: 'Alex', level: 'mod' } })).status).toBe(200);
     expect(await g.connect(ALEX, 'Alex', 'alex@example.org')).toMatchObject({ ok: true });
     g.close();
+  });
+
+  it('emails the account, naming the server', async () => {
+    const s = await makeServer('link-email');
+    await set(s, { on: true });
+    const g = await game(s);
+    const log = vi.spyOn(console, 'log'); // EMAIL_DEV_LOG prints emails instead of sending them
+    try {
+      expect(await g.connect(ALEX, 'Alex', 'alex-email@example.org')).toMatchObject({ ok: true, emailed: true });
+      const mail = log.mock.calls.map(([line]) => String(line)).find((line) => line.startsWith('email to alex-email@example.org'));
+      expect(mail).toContain('Alex asked on Server link-email to connect this email');
+    } finally {
+      log.mockRestore();
+      g.close();
+    }
   });
 
   it('needs its yes while it’s still on', async () => {

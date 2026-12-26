@@ -39,6 +39,7 @@ Nothing yet.
 - **Liveview: click an ender chest to pick a player** and see what's in theirs.
 - **Liveview: opening a double chest opens only that one.** Half of another double chest next to it used to open too.
 - **Liveview: clicking into the view always starts flying**, even with a chest under the cursor. Chests open with a click while you're flying, or a right-click any time. Leaving Liveview closes whatever you had open.
+- **The email about connecting your Minecraft player names the server** it was asked on. It said "the Minecraft server".
 
 ## 2026-12-25 · mod 2.30.0, 2.31.0
 

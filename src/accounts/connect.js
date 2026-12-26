@@ -114,7 +114,9 @@ export async function accountRequest(env, m, page) {
   // the email connected before isn't any more, so that account's picture stops being this player
   if (live?.confirmed_at) await Promise.all([forgetPlayer(env, uuid), forgetLink(env, uuid)]);
 
-  const server = env.TENANT?.name || 'the Minecraft server';
+  // (from the database: this runs in the server's web chat connection, whose env has its id but not its name)
+  const named = await db.prepare("SELECT value FROM settings WHERE key = 'NAME'").first();
+  const server = named?.value || 'the Minecraft server';
   const where = page ? `${page.replace(/\/$/, '')}#/chat` : null;
   const mail = await limit(env, [
     [`connect-mail:${env.TENANT?.id}`, MAILS_PER_SERVER, 86400], [`connect-mail-to:${email}`, MAILS_PER_ADDRESS, 86400],
