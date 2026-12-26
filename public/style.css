@@ -3447,6 +3447,7 @@ img.pic-img.mc { width: 40px; height: 40px; image-rendering: pixelated; }
 .wiz-step-btn { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--muted); text-align: left; }
 button.wiz-step-btn { cursor: pointer; color: var(--ink-2); }
 button.wiz-step-btn:hover { background: var(--surface-2); }
+.wiz-step.now { margin: 0; } /* not the gap under the dashboard's .now panel */
 .wiz-step.now .wiz-step-btn { color: var(--ink); font-weight: 600; background: var(--surface-2); box-shadow: var(--frame); }
 .wiz-n { flex: none; display: grid; place-items: center; width: 22px; height: 22px; font: 400 20px/1 var(--px-20); background: var(--surface-2); color: var(--ink-2); }
 .wiz-step.now .wiz-n { background: var(--series-1); color: var(--accent-ink); }
@@ -3475,7 +3476,7 @@ button.wiz-step-btn:hover { background: var(--surface-2); }
 .wiz-fold { margin: 18px 0 0; }
 .wiz-fold + .wiz-fold { margin-top: 10px; }
 .wiz-fold + .site-row { margin-top: 22px; }
-/* step 5: the optional settings start clear of the share buttons above them */
+/* the last step: the optional settings start clear of the share buttons above them */
 .wiz-panel .wiz-optional { margin-top: 34px; }
 .wiz-wait { display: flex; gap: 10px; align-items: center; padding: 12px 14px; background: var(--surface-2); font-size: 14.5px; font-weight: 600; }
 .wiz-dot { flex: none; width: 10px; height: 10px; background: var(--warning); animation: wiz-pulse 1.4s steps(2, jump-none) infinite; }
@@ -4102,6 +4103,53 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
   .home-titlewrap { font: 400 50px/1 var(--px-50); }
   .home-hero { padding-top: 56px; }
 }
+
+/* ---------------- /new and /account: a little of the game's scenery round the setup steps and the account's forms ----------------
+   Quieter than /join, since there's reading and typing to do here: the sky is only its colour, fading out behind the top
+   of the page (no clouds, sun or rain), and the world along the bottom (public/js/home/homefoot.js, data-still) is one
+   still picture, dimmed towards the page. It peeks in under a short step and is a scroll away under a long one. */
+body.site-quiet { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+.site-quiet .top-right { margin-left: auto; }
+.quiet-sky { position: absolute; z-index: -1; top: 0; left: 0; right: 0; height: 440px; pointer-events: none;
+  background: linear-gradient(to bottom, #6aa0e6, #a6c6ef 55%, #d9e4f1); opacity: 0.6;
+  -webkit-mask-image: linear-gradient(to bottom, #000, rgba(0, 0, 0, 0.5) 45%, transparent); mask-image: linear-gradient(to bottom, #000, rgba(0, 0, 0, 0.5) 45%, transparent); }
+:root[data-theme="dark"] .quiet-sky { background: linear-gradient(to bottom, #1c3a78, #2b2f63 60%, #3a2b5c); opacity: 0.7; }
+.site-quiet .site-main { flex: 1 0 auto; width: 100%; min-height: calc(100vh - 220px); min-height: calc(100dvh - 220px); padding-bottom: 72px; }
+/* the steps' names stand on the sky itself, so they're a step stronger than muted */
+.site-quiet .wiz-step:not(.now) .wiz-step-btn, .site-quiet .wiz-nav :is(.site-hint, .btn-quiet) { color: var(--ink-2); }
+.site-quiet .home-foot-world.foot-ready canvas { opacity: 0.5; }
+.site-quiet .home-foot-world.foot-off { opacity: 0.5; }
+/* while its textures load, its room is kept empty, so it fades in with nothing swapped or moved */
+.site-quiet .home-foot-world:not(.foot-ready):not(.foot-off) { height: 320px; background: none; }
+.site-quiet .home-foot-in { justify-content: center; }
+
+/* The dialog the first time setup is finished (public/js/site/site.js readyDialog): two big rows and a way out. The page
+   stays readable behind it. */
+.ready-dialog { width: min(440px, calc(100vw - 32px)); padding: 0; border: 0; outline: none; color: var(--ink); background: var(--surface); box-shadow: var(--frame), var(--lift); }
+.ready-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
+.ready-in { display: grid; gap: 12px; padding: 18px 20px 14px; }
+.ready-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.ready-head h2 { margin: 0; font: 400 30px/1.1 var(--px-30); text-wrap: balance; }
+.ready-x { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin: 0 -4px 0 0; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.ready-x svg { width: 12px; height: 12px; }
+.ready-x:hover { background: var(--surface-2); color: var(--ink); }
+.ready-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px; border: 0; font: inherit; text-align: left; color: var(--ink); background: var(--raise); box-shadow: var(--frame); cursor: pointer; }
+.ready-row:hover { background: var(--surface-2); }
+.ready-row:disabled { opacity: 0.6; cursor: default; }
+.ready-art { flex: none; display: grid; color: var(--series-1); }
+.ready-words { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ready-title { font-size: 15px; font-weight: 700; }
+.ready-text { font-size: 13px; color: var(--ink-2); }
+.ready-go { flex: none; display: grid; color: var(--muted); transition: transform 0.12s steps(2, end); }
+.ready-go svg { width: 12px; height: 12px; }
+.ready-row:hover .ready-go { color: var(--ink); transform: translateX(2px); }
+.ready-dialog button:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+.ready-later { justify-self: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .ready-dialog[open] { animation: ready-in 0.18s ease-out; }
+  @keyframes ready-in { from { opacity: 0; transform: translateY(8px); } }
+}
+@media (prefers-reduced-motion: reduce) { .ready-go { transition: none; } }
 
 /* ---------------- /join: a server's name, then its password, in the game's sky ----------------
    Search sends a lot of people here first, so it wears the front page's dress: its header (the sections and "Link a
@@ -4772,25 +4820,6 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .srv-check-off { color: var(--muted); cursor: not-allowed; }
 .srv-check-off input { cursor: not-allowed; }
 
-/* /new's Network step (public/js/site/site.js stepNetwork): the question whose big button skips it, then each server of the
-   network as a row (its colour, name, whether it's sending, and its file under it while it's shown) */
-.wiz-net-choice .site-row { margin-top: 6px; }
-.wiz-net-choice .site-hint { margin: 12px 0 0; }
-.wiz-net-how { margin: 4px 0 6px; }
-.wiz-net-list { margin: 0 0 14px; padding: 0; list-style: none; display: grid; gap: 8px; }
-.wiz-net-row { padding: 10px 12px; background: var(--surface-2); }
-.wiz-net-none { padding: 10px 12px; background: var(--surface-2); margin: 0; }
-.wiz-net-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14.5px; }
-.wiz-net-swatch { flex: none; width: 12px; height: 12px; box-shadow: var(--frame); }
-.wiz-net-state { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
-.wiz-net-state .wiz-dot { width: 8px; height: 8px; }
-.wiz-net-state.ok { color: var(--ink-2); }
-.wiz-net-state.ok .wiz-dot { background: var(--good); animation: none; }
-.wiz-net-acts { display: flex; gap: 6px; margin-left: auto; }
-.wiz-net-file { margin-top: 10px; font-size: 14px; color: var(--ink-2); }
-.wiz-net-file p { margin: 0 0 8px; }
-.wiz-net-file .site-row { margin-top: 8px; }
-.wiz-net-file .site-hint { margin: 8px 0 0; }
 .site-inline .site-ok { align-self: center; }
 
 /* ---------- the landing page's server status lookup (public/js/home/home.js "server status") ----------
@@ -5113,16 +5142,6 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .dl-time-unknown { cursor: default; color: var(--muted); font-style: italic; }
 .chat-unrecorded { max-width: 60ch; margin-inline: auto; text-align: center; }
 .dl-time-unknown:hover { color: var(--muted); text-decoration: none; }
-
-/* /new's Import step (public/js/site/site.js stepImport): the same importer as Admin → Import data, inside the wizard's panel */
-.wiz-optional { margin: 0 0 14px; padding: 8px 12px; border-left: 4px solid var(--series-1); background: var(--surface-2); font-size: 14px; color: var(--ink-2); }
-.wiz-optional strong { color: var(--ink); }
-.wiz-import { display: grid; gap: 12px; min-width: 0; margin: 4px 0 16px; }
-.wiz-import .imp-embedded { display: grid; gap: 12px; min-width: 0; }
-.wiz-import .imp-embedded > .adm-note { margin: 0; }
-.wiz-import-net { margin-top: 0; }
-.wiz-import-status { margin: 0 0 12px; }
-.wiz-import-go { margin-top: 4px; }
 
 /* Admin → Server → Config file builder (app.js configBuilder): each group of the file's lines, its fields in a row and
    what the file's comments say about them under it; then the file as it would be written */

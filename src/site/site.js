@@ -40,7 +40,7 @@ import { cleanTz, json } from '../core/util.js';
 
 export const JOIN_FAILED = 'That server name and password don’t match.';
 export const NO_PUBLIC = 'No public server is called that. For a private server, type its password too.';
-const STEPS = 7; // the /new wizard's steps (public/js/site/site.js STEPS); reaching the last one means setup is done
+const STEPS = 5; // the /new wizard's steps (public/js/site/site.js STEPS); reaching the last one means setup is done
 
 const withCookies = (body, cookies, status = 200) => {
   const headers = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -273,7 +273,7 @@ export async function handleSite(request, env, url) {
     await env.DIRECTORY.prepare(
       'INSERT INTO api_keys (server_id, key_hash, created_at) VALUES (?1, ?2, ?3) ON CONFLICT(server_id) DO UPDATE SET key_hash = excluded.key_hash, created_at = excluded.created_at'
     ).bind(row.id, keyHash, created).run();
-    await setStep(5);
+    await setStep(4); // still on “Connect the mod” until they move on
     console.log(`site: ${email} made a new mod key for ${row.slug}`);
     // config_files: where the file is for each edition (the page shows the one the owner picked)
     return json({ key, created_at: created, config_file: MOD.config_file, config_files: { fabric: MOD.config_file, paper: MOD.paper?.config_file, forge: MOD.forge?.config_file },

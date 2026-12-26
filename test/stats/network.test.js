@@ -176,7 +176,7 @@ describe('backends', () => {
   });
 });
 
-describe('the Network step of /new (public/js/site/site.js stepNetwork)', () => {
+describe('setting up a network before anything has been sent', () => {
   it('names the server set up first before it has sent anything, and gives each other server its own file', async () => {
     const s = await makeServer('net-wizard');
     // nothing sent yet: naming the unnamed backend makes it
@@ -191,13 +191,13 @@ describe('the Network step of /new (public/js/site/site.js stepNetwork)', () => 
     expect(st.backends.map((b) => [b.id, b.name])).toEqual([['', 'Lobby'], ['survival', 'Survival']]);
   });
 
-  it('counts seven setup steps: a server past its key is on the Import step, and opening it finishes setup', async () => {
+  it('counts five setup steps: a server with a key is still on Connect the mod, and opening it finishes setup', async () => {
     const s = await makeServer('net-steps');
     await newKey(s);
     const state = async () => (await call(`/api/site/servers/${s.slug}`, { cookie: s.cookie })).json();
-    expect((await state()).step).toBe(5);
+    expect((await state()).step).toBe(4);
     await call(`/api/site/servers/${s.slug}/open`, { method: 'POST', cookie: s.cookie, body: {} });
-    expect((await state()).step).toBe(7);
+    expect((await state()).step).toBe(5);
   });
 });
 

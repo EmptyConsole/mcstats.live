@@ -46,8 +46,11 @@
   <script src="/js/shared/ui.js" defer></script>
   <script src="/js/site/site.js" defer></script>
   <script src="/js/analytics/visit.js" defer></script>
+  <script type="module" src="/js/home/homefoot.js"></script>
 </head>
-<body class="site" data-page="new">
+<body class="site site-quiet" data-page="new">
+  <!-- the sky's colour, fading out behind the top of the page (public/style.css) -->
+  <div class="quiet-sky" aria-hidden="true"></div>
   <header class="top">
     <div class="top-left">
       <a class="brand" href="/">
@@ -66,5 +69,14 @@
   <main id="site-main" class="site-main">
     <section class="card site-card"><p class="site-sub">Loading…</p></section>
   </main>
+
+  <footer class="home-foot">
+    <!-- the front page's slice of the world, overworld into the Nether, as a still picture (public/js/home/homefoot.js) -->
+    <div class="home-foot-world" data-still aria-hidden="true"><canvas></canvas></div>
+    <div class="home-foot-in">
+    <span><a class="home-foot-by" href="/terms">Terms</a> · <a class="home-foot-by" href="/privacy">Privacy</a></span>
+    <span>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</span>
+    </div>
+  </footer>
 </body>
 </html>

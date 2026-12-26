@@ -28,6 +28,8 @@ Nothing yet.
 
 ### Website
 
+- **Setting up a server is shorter**: five steps instead of seven. Importing old stats and setting up a network are on the Admin page, under Import data and Network. When you finish, a small window offers Import data and the admin settings.
+- **The setup, sign-in and account pages have some scenery**: a touch of sky at the top, and the overworld and the Nether along the bottom.
 - **Chat log: filter by whispers.** Type → Whispers finds the ones you sent or got, or everyone's for admins who can see all whispers.
 - **In-game commands match your server's mod**: the list leaves out commands its version doesn't have, and shows `/mcstats page` (needs mod 2.32.0) or `/mcstats link`, whichever it is there.
 - Fixed: the Filters button on the Chat log did nothing until you clicked into the search box.

@@ -199,7 +199,7 @@ export async function handleNetwork(t, request, url, who, configFor) {
     }
     case 'rename': {
       const name = cleanName(b.name);
-      // the unnamed backend (the server set up first) can be named on /new's Network step before it has sent anything
+      // the unnamed backend (the server set up first) can be named before it has sent anything
       if (id === '' && !known() && name) {
         const full = add();
         if (full) return json({ error: full }, 409);

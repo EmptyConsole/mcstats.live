@@ -50,7 +50,7 @@ export async function handleOps(request, env, url) {
       await env.DIRECTORY.batch([
         env.DIRECTORY.prepare('INSERT INTO servers (id, slug, name, join_salt, join_hash, join_iter, owner_email, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
           .bind(id, slug, name, h.join_salt, h.join_hash, h.join_iter, owner, now),
-        env.DIRECTORY.prepare('INSERT INTO wizard (server_id, step, updated_at) VALUES (?, 7, ?)').bind(id, now),
+        env.DIRECTORY.prepare('INSERT INTO wizard (server_id, step, updated_at) VALUES (?, 5, ?)').bind(id, now),
       ]);
       forgetSlug(slug);
       row = await serverBySlug(env, slug, { fresh: true });

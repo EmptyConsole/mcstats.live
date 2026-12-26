@@ -10,7 +10,7 @@
 // portal and a wide screen gets more of both ends. One texel is one canvas pixel, scaled up crisply to 16 CSS pixels a
 // block. Lighting is worked out the game's way (sky light and block light, one level less a block) and drawn smoothed.
 // It only animates (water, lava, the portal, fire, particles, the ghast) while it's on screen, and not at all for
-// anyone who asks for less motion.
+// anyone who asks for less motion, or where the page marks it data-still (/new, /account).
 
 const T = 16; // texels a block, and canvas pixels a block
 const ROWS = 20; // the scene's own rows, surface to bedrock; the sky over it is added to fit the call to action (extend)
@@ -606,6 +606,7 @@ export function mountFoot(root) {
   const glow = document.createElement('canvas');
   const gg = glow.getContext('2d');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const calm = () => reduced.matches || root.hasAttribute('data-still'); // /new and /account keep it a still picture
   let textures = null, world = null, anim = [], emit = null, parts = [], seamCol = 0, raf = 0, shown = false, lastDraw = 0, lastKey = '';
   const foot = root.closest('footer') || root.parentElement;
   const cta = document.querySelector('.home-end');
@@ -875,7 +876,7 @@ export function mountFoot(root) {
 
   function render(now) {
     if (!world || !textures) return;
-    const t = now / 1000, still = reduced.matches;
+    const t = now / 1000, still = calm();
     g.globalCompositeOperation = 'source-over';
     g.imageSmoothingEnabled = false;
     g.clearRect(0, 0, canvas.width, canvas.height);
@@ -909,14 +910,14 @@ export function mountFoot(root) {
   }
 
   function frame(now) {
-    raf = shown && !document.hidden && !reduced.matches ? requestAnimationFrame(frame) : 0;
+    raf = shown && !document.hidden && !calm() ? requestAnimationFrame(frame) : 0;
     if (now - lastDraw < 30) return; // about 30 frames a second is plenty for this
     const dt = Math.min(0.1, (now - lastDraw) / 1000);
     lastDraw = now;
     step(dt);
     render(now);
   }
-  const wake = () => { if (!raf && shown && !document.hidden && !reduced.matches && textures) { lastDraw = performance.now(); raf = requestAnimationFrame(frame); } };
+  const wake = () => { if (!raf && shown && !document.hidden && !calm() && textures) { lastDraw = performance.now(); raf = requestAnimationFrame(frame); } };
 
   let started = false;
   async function start() {

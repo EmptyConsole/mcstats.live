@@ -12,7 +12,7 @@
 // never the database: on step 1 the page is sent without the cookie, so it's signed out; on step 2 the account is
 // said to have no servers, so the name form shows; on steps 3 to 5 /wizprev is said to be at that step, so the step
 // list is ticked as it would be for a real owner there. Moving on with a step's Next button counts too. A bar at the
-// bottom of /new has the same five steps and "Fresh server", which throws /wizprev away and makes it again (so step 4
+// bottom of /new has the same five steps, "Ready dialog" (the one shown on first finishing setup) and "Fresh server", which throws /wizprev away and makes it again (so step 4
 // makes its first key, as it does for a real new server). The bar is put in by this script only; public/ is untouched.
 
 import { createServer } from 'node:http';
@@ -86,6 +86,7 @@ const BAR = `
 <div id="wizprev-bar" style="position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:9999;display:flex;gap:6px;align-items:center;padding:6px 8px;background:#111;color:#eee;border:1px solid #444;border-radius:2px;font:13px system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.4)">
   <span style="opacity:.7;margin-right:4px">Preview step:</span>
   <button data-step="1">1</button><button data-step="2">2</button><button data-step="3">3</button><button data-step="4">4</button><button data-step="5">5</button>
+  <button data-ready>Ready dialog</button>
   <button data-fresh style="margin-left:6px">Fresh server</button>
 </div>
 <style>#wizprev-bar button{font:inherit;background:#2a2a2a;color:#eee;border:1px solid #555;border-radius:2px;padding:4px 10px;cursor:pointer}#wizprev-bar button:hover{background:#3a3a3a}#wizprev-bar button.on{background:#eee;color:#111}.wiz-steps .wiz-step{cursor:pointer}</style>
@@ -99,10 +100,19 @@ const BAR = `
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.step) return go(b.dataset.step);
+    if ('ready' in b.dataset) return location.assign('/new?server=${SLUG}&step=4#ready');
     b.disabled = true;
     await fetch('/__wizprev/fresh', { method: 'POST' });
     go(3);
   });
+  // Ready dialog: shown on moving to the last step for the first time, so this opens step 4 and moves on from it
+  if (location.hash === '#ready') {
+    history.replaceState(null, '', location.pathname + location.search);
+    const t = setInterval(() => {
+      const on = [...document.querySelectorAll('.wiz-panel .site-row button')].find((x) => !x.hidden && /^(Next|Skip for now)$/.test(x.textContent));
+      if (on) { clearInterval(t); on.click(); }
+    }, 100);
+  }
   // the wizard's step list: any step, done or not yet, opens that step
   document.addEventListener('click', (e) => {
     const li = e.target.closest('.wiz-steps .wiz-step');
