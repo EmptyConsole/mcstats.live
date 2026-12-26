@@ -690,8 +690,8 @@ void main() {
   // after a few seconds of looking without touching it: the world is there to be flown around
   const nudge = $('nudge');
   if (matchMedia('(pointer: coarse)').matches) {
-    $('nudge-text').textContent = 'Drag inside the world to look around';
-    stage.querySelector('.lv-help').textContent = 'Drag to look around.';
+    $('nudge-text').textContent = 'Drag to look around, and fly with the stick';
+    stage.querySelector('.lv-help').textContent = 'Drag to look around. Hold a block to open it.';
   }
   let nudgeTimer = setInterval(() => { if (looking && lv.sections.size) { clearInterval(nudgeTimer); nudgeTimer = setTimeout(() => { nudge.hidden = false; }, 3500); } }, 500);
   const found = () => { clearInterval(nudgeTimer); clearTimeout(nudgeTimer); if (nudge.hidden) return; nudge.classList.add('gone'); setTimeout(() => { nudge.hidden = true; }, 320); };

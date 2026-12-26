@@ -305,6 +305,7 @@ Everything that floats over it follows the floating-layer recipe, so it reads ov
 | Popover (settings, keys) | `.lv-pop` | 300px (keys 340px), 12px in from the stage's edge, `padding: 12px 14px 14px`, 10px gap, frame + lift |
 | Following bar, error banner | `.lv-follow`, `.lv-banner` | centred, 52px from the top, frame + lift; the banner adds `inset 3px 0 0 var(--critical)` |
 | Camera position | `.lv-hud b`, `.lv-hud button` | `400 20px/1.1 var(--px-20)`, white, `text-shadow: 2px 2px 0 rgba(0,0,0,.6)`: the game's debug text. In the Liveview tab it's a button that turns into a field to type coordinates in, on 65% black with a 2px accent underline |
+| Touch controls | `.lv-pad` | bottom right, 14px in, 116px tall: a 46px slider (up and down) and a square stick, 12px apart; black at 38% with a 2px white edge at 45%, a white knob, solid while held. Hidden while a screen or list is open |
 | Slider | `.lv-range input` | 6px set-in track (`--surface-2`, 1px `--edge`), 10×18px square blue handle |
 | Key cap | `.lv-keys kbd` | 11.5px/700, 18px tall, `--raise`, `0 0 0 1px var(--edge), 0 2px 0 var(--pit)` |
 | Key that can be changed | `.lv-cap` | the same cap with a 65% accent edge; solid accent while it waits for a key, `--critical` when it has none |

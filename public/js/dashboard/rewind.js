@@ -423,6 +423,7 @@ export async function mountRewind(host, d) {
     ends.abort();
     watching?.disconnect();
     if (had) {
+      fill(false);
       Object.assign(hooks, IDLE);
       for (const g of ghosts) if (g.mesh) lv.scene.remove(g.mesh);
       if (lv) { lv.draw(false); lv.reset(); }
@@ -633,7 +634,14 @@ export async function mountRewind(host, d) {
     lv.canvas.focus({ preventScroll: true });
   }
   function fullscreen() {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else player.requestFullscreen?.().catch(() => {});
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else if (player.classList.contains('filled') || !player.requestFullscreen) fill(!player.classList.contains('filled'));
+    else player.requestFullscreen().catch(() => fill(true));
+  }
+  // iPhones only let videos go fullscreen: there it covers the whole page instead
+  function fill(on) {
+    player.classList.toggle('filled', on);
+    document.documentElement.classList.toggle('lv-filled', on);
   }
 
   /* ---- the strip: time, with what a moderator looks for ---- */

@@ -4351,23 +4351,102 @@ function sendCamera(force) {
 
 const round = (value) => Math.round(value * 100) / 100;
 
+// ---------- a finger instead of a mouse ----------
+// On a phone or a tablet: drag the view to look around, a stick in the corner to move and a slider beside it to go up and down, both
+// as fast as they're pushed. A tap opens a player or a chest, holding a finger on a block opens any other container (a right-click's
+// job). They're there from the start where a finger is what there is, and from the first touch where there's a mouse as well.
+const stick = { right: 0, forward: 0, up: 0 }; // -1 to 1 each
+const sticks = []; // each one's way back to the middle
+let lastPointer = 'mouse';
+// The home page and a server's visitors scroll past the view with a finger on it until they've tapped it (style.css .touching).
+const touching = (on) => stage.classList.toggle('touching', on);
+function useTouch() {
+  if (stage.classList.contains('touch')) return;
+  stage.classList.add('touch');
+  const help = stage.querySelector('.lv-help');
+  if (help) help.textContent = 'Drag to look around. Hold a block to open it.';
+  const pad = document.createElement('div');
+  pad.className = 'lv-pad';
+  pad.setAttribute('aria-hidden', 'true'); // (keys do the same)
+  const make = (kind, moved) => {
+    const el = document.createElement('div'), knob = document.createElement('i');
+    el.className = 'lv-pad-' + kind;
+    el.append(knob);
+    let id = null;
+    const put = (x, y) => { knob.style.transform = 'translate(' + x + 'px,' + y + 'px)'; };
+    const rest = () => { id = null; el.classList.remove('on'); put(0, 0); moved(0, 0); };
+    const follow = (event) => {
+      const r = el.getBoundingClientRect(), reach = (r.height - knob.offsetHeight) / 2 - 2;
+      let x = kind === 'lift' ? 0 : (event.clientX - r.left - r.width / 2) / reach, y = (event.clientY - r.top - r.height / 2) / reach;
+      const far = Math.max(1, Math.hypot(x, y));
+      x /= far; y /= far;
+      put(x * reach, y * reach);
+      // nothing right by the middle, and finer near it than at the edge
+      const push = Math.hypot(x, y), pushed = push < 0.12 ? 0 : ((push - 0.12) / 0.88) ** 1.5 / push;
+      moved(x * pushed, -y * pushed);
+    };
+    el.addEventListener('pointerdown', (event) => {
+      if (id !== null) return;
+      event.preventDefault();
+      id = event.pointerId;
+      el.setPointerCapture?.(id);
+      el.classList.add('on');
+      touching(true);
+      follow(event);
+    });
+    el.addEventListener('pointermove', (event) => { if (event.pointerId === id) follow(event); });
+    for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(end, (event) => { if (event.pointerId === id) rest(); });
+    el.addEventListener('contextmenu', (event) => event.preventDefault());
+    sticks.push(rest);
+    return el;
+  };
+  pad.append(make('lift', (_, y) => { stick.up = y; }), make('stick', (x, y) => { stick.right = x; stick.forward = y; }));
+  stage.append(pad);
+}
+const letGoSticks = () => { for (const rest of sticks) rest(); };
+if (matchMedia('(pointer: coarse)').matches) useTouch();
+stage.addEventListener('pointerdown', (event) => { lastPointer = event.pointerType; if (event.pointerType === 'touch') useTouch(); }, { capture: true });
+document.addEventListener('pointerdown', (event) => { if (!stage.contains(event.target)) touching(false); }, { passive: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) letGoSticks(); });
+// Without this the browser follows a tap with a mouse click in the same place, which would land on what the tap has just opened.
+canvas.addEventListener('touchend', (event) => { if (event.cancelable) event.preventDefault(); }, { passive: false });
+
+const HOLD_MS = 450;
 let drag = null;
 canvas.addEventListener('pointerdown', (event) => {
   if (document.pointerLockElement === canvas) return;
+  if (event.pointerType === 'touch') {
+    if (drag && drag.touch !== undefined) return; // a second finger on the view: the first is looking around
+    const at = { clientX: event.clientX, clientY: event.clientY };
+    const mine = drag = { x: event.clientX, y: event.clientY, x0: event.clientX, y0: event.clientY, moved: false, on: clickable(event), touch: event.pointerId };
+    mine.hold = setTimeout(() => { if (drag === mine && !mine.moved) { mine.held = true; lookInside(at); } }, HOLD_MS);
+    canvas.focus({ preventScroll: true });
+    return;
+  }
   // what was under the cursor as it went down: whoever it is may have walked on by the time the button is up
   drag = { x: event.clientX, y: event.clientY, x0: event.clientX, y0: event.clientY, at: performance.now(), moved: false, on: event.button === 0 ? clickable(event) : null };
   canvas.focus();
 });
 canvas.addEventListener('pointermove', (event) => {
-  if (!drag || document.pointerLockElement === canvas || !(event.buttons & 1)) return;
+  if (!drag || document.pointerLockElement === canvas || !(event.buttons & 1) || (drag.touch !== undefined && drag.touch !== event.pointerId)) return;
   const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
-  if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+  if (!drag.moved && Math.hypot(dx, dy) < (drag.touch === undefined ? 4 : 8)) return;
   drag.moved = true;
   drag.x = event.clientX; drag.y = event.clientY;
   yaw -= dx * 0.005 * settings.sensitivity;
   pitch = Math.max(-1.55, Math.min(1.55, pitch - dy * 0.005 * settings.sensitivity * (settings.invertY ? -1 : 1)));
 });
+for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, (event) => {
+  if (!drag || drag.touch !== event.pointerId) return;
+  const { hold, moved, held: opened, on } = drag;
+  clearTimeout(hold);
+  drag = null;
+  if (end === 'pointercancel') return; // the page is being scrolled past it
+  touching(true);
+  if (!moved && !opened) openClicked(on);
+});
 canvas.addEventListener('click', (event) => {
+  if (lastPointer === 'touch') return; // (it's been seen to, above)
   if (document.pointerLockElement === canvas) { openClicked(clickable(event)); return; }
   const from = drag;
   drag = null;
@@ -4375,9 +4454,9 @@ canvas.addEventListener('click', (event) => {
   const slipped = from && from.moved && from.on && performance.now() - from.at < 400 && Math.hypot(event.clientX - from.x0, event.clientY - from.y0) < 16;
   if (from && from.moved && !slipped) return;
   // The click that takes hold of the view only does that, whatever chest is under the cursor: it's the one that comes back in after
-  // Esc. Chests open with a click while flying, or a right-click. (Where there's no mouse to take hold of, a tap opens them.)
+  // Esc. Chests open with a click while flying, or a right-click.
   const on = (from && from.on) || clickable(event);
-  if (!(on && on.at && canvas.requestPointerLock && matchMedia('(any-pointer: fine)').matches) && openClicked(on)) return;
+  if (!(on && on.at && canvas.requestPointerLock) && openClicked(on)) return;
   canvas.requestPointerLock?.();
 });
 document.addEventListener('pointerlockchange', () => {
@@ -4411,7 +4490,7 @@ document.addEventListener('keydown', (event) => {
   if (event.code === 'Space' || (!event.metaKey && [...HELD].some((action) => isKey(event, action)))) event.preventDefault();
 });
 document.addEventListener('keyup', (event) => keys.delete(codeOf(event)));
-window.addEventListener('blur', () => keys.clear());
+window.addEventListener('blur', () => { keys.clear(); letGoSticks(); });
 
 const raycaster = new THREE.Raycaster();
 // Points the raycaster at what's under the cursor, or under the crosshair while flying.
@@ -4480,7 +4559,10 @@ function move(dt) {
   if (held('left')) { ix -= rx; iz -= rz; }
   if (held('up')) iy += 1;
   if (held('down')) iy -= 1;
-  const len = Math.hypot(ix, iz) || 1;
+  ix += fx * stick.forward + rx * stick.right;
+  iz += fz * stick.forward + rz * stick.right;
+  iy = Math.max(-1, Math.min(1, iy + stick.up));
+  const len = Math.max(1, Math.hypot(ix, iz)); // (a stick pushed halfway is half the speed)
   const top = settings.speed * fast;
   const targetX = ix / len * top, targetZ = iz / len * top;
   const targetY = iy * settings.speed * UP_SPEED;
@@ -5985,7 +6067,7 @@ const TURN_S = 0.3, SWAY_S = 0.45, SWAY = 0.18, LOOK_DOWN = 0.2;
 const orbit = { who: null, mode: '', yaw: 0, pitch: 0, eye: 1.62, back: 4, x: 0, y: 0, z: 0 };
 const toward = (dt, seconds) => 1 - Math.exp(-dt / seconds);
 function updateFollow(dt) {
-  const moving = ['forward', 'left', 'back', 'right', 'up', 'down'].some(held);
+  const moving = ['forward', 'left', 'back', 'right', 'up', 'down'].some(held) || stick.forward || stick.right || stick.up;
   const target = players.get(following);
   if (moving || !target) { stopFollow(); return; }
   if (target.dimension !== cameraDim) setCameraDimension(target.dimension);
@@ -6391,7 +6473,7 @@ function openContainerAt(x, y, z) {
   if (REWIND) {
     const player = following && players.get(following) ? following : nearestPlayer(x, y, z);
     const view = DEMO.container(cameraDim, x, y, z, chest && otherHalf(chest));
-    if (!view) { toast('Nothing to open there: right-click a chest, barrel, furnace or anything else that holds items near the player.', true); return; }
+    if (!view) { toast('Nothing to open there: only what holds items and was near the player can be opened.', true); return; }
     showScreen({ kind: 'container', at: [view.x, view.y, view.z], player });
     if (player) subscribe(player);
     onContainer(view);
@@ -6471,7 +6553,7 @@ function paintScreen() {
 function onContainer(msg) {
   if (!screen || screen.kind !== 'container' || !screen.at) return;
   if (msg.x !== screen.at[0] || msg.y !== screen.at[1] || msg.z !== screen.at[2]) return;
-  if (msg.missing) { toast('Nothing to open there: right-click a chest, barrel, furnace or anything else that holds items.', true); closeScreen(); return; }
+  if (msg.missing) { toast('Nothing to open there: it isn’t a chest, barrel, furnace or anything else that holds items.', true); closeScreen(); return; }
   screen.view = msg;
   screen.viewMap = new Map((msg.slots || []).map((s) => [s.slot, s]));
   settleScreen(['c']);
@@ -6504,7 +6586,7 @@ function lookInside(event) {
 }
 canvas.addEventListener('contextmenu', (event) => {
   event.preventDefault();
-  if (document.pointerLockElement !== canvas) lookInside(event);
+  if (document.pointerLockElement !== canvas && lastPointer !== 'touch') lookInside(event);
 });
 // While flying the mouse is locked to the view, and browsers don't send contextmenu then: only the button itself.
 canvas.addEventListener('mousedown', (event) => {
@@ -6517,16 +6599,27 @@ canvas.addEventListener('mousedown', (event) => {
 function toggleFullscreen() {
   if (REWIND) { DEMO.fullscreen(); return; } // with its timeline
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  else stage.requestFullscreen().catch(() => toast('This browser refused fullscreen.', true));
+  else if (isFilled()) fill(false);
+  else if (!stage.requestFullscreen || document.fullscreenEnabled === false) fill(true);
+  else stage.requestFullscreen({ navigationUI: 'hide' }).catch(() => fill(true));
+}
+// iPhones only let videos go fullscreen: there the view covers the whole page instead.
+const isFilled = () => stage.classList.contains('filled');
+function fill(on) {
+  stage.classList.toggle('filled', on);
+  document.documentElement.classList.toggle('lv-filled', on);
+  fullChanged();
 }
 $('full-btn').addEventListener('click', toggleFullscreen);
-document.addEventListener('fullscreenchange', () => {
-  const on = document.fullscreenElement === stage;
+document.addEventListener('fullscreenchange', fullChanged);
+function fullChanged() {
+  const on = document.fullscreenElement === stage || isFilled();
+  touching(on);
   $('full-btn').lastElementChild.textContent = on ? 'Exit' : 'Fullscreen';
   const t = $('toast');
   (on ? stage : root).append(t);
   requestAnimationFrame(resize);
-});
+}
 
 // Keys in the world view: T / Enter chat, / command, M players, F fullscreen, E inventory of the followed or nearest
 // player (or what they've been changed to: binds), Esc closes. The full list is in the Keys panel (stats.html) and SCREEN_KEYS.
@@ -6544,6 +6637,7 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !settingsEl.hidden) { toggleSettings(false); return; }
   if (event.key === 'Escape' && !keysEl.hidden) { toggleKeys(false); return; }
   if (event.key === 'Escape' && following) { stopFollow(); return; }
+  if (event.key === 'Escape' && isFilled()) { fill(false); return; }
   if (isKey(event, 'view') && following) { event.preventDefault(); cycleFollow(); return; }
   if (isKey(event, 'chat')) { event.preventDefault(); openChat(''); }
   else if (isKey(event, 'command') && !DEMO) { event.preventDefault(); openChat('/'); }
@@ -6846,6 +6940,8 @@ export function hide() {
   if (screen) closeScreen(); // (coming back is to the world, not to a chest someone left open)
   if (document.pointerLockElement === canvas) document.exitPointerLock();
   if (document.fullscreenElement === stage) document.exitFullscreen().catch(() => {});
+  if (isFilled()) fill(false);
+  letGoSticks();
   if (chatOpen) closeChat();
   hideTooltip();
   tellView();

@@ -921,6 +921,11 @@ it's first looked at, after which most of it is let go of here (`letGo`). Player
 the ground from each section's list of what faces up (`groundBelow`). Shaders are held on to once made (`keepShaders`). If frames still come slower than 48 a second, the picture's resolution is lowered in steps,
 and put back if that doesn't help (`sharpness`).
 
+**On a phone.** Where a finger is the pointer, and from the first touch anywhere else, `useTouch` adds a stick to move with and a slider for up and down (`stick`,
+added to what the keys say, so half a push is half the speed). Dragging the view looks around, with another finger on the stick if you like; a tap is a click and holding
+a finger still is a right-click. On the home page and for visitors a finger scrolls the page past the view until they've tapped it or dragged sideways (`.touching`). iPhones have no
+fullscreen for anything but videos, so there (and wherever the browser refuses) the view is laid over the whole page instead (`.filled`).
+
 ### Liveview for visitors
 
 Once a server's admins tick **Liveview for visitors** on **Admin → Liveview**, whoever can open the server's page has a Liveview tab too

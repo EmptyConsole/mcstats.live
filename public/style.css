@@ -2686,6 +2686,32 @@ a.pcb-who:hover { text-decoration: underline; }
 .lv-stage > :is(#lv-view, .lv-canvas) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; cursor: crosshair; }
 .lv-stage > :is(#lv-view, .lv-canvas):focus-visible { box-shadow: inset 0 0 0 2px var(--series-1); }
 .lv-stage:fullscreen { height: 100vh; }
+/* where there's no fullscreen for it (iPhones): over the whole page, under the game's tooltips */
+.lv-stage.filled { position: fixed; inset: 0; z-index: 75; height: auto; margin: 0; }
+html.lv-filled { overflow: hidden; }
+/* a finger looks around instead of scrolling the page; the home page and visitors scroll past it until they've tapped it */
+#lv-view:not(.ld-view), .rw-stage canvas, .lv-stage.touching canvas { touch-action: none; }
+.lv-stage.touch { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* the stick to move with and the slider for up and down, in reach of the right thumb */
+.lv-pad { position: absolute; right: 14px; bottom: 14px; z-index: 3; display: flex; gap: 12px; }
+.lv-pad > div { position: relative; display: grid; place-items: center; height: 116px; touch-action: none; background: rgba(0, 0, 0, 0.38); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45); }
+.lv-pad-stick { width: 116px; }
+.lv-pad-lift { width: 46px; }
+.lv-pad > div::before, .lv-pad > div::after { content: ''; position: absolute; left: calc(50% - 5px); width: 10px; height: 5px; background: rgba(255, 255, 255, 0.6); pointer-events: none; }
+.lv-pad > div::before { top: 8px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.lv-pad > div::after { bottom: 8px; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.lv-pad i { width: 48px; height: 48px; background: rgba(255, 255, 255, 0.72); box-shadow: inset 0 0 0 2px #fff, inset 0 -5px 0 rgba(0, 0, 0, 0.18); pointer-events: none; }
+.lv-pad-lift i { width: 34px; height: 34px; }
+.lv-pad .on i { background: #fff; }
+.lv-stage.touch .lv-help { max-width: calc(100% - 214px); }
+.lv-stage.touch .lv-chat:not(.open) { bottom: 140px; } /* above them */
+.lv-stage.touch .lv-screen-wrap { place-items: safe center; }
+.lv-stage:has(.lv-chat-input:not([hidden]), .lv-side:not([hidden]), .lv-pop:not([hidden]), .lv-screen-wrap:not([hidden])) .lv-pad { display: none; }
+@media (hover: none) { .lv-stage.touch #lv-keys-btn { display: none; } }
+/* iPhones zoom the page in on a box with smaller words than this */
+@media (pointer: coarse) { .lv-stage .lv-chat-input input, .lv-chat-input.command :is(input, .lv-chat-colors), .lv-hud input { font-size: 16px; } }
+/* a phone held sideways: all of it fits under the page's header */
+@media (max-height: 500px) and (pointer: coarse) { .lv-stage:not(.filled, :fullscreen, .rw-stage) { height: max(220px, calc(100dvh - 112px)); } }
 /* where the camera is, the way the game's own debug text looks: pixel digits with a flat shadow */
 .lv-hud { position: absolute; left: 12px; top: 10px; z-index: 1; display: grid; gap: 1px; color: #fff; pointer-events: none; }
 .lv-hud :is(b, button, input) { font: 400 20px/1.1 var(--px-20); letter-spacing: 0.02em; white-space: pre; text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6); }
@@ -2846,6 +2872,8 @@ a.pcb-who:hover { text-decoration: underline; }
 .lv-screen-wrap .screen-bar { grid-area: bar; }
 .lv-screen-wrap .mc-screen { grid-area: screen; }
 .lv-screen-wrap .screen-keys { grid-area: keys; align-self: start; }
+/* a phone held upright: the whole screen, a little smaller */
+@container (max-width: 367px) { .lv-screen-wrap .mc-screen { zoom: 0.9; justify-self: center; } }
 /* room beside the screen: the keys go there, so the screen itself never has to scroll */
 @container (min-width: 720px) {
   .lv-screen-wrap > div { grid-template-columns: 352px 300px; grid-template-areas: "bar bar" "screen keys"; }
@@ -3677,7 +3705,7 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .ld-wasd-label { font-size: 11.5px; font-weight: 600; color: #fff; text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.7); }
 /* out of the way when chat, the players list or an inventory is open, and not offered to a finger */
 .ld-stage:has(.lv-chat-input:not([hidden]), .lv-side:not([hidden]), .lv-screen-wrap:not([hidden])) .ld-wasd { opacity: 0; }
-@media (pointer: coarse) { .ld-wasd { display: none; } }
+@media (pointer: coarse) { .ld-wasd, .ld-nudge-mouse { display: none; } }
 @media (prefers-reduced-motion: reduce) { .ld-nudge, .ld-nudge-btn { animation: none; } .ld-nudge.gone { display: none; } }
 .ld-toast { top: auto; bottom: 52px; box-shadow: var(--frame), inset 3px 0 0 var(--series-1), var(--lift); max-width: min(520px, calc(100% - 24px)); width: auto; }
 .home-live .lv-control:focus-visible, .home-live .lv-tools button:focus-visible, .home-live .lv-screen-close:focus-visible, .home-live .btn:focus-visible,
@@ -5250,8 +5278,9 @@ button.rw-flagrow:hover { background: var(--hover); }
 /* the player (public/js/dashboard/rewind.js): the world, its controls, and the strip of what they did over time */
 .rw-player { display: flex; flex-direction: column; background: var(--surface); box-shadow: var(--frame), var(--drop); }
 .rw-stage { height: clamp(320px, 56vh, 640px); }
-.rw-player:fullscreen { box-shadow: none; }
-.rw-player:fullscreen .rw-stage { flex: 1; height: auto; min-height: 0; }
+.rw-player.filled { position: fixed; inset: 0; z-index: 75; } /* iPhones, as .lv-stage.filled */
+.rw-player:is(:fullscreen, .filled) { box-shadow: none; }
+.rw-player:is(:fullscreen, .filled) .rw-stage { flex: 1; height: auto; min-height: 0; }
 .rw-stage .lv-side { left: auto; width: min(300px, 100%); box-shadow: -2px 0 0 var(--edge); }
 .rw-load { position: absolute; inset: 0; z-index: 8; display: grid; align-content: center; justify-items: center; gap: 12px; font-size: 14px; font-weight: 600; color: var(--ink-2); background: var(--stage); }
 .rw-load .imp-bar { width: min(260px, 60%); }
