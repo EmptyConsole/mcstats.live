@@ -437,7 +437,7 @@ window.createDummyApi = function createDummyApi({ roster = [], tz = 'America/Los
         peak_ever: peak,
         server_event: null,
         season: { n: 2, started: true, ended: false, start: seasonStart, end: null },
-        afk: { on: true, after: AFK_AFTER },
+        afk: { on: true, after: AFK_AFTER, last: true },
         mod_ago: 10, // (the made-up server has the mod)
       };
     },

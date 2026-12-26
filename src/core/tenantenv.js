@@ -26,6 +26,7 @@
 //                           new to the world when it was linked: /new's "This is a new server"); else, by default,
 //                           a range reaching back before the data says “Data starts …”
 //   AFK                     '0' when its admins turned AFK time off: none is recorded or shown (src/stats/afk.js); on otherwise
+//   AFK_LAST                '0' when AFK players stay in with everyone else in Online now; else they're at the end of it
 //   ADMIN_EMAIL             not used: who's an admin is in this server's user_perms (roles)
 //   CHAT_INGEST_TOKEN       not passed on: the mod's key is checked before a request gets here,
 //                           and INGEST_OK says it was
@@ -49,7 +50,7 @@
 //   TENANT                  { id, slug, name }
 import { remoteDb } from './sql.js';
 
-export const SETTING_RE = /^(MC_SERVER|TZ_NAME|MIN_PLAYTIME|TZ_VIEWER|TZ_PICK|LANG|CURRENT_SEASON|CHAT_RESETS|PUBLIC|INDEXABLE|ACCENT|TAB_STYLE|LAYOUT|ABOUT|ABOUT_SHORT|BANNER|BANNER_BG|EXTENSIONS|EXTENSION_OPTS|CHAT_LINK|WHISPERS|COMMANDS_OFF|COMMANDS_FOLD|MOD_AUTO_UPDATE|DATA_NOTE|AFK|TEAM_SOURCE|TEAM_USE|TEAM_WORD|SEASON\d{1,2}_(START|OPENS|BACKEND)|LOCKED_KEYS)$/;
+export const SETTING_RE = /^(MC_SERVER|TZ_NAME|MIN_PLAYTIME|TZ_VIEWER|TZ_PICK|LANG|CURRENT_SEASON|CHAT_RESETS|PUBLIC|INDEXABLE|ACCENT|TAB_STYLE|LAYOUT|ABOUT|ABOUT_SHORT|BANNER|BANNER_BG|EXTENSIONS|EXTENSION_OPTS|CHAT_LINK|WHISPERS|COMMANDS_OFF|COMMANDS_FOLD|MOD_AUTO_UPDATE|DATA_NOTE|AFK|AFK_LAST|TEAM_SOURCE|TEAM_USE|TEAM_WORD|SEASON\d{1,2}_(START|OPENS|BACKEND)|LOCKED_KEYS)$/;
 
 // The site-wide values every server shares.
 const SHARED = ['ASSETS', 'MC_VERSION', 'SUPER_ADMIN_EMAIL', 'SESSION_SECRET', 'RESEND_API_KEY', 'EMAIL_FROM', 'EMAIL_DEV_LOG', 'LIMITER', 'DEV_NO_AUTH', 'DEV_EMAIL'];

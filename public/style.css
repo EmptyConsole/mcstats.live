@@ -32,6 +32,7 @@
   --good: #1fa64a;
   --critical: #dc4343;
   --warning: #f2ad1c;
+  --afk-quiet: color-mix(in srgb, var(--afk) 82%, var(--raise)); /* AFK on an Online now chip, closer to the chip behind it */
   --afk: #a06b00; /* a player away from their keyboard: the word AFK and its tags (DESIGN.md) */
   --admin-only: #9c6d00; /* what only a server's admins see: its tag, and its title in Admin → Layout & UI (DESIGN.md) */
   /* heatmap steps, near-zero -> high, in each accent */
@@ -95,6 +96,7 @@
     --critical: #e5534b;
     --warning: #f0b429;
     --afk: #dcab45;
+    --afk-quiet: color-mix(in srgb, var(--afk) 65%, var(--raise));
     --admin-only: #ebbd3e;
     --lv0: #14171a;
     --lv-green-1: #1d4519; --lv-green-2: #2f7524; --lv-green-3: #4fa537; --lv-green-4: #8fdb6a;
@@ -129,6 +131,7 @@
   --critical: #e5534b;
   --warning: #f0b429;
   --afk: #dcab45;
+  --afk-quiet: color-mix(in srgb, var(--afk) 65%, var(--raise));
   --admin-only: #ebbd3e;
   --lv0: #14171a;
   --lv-green-1: #1d4519; --lv-green-2: #2f7524; --lv-green-3: #4fa537; --lv-green-4: #8fdb6a;
@@ -410,7 +413,7 @@ main {
 .chip .since { color: var(--muted); font-weight: 400; }
 /* someone away from their keyboard: the name greyer, "AFK" where the time was, the head a little washed out */
 .chip.afk .chip-name { opacity: 0.55; }
-.chip.afk .since { color: var(--afk); font-weight: 600; letter-spacing: 0.02em; }
+.chip.afk .since { color: var(--afk-quiet); font-weight: 600; letter-spacing: 0.02em; }
 .chip.afk img { filter: grayscale(0.6); opacity: 0.8; }
 /* Who's online as just heads (Heads above the list): about a chip's height, spaced a little wider; the name and
    since-when are on hover (and still read out by screen readers) */
@@ -4817,6 +4820,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
    first line when the words wrap */
 .srv-check { display: inline-flex; align-items: flex-start; gap: 10px; cursor: pointer; }
 .srv-check > input[type="checkbox"] { margin-top: 4px; }
+.srv-checks { display: grid; gap: 8px; justify-items: start; }
 .srv-check-off { color: var(--muted); cursor: not-allowed; }
 .srv-check-off input { cursor: not-allowed; }
 

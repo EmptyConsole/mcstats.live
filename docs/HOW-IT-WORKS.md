@@ -243,7 +243,7 @@ Admin it is a draft on the Save bar; nothing changes until Save.
 | **Description** | admins | Up to 280 characters under the name in that header. A line break starts a new line. The header stays hidden until there is an icon or a description, and Admin → Layout & UI can switch it off altogether. |
 | **Short description** | admins | Up to 100 characters, on one line (`ABOUT_SHORT`): what phones (600px and under) show in that header instead, beside the icon. Empty, it's the description's first sentence, cut at a word with … when that's over 100 (`shortAbout` in app.js); the field's placeholder shows it. |
 | **Config file builder** | admins | Not a setting: the mod's config file (`MOD.config_template`, sent with `GET /api/admin/server`) as a form, written out to copy or download. Nothing is saved or sent; the key stays blank unless typed in. |
-| **AFK time** | admins | On unless switched off. Off, nothing is recorded as AFK and the pages show none of it; what was recorded before comes back when it's switched on again. The note says after how long the server's mod calls a player AFK (its `afk_after_minutes`). See [AFK time](#afk-time). |
+| **AFK time** | admins | On unless switched off. Off, nothing is recorded as AFK and the pages show none of it; what was recorded before comes back when it's switched on again. The note says after how long the server's mod calls a player AFK (its `afk_after_minutes`). Under it, **Move AFK players to the end of Online now** (`AFK_LAST`, on unless switched off). See [AFK time](#afk-time). |
 | **Little playtime** | admins | Off unless switched on (`MIN_PLAYTIME`, in minutes; 5 when first ticked, up to 600). On, anyone whose time on the server in all, across every season and under their main account, is less than that is left out of the leaderboard, the player search (which reads the leaderboard) and the "Players seen" count. Nothing is deleted and nothing else changes: their time still counts in the charts and totals, they show in Who's online while they're on, and their page still opens. Unlike hidden players it's worked out when read (`shortPlayers` in `src/stats/hidden.js`, cached 5 minutes), so a player shows up once they've played long enough. |
 | **Search engines** | owners and admins | On for a server made public on /new, off otherwise. Only a public server can turn it on, after a warning: its pages then say `index, follow` with a canonical address, its Activity page is titled "<name>: Minecraft Server Stats, Players & Playtime" (`seo_title`, kept by app.js), and it's listed in `/sitemap.xml` (src/site/seo.js). Making the server private turns it off, and it stays off if it's made public again. Every other server page says `noindex`. |
 | **Address** (`/<address>`) | owners and admins | Moves the server: the old address stops existing (its join link too) and everyone joins again at the new one (cookies are per address). It can't be a name the site uses or may come to use (`RESERVED` in `src/core/directory.js`). Whoever moves it is let in at the new address straight away. The first server can't be moved while the old shared `CHAT_INGEST_TOKEN` is still set, because that token finds it by its address. At most 5 moves a day. |
@@ -1114,7 +1114,7 @@ keyboard, and shows who's AFK now (`src/stats/afk.js`; mod 2.17.0).
   sessions, playtime and player counts are what they always were, and active time is worked out when read (a
   player's sessions less their AFK stretches; a check's players less its AFK ones). Hidden players' AFK time is left
   out as their playtime is, and the hourly gap fill rebuilds the AFK counts for the minutes it fills.
-- **What reads it.** `/api/status` (`afk: { on, after }`, each online player's `afk` since-when, `last.afk`),
+- **What reads it.** `/api/status` (`afk: { on, after, last }`, each online player's `afk` since-when, `last.afk`),
   `/api/leaderboard` (each player's `afk` seconds), `/api/snapshots` and `/api/hourly` (the columns above),
   `/api/afk` (everyone's stretches in a window, like `/api/sessions`), `/api/player/<uuid>` (`afk`), and the combat
   log (`afk` on a death whose victim was AFK then).
@@ -1124,7 +1124,8 @@ keyboard, and shows who's AFK now (`src/stats/afk.js`; mod 2.17.0).
   before comes back when it's turned on again. And Admin → Layout & UI has an **AFK time** box on Right now, Players
   online, Daily activity and Leaderboard, which leaves it out of that section only. A server whose mod doesn't
   report AFK and never did has `afk.on` false, and its pages show none of this.
-- **On the page.** Online now: "AFK" in place of "since …" on the chip, the name greyed (as heads, the head), and, where
+- **On the page.** Online now: "AFK" in place of "since …" on the chip, the name greyed (as heads, the head), after everyone
+  who isn't AFK unless an admin switched that off (`AFK_LAST`), and, where
   an admin switched it on, the Online now tile's count. Leaderboard, Find a player, the player card and the player page: "AFK" in amber where
   "online" was. Leaderboard: **Hide AFK** (each viewer's own pick, kept in their browser, on at first) ranks by active
   time under "Played (active)"; off, each bar's paler end is the AFK part and each part says its length on hover.

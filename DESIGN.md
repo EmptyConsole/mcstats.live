@@ -64,6 +64,7 @@ Always use the variable, never the hex. Dark follows the system unless the theme
 | `--warning` | `#f2ad1c` | `#f0b429` | Warnings, advancement markers, Liveview's controls being on |
 | `--admin-only` | `#9c6d00` | `#ebbd3e` | What only a server's admins see: the "Only admins see this" tag (`.adm-only-tag`, on a 13% wash of itself) and an admin-only section's title on Admin → Layout & UI. A gold that reads as text. Never a chart colour |
 | `--afk` | `#a06b00` | `#dcab45` | A player away from their keyboard: the word "AFK" wherever "online" would be green (chips, leaderboard, find box, player card), its badge and tags. A calm amber, the usual colour for "idle", darker than `--warning` so it reads as text. Never a chart colour |
+| `--afk-quiet` | 82% `--afk` on `--raise` | 65% `--afk` on `--raise` | "AFK" on an Online now chip, where several can sit in a row: the same amber, closer to the chip behind it |
 | `--critical` | `#dc4343` | `#e5534b` | Errors, deaths, destructive actions, unread badge |
 | `--lv0` | `#e5e7ea` | `#14171a` | Heatmap: near zero |
 | `--lv-green-1`…`4` | `#c9e6b9` `#93cf74` `#5aa83c` `#2f7a1c` | `#1d4519` `#2f7524` `#4fa537` `#8fdb6a` | Heatmap steps in green |

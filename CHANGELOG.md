@@ -32,7 +32,8 @@ Nothing yet.
 - **The setup, sign-in and account pages have some scenery**: a touch of sky at the top, and the overworld and the Nether along the bottom.
 - **Chat log: filter by whispers.** Type → Whispers finds the ones you sent or got, or everyone's for admins who can see all whispers.
 - **In-game commands match your server's mod**: the list leaves out commands its version doesn't have, and shows `/mcstats page` (needs mod 2.32.0) or `/mcstats link`, whichever it is there.
-- **Activity: Hide AFK shows the scale changing.** The Players online chart drops to the active players first, then zooms in on them. Turning it off zooms out first.
+- **Activity: Hide AFK shows the scale changing.** The Players online chart drops to the active players as it zooms in on them, in one smooth motion.
+- **Online now: AFK players are at the end**, after everyone who's playing, and the word AFK stands out less. Admins can switch the order off on Admin → Server, under AFK time.
 - Fixed: Admin → Analytics could say a returning player had been away a day longer than they were, depending on the time of day.
 - Fixed: the Filters button on the Chat log did nothing until you clicked into the search box.
 - Fixed: closing the steps for linking your account to chat and opening them again showed nothing.

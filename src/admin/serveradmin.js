@@ -37,6 +37,8 @@
 //                            and { afk: bool }                                  admins: whether AFK time is recorded
 //                                                                               and shown (src/stats/afk.js; on unless
 //                                                                               switched off)
+//                            and { afk_last: bool }                             admins: AFK players at the end of
+//                                                                               Online now (on unless switched off)
 //                            and { min_playtime: minutes | 0 }                  admins: leave players with less time on
 //                                                                               the server than that out of the lists of
 //                                                                               players (src/stats/hidden.js; 0 is off, as it
@@ -124,6 +126,8 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     // without input; null from a mod that doesn't report it)
     afk: t.settings.AFK !== '0',
     afk_after: afkAfter,
+    // whether AFK players are at the end of Online now
+    afk_last: t.settings.AFK_LAST !== '0',
     // the mod's config file as it comes, and where each edition keeps it, for the config file builder (Admin → Server),
     // which fills it in on the page; nothing is sent back (the key stays blank: it's only shown once, on /new)
     config_template: MOD.config_template,
@@ -228,6 +232,7 @@ export async function handleServerAdmin(t, request, url, who) {
     patch.MIN_PLAYTIME = m ? String(m) : '';
   }
   if (has('afk')) patch.AFK = b.afk === false || b.afk === '0' ? '0' : '';
+  if (has('afk_last')) patch.AFK_LAST = b.afk_last === false || b.afk_last === '0' ? '0' : '';
   if (has('banner')) patch.BANNER = b.banner === true || b.banner === '1' ? '1' : '0';
   if (has('banner_bg')) {
     if (b.banner_bg !== '' && !BANNER_BGS.includes(b.banner_bg)) return bad('The header backdrop is plain, the icon’s art, the accent color or night.', 'banner_bg');

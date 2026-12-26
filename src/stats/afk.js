@@ -28,9 +28,10 @@ export const afkOn = (env) => env.AFK !== '0';
 export const AFK_SLACK = 300;
 export const AFK_AFTER_MIN = 60, AFK_AFTER_MAX = 3600;
 
-// What the page needs to know to show AFK at all: { on, after }. It's on when the server's mod reports AFK now or
+// What the page needs to know to show AFK at all: { on, after, last }. It's on when the server's mod reports AFK now or
 // ever did (so a season recorded with it still shows it after the mod's setting is turned off).
 // `after` is the mod's own setting as its last list had it (seconds), null from a mod that doesn't report AFK.
+// `last`: whether AFK players are at the end of Online now (the AFK_LAST setting, on unless switched off).
 export async function afkState(env) {
   const [row, any] = await env.DB.batch([
     // (on a network, the backend heard from last: src/stats/backends.js)
@@ -38,7 +39,7 @@ export async function afkState(env) {
     env.DB.prepare('SELECT 1 AS x FROM afk LIMIT 1'),
   ]);
   const after = row.results[0]?.afk_after ?? null;
-  return { on: afkOn(env) && (after != null || any.results.length > 0), after };
+  return { on: afkOn(env) && (after != null || any.results.length > 0), after, last: env.AFK_LAST !== '0' };
 }
 
 // The check's part in it. away: Map uuid -> the moment they stopped (unix seconds), for the players this check

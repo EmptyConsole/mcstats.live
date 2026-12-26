@@ -73,7 +73,7 @@ describe('active and AFK time', () => {
     // five minutes with both playing
     for (let m = 0; m <= 5; m++) await minute(a, T0 + m * 60, both);
     expect(await rows(a, 'SELECT COUNT(*) AS n FROM afk')).toEqual([{ n: 0 }]);
-    expect((await get(a, '/api/status', view)).afk).toEqual({ on: true, after: 300 });
+    expect((await get(a, '/api/status', view)).afk).toEqual({ on: true, after: 300, last: true });
     // at the sixth check the mod says Steve has been idle since just before the first minute's check
     const stopped = T0 + 50;
     await minute(a, T0 + 360, [[ALEX, 'Alex'], [STEVE, 'Steve', stopped]]);
@@ -165,7 +165,7 @@ describe('turning it off', () => {
     expect((await (await settings(a, a.cookie, { afk: false })).json()).afk).toBe(false);
 
     // off: the page is told so, every figure reads as if nobody was ever AFK, and the checks stop recording it
-    expect((await get(a, '/api/status', view)).afk).toEqual({ on: false, after: 300 });
+    expect((await get(a, '/api/status', view)).afk).toEqual({ on: false, after: 300, last: true });
     expect((await get(a, `/api/leaderboard?${range}`, view)).players.every((p) => p.afk === 0)).toBe(true);
     expect((await get(a, `/api/snapshots?${range}`, view)).rows.every((r) => r[3] === 0)).toBe(true);
     expect((await get(a, `/api/hourly?${range}`, view)).rows.map((r) => [r[5], r[6]])).toEqual([[0, 2]]);
@@ -184,11 +184,23 @@ describe('turning it off', () => {
     expect((await get(a, `/api/leaderboard?${range}`, view)).players.find((p) => p.name === 'Steve').afk).toBe(120);
   });
 
+  it('AFK players at the end of Online now is on unless the admins switch it off', async () => {
+    const a = await makeServer('afk-last');
+    const view = await viewerCookie(a);
+    expect((await (await settings(a, a.cookie)).json()).afk_last).toBe(true);
+    expect((await settings(a, view, { afk_last: false })).status).toBe(403);
+    expect((await get(a, '/api/status', view)).afk.last).toBe(true);
+    expect((await (await settings(a, a.cookie, { afk_last: false })).json())).toMatchObject({ afk: true, afk_last: false });
+    expect((await get(a, '/api/status', view)).afk.last).toBe(false);
+    expect((await (await settings(a, a.cookie, { afk_last: true })).json()).afk_last).toBe(true);
+    expect((await get(a, '/api/status', view)).afk.last).toBe(true);
+  });
+
   it('a server whose mod never reported AFK shows none of it', async () => {
     const a = await makeServer('afk-none');
     await minute(a, T0, [[ALEX, 'Alex']], null);
     const status = await get(a, '/api/status', await viewerCookie(a));
-    expect(status.afk).toEqual({ on: false, after: null });
+    expect(status.afk).toEqual({ on: false, after: null, last: true });
     expect(status.last.afk).toBe(0);
   });
 });

@@ -1638,6 +1638,8 @@ function setCounter(node, text, value, animate) {
 /* ---------- chart tweening ---------- */
 
 const TWEEN_MS = 650;
+// Lines and scale changing apart (renderLineChart's scaleApart): how long in all, and the part of it the one ahead takes
+const APART_MS = 550, APART_LEAD = 0.7;
 const chartPrev = new Map(); // root -> what was last drawn, to tween from
 const tweens = new Map();
 const lerp = (a, b, e) => a + (b - a) * e;
@@ -1648,16 +1650,17 @@ function stopTween(root) {
   tweens.delete(root);
 }
 
-function tween(root, draw, ms = TWEEN_MS, then = null) {
+// draw is given how far along it is, eased, and the plain fraction of the time that's passed.
+function tween(root, draw, ms = TWEEN_MS) {
   stopTween(root);
   const t0 = performance.now();
   const step = (now) => {
     const k = Math.min(1, Math.max(0, now - t0) / ms);
-    draw(easeInOut(k));
+    draw(easeInOut(k), k);
     if (k < 1) tweens.set(root, requestAnimationFrame(step));
-    else { tweens.delete(root); then?.(); }
+    else tweens.delete(root);
   };
-  draw(0);
+  draw(0, 0);
   tweens.set(root, requestAnimationFrame(step));
 }
 
@@ -1931,8 +1934,9 @@ function lineTarget(opts) {
 //         ticks?, yMin? (the y-axis reaches at least this), whoAt?(t) (names, or { on, afk }), onPick?(t) when the plot is clicked,
 //         onDraw?(geometry) after every frame }
 // With animate, morphs from the previous drawing of the same range (domain, scale and values). With scaleApart as well,
-// the lines and the scale change one after the other, so it's plain to see that the scale isn't the same any more:
-// lines that get lower do so first, and then the scale zooms in on them; for higher ones it zooms out to make room first.
+// the lines and the scale move together but not in step, so it's plain to see that the scale isn't the same any more:
+// lines that get lower are a little ahead of the scale zooming in on them, and for higher ones the scale is a little
+// ahead, zooming out to make room (else they'd run off the top).
 function renderLineChart(root, opts, { animate = false, slide = 0, scaleApart = false } = {}) {
   const prev = chartPrev.get(root);
   const old = slide ? root.firstElementChild : null;
@@ -1981,10 +1985,12 @@ function renderLineChart(root, opts, { animate = false, slide = 0, scaleApart = 
     return;
   }
   const zoomIn = topOf(target) < topOf(start);
-  const lines = (e) => draw({ ...linesAt(e), ...scaleAt(zoomIn ? 0 : 1) });
-  const scale = (e) => draw({ ...linesAt(zoomIn ? 1 : 0), ...scaleAt(e), ...(e > 0 && e < 1 ? { ticks: glidingTicks(start, target, e) } : {}) });
-  const [first, second] = zoomIn ? [lines, scale] : [scale, lines];
-  tween(root, first, SLIDE_MS, () => tween(root, second, SLIDE_MS));
+  tween(root, (late, k) => {
+    if (k === 1) return draw(target);
+    const early = easeInOut(Math.min(1, k / APART_LEAD));
+    const e = zoomIn ? late : early; // the scale's
+    draw({ ...linesAt(zoomIn ? early : late), ...scaleAt(e), ticks: glidingTicks(start, target, e) });
+  }, APART_MS);
 }
 
 // The gridlines part-way (e) from one scale to another, as [value, opacity]: the ones only on the old scale fade out
@@ -3194,8 +3200,8 @@ function removeChip(chip, bg) {
 }
 
 // Keeps a row of chips in step with who's online; on live updates players pop in and pixel out.
-// bg: the color behind the row, which leaving chips dissolve into.
-function syncChips(list, players, bg = '--surface') {
+// bg: the color behind the row, which leaving chips dissolve into. afkLast: AFK players go to the end of the row.
+function syncChips(list, players, bg = '--surface', { afkLast = false } = {}) {
   const animate = live();
   const current = new Map([...list.querySelectorAll('.chip:not(.leaving)')].map((c) => [c.dataset.uuid, c]));
   const wanted = new Set(players.map((p) => p.uuid));
@@ -3217,6 +3223,23 @@ function syncChips(list, players, bg = '--surface') {
     const chip = makeChip(p);
     list.append(chip);
     if (animate) chip.classList.add('chip-enter');
+  }
+  if (afkLast) moveAfkLast(list, animate ? [...current.values()] : []);
+}
+
+// Puts the AFK chips after everyone else's, each group staying in the order it was in. glide: the chips that slide
+// from where they were.
+function moveAfkLast(list, glide) {
+  const chips = [...list.querySelectorAll('.chip:not(.leaving)')];
+  const away = chips.filter((c) => c.classList.contains('afk'));
+  if (chips.slice(chips.length - away.length).every((c) => c.classList.contains('afk'))) return;
+  const was = glide.filter((c) => chips.includes(c)).map((c) => [c, c.getBoundingClientRect()]);
+  list.append(...away);
+  for (const [chip, from] of was) {
+    const to = chip.getBoundingClientRect();
+    const dx = from.left - to.left, dy = from.top - to.top;
+    if (Math.abs(dx) + Math.abs(dy) < 1) continue;
+    chip.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: ROW_MOVE_MS, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
   }
 }
 
@@ -3243,9 +3266,10 @@ $('#online-scroll').addEventListener('scroll', (e) => syncLeaderboardFade(e.curr
 function renderOnlineChips() {
   const now = onlineNow();
   const list = archived() ? [] : now.online;
+  const afk = state.status?.afk; // (last: whether AFK players go at the end, Admin → Server)
   $('#now-online').hidden = !list.length;
   // (with AFK left out of this section in Admin → Layout & UI, everyone's chip is the same)
-  syncChips($('#online-list'), afkIn('now') ? list : list.map(({ afk, ...p }) => p));
+  syncChips($('#online-list'), afkIn('now') ? list : list.map(({ afk: _, ...p }) => p), '--surface', { afkLast: afk?.last !== false });
   applyHeads();
   const warn = $('#sample-warning');
   const st = state.status;
@@ -9764,7 +9788,7 @@ const minPlaytimeDraft = (f) => {
 
 // icon: undefined while it isn't changed, '' to remove it, or the new one as a data: URL (makeIcon)
 const srvDraftFrom = (d) => ({ name: d.name, slug: d.slug, public: d.public, indexable: !!d.indexable, password: '', confirm: '', accent: d.accent, tab_style: d.tab_style, extensions: [...d.extensions],
-  tz: d.tz || 'UTC', tz_viewer: !!d.tz_viewer, tz_pick: d.tz_pick !== false, data_note: d.data_note !== false, lang: d.lang || '', afk: d.afk !== false,
+  tz: d.tz || 'UTC', tz_viewer: !!d.tz_viewer, tz_pick: d.tz_pick !== false, data_note: d.data_note !== false, lang: d.lang || '', afk: d.afk !== false, afk_last: d.afk_last !== false,
   min_on: d.min_playtime > 0, min_mins: String(d.min_playtime || 5),
   extension_opts: Object.fromEntries((d.extension_options || []).map((o) => [`${o.extension}.${o.key}`, o.value])),
   about: d.about || '', about_short: d.about_short || '', banner: d.banner || '', banner_bg: d.banner_bg || '', icon: undefined, layout: fullLayout(d.layout) });
@@ -9817,6 +9841,7 @@ function srvChanges() {
   if (f.tz_pick !== (d.tz_pick !== false)) out.push(f.tz_pick ? LA('Viewers can pick their own time zone') : LA('Viewers can’t pick their own time zone'));
   if (f.lang !== (d.lang || '')) out.push(LA('Language: {old} → {new}', { old: langName(d, d.lang), new: langName(d, f.lang) }));
   if (f.afk !== (d.afk !== false)) out.push(f.afk ? LA('AFK time: recorded, and shown apart from time played') : LA('AFK time: not recorded or shown'));
+  if (f.afk_last !== (d.afk_last !== false)) out.push(f.afk_last ? LA('AFK players: at the end of Online now') : LA('AFK players: mixed in with everyone in Online now'));
   if (minPlaytimeDraft(f) !== (d.min_playtime || 0)) out.push(minPlaytimeDraft(f)
     ? LA('Players with under {time} played: left out of the leaderboard and the player search', { time: LAn(minPlaytimeDraft(f), '{n} minute', '{n} minutes') })
     : LA('Players with little playtime: listed like everyone else'));
@@ -9878,6 +9903,7 @@ async function srvSave() {
   if (f.lang !== (d.lang || '')) body.lang = f.lang;
   if (f.data_note !== (d.data_note !== false)) body.data_note = f.data_note;
   if (f.afk !== (d.afk !== false)) body.afk = f.afk;
+  if (f.afk_last !== (d.afk_last !== false)) body.afk_last = f.afk_last;
   if (minPlaytimeDraft(f) !== (d.min_playtime || 0)) body.min_playtime = minPlaytimeDraft(f);
   if (f.accent !== d.accent) body.accent = f.accent;
   if (f.tab_style !== d.tab_style) body.tab_style = f.tab_style;
@@ -9916,7 +9942,7 @@ async function srvSave() {
     // a new address is a new page; a new name is on every page's title; a new time zone moves every day and hour shown: load it afresh
     if (r.moved) { srv.draft = null; location.href = `${r.moved}#/admin/server`; return; }
     // extensions and their settings change what the page itself draws (a tab, its name): the same
-    if (body.name || body.extensions || body.tz || 'tz_viewer' in body || 'tz_pick' in body || 'lang' in body || 'afk' in body || body.extension_options) { srv.draft = null; location.reload(); return; }
+    if (body.name || body.extensions || body.tz || 'tz_viewer' in body || 'tz_pick' in body || 'lang' in body || 'afk' in body || 'afk_last' in body || body.extension_options) { srv.draft = null; location.reload(); return; }
     srv.data = r;
     srv.draft = srvDraftFrom(r);
     toast(LA('Saved'));
@@ -10324,11 +10350,11 @@ function renderServerAdmin(focusKey) {
       there?.odd ? LA('This zone isn’t a whole number of hours from UTC, so hours and days on the charts sit up to 45 minutes off.') : ''].filter(Boolean).join(' '), 'tz');
 
   // whether each viewer sees times in their own zone, and whether they may pick one in the footer
-  const check = (key, label) => {
-    const box = el('input', { type: 'checkbox', 'data-fk': `srv:${key}` });
+  const check = (key, label, off = false) => {
+    const box = el('input', { type: 'checkbox', 'data-fk': `srv:${key}`, disabled: off ? '' : null });
     box.checked = f[key];
     box.addEventListener('change', () => { f[key] = box.checked; redraw(`srv:${key}`); });
-    return el('label', { class: 'srv-check' }, box, el('span', { text: label }));
+    return el('label', { class: `srv-check${off ? ' srv-check-off' : ''}` }, box, el('span', { text: label }));
   };
   const tzViewerField = field(LA('Viewers’ time'), check('tz_viewer', LA('Show times in each viewer’s own time zone')),
     LA('Each visitor sees times and days in the zone their browser is set to, instead of the one above.'), 'tz_viewer');
@@ -10346,7 +10372,8 @@ function renderServerAdmin(focusKey) {
   /* ---- AFK time (src/stats/afk.js) ---- */
   // what the server's mod last said makes a player AFK (seconds without input); none from a mod that doesn't report it
   const afkAfter = d.afk_after ?? state.status?.afk?.after;
-  const afkField = field(LA('AFK time'), check('afk', LA('Tell AFK time apart from time played')),
+  const afkField = field(LA('AFK time'), el('div', { class: 'srv-checks' }, check('afk', LA('Tell AFK time apart from time played')),
+    check('afk_last', LA('Move AFK players to the end of Online now'), !f.afk)),
     [LA('Players with no mouse or keyboard input are marked AFK, and that time is shown apart from their active playtime. Off, nothing is recorded as AFK; earlier AFK time returns when it’s back on.'),
       afkAfter ? LA('A player is AFK after {time} without input (afk_after_minutes in the mod’s config).', { time: LAn(Math.round(afkAfter / 60), '{n} minute', '{n} minutes') })
         : LA('Needs mod 2.17.0 or newer, with afk_detection=true in its config.')].join(' '), 'afk');
