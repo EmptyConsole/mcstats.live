@@ -1648,14 +1648,14 @@ function stopTween(root) {
   tweens.delete(root);
 }
 
-function tween(root, draw) {
+function tween(root, draw, ms = TWEEN_MS, then = null) {
   stopTween(root);
   const t0 = performance.now();
   const step = (now) => {
-    const k = Math.min(1, (now - t0) / TWEEN_MS);
+    const k = Math.min(1, Math.max(0, now - t0) / ms);
     draw(easeInOut(k));
     if (k < 1) tweens.set(root, requestAnimationFrame(step));
-    else tweens.delete(root);
+    else { tweens.delete(root); then?.(); }
   };
   draw(0);
   tweens.set(root, requestAnimationFrame(step));
@@ -1930,8 +1930,10 @@ function lineTarget(opts) {
 // opts: { key, from, to, step, series: [{ name, cls, color, area, pts: [{t, v, down}] }], fmtValue, fmtTime,
 //         ticks?, yMin? (the y-axis reaches at least this), whoAt?(t) (names, or { on, afk }), onPick?(t) when the plot is clicked,
 //         onDraw?(geometry) after every frame }
-// With animate, morphs from the previous drawing of the same range (domain, scale and values).
-function renderLineChart(root, opts, { animate = false, slide = 0 } = {}) {
+// With animate, morphs from the previous drawing of the same range (domain, scale and values). With scaleApart as well,
+// the lines and the scale change one after the other, so it's plain to see that the scale isn't the same any more:
+// lines that get lower do so first, and then the scale zooms in on them; for higher ones it zooms out to make room first.
+function renderLineChart(root, opts, { animate = false, slide = 0, scaleApart = false } = {}) {
   const prev = chartPrev.get(root);
   const old = slide ? root.firstElementChild : null;
   const target = lineTarget(opts);
@@ -1957,19 +1959,49 @@ function renderLineChart(root, opts, { animate = false, slide = 0 } = {}) {
       return s.pts.map((p) => (byT.has(p.t) ? byT.get(p.t) : tail));
     }),
   };
-  tween(root, (e) => drawLineChart(root, opts, {
+  // (each frame is kept as what was last drawn, so a change part-way through carries on from there)
+  const draw = (f) => {
+    chartPrev.set(root, { key: opts.key, opts, frame: f });
+    drawLineChart(root, opts, f);
+  };
+  const topOf = (f) => f.ytop ?? f.ymax;
+  const scaleAt = (e) => ({
+    ymax: lerp(start.ymax, target.ymax, e),
+    ytop: lerp(topOf(start), topOf(target), e),
+    ystep: e < 0.5 ? start.ystep : target.ystep,
+  });
+  const linesAt = (e) => ({
     from: lerp(start.from, target.from, e),
     to: lerp(start.to, target.to, e),
-    ymax: lerp(start.ymax, target.ymax, e),
-    ytop: lerp(start.ytop ?? start.ymax, target.ytop ?? target.ymax, e),
-    ystep: e < 0.5 ? start.ystep : target.ystep,
     left: target.left,
     vals: target.vals.map((vs, k) => vs.map((v, i) => lerp(start.vals[k][i], v, e))),
-  }));
+  });
+  if (!scaleApart || topOf(start) === topOf(target)) {
+    tween(root, (e) => draw(e < 1 ? { ...linesAt(e), ...scaleAt(e) } : target));
+    return;
+  }
+  const zoomIn = topOf(target) < topOf(start);
+  const lines = (e) => draw({ ...linesAt(e), ...scaleAt(zoomIn ? 0 : 1) });
+  const scale = (e) => draw({ ...linesAt(zoomIn ? 1 : 0), ...scaleAt(e), ...(e > 0 && e < 1 ? { ticks: glidingTicks(start, target, e) } : {}) });
+  const [first, second] = zoomIn ? [lines, scale] : [scale, lines];
+  tween(root, first, SLIDE_MS, () => tween(root, second, SLIDE_MS));
+}
+
+// The gridlines part-way (e) from one scale to another, as [value, opacity]: the ones only on the old scale fade out
+// and the ones only on the new one fade in, as morphAxis does while paging.
+function glidingTicks(a, b, e) {
+  const on = (f) => {
+    const vs = [];
+    for (let v = 0; v <= f.ymax + 1e-9; v += f.ystep) vs.push(v);
+    return vs;
+  };
+  const old = on(a), cur = on(b);
+  return [...old.filter((v) => !cur.includes(v)).map((v) => [v, 1 - e]), ...cur.map((v) => [v, old.includes(v) ? 1 : e])];
 }
 
 // f.ymax is the top gridline; f.ytop, when given, is the top of the plot, a little above it, so a
 // line can peak a bit past the top gridline without the scale jumping (see onlineScale).
+// f.ticks, while the scale is changing, is the gridlines to draw and how faint each is (see glidingTicks).
 function drawLineChart(root, opts, f) {
   root.replaceChildren();
   const { step, series } = opts;
@@ -2002,8 +2034,10 @@ function drawLineChart(root, opts, f) {
   svg.dataset.top = m.t;
   svg.dataset.ph = ph;
   svg.dataset.ymax = ytop; // what morphAxis places the gridlines by
-  for (let v = 0; v <= ymax + 1e-9; v += ystep) {
-    const tick = sv('g', { class: 'ytick' });
+  const ticks = f.ticks || [];
+  if (!f.ticks) for (let v = 0; v <= ymax + 1e-9; v += ystep) ticks.push([v, 1]);
+  for (const [v, opacity] of ticks) {
+    const tick = sv('g', { class: 'ytick', ...(opacity < 1 ? { opacity } : {}) });
     tick.dataset.v = v;
     if (v > 0) tick.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: 'gridline' }));
     const t = sv('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'axis-text' });
@@ -3606,10 +3640,11 @@ $('#tl-team').addEventListener('click', (e) => {
   syncTlTeamToggle();
   loadTimeline().catch((err) => showError(err.message));
 });
-// Hide AFK, under the chart's key: this viewer's pick, kept for next time.
+// Hide AFK, under the chart's key: this viewer's pick, kept for next time. The scale changes apart from the lines, so
+// a zoomed-in chart of fewer players isn't mistaken for the same one (see renderLineChart).
 $('#tl-afk').addEventListener('change', (e) => {
   remember(AFK_PICKS.tl[0], e.target.checked ? '1' : '0');
-  loadTimeline().catch((err) => showError(err.message));
+  loadTimeline(0, { scaleApart: true }).catch((err) => showError(err.message));
 });
 rosterLoad.then(() => {
   syncTlTeamToggle();
@@ -3681,7 +3716,7 @@ function shareSeries(pts, counts) {
   }).reverse();
 }
 
-async function loadTimeline(slide = 0) {
+async function loadTimeline(slide = 0, { scaleApart = false } = {}) {
   const w = tlCtl.get();
   const r = resolveWindow(w);
   const { from, to } = r;
@@ -3793,7 +3828,7 @@ async function loadTimeline(slide = 0) {
   } else {
     opts.yScale = onlineScale;
   }
-  renderLineChart($('#timeline'), opts, { animate: live(), slide });
+  renderLineChart($('#timeline'), opts, { animate: live() || (scaleApart && !reducedMotion()), slide, scaleApart });
   if ($('#timeline').matches(':hover')) preloadTimeline(); // being read or scrolled: have the next stretch ready
 }
 
