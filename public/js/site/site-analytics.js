@@ -640,12 +640,13 @@
     return people;
   }
 
-  // The same for the agents commits were made with, with "Human" for those made without one.
-  const GH_AGENTS = [['Claude', 'Claude', 'var(--sa-orange)'], ['Cursor', 'Cursor', 'var(--sa-2)'], ['Other', 'Other agents', 'var(--muted)'], ['', 'Human', 'var(--sa-yellow)']];
+  // The same for the agents commits were made with, with "Human" for those made without one. White, grey and black, whichever the
+  // theme, so they're outlined (edge): one of them is always close to the panel's own color.
+  const GH_AGENTS = [['Claude', 'Claude', '#fff'], ['Cursor', 'Cursor', '#8a8a8a'], ['Other', 'Other agents', 'var(--sa-2)'], ['', 'Human', '#000']];
   const ghAgents = (every) => GH_AGENTS.filter(([agent]) => every.some((c) => c.agent === agent))
-    .map(([agent, label, color]) => ({ label, color, has: (c) => c.agent === agent }));
+    .map(([agent, label, color]) => ({ label, color, edge: true, has: (c) => c.agent === agent }));
 
-  // A pie of rows [{ label, color, value }], clockwise from the top, with who's who, their number and share beside it.
+  // A pie of rows [{ label, color, value, edge? }], clockwise from the top, with who's who, their number and share beside it.
   function pie(rows, label) {
     const whole = rows.reduce((a, r) => a + r.value, 0);
     const R = 80;
@@ -658,15 +659,16 @@
       const slice = share === 1
         ? s('circle', { r: R, fill: r.color })
         : s('path', { d: `M0,0L${at(from)}A${R},${R} 0 ${share > 0.5 ? 1 : 0} 1 ${at(from + share)}Z`, fill: r.color, stroke: 'var(--surface)', 'stroke-width': 2, 'stroke-linejoin': 'round' });
-      const show = (ev) => showTip(ev.clientX, ev.clientY, [tipRow(r.label, `${fmt(r.value)} · ${pct(r.value, whole)}`, r.color)]);
+      const show = (ev) => showTip(ev.clientX, ev.clientY, [tipRow(r.label, `${fmt(r.value)} · ${pct(r.value, whole)}`, r.color, r.edge ? 'edge' : undefined)]);
       slice.addEventListener('pointermove', show);
       slice.addEventListener('pointerdown', show);
       slice.addEventListener('pointerleave', hideTip);
       svg.append(slice);
       from += share;
     }
+    if (rows.some((r) => r.edge)) svg.append(s('circle', { r: R + 0.5, fill: 'none', stroke: 'var(--muted)', 'stroke-width': 1, 'pointer-events': 'none' }));
     return h('div', { class: 'sa-pie' }, svg, h('table', { class: 'sa-table' }, h('tbody', {}, rows.map((r) => h('tr', {},
-      h('td', {}, h('span', { class: 'sa-pie-who' }, h('i', { class: 'sa-key', style: `background:${r.color}` }), r.label)),
+      h('td', {}, h('span', { class: 'sa-pie-who' }, h('i', { class: `sa-key${r.edge ? ' edge' : ''}`, style: `background:${r.color}` }), r.label)),
       h('td', { class: 'num', text: fmt(r.value) }), h('td', { class: 'num', text: pct(r.value, whole) }))))));
   }
 
@@ -727,7 +729,7 @@
     const byAgent = view.committed === 'agents';
     const counted = byAgent ? every.filter((c) => c.day >= from) : mine;
     const who = card('Who committed', `${fmt(counted.length)} commits in ${rangeName()}`,
-      counted.length ? pie((byAgent ? ghAgents(every) : people).map((p) => ({ label: p.label, color: p.color, value: counted.filter(p.has).length })), 'Who committed') : h('p', { class: 'sa-note', text: 'No commits in this range.' }));
+      counted.length ? pie((byAgent ? ghAgents(every) : people).map((p) => ({ label: p.label, color: p.color, edge: p.edge, value: counted.filter(p.has).length })), 'Who committed') : h('p', { class: 'sa-note', text: 'No commits in this range.' }));
     $('.card-head', who).append(seg([['people', 'People'], ['agents', 'Agents']], view.committed, (v) => { view.committed = v; store.set('committed', v); render(); }, 'Who committed, by'));
     out.push(h('div', { class: 'grid2' },
       who,
