@@ -1,18 +1,15 @@
-// The changelogs as data, for /internal/changelog (src/site/internal.js; public/js/site/internal.js draws it): the site's own timeline
-// (CHANGELOG.md) and the mod's (mod/CHANGELOG.md). Both files are bundled into the Worker as they are (the "rules" in wrangler.jsonc),
-// so the page always says what the live version's changelogs say, with nothing to copy or regenerate.
+// CHANGELOG.md as data, for /internal/changelog (src/site/internal.js; public/js/site/internal.js draws it). The file is bundled into
+// the Worker as it is (the "rules" in wrangler.jsonc), so the page always says what the live version's changelog says, with nothing
+// to copy or regenerate.
 //
-//   GET /api/internal/changelog    { areas: [{ id, name }], full: [entry], mod: [entry] }, both newest first
-//     entry     { id, date, version, versions, note, who, summary, urgent, sections: [{ title, part, items }] }
-//               a day (or Unreleased, with no date) in the full one, a release in the mod's
+//   GET /api/internal/changelog    { areas: [{ id, name }], entries: [entry] }, newest first
+//     entry     { id, date, versions, note, who, sections: [{ title, part, items }] }: one person's day (or Unreleased, with no date)
 //     item      { text, more: [text], area, breaking }: a bullet and the bullets under it, still in Markdown
 //
-// AGENTS.md ("Versions and the changelog") says how the files are written. src/mod/changelog.js reads the mod's for its update
-// notices: shortened and as plain text, which is why it isn't used here.
-import FULL from '../../CHANGELOG.md';
-import MOD from '../../mod/CHANGELOG.md';
+// AGENTS.md ("Versions and the changelog") says how the file is written. The mod's own, mod/CHANGELOG.md, is src/mod/changelog.js's.
+import FILE from '../../CHANGELOG.md';
 
-// What a change is about. The files don't say, so it's the first of these a change mentions; two that start at the same place go by
+// What a change is about. The file doesn't say, so it's the first of these a change mentions; two that start at the same place go by
 // this order, which is why "Admin → Liveview" is Liveview and Admin comes last. A new part of the site gets a line here.
 const AREAS = [
   ['internal', 'Internal pages', /site analytics|github stats|(the |site’s |site's )?internal pages|\/internal\b|the changelog|google analytics/i],
@@ -46,28 +43,21 @@ export function areaOf(text, fallback = OTHER) {
   return best;
 }
 
-const slug = (version, date) => `${version.replace(/\./g, '')}${date ? `-${date}` : ''}`; // as GitHub makes it, so links to one work here too
-
-function fullHeading(text) {
-  if (/^unreleased$/i.test(text)) return { id: 'unreleased', date: null, version: null, versions: [], note: null, who: null };
+function heading(text) {
+  if (/^unreleased$/i.test(text)) return { id: 'unreleased', date: null, versions: [], note: null, who: null };
   const [date, ...rest] = text.split(' · ').map((s) => s.trim());
   if (!/^\d{4}-\d\d-\d\d$/.test(date)) return null;
   const versions = /^mod \d/.test(rest[0] || '') ? rest.shift().slice(4).split(/,\s*/) : [];
   // the name of whoever made the changes comes last; anything left before it is a note ("Paper plugin")
   const who = rest.pop() || null, note = rest.join(' · ') || null;
-  return { id: `${date}${who ? `-${who.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')}` : ''}`, date, version: null, versions, note, who };
+  return { id: `${date}${who ? `-${who.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')}` : ''}`, date, versions, note, who };
 }
-function modHeading(text) {
-  const m = /^(\d+\.\d+\.\d+\S*)\s*(?:\((\d{4}-\d\d-\d\d)\))?/.exec(text);
-  return m && { id: slug(m[1], m[2]), date: m[2] ?? null, version: m[1], versions: [m[1]], note: null, who: null };
-}
-
-// Either file's Markdown as entries. Lines before the first heading that's a day or a release say how the file is kept, and are left out.
-function parse(md, heading, isMod) {
+// The file's Markdown as entries. Lines before the first heading that's a day say how the file is kept, and are left out.
+export function parseChangelog(md) {
   const out = [];
   let entry = null, section = null, block = null;
   const open = (title) => {
-    const part = isMod || /^mod\b/i.test(title) ? 'mod' : /^discord/i.test(title) ? 'discord' : title ? 'website' : null;
+    const part = /^mod\b/i.test(title) ? 'mod' : /^discord/i.test(title) ? 'discord' : title ? 'website' : null;
     section = { title, part, items: [] };
     entry.sections.push(section);
   };
@@ -77,7 +67,7 @@ function parse(md, heading, isMod) {
       block = null;
       if (h[1] === '##') {
         const found = heading(h[2]);
-        entry = found && { ...found, summary: null, urgent: null, sections: [] };
+        entry = found && { ...found, sections: [] };
         section = null;
         if (entry) out.push(entry);
       } else if (entry) open(h[2]);
@@ -97,17 +87,11 @@ function parse(md, heading, isMod) {
     } else if (block?.kind === 'text') block.item.text += ` ${line.trim()}`;
     else {
       if (!section) open('');
-      block = { kind: 'text', item: { text: line.trim(), more: [], prose: true } };
+      block = { kind: 'text', item: { text: line.trim(), more: [] } };
       section.items.push(block.item);
     }
   }
   for (const e of out) {
-    // a release's opening words are its summary, unless they're all it says
-    if (isMod && e.sections[0]?.title === '') {
-      const items = e.sections[0].items;
-      if (/^\*\*Urgent:?\*\*/i.test(items[0]?.text)) e.urgent = items.shift().text.replace(/^\*\*Urgent:?\*\*:?\s*/i, '') || 'This release fixes something serious.';
-      if (items[0]?.prose && (items.length > 1 || e.sections.length > 1)) e.summary = items.shift().text;
-    }
     for (const s of e.sections) {
       s.items = s.items.filter((i) => i.text !== 'Nothing yet.').map(({ text, more }) => ({
         text, more, breaking: /^\*\*Breaking:?\*\*/i.test(text),
@@ -116,21 +100,13 @@ function parse(md, heading, isMod) {
     }
     e.sections = e.sections.filter((s) => s.items.length);
   }
-  return out.filter((e) => e.sections.length || e.summary);
-}
-
-export const parseFull = (md) => parse(md, fullHeading, false);
-// The mod's own file names nobody: a release is by whoever's heading in the full one has it.
-export function parseMod(md, full = []) {
-  const by = new Map(full.flatMap((e) => e.versions.map((v) => [v, e.who])));
-  return parse(md, modHeading, true).map((e) => ({ ...e, who: by.get(e.version) ?? null }));
+  return out.filter((e) => e.sections.length);
 }
 
 let made = null; // the files can't change while this version of the Worker runs
 export function changelog() {
   if (!made) {
-    const full = parseFull(FULL);
-    made = { areas: [...AREAS.map(([id, name]) => ({ id, name })), { id: OTHER, name: 'Everything else' }], full, mod: parseMod(MOD, full) };
+    made = { areas: [...AREAS.map(([id, name]) => ({ id, name })), { id: OTHER, name: 'Everything else' }], entries: parseChangelog(FILE) };
   }
   return made;
 }

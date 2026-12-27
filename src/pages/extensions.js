@@ -254,9 +254,9 @@ export const extensionList = (settings) => {
 // Whether a server (its settings, or the env made from them: src/core/tenantenv.js) has an extension switched on.
 export const hasExtension = (settings, id) => extensionList(settings).includes(id);
 
-// Whether this sign-in may switch an extension on or off here: owners and admins (src/accounts/roles.js canManage), and only
-// the site's operators for one marked superOnly.
-export const canSwitchExtension = (id, perms, canManage) => !!EXTENSIONS[id] && (perms.super || (canManage && !EXTENSIONS[id].superOnly));
+// Whether this sign-in may switch an extension on or off here: owners and admins (src/accounts/roles.js canManage), and for one
+// marked superOnly, only those of them who are the site's operators too.
+export const canSwitchExtension = (id, perms, canManage) => !!EXTENSIONS[id] && canManage && (perms.super || !EXTENSIONS[id].superOnly);
 
 // A list setting's ids: letters, digits, _ . - : (stat ids, item ids).
 const ID_LIST_RE = /^[A-Za-z0-9_.:-]{1,48}$/;

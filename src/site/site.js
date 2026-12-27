@@ -23,7 +23,7 @@
 //                                           anything (its name and address are free again). Its owner only.
 //   GET  /api/site/mine, POST /api/site/mine/order, /mine/remove   the account's own list of servers (src/accounts/myservers.js)
 // Everything but /join and /mod needs an mcstats account to be signed in (src/accounts/account.js); everything under
-// /servers/<slug> is for that server's owner (or a super admin) only.
+// /servers/<slug> is for that server's owner only.
 import { MOD } from '../mod/modinfo.gen.js';
 import {
   checkPassword, cleanEmail, cookie, DAY, EMAIL_RE, hashPassword, joinLinkPath, MAX_PASSWORD, MIN_PASSWORD, newApiKey, passwordStamp,
@@ -221,7 +221,7 @@ export async function handleSite(request, env, url) {
   if (!m) return json({ error: 'not found' }, 404);
   const row = await serverBySlug(env, m[1], { fresh: true });
   // someone else's server looks the same as no server
-  if (!row || (row.owner_email !== email && !isSuper(env, { email }))) return json({ error: 'not found' }, 404);
+  if (!row || row.owner_email !== email) return json({ error: 'not found' }, 404);
   const stub = tenantStub(env, row.id);
   const action = m[2] || '';
   const step = async () => Math.min(STEPS, (await env.DIRECTORY.prepare('SELECT step FROM wizard WHERE server_id = ?').bind(row.id).first())?.step ?? STEPS);

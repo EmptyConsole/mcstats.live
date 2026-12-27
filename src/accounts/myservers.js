@@ -107,7 +107,7 @@ async function listed(env, account) {
     const players = c.access ? c.players || [] : [];
     return {
       ...base,
-      role: c.role, super: c.super, viewer: c.viewer, public: c.public, access: c.access,
+      role: c.role, viewer: c.viewer, public: c.public, access: c.access,
       linking: !!c.linking, player: c.player ?? null, // players can link themselves there, and who this account is (/account)
       ...(c.access ? { status: c.status, online: c.online, max: c.max, players: players.slice(0, NAMED), more: Math.max(0, c.online - Math.min(players.length, NAMED)) } : {}),
     };

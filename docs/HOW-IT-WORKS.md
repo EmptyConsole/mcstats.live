@@ -161,7 +161,7 @@ without stopping the mod like this:
   there: being a member of A makes you nobody on B.
 - **Roles** are per server: `owner`, `admin`, `member` (src/accounts/roles.js), each a starting set of the five permissions.
   Owners and admins can do the same things (the Roles tab, the address, password and visibility, Discord linking),
-  except that only an owner makes owners, and no one but a super admin changes or removes an owner.
+  except that only an owner makes owners, and no one changes or removes an owner.
   Every admin check asks "is this email an admin *of this server*".
 - **Caches** are per server: the `cache` table is in each server's own database, and Liveview's assets are cached
   under the server's id. Only the game's own textures and Mojang skins are shared, keyed by version and name.
@@ -618,7 +618,7 @@ signing in on it; owners add admins and members here (or on `/new`), switch sing
 
 **Making an owner**: the role dropdown's **Owner…** opens a dialog that says what an owner can do and asks for the
 account password of whoever is doing it (checked by the server; 5 tries in 10 minutes). An owner can't be changed
-back or removed from the page afterwards, only by a super admin.
+back or removed from the page afterwards.
 
 **Chats as** is who each member's messages from the Chat log come from: their **player** (the one Admin → Players
 links their email to) or **Admin** (the yellow Admin tag instead of a name). It's a dropdown wherever there's a
@@ -629,14 +629,14 @@ with none can't send until they're linked or set to Admin.
 server's own say, which a tick here can't give (see [Liveview](#liveview)).
 
 **Super admins** are the account emails in the `SUPER_ADMIN_EMAIL` secret (comma-separated): the site's operators.
-Signed in on any server, they can do everything there. They're never in a server's list of roles, for anyone, and can't be changed from the page
-(which doesn't say why): which accounts they are is nobody else's to know. Nor is their email given as who judged a rewind.
+They run the [internal pages](#internal-pages). On a server they're like any other account: they have the role its own list gives them, and none if it doesn't have them (a private one
+they haven't joined doesn't let them in). The only thing it adds is that one who's an owner or admin of a server can switch the extensions there that are the operators' alone (Egg SMP).
 
 ```bash
 npx wrangler secret put SUPER_ADMIN_EMAIL
 ```
 
-For local development, add `SUPER_ADMIN_EMAIL=` with your `DEV_EMAIL` to `.dev.vars`.
+For local development, add `SUPER_ADMIN_EMAIL=` with your `DEV_EMAIL` to `.dev.vars`. To run a local server, make it at `/new` signed in to that account.
 
 **Staff by Minecraft name** (the card under the table, `src/moderation/staff.js`) sets mods and admins by the name they play under. In
 game they can use `/mcstats flag` without the hour's wait and, on partner servers, `/mcstats record`. On the site they get
@@ -1513,8 +1513,8 @@ engines are kept out (`X-Robots-Tag`, a robots tag, and `/robots.txt`). `/site-a
 | `/internal/analytics` | the site's own numbers ([Site analytics](#site-analytics)) |
 | `/internal/github` | who has been committing |
 | `/internal/servers` | **Servers and limits**: every server with its tier and what it has used of its [limits](#usage-limits). Tier, single limits, and whether it's under **Our partners** on the landing page are changed here |
-| `/internal/changelog` | **Changelog**: `CHANGELOG.md` and `mod/CHANGELOG.md`, with filters for time, website or mod, section, and who. Everyone who's let in to any of these sees it |
-| `/internal/roles` | which accounts see which of these, and who may change servers. Everyone who's let in to any of these sees it; only super admins change it |
+| `/internal/changelog` | **Changelog**: `CHANGELOG.md`, with filters for time, website or mod, section, and who. Everyone who's let in to any of these sees it |
+| `/internal/roles` | which accounts see which of these, and who may change servers: super admins only |
 
 **Who gets in**: the super admins (`SUPER_ADMIN_EMAIL`), and the accounts they let in (`internal_access`), signed in to their mcstats account. Anyone else gets a plain **Not authorized** page
 (403, with a link to sign in when nobody is), the scripts aren't served and the API says `not authorized`. `internal`, `site-analytics` and `siteanalytics` can't be a server's address
@@ -1522,9 +1522,8 @@ engines are kept out (`X-Robots-Tag`, a robots tag, and `/robots.txt`). `/site-a
 
 **Private servers** are listed too, but by name, address and what they've used of their limits, which is all their objects send. Nothing else about them is there.
 
-**The changelog** (`src/site/changelog.js`) is the two Markdown files themselves, bundled into the Worker as text (`rules` in `wrangler.jsonc`), so every deploy brings the page up to date. The
-files don't say which part of the site a change is about: that's the first one it mentions (`AREAS`). The name is the end of a day's heading; a mod release is by whoever's heading in
-`CHANGELOG.md` lists it. The filters are in the page's address, so a view can be linked to.
+**The changelog** (`src/site/changelog.js`) is the Markdown file itself, bundled into the Worker as text (`rules` in `wrangler.jsonc`), so every deploy brings the page up to date. The
+file doesn't say which part of the site a change is about: that's the first one it mentions (`AREAS`). The name is the end of a day's heading. Mod versions link to their notes on GitHub. The filters are in the page's address, so a view can be linked to.
 
 **Our partners** on the landing page (`src/site/partners.js`): two banners were made by hand in `public/index.html`, marked with their server's id, and the Worker takes one out when it isn't
 chosen. Any other chosen server gets one made from its own name, icon, description and address. Only a public server's shows. A change shows within a minute.
@@ -1675,7 +1674,7 @@ npm run dev               # http://localhost:8787: Link a server; account codes 
 db:migrate:local && npm run seed:local` fills the old single-server database, and `OPS_TOKEN=… JOIN_PASSWORD=… npm run
 copy-tenant -- --url http://localhost:8787 --owner you@example.org --local` copies it into a server.
 
-**Liveview locally**: add `ADMIN_EMAIL=` and `SUPER_ADMIN_EMAIL=` with your `DEV_EMAIL` to `.dev.vars`, then run the mod against the local
+**Liveview locally**: add your `DEV_EMAIL` to `.dev.vars`, make the server at `/new` signed in to that account (so it's the owner's), then run the mod against the local
 dashboard: in `mod/run/config/mcstats-chat.properties` set `url=http://localhost:8787/api/ingest/chat` and `token=`
 to the `CHAT_INGEST_TOKEN` above, accept the EULA in `mod/run/eula.txt`, and `cd mod && ./gradlew runServer`. Then
 open `http://localhost:8787/#/live`. Set

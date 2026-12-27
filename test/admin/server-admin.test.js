@@ -143,7 +143,10 @@ describe('who can change what', () => {
     expect((await (await settings(a, owner, { extensions: ['mmocore'] })).json()).extensions).toEqual(['mmocore']);
     expect(await page(a.slug, owner)).toContain('<script src="/extensions/mmocore/extension.js" defer></script>');
 
-    const operator = await idCookie(a, 'operator@example.org');
+    // an operator switches it where they're an admin, and nothing where they aren't
+    const outsider = await idCookie(a, 'operator@example.org');
+    expect([401, 403]).toContain((await settings(a, outsider, { extensions: ['eggsmp'] })).status);
+    const operator = await invite(a, 'operator@example.org', 'admin');
     const state = await (await settings(a, operator)).json();
     expect(state.known_extensions.map((x) => x.id)).toContain('eggsmp');
     expect(state.known_extensions.find((x) => x.id === 'eggsmp').locked).toBeUndefined();

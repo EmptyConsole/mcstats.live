@@ -290,11 +290,11 @@ export async function playerFor(env, email, perms = null) {
   const own = await connectedPlayer(env.DB, email);
   if (own) {
     const t = await env.DB.prepare('SELECT team FROM roster WHERE season = ? AND ign = ? COLLATE NOCASE').bind(currentSeason(env), own.name).first();
-    const staff = perms && (perms.super || perms.role === 'owner' || perms.role === 'admin');
+    const staff = perms && (perms.role === 'owner' || perms.role === 'admin');
     const leftOut = !staff && (await leftOutByGroup(env.DB, await readChatLink(env.DB), own.uuid));
     return { ign: own.name, team: t?.team ?? null, connected: true, ...(leftOut && { left_out: true }) };
   }
-  if (perms && (perms.super || perms.role === 'owner' || perms.role === 'admin')) return { admin: true };
+  if (perms && (perms.role === 'owner' || perms.role === 'admin')) return { admin: true };
   if (perms) {
     const p = await playerElsewhere(env, email, await readChatLink(env.DB)).catch((err) => { console.error('player elsewhere:', err.message); return null; });
     if (p) return { ign: p.name, team: null, elsewhere: true };
@@ -324,7 +324,7 @@ async function gameName(env, ign) {
 export function chatRefusal(who) {
   if (!who.perms || who.perms.chat) return null;
   if (!who.email) return who.account ? 'not_member' : 'signed_out';
-  return who.perms.role || who.perms.super ? 'blocked' : 'not_member';
+  return who.perms.role ? 'blocked' : 'not_member';
 }
 const LEFT_OUT = 'Only some of the server’s groups can chat from the website, and your player isn’t in one of them.';
 const REFUSALS = {

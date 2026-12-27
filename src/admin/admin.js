@@ -139,7 +139,7 @@ export function modUpdateNotice(env, link) {
 
 // GET /api/me: who's signed in and what they may do (the page shows or hides things by it).
 //   super  may use the Roles tab and the owner-and-admin things (src/accounts/roles.js canManage)
-//   owner  may make owners (this server's owners, and the site's super admins)
+//   owner  may make owners (this server's owners)
 export async function me(env, who) {
   const admin = isAdmin(env, who);
   // admins are told on every page when the server's mod has a newer version (the admin page has the details)
@@ -148,7 +148,7 @@ export async function me(env, who) {
   const u = admin ? modUpdate(status?.last_version, undefined, status?.minecraft, ed.edition) : null;
   const quiet = admin ? await modQuiet(env, status, ed) : null;
   return json({
-    email: who.email, admin, super: canManage(who.perms), owner: !!(who.perms?.super || who.perms?.owner),
+    email: who.email, admin, super: canManage(who.perms), owner: !!who.perms?.owner,
     role: who.perms?.role ?? null, perms: who.perms ?? null,
     // Admin → Moderation: whether they may open it, which a mod may with nothing else of the admin page (src/moderation/)
     moderate: canModerate(who.perms),

@@ -239,7 +239,7 @@ export async function handlePlaces(t, request, url, who) {
   if (!home) value = own();
   const c = change(value, b, { runs, me, open, mine });
   if (c.error) return json({ error: c.error }, c.status || 400);
-  // those of accounts that are no longer on this server go
+  // those of accounts that are no longer on this server go (but a super admin's from when they could be on any: they're kept)
   const here = new Set([me, ...members.map((m) => m.email)]);
   c.value.places = (c.value.places || []).filter((p) => open(p) || !p.by || here.has(p.by) || isSuper(env, { email: p.by }));
 

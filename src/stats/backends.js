@@ -123,7 +123,7 @@ export async function networkState(t, perms) {
     backends,
     network: backends.filter((b) => !b.hidden).length > 1,
     locked_only: t.settings.LOCKED_KEYS === '1',
-    can_keys: !!(perms?.owner || perms?.super),
+    can_keys: !!perms?.owner,
     shared_in_use: shared,
     // two servers sending as one: their web chat connections keep replacing each other (src/live/link.js)
     clash: backends.filter((b) => (b.link?.swaps || 0) >= SWAP_WARN).map((b) => ({ id: b.id, swaps: b.link.swaps })),
@@ -178,7 +178,7 @@ export async function handleNetwork(t, request, url, who, configFor) {
   const sql = t.ctx.storage.sql;
   const id = cleanBackend(b?.id);
   const known = () => sql.exec('SELECT 1 FROM backends WHERE id = ?', id).toArray().length > 0;
-  const owner = perms.owner || perms.super;
+  const owner = perms.owner;
   const now = Math.floor(Date.now() / 1000);
   const add = (name = null) => {
     const n = sql.exec('SELECT COUNT(*) AS n FROM backends').one().n;

@@ -67,7 +67,7 @@ src/site/               the site's own API and pages, not any one server's
   home.js               the landing page's real example server (HOME_SERVER): its summary, and its chat's "may I talk"
   seo.js                search engines: sitemap, robots, which server pages may be indexed (INDEXABLE)
   internal.js, insiders.js      /internal/*: the operators' pages (analytics, github, servers, roles) and who gets into which
-  changelog.js          both changelogs as data for /internal/changelog: the .md files are bundled into the Worker as text
+  changelog.js          CHANGELOG.md as data for /internal/changelog: the .md file is bundled into the Worker as text
   partners.js           which partner banners the landing page shows (chosen on /internal/servers)
   siteanalytics.js, sitecounts.js, census.js      the site's own analytics (operators only), hourly cron
   ops.js                operator-only routes (OPS_TOKEN) for scripts/legacy/copy-tenant.mjs and scripts/dev/fake-*.mjs
@@ -255,8 +255,9 @@ old single-server database, which nothing reads any more.
 - Per-server roles: `owner`, `admin`, `mod`, `member`, each a starting set of permissions (src/accounts/roles.js). A mod has
   Moderation and nothing else of Admin; staff by Minecraft name (src/moderation/staff.js) never get more than that either. Admin checks
   always ask "admin *of this server*".
-- Super admins (site operators) are `SUPER_ADMIN_EMAIL`. They see all of `/internal` and let others into its pages (`internal_access`); they alone switch `superOnly`
-  extensions, make a server a partner, and change owners.
+- Super admins (site operators) are `SUPER_ADMIN_EMAIL`. They see all of `/internal` and let others into its pages (`internal_access`); they alone make a server a partner.
+  On a server they're like any account: only the role its own list gives them (one who's an owner or admin there can also switch `superOnly` extensions).
+  Nobody can change or remove an owner.
 - Chat from the dashboard: `chatRefusal()` in src/live/link.js distinguishes `signed_out`, `not_member` and `blocked`;
   the composer shows a different message for each.
 
@@ -377,8 +378,8 @@ dashboard tells them to update whenever the number is newer than theirs:
   number that has already shipped (this happened to 1.8.0, 2.0.0, 2.3.0 and 2.4.0, and to the Paper plugin's first
   jars, numbered 2.4.0). Fabric, Paper and Forge share the number.
 
-Operators read both files at `/internal/changelog` (src/site/changelog.js), which parses the versions that were pushed: keep the
-heading formats below, or a day or release goes missing there. The section it files a change under is the first part of the
+Operators read CHANGELOG.md at `/internal/changelog` (src/site/changelog.js), which parses the version that was pushed: keep the
+heading formats below, or a day goes missing there. The section it files a change under is the first part of the
 site the bullet mentions, so start a bullet with the page's name ("Chat log: …"); a new part of the site gets a line in `AREAS`.
 
 How to keep CHANGELOG.md:
@@ -430,7 +431,7 @@ and put live on mcstats.live by itself, usually within two minutes. So don't pus
   `src/mod/modinfo.gen.js`), `public/` (pages, scripts, CSS, i18n, extensions and their server.js, the jars in
   `public/downloads/`), `src/core/schema.js` (servers migrate as they start) and `wrangler.jsonc` (bindings, vars,
   routes, Durable Object migrations). A push of only docs, `test/`, `scripts/`, `brand/` or unreleased mod source is
-  built too, and changes nothing anyone sees (but for the two changelogs, which `/internal/changelog` shows).
+  built too, and changes nothing anyone sees (but for CHANGELOG.md, which `/internal/changelog` shows).
 - **A new file in `directory-migrations/` is applied before the push**: `npm run dir:migrate:remote`. Don't count on
   the build to do it: code that reaches the site before its migration meets the old database and 500s. Applying a
   migration that's already applied does nothing, so when unsure, run it.

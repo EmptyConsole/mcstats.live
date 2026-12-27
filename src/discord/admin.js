@@ -31,7 +31,7 @@ export async function discordAdmin(request, env, url, row, stub, who, origin) {
   if (!g.who?.email) return json({ error: 'unauthorized' }, 401);
   const srv = await openServer(env, row, origin);
   const perms = await loadPerms(srv.env, { email: g.who.email });
-  if (!perms.admin && !perms.super) return json({ error: 'forbidden' }, 403);
+  if (!perms.admin) return json({ error: 'forbidden' }, 403);
   const owner = canManage(perms); // owners and admins (src/accounts/roles.js)
 
   if (request.method === 'GET') return json(await state(env, srv, owner));

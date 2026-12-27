@@ -56,7 +56,7 @@ export async function analytics(env, url, who) {
     // this server's admins (and owners), for "Leave out admins"
     db.prepare('SELECT email FROM user_perms WHERE admin = 1'),
   ]);
-  const adminSet = new Set([...admins.results.map((r) => r.email.toLowerCase()), ...String(env.SUPER_ADMIN_EMAIL || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)]);
+  const adminSet = new Set(admins.results.map((r) => r.email.toLowerCase()));
   const index = new Map();
   const visitors = [];
   for (const r of firsts.results) {

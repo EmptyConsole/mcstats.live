@@ -63,7 +63,7 @@ describe('the Advancements extension', () => {
 
   it('is empty, not an error, before the mod has sent anything', async () => {
     const a = await makeServer('adv-empty');
-    await settings(a, await idCookie(a, 'operator@example.org'), { extensions: ['advancements'] });
+    await settings(a, await idCookie(a, a.owner), { extensions: ['advancements'] });
     const res = await summary(a, await idCookie(a, a.owner));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ tree: [], ts: null, players: [], shared: false });
@@ -75,7 +75,7 @@ describe('the Advancements extension', () => {
     // no extension, no option: it isn't offered, and can't be set
     expect((await (await settings(a, owner)).json()).extension_options).toEqual([]);
     expect((await settings(a, owner, { extension_options: { advancements: { shared: true } } })).status).toBe(400);
-    await settings(a, await idCookie(a, 'operator@example.org'), { extensions: ['advancements'] });
+    await settings(a, await idCookie(a, a.owner), { extensions: ['advancements'] });
 
     const state = await (await settings(a, owner)).json();
     expect(state.extension_options).toMatchObject([{ extension: 'advancements', key: 'shared', value: false, name: expect.any(String), about: expect.any(String) }]);
@@ -94,7 +94,7 @@ describe('the Advancements extension', () => {
   it('counts a player’s accounts together, and leaves hidden players out', async () => {
     const a = await makeServer('adv-merge');
     const owner = await idCookie(a, a.owner);
-    await settings(a, await idCookie(a, 'operator@example.org'), { extensions: ['advancements'] });
+    await settings(a, await idCookie(a, a.owner), { extensions: ['advancements'] });
     const key = await newKey(a);
     await upload(key, null, {
       path: '/api/ingest/advancements',

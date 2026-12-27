@@ -179,5 +179,4 @@ it('a partner by its own old setting becomes one in the directory', async () => 
   await env.DIRECTORY.prepare("UPDATE server_limits SET tier = 'basic' WHERE server_id = ?").bind(s.id).run();
   await tenant(s, (t) => t.meter.check());
   expect((await (await usage(s, s.cookie)).json()).tier).toBe('basic');
-  expect((await call(`/${s.slug}/api/me`, { cookie: await accountCookie(OPERATOR) })).status).toBe(200);
 });

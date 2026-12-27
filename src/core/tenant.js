@@ -736,7 +736,7 @@ export class Tenant extends DurableObject {
   }
 
   // What the cookies proved ({ viewer, email }, checked by the Worker) amounts to here:
-  //   { email }        a member of this server (or a super admin), signed in to their mcstats account
+  //   { email }        a member of this server, signed in to their mcstats account
   //   { email: null }  may look: joined with the password, or the server is public. If they're signed in
   //                    to an account that isn't a member, it's named as `account`, only so the page can
   //                    say why that account can't do more; it carries no access of its own.
@@ -745,14 +745,14 @@ export class Tenant extends DurableObject {
     if (proof?.email) {
       const env = this.serverEnv();
       const perms = await loadPerms(env, { email: proof.email });
-      if (perms.role || perms.super) return { email: proof.email };
+      if (perms.role) return { email: proof.email };
     }
     if (proof?.viewer || this.settings.PUBLIC === '1') return { email: null, account: proof?.email || null };
     return null;
   }
 
   // For the Worker's own handling of a request (WebSockets, textures): who it is, and what it needs.
-  // member: the signed-in account has a role here (not just a super admin looking in). admin: it may open the
+  // member: the signed-in account has a role here. admin: it may open the
   // admin pages here (so the page gets their dictionary too, src/index.js). moderate: it may open Admin → Moderation.
   // view: one of its pages is being opened, which is counted; slow: past its limit of those, so this page, unless it's a member's,
   // isn't to update by itself (src/usage/meter.js). unrecorded: with view, whether the server records no chat (chatUnrecorded)
@@ -760,8 +760,8 @@ export class Tenant extends DurableObject {
     const who = await this.access(proof);
     const perms = who?.email ? await loadPerms(this.serverEnv(), { email: who.email }) : null;
     if (view && who) this.meter.add('views');
-    const slow = view && !perms?.role && !perms?.super && this.meter.over('views');
-    return { who, slow, member: !!perms?.role, admin: !!(perms?.admin || perms?.super), moderate: canModerate(perms), tenant: this.tenant, settings: { ...this.settings }, backends: await this.shownBackends(), unrecorded: view && await this.chatUnrecorded() };
+    const slow = view && !perms?.role && this.meter.over('views');
+    return { who, slow, member: !!perms?.role, admin: !!perms?.admin, moderate: canModerate(perms), tenant: this.tenant, settings: { ...this.settings }, backends: await this.shownBackends(), unrecorded: view && await this.chatUnrecorded() };
   }
 
   // One row of an account's "Your servers" list (src/accounts/myservers.js): what the account is here, and who's on now.
@@ -773,8 +773,8 @@ export class Tenant extends DurableObject {
     const env = this.serverEnv();
     const perms = email ? await loadPerms(env, { email }) : null;
     const isPublic = this.settings.PUBLIC === '1';
-    const access = !!(perms?.role || perms?.super || viewer || isPublic);
-    const out = { name: this.settings.NAME ?? null, public: isPublic, role: perms?.role ?? null, super: !!perms?.super, viewer: !!viewer, access };
+    const access = !!(perms?.role || viewer || isPublic);
+    const out = { name: this.settings.NAME ?? null, public: isPublic, role: perms?.role ?? null, viewer: !!viewer, access };
     if (!access) return out;
     // for /account: whether players can link themselves here, and the player this account is
     out.linking = chatLinkOf(this.settings.CHAT_LINK).on;
@@ -1012,7 +1012,7 @@ export class Tenant extends DurableObject {
     if (!r.ok) return tooMany(r.retry);
     const env = this.serverEnv();
     const perms = await loadPerms(env, { email });
-    if (!(perms.role || perms.super)) {
+    if (!perms.role) {
       // someone who can't see the server learns nothing about it
       if (!(proof?.viewer || this.settings.PUBLIC === '1')) return json({ error: 'unauthorized' }, 401);
       await setRoleStmt(this.db, email, 'member', 'sign-in').run();
