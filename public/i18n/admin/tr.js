@@ -1626,7 +1626,7 @@ window.MCS_ADMIN_I18N = { lang: 'tr', strings: {
   "Chat log lines": "Sohbet kaydı satırları",
   "Lines added to the chat log. At the limit new chat messages aren’t kept; joins and deaths still are.": "Sohbet kaydına eklenen satırlar. Sınırda yeni sohbet mesajları saklanmaz; girişler ve ölümler saklanmaya devam eder.",
   "Hours played": "Oynanan saatler",
-  "Everyone’s time on the server, added up. Nothing stops at this limit.": "Herkesin sunucudaki süresinin toplamı. Bu sınırda hiçbir şey durmaz.",
+  "Everyone’s time on the server, added up. There’s no limit.": "Herkesin sunucudaki süresinin toplamı. Sınır yoktur.",
   "Flagged players recorded for Moderation. At the limit new ones aren’t recorded.": "Moderasyon için kaydedilen işaretli oyuncular. Sınırda yenileri kaydedilmez.",
   "The sample data has no usage.": "Örnek verilerde kullanım yok.",
   "Counted since {date}.": "{date} tarihinden beri sayılıyor.",

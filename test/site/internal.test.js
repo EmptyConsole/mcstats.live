@@ -117,7 +117,7 @@ describe('servers and limits', () => {
     expect((await (await call(`/${s.slug}/api/moderation`, { cookie: s.cookie })).json()).plan).toMatchObject({ partner: true, max: 120, record_max: 15 });
     await post('servers', { id: s.id, tier: 'basic', limits: { chat: null } });
     expect(await own()).toMatchObject({ tier: 'basic', chat: 100_000, cache: 500 });
-    for (const bad of [{ tier: 'gold' }, { limits: { chat: -1 } }, { limits: { chat: 1.5 } }, { limits: { rows: 1 } }, { limits: [] }, { featured: 1 }]) expect((await post('servers', { id: s.id, ...bad })).status, JSON.stringify(bad)).toBe(400);
+    for (const bad of [{ tier: 'gold' }, { limits: { chat: -1 } }, { limits: { chat: 1.5 } }, { limits: { rows: 1 } }, { limits: { players: 5 } }, { limits: [] }, { featured: 1 }]) expect((await post('servers', { id: s.id, ...bad })).status, JSON.stringify(bad)).toBe(400);
     expect((await post('servers', { id: 'ffffffffffffffff', tier: 'partner' })).status).toBe(404);
   });
 

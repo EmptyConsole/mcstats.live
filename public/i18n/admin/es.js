@@ -1626,7 +1626,7 @@ window.MCS_ADMIN_I18N = { lang: 'es', strings: {
   "Chat log lines": "Líneas del registro del chat",
   "Lines added to the chat log. At the limit new chat messages aren’t kept; joins and deaths still are.": "Líneas añadidas al registro del chat. Al llegar al límite no se guardan mensajes nuevos; las entradas y las muertes sí.",
   "Hours played": "Horas jugadas",
-  "Everyone’s time on the server, added up. Nothing stops at this limit.": "El tiempo de todos en el servidor, sumado. Nada se detiene en este límite.",
+  "Everyone’s time on the server, added up. There’s no limit.": "El tiempo de todos en el servidor, sumado. No hay límite.",
   "Flagged players recorded for Moderation. At the limit new ones aren’t recorded.": "Jugadores marcados que se grabaron para Moderación. Al llegar al límite no se graban nuevos.",
   "The sample data has no usage.": "Los datos de ejemplo no tienen uso.",
   "Counted since {date}.": "Se cuenta desde el {date}.",

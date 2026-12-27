@@ -1626,7 +1626,7 @@ window.MCS_ADMIN_I18N = { lang: 'ar', strings: {
   "Chat log lines": "أسطر سجل الدردشة",
   "Lines added to the chat log. At the limit new chat messages aren’t kept; joins and deaths still are.": "الأسطر المضافة إلى سجل الدردشة. عند بلوغ الحد لا تُحفظ رسائل الدردشة الجديدة؛ ويستمر حفظ حالات الدخول والوفيات.",
   "Hours played": "ساعات اللعب",
-  "Everyone’s time on the server, added up. Nothing stops at this limit.": "مجموع وقت الجميع على الخادم. لا يتوقف شيء عند هذا الحد.",
+  "Everyone’s time on the server, added up. There’s no limit.": "مجموع وقت الجميع على الخادم. لا يوجد حد.",
   "Flagged players recorded for Moderation. At the limit new ones aren’t recorded.": "اللاعبون المُبلَّغ عنهم المسجَّلون للمراقبة. عند بلوغ الحد لا يُسجَّل الجدد.",
   "The sample data has no usage.": "لا يوجد استخدام في البيانات التجريبية.",
   "Counted since {date}.": "يُحسب منذ {date}.",

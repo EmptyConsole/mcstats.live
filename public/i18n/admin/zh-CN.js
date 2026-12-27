@@ -1628,7 +1628,7 @@ window.MCS_ADMIN_I18N = { lang: 'zh-CN', strings: {
   "Chat log lines": "聊天记录行数",
   "Lines added to the chat log. At the limit new chat messages aren’t kept; joins and deaths still are.": "添加到聊天记录的行数。达到上限后不再保存新的聊天消息；加入和死亡仍会保存。",
   "Hours played": "游玩小时数",
-  "Everyone’s time on the server, added up. Nothing stops at this limit.": "所有人在服务器上的时间总和。达到此上限不会停止任何功能。",
+  "Everyone’s time on the server, added up. There’s no limit.": "所有人在服务器上的时间总和。没有上限。",
   "Flagged players recorded for Moderation. At the limit new ones aren’t recorded.": "为审核录制的被标记玩家。达到上限后不再录制新的玩家。",
   "The sample data has no usage.": "示例数据没有用量。",
   "Counted since {date}.": "自 {date} 起统计。",

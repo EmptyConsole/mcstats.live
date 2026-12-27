@@ -1626,7 +1626,7 @@ window.MCS_ADMIN_I18N = { lang: 'ko', strings: {
   "Chat log lines": "채팅 기록 줄",
   "Lines added to the chat log. At the limit new chat messages aren’t kept; joins and deaths still are.": "채팅 기록에 추가된 줄입니다. 한도에 도달하면 새 채팅 메시지는 저장하지 않지만, 접속과 사망은 계속 저장합니다.",
   "Hours played": "플레이한 시간",
-  "Everyone’s time on the server, added up. Nothing stops at this limit.": "서버에서 모두가 보낸 시간의 합계입니다. 이 한도에서는 아무것도 멈추지 않습니다.",
+  "Everyone’s time on the server, added up. There’s no limit.": "서버에서 모두가 보낸 시간의 합계입니다. 한도는 없습니다.",
   "Flagged players recorded for Moderation. At the limit new ones aren’t recorded.": "중재를 위해 녹화된 신고된 플레이어입니다. 한도에 도달하면 새로 녹화하지 않습니다.",
   "The sample data has no usage.": "샘플 데이터에는 사용량이 없습니다.",
   "Counted since {date}.": "{date}부터 집계했습니다.",

@@ -14740,12 +14740,14 @@ const USAGE = {
   liveview: [LA('Liveview hours'), LA('Hours Liveview was running, however many people watched. At the limit Liveview pauses and visitors see the cached world.')],
   views: [LA('Page visits'), LA('Times a page of your stats was opened. At the limit visitors’ pages stop updating by themselves; members’ pages carry on.')],
   chat: [LA('Chat log lines'), LA('Lines added to the chat log. At the limit new chat messages aren’t kept; joins and deaths still are.')],
-  players: [LA('Hours played'), LA('Everyone’s time on the server, added up. Nothing stops at this limit.')],
+  players: [LA('Hours played'), LA('Everyone’s time on the server, added up. There’s no limit.')],
   rewinds: [LA('Rewinds'), LA('Flagged players recorded for Moderation. At the limit new ones aren’t recorded.')],
 };
 const TIER_NAMES = { basic: 'Basic', partner: 'Partner' };
 const usage = { data: null };
 const usageNum = (n) => num(n > 0 && n < 10 ? Math.round(n * 10) / 10 : Math.floor(n));
+// (a limit of null is none: it's only counted)
+const usageMax = (m) => (m.limit == null ? '∞' : usageNum(m.limit) + (m.id === 'cache' ? ' MB' : ''));
 const usageShare = (m) => (m.limit > 0 ? Math.floor((m.used / m.limit) * 100) : 100);
 const usageDay = (ts, more) => new Date(ts * 1000).toLocaleDateString(LOCALE, { month: 'short', day: 'numeric', ...more });
 // when the week is over, in the server's own zone, as every time on the page is
@@ -14778,11 +14780,11 @@ function renderUsage() {
 
   const meter = (m) => {
     const [name, about] = USAGE[m.id], pct = usageShare(m);
-    const bar = el('div', { class: 'usage-bar', role: 'meter', 'aria-label': name, 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.min(100, pct)), 'aria-valuetext': LA('{n} of {max}', { n: usageNum(m.used), max: usageNum(m.limit) }) }, el('i', { style: `width:${Math.min(100, pct)}%` }));
+    const bar = m.limit == null ? null : el('div', { class: 'usage-bar', role: 'meter', 'aria-label': name, 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.min(100, pct)), 'aria-valuetext': LA('{n} of {max}', { n: usageNum(m.used), max: usageNum(m.limit) }) }, el('i', { style: `width:${Math.min(100, pct)}%` }));
     // (counted from the day this page came, so the first week isn't a whole one)
     const since = d.since && (m.id === 'views' || m.id === 'liveview') ? ' ' + LA('Counted since {date}.', { date: usageDay(d.since) }) : '';
     return el('li', { class: 'usage-row', 'data-level': m.level },
-      el('div', { class: 'usage-top' }, el('strong', { text: name }), el('span', { class: 'usage-n' }, LA('{n} of {max}', { n: usageNum(m.used), max: usageNum(m.limit) + (m.id === 'cache' ? ' MB' : '') }), el('b', { text: `${num(pct)}%` }))),
+      el('div', { class: 'usage-top' }, el('strong', { text: name }), el('span', { class: 'usage-n' }, LA('{n} of {max}', { n: usageNum(m.used), max: usageMax(m) }), m.limit == null ? null : el('b', { text: `${num(pct)}%` }))),
       bar, el('p', { class: 'usage-about', text: about + since }));
   };
   const now = card(LA('This week'), LA('starts again {when}', { when: usageResets(d.week.resets) }),
@@ -14800,7 +14802,7 @@ function renderUsage() {
   const tiers = Object.keys(d.tiers);
   const compare = card(LA('Basic and Partner'), LA('limits for a week'), table(['', ...tiers.map((t) => (t === d.tier ? LA('{tier} (yours)', { tier: TIER_NAMES[t] }) : TIER_NAMES[t]))],
     d.metrics.map((m) => el('tr', {}, el('td', { text: USAGE[m.id][0] }),
-      ...tiers.map((t) => el('td', { class: `num${t === d.tier ? ' usage-mine' : ''}`, text: num(t === d.tier ? m.limit : d.tiers[t][m.id]) + (m.stored ? ' MB' : '') }))))));
+      ...tiers.map((t) => el('td', { class: `num${t === d.tier ? ' usage-mine' : ''}`, text: ((n) => (n == null ? '∞' : num(n) + (m.stored ? ' MB' : '')))(t === d.tier ? m.limit : d.tiers[t][m.id]) }))))));
 
   const save = async (change) => {
     try {

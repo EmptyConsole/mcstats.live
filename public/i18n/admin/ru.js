@@ -1626,7 +1626,7 @@ window.MCS_ADMIN_I18N = { lang: 'ru', strings: {
   "Chat log lines": "Строки журнала чата",
   "Lines added to the chat log. At the limit new chat messages aren’t kept; joins and deaths still are.": "Строки, добавленные в журнал чата. При достижении лимита новые сообщения не сохраняются; входы и смерти сохраняются.",
   "Hours played": "Сыгранные часы",
-  "Everyone’s time on the server, added up. Nothing stops at this limit.": "Общее время всех на сервере. При этом лимите ничего не останавливается.",
+  "Everyone’s time on the server, added up. There’s no limit.": "Общее время всех на сервере. Лимита нет.",
   "Flagged players recorded for Moderation. At the limit new ones aren’t recorded.": "Отмеченные игроки, записанные для модерации. При достижении лимита новые не записываются.",
   "The sample data has no usage.": "В данных для примера нет использования.",
   "Counted since {date}.": "Считается с {date}.",

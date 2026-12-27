@@ -1626,7 +1626,7 @@ window.MCS_ADMIN_I18N = { lang: 'id', strings: {
   "Chat log lines": "Baris log chat",
   "Lines added to the chat log. At the limit new chat messages aren’t kept; joins and deaths still are.": "Baris yang ditambahkan ke log chat. Saat batas tercapai pesan chat baru tidak disimpan; yang bergabung dan kematian tetap disimpan.",
   "Hours played": "Jam bermain",
-  "Everyone’s time on the server, added up. Nothing stops at this limit.": "Waktu semua orang di server, dijumlahkan. Tidak ada yang berhenti di batas ini.",
+  "Everyone’s time on the server, added up. There’s no limit.": "Waktu semua orang di server, dijumlahkan. Tidak ada batas.",
   "Flagged players recorded for Moderation. At the limit new ones aren’t recorded.": "Pemain yang ditandai dan direkam untuk Moderasi. Saat batas tercapai yang baru tidak direkam.",
   "The sample data has no usage.": "Data contoh tidak punya pemakaian.",
   "Counted since {date}.": "Dihitung sejak {date}.",

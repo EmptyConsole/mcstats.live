@@ -1070,7 +1070,7 @@ standing for what it costs:
 | **Liveview hours** | 50 | 400 | Liveview pauses: visitors see the cached world, admins are told why | an awake Durable Object, frames |
 | **Page visits** | 50,000 | 1,000,000 | visitors' pages don't update by themselves (`MCS.slow`); members' do | requests, rows read |
 | **Chat log lines** | 100,000 | 1,000,000 | what players say isn't kept; joins, deaths and the rest are | rows written |
-| **Hours played** | 5,000 | 50,000 | nothing: playtime is always recorded | rows written |
+| **Hours played** | ∞ | ∞ | no limit: playtime is always recorded, and only counted here | rows written |
 | **Rewinds** | 300 | 5,000 | new ones are refused | rows, storage |
 
 - **Weeks** run from Monday 00:00 UTC. World caching isn't weekly: it's what's stored now. Liveview hours are the time the mod's Liveview connection was open, however many

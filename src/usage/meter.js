@@ -11,7 +11,7 @@
 //   liveview  Liveview pauses: visitors have the kept world, admins are told why (src/live/liveview.js)
 //   views     visitors' pages stop updating by themselves; members' go on (src/index.js, `slow`)
 //   chat      what players say isn't added to the chat log; joins, deaths and the rest are (src/stats/chat.js)
-//   players   nothing: playtime is always recorded. We hear of it on /internal/servers
+//   players   it has none: playtime is always recorded, and only counted
 //   rewinds   new flags aren't recorded (src/moderation/ingest.js)
 //
 // check() runs every ten minutes (the alarm) and with the site's census: it brings the tier and limits over from the directory, puts
@@ -63,8 +63,9 @@ export class UsageMeter {
 
   // Whether a limit has been reached. Cheap enough to ask at every upload: a week is seven rows.
   over(metric) {
+    if (this.limits()[metric] == null) return false;
     const week = weekOf(nowSec());
-    const n = metric === 'cache' || metric === 'players' ? this.used(week)[metric]
+    const n = metric === 'cache' ? this.used(week)[metric]
       : this.sql.exec('SELECT SUM(n) AS n FROM usage_days WHERE metric = ? AND day >= ?', metric, week).one().n || 0;
     return n >= this.limits()[metric];
   }

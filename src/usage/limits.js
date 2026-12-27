@@ -7,7 +7,7 @@
 //   liveview  hours the Minecraft server was connected for Liveview, however many watched: a Durable Object awake, and its messages
 //   views     times one of the server's pages was opened: requests, and the database reads behind each page
 //   chat      lines added to the chat log: rows written
-//   players   hours played, everyone's added up: rows written, a few for each player each minute
+//   players   hours played, everyone's added up: rows written, a few for each player each minute. Counted, but with no limit (null)
 //   rewinds   rewinds recorded on Admin → Moderation: rows, and storage while they're kept
 //
 // Two tiers: Basic, and Partner. There's no paid plan (yet): which servers are partners is set by the site's operators on
@@ -23,10 +23,12 @@ export const METRICS = {
   liveview: { basic: 50, partner: 400 },
   views: { basic: 50_000, partner: 1_000_000 },
   chat: { basic: 100_000, partner: 1_000_000 },
-  players: { basic: 5_000, partner: 50_000 },
+  players: { basic: null, partner: null },
   rewinds: { basic: 300, partner: 5_000 },
 };
 export const METRIC_IDS = Object.keys(METRICS);
+// Some are only counted: null for a limit is none, shown as ∞, and a server can't be given one of its own.
+export const hasLimit = (id) => METRICS[id]?.basic != null;
 export const TIERS = ['basic', 'partner'];
 export const NEAR = 0.9; // of a limit: when its admins are first told
 export const MAX_LIMIT = 1_000_000_000;
@@ -45,7 +47,7 @@ export const tierOf = (settings, id) => (isPartner(settings?.PARTNER, id) ? 'par
 export function cleanLimits(v) {
   let o = v;
   if (typeof v === 'string') try { o = JSON.parse(v); } catch { o = null; }
-  return Object.fromEntries(METRIC_IDS.filter((k) => Number.isFinite(o?.[k]) && o[k] >= 0 && o[k] <= MAX_LIMIT).map((k) => [k, Math.round(o[k])]));
+  return Object.fromEntries(METRIC_IDS.filter((k) => hasLimit(k) && Number.isFinite(o?.[k]) && o[k] >= 0 && o[k] <= MAX_LIMIT).map((k) => [k, Math.round(o[k])]));
 }
 export const limitsOf = (tier, own) => ({ ...Object.fromEntries(METRIC_IDS.map((k) => [k, METRICS[k][tier]])), ...cleanLimits(own) });
 
@@ -55,8 +57,8 @@ export const weekOf = (ts) => dayOf(ts - ((Math.floor(ts / 86400) + 3) % 7) * 86
 export const weekStart = (week) => Date.parse(`${week}T00:00:00Z`) / 1000;
 export const WEEK = 7 * 86400;
 
-// How full a limit is: '' fine, 'near' from 90%, 'over' at it or past it. A limit of 0 is off altogether, so it's always reached.
-export const levelOf = (used, limit) => (used >= limit ? 'over' : used >= limit * NEAR ? 'near' : '');
+// How full a limit is: '' fine, 'near' from 90%, 'over' at it or past it. A limit of 0 is off altogether, so it's always reached; null is no limit.
+export const levelOf = (used, limit) => (limit == null ? '' : used >= limit ? 'over' : used >= limit * NEAR ? 'near' : '');
 
 // How to reach us, wherever a limit is mentioned
 export const CONTACT = { discord: 'emptyconsolegamedev', email: 'consoleempty@gmail.com' };

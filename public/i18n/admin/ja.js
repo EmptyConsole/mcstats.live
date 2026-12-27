@@ -1626,7 +1626,7 @@ window.MCS_ADMIN_I18N = { lang: 'ja', strings: {
   "Chat log lines": "チャットログの行数",
   "Lines added to the chat log. At the limit new chat messages aren’t kept; joins and deaths still are.": "チャットログに追加された行。上限に達すると新しいチャットは保存されません。参加と死亡は引き続き保存されます。",
   "Hours played": "プレイ時間（合計）",
-  "Everyone’s time on the server, added up. Nothing stops at this limit.": "サーバーでの全員の時間の合計。この上限で止まるものはありません。",
+  "Everyone’s time on the server, added up. There’s no limit.": "サーバーでの全員の時間の合計。上限はありません。",
   "Flagged players recorded for Moderation. At the limit new ones aren’t recorded.": "モデレーション用に記録された、フラグの付いたプレイヤー。上限に達すると新しい記録は行われません。",
   "The sample data has no usage.": "サンプルデータに使用量はありません。",
   "Counted since {date}.": "{date} から集計しています。",

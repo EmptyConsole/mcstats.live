@@ -1626,7 +1626,7 @@ window.MCS_ADMIN_I18N = { lang: 'vi', strings: {
   "Chat log lines": "Dòng nhật ký trò chuyện",
   "Lines added to the chat log. At the limit new chat messages aren’t kept; joins and deaths still are.": "Số dòng được thêm vào nhật ký trò chuyện. Khi đến giới hạn, tin nhắn mới không được lưu; lượt vào và cái chết vẫn được lưu.",
   "Hours played": "Số giờ chơi",
-  "Everyone’s time on the server, added up. Nothing stops at this limit.": "Tổng thời gian của mọi người trên máy chủ. Không có gì dừng lại ở giới hạn này.",
+  "Everyone’s time on the server, added up. There’s no limit.": "Tổng thời gian của mọi người trên máy chủ. Không có giới hạn.",
   "Flagged players recorded for Moderation. At the limit new ones aren’t recorded.": "Người chơi bị gắn cờ được ghi lại cho Kiểm duyệt. Khi đến giới hạn, người mới không được ghi.",
   "The sample data has no usage.": "Dữ liệu mẫu không có mức sử dụng.",
   "Counted since {date}.": "Tính từ {date}.",

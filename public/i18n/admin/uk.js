@@ -1626,7 +1626,7 @@ window.MCS_ADMIN_I18N = { lang: 'uk', strings: {
   "Chat log lines": "Рядки журналу чату",
   "Lines added to the chat log. At the limit new chat messages aren’t kept; joins and deaths still are.": "Рядки, додані до журналу чату. Після досягнення ліміту нові повідомлення не зберігаються; входи та смерті зберігаються.",
   "Hours played": "Зіграні години",
-  "Everyone’s time on the server, added up. Nothing stops at this limit.": "Загальний час усіх на сервері. На цьому ліміті нічого не зупиняється.",
+  "Everyone’s time on the server, added up. There’s no limit.": "Загальний час усіх на сервері. Ліміту немає.",
   "Flagged players recorded for Moderation. At the limit new ones aren’t recorded.": "Позначені гравці, записані для модерації. Після досягнення ліміту нові не записуються.",
   "The sample data has no usage.": "У даних для прикладу немає використання.",
   "Counted since {date}.": "Рахується з {date}.",

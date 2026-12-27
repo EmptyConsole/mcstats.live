@@ -1,7 +1,7 @@
 // Usage limits (src/usage/): what's counted, what happens at a limit, who's told, and Admin → Usage.
 import { env, runInDurableObject, SELF } from 'cloudflare:test';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { limitsOf, METRIC_IDS, METRICS, tierOf, weekOf, weekStart } from '../../src/usage/limits.js';
+import { levelOf, limitsOf, METRIC_IDS, METRICS, tierOf, weekOf, weekStart } from '../../src/usage/limits.js';
 import { planOf } from '../../src/moderation/plan.js';
 import { accountCookie, call, chatEvent, chatTexts, makeServer, newKey, ORIGIN, upload, viewerCookie } from '../helpers.js';
 
@@ -22,9 +22,11 @@ const checked = (s) => tenant(s, async (t) => {
 
 describe('the limits themselves', () => {
   it('give partners more of everything, and a week runs from Monday 00:00 UTC', () => {
-    for (const id of METRIC_IDS) expect(METRICS[id].partner).toBeGreaterThan(METRICS[id].basic);
+    for (const id of METRIC_IDS.filter((k) => k !== 'players')) expect(METRICS[id].partner).toBeGreaterThan(METRICS[id].basic);
     expect(limitsOf('partner', null).cache).toBe(2000);
     expect(limitsOf('basic', '{"chat":5,"views":-1,"nope":3}')).toMatchObject({ chat: 5, views: METRICS.views.basic });
+    // hours played are only counted: no limit, and none of a server's own
+    expect([limitsOf('basic', '{"players":5}').players, limitsOf('partner', null).players, levelOf(1e9, null)]).toEqual([null, null, '']);
     expect(limitsOf('basic', 'not json')).toEqual(limitsOf('basic', {}));
     for (const [at, week] of [['2026-12-21T00:00:00Z', '2026-12-21'], ['2026-12-20T23:59:59Z', '2026-12-14'], ['2026-12-27T23:59:59Z', '2026-12-21'], ['2027-01-01T12:00:00Z', '2026-12-28']]) expect(weekOf(Date.parse(at) / 1000)).toBe(week);
     expect(weekStart('2026-12-21')).toBe(Date.parse('2026-12-21T00:00:00Z') / 1000);

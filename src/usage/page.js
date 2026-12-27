@@ -1,6 +1,7 @@
 // Admin → Usage: what the server has used of its limits this week, and who's emailed about them (public/js/dashboard/app.js).
 //
 //   GET  /api/admin/usage   { tier, week: { from, resets }, since, metrics: [{ id, stored, used, limit, level }], tiers, history, alerts, can }
+//        limit: null for one that's only counted (hours played)
 //        since: when counting began, if that's this week (page visits and Liveview hours from before it aren't in the numbers)
 //        tiers: every tier's own limits; can: whether whoever asks may change the alerts
 //   POST /api/admin/usage   { near?, over?, to? }   the emails: at 90%, at the limit, to 'owner' or 'admins'

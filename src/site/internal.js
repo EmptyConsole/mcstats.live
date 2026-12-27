@@ -27,7 +27,7 @@ import { limit, tooMany } from '../core/limiter.js';
 import { tenantStub } from '../core/tenantenv.js';
 import { json } from '../core/util.js';
 import { GTAG } from '../pages/gtag.js';
-import { cleanLimits, MAX_LIMIT, METRIC_IDS, METRICS, TIERS, WEEK, weekOf, weekStart } from '../usage/limits.js';
+import { cleanLimits, hasLimit, MAX_LIMIT, METRIC_IDS, METRICS, TIERS, WEEK, weekOf, weekStart } from '../usage/limits.js';
 import { cleanPages, GRANTS, insider, postBody } from './insiders.js';
 import { chosenPartners, forgetPartners, ON_JOIN } from './partners.js';
 
@@ -138,6 +138,7 @@ async function changeServer(env, me, b) {
     if (!b.limits || typeof b.limits !== 'object' || Array.isArray(b.limits)) return json({ error: 'expected limits' }, 400);
     for (const [k, v] of Object.entries(b.limits)) {
       if (!METRIC_IDS.includes(k)) return json({ error: `There’s no limit called ${String(k).slice(0, 40)}.` }, 400);
+      if (v !== null && !hasLimit(k)) return json({ error: 'Hours played has no limit.', field: k }, 400);
       if (v === null) { delete limits[k]; continue; }
       if (!Number.isInteger(v) || v < 0 || v > MAX_LIMIT) return json({ error: 'A limit is a whole number, 0 or more.', field: k }, 400);
       limits[k] = v;

@@ -67,15 +67,16 @@
   let D = null;
   const view = { q: '', show: 'all', who: 'all', sort: 'use', open: null };
   const limitOf = (s, k) => s.limits[k] ?? D.tiers[s.tier][k];
-  const part = (s, k) => { const used = s.used?.[k] ?? 0, of = limitOf(s, k); return of > 0 ? used / of : 1; };
+  // (null: only counted, with no limit)
+  const part = (s, k) => { const used = s.used?.[k] ?? 0, of = limitOf(s, k); return of == null ? 0 : of > 0 ? used / of : 1; };
   // how close it is to the limit it's closest to
   const most = (s) => (s.used ? Math.max(...D.metrics.map((m) => part(s, m.id))) : -1);
   const levelOf = (p) => (p >= 1 ? 'over' : p >= 0.9 ? 'near' : '');
 
   function use(s, { id }) {
     const p = part(s, id), of = limitOf(s, id);
-    return h('td', { class: 'in-use', 'data-level': s.used ? levelOf(p) : '', style: `--full:${s.used ? Math.min(100, p * 100) : 0}%`, title: s.used ? `${num(p * 100)}% of ${num(of)}${s.id && id in s.limits ? ' (its own limit)' : ''}` : 'Nothing said yet this week' },
-      h('span', {}, `${s.used ? num(s.used[id] ?? 0) : '–'} / `, h('span', { class: id in s.limits ? 'own' : '', style: 'display:inline', text: num(of) })), h('i', { 'aria-hidden': 'true' }));
+    return h('td', { class: 'in-use', 'data-level': s.used ? levelOf(p) : '', style: `--full:${s.used ? Math.min(100, p * 100) : 0}%`, title: of == null ? 'No limit' : s.used ? `${num(p * 100)}% of ${num(of)}${s.id && id in s.limits ? ' (its own limit)' : ''}` : 'Nothing said yet this week' },
+      h('span', {}, `${s.used ? num(s.used[id] ?? 0) : '–'} / `, h('span', { class: id in s.limits ? 'own' : '', style: 'display:inline', text: of == null ? '∞' : num(of) })), h('i', { 'aria-hidden': 'true' }));
   }
 
   function editor(s, cols) {
@@ -84,7 +85,7 @@
     const front = h('input', { type: 'checkbox' });
     front.checked = s.featured;
     front.disabled = !s.public && !s.featured;
-    const fields = D.metrics.map(({ id, stored }) => {
+    const fields = D.metrics.filter(({ id }) => D.tiers.basic[id] != null).map(({ id, stored }) => {
       const input = h('input', { class: 'adm-input', type: 'number', min: '0', step: '1', inputmode: 'numeric', value: s.limits[id] ?? '' });
       return { id, input, label: h('label', {}, `${NAMES[id][0]}${NAMES[id][1] ? `, ${NAMES[id][1]}` : ''}${stored ? '' : ' a week'}`, input) };
     });
