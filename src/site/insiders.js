@@ -8,7 +8,7 @@ import { isSuper } from '../accounts/roles.js';
 import { json } from '../core/util.js';
 
 // The pages an account can be given, in the order of their tabs; Roles comes after them, for super admins.
-export const GRANTS = ['analytics', 'github', 'servers'];
+export const GRANTS = ['analytics', 'github', 'servers', 'changelog'];
 export const cleanPages = (v) => GRANTS.filter((p) => (Array.isArray(v) ? v : String(v || '').split(',')).includes(p));
 
 export const local = (url) => url.hostname === 'localhost' || url.hostname === '127.0.0.1';

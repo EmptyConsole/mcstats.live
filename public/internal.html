@@ -145,6 +145,55 @@
     .in-edit-row:last-child { margin: 14px 0 0; }
     .in-roles td, .in-roles th { text-align: center; }
     .in-roles td:first-child, .in-roles th:first-child { text-align: left; }
+    /* Changelog: two big buttons for the two logs, the filters, then a panel a day (or a release) with its date on the left */
+    .cl-logs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 14px; }
+    .cl-logs a { display: grid; gap: 3px; padding: 12px 16px; text-align: left; text-decoration: none; color: var(--ink-2); }
+    .cl-logs b { font: 400 22px/1.1 var(--px-30); }
+    .cl-logs span { font-size: 12.5px; font-weight: 400; color: var(--muted); white-space: normal; }
+    .cl-logs a[aria-current], .cl-logs a[aria-current]:hover { --pc: var(--series-1); background: var(--series-1); color: var(--accent-ink); }
+    .cl-logs a[aria-current] span { color: inherit; }
+    .cl-logs a:focus-visible, .cl-area:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+    .cl-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
+    .cl-tools label { display: grid; gap: 3px; font-size: 12px; font-weight: 600; color: var(--ink-2); min-width: 0; }
+    .cl-tools .cl-search { flex: 1 1 200px; }
+    .cl-dates { display: flex; gap: 12px; }
+    .cl-dates[hidden] { display: none; }
+    .cl-result { display: flex; align-items: center; gap: 10px; min-height: 30px; margin-top: 10px; font-size: 13px; }
+    .cl-count { font-weight: 650; font-variant-numeric: tabular-nums; }
+    .cl-list { display: grid; gap: 14px; margin-top: 14px; }
+    .cl-entry { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px 24px; scroll-margin-top: 80px; margin: 0; }
+    .cl-when { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; align-self: start; position: sticky; top: 76px; }
+    .cl-when h2 { font: 400 22px/1.1 var(--px-30); }
+    .cl-sub { font-size: 12.5px; color: var(--muted); }
+    .cl-who { font-size: 13px; font-weight: 650; }
+    .cl-versions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+    .cl-versions a { text-decoration: none; }
+    .cl-versions a:hover { text-decoration: underline; }
+    .cl-body h3 { margin: 18px 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    .cl-body > h3:first-child { margin-top: 3px; }
+    .cl-summary { margin: 0; font-size: 14.5px; line-height: 1.5; max-width: 80ch; }
+    .cl-items { list-style: none; margin: 0; padding: 0; }
+    .cl-items > li { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px 16px; padding: 8px 0; border-top: 1px solid var(--grid); font-size: 14px; line-height: 1.5; }
+    .cl-items > li:first-child { border-top: 0; }
+    .cl-text { min-width: 0; max-width: 80ch; color: var(--ink-2); overflow-wrap: anywhere; }
+    .cl-text b { color: var(--ink); font-weight: 650; }
+    .cl-text a, .cl-summary a { color: var(--series-1); }
+    .cl-text code { padding: 0 4px; font-size: .92em; background: var(--surface-2); }
+    .cl-text ul { margin: 4px 0 0; padding-left: 18px; }
+    .cl-breaking .cl-text, p.cl-breaking { box-shadow: -3px 0 0 var(--critical); padding-left: 10px; }
+    .cl-area { flex: none; margin-top: 2px; padding: 1px 6px; border: 0; font-family: inherit; cursor: pointer; }
+    .cl-area:hover { color: var(--ink); text-decoration: underline; }
+    .cl-area[aria-pressed="true"] { background: color-mix(in srgb, var(--series-1) 22%, var(--surface-2)); color: var(--ink); }
+    @media (max-width: 720px) {
+      .cl-logs { gap: 10px; }
+      .cl-logs a { padding: 10px 12px; }
+      .cl-tools label { flex: 1 1 130px; }
+      .cl-tools .cl-search { flex-basis: 100%; }
+      .cl-dates { flex: 1 1 100%; }
+      .cl-entry { grid-template-columns: minmax(0, 1fr); }
+      .cl-when { position: static; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+      .cl-items > li { flex-direction: column; }
+    }
     @media (max-width: 800px) {
       .sa-tiles.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .sa-cols { grid-template-columns: minmax(0, 1fr); gap: 16px; }

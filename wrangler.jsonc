@@ -26,6 +26,9 @@
       "!/js/dashboard/*", "!/js/home/*", "!/js/shared/*", "!/js/analytics/*", "!/js/site/site.js"]
   },
 
+  // CHANGELOG.md and mod/CHANGELOG.md are bundled as text, for /internal/changelog (src/site/changelog.js).
+  "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
+
   // The mod versions shown on /new, read from mod/ (scripts/mod-info.mjs writes src/mod/modinfo.gen.js).
   "build": { "command": "node scripts/mod-info.mjs" },
 

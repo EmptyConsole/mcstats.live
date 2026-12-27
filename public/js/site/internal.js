@@ -1,9 +1,10 @@
-// /internal/servers ("Servers and limits") and /internal/roles, for those who run the site (src/site/internal.js serves this file to
+// /internal/servers ("Servers and limits"), /internal/changelog and /internal/roles, for those who run the site (src/site/internal.js serves this file to
 // nobody else, and says there what each address answers).
 //
 // Servers and limits: every server, its tier and what it has used of its limits this week (src/usage/limits.js), as its own object last
 // said. That's all there is of a server here; its stats are on its own pages, for whoever may see those. Edit opens a server's row:
 // its tier, limits of its own in place of the tier's, and whether its banner is on the home page.
+// Changelog: CHANGELOG.md and mod/CHANGELOG.md, as the live version of the site has them, with filters.
 // Roles: which accounts may see which of the internal pages, and who may change servers. Super admins only.
 (() => {
   const $ = (s, root = document) => root.querySelector(s);
@@ -50,6 +51,9 @@
     try { localStorage.setItem('theme', next); } catch {}
     sync();
   });
+
+  // on a phone the tabs scroll sideways: start with this page's in view
+  $('#internal-tabs [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 
   // ---------- servers and limits ----------
   const NAMES = {
@@ -148,8 +152,168 @@
     try { D = await api('/api/internal/servers'); renderServers(); } catch (e) { main.replaceChildren(card('Servers and limits', null, h('p', { class: 'sa-err', text: e.message }))); }
   }
 
+  // ---------- changelog ----------
+  // What's picked is in the address, so a view can be linked to and Back works between the two logs.
+  const LOGS = { full: ['Full changelog', 'Website, mod and Discord bot, by day'], mod: ['Mod changelog', 'Every release of the server mod'] };
+  const PARTS = [['all', 'Website, mod and bot'], ['website', 'Website'], ['mod', 'Mod'], ['discord', 'Discord bot']];
+  const WHEN = [['all', 'All time'], ['1', 'Today'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['pick', 'Pick dates…']];
+  const NOBODY = '-'; // (a heading somebody left their name off)
+  const BLANK = { q: '', when: 'all', from: '', to: '', part: 'all', area: 'all', who: 'all' };
+  let C = null, F = null;
+  const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const daysBack = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return isoDay(d); };
+  const longDay = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  const weekday = (iso) => (iso === daysBack(0) ? 'Today' : iso === daysBack(1) ? 'Yesterday' : new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }));
+
+  function readAddress() {
+    const p = new URLSearchParams(location.search);
+    F = { log: p.get('log') === 'mod' ? 'mod' : 'full' };
+    for (const k of Object.keys(BLANK)) F[k] = p.get(k) || BLANK[k];
+    if (!WHEN.some(([v]) => v === F.when)) F.when = 'all';
+    if (!PARTS.some(([v]) => v === F.part) || F.log === 'mod') F.part = 'all';
+    if (!C.areas.some((a) => a.id === F.area)) F.area = 'all';
+  }
+  function addressOf(f) {
+    const p = new URLSearchParams();
+    if (f.log === 'mod') p.set('log', 'mod');
+    for (const k of Object.keys(BLANK)) if (f[k] !== BLANK[k] && (f.when === 'pick' || (k !== 'from' && k !== 'to'))) p.set(k, f[k]);
+    return `${location.pathname}${p.size ? `?${p}` : ''}`;
+  }
+
+  // The bit of Markdown the changelogs use: **bold**, `code` and links. Made as elements, never as HTML.
+  function md(text) {
+    const out = [], re = /\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]*)\]\(([^)\s]*)\)/g;
+    let at = 0;
+    for (let m = re.exec(text); m; m = re.exec(text)) {
+      out.push(text.slice(at, m.index));
+      at = re.lastIndex;
+      if (m[1] != null) out.push(h('b', {}, md(m[1])));
+      else if (m[2] != null) out.push(h('code', { text: m[2] }));
+      else {
+        const release = /^(?:mod\/)?CHANGELOG\.md#(.+)$/.exec(m[4]);
+        if (release) out.push(h('a', { href: `?log=mod#${release[1]}` }, md(m[3])));
+        else if (/^https:\/\//.test(m[4]) || /^[\w./#-]+$/.test(m[4])) out.push(h('a', { href: /^https:/.test(m[4]) ? m[4] : `https://github.com/EmptyConsole/mcstats.live/blob/main/${F.log === 'mod' ? 'mod/' : ''}${m[4]}`, target: '_blank', rel: 'noopener' }, md(m[3])));
+        else out.push(m[3]);
+      }
+    }
+    out.push(text.slice(at));
+    return out.filter((x) => x !== '');
+  }
+
+  // Whether a change passes the filters, all but one if `but` names it (what that one's own menu counts by).
+  function passes(e, s, i, but) {
+    if (but !== 'when' && F.when !== 'all') {
+      const from = F.when === 'pick' ? F.from : daysBack(F.when - 1), to = F.when === 'pick' ? F.to : '';
+      if (!e.date ? F.when === 'pick' : (from && e.date < from) || (to && e.date > to)) return false;
+    }
+    if (but !== 'part' && F.part !== 'all' && s.part && s.part !== F.part) return false;
+    if (but !== 'area' && F.area !== 'all' && i.area !== F.area) return false;
+    if (but !== 'who' && F.who !== 'all' && (e.who || NOBODY) !== F.who) return false;
+    const words = F.q.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return true;
+    const all = [i.text, ...i.more, s.title, e.version, e.summary, e.who].filter(Boolean).join(' ').replace(/\*\*|`/g, '').toLowerCase();
+    return words.every((w) => all.includes(w));
+  }
+  const each = (fn) => { for (const e of C[F.log]) for (const s of e.sections) for (const i of s.items) fn(e, s, i); };
+  const countBy = (but, key) => {
+    const n = new Map();
+    each((e, s, i) => { if (passes(e, s, i, but)) { const k = key(e, s, i); n.set(k, (n.get(k) || 0) + 1); } });
+    return n;
+  };
+  const changes = (n) => `${n.toLocaleString('en-US')} change${n === 1 ? '' : 's'}`;
+
+  function renderChangelog() {
+    const areaName = new Map(C.areas.map((a) => [a.id, a.name]));
+    const list = h('div', { class: 'cl-list' }), count = h('span', { class: 'cl-count', role: 'status' });
+    const clear = h('button', { type: 'button', class: 'btn btn-quiet', text: 'Clear filters', onclick: () => { Object.assign(F, BLANK); save(); renderChangelog(); $('.cl-tools input').focus(); } });
+    const save = () => history.replaceState(null, '', addressOf(F));
+
+    const menu = (key, label, options) => {
+      const e = h('select', { class: 'adm-input' });
+      const fill = () => { e.replaceChildren(...options().map(([v, t]) => h('option', { value: v, text: t }))); e.value = F[key]; };
+      e.addEventListener('change', () => { F[key] = e.value; again(); });
+      return { fill, field: h('label', {}, label, e) };
+    };
+    const withCount = (name, n) => `${name} (${n || 0})`;
+    const people = [...new Set(C[F.log].map((e) => e.who || NOBODY))].sort((a, b) => (a === NOBODY) - (b === NOBODY) || a.localeCompare(b));
+    if (F.who !== 'all' && !people.includes(F.who)) people.push(F.who);
+    const menus = [
+      menu('when', 'When', () => WHEN),
+      F.log === 'full' && menu('part', 'Website or mod', () => { const n = countBy('part', (e, s) => s.part); return PARTS.map(([v, t]) => [v, v === 'all' ? t : withCount(t, n.get(v))]); }),
+      menu('area', 'Section', () => { const n = countBy('area', (e, s, i) => i.area); return [['all', 'Every section'], ...C.areas.filter((a) => n.get(a.id) || a.id === F.area).map((a) => [a.id, withCount(a.name, n.get(a.id))])]; }),
+      menu('who', 'Who', () => { const n = countBy('who', (e) => e.who || NOBODY); return [['all', 'Everyone'], ...people.map((p) => [p, withCount(p === NOBODY ? 'No name' : p, n.get(p))])]; }),
+    ].filter(Boolean);
+    const search = h('input', { class: 'adm-input', type: 'search', placeholder: 'Words or a version', value: F.q });
+    search.addEventListener('input', () => { F.q = search.value.trim(); again(); });
+    const date = (key, label) => {
+      const e = h('input', { class: 'adm-input', type: 'date', value: F[key], max: daysBack(0) });
+      e.addEventListener('change', () => { F[key] = e.value; again(); });
+      return h('label', {}, label, e);
+    };
+    const dates = h('div', { class: 'cl-dates' }, date('from', 'From'), date('to', 'To'));
+
+    const item = (i) => h('li', { class: i.breaking ? 'cl-breaking' : null },
+      h('div', { class: 'cl-text' }, md(i.text), i.more.length ? h('ul', {}, ...i.more.map((t) => h('li', {}, md(t)))) : null),
+      h('button', { type: 'button', class: 'sa-tag cl-area', title: `Only ${areaName.get(i.area)}`, text: areaName.get(i.area), 'aria-pressed': String(F.area === i.area), onclick: () => { F.area = F.area === i.area ? 'all' : i.area; again(); } }));
+    const versionLink = (v) => { const r = C.mod.find((e) => e.version === v); return r ? h('a', { class: 'sa-tag ok', href: `?log=mod#${r.id}`, text: `mod ${v}` }) : h('span', { class: 'sa-tag', text: `mod ${v}` }); };
+    function entry(e, sections) {
+      const title = e.version || (e.date ? longDay(e.date) : 'Not live yet');
+      return h('article', { class: 'card cl-entry', id: e.id },
+        h('header', { class: 'cl-when' }, h('h2', { text: title }), h('span', { class: 'cl-sub', text: e.version ? (e.date ? longDay(e.date) : '') : e.date ? weekday(e.date) : 'Waiting to be pushed' }),
+          e.who ? h('span', { class: 'cl-who', text: `by ${e.who}` }) : null, e.note ? h('span', { class: 'cl-sub', text: e.note }) : null,
+          !e.version && e.versions.length ? h('span', { class: 'cl-versions' }, ...e.versions.map(versionLink)) : null),
+        h('div', { class: 'cl-body' }, e.urgent ? h('p', { class: 'cl-breaking' }, h('b', { text: 'Urgent: ' }), md(e.urgent)) : null, e.summary ? h('p', { class: 'cl-summary' }, md(e.summary)) : null,
+          ...sections.map((s) => [s.title ? h('h3', { text: s.title }) : null, h('ul', { class: 'cl-items' }, ...s.items.map(item))])));
+    }
+    function draw() {
+      let n = 0;
+      const shown = [], days = new Set();
+      for (const e of C[F.log]) {
+        const sections = e.sections.map((s) => ({ ...s, items: s.items.filter((i) => passes(e, s, i)) })).filter((s) => s.items.length);
+        if (sections.length) { shown.push(entry(e, sections)); days.add(e.date); n += sections.reduce((a, s) => a + s.items.length, 0); }
+      }
+      count.textContent = `${changes(n)} ${F.log === 'mod' ? `in ${shown.length} release${shown.length === 1 ? '' : 's'}` : `on ${days.size} day${days.size === 1 ? '' : 's'}`}`;
+      list.replaceChildren(...(shown.length ? shown : [h('section', { class: 'card' }, h('p', { class: 'sa-note', style: 'margin:0', text: 'No changes match. Try a longer time or fewer filters.' }))]));
+      dates.hidden = F.when !== 'pick';
+      clear.hidden = Object.keys(BLANK).every((k) => F[k] === BLANK[k]);
+      for (const m of menus) m.fill();
+    }
+    function again() { save(); draw(); }
+
+    const latest = C.full.find((e) => e.date);
+    main.replaceChildren(
+      head('Changelog', h('span', { text: `Updates by itself with every deploy${latest ? ` · last entry ${longDay(latest.date)}` : ''}` })),
+      h('nav', { class: 'cl-logs', 'aria-label': 'Which changelog' }, ...Object.entries(LOGS).map(([id, [name, about]]) => h('a', {
+        class: 'btn', href: addressOf({ ...F, log: id, part: 'all' }), 'aria-current': F.log === id ? 'page' : null,
+        onclick: (ev) => {
+          if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+          ev.preventDefault();
+          if (F.log === id) return;
+          Object.assign(F, { log: id, part: 'all' });
+          history.pushState(null, '', addressOf(F));
+          renderChangelog();
+          $('.cl-logs [aria-current]').focus();
+        },
+      }, h('b', { text: name }), h('span', { text: about })))),
+      h('section', { class: 'card cl-filters', 'aria-label': 'Filters' },
+        h('div', { class: 'cl-tools' }, h('label', { class: 'cl-search' }, 'Search', search), ...menus.map((m) => m.field), dates),
+        h('div', { class: 'cl-result' }, count, clear)),
+      list);
+    draw();
+  }
+  async function loadChangelog() {
+    try {
+      C = await api('/api/internal/changelog');
+      readAddress();
+      renderChangelog();
+      const jump = () => document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+      jump();
+      addEventListener('popstate', () => { readAddress(); renderChangelog(); jump(); });
+    } catch (e) { main.replaceChildren(card('Changelog', null, h('p', { class: 'sa-err', text: e.message }))); }
+  }
+
   // ---------- roles ----------
-  const GRANTS = [['analytics', 'Site analytics'], ['github', 'GitHub stats'], ['servers', 'Servers and limits']];
+  const GRANTS = [['analytics', 'Site analytics'], ['github', 'GitHub stats'], ['servers', 'Servers and limits'], ['changelog', 'Changelog']];
   let R = null;
   function renderRoles(said = '') {
     const err = h('p', { class: 'sa-err', role: 'alert', text: said, hidden: !said });
@@ -194,5 +358,5 @@
     try { R = await api('/api/internal/roles'); renderRoles(); } catch (e) { main.replaceChildren(card('Roles', null, h('p', { class: 'sa-err', text: e.message }))); }
   }
 
-  if (document.body.dataset.tab === 'roles') loadRoles(); else loadServers();
+  ({ roles: loadRoles, changelog: loadChangelog })[document.body.dataset.tab]?.() ?? loadServers();
 })();

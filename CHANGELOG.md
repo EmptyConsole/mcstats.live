@@ -14,8 +14,8 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
   major release means server owners have to do something. The mod's full notes, written for server admins and
   shown to them in the dashboard and in game, are in [mod/CHANGELOG.md](mod/CHANGELOG.md). An entry here whose
   heading names a mod version has a short summary of that release, with a link.
-- **Each heading ends with the name of the person who made the changes under it**, from 2026-12-27 on, so a day has
-  one heading per person. Older headings have no name.
+- **Each heading ends with the name of the person who made the changes under it**, so a day has one heading per
+  person. The names from before 2026-12-27 were added afterwards from the commit history.
 - **"(needs mod X.Y.Z)"** marks a website feature that only works with that mod version or newer.
 - **Breaking:** under a date means something stopped working the old way and server owners or members have to act.
 
@@ -30,10 +30,11 @@ Nothing yet.
 
 ### Website
 
-- **The changelog says who made each change**: every new heading ends with the person's name. Older ones stay as they were.
+- **The changelog says who made each change**: every heading ends with the person's name. The older ones were filled in from the commit history.
 - **GitHub stats: Who committed has People and Agents buttons.** Agents shows which agent commits were made with, like Claude or Cursor, and Human for those made without one.
+- **Internal pages: a Changelog page**, for the site's operators. It has this changelog and the mod's, updates by itself with every deploy, and filters by time, section and who made the change.
 
-## 2026-12-27
+## 2026-12-27 · automagicle
 
 ### Website
 
@@ -46,7 +47,7 @@ Nothing yet.
 - **Admin → Analytics: Who the playtime comes from** shows how much of the daily, weekly or monthly playtime your top players make up, like "44% of the playtime is from the top 50 players".
 - **Admin → Moderation: filter rewinds by type of violation**, with how many there are of each. The list now scrolls in its own box.
 
-## 2026-12-26 · mod 2.32.0
+## 2026-12-26 · mod 2.32.0 · automagicle
 
 ### Website
 
@@ -77,18 +78,33 @@ Nothing yet.
 `/mcstats link` is now `/mcstats page`, since people typed it to link their account; it asks which you meant. After `/mcstats connect`, the message sends you back to
 the page to click Connect, not to your email. [Details](mod/CHANGELOG.md#2320-2026-12-26)
 
-## 2026-12-25 · mod 2.30.0, 2.31.0
+## 2026-12-25 · mod 2.30.0, 2.31.0 · ShyGuy
 
 ### Website
 
 - **No Chat log page when chat isn't recorded** (needs mod 2.31.0). With `record_chat=false`, only the server's admins see it, with a note saying so. On a network, that's
   when every server has it off.
 - **Liveview: heads show their own skin** in inventories, ender chests and containers (needs mod 2.31.0). Custom heads were all drawn as Steve.
+- **Liveview: right-click a chest or a player while flying** to look inside, with the crosshair, as in the game. Close it and you're flying again.
+- **Liveview: fly through nether portals and end portals** (needs mod 2.30.0), when their other side is there already.
+
+### Mod 2.31.0
+
+Tells the website when chat isn't recorded, so players don't get an empty Chat log page, and sends custom heads' own skins to Liveview.
+[Details](mod/CHANGELOG.md#2310-2026-12-25)
+
+### Mod 2.30.0
+
+Flying into a nether portal or an end portal in Liveview takes you to the other side, as it would a player. It never makes a portal or new land, so one that
+nobody has been through does nothing. [Details](mod/CHANGELOG.md#2300-2026-12-25)
+
+## 2026-12-25 · automagicle
+
+### Website
+
 - **Liveview: saved locations are your own.** Other admins no longer see the ones you save, or you theirs. Public ones are still for everyone. Locations saved before this are kept by the server's owners.
 - **Combat → Over time: mob kills and player kills each have their own scale**, so mob kills no longer flatten the rest. **Mob kills by default** on Admin → Layout & UI sets whether they show at first.
 - **Admin → Analytics: a clearer funnel.** The big numbers of How far new players get are in their own box under the chart, and the page's descriptions are shorter.
-- **Liveview: right-click a chest or a player while flying** to look inside, with the crosshair, as in the game. Close it and you're flying again.
-- **Liveview: fly through nether portals and end portals** (needs mod 2.30.0), when their other side is there already.
 - **Liveview: click a chest to look inside**, as you click a player. Right-click still opens barrels, shulker boxes and other containers too. None of it needs controls.
 - **Liveview: switch between a player's inventory and ender chest** with a button above the screen.
 - Fixed in Liveview: clicking a player did nothing while flying, or if the mouse slipped a little or just missed them.
@@ -129,16 +145,6 @@ the page to click Connect, not to your email. [Details](mod/CHANGELOG.md#2320-20
 - Admin → Liveview: locations are a table now, with coordinates, caching, blocks and size each in a column of their own. **Cache now**, **Cache again**
   and **Unload** moved into **Edit**, which opens under the location.
 
-### Mod 2.31.0
-
-Tells the website when chat isn't recorded, so players don't get an empty Chat log page, and sends custom heads' own skins to Liveview.
-[Details](mod/CHANGELOG.md#2310-2026-12-25)
-
-### Mod 2.30.0
-
-Flying into a nether portal or an end portal in Liveview takes you to the other side, as it would a player. It never makes a portal or new land, so one that
-nobody has been through does nothing. [Details](mod/CHANGELOG.md#2300-2026-12-25)
-
 ### Discord bot
 
 - **Pick a channel, then what the bot does there.** Admin → Discord has a **Channels** list: add any channel of your Discord server and give it one of four
@@ -150,7 +156,7 @@ nobody has been through does nothing. [Details](mod/CHANGELOG.md#2300-2026-12-25
 - What you'd already set up carries on as it was. A channel that only got part of a setting shows as **Custom** until you pick one for it.
 - Fixed: **Send a test** could give an error instead of posting. It now posts once in each channel. Unlinking also deletes the status message, as it said it would.
 
-## 2026-12-24 · mod 2.28.0, 2.28.1, 2.29.0
+## 2026-12-24 · mod 2.28.0, 2.28.1, 2.29.0 · automagicle
 
 ### Website
 
@@ -164,10 +170,6 @@ nobody has been through does nothing. [Details](mod/CHANGELOG.md#2300-2026-12-25
   the website and between two players in game (those need mod 2.29.0). Only people with the Admin page permission see them, and whoever whispers from the website is told so.
 - **Paintings, floating text and displays** show in Liveview (needs mod 2.29.0).
 - **Admin → Roles** says what each role gets in a line each, in place of a wall of text. mcstats.live's own operators no longer show in the list.
-- **Security fixes**, from going through the whole site. Nothing for you to do:
-  - Liveview's textures and models are always sent as pictures and data. A server running a changed mod could have had one opened as a web page on mcstats.live.
-  - A server's Discord feeds can only go to channels of the Discord server it's linked to.
-  - One email address gets at most 5 emails a day about `/mcstats connect`, and one server sends at most 200. Past that the request still works: it's waiting on the Chat log.
 - **Players can link their own Minecraft account to chat from the website**, if you let them: **Admin → Chat and deaths → Web chat**, off until you switch it on (it starts on
   for servers where someone has linked already). The Chat log then has a button that shows them how, and **Your account** lists the servers you can link on. You choose who it's
   for: players who have been on your server, only some LuckPerms groups, or anyone who linked on another server that uses mcstats.
@@ -214,7 +216,16 @@ nobody has been through does nothing. [Details](mod/CHANGELOG.md#2300-2026-12-25
 
 - Sends what each LuckPerms group may do, and every group a flagged player is in, for rewinds. [Details](mod/CHANGELOG.md#2280-2026-12-24)
 
-## 2026-12-23 · mod 2.27.0
+## 2026-12-24 · ShyGuy
+
+### Website
+
+- **Security fixes**, from going through the whole site. Nothing for you to do:
+  - Liveview's textures and models are always sent as pictures and data. A server running a changed mod could have had one opened as a web page on mcstats.live.
+  - A server's Discord feeds can only go to channels of the Discord server it's linked to.
+  - One email address gets at most 5 emails a day about `/mcstats connect`, and one server sends at most 200. Past that the request still works: it's waiting on the Chat log.
+
+## 2026-12-23 · mod 2.27.0 · automagicle
 
 ### Website
 
@@ -261,12 +272,17 @@ nobody has been through does nothing. [Details](mod/CHANGELOG.md#2300-2026-12-25
 Liveview is smoother: player movement is sent every tick and ahead of the terrain, and terrain the dashboard already has isn't sent again.
 [Details](mod/CHANGELOG.md#2270-2026-12-23)
 
-## 2026-12-22 · mod 2.25.0, 2.25.1, 2.26.0, 2.26.1, 2.26.2, 2.26.3, 2.26.4, 2.26.5, 2.26.6, 2.26.7
+## 2026-12-22 · ShyGuy
 
 ### Website
 
 - **Players seen** and **Total played** on a server's main page each have a menu for their period: the whole season
   (as before), or the last 30 days, 7 days or 24 hours. Each visitor's picks are remembered in their browser.
+
+## 2026-12-22 · mod 2.26.0, 2.26.1, 2.26.2, 2.26.3, 2.26.4, 2.26.5, 2.26.6 · Fang Hai Sen
+
+### Website
+
 - **Liveview and rewinds** draw slimes, magma cubes, phantoms and withers at their real size, minecarts with what's in them
   (Minecraft 1.21.4 and newer), boats on the ground or the water instead of above it, and end crystals turning.
 - **Moderation** on the admin page: when a player is flagged for cheating, the moment is saved as a **rewind**, a 3D recording with the
@@ -279,23 +295,9 @@ Liveview is smoother: player movement is sent every tick and ahead of the terrai
 - **Roles** has a **Mod** role, which gets Moderation and nothing else of the admin page, and **staff by Minecraft name**:
   mods and admins who can flag and record players in game, and review rewinds once their account is connected.
 
-- **The home page's Liveview** loads its world from Cloudflare instead of from the Minecraft server. The server sends what
-  has changed since, and then each change once, however many people are watching. Players, animals and everything they do still come straight
-  from the server (needs mod 2.25.0).
-- **Liveview** stops asking the server for the world while you're on the player list, the log or the console, or in another
-  tab (needs mod 2.25.0).
-- **Site analytics** (for the site's operators) has a **GitHub** side, switched to above the time range: who committed, and
-  commits over time by person. Agents like Claude aren't counted. The list of downloads by jar is folded away
-  until it's opened, and scrolls.
-
 ### Discord bot
 
 - The bot shows as **online**, with a status under its name: “checking out stats”.
-
-### Mod 2.26.7
-
-- Rewinds are easier on the server: no freeze when someone is flagged, less work in crowds, half the memory, and it holds back while the server
-  is slow. Updating the mod no longer waits for a rewind to be sent. [Details](mod/CHANGELOG.md#2267-2026-12-22)
 
 ### Mod 2.26.6
 
@@ -331,6 +333,24 @@ Liveview is smoother: player movement is sent every tick and ahead of the terrai
 - Records rewinds when a player is flagged: by one of over 20 anticheats, by Minecraft's own checks, or by a player with
   `/mcstats flag`. [Details](mod/CHANGELOG.md#2260-2026-12-22)
 
+## 2026-12-22 · mod 2.25.0, 2.25.1, 2.26.7 · automagicle
+
+### Website
+
+- **The home page's Liveview** loads its world from Cloudflare instead of from the Minecraft server. The server sends what
+  has changed since, and then each change once, however many people are watching. Players, animals and everything they do still come straight
+  from the server (needs mod 2.25.0).
+- **Liveview** stops asking the server for the world while you're on the player list, the log or the console, or in another
+  tab (needs mod 2.25.0).
+- **Site analytics** (for the site's operators) has a **GitHub** side, switched to above the time range: who committed, and
+  commits over time by person. Agents like Claude aren't counted. The list of downloads by jar is folded away
+  until it's opened, and scrolls.
+
+### Mod 2.26.7
+
+- Rewinds are easier on the server: no freeze when someone is flagged, less work in crowds, half the memory, and it holds back while the server
+  is slow. Updating the mod no longer waits for a rewind to be sent. [Details](mod/CHANGELOG.md#2267-2026-12-22)
+
 ### Mod 2.25.1
 
 - Players are told about the server's mcstats page 5 seconds after they join, instead of a minute.
@@ -341,20 +361,13 @@ Liveview is smoother: player movement is sent every tick and ahead of the terrai
 - Fixes lag spikes that came back every few seconds on servers with many players, and Liveview now reads and sends only what's near a
   watcher's camera instead of everything around every player. [Details](mod/CHANGELOG.md#2250-2026-12-22)
 
-## 2026-12-21 · mod 2.21.0, 2.22.0, 2.23.0, 2.24.0
+## 2026-12-21 · mod 2.22.0, 2.23.0, 2.24.0 · ShyGuy
 
 ### Website
 
 - **The home page**'s top bar always shows the whole "mcstats" name. It was cut to "mcsta…" on some window widths, and
   on every computer screen in some languages. Where there isn't room for everything, the bar leaves out "View a linked server", which is
   also just below it.
-- **The home page** shows PLEX SMP's stats every time. Some visits got "The example server's stats can't be reached right
-  now" instead, and a refresh didn't always help, because the site sometimes failed while it was reading that server's
-  stats. It no longer does, and the page loads its stats faster too.
-- **The home page** says "Live data from PLEX SMP" beside a blinking red recording light wherever it shows that server's
-  own stats, once over the three small panels instead of in each. The partner banners' names link to the servers' pages,
-  each banner's words are the server's own description, and their white edges are a little softer.
-- **The premium padlock** (beside a server's status, and on the partner banners) has a shorter shackle and a taller body.
 - **The home page shows a real server**, PLEX SMP, instead of a made-up one: who's online, the players chart, a player's
   page, the chat log, busiest times, the week's top fights and the death log. Anyone can read the chat; PLEX SMP's own players can
   talk in it once they're signed in with their Minecraft account linked.
@@ -368,11 +381,6 @@ Liveview is smoother: player movement is sent every tick and ahead of the terrai
   and everyone with Liveview controls can use the controls. Owners and admins have both unless they're unticked, so check
   who has Liveview controls: it runs commands as the server console. Taking a tick away ends an open view, or its
   controls, within about 15 seconds.
-- **Admin → Performance** has 1h and 6h ranges besides 24h, 7d and 30d, and its charts zoom and scroll like the Activity
-  page's: pinch (or Ctrl+scroll) to zoom, scroll sideways to move, without the browser going Back or Forward.
-- **Admin → Server → Config file builder**: pick the mod's settings and get `mcstats-chat.properties` to copy or
-  download. It only writes the file: nothing changes on the server or the site until you put the file in place.
-- **Admin → Server → AFK time** says what it does in fewer words.
 - **Combat** counts every death on servers with more than 50,000 of them. It used to stop at the oldest 50,000, so newer
   kills and deaths were missing from the Combat page, players' combat cards and the Discord bot's figures.
 - **Combat**'s two charts go all the way back when **All** is picked: they stopped at the last 400 days. Past 400 days each bar
@@ -382,14 +390,6 @@ Liveview is smoother: player movement is sent every tick and ahead of the terrai
 - Each part of the home page that shows PLEX SMP's own stats says so: "Real data from PLEX SMP!"
 - The home page's first example no longer has Activity, Combat and Chat log buttons at its top: it only shows Activity.
 - **The home page in Arabic** is no longer wider than a phone's screen.
-- **Combat** starts on the last 7 days instead of all time.
-- **Online now** in Heads: a player on a team or group has their head's shadow in its colour.
-- **Busiest times** has a choice in **Admin → Layout & UI**: a button for each team (as before), only All and Mix, All
-  and Mix with the teams in one menu, or no switch at all (everyone together).
-- Teams are called **groups** when they come from LuckPerms groups: "By group", the Combat page's Groups scoreboard and
-  so on. **Admin → Teams → Call them** picks teams or groups whatever they come from.
-- The chat log's online list keeps showing who was on last when nothing new has come in for a while, saying "No live
-  data since …" instead of a bare "No recent data", as the Activity page does. The Online now tile says the same.
 
 ### Mod 2.24.0
 
@@ -405,13 +405,38 @@ Looking into a loot chest from Liveview no longer makes the game pick what's in 
 - Liveview goes by the ticks on Admin → Roles alone, with no viewer or control key. `liveview=false` and
   `liveview_control=false` still turn it off on the server. [Details](mod/CHANGELOG.md#2220-2026-12-21)
 
+## 2026-12-21 · mod 2.21.0 · automagicle
+
+### Website
+
+- **The home page** shows PLEX SMP's stats every time. Some visits got "The example server's stats can't be reached right
+  now" instead, and a refresh didn't always help, because the site sometimes failed while it was reading that server's
+  stats. It no longer does, and the page loads its stats faster too.
+- **The home page** says "Live data from PLEX SMP" beside a blinking red recording light wherever it shows that server's
+  own stats, once over the three small panels instead of in each. The partner banners' names link to the servers' pages,
+  each banner's words are the server's own description, and their white edges are a little softer.
+- **The premium padlock** (beside a server's status, and on the partner banners) has a shorter shackle and a taller body.
+- **Admin → Performance** has 1h and 6h ranges besides 24h, 7d and 30d, and its charts zoom and scroll like the Activity
+  page's: pinch (or Ctrl+scroll) to zoom, scroll sideways to move, without the browser going Back or Forward.
+- **Admin → Server → Config file builder**: pick the mod's settings and get `mcstats-chat.properties` to copy or
+  download. It only writes the file: nothing changes on the server or the site until you put the file in place.
+- **Admin → Server → AFK time** says what it does in fewer words.
+- **Combat** starts on the last 7 days instead of all time.
+- **Online now** in Heads: a player on a team or group has their head's shadow in its colour.
+- **Busiest times** has a choice in **Admin → Layout & UI**: a button for each team (as before), only All and Mix, All
+  and Mix with the teams in one menu, or no switch at all (everyone together).
+- Teams are called **groups** when they come from LuckPerms groups: "By group", the Combat page's Groups scoreboard and
+  so on. **Admin → Teams → Call them** picks teams or groups whatever they come from.
+- The chat log's online list keeps showing who was on last when nothing new has come in for a while, saying "No live
+  data since …" instead of a bare "No recent data", as the Activity page does. The Online now tile says the same.
+
 ### Mod 2.21.0
 
 - A config file without the AFK lines gets them (`afk_detection=true`), so AFK detection, on by default, is there to
   see and change. It doesn't override AFK time turned off on the website (Admin → Server) or `afk_detection=false`
   already in the file. The mod is now all rights reserved. [Details](mod/CHANGELOG.md#2210-2026-12-21)
 
-## 2026-12-20 · mod 2.20.0
+## 2026-12-20 · mod 2.20.0 · ShyGuy
 
 ### Website
 
@@ -423,6 +448,17 @@ Looking into a loot chest from Liveview no longer makes the game pick what's in 
   page says so in words and nothing is changed.
 - Liveview opens for someone the Minecraft server let in by email (`/liveview access viewer <email>`), even if no
   viewer key was ever made. Before, they were stopped at "No viewer key yet".
+
+### Mod 2.20.0
+
+- `notice_every_15_minutes=false` in the mod's config file stops the "tracked by mcstats.live" message everyone on
+  hears every 15 minutes. Each player is still told once, now a minute after joining instead of two seconds.
+  [Details](mod/CHANGELOG.md#2200-2026-12-20)
+
+## 2026-12-20 · automagicle
+
+### Website
+
 - **Admin → Analytics** has a **Server / Page** switch at its top right. **Server** is new: how the Minecraft server's
   players are doing over 7, 30 or 90 days or a year: players, new players, a typical day and time played (each with
   how it moved from the range before), players each day (new and returning), daily, weekly and monthly active players,
@@ -440,7 +476,6 @@ Looking into a loot chest from Liveview no longer makes the game pick what's in 
 - A server that has never had the mcstats.live mod sees one clear message on Combat, saying the mod records kills
   and deaths, with a link to get it, instead of empty charts. The Chat log's "No chat yet" says the same, in
   easier-to-read text.
-
 - Site analytics: a visit to a server's dashboard is counted. The page was asking the server for it instead of the
   site, and was refused, so "opened a dashboard" ran low.
 - This week vs last week: a Day / Week picker, to compare the last 24 hours with the 24 before. The numbers run to the
@@ -451,13 +486,7 @@ Looking into a loot chest from Liveview no longer makes the game pick what's in 
   mcstats.live and run it on your own servers, but not copy, change or redistribute it. Copies of versions released
   before today keep the MIT License.
 
-### Mod 2.20.0
-
-- `notice_every_15_minutes=false` in the mod's config file stops the "tracked by mcstats.live" message everyone on
-  hears every 15 minutes. Each player is still told once, now a minute after joining instead of two seconds.
-  [Details](mod/CHANGELOG.md#2200-2026-12-20)
-
-## 2026-12-19 · mod 2.19.0
+## 2026-12-19 · mod 2.19.0 · ShyGuy
 
 ### Website
 
@@ -485,10 +514,6 @@ Looking into a loot chest from Liveview no longer makes the game pick what's in 
   recorded" instead of drawing an empty server. Time after the mod said the server stopped is still drawn as
   offline.
 - A bar chart's last label ("Today") no longer runs off the right edge.
-- Admin → Server can hide players with little playtime: switched on, anyone who has played less than 5 minutes (or
-  however many you pick) is left out of the leaderboard, the player search and the count of players seen. They're
-  only hidden: their time still counts in the charts, they show while they're online, and switching it off brings
-  them back.
 
 ### Mod 2.19.0
 
@@ -496,7 +521,16 @@ Sends players' blocks mined and placed and mobs killed, how the server is runnin
 chunks), the address each player joined with, and the item each PvP kill was made with.
 [Details](mod/CHANGELOG.md#2190-2026-12-19)
 
-## 2026-12-18
+## 2026-12-19 · Fang Hai Sen
+
+### Website
+
+- Admin → Server can hide players with little playtime: switched on, anyone who has played less than 5 minutes (or
+  however many you pick) is left out of the leaderboard, the player search and the count of players seen. They're
+  only hidden: their time still counts in the charts, they show while they're online, and switching it off brings
+  them back.
+
+## 2026-12-18 · automagicle
 
 ### Website
 
@@ -504,6 +538,11 @@ chunks), the address each player joined with, and the item each PvP kill was mad
   hour to seven days, and scroll sideways to move along. Zoomed in, it keeps that zoom as you read back through the chat.
 - Scrolling a chart sideways on a Mac in Chrome no longer goes Back or Forward a page now and then; and a sideways
   scroll that wobbles no longer nudges the page up and down.
+
+## 2026-12-18 · Fang Hai Sen
+
+### Website
+
 - On servers with InteractiveChat, a chat line where someone showed their item ([i], [inv]) or mentioned
   someone (@Name) no longer appears as <chat=…:[i]:> in the Chat log; it says what they typed. Lines already
   logged are fixed too.
@@ -516,11 +555,16 @@ chunks), the address each player joined with, and the item each PvP kill was mad
   edition, who's on with their faces, the details, mods and plugins. If the server has a public page on mcstats, it
   links to it and shows what it has recorded: players seen, hours played, the most at once, cracked or premium, and
   last week's most played. A lookup's address (`mcstats.live/?server=play.example.net`) can be shared.
+
+## 2026-12-18 · ShyGuy
+
+### Website
+
 - Search engines: clearer titles and descriptions for the front page, the mod download and setting up a server,
   so they show up for searches like "Minecraft server stats" and "Paper stats plugin". A public server that lets
   search engines in is titled "<name>: Minecraft Server Stats, Players & Playtime" on its Activity page.
 
-## 2026-12-17 · mod 2.18.0
+## 2026-12-17 · mod 2.18.0 · ShyGuy
 
 ### Website
 
@@ -553,7 +597,7 @@ chunks), the address each player joined with, and the item each PvP kill was mad
 - Networks: a `backend=` line in the config names which server of the network this is, and messages from the
   website are logged once across the network. [Details](mod/CHANGELOG.md#2180-2026-12-17)
 
-## 2026-12-16
+## 2026-12-16 · automagicle
 
 ### Website
 
@@ -567,7 +611,7 @@ chunks), the address each player joined with, and the item each PvP kill was mad
   type its name in. The name and who can see the stats, already chosen when naming the server, aren't asked again
   (both are still on the Admin page), and "Open my server" is the same size as the Copy button beside it.
 
-## 2026-12-15
+## 2026-12-15 · Fang Hai Sen
 
 ### Website
 
@@ -580,7 +624,7 @@ chunks), the address each player joined with, and the item each PvP kill was mad
 - The cracked/premium tag's padlock is narrower, lights up when you point at it, and no longer turns the pointer into
   a question mark.
 
-## 2026-12-14 · mod 2.17.0, 2.17.1
+## 2026-12-14 · mod 2.17.0, 2.17.1 · automagicle
 
 ### Mod 2.17.1
 
@@ -620,7 +664,7 @@ chunks), the address each player joined with, and the item each PvP kill was mad
   there). `afk_detection=false` in the mod's config turns it off and `afk_after_minutes` changes the 5.
   [Details](mod/CHANGELOG.md#2170-2026-12-14)
 
-## 2026-12-13 · mod 2.16.0
+## 2026-12-13 · mod 2.16.0 · ShyGuy
 
 ### Mod 2.16.0
 
@@ -628,11 +672,16 @@ chunks), the address each player joined with, and the item each PvP kill was mad
   `/me` off mcstats.live (the chat log and Liveview), and turns web chat off with it.
   [Details](mod/CHANGELOG.md#2160-2026-12-13)
 
-## 2026-12-11
+## 2026-12-11 · automagicle
 
 ### Website
 
 - The footer's language menu lines up with the time zone beside it, and the time zone menu shows just your zone's name ("Los Angeles (PST)") once you've picked yours; the list still says which one is "Mine".
+
+## 2026-12-11 · ShyGuy
+
+### Website
+
 - The admin pages are in every language too: Server, Layout & UI, Players, Teams, Roles, Discord, Mod and commands
   and the rest, for owners and admins who pick a language (or whose server is set to one). Searching the admin pages
   finds settings by their translated names. Liveview stays in English.
@@ -643,7 +692,7 @@ chunks), the address each player joined with, and the item each PvP kill was mad
 - mcstats.live itself is in all 16 other languages too, from the same menu, dates and numbers included. The Liveview
   example stays in English, as Liveview does on a server's pages.
 
-## 2026-12-10
+## 2026-12-10 · ShyGuy
 
 **Breaking:** the mod no longer updates itself unless the server opts in. To keep it updating itself, an owner or
 admin switches on **Let the mod update itself** under Admin → Mod and commands → Updates. Until then the dashboard
@@ -659,9 +708,6 @@ and the mod in game say what to download, as before mod 2.14.0.
   French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese (Brazil), Russian, Spanish,
   Turkish, Ukrainian or Vietnamese, or each visitor's own (their browser's, else English). The Activity, player,
   chat log and combat pages, the top bar, dates and numbers change; the admin pages stay in English.
-- Admin: a search box at the top of the menu finds any setting by name (⌘F / Ctrl+F), with where it is, like
-  Layout & UI › Look, and takes you straight to it.
-- The mod update banner closes with an × on its right, in place of “Not now”.
 
 ### Discord bot
 
@@ -669,7 +715,15 @@ and the mod in game say what to download, as before mod 2.14.0.
   updating itself, has the new version waiting for a restart, or needs it done by hand, with the jar to download and
   what changed. `/mcstats help` mentions it to people with Manage Server while there's something for them to do.
 
-## 2026-12-09 · mod 2.14.0, 2.15.0, 2.15.1
+## 2026-12-10 · automagicle
+
+### Website
+
+- Admin: a search box at the top of the menu finds any setting by name (⌘F / Ctrl+F), with where it is, like
+  Layout & UI › Look, and takes you straight to it.
+- The mod update banner closes with an × on its right, in place of “Not now”.
+
+## 2026-12-09 · mod 2.14.0, 2.15.0, 2.15.1 · ShyGuy
 
 ### Mod 2.15.1
 
@@ -695,14 +749,19 @@ and the mod in game say what to download, as before mod 2.14.0.
   next time the server restarts"), or why it couldn't (needs mod 2.14.0), and when it's starting one without a
   restart or will restart for one once nobody's on (needs mod 2.15.0). Servers downloading an update aren't
   counted as mod downloads in site analytics.
+- Mod downloads answer straight away at the jar's own name (with its "+"), not with a redirect, which a server
+  downloading its own update doesn't follow.
+
+## 2026-12-09 · automagicle
+
+### Website
+
 - No update notice for a server whose mod updates itself (mod 2.15.0 or newer): for the first 15 minutes after a
   release, while it downloads and starts the new version, the dashboard says nothing, and Admin → Mod and commands
   says there's nothing to do. If it hasn't updated by then, or says it can't or needs a restart, the notice shows as
   before. A server that's off when a release comes out updates as it next starts, so it isn't asked to either.
-- Mod downloads answer straight away at the jar's own name (with its "+"), not with a redirect, which a server
-  downloading its own update doesn't follow.
 
-## 2026-12-08
+## 2026-12-08 · automagicle
 
 ### Website
 
@@ -720,34 +779,41 @@ and the mod in game say what to download, as before mod 2.14.0.
   "Last seen 12m ago" when they aren't. Before, someone online could show as last seen just now.
 - The top bar's "18 online" no longer gets cut short to "18 onli…" when the server has extra tabs.
 
-## 2026-12-06 · mod 2.12.1, 2.13.0
+## 2026-12-06 · Fang Hai Sen
 
 ### Website
 
 - The home page's Our partners section ends with an open spot for the next server, with how to reach us about it:
   our Discord name and email. Click either one (or a partner's server address) to copy it; the email still opens
   your mail app where there is one.
+- The home page has an Our partners section near the bottom: a banner for WysternCraft that opens its stats page.
+- The header at the top of Activity shows the server's icon twice as big, and Admin → Layout & UI has a Header backdrop
+  to put behind it: the icon's own art blown up (like the partner banners), the accent color, or a night purple.
+- The home page's buttons, at the top and the bottom, are now View a linked server, Link a new server (the main
+  one, in the middle) and Download the mod. The join page is called View a linked server.
+
+## 2026-12-06 · automagicle
+
+### Website
+
 - A plainer line under the home page's title: "Track your Minecraft server's players, chat and fights."
 - Joining a server asks for its name first, and for the password only if it needs one: a public server, or one your
   account is a member of, opens straight away.
 - The join page wears the home page's header, its day and night sky and its footer world, with a Back button beside
   the form.
-
 - **The home page's main button stands on its own:** Link a new server on top, a shade lighter with a pixel frame
   and a one-step shadow, and View a linked server and Download the mod in a line under it.
 - The header at the top of Activity, when it has a backdrop, is a shorter strip (about 60% of the height), and the
   home page's partner banner is shorter too.
 - Checkboxes in Admin have more room between the box and its words.
 
-- The home page has an Our partners section near the bottom: a banner for WysternCraft that opens its stats page.
-- The header at the top of Activity shows the server's icon twice as big, and Admin → Layout & UI has a Header backdrop
-  to put behind it: the icon's own art blown up (like the partner banners), the accent color, or a night purple.
-- The home page's buttons, at the top and the bottom, are now View a linked server, Link a new server (the main
-  one, in the middle) and Download the mod. The join page is called View a linked server.
+## 2026-12-06 · mod 2.12.1, 2.13.0 · ShyGuy
+
+### Website
+
 - Web chat and Liveview are explained in plain words where you set them up: a new section in the new-server setup's
   Optional setup step says what each does, which line of the mod's config file turns it off and who can use it, and
   Admin → Server's Mod connection card and the Roles tab say the same without the shorthand.
-
 - **The home page's Liveview example looks like the game.** Its world is ten times the size (a snowy mountain with
   spruce woods, a birch wood, a lake and a flower meadow round the village; a crimson forest, a soul sand valley and a
   fortress bridge over a lava sea in the Nether; the whole main island in the End), drawn with the game's smooth
@@ -756,14 +822,12 @@ and the mod in game say what to download, as before mod 2.14.0.
   real stack sizes, worn tools and a 3D player, and following someone shows their hotbar, hearts and hunger.
 - Glass and other see-through blocks show in Liveview inventories again (the game's 26.x models name their textures
   differently).
-
 - **Everything starts on.** New servers are public (pick private on the setup page; Admin → Server changes it
   later) and in search engines. Times show in each visitor's own time zone unless an admin switches that off. Teams
   made from LuckPerms groups or guilds show on the Combat scoreboard and charts at once. A linked Discord server gets
   everything shared, chat included (not a private server's join link), the Full bridge setup is the one offered first,
   and `/say` works for Discord users who've linked their player. Discord choices a server already saved stay as they
   were; viewers' own time zone comes on for every server (an admin who wants the server's zone switches it off again).
-
 - **Players look like themselves.** On an offline-mode server, player pages showed everyone as Steve; their skins are
   now looked up by name. With mod 2.13.0 the model wears the skin the server itself gives them, a skin plugin's
   included (needs mod 2.13.0).
@@ -771,16 +835,13 @@ and the mod in game say what to download, as before mod 2.14.0.
   colors on top of leather's dye, and player heads as the game's 3D head in their skin (a head that only names a
   player in that player's skin, needs mod 2.13.0). Old skins' solid hat layers no longer cover a head's face, and a
   block worn as a hat (a sea lantern) now shows on the 3D model.
-
 - **Each armor trim shows its own pattern** in the Character card's equipment slots (Coast, Sentry, Wild, …), in its
   material's colors, instead of the one shape the game uses for every pattern. The shapes are from the Visual: Armor
   Trims resource pack by Thanos (CC BY-SA 4.0).
-
 - **Enchanted armor keeps its color.** The enchantment shimmer on equipment slots and the 3D model is drawn at the
   game's own default strength and speed (it was nearly twice as bright), so dark red leather no longer turns magenta
   or brown and trim patterns stay easy to see on the model. Armor's shimmer on the model has the game's broad bands.
   Liveview's inventories and the home page's Liveview example draw the same shimmer as the game too.
-
 - **The home page's Liveview example has an underground.** Fly below the Overworld's surface and there are 48 layers
   of rock as the game makes them: granite, diorite, andesite, gravel and dirt patches; deepslate and tuff near the
   bedrock; ore veins at their own depths (diamonds deep, emeralds under the mountain); caves, tunnels and flooded
@@ -797,7 +858,7 @@ game does. [Details](mod/CHANGELOG.md#2130-2026-12-06)
 The notes in a newly made config file explain web chat and Liveview more clearly. Nothing to change on a running
 server. [Details](mod/CHANGELOG.md#2121-2026-12-06)
 
-## 2026-12-05 · mod 2.12.0
+## 2026-12-05 · mod 2.12.0 · ShyGuy
 
 ### Website
 
@@ -805,10 +866,6 @@ server. [Details](mod/CHANGELOG.md#2121-2026-12-06)
   extension on: the same cyan as the badge under the name, beside their level. A player with no WysternClasses class
   has no class there.
 - A player's team line under their name no longer ends in a stray "·" when the roster has no other name for them.
-- **Times in each viewer's own time zone, and a Time zone menu in the footer.** Admin → Server can show every
-  visitor times in the zone their browser is set to. A second setting, on unless switched off, puts a menu in the
-  footer for visitors to pick a zone themselves: the server's, their own or any place. The footer names the place
-  with its clock's name ("Vancouver (PDT)"), which reads clearer now that British Columbia keeps daylight time all year.
 - **WysternCraft Classes extension: each player's class from the WysternClasses plugin under their name on their
   page**, in cyan. It switches itself on the first time the mod reports classes; on a server with MMOCore too, it shows
   instead of MMOCore's class. (needs mod 2.12.0)
@@ -818,7 +875,16 @@ server. [Details](mod/CHANGELOG.md#2121-2026-12-06)
 Paper: with PlaceholderAPI and WysternClasses installed, each player's class (`%wysternclasses_class%`) goes to the
 dashboard. [Details](mod/CHANGELOG.md#2120-2026-12-05)
 
-## 2026-12-04
+## 2026-12-05 · automagicle
+
+### Website
+
+- **Times in each viewer's own time zone, and a Time zone menu in the footer.** Admin → Server can show every
+  visitor times in the zone their browser is set to. A second setting, on unless switched off, puts a menu in the
+  footer for visitors to pick a zone themselves: the server's, their own or any place. The footer names the place
+  with its clock's name ("Vancouver (PDT)"), which reads clearer now that British Columbia keeps daylight time all year.
+
+## 2026-12-04 · automagicle
 
 ### Website
 
@@ -872,7 +938,7 @@ dashboard. [Details](mod/CHANGELOG.md#2120-2026-12-05)
   like Lifesteal) showed as "enchantment.minecraft.lifesteal V"; it now shows as "Lifesteal V", and a level past X
   as its number.
 
-## 2026-12-03 · mod 2.9.4, 2.10.0, 2.11.0
+## 2026-12-03 · mod 2.9.4, 2.10.0, 2.11.0 · automagicle
 
 ### Mod 2.11.0
 
@@ -917,11 +983,10 @@ server with web chat and Liveview off. [Details](mod/CHANGELOG.md#294-2026-12-03
   the server runs. A "not Paper?" link offers the other two in case it's wrong.
 - **Admins are told when the mod stops reporting** while the server is online, which is what happens when the jar is
   for the wrong software, with the download for each software.
-
 - **Server pages' footer starts with the mcstats mark**, and a line under it, "Track your own server at mcstats.live",
   both linking to the front page. The mcstats logo in the top bar now goes to mcstats.live too.
 
-## 2026-12-02 · mod 2.7.1, 2.7.2, 2.8.0, 2.9.0, 2.9.1, 2.9.2, 2.9.3
+## 2026-12-02 · mod 2.8.0, 2.9.0, 2.9.3 · automagicle
 
 ### Website
 
@@ -936,7 +1001,6 @@ server with web chat and Liveview off. [Details](mod/CHANGELOG.md#294-2026-12-03
   teams in Combat. Colour names by LuckPerms group, say, without the charts being split by group.
 - **MMOCore classes can be a server's teams** (Admin → Teams → Teams come from), named and coloured as MMOCore has them.
 - A chart's By team toggle no longer shows when there's only one team to split by.
-
 - The admin page's update notice and site analytics name the mod version a server is really running when its web chat
   and Liveview are both off: they went by the last version that connected for those, so a server updated since kept
   showing its old version. Uploads now say it too.
@@ -991,12 +1055,6 @@ server with web chat and Liveview off. [Details](mod/CHANGELOG.md#294-2026-12-03
   as the logo.
 - Emails come from "mcstats.live", and their subjects say so ("12345678 is your mcstats.live code").
 - The leaderboard lists everyone in the range, not just the top 25.
-- Profiles (RPG extension): a whole row in Top levels and Best at opens that player's page, with the same hover as
-  the Activity leaderboard.
-- Add-ons are now called **extensions** everywhere on the site: Admin → Extensions, and the Extension card and
-  Extension details in Admin → Layout. Nothing changes about which ones a server has or how they're set up, links to
-  the old Admin → Add-ons still open it, and every version of the server mod keeps working as before, whether it
-  says add-ons (2.7.1 and older) or extensions (2.7.2).
 - The leaderboard shows about fifteen players and scrolls for the rest, with a thin scroll bar and the next row
   fading out at the bottom, instead of running far down the page.
 - Busiest times has a bar chart of the average players online in each hour of the day, under the week grid.
@@ -1009,20 +1067,6 @@ server with web chat and Liveview off. [Details](mod/CHANGELOG.md#294-2026-12-03
   in from the daily, weekly and monthly counts and marked as an estimate.
 - **Site analytics counts devices on light vs dark**: the theme they see mcstats in (dark unless they pick light)
   and what their own device is set to, by day, week and month, on a new "Light and dark" card.
-- **Removing a server from Your servers now leaves it**, and the page says so. If you're the server's only owner,
-  make someone else an owner first. **The last person to remove a server is warned that this disconnects it:** its
-  page, join link, mod key and Discord bot stop working at once, and it's deleted 7 days later, freeing its address.
-  Until then it's under "Closing" on Your servers, with **Keep it** to undo. (**Saved** on a server's page still
-  only takes it off your list.)
-- **Your servers lists the server you opened last at the top**, and says when you last opened each one. Servers
-  can no longer be dragged into an order.
-- **"Web chat is turned off" instead of "not connected"** when the server's admin switched web chat off in the mod's
-  config (`web_chat=false`): in the Chat log's message box and when a message is refused, on Admin's web chat
-  connection card and Roles, in Liveview (which needs web chat) and in the Discord bot's status (needs mod 2.7.0).
-- **Item tooltips look exactly like the game's**: drawn in Minecraft's own font, with its shadows and italics, in
-  its dark purple box. This covers the held weapon on player pages, items in the chat log and the RPG equipment slots.
-- **The RPG equipment slots show enchanted gear with the game's moving glint, and leather armor in its dye**, as
-  an inventory does in game.
 
 ### Discord bot
 
@@ -1033,6 +1077,37 @@ server with web chat and Liveview off. [Details](mod/CHANGELOG.md#294-2026-12-03
 
 The tracked-by message's second line now just says "Link your own server at mcstats.live", the name clickable.
 [Details](mod/CHANGELOG.md#293-2026-12-02)
+
+### Mod 2.9.0
+
+Money (balance and Sky Banker's bank, plus currencies of your own) and collections, sent with players' RPG stats on
+Paper; and players' LuckPerms groups, on every edition. [Details](mod/CHANGELOG.md#290-2026-12-02)
+
+### Mod 2.8.0
+
+- **Liveview no longer needs web chat.** With `web_chat=false` the mod still connects to the dashboard for
+  Liveview, and refuses chat from it. [Details](mod/CHANGELOG.md#280-2026-12-02).
+
+## 2026-12-02 · mod 2.7.1, 2.7.2, 2.9.1, 2.9.2 · ShyGuy
+
+### Website
+
+- Profiles (RPG extension): a whole row in Top levels and Best at opens that player's page, with the same hover as
+  the Activity leaderboard.
+- Add-ons are now called **extensions** everywhere on the site: Admin → Extensions, and the Extension card and
+  Extension details in Admin → Layout. Nothing changes about which ones a server has or how they're set up, links to
+  the old Admin → Add-ons still open it, and every version of the server mod keeps working as before, whether it
+  says add-ons (2.7.1 and older) or extensions (2.7.2).
+- **Removing a server from Your servers now leaves it**, and the page says so. If you're the server's only owner,
+  make someone else an owner first. **The last person to remove a server is warned that this disconnects it:** its
+  page, join link, mod key and Discord bot stop working at once, and it's deleted 7 days later, freeing its address.
+  Until then it's under "Closing" on Your servers, with **Keep it** to undo. (**Saved** on a server's page still
+  only takes it off your list.)
+- **Your servers lists the server you opened last at the top**, and says when you last opened each one. Servers
+  can no longer be dragged into an order.
+- **"Web chat is turned off" instead of "not connected"** when the server's admin switched web chat off in the mod's
+  config (`web_chat=false`): in the Chat log's message box and when a message is refused, on Admin's web chat
+  connection card and Roles, in Liveview (which needs web chat) and in the Discord bot's status (needs mod 2.7.0).
 
 ### Mod 2.9.2
 
@@ -1046,16 +1121,6 @@ The "stats are tracked by mcstats" message sent to everyone every 15 minutes now
 player gets after joining still doesn't. The message now says mcstats.live and invites players to link a server of
 their own. [Details](mod/CHANGELOG.md#291-2026-12-02)
 
-### Mod 2.9.0
-
-Money (balance and Sky Banker's bank, plus currencies of your own) and collections, sent with players' RPG stats on
-Paper; and players' LuckPerms groups, on every edition. [Details](mod/CHANGELOG.md#290-2026-12-02)
-
-### Mod 2.8.0
-
-- **Liveview no longer needs web chat.** With `web_chat=false` the mod still connects to the dashboard for
-  Liveview, and refuses chat from it. [Details](mod/CHANGELOG.md#280-2026-12-02).
-
 ### Mod 2.7.2
 
 - **The `/mcstats` menu says "extension" instead of "add-on"**, to match the website. Nothing else changed, and
@@ -1067,18 +1132,21 @@ Paper; and players' LuckPerms groups, on every edition. [Details](mod/CHANGELOG.
   needed the web chat connection for its link, so servers with `web_chat=false` never showed it.
   [Details](mod/CHANGELOG.md#271-2026-12-02).
 
-## 2026-12-01 · mod 2.6.1, 2.6.2, 2.7.0
+## 2026-12-02 · Fang Hai Sen
+
+### Website
+
+- **Item tooltips look exactly like the game's**: drawn in Minecraft's own font, with its shadows and italics, in
+  its dark purple box. This covers the held weapon on player pages, items in the chat log and the RPG equipment slots.
+- **The RPG equipment slots show enchanted gear with the game's moving glint, and leather armor in its dye**, as
+  an inventory does in game.
+
+## 2026-12-01 · mod 2.6.1, 2.7.0 · ShyGuy
 
 ### Mod 2.7.0
 
 - **The dashboard can tell web chat turned off from a server that's down.** The mod says with each upload whether
   `web_chat` is on. [Details](mod/CHANGELOG.md#270-2026-12-01).
-
-### Mod 2.6.2
-
-- **No Cloudflare Access settings.** The config file no longer has `access_client_id` / `access_client_secret`, left
-  over from before mcstats had its own sign-in; older files that still have them keep working, and the lines can be
-  deleted. [Details](mod/CHANGELOG.md#262-2026-12-01).
 
 ### Mod 2.6.1
 
@@ -1089,8 +1157,17 @@ Paper; and players' LuckPerms groups, on every edition. [Details](mod/CHANGELOG.
 
 - **The setup page's config file is just the key**, with no address to copy (needs mod 2.6.1; a file with a `url=`
   line still works on any version). If nothing arrives, its tips say a `url=` line isn't needed.
-- **Find a player from any page.** The search box at the top of the dashboard (or press `/`) finds a player by
-  in-game or real name and opens their page. With nothing typed, it lists who's online, then who's played most.
+
+## 2026-12-01 · mod 2.6.2 · automagicle
+
+### Mod 2.6.2
+
+- **No Cloudflare Access settings.** The config file no longer has `access_client_id` / `access_client_secret`, left
+  over from before mcstats had its own sign-in; older files that still have them keep working, and the lines can be
+  deleted. [Details](mod/CHANGELOG.md#262-2026-12-01).
+
+### Website
+
 - **Web chat's "not connected" is no longer out of date.** The message box used to refuse a message from what it
   saw up to a minute earlier, so right after the server's mod reconnected (after every update to the site) it could
   still say the server wasn't connected. It now just sends, and only says so if the server really isn't connected.
@@ -1099,7 +1176,14 @@ Paper; and players' LuckPerms groups, on every edition. [Details](mod/CHANGELOG.
   first step and its title say so too; its address stays /new.
 - The landing page's footer says "© 2026 Empty Console. All Rights Reserved."
 
-## 2026-11-30 · mod 2.6.0
+## 2026-12-01 · Fang Hai Sen
+
+### Website
+
+- **Find a player from any page.** The search box at the top of the dashboard (or press `/`) finds a player by
+  in-game or real name and opens their page. With nothing typed, it lists who's online, then who's played most.
+
+## 2026-11-30 · mod 2.6.0 · ShyGuy
 
 ### Mod 2.6.0 (Fabric, Paper and now Forge)
 
@@ -1112,6 +1196,10 @@ Paper; and players' LuckPerms groups, on every edition. [Details](mod/CHANGELOG.
   The dashboard tells a Forge server from its User-Agent (`… Forge`, needs mod 2.6.0), so its update notices offer
   Forge jars.
 
+## 2026-11-30 · automagicle
+
+### Website
+
 - **Continue with Google.** On /account and /new, alongside email and password. A Google account is linked by its
   verified email; /account can link or remove Google, and set a password for an account that only had Google.
 - **Account pictures.** Your Minecraft head (automatic, and first), your Google picture, one you upload, or your
@@ -1121,7 +1209,7 @@ Paper; and players' LuckPerms groups, on every edition. [Details](mod/CHANGELOG.
   more prominent title and line at the last call to action.
 - Dev servers (localhost and the like) no longer load Google Analytics or count site analytics.
 
-## 2026-11-29 · mod 2.5.0
+## 2026-11-29 · mod 2.5.0 · automagicle
 
 ### Mod 2.5.0 (Fabric and Paper)
 
@@ -1141,7 +1229,7 @@ Paper; and players' LuckPerms groups, on every edition. [Details](mod/CHANGELOG.
   **Search engines** option for public servers.
 - The favicon as ICO and PNG too (48, 192, and an Apple touch icon), for Google and apps that don't use SVG.
 
-## 2026-11-28 · Paper plugin
+## 2026-11-28 · Paper plugin · ShyGuy
 
 ### Mod: the Paper plugin
 
@@ -1152,20 +1240,33 @@ Paper; and players' LuckPerms groups, on every edition. [Details](mod/CHANGELOG.
 ### Website
 
 - Fabric or Paper on /mod, /new and Admin → Mod and commands.
-- The landing page's Liveview demo: a small world to fly through, with the game's lighting.
-- Google Analytics on every page, with events for sign-ins, sign-ups, joins, new servers and mod downloads, and
-  which button led there. The README says what that means for privacy.
-- /new: **Start over**, while the server being set up has never sent anything.
-- Site analytics: pick the time zone its days are counted in, by place.
 - Terms of Service and Privacy Policy at /terms and /privacy.
+
+## 2026-11-28 · Fang Hai Sen
+
+### Website
+
+- The landing page's Liveview demo: a small world to fly through, with the game's lighting.
 
 ### Discord bot
 
 - Charts, emoji and icons in the bot's replies, and death charts.
+
+## 2026-11-28 · automagicle
+
+### Website
+
+- Google Analytics on every page, with events for sign-ins, sign-ups, joins, new servers and mod downloads, and
+  which button led there. The README says what that means for privacy.
+- /new: **Start over**, while the server being set up has never sent anything.
+- Site analytics: pick the time zone its days are counted in, by place.
+
+### Discord bot
+
 - Faces are looked up by UUID only, so a busy Mojang can't give someone else's face; an old skin's solid hat layer
   is skipped as the game does; players on offline-mode servers get their face by name.
 
-## 2026-11-27
+## 2026-11-27 · automagicle
 
 ### Website
 
@@ -1179,18 +1280,33 @@ Paper; and players' LuckPerms groups, on every edition. [Details](mod/CHANGELOG.
 - Landing page: a Liveview demo, a new top bar, scroll effects, chart zoom and paging, players further along; more
   room between sections, and a refresh opens at the top.
 
+## 2026-11-27 · ShyGuy
+
 ### Discord bot
 
 - Owners and admins can both do everything on Admin → Discord: add the bot, change what's shared, `/say`, feeds,
   channels and commands, and unlink. Before, only owners could change what's shared, `/say` and unlink.
 - `npm run discord:setup` does the bot-token parts of the operator's setup.
 
-## 2026-11-26 · mod 2.3.0, 2.4.0
+## 2026-11-26 · mod 2.4.0 · automagicle
 
 ### Mod 2.4.0
 
 - Switch `/mcstats` commands off from the dashboard, and chat from Discord shows with a `[Discord]` tag.
   [Details](mod/CHANGELOG.md#240-2026-11-26).
+
+### Website
+
+- **Admin → Mod and commands**: every `/mcstats` command with a switch (needs mod 2.4.0). The mod update notice
+  opens with **Read more**.
+- **Join links.** `/<server>/join/<token>` lets a browser in like the join password. Made, copied, replaced and
+  turned off on Admin → Server and in the last step of setup.
+- Server pages move from `/s/<server>/` to `/<server>`. Old addresses redirect for good and keep you joined.
+- The **owner** role, and a permission to chat as Admin.
+- More names are reserved for the site's own pages. The old workers.dev address redirects to mcstats.live, except
+  the mod's uploads and jar downloads.
+
+## 2026-11-26 · mod 2.3.0 · Fang Hai Sen
 
 ### Mod 2.3.0
 
@@ -1201,26 +1317,20 @@ Paper; and players' LuckPerms groups, on every edition. [Details](mod/CHANGELOG.
 
 ### Website
 
-- **Admin → Mod and commands**: every `/mcstats` command with a switch (needs mod 2.4.0). The mod update notice
-  opens with **Read more**.
-- **Join links.** `/<server>/join/<token>` lets a browser in like the join password. Made, copied, replaced and
-  turned off on Admin → Server and in the last step of setup.
-- Server pages move from `/s/<server>/` to `/<server>`. Old addresses redirect for good and keep you joined.
 - **Your servers.** /servers lists the servers you're in, with their icons, to switch between them.
 - **Connect a player.** Once connected, **Connect** above the Chat log's message box lets you chat as your player;
   admins see the connected email under Admin → Players and can disconnect it (needs mod 2.3.0).
-- The **owner** role, and a permission to chat as Admin.
 - A smaller top bar, server icons, and the mod's downloads for each Minecraft version.
-- More names are reserved for the site's own pages. The old workers.dev address redirects to mcstats.live, except
-  the mod's uploads and jar downloads.
 - Fixed: who was counted as online.
+
+## 2026-11-26 · ShyGuy
 
 ### Discord bot
 
 - **The Discord bot.** Slash commands, a two-click install from Admin → Discord, feeds of what happens on the
   server, and `/say` into the game (DISCORD.md).
 
-## 2026-11-25 · mod 2.1.0, 2.2.0
+## 2026-11-25 · mod 2.1.0, 2.2.0 · Fang Hai Sen
 
 ### Mod 2.2.0
 
@@ -1234,27 +1344,37 @@ Paper; and players' LuckPerms groups, on every edition. [Details](mod/CHANGELOG.
 
 ### Website
 
-- **mcstats accounts.** Sign in with an email and password, once for the whole site. Passwords are typed twice
-  when chosen or changed.
-- **Seasons from Admin.** Start a new one, move starts, remove the newest; a season menu in the footer.
 - Admin says when the server's mod is out of date, with what changed since and whether it's urgent.
 - Liveview: move items in a player's inventory, ender chest and containers, with controls on (needs mod 2.1.0);
   chat in the game's colors; the page lists the Liveview commands.
-- A page for the mod (/mod), linked from the home page and from each server's Admin and footer.
 - Link previews (title, description and picture) when a page is shared.
+
+## 2026-11-25 · automagicle
+
+### Website
+
+- **mcstats accounts.** Sign in with an email and password, once for the whole site. Passwords are typed twice
+  when chosen or changed.
+- **Seasons from Admin.** Start a new one, move starts, remove the newest; a season menu in the footer.
+- A page for the mod (/mod), linked from the home page and from each server's Admin and footer.
 - The mod's config file from the dashboard uploads to mcstats.live, and the jar downloads from it.
 - Front page: the game's cloud layer, a bigger title and a shorter player example. The Played tile shows all time
   or the last 7 days. The sign-in code email has a sign-in link. The top bar stays put.
 
-## 2026-11-24
+## 2026-11-24 · Fang Hai Sen
 
 ### Website
 
 - **Making a server.** A front page built from the real dashboard, and a join password for each server.
+
+## 2026-11-24 · automagicle
+
+### Website
+
 - **Admin → Server**, with a choice of accent color and tab style.
 - Egg SMP's eggs become an add-on.
 
-## 2026-11-22 · mod 2.0.0
+## 2026-11-22 · mod 2.0.0 · automagicle
 
 **Breaking:** Liveview moves into the mod, and one site serves many Minecraft servers. Servers on the standalone
 Liveview mod have to remove it and make new keys (mod/CHANGELOG.md, "Coming from the standalone Liveview mod"),
@@ -1271,10 +1391,15 @@ version).
 ### Website
 
 - **Liveview.** Admins watch the world live from a new tab (needs mod 2.0.0).
-- **Many servers on one site.** Each server's data is in its own Durable Object, and each has its own mod key.
 - Roles for the site's operators (super admins), and Liveview permissions on the Roles page.
 
-## 2026-11-21
+## 2026-11-22 · ShyGuy
+
+### Website
+
+- **Many servers on one site.** Each server's data is in its own Durable Object, and each has its own mod key.
+
+## 2026-11-21 · automagicle
 
 ### Website
 
@@ -1286,7 +1411,7 @@ version).
 - Hovering an advancement in the chat log shows what it is.
 - Dropdown arrows and form notes line up.
 
-## 2026-11-20 · mod 1.9.0
+## 2026-11-20 · mod 1.9.0 · automagicle
 
 ### Mod 1.9.0
 
@@ -1302,7 +1427,7 @@ version).
 - An Analytics tab on Admin.
 - Graphs scroll with the y-axis held still and nearby data ready; Players online always reaches at least 10.
 
-## 2026-11-19
+## 2026-11-19 · automagicle
 
 ### Website
 
@@ -1313,7 +1438,7 @@ version).
 - Chat you send shows in place in the log, without the unread flash. The leaderboard note names the season.
 - Player page fixes.
 
-## 2026-11-18 · mod 1.7.1, 1.8.0
+## 2026-11-18 · mod 1.7.1, 1.8.0 · automagicle
 
 ### Mod 1.8.0
 
@@ -1336,7 +1461,7 @@ version).
 - Web chat names keep their team color. Web chat tells the mod when it has lost the connection, and drops
   connections that have gone quiet.
 
-## 2026-11-17
+## 2026-11-17 · automagicle
 
 ### Website
 
@@ -1346,7 +1471,7 @@ version).
 - Far fewer database reads, and a banner when the database's daily limit is hit.
 - Web chat: the dashboard answers the mod's pings itself, so a connection lost in a deploy is made again.
 
-## 2026-11-16 · mod 1.6.1, 1.7.0
+## 2026-11-16 · mod 1.6.1, 1.7.0 · automagicle
 
 ### Mod 1.7.0
 
@@ -1365,7 +1490,7 @@ version).
 - Web chat: a clearer sending state and no false failures.
 - Combat leaves out world-border deaths; in Activity, teams fill the bar and season shading ends at it.
 
-## 2026-11-14 · mod 1.4.0, 1.5.0, 1.6.0
+## 2026-11-14 · mod 1.4.0, 1.5.0, 1.6.0 · automagicle
 
 ### Mod 1.6.0
 
@@ -1389,7 +1514,7 @@ version).
 - Team name tags are hidden in the chat log; new header tabs.
 - The season officially starts.
 
-## 2026-11-13 · mod 1.2.0, 1.3.0
+## 2026-11-13 · mod 1.2.0, 1.3.0 · automagicle
 
 ### Mod 1.3.0
 
@@ -1406,20 +1531,20 @@ version).
 - **Web chat.** Roster players send game chat from the Chat log (needs mod 1.3.0).
 - Season 2 starts November 15.
 
-## 2026-11-06
+## 2026-11-06 · automagicle
 
 ### Website
 
 - Team colors on the leaderboard, and a rotated, clearer heatmap.
 
-## 2026-11-04
+## 2026-11-04 · automagicle
 
 ### Website
 
 - **Season 2.** Season 1 is archived at /s1/, the main page starts blank, and teams arrive.
 - Team rosters are kept in the database instead of a secret.
 
-## 2026-10-30 · mod 1.0.1, 1.0.2, 1.1.0
+## 2026-10-30 · mod 1.0.1, 1.0.2, 1.1.0 · automagicle
 
 ### Mod 1.1.0
 
@@ -1445,7 +1570,7 @@ version).
 - The folded online bar becomes a floating count at the bottom right.
 - A script that tests a chat config file the way the mod sends.
 
-## 2026-10-29 · mod 1.0.0
+## 2026-10-29 · mod 1.0.0 · automagicle
 
 ### Mod 1.0.0
 
@@ -1461,7 +1586,7 @@ version).
 - Players online shows the live 24 hours by default and pages back by whole days.
 - A light/dark switch.
 
-## 2026-10-28
+## 2026-10-28 · automagicle
 
 ### Website
 
@@ -1469,7 +1594,7 @@ version).
 - A fixed 0–60 minute scale on hourly charts; Players online fits its y-axis to the peak.
 - One-off empty readings while players stay on are repaired, past data included.
 
-## 2026-10-27
+## 2026-10-27 · automagicle
 
 ### Website
 

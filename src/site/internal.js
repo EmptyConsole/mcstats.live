@@ -5,12 +5,14 @@
 //   GET  /internal/analytics       the site's own numbers (src/site/siteanalytics.js), at /site-analytics before
 //   GET  /internal/github          who has been committing (read from GitHub by the page itself)
 //   GET  /internal/servers         "Servers and limits": every server with its tier and what it has used of its limits
+//   GET  /internal/changelog       what changed on the site and in the mod, by day and by release (src/site/changelog.js)
 //   GET  /internal/roles           who may see these pages: super admins only
 //   All of them are public/internal.html, with its tabs put in here; the first two are drawn by public/js/site/site-analytics.js,
 //   the others by public/js/site/internal.js. Those two files are only for whoever may see a page of theirs.
 //
 //   GET  /api/internal/servers     { me, week, tiers, servers: [{ id, slug, name, public, created_at, tier, limits, featured, used, updated_at }] }
 //   POST /api/internal/servers     { id, tier?, limits?: { metric: number | null }, featured? }   null: back to its tier's own
+//   GET  /api/internal/changelog   both changelogs as data (src/site/changelog.js)
 //   GET  /api/internal/roles       { supers, people: [{ email, pages, edit, added_by, added_at, has_account }] }
 //   POST /api/internal/roles       { email, pages: [], edit } | { email, remove: true }
 //
@@ -24,12 +26,13 @@ import { tenantStub } from '../core/tenantenv.js';
 import { json } from '../core/util.js';
 import { GTAG } from '../pages/gtag.js';
 import { cleanLimits, MAX_LIMIT, METRIC_IDS, METRICS, TIERS, WEEK, weekOf, weekStart } from '../usage/limits.js';
+import { changelog } from './changelog.js';
 import { cleanPages, GRANTS, insider, postBody } from './insiders.js';
 import { forgetPartners } from './partners.js';
 
 const ROOT = '/internal';
-const TABS = { analytics: 'Site analytics', github: 'GitHub stats', servers: 'Servers and limits', roles: 'Roles' };
-const SCRIPTS = { '/js/site/site-analytics.js': ['analytics', 'github'], '/js/site/internal.js': ['servers', 'roles'] };
+const TABS = { analytics: 'Site analytics', github: 'GitHub stats', servers: 'Servers and limits', changelog: 'Changelog', roles: 'Roles' };
+const SCRIPTS = { '/js/site/site-analytics.js': ['analytics', 'github'], '/js/site/internal.js': ['servers', 'changelog', 'roles'] };
 const OLD = '/site-analytics';
 const MAX_PEOPLE = 50;
 const now = () => Math.floor(Date.now() / 1000);
@@ -185,8 +188,10 @@ async function changeRole(env, me, b) {
 export async function handleInternal(request, env, url) {
   const me = await insider(request, env, url);
   const what = url.pathname.slice('/api/internal/'.length);
-  if (!me || (['servers', 'roles'].includes(what) && !me.pages.includes(what))) return json({ error: 'not authorized' }, 403);
-  if (what !== 'servers' && what !== 'roles') return json({ error: 'not found' }, 404);
+  const known = ['servers', 'changelog', 'roles'].includes(what);
+  if (!me || (known && !me.pages.includes(what))) return json({ error: 'not authorized' }, 403);
+  if (!known) return json({ error: 'not found' }, 404);
+  if (what === 'changelog') return request.method === 'GET' ? json(changelog()) : json({ error: 'method not allowed' }, 405);
   if (request.method === 'GET') return json(what === 'servers' ? await servers(env, me) : await people(env));
   const r = await postBody(request, url);
   if (r instanceof Response) return r;

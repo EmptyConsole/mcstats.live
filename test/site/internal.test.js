@@ -7,7 +7,7 @@ import { BY_HAND, forgetPartners } from '../../src/site/partners.js';
 import { accountCookie, call, makeServer } from '../helpers.js';
 
 const OPERATOR = 'operator@example.org';
-const PAGES = ['analytics', 'github', 'servers', 'roles'];
+const PAGES = ['analytics', 'github', 'servers', 'changelog', 'roles'];
 const status = async (path, cookie) => (await call(path, { cookie })).status;
 let op;
 const post = (what, body, cookie = op, headers) => call(`/api/internal/${what}`, { method: 'POST', cookie, body, headers });
@@ -25,7 +25,7 @@ describe('who gets in', () => {
         expect(html).toContain('Not authorized');
         expect(html).not.toContain('internal-tabs');
       }
-      for (const p of ['/internal.html', '/js/site/internal.js', '/js/site/site-analytics.js', '/api/internal/servers', '/api/internal/roles', '/api/site-analytics/days']) expect(await status(p, cookie), p).toBe(403);
+      for (const p of ['/internal.html', '/js/site/internal.js', '/js/site/site-analytics.js', '/api/internal/servers', '/api/internal/changelog', '/api/internal/roles', '/api/site-analytics/days']) expect(await status(p, cookie), p).toBe(403);
       for (const what of ['servers', 'roles']) expect((await post(what, { id: s.id, tier: 'partner', email: s.owner, pages: ['servers'] }, cookie)).status).toBe(403);
     }
   });
@@ -62,7 +62,7 @@ describe('who gets in', () => {
     expect((await call('/internal', { cookie: helper })).headers.get('Location')).toBe('/internal/github');
     const html = await (await call('/internal/github', { cookie: helper })).text();
     expect(html).not.toContain('/internal/servers');
-    for (const p of ['/internal/analytics', '/internal/servers', '/internal/roles', '/js/site/internal.js', '/api/internal/servers', '/api/site-analytics/data']) expect(await status(p, helper), p).toBe(403);
+    for (const p of ['/internal/analytics', '/internal/servers', '/internal/roles', '/js/site/internal.js', '/api/internal/servers', '/api/internal/changelog', '/api/site-analytics/data']) expect(await status(p, helper), p).toBe(403);
     expect(await status('/api/site-analytics/days', helper)).toBe(200);
     // only super admins hand these out, and never to themselves by another's request
     expect((await post('roles', { email, pages: ['servers'], edit: true }, helper)).status).toBe(403);

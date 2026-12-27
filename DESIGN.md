@@ -470,6 +470,10 @@ uppercase section labels (12px/700, `--muted`). It wears the site's green, like 
 - Bars have a 2px gap between neighbours and between stacked parts, square ends. The hover marker on a line is the
   usual round one, with a 2px `--surface` ring.
 
+**Changelog** has two big buttons for its two logs (`.cl-logs`, the picked one in the accent), the filters in a card, then a card for each day or release: its date in pixel type on the
+left, staying in view while you scroll, and the changes on the right, 80 characters wide at most, each with its section as a small tag that filters by it. A breaking change has a 3px
+`--critical` edge.
+
 ## Extensions
 
 Features only some servers have (Egg SMP's eggs) are called extensions. They live in `public/extensions/<id>/` with their own stylesheet, loaded

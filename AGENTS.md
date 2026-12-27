@@ -67,6 +67,7 @@ src/site/               the site's own API and pages, not any one server's
   home.js               the landing page's real example server (HOME_SERVER): its summary, and its chat's "may I talk"
   seo.js                search engines: sitemap, robots, which server pages may be indexed (INDEXABLE)
   internal.js, insiders.js      /internal/*: the operators' pages (analytics, github, servers, roles) and who gets into which
+  changelog.js          both changelogs as data for /internal/changelog: the .md files are bundled into the Worker as text
   partners.js           which partner banners the landing page shows (chosen on /internal/servers)
   siteanalytics.js, sitecounts.js, census.js      the site's own analytics (operators only), hourly cron
   ops.js                operator-only routes (OPS_TOKEN) for scripts/legacy/copy-tenant.mjs and scripts/dev/fake-*.mjs
@@ -376,14 +377,18 @@ dashboard tells them to update whenever the number is newer than theirs:
   number that has already shipped (this happened to 1.8.0, 2.0.0, 2.3.0 and 2.4.0, and to the Paper plugin's first
   jars, numbered 2.4.0). Fabric, Paper and Forge share the number.
 
+Operators read both files at `/internal/changelog` (src/site/changelog.js), which parses the versions that were pushed: keep the
+heading formats below, or a day or release goes missing there. The section it files a change under is the first part of the
+site the bullet mentions, so start a bullet with the page's name ("Chat log: …"); a new part of the site gets a line in `AREAS`.
+
 How to keep CHANGELOG.md:
 
-- **Every new heading ends with the name of the person whose changes are under it**: `## 2026-12-26 · ShyGuy`, or
+- **Every heading ends with the name of the person whose changes are under it**: `## 2026-12-26 · ShyGuy`, or
   `## 2026-12-26 · mod 2.32.0 · ShyGuy` with a mod release. The name is the git account the work is committed as
   (`git config user.name`). It's always the person, never the agent: don't put Claude, Cursor or any other tool
   there. If the git name is a tool's, or isn't set, ask the user what name to use.
 - Each person has their own heading for a day. If today's only heading is someone else's, or has no name, leave it as
-  it is and add yours above it. Headings from before this rule have no name; don't add names to them.
+  it is and add yours above it. Names from before 2026-12-27 came from the commit history; leave them as they are.
 - Each user-visible change adds a bullet in the same commit, under the user's heading for today
   (`## YYYY-MM-DD · Name`, their local date; make it if it isn't there) and under `### Website`, `### Mod X.Y.Z` or `### Discord bot`. Write
   for the people who use the site, in the commit-message voice. Internal changes (tests, refactors, docs for
@@ -425,7 +430,7 @@ and put live on mcstats.live by itself, usually within two minutes. So don't pus
   `src/mod/modinfo.gen.js`), `public/` (pages, scripts, CSS, i18n, extensions and their server.js, the jars in
   `public/downloads/`), `src/core/schema.js` (servers migrate as they start) and `wrangler.jsonc` (bindings, vars,
   routes, Durable Object migrations). A push of only docs, `test/`, `scripts/`, `brand/` or unreleased mod source is
-  built too, and changes nothing anyone sees.
+  built too, and changes nothing anyone sees (but for the two changelogs, which `/internal/changelog` shows).
 - **A new file in `directory-migrations/` is applied before the push**: `npm run dir:migrate:remote`. Don't count on
   the build to do it: code that reaches the site before its migration meets the old database and 500s. Applying a
   migration that's already applied does nothing, so when unsure, run it.
