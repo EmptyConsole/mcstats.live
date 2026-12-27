@@ -133,7 +133,9 @@ describe('whose a location is', () => {
 
 describe('the home page’s server', () => {
   it('shows visitors only what was made public, and never where it is unless that’s switched on', async () => {
-    const page = async () => { demoStateFresh(); return runInDurableObject(relay(), (o) => o.capture.state()); };
+    // (a change of what visitors may do is answered before the relay has heard of it: src/live/places.js, liveTold)
+    const heard = () => runInDurableObject(env.TENANT.get(env.TENANT.idFromName(home.id)), async (o) => { await o.liveTold; });
+    const page = async () => { await heard(); demoStateFresh(); return runInDurableObject(relay(), (o) => o.capture.state()); };
     let d = await act(home, { action: 'save', place: { ...SPOT, name: 'Secret base' } });
     expect(d.places[0].public).toBe(false);
     expect((await page()).places).toEqual([]);
