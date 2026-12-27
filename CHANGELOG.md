@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-27 · ShyGuyGameDev · 7x commits
+## 2026-12-27 · ShyGuyGameDev · 8x commits
+
+### Internal pages: Servers and limits says when each server's mod was last heard from, or that it was never linked
+
+#### Website
+
+- **Servers and limits says whether a server is really linked** (for those who run the site): "never linked", or when its mod last sent anything, instead of when its numbers were last updated.
 
 ### Extensions: EssentialsX Vanish, to choose whether vanished players are hidden
 

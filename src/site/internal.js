@@ -11,14 +11,14 @@
 //   All of them are public/internal.html, with its tabs put in here; the first two are drawn by public/js/site/site-analytics.js,
 //   the others by public/js/site/internal.js. Those two files are only for whoever may see a page of theirs.
 //
-//   GET  /api/internal/servers     { me, week, tiers, servers: [{ id, slug, name, public, created_at, tier, limits, featured, used, updated_at }] }
+//   GET  /api/internal/servers     { me, week, tiers, servers: [{ id, slug, name, public, created_at, tier, limits, featured, used, updated_at, heard_at }] }
 //   POST /api/internal/servers     { id, tier?, limits?: { metric: number | null }, featured? }   null: back to its tier's own
 //   GET  /api/internal/partners    { me, max, custom, home: [{ id, slug, name, public }], join: [the same], servers: every public one }
 //   POST /api/internal/partners    { home: [ids, all of them] } | { join: [ids, at most max] | null }   null: the front page's first ones
 //   GET  /api/internal/roles       { supers, people: [{ email, pages, edit, added_by, added_at, has_account }] }
 //   POST /api/internal/roles       { email, pages: [], edit } | { email, remove: true }
 //
-// A private server is in the list like any other, but by its name and what it has used of its limits only (server_usage, which its own
+// A private server is in the list like any other, but by its name, when its mod was last heard from and what it has used of its limits only (server_usage, which its own
 // object sends: src/usage/meter.js). None of its stats are here, and there's no way from here to them.
 import { accountOf } from '../accounts/account.js';
 import { isSuper } from '../accounts/roles.js';
@@ -96,12 +96,20 @@ export async function internalPage(request, env, url) {
 /* ---------- servers and limits ---------- */
 
 const parsed = (text) => { try { return JSON.parse(text); } catch { return null; } };
-const COLS = `s.id, s.slug, s.name, s.public, s.created_at, l.tier, l.limits, l.featured, u.data, u.updated_at
-  FROM servers s LEFT JOIN server_limits l ON l.server_id = s.id LEFT JOIN server_usage u ON u.server_id = s.id AND u.week = ?1`;
+const COLS = `s.id, s.slug, s.name, s.public, s.created_at, l.tier, l.limits, l.featured, u.data, u.updated_at, c.data AS census
+  FROM servers s LEFT JOIN server_limits l ON l.server_id = s.id LEFT JOIN server_usage u ON u.server_id = s.id AND u.week = ?1
+  LEFT JOIN server_census c ON c.server_id = s.id`;
+// When a server's mod last sent anything (unix seconds), 0 if it never has, null if the server hasn't said yet. Its ten-minute report
+// says (src/usage/meter.js), and so does the site's census, which is older but there from before a week's first report.
+function heardAt(used, census) {
+  const said = [used?.heard, census && 'last_upload_at' in census ? census.last_upload_at || census.first_upload_at || 0 : null].filter(Number.isFinite);
+  return said.length ? Math.max(...said) : null;
+}
+const usedOf = (data) => data && Object.fromEntries(Object.entries(data).filter(([k]) => k !== 'heard'));
 const row = (r) => ({
   id: r.id, slug: r.slug, name: r.name, public: !!r.public, created_at: r.created_at,
   tier: r.tier === 'partner' ? 'partner' : 'basic', limits: cleanLimits(r.limits), featured: !!r.featured,
-  used: parsed(r.data), updated_at: r.updated_at ?? null,
+  used: usedOf(parsed(r.data)), updated_at: r.updated_at ?? null, heard_at: heardAt(parsed(r.data), parsed(r.census)),
 });
 
 async function servers(env, me) {

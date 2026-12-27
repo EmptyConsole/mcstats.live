@@ -83,8 +83,27 @@ describe('servers and limits', () => {
     await runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), (t) => t.meter.check());
     const row = await find();
     expect(row).toMatchObject({ slug: 'in-limits', public: false, tier: 'basic', limits: {}, featured: false });
-    expect(Object.keys(row).sort()).toEqual(['created_at', 'featured', 'id', 'limits', 'name', 'public', 'slug', 'tier', 'updated_at', 'used']);
+    expect(Object.keys(row).sort()).toEqual(['created_at', 'featured', 'heard_at', 'id', 'limits', 'name', 'public', 'slug', 'tier', 'updated_at', 'used']);
     expect(Object.keys(row.used).sort()).toEqual(['cache', 'chat', 'liveview', 'players', 'rewinds', 'views']);
+  });
+
+  it('says when a server’s mod was last heard from, or that it never was', async () => {
+    const stub = env.TENANT.get(env.TENANT.idFromName(s.id));
+    expect((await find()).heard_at).toBe(0);
+    // the census knows too, for a server with no report yet this week
+    const then = Math.floor(Date.now() / 1000) - 86400;
+    const census = (data) => env.DIRECTORY.prepare('INSERT OR REPLACE INTO server_census (server_id, data, taken_at) VALUES (?, ?, ?)').bind(s.id, JSON.stringify(data), then).run();
+    await env.DIRECTORY.prepare('DELETE FROM server_usage WHERE server_id = ?').bind(s.id).run();
+    expect(await find()).toMatchObject({ heard_at: null, used: null });
+    await census({ failed: true });
+    expect((await find()).heard_at).toBe(null);
+    await census({ first_upload_at: null, last_upload_at: null });
+    expect((await find()).heard_at).toBe(0);
+    await census({ first_upload_at: then - 60, last_upload_at: then });
+    expect((await find()).heard_at).toBe(then);
+    // and the newer of the two counts
+    await runInDurableObject(stub, (t) => { t.put('LAST_UPLOAD_AT', then + 3600); t.load(); return t.meter.check(); });
+    expect((await find()).heard_at).toBe(then + 3600);
   });
 
   it('changes a tier and single limits, which the server goes by at once', async () => {

@@ -1537,7 +1537,7 @@ engines are kept out (`X-Robots-Tag`, a robots tag, and `/robots.txt`). `/site-a
 | --- | --- |
 | `/internal/analytics` | the site's own numbers ([Site analytics](#site-analytics)) |
 | `/internal/github` | who has been committing |
-| `/internal/servers` | **Servers and limits**: every server with its tier and what it has used of its [limits](#usage-limits). Tier, single limits, and whether it's under **Our partners** on the landing page are changed here |
+| `/internal/servers` | **Servers and limits**: every server with its tier, when its mod was last heard from (or **never linked**) and what it has used of its [limits](#usage-limits). Tier, single limits, and whether it's under **Our partners** on the landing page are changed here |
 | `/internal/servers/partners` | its second part, **Partners**: the order of the servers on the landing page, and which two are on `/join`. Seen and changed by the same accounts |
 | `/internal/changelog` | **Changelog**: every commit, with filters for time, website or mod, section, and who. |
 | `/internal/roles` | which accounts see which of these, and who may change servers: super admins only |
