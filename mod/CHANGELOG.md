@@ -10,7 +10,7 @@ or what it needs, so server owners have to do something. Each entry says which d
 that version; an older mod keeps working with a newer dashboard, without those features.
 
 When you release a new version: bump `version`, add an entry at the top of this file, add a short summary
-with a link back here under the day's heading in the repository's root [CHANGELOG.md](../CHANGELOG.md) (the whole
+with a link back here in the commit's section of the repository's root [CHANGELOG.md](../CHANGELOG.md) (the whole
 site's timeline; its header and AGENTS.md have the rules), tag the commit `v<version>` and push the tag, update the jar
 name in [README.md](README.md), and run `node scripts/github-release.mjs` to publish the release on GitHub with
 this entry as its notes and the jars attached. The pushed tag also puts the jars on Modrinth by itself, with this
