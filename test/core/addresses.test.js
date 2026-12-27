@@ -1,9 +1,10 @@
 // Where things live on the site: a server's pages at /<server> (src/index.js), the old /s/<server>/ addresses
 // that lead there, the names a server can't take, join links (src/accounts/joinlink.js), and the old workers.dev address.
-import { SELF } from 'cloudflare:test';
+import { env, SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
+import { passwordStamp, signToken } from '../../src/accounts/session.js';
 import { accountCookie, call, cookieOf, idCookie, makeServer, ORIGIN, viewerCookie } from '../helpers.js';
-import { RESERVED, SITE_PATHS, slugProblem } from '../../src/core/directory.js';
+import { forgetSlug, RESERVED, SITE_PATHS, slugProblem } from '../../src/core/directory.js';
 
 const where = (res) => res.headers.get('Location');
 const admin = (server, cookie, body) => call(`/${server.slug}/api/admin/server`, { method: body ? 'POST' : 'GET', cookie, body });
@@ -232,5 +233,44 @@ describe('the old workers.dev address', () => {
 
   it('and the domain itself goes nowhere', async () => {
     expect((await call('/join')).status).toBe(200);
+  });
+});
+
+describe('staying in a private server', () => {
+  const now = () => Math.floor(Date.now() / 1000);
+  // a viewer cookie with that many seconds left
+  async function viewWith(server, seconds) {
+    const row = await env.DIRECTORY.prepare('SELECT join_hash FROM servers WHERE id = ?').bind(server.id).first();
+    return `mcs_view=${await signToken(env, { k: 'view', s: server.id, p: passwordStamp(row), x: now() + seconds })}`;
+  }
+  const set = (res) => res.headers.getSetCookie().find((c) => c.startsWith('mcs_view='));
+
+  it('a visit starts the 90 days again, once a day', async () => {
+    const a = await makeServer('stay-view');
+    for (const path of ['/stay-view', '/stay-view/api/me']) {
+      const res = await call(path, { cookie: await viewWith(a, 5 * 86400) });
+      expect(res.status, path).toBe(200);
+      expect(set(res), path).toMatch(/; Path=\/stay-view; Max-Age=7776000; HttpOnly; Secure; SameSite=Lax$/);
+      // the new one gets in, and isn't due again
+      const next = await call(path, { cookie: cookieOf(res, 'mcs_view') });
+      expect(next.status, path).toBe(200);
+      expect(set(next), path).toBe(undefined);
+    }
+  });
+
+  it('never for a cookie that doesn’t get in: run out, another server’s, or from before a new password', async () => {
+    const a = await makeServer('stay-no'), b = await makeServer('stay-other');
+    const before = await viewWith(a, 5 * 86400);
+    for (const cookie of [await viewWith(a, -1), await viewWith(b, 5 * 86400)]) {
+      const res = await call('/stay-no/api/me', { cookie });
+      expect(res.status).toBe(401);
+      expect(set(res)).toBe(undefined);
+    }
+    await env.DIRECTORY.prepare("UPDATE servers SET join_hash = 'changed' || join_hash WHERE id = ?").bind(a.id).run();
+    // (the directory's rows are remembered for a few seconds: this asks about the server for the first time since)
+    forgetSlug('stay-no');
+    const res = await call('/stay-no/api/me', { cookie: before });
+    expect(res.status).toBe(401);
+    expect(set(res)).toBe(undefined);
   });
 });

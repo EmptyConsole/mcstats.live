@@ -28,7 +28,7 @@ Nothing yet.
 
 ### Website
 
-- **You stay signed in for longer**: 90 days instead of 30, and every visit starts the 90 days again.
+- **You stay signed in for longer**: 90 days instead of 30, and every visit starts the 90 days again. The same goes for a private server you joined with its password or a join link.
 - **Chat log: searching and filtering happen in the log itself**, not in a small box over it. It shows only the messages that match, loads older ones as you scroll up and adds new ones as they're said. **Show in chat** on a message goes to where it was said, and closing the search brings all the messages back.
 - **Chat log: AFK players are at the end of who's online**, along the bottom, with the word AFK after their name, as on Activity. The same setting on Admin → Server switches the order off.
 - **Chat log: names over the heads in Online then are in the player's team or group color.**

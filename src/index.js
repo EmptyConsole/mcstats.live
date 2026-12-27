@@ -37,7 +37,7 @@ import { joinByLink } from './accounts/joinlink.js';
 import { tenantEnv, tenantStub } from './core/tenantenv.js';
 import { remoteDb } from './core/sql.js';
 import { cleanBackend } from './stats/backends.js';
-import { clearCookie, cookie, keyServer, oldServerPath, parseCookies, passwordStamp, sameString, serverPath, verifyToken } from './accounts/session.js';
+import { clearCookie, cookie, DAY, keyServer, oldServerPath, parseCookies, passwordStamp, sameString, serverPath, signToken, verifyToken, VIEW_DAYS } from './accounts/session.js';
 import { currentSeason } from './stats/seasons.js';
 import { json } from './core/util.js';
 import { serveHomeAsset } from './pages/mcassets.js';
@@ -72,6 +72,9 @@ const INGEST = /^\/api\/ingest\/(chat|gear|online|advancements|pack|link|livevie
 // LiveRelay or ServerLink object), game textures (kept in Cloudflare's cache) and recordings (from the server's RewindStore).
 const HERE = (p) => p === '/api/live' || p === '/api/liveview/ws' || p.startsWith('/api/liveview/assets/') || p === '/api/visit' || p.startsWith('/api/visit/') || p.startsWith('/api/mc/') || p.startsWith('/api/skin/') || p.startsWith('/api/skull/') || p.startsWith('/api/moderation/part/') || p.startsWith('/api/moderation/assets/');
 
+// The viewer cookies due to be made again: request -> its Set-Cookie (proof() below, withViewRenewal at the end).
+const viewRenewals = new WeakMap();
+
 // What the cookies on a request to server `row` prove. who: { viewer, email }, what goes to the server's
 // object. viewer: they joined with this server's password. email: the mcstats account that's signed in
 // (src/accounts/account.js); what it may do here, if anything, is the server's to say (src/core/tenant.js, access()).
@@ -85,6 +88,14 @@ async function proof(request, env, row, url) {
   const c = parseCookies(request);
   const token = await verifyToken(env, c.mcs_view, 'view', row.id);
   const view = token && token.p === passwordStamp(row) ? { stamp: token.p, until: token.x } : null;
+  // Every visit keeps them in for another 90 days, once the cookie has lost a day. Only a cookie that got in just now is
+  // made again, with the same stamp, so a new password still ends it.
+  const until = Math.floor(Date.now() / 1000) + VIEW_DAYS * DAY;
+  if (view && view.until < until - DAY) {
+    view.until = until;
+    const fresh = await signToken(env, { k: 'view', s: row.id, p: view.stamp, x: until });
+    viewRenewals.set(request, cookie('mcs_view', fresh, { path: serverPath(row.slug), maxAge: VIEW_DAYS * DAY }));
+  }
   return { who: { viewer: !!view, email: account?.email ?? null }, account, view };
 }
 
@@ -419,11 +430,22 @@ export default {
     ctx.waitUntil(keepOnline(env).catch((err) => console.error('discord gateway:', err.message)));
   },
 
-  // Every visit by someone who's signed in keeps them signed in for longer (src/accounts/account.js).
+  // Every visit keeps someone signed in for longer (src/accounts/account.js), and in the private server they're looking at.
   async fetch(request, env, ctx) {
-    return withRenewal(request, env, await route(request, env, ctx));
+    return withRenewal(request, env, withViewRenewal(request, await route(request, env, ctx)));
   },
 };
+
+// The response with the viewer cookie made again, if it was due. Not on a WebSocket or a file browsers keep (the next
+// request does it), nor when the answer sets or clears that cookie itself (a new password or address).
+function withViewRenewal(request, res) {
+  const fresh = viewRenewals.get(request);
+  if (!fresh || res.status === 101 || res.webSocket || /\bpublic\b/.test(res.headers.get('Cache-Control') || '')) return res;
+  if (res.headers.getSetCookie().some((c) => c.startsWith('mcs_view='))) return res;
+  const out = new Response(res.body, res);
+  out.headers.append('Set-Cookie', fresh);
+  return out;
+}
 
 // Where a request goes.
 async function route(request, env, ctx) {

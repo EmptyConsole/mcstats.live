@@ -1345,7 +1345,8 @@ The Worker serves `/downloads/` itself so it can count jar downloads for the [si
 Two things, separately:
 
 - **Looking**: the server's join password, on `/join`, or its **join link** (`src/accounts/joinlink.js`). Either gives a
-  cookie for that server's pages, good for 30 days or until the owner changes the password. An owner can make a
+  cookie for that server's pages, good for 90 days from the last visit to them (`withViewRenewal` in
+  `src/index.js` makes it again, once a day at most) or until the owner changes the password. An owner can make a
   server public instead. No account needed. `/join` is one form: the server's name (or its address) and a password,
   which is left empty for a public server (src/site/site.js `/join`, `serversForJoin` in src/core/directory.js, names before
   addresses, case and spaces at the ends aside). With no password it goes to the public server of that name (no two

@@ -108,8 +108,9 @@ export function cookie(name, value, { path, maxAge }) {
 export const clearCookie = (name, path) => cookie(name, '', { path, maxAge: 0 });
 
 export const DAY = 86400;
-export const VIEW_DAYS = 30;
-// Counted from the last visit, not from signing in (src/accounts/account.js, withRenewal).
+// Both are counted from the last visit, not from joining or signing in (withViewRenewal in src/index.js, withRenewal in
+// src/accounts/account.js).
+export const VIEW_DAYS = 90;
 export const SESSION_DAYS = 90;
 export const SESSION_COOKIE = '__Host-mcs';
 // A server's address on the site. Also its viewer cookie's Path: /<slug> covers the page and everything under
