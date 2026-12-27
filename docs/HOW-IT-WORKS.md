@@ -253,7 +253,7 @@ Admin it is a draft on the Save bar; nothing changes until Save.
 | **Language** | admins | What visitors see the server's pages in, unless they pick their own with the language menu at the bottom of the page: English (the default), one of 16 other languages, or **Each viewer's own language** (their browser's, else English). See Languages, below. |
 | **Before the data** (Seasons card) | admins | On by default: a leaderboard range reaching back before mcstats started recording says "Data starts Nov 20" (red) instead of naming the season, for a server that was running before it was linked. Off names the season, as for a server whose stats began with it; /new's "This is a new server" switches it off from the start (`DATA_NOTE`). |
 | **Accent color**, **Tab style**, **Header**, **Header backdrop** | admins | Moved to Admin → **Layout & UI**, below. The backdrop (`BANNER_BG`) is what's behind the About header: Plain (the card as it was), Icon art (the icon blown up behind it with square pixels, like the home page's partner banners), Accent or Night; the three backdrops make the header taller with light words, and Icon art shows as Plain until there's an icon. |
-| **Extensions** | owners and admins (Egg SMP: the site's operators, `SUPER_ADMIN_EMAIL`) | Have their own section, Admin → **Extensions**; see Extensions below. |
+| **Extensions** | owners and admins | Have their own section, Admin → **Extensions**; see Extensions below. |
 
 #### Languages
 
@@ -338,12 +338,9 @@ and `#/admin/addons` opens Admin → Extensions.
   some a list of ids) or a choice of a few (`options` in `src/pages/extensions.js`; checked in `cleanOption`), kept in the
   server's `EXTENSION_OPTS` and given to the page as `MCS.extension_options`. Saving extensions or their settings reloads the
   page, since they change what it draws.
-- **Who switches them**: a server's owners and admins. An extension marked `superOnly` in `src/pages/extensions.js` (Egg SMP,
-  made for one server's own datapack) only the site's operators can switch; owners and admins see it there only
-  while it's on, greyed out with a padlock, and can't change it. The settings of the extensions a server has are its
-  admins' too.
+- **Who switches them**: a server's owners and admins. The settings of the extensions a server has are its admins' too.
 
-**Egg SMP** (`public/extensions/eggsmp/`, operators only): each player's egg on their page, in their model's
+**Nueva Eggs** (`public/extensions/eggsmp/`, for servers with Egg SMP's egg datapack): each player's egg on their page, in their model's
 hand with its particles, and an Egg column on the roster. The first server (the one copied in from the single-server
 version) has it switched on; servers made on `/new` don't. The roster's `egg` column and the gear report's `egg`
 field are still stored for every server (they're simply empty elsewhere), so switching the extension off and on loses nothing.
@@ -630,7 +627,7 @@ server's own say, which a tick here can't give (see [Liveview](#liveview)).
 
 **Super admins** are the account emails in the `SUPER_ADMIN_EMAIL` secret (comma-separated): the site's operators.
 They run the [internal pages](#internal-pages). On a server they're like any other account: they have the role its own list gives them, and none if it doesn't have them (a private one
-they haven't joined doesn't let them in). The only thing it adds is that one who's an owner or admin of a server can switch the extensions there that are the operators' alone (Egg SMP).
+they haven't joined doesn't let them in).
 
 ```bash
 npx wrangler secret put SUPER_ADMIN_EMAIL

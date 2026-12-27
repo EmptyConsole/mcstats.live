@@ -206,7 +206,6 @@ window.MCS_ADMIN_I18N = { lang: 'ar', strings: {
   "Not saved: {why}": "لم يُحفظ: {why}",
   "Couldn’t reach the server. Nothing was saved.": "تعذّر الوصول إلى الخادم؛ لم يُحفظ شيء.",
   "features only some servers have, switched on here for this server": "متاحة لبعض الخوادم فقط؛ وهي مفعّلة هنا لهذا الخادم",
-  "Only the site’s operators can switch this one on or off.": "مشغّلو الموقع فقط يمكنهم تشغيلها أو إيقافها.",
   "Only the server’s owners and admins can switch extensions on or off.": "مالكو الخادم ومشرفوه فقط يمكنهم تشغيل الإضافات أو إيقافها.",
   "Choose for each place": "اختر لكل مكان",
   "{n} set": "{n} مضبوطة",

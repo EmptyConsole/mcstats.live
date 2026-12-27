@@ -37,7 +37,7 @@ describe('the Advancements extension', () => {
     expect((await summary(a, owner)).status).toBe(404);
     expect(await (await call(`/${a.slug}`, { cookie: owner })).text()).not.toContain('/extensions/advancements/');
 
-    // the server's owner switches it on (src/pages/extensions.js: only Egg SMP is the site's operators' alone)
+    // the server's owner switches it on
     expect((await (await settings(a, owner, { extensions: ['advancements'] })).json()).extensions).toEqual(['advancements']);
     expect(await (await call(`/${a.slug}`, { cookie: owner })).text()).toContain('<script src="/extensions/advancements/extension.js" defer></script>');
 

@@ -27,8 +27,7 @@
 // Owners and admins can switch single permissions on or off for anyone but an owner, and remove members.
 //
 // Super admins (the SUPER_ADMIN_EMAIL secret) run the site, not its servers: on a server they're whatever its own list says,
-// like any account, and nobody if it doesn't have them. The one thing being one adds is `super` here, which lets someone who
-// already runs a server switch its superOnly extensions (src/pages/extensions.js).
+// like any account, and nobody if it doesn't have them.
 //
 //   GET  /api/admin/roles   everyone known to this server, with their role and permissions
 //   GET, POST /api/admin/staff   mods and admins by Minecraft name (src/moderation/staff.js)
@@ -74,11 +73,11 @@ const LOOK = { view: true, chat: false, admin: false, liveview: false, liveview_
 const fromRow = (row) => Object.fromEntries(PERMS.map((p) => [p, !!row[p]]));
 const cacheKey = (env, email) => `${env.TENANT?.id || ''}\u0000${email}`;
 
-// { view, chat, admin, liveview, liveview_op, moderation, role, owner, super, staff } for someone on this server. Without an
+// { view, chat, admin, liveview, liveview_op, moderation, role, owner, staff } for someone on this server. Without an
 // email (they can only look), or with one that isn't a member: look and nothing else.
 export async function loadPerms(env, who) {
   const email = who?.email?.toLowerCase();
-  if (!email) return { ...LOOK, role: null, owner: false, super: false };
+  if (!email) return { ...LOOK, role: null, owner: false };
   const key = cacheKey(env, email);
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.perms;
@@ -90,7 +89,7 @@ export async function loadPerms(env, who) {
     console.error('permissions:', err.message);
   }
   // (staff by Minecraft name: only for a member, and only as far as Moderation)
-  perms = { ...perms, owner: perms.role === 'owner', super: isSuper(env, who), staff: perms.role ? await staffLevel(env, email) : null };
+  perms = { ...perms, owner: perms.role === 'owner', staff: perms.role ? await staffLevel(env, email) : null };
   cache.set(key, { at: Date.now(), perms });
   if (cache.size > 2000) cache.delete(cache.keys().next().value);
   return perms;

@@ -10027,7 +10027,7 @@ async function srvSave() {
 
 // The extensions (src/pages/extensions.js), switched on and off with the Save bar like the rest of the server's settings; then,
 // for each one the server has (or is about to), a card of its own with its settings, under small headings where
-// the extension sorts them. Owners and admins switch them; one only the site's operators can is shown locked.
+// the extension sorts them. Owners and admins switch them.
 function renderExtensionsAdmin(focusKey = document.activeElement?.dataset?.fk) {
   const d = srv.data, f = srv.draft;
   const root = $('#extensions-admin');
@@ -10038,16 +10038,15 @@ function renderExtensionsAdmin(focusKey = document.activeElement?.dataset?.fk) {
 
   const switches = d.known_extensions?.length ? card(LA('Extensions'), LA('features only some servers have, switched on here for this server'),
     el('div', { class: 'adm-extension-list' }, ...d.known_extensions.map((a) => {
-      const box = el('input', { type: 'checkbox', 'data-fk': `srv:extension:${a.id}`, ...(a.locked && { disabled: '' }) });
+      const box = el('input', { type: 'checkbox', 'data-fk': `srv:extension:${a.id}` });
       box.checked = f.extensions.includes(a.id);
       box.addEventListener('change', () => {
         f.extensions = d.known_extensions.map((x) => x.id).filter((id) => (id === a.id ? box.checked : f.extensions.includes(id)));
         redraw(`srv:extension:${a.id}`);
       });
-      return el('label', { class: `srv-extension${a.locked ? ' srv-extension-locked' : ''}` }, box, el('span', {},
+      return el('label', { class: 'srv-extension' }, box, el('span', {},
         el('strong', { text: a.name }),
-        el('span', { class: 'site-hint', text: a.about }),
-        ...(a.locked ? [el('span', { class: 'srv-extension-lock' }, icon(['M5 7V5a3 3 0 0 1 6 0v2', 'M4 7h8v6H4z'], 12), LA('Only the site’s operators can switch this one on or off.'))] : [])));
+        el('span', { class: 'site-hint', text: a.about })));
     }))) : card(LA('Extensions'), null, el('div', { class: 'empty', text: LA('Only the server’s owners and admins can switch extensions on or off.') }));
 
   // one setting: a tick, a line of text, or a pick of a few

@@ -206,7 +206,6 @@ window.MCS_ADMIN_I18N = { lang: 'ru', strings: {
   "Not saved: {why}": "Не сохранено: {why}",
   "Couldn’t reach the server. Nothing was saved.": "Не удалось связаться с сервером. Ничего не сохранено.",
   "features only some servers have, switched on here for this server": "Функции, которые есть только у некоторых серверов, включённые здесь для этого",
-  "Only the site’s operators can switch this one on or off.": "Включать и выключать его могут только операторы сайта.",
   "Only the server’s owners and admins can switch extensions on or off.": "Включать и выключать расширения могут только владельцы и админы сервера.",
   "Choose for each place": "Выбрать для каждого места",
   "{n} set": "задано: {n}",

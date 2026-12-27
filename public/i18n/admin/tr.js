@@ -206,7 +206,6 @@ window.MCS_ADMIN_I18N = { lang: 'tr', strings: {
   "Not saved: {why}": "Kaydedilmedi: {why}",
   "Couldn’t reach the server. Nothing was saved.": "Sunucuya ulaşılamadı. Hiçbir şey kaydedilmedi.",
   "features only some servers have, switched on here for this server": "Yalnızca bazı sunucularda olan özellikler, burada bu sunucu için açık",
-  "Only the site’s operators can switch this one on or off.": "Bunu yalnızca sitenin operatörleri açıp kapatabilir.",
   "Only the server’s owners and admins can switch extensions on or off.": "Eklentileri yalnızca sunucunun sahipleri ve yöneticileri açıp kapatabilir.",
   "Choose for each place": "Her yer için seç",
   "{n} set": "{n} ayarlı",

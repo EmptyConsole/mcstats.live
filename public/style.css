@@ -2387,10 +2387,6 @@ a.pcb-who:hover { text-decoration: underline; }
 .srv-extension { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; cursor: pointer; }
 .srv-extension input { margin: 3px 0 0; }
 .srv-extension > span { display: grid; gap: 2px; }
-.srv-extension-locked { cursor: default; }
-.srv-extension-locked strong { color: var(--ink-2); }
-.srv-extension-lock { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
-.srv-extension-lock svg { flex: none; }
 /* Admin → Extensions: the switches, then a card per extension with its settings under small headings, each set off by
    a 1px rule (DESIGN.md) */
 .adm-extension-list { display: grid; gap: 14px; }

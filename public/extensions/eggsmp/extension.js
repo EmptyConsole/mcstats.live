@@ -1,4 +1,4 @@
-// The Egg SMP extension: everything about eggs on a server's dashboard.
+// The Nueva Eggs extension (its id, eggsmp, is from when it was Egg SMP's alone): everything about eggs on a server's dashboard.
 //
 // On Egg SMP every player has an egg (from the egg datapack) that gives them abilities. With this extension
 // switched on for a server (src/pages/extensions.js, Admin → Server), its dashboard shows:
@@ -177,7 +177,7 @@
       el('img', { class: 'egg-icon', src: `${BASE}/api/mc/textures/item/${egg.model}.png`, alt: '', width: 44, height: 44 }),
       el('div', { class: 'egg-title' },
         el('h2', { class: 'p-egg', style: egg.color ? `--egg:${egg.color}` : '' }, info?.symbol ? `${info.symbol} ` : '', egg.name),
-        el('div', { class: 'card-sub', text: info?.theme || 'Egg SMP egg' })));
+        el('div', { class: 'card-sub', text: info?.theme || 'Nueva egg' })));
 
     const facts = el('div', { class: 'egg-facts' });
     if (live) {
@@ -239,7 +239,7 @@
     },
     playerCard,
     // what the card is called in Admin → Layout & UI: [name, what it shows]
-    layoutNames: { extension: ['Egg', 'Their egg: its passive, primary and secondary abilities, level and energy, and its tooltip as the game shows it. From the Egg SMP extension.'] },
+    layoutNames: { extension: ['Egg', 'Their egg: its passive, primary and secondary abilities, level and energy, and its tooltip as the game shows it. From the Nueva Eggs extension.'] },
     // Admin → Players and Teams: which egg each player has (the roster's "egg")
     rosterColumn() {
       const ids = Object.keys(EGGS).sort((a, b) => EGGS[a][0].localeCompare(EGGS[b][0]));

@@ -497,8 +497,6 @@ headed by its name (15px/700 with a muted "settings"), its settings in a 640px c
 Server section's checkbox rows; text is an admin text box up to 340px (a list of ids up to 520px in a 12.5px fixed
 face, with a muted example as placeholder); a choice of a few is a `.seg`.
 
-On Admin → Extensions, an extension only the site's operators can switch shows to owners and admins greyed out, with a 12px
-pixel padlock and one line saying why (`.srv-extension-locked`, `.srv-extension-lock`, 12px/600 `--muted`).
 
 The MMOCore extension (`.rpg-…`, [public/extensions/mmocore/](public/extensions/mmocore/)) is built from the same parts, with
 more color than the rest of the site, since an RPG character is a lot of different things side by side. Each

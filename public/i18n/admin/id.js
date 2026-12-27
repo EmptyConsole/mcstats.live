@@ -206,7 +206,6 @@ window.MCS_ADMIN_I18N = { lang: 'id', strings: {
   "Not saved: {why}": "Tidak tersimpan: {why}",
   "Couldn’t reach the server. Nothing was saved.": "Server tidak bisa dihubungi. Tidak ada yang tersimpan.",
   "features only some servers have, switched on here for this server": "Fitur yang hanya dimiliki sebagian server, diaktifkan di sini untuk server ini",
-  "Only the site’s operators can switch this one on or off.": "Hanya operator situs yang bisa mengaktifkan atau menonaktifkannya.",
   "Only the server’s owners and admins can switch extensions on or off.": "Hanya pemilik dan admin server yang bisa mengaktifkan atau menonaktifkan ekstensi.",
   "Choose for each place": "Pilih untuk tiap tempat",
   "{n} set": "{n} diatur",

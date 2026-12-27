@@ -206,7 +206,6 @@ window.MCS_ADMIN_I18N = { lang: 'vi', strings: {
   "Not saved: {why}": "Chưa lưu: {why}",
   "Couldn’t reach the server. Nothing was saved.": "Không kết nối được máy chủ. Không có gì được lưu.",
   "features only some servers have, switched on here for this server": "Những tính năng chỉ một số máy chủ có, được bật ở đây cho máy chủ này",
-  "Only the site’s operators can switch this one on or off.": "Chỉ người vận hành trang mới bật hoặc tắt được.",
   "Only the server’s owners and admins can switch extensions on or off.": "Chỉ chủ sở hữu và quản trị viên của máy chủ mới bật hoặc tắt được tiện ích mở rộng.",
   "Choose for each place": "Chọn cho từng nơi",
   "{n} set": "Đã đặt {n}",

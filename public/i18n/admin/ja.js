@@ -206,7 +206,6 @@ window.MCS_ADMIN_I18N = { lang: 'ja', strings: {
   "Not saved: {why}": "保存されませんでした：{why}",
   "Couldn’t reach the server. Nothing was saved.": "サーバーに接続できませんでした。何も保存されていません。",
   "features only some servers have, switched on here for this server": "一部のサーバーだけが持つ機能。このサーバーではここでオンにします",
-  "Only the site’s operators can switch this one on or off.": "これをオン・オフできるのはサイトの運営者だけです。",
   "Only the server’s owners and admins can switch extensions on or off.": "拡張機能をオン・オフできるのはサーバーのオーナーと管理者だけです。",
   "Choose for each place": "場所ごとに選ぶ",
   "{n} set": "{n} 件設定済み",

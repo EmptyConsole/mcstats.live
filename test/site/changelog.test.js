@@ -17,6 +17,9 @@ describe('the page’s data', () => {
     const got = (log) => log.flatMap((e) => e.sections.flatMap((s) => s.items)).filter((i) => i.text).reduce((n, i) => n + 1 + i.more.length, 0);
     expect(got(d.entries)).toBeGreaterThanOrEqual(bullets(FULL, /^## Unreleased/m)); // (the words under a mod release count too)
     for (const e of d.entries.filter((x) => x.date)) expect(e.who, `${e.id}: a heading ends with a name (AGENTS.md)`).toBeTruthy();
+    // (GitHub usernames, not the names they commit as)
+    for (const e of d.entries) expect(e.who || '').toMatch(/^[A-Za-z0-9-]*$/);
+    for (const e of d.entries) expect(['ShyGuy', 'Fang Hai Sen']).not.toContain(e.who);
     for (const e of d.entries) expect(e.who || '').not.toMatch(/claude|cursor|copilot|codex/i);
     const ids = new Set(d.areas.map((a) => a.id));
     for (const e of d.entries) for (const s of e.sections) for (const i of s.items) expect(ids.has(i.area), i.text).toBe(true);

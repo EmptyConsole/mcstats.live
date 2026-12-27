@@ -206,7 +206,6 @@ window.MCS_ADMIN_I18N = { lang: 'zh-CN', strings: {
   "Not saved: {why}": "未保存：{why}",
   "Couldn’t reach the server. Nothing was saved.": "无法连接服务器，什么都没有保存。",
   "features only some servers have, switched on here for this server": "只在部分服务器上提供，这里已为本服务器开启",
-  "Only the site’s operators can switch this one on or off.": "只有网站运营者可以开启或关闭。",
   "Only the server’s owners and admins can switch extensions on or off.": "只有服务器的所有者和管理员可以开启或关闭扩展。",
   "Choose for each place": "按位置分别选择",
   "{n} set": "已设置 {n} 处",

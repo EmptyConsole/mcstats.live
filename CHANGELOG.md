@@ -14,7 +14,7 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
   major release means server owners have to do something. The mod's full notes, written for server admins and
   shown to them in the dashboard and in game, are in [mod/CHANGELOG.md](mod/CHANGELOG.md). An entry here whose
   heading names a mod version has a short summary of that release, with a link.
-- **Each heading ends with the name of the person who made the changes under it**, so a day has one heading per
+- **Each heading ends with the GitHub username of the person who made the changes under it**, so a day has one heading per
   person. The names from before 2026-12-27 were added afterwards from the commit history.
 - **"(needs mod X.Y.Z)"** marks a website feature that only works with that mod version or newer.
 - **Breaking:** under a date means something stopped working the old way and server owners or members have to act.
@@ -26,13 +26,14 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-27 · ShyGuy
+## 2026-12-27 · ShyGuyGameDev
 
 ### Website
 
-- **The changelog says who made each change**: every heading ends with the person's name. The older ones were filled in from the commit history.
+- **The changelog says who made each change**: every heading ends with the person's GitHub username. The older ones were filled in from the commit history.
 - **GitHub stats: Who committed has People and Agents buttons.** Agents shows which agent commits were made with, like Claude or Cursor, and Human for those made without one.
 - **Internal pages: a Changelog page**, for the site's operators. It has this changelog, updates by itself with every deploy, and filters by time, section and who made the change, and shows whose each change is in their color from GitHub stats. Super admins choose who sees it, on Roles.
+- **Extensions: Nueva Eggs** is the new name of Egg SMP eggs, and any server's owners and admins can switch it on or off on Admin → Extensions. Only the site's operators could.
 - **The site's operators are no longer admins of every server.** They have only the role a server gives them, like anyone else, and show in Admin → Roles like anyone else. An owner can't be changed or removed by anyone now.
 
 ## 2026-12-27 · automagicle
@@ -79,7 +80,7 @@ Nothing yet.
 `/mcstats link` is now `/mcstats page`, since people typed it to link their account; it asks which you meant. After `/mcstats connect`, the message sends you back to
 the page to click Connect, not to your email. [Details](mod/CHANGELOG.md#2320-2026-12-26)
 
-## 2026-12-25 · mod 2.30.0, 2.31.0 · ShyGuy
+## 2026-12-25 · mod 2.30.0, 2.31.0 · ShyGuyGameDev
 
 ### Website
 
@@ -217,7 +218,7 @@ nobody has been through does nothing. [Details](mod/CHANGELOG.md#2300-2026-12-25
 
 - Sends what each LuckPerms group may do, and every group a flagged player is in, for rewinds. [Details](mod/CHANGELOG.md#2280-2026-12-24)
 
-## 2026-12-24 · ShyGuy
+## 2026-12-24 · ShyGuyGameDev
 
 ### Website
 
@@ -273,14 +274,14 @@ nobody has been through does nothing. [Details](mod/CHANGELOG.md#2300-2026-12-25
 Liveview is smoother: player movement is sent every tick and ahead of the terrain, and terrain the dashboard already has isn't sent again.
 [Details](mod/CHANGELOG.md#2270-2026-12-23)
 
-## 2026-12-22 · ShyGuy
+## 2026-12-22 · ShyGuyGameDev
 
 ### Website
 
 - **Players seen** and **Total played** on a server's main page each have a menu for their period: the whole season
   (as before), or the last 30 days, 7 days or 24 hours. Each visitor's picks are remembered in their browser.
 
-## 2026-12-22 · mod 2.26.0, 2.26.1, 2.26.2, 2.26.3, 2.26.4, 2.26.5, 2.26.6 · Fang Hai Sen
+## 2026-12-22 · mod 2.26.0, 2.26.1, 2.26.2, 2.26.3, 2.26.4, 2.26.5, 2.26.6 · HFang1012
 
 ### Website
 
@@ -362,7 +363,7 @@ Liveview is smoother: player movement is sent every tick and ahead of the terrai
 - Fixes lag spikes that came back every few seconds on servers with many players, and Liveview now reads and sends only what's near a
   watcher's camera instead of everything around every player. [Details](mod/CHANGELOG.md#2250-2026-12-22)
 
-## 2026-12-21 · mod 2.22.0, 2.23.0, 2.24.0 · ShyGuy
+## 2026-12-21 · mod 2.22.0, 2.23.0, 2.24.0 · ShyGuyGameDev
 
 ### Website
 
@@ -437,7 +438,7 @@ Looking into a loot chest from Liveview no longer makes the game pick what's in 
   see and change. It doesn't override AFK time turned off on the website (Admin → Server) or `afk_detection=false`
   already in the file. The mod is now all rights reserved. [Details](mod/CHANGELOG.md#2210-2026-12-21)
 
-## 2026-12-20 · mod 2.20.0 · ShyGuy
+## 2026-12-20 · mod 2.20.0 · ShyGuyGameDev
 
 ### Website
 
@@ -487,7 +488,7 @@ Looking into a loot chest from Liveview no longer makes the game pick what's in 
   mcstats.live and run it on your own servers, but not copy, change or redistribute it. Copies of versions released
   before today keep the MIT License.
 
-## 2026-12-19 · mod 2.19.0 · ShyGuy
+## 2026-12-19 · mod 2.19.0 · ShyGuyGameDev
 
 ### Website
 
@@ -522,7 +523,7 @@ Sends players' blocks mined and placed and mobs killed, how the server is runnin
 chunks), the address each player joined with, and the item each PvP kill was made with.
 [Details](mod/CHANGELOG.md#2190-2026-12-19)
 
-## 2026-12-19 · Fang Hai Sen
+## 2026-12-19 · HFang1012
 
 ### Website
 
@@ -540,7 +541,7 @@ chunks), the address each player joined with, and the item each PvP kill was mad
 - Scrolling a chart sideways on a Mac in Chrome no longer goes Back or Forward a page now and then; and a sideways
   scroll that wobbles no longer nudges the page up and down.
 
-## 2026-12-18 · Fang Hai Sen
+## 2026-12-18 · HFang1012
 
 ### Website
 
@@ -557,7 +558,7 @@ chunks), the address each player joined with, and the item each PvP kill was mad
   links to it and shows what it has recorded: players seen, hours played, the most at once, cracked or premium, and
   last week's most played. A lookup's address (`mcstats.live/?server=play.example.net`) can be shared.
 
-## 2026-12-18 · ShyGuy
+## 2026-12-18 · ShyGuyGameDev
 
 ### Website
 
@@ -565,7 +566,7 @@ chunks), the address each player joined with, and the item each PvP kill was mad
   so they show up for searches like "Minecraft server stats" and "Paper stats plugin". A public server that lets
   search engines in is titled "<name>: Minecraft Server Stats, Players & Playtime" on its Activity page.
 
-## 2026-12-17 · mod 2.18.0 · ShyGuy
+## 2026-12-17 · mod 2.18.0 · ShyGuyGameDev
 
 ### Website
 
@@ -612,7 +613,7 @@ chunks), the address each player joined with, and the item each PvP kill was mad
   type its name in. The name and who can see the stats, already chosen when naming the server, aren't asked again
   (both are still on the Admin page), and "Open my server" is the same size as the Copy button beside it.
 
-## 2026-12-15 · Fang Hai Sen
+## 2026-12-15 · HFang1012
 
 ### Website
 
@@ -665,7 +666,7 @@ chunks), the address each player joined with, and the item each PvP kill was mad
   there). `afk_detection=false` in the mod's config turns it off and `afk_after_minutes` changes the 5.
   [Details](mod/CHANGELOG.md#2170-2026-12-14)
 
-## 2026-12-13 · mod 2.16.0 · ShyGuy
+## 2026-12-13 · mod 2.16.0 · ShyGuyGameDev
 
 ### Mod 2.16.0
 
@@ -679,7 +680,7 @@ chunks), the address each player joined with, and the item each PvP kill was mad
 
 - The footer's language menu lines up with the time zone beside it, and the time zone menu shows just your zone's name ("Los Angeles (PST)") once you've picked yours; the list still says which one is "Mine".
 
-## 2026-12-11 · ShyGuy
+## 2026-12-11 · ShyGuyGameDev
 
 ### Website
 
@@ -693,7 +694,7 @@ chunks), the address each player joined with, and the item each PvP kill was mad
 - mcstats.live itself is in all 16 other languages too, from the same menu, dates and numbers included. The Liveview
   example stays in English, as Liveview does on a server's pages.
 
-## 2026-12-10 · ShyGuy
+## 2026-12-10 · ShyGuyGameDev
 
 **Breaking:** the mod no longer updates itself unless the server opts in. To keep it updating itself, an owner or
 admin switches on **Let the mod update itself** under Admin → Mod and commands → Updates. Until then the dashboard
@@ -724,7 +725,7 @@ and the mod in game say what to download, as before mod 2.14.0.
   Layout & UI › Look, and takes you straight to it.
 - The mod update banner closes with an × on its right, in place of “Not now”.
 
-## 2026-12-09 · mod 2.14.0, 2.15.0, 2.15.1 · ShyGuy
+## 2026-12-09 · mod 2.14.0, 2.15.0, 2.15.1 · ShyGuyGameDev
 
 ### Mod 2.15.1
 
@@ -780,7 +781,7 @@ and the mod in game say what to download, as before mod 2.14.0.
   "Last seen 12m ago" when they aren't. Before, someone online could show as last seen just now.
 - The top bar's "18 online" no longer gets cut short to "18 onli…" when the server has extra tabs.
 
-## 2026-12-06 · Fang Hai Sen
+## 2026-12-06 · HFang1012
 
 ### Website
 
@@ -808,7 +809,7 @@ and the mod in game say what to download, as before mod 2.14.0.
   home page's partner banner is shorter too.
 - Checkboxes in Admin have more room between the box and its words.
 
-## 2026-12-06 · mod 2.12.1, 2.13.0 · ShyGuy
+## 2026-12-06 · mod 2.12.1, 2.13.0 · ShyGuyGameDev
 
 ### Website
 
@@ -859,7 +860,7 @@ game does. [Details](mod/CHANGELOG.md#2130-2026-12-06)
 The notes in a newly made config file explain web chat and Liveview more clearly. Nothing to change on a running
 server. [Details](mod/CHANGELOG.md#2121-2026-12-06)
 
-## 2026-12-05 · mod 2.12.0 · ShyGuy
+## 2026-12-05 · mod 2.12.0 · ShyGuyGameDev
 
 ### Website
 
@@ -1089,7 +1090,7 @@ Paper; and players' LuckPerms groups, on every edition. [Details](mod/CHANGELOG.
 - **Liveview no longer needs web chat.** With `web_chat=false` the mod still connects to the dashboard for
   Liveview, and refuses chat from it. [Details](mod/CHANGELOG.md#280-2026-12-02).
 
-## 2026-12-02 · mod 2.7.1, 2.7.2, 2.9.1, 2.9.2 · ShyGuy
+## 2026-12-02 · mod 2.7.1, 2.7.2, 2.9.1, 2.9.2 · ShyGuyGameDev
 
 ### Website
 
@@ -1133,7 +1134,7 @@ their own. [Details](mod/CHANGELOG.md#291-2026-12-02)
   needed the web chat connection for its link, so servers with `web_chat=false` never showed it.
   [Details](mod/CHANGELOG.md#271-2026-12-02).
 
-## 2026-12-02 · Fang Hai Sen
+## 2026-12-02 · HFang1012
 
 ### Website
 
@@ -1142,7 +1143,7 @@ their own. [Details](mod/CHANGELOG.md#291-2026-12-02)
 - **The RPG equipment slots show enchanted gear with the game's moving glint, and leather armor in its dye**, as
   an inventory does in game.
 
-## 2026-12-01 · mod 2.6.1, 2.7.0 · ShyGuy
+## 2026-12-01 · mod 2.6.1, 2.7.0 · ShyGuyGameDev
 
 ### Mod 2.7.0
 
@@ -1177,14 +1178,14 @@ their own. [Details](mod/CHANGELOG.md#291-2026-12-02)
   first step and its title say so too; its address stays /new.
 - The landing page's footer says "© 2026 Empty Console. All Rights Reserved."
 
-## 2026-12-01 · Fang Hai Sen
+## 2026-12-01 · HFang1012
 
 ### Website
 
 - **Find a player from any page.** The search box at the top of the dashboard (or press `/`) finds a player by
   in-game or real name and opens their page. With nothing typed, it lists who's online, then who's played most.
 
-## 2026-11-30 · mod 2.6.0 · ShyGuy
+## 2026-11-30 · mod 2.6.0 · ShyGuyGameDev
 
 ### Mod 2.6.0 (Fabric, Paper and now Forge)
 
@@ -1230,7 +1231,7 @@ their own. [Details](mod/CHANGELOG.md#291-2026-12-02)
   **Search engines** option for public servers.
 - The favicon as ICO and PNG too (48, 192, and an Apple touch icon), for Google and apps that don't use SVG.
 
-## 2026-11-28 · Paper plugin · ShyGuy
+## 2026-11-28 · Paper plugin · ShyGuyGameDev
 
 ### Mod: the Paper plugin
 
@@ -1243,7 +1244,7 @@ their own. [Details](mod/CHANGELOG.md#291-2026-12-02)
 - Fabric or Paper on /mod, /new and Admin → Mod and commands.
 - Terms of Service and Privacy Policy at /terms and /privacy.
 
-## 2026-11-28 · Fang Hai Sen
+## 2026-11-28 · HFang1012
 
 ### Website
 
@@ -1281,7 +1282,7 @@ their own. [Details](mod/CHANGELOG.md#291-2026-12-02)
 - Landing page: a Liveview demo, a new top bar, scroll effects, chart zoom and paging, players further along; more
   room between sections, and a refresh opens at the top.
 
-## 2026-11-27 · ShyGuy
+## 2026-11-27 · ShyGuyGameDev
 
 ### Discord bot
 
@@ -1307,7 +1308,7 @@ their own. [Details](mod/CHANGELOG.md#291-2026-12-02)
 - More names are reserved for the site's own pages. The old workers.dev address redirects to mcstats.live, except
   the mod's uploads and jar downloads.
 
-## 2026-11-26 · mod 2.3.0 · Fang Hai Sen
+## 2026-11-26 · mod 2.3.0 · HFang1012
 
 ### Mod 2.3.0
 
@@ -1324,14 +1325,14 @@ their own. [Details](mod/CHANGELOG.md#291-2026-12-02)
 - A smaller top bar, server icons, and the mod's downloads for each Minecraft version.
 - Fixed: who was counted as online.
 
-## 2026-11-26 · ShyGuy
+## 2026-11-26 · ShyGuyGameDev
 
 ### Discord bot
 
 - **The Discord bot.** Slash commands, a two-click install from Admin → Discord, feeds of what happens on the
   server, and `/say` into the game (DISCORD.md).
 
-## 2026-11-25 · mod 2.1.0, 2.2.0 · Fang Hai Sen
+## 2026-11-25 · mod 2.1.0, 2.2.0 · HFang1012
 
 ### Mod 2.2.0
 
@@ -1362,7 +1363,7 @@ their own. [Details](mod/CHANGELOG.md#291-2026-12-02)
 - Front page: the game's cloud layer, a bigger title and a shorter player example. The Played tile shows all time
   or the last 7 days. The sign-in code email has a sign-in link. The top bar stays put.
 
-## 2026-11-24 · Fang Hai Sen
+## 2026-11-24 · HFang1012
 
 ### Website
 
@@ -1394,7 +1395,7 @@ version).
 - **Liveview.** Admins watch the world live from a new tab (needs mod 2.0.0).
 - Roles for the site's operators (super admins), and Liveview permissions on the Roles page.
 
-## 2026-11-22 · ShyGuy
+## 2026-11-22 · ShyGuyGameDev
 
 ### Website
 

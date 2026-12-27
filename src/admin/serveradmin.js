@@ -43,9 +43,7 @@
 //                                                                               the server than that out of the lists of
 //                                                                               players (src/stats/hidden.js; 0 is off, as it
 //                                                                               starts)
-//                            and { extensions: [ids] }                              owners (src/pages/extensions.js: an extension
-//                                                                               marked superOnly only the site's
-//                                                                               operators switch)
+//                            and { extensions: [ids] }                              owners and admins (src/pages/extensions.js)
 //
 // It runs inside the server's Tenant object (src/core/tenant.js hands it over before the rest of the API), because
 // what it changes lives in two places: the server's settings (in the object) and its row in the directory
@@ -65,7 +63,7 @@ import {
   clearCookie, cookie, DAY, hashPassword, joinLinkPath, MAX_PASSWORD, MIN_PASSWORD, passwordStamp, serverPath, signToken, VIEW_DAYS,
 } from '../accounts/session.js';
 import { limit, tooMany } from '../core/limiter.js';
-import { EXTENSIONS, extensionList, extensionOptions, canSwitchExtension, cleanOption } from '../pages/extensions.js';
+import { EXTENSIONS, extensionList, extensionOptions, cleanOption } from '../pages/extensions.js';
 import { lookOf } from '../pages/look.js';
 import { cleanLang, LANGS } from '../pages/lang.js';
 import { MOD } from '../mod/modinfo.gen.js';
@@ -152,15 +150,13 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
       })),
     // what this sign-in may change: everyone here has the admin permission; owner (an owner or admin, src/accounts/roles.js
     // canManage) adds the address, password and visibility
-    can: { owner: canManage(perms), super: !!perms.super },
+    can: { owner: canManage(perms) },
     slug_locked: slugLock(t),
     // the mod this site offers (src/mod/modinfo.gen.js, read from mod/)
     mod: { version: MOD.version, jar: MOD.jar, jar_url: `/downloads/${MOD.jar}`, minecraft: MOD.minecraft_built, downloads: MOD.downloads },
-    // the extensions it could have, for those who switch them (owners and admins): one only the site's operators
-    // switch is listed to the others only while it's on, marked locked
+    // the extensions it could have, for those who switch them (owners and admins)
     ...(canManage(perms) && { known_extensions: Object.entries(EXTENSIONS)
-      .filter(([id]) => canSwitchExtension(id, perms, true) || extensionList(t.settings).includes(id))
-      .map(([id, a]) => ({ id, name: a.name, about: a.about, ...(a.options && { settings: true }), ...(!canSwitchExtension(id, perms, true) && { locked: true }) })) }),
+      .map(([id, a]) => ({ id, name: a.name, about: a.about, ...(a.options && { settings: true }) })) }),
   };
 }
 
@@ -320,10 +316,10 @@ export async function handleServerAdmin(t, request, url, who) {
   }
   if (has('extensions')) {
     if (!Array.isArray(b.extensions) || b.extensions.some((id) => !EXTENSIONS[id])) return bad('That isn’t an extension this site has.');
-    // each extension switched either way must be one this sign-in may switch
+    // owners and admins switch them
     const now = new Set(extensionList(t.settings)), want = new Set(b.extensions);
     const changed = Object.keys(EXTENSIONS).filter((id) => now.has(id) !== want.has(id));
-    if (changed.some((id) => !canSwitchExtension(id, perms, owner))) return json({ error: changed.some((id) => EXTENSIONS[id].superOnly) ? 'Only the site’s operators can switch that extension on or off.' : 'forbidden' }, 403);
+    if (changed.length && !owner) return json({ error: 'forbidden' }, 403);
   }
   // an extension's options: only of an extension the server has (or is being given in this same change)
   if (has('extension_options')) {

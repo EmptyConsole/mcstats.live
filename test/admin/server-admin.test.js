@@ -26,15 +26,14 @@ describe('who can change what', () => {
     expect((await settings(a, null)).status).toBe(401);
   });
 
-  it('an admin sets the name and the look, and the password and visibility too, and switches extensions (not Egg SMP’s)', async () => {
+  it('an admin sets the name and the look, and the password and visibility too, and switches extensions', async () => {
     const a = await makeServer('sa-admin');
     const admin = await invite(a, 'helper@example.org', 'admin');
     const got = await (await settings(a, admin)).json();
     expect(got).toMatchObject({ slug: a.slug, accent: 'green', tab_style: 'line', public: false, has_password: true, extensions: [] });
-    expect(got.can).toEqual({ owner: true, super: false });
-    // the extensions it could have, without the one only the site's operators switch
-    expect(got.known_extensions.map((x) => x.id)).toContain('mmocore');
-    expect(got.known_extensions.map((x) => x.id)).not.toContain('eggsmp');
+    expect(got.can).toEqual({ owner: true });
+    // the extensions it could have: all of them
+    expect(got.known_extensions.map((x) => x.id)).toEqual(expect.arrayContaining(['mmocore', 'eggsmp']));
 
     const ok = await settings(a, admin, { name: 'Renamed', accent: 'blue', tab_style: 'frame' });
     expect(ok.status).toBe(200);
@@ -44,7 +43,6 @@ describe('who can change what', () => {
       expect(r.status, await r.clone().text()).toBe(200);
     }
     expect((await settings(a, admin, { public: false })).status).toBe(200);
-    expect((await settings(a, admin, { extensions: ['eggsmp'] })).status).toBe(403);
     expect((await (await settings(a, admin, { extensions: ['mmocore'] })).json()).extensions).toEqual(['mmocore']);
     expect((await (await settings(a, admin, { extensions: [] })).json()).extensions).toEqual([]);
     // the banner at the top of Activity (icon, description, and whether Layout shows it) is an admin's too
@@ -132,36 +130,26 @@ describe('who can change what', () => {
     expect((await settings(a, await invite(a, 'tzv-member@example.org', 'member'), { tz_viewer: false })).status).toBe(403);
   });
 
-  it('owners switch extensions on, only the operators switch Egg SMP, and only that server’s page then loads them', async () => {
+  it('owners and admins switch any extension on and off, and only that server’s page then loads them', async () => {
     const a = await makeServer('sa-extension-a');
     const b = await makeServer('sa-extension-b');
     const owner = await idCookie(a, a.owner);
-    expect((await settings(a, owner, { extensions: ['eggsmp'] })).status).toBe(403);
     expect(await page(a.slug, owner)).not.toContain('"/extensions/');
-    // a member can't switch any
-    expect((await settings(a, await invite(a, 'extension-member@example.org', 'member'), { extensions: ['mmocore'] })).status).toBe(403);
-    expect((await (await settings(a, owner, { extensions: ['mmocore'] })).json()).extensions).toEqual(['mmocore']);
-    expect(await page(a.slug, owner)).toContain('<script src="/extensions/mmocore/extension.js" defer></script>');
-
-    // an operator switches it where they're an admin, and nothing where they aren't
-    const outsider = await idCookie(a, 'operator@example.org');
-    expect([401, 403]).toContain((await settings(a, outsider, { extensions: ['eggsmp'] })).status);
-    const operator = await invite(a, 'operator@example.org', 'admin');
-    const state = await (await settings(a, operator)).json();
-    expect(state.known_extensions.map((x) => x.id)).toContain('eggsmp');
-    expect(state.known_extensions.find((x) => x.id === 'eggsmp').locked).toBeUndefined();
-    const unknown = await settings(a, operator, { extensions: ['nope'] });
-    expect(unknown.status).toBe(400);
-    expect((await unknown.json()).error).toMatch(/extension/);
-    expect((await (await settings(a, operator, { extensions: ['mmocore', 'eggsmp'] })).json()).extensions).toEqual(['eggsmp', 'mmocore']);
-
-    // now it's on, the owner sees it, locked, and can still switch the others around it but not it
-    const mine = await (await settings(a, owner)).json();
-    expect(mine.known_extensions.find((x) => x.id === 'eggsmp')).toMatchObject({ locked: true });
-    const locked = await settings(a, owner, { extensions: ['mmocore'] });
-    expect(locked.status).toBe(403);
-    expect((await locked.json()).error).toBe('Only the site’s operators can switch that extension on or off.');
-    expect((await (await settings(a, owner, { extensions: ['eggsmp'] })).json()).extensions).toEqual(['eggsmp']);
+    // a member can't switch any, nor one of the site's operators who isn't an admin here
+    for (const cookie of [await invite(a, 'extension-member@example.org', 'member'), await idCookie(a, 'operator@example.org')]) {
+      expect([401, 403]).toContain((await settings(a, cookie, { extensions: ['eggsmp'] })).status);
+    }
+    const admin = await invite(a, 'extension-admin@example.org', 'admin');
+    for (const cookie of [owner, admin]) {
+      const state = await (await settings(a, cookie)).json();
+      expect(state.known_extensions.find((x) => x.id === 'eggsmp')).toMatchObject({ name: 'Nueva Eggs' });
+      const unknown = await settings(a, cookie, { extensions: ['nope'] });
+      expect(unknown.status).toBe(400);
+      expect((await unknown.json()).error).toMatch(/extension/);
+      expect((await (await settings(a, cookie, { extensions: ['mmocore', 'eggsmp'] })).json()).extensions).toEqual(['eggsmp', 'mmocore']);
+      expect((await (await settings(a, cookie, { extensions: [] })).json()).extensions).toEqual([]);
+    }
+    expect((await (await settings(a, admin, { extensions: ['eggsmp'] })).json()).extensions).toEqual(['eggsmp']);
 
     const html = await page(a.slug, owner);
     // the section is called Extensions, at its new address (the dashboard still opens the old #/admin/addons)

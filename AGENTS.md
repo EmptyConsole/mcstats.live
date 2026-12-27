@@ -256,7 +256,7 @@ old single-server database, which nothing reads any more.
   Moderation and nothing else of Admin; staff by Minecraft name (src/moderation/staff.js) never get more than that either. Admin checks
   always ask "admin *of this server*".
 - Super admins (site operators) are `SUPER_ADMIN_EMAIL`. They see all of `/internal` and let others into its pages (`internal_access`); they alone make a server a partner.
-  On a server they're like any account: only the role its own list gives them (one who's an owner or admin there can also switch `superOnly` extensions).
+  On a server they're like any account: only the role its own list gives them.
   Nobody can change or remove an owner.
 - Chat from the dashboard: `chatRefusal()` in src/live/link.js distinguishes `signed_out`, `not_member` and `blocked`;
   the composer shows a different message for each.
@@ -302,7 +302,7 @@ new code that uses the old names, and don't drop those compatibility paths. To a
 
 1. Make `public/extensions/<id>/` with `extension.js` (pushes `{ id, setup(api), …hooks }` onto `window.MCS_EXTENSIONS`;
    the hooks are documented in app.js under "extensions") and usually `extension.css`.
-2. List it in `EXTENSIONS` in src/pages/extensions.js (`name`, `about`, `scripts`, `styles`, optional `options`, `superOnly`,
+2. List it in `EXTENSIONS` in src/pages/extensions.js (`name`, `about`, `scripts`, `styles`, optional `options`,
    `server`, `layout`). `layout` gives its sections on the site's pages and any page of its own to src/pages/layout.js; its
    extension.js gives the same, with names, as a `layout` property, so Admin → Layout & UI can arrange them.
 3. Worker-side routes go in `public/extensions/<id>/server.js`, imported in src/pages/extensions.js. It's bundled, never served
@@ -384,10 +384,11 @@ site the bullet mentions, so start a bullet with the page's name ("Chat log: …
 
 How to keep CHANGELOG.md:
 
-- **Every heading ends with the name of the person whose changes are under it**: `## 2026-12-26 · ShyGuy`, or
-  `## 2026-12-26 · mod 2.32.0 · ShyGuy` with a mod release. The name is the git account the work is committed as
-  (`git config user.name`). It's always the person, never the agent: don't put Claude, Cursor or any other tool
-  there. If the git name is a tool's, or isn't set, ask the user what name to use.
+- **Every heading ends with the name of the person whose changes are under it**: `## 2026-12-26 · ShyGuyGameDev`, or
+  `## 2026-12-26 · mod 2.32.0 · ShyGuyGameDev` with a mod release. The name is their GitHub username
+  (`gh api user --jq .login`), not their git name: `ShyGuyGameDev` (commits as ShyGuy), `HFang1012` (Fang Hai Sen) or
+  `automagicle`. It's always the person, never the agent: don't put Claude, Cursor or any other tool there. If you
+  can't tell who it is, ask the user. Someone new gets a color in `COLORS` in public/js/site/internal.js.
 - Each person has their own heading for a day. If today's only heading is someone else's, or has no name, leave it as
   it is and add yours above it. Names from before 2026-12-27 came from the commit history; leave them as they are.
 - Each user-visible change adds a bullet in the same commit, under the user's heading for today
@@ -401,7 +402,7 @@ How to keep CHANGELOG.md:
   that change with no redirect, a step they must take), gets a `**Breaking:** what and what to do` line straight
   under the day's heading. Website breaks are rare; ask the user first, as for a major mod release.
 - A mod release: the user's heading for the day gains ` · mod X.Y.Z` before the name
-  (`## 2026-11-29 · mod 2.5.0 · ShyGuy`), and its `### Mod X.Y.Z`
+  (`## 2026-11-29 · mod 2.5.0 · ShyGuyGameDev`), and its `### Mod X.Y.Z`
   section has a line or two of summary and a link to its entry in mod/CHANGELOG.md
   (`[Details](mod/CHANGELOG.md#250-2026-11-29)`). The full entry goes in mod/CHANGELOG.md, written for server
   admins: src/mod/changelog.js parses it and the dashboard and the mod show it to them, so keep its format (`- `

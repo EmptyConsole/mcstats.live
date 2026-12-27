@@ -157,8 +157,8 @@
   const REPO = 'https://github.com/EmptyConsole/mcstats.live';
   const PARTS = [['all', 'Website, mod and bot'], ['website', 'Website'], ['mod', 'Mod'], ['discord', 'Discord bot']];
   const WHEN = [['all', 'All time'], ['1', 'Today'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['pick', 'Pick dates…']];
-  // each person's color, the same as on GitHub stats (GH_COLORS in site-analytics.js, which goes by their GitHub accounts)
-  const COLORS = { automagicle: 'var(--sa-orange)', ShyGuy: 'var(--sa-purple)', 'Fang Hai Sen': 'var(--sa-yellow)' };
+  // each person's color, the same as on GitHub stats (GH_COLORS in site-analytics.js)
+  const COLORS = { automagicle: 'var(--sa-orange)', ShyGuyGameDev: 'var(--sa-purple)', HFang1012: 'var(--sa-yellow)' };
   const NOBODY = '-'; // (a heading somebody left their name off)
   const BLANK = { q: '', when: 'all', from: '', to: '', part: 'all', area: 'all', who: 'all' };
   let C = null, F = null;

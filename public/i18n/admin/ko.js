@@ -206,7 +206,6 @@ window.MCS_ADMIN_I18N = { lang: 'ko', strings: {
   "Not saved: {why}": "저장 안 됨: {why}",
   "Couldn’t reach the server. Nothing was saved.": "서버에 연결할 수 없습니다. 아무것도 저장되지 않았습니다.",
   "features only some servers have, switched on here for this server": "일부 서버에만 있는 기능으로, 여기서 이 서버에 켜져 있습니다",
-  "Only the site’s operators can switch this one on or off.": "사이트 운영자만 켜거나 끌 수 있습니다.",
   "Only the server’s owners and admins can switch extensions on or off.": "서버의 소유자와 관리자만 확장 기능을 켜거나 끌 수 있습니다.",
   "Choose for each place": "위치마다 고르기",
   "{n} set": "{n}개 설정됨",

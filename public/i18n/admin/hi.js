@@ -206,7 +206,6 @@ window.MCS_ADMIN_I18N = { lang: 'hi', strings: {
   "Not saved: {why}": "सहेजा नहीं गया: {why}",
   "Couldn’t reach the server. Nothing was saved.": "सर्वर तक नहीं पहुँच सके; कुछ भी सहेजा नहीं गया।",
   "features only some servers have, switched on here for this server": "सिर्फ़ कुछ सर्वरों के लिए; यहाँ यह इस सर्वर के लिए चालू है",
-  "Only the site’s operators can switch this one on or off.": "इसे सिर्फ़ साइट के ऑपरेटर चालू या बंद कर सकते हैं।",
   "Only the server’s owners and admins can switch extensions on or off.": "एक्सटेंशन सिर्फ़ सर्वर के मालिक और एडमिन चालू या बंद कर सकते हैं।",
   "Choose for each place": "हर जगह के लिए अलग चुनें",
   "{n} set": "{n} सेट",

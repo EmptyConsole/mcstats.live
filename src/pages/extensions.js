@@ -8,8 +8,7 @@
 // (window.MCS_EXTENSIONS, read by public/js/dashboard/app.js: see "extensions" there for the hooks) and usually a stylesheet.
 // A server has the extensions named in its EXTENSIONS setting (comma separated); the Worker puts only those on
 // its page (src/index.js), so no other server loads or shows any of it. A server's owners and admins switch
-// them on and off on Admin → Server, except an extension marked `superOnly`, which only the site's operators
-// (SUPER_ADMIN_EMAIL) can switch, and which its owners and admins see only while it's on.
+// them on and off on Admin → Extensions.
 //
 // An extension can have a page of its own, with a tab in the top bar (the `page` hook in public/js/dashboard/app.js), and
 // routes of its own in the Worker, which answer only where it's switched on (hasExtension, below).
@@ -45,12 +44,10 @@ const PLACE_CHOICES = [['', 'Default'], ['short', 'Short'], ['full', 'Full']];
 
 export const EXTENSIONS = {
   eggsmp: {
-    name: 'Egg SMP eggs',
-    about: 'Each player’s egg on their page (abilities, level, energy), in their 3D model’s off hand with its particles, and an Egg field on Admin → Players.',
+    name: 'Nueva Eggs',
+    about: 'Each player’s egg on their page (abilities, level, energy), in their 3D model’s off hand with its particles, and an Egg field on Admin → Players. For servers with the egg datapack.',
     scripts: ['/extensions/eggsmp/extension.js'],
     styles: ['/extensions/eggsmp/extension.css'],
-    // made for one server's own datapack, so it isn't offered to everyone
-    superOnly: true,
   },
   advancements: {
     name: 'Advancements tab',
@@ -253,10 +250,6 @@ export const extensionList = (settings) => {
 
 // Whether a server (its settings, or the env made from them: src/core/tenantenv.js) has an extension switched on.
 export const hasExtension = (settings, id) => extensionList(settings).includes(id);
-
-// Whether this sign-in may switch an extension on or off here: owners and admins (src/accounts/roles.js canManage), and for one
-// marked superOnly, only those of them who are the site's operators too.
-export const canSwitchExtension = (id, perms, canManage) => !!EXTENSIONS[id] && canManage && (perms.super || !EXTENSIONS[id].superOnly);
 
 // A list setting's ids: letters, digits, _ . - : (stat ids, item ids).
 const ID_LIST_RE = /^[A-Za-z0-9_.:-]{1,48}$/;

@@ -206,7 +206,6 @@ window.MCS_ADMIN_I18N = { lang: 'fr', strings: {
   "Not saved: {why}": "Non enregistré : {why}",
   "Couldn’t reach the server. Nothing was saved.": "Impossible de joindre le serveur. Rien n’a été enregistré.",
   "features only some servers have, switched on here for this server": "Des fonctions que seuls certains serveurs ont, activées ici pour celui-ci",
-  "Only the site’s operators can switch this one on or off.": "Seuls les opérateurs du site peuvent l’activer ou la désactiver.",
   "Only the server’s owners and admins can switch extensions on or off.": "Seuls les propriétaires et admins du serveur peuvent activer ou désactiver des extensions.",
   "Choose for each place": "Choisir pour chaque endroit",
   "{n} set": "{n} définis",
