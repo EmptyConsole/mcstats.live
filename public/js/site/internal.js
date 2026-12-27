@@ -5,7 +5,7 @@
 // said. That's all there is of a server here; its stats are on its own pages, for whoever may see those. Edit opens a server's row:
 // its tier, limits of its own in place of the tier's, and whether its banner is on the home page.
 // Changelog: CHANGELOG.md and mod/CHANGELOG.md, as the live version of the site has them, with filters.
-// Roles: which accounts may see which of the internal pages, and who may change servers. Super admins only.
+// Roles: which accounts may see which of the internal pages, and who may change servers. Only super admins can change it; for everyone else it's to look at.
 (() => {
   const $ = (s, root = document) => root.querySelector(s);
   const main = $('#sa-main');
@@ -316,6 +316,7 @@
   const GRANTS = [['analytics', 'Site analytics'], ['github', 'GitHub stats'], ['servers', 'Servers and limits']];
   let R = null;
   function renderRoles(said = '') {
+    const may = R.me.super;
     const err = h('p', { class: 'sa-err', role: 'alert', text: said, hidden: !said });
     const send = async (body, box) => {
       try { R = await api('/api/internal/roles', body); renderRoles(); return true; } catch (e) {
@@ -331,10 +332,10 @@
     };
     const people = R.people.map((p) => h('tr', {},
       h('td', { class: 'in-name' }, h('b', { text: p.email }), h('span', { class: 'meta', text: `${p.has_account ? '' : 'no account yet · '}${p.added_by ? `added by ${p.added_by.split('@')[0]}, ` : ''}${day(p.added_at)}` })),
-      ...GRANTS.map(([id, name]) => h('td', {}, tick(p.pages.includes(id), `${p.email}: ${name}`, (on) => send({ email: p.email, pages: on ? [...p.pages, id] : p.pages.filter((x) => x !== id), edit: p.edit })))),
-      h('td', {}, tick(p.edit, `${p.email}: change servers’ tiers and limits`, (on) => send({ email: p.email, pages: p.pages, edit: on }), !p.pages.includes('servers'))),
-      h('td', {}, h('button', { type: 'button', class: 'btn btn-quiet', text: 'Remove', 'aria-label': `Remove ${p.email}`, onclick: () => send({ email: p.email, remove: true }) }))));
-    const supers = R.supers.map((e) => h('tr', {}, h('td', { class: 'in-name' }, h('b', { text: e }), h('span', { class: 'meta', text: 'super admin (SUPER_ADMIN_EMAIL)' })), h('td', { colspan: GRANTS.length + 2, class: 'sa-note', text: 'Everything, and this page' })));
+      ...GRANTS.map(([id, name]) => h('td', {}, tick(p.pages.includes(id), `${p.email}: ${name}`, (on) => send({ email: p.email, pages: on ? [...p.pages, id] : p.pages.filter((x) => x !== id), edit: p.edit }), !may))),
+      h('td', {}, tick(p.edit, `${p.email}: change servers’ tiers and limits`, (on) => send({ email: p.email, pages: p.pages, edit: on }), !may || !p.pages.includes('servers'))),
+      may && h('td', {}, h('button', { type: 'button', class: 'btn btn-quiet', text: 'Remove', 'aria-label': `Remove ${p.email}`, onclick: () => send({ email: p.email, remove: true }) }))));
+    const supers = R.supers.map((e) => h('tr', {}, h('td', { class: 'in-name' }, h('b', { text: e }), h('span', { class: 'meta', text: 'super admin (SUPER_ADMIN_EMAIL)' })), h('td', { colspan: GRANTS.length + (may ? 2 : 1), class: 'sa-note', text: 'Everything, and changing this page' })));
     const email = h('input', { class: 'adm-input', type: 'email', required: true, placeholder: 'their account’s email', autocomplete: 'off', style: 'width:240px' });
     const picks = GRANTS.map(([id, name]) => ({ id, box: tick(false, name), name }));
     const edit = tick(false, 'May change servers', null, true);
@@ -348,11 +349,11 @@
       bad.hidden = true;
       send({ email: email.value, pages: picks.filter((p) => p.box.checked).map((p) => p.id), edit: edit.checked }, bad);
     });
-    main.replaceChildren(head('Roles', h('span', { text: 'Who may see the internal pages, and change servers. Everyone here sees Changelog too; only super admins see this one.' })),
-      card('Accounts', 'saved as you click', h('div', { class: 'sa-scroll' }, h('table', { class: 'sa-table in-roles' },
-        h('thead', {}, h('tr', {}, h('th', { text: 'Account' }), ...GRANTS.map(([, n]) => h('th', { text: n })), h('th', { text: 'May change servers' }), h('th', { 'aria-label': 'Remove' }))),
+    main.replaceChildren(head('Roles', h('span', { text: 'Who may see the internal pages, and change servers. Everyone here sees Changelog and this page too; only super admins can change it.' })),
+      card('Accounts', may ? 'saved as you click' : 'only super admins can change these', h('div', { class: 'sa-scroll' }, h('table', { class: 'sa-table in-roles' },
+        h('thead', {}, h('tr', {}, h('th', { text: 'Account' }), ...GRANTS.map(([, n]) => h('th', { text: n })), h('th', { text: 'May change servers' }), may && h('th', { 'aria-label': 'Remove' }))),
         h('tbody', {}, ...supers, ...people))), err),
-      card('Add an account', 'they sign in to mcstats.live with this email', form));
+      ...(may ? [card('Add an account', 'they sign in to mcstats.live with this email', form)] : []));
   }
   async function loadRoles() {
     try { R = await api('/api/internal/roles'); renderRoles(); } catch (e) { main.replaceChildren(card('Roles', null, h('p', { class: 'sa-err', text: e.message }))); }

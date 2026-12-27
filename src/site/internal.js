@@ -7,14 +7,14 @@
 //   GET  /internal/servers         "Servers and limits": every server with its tier and what it has used of its limits
 //   GET  /internal/changelog       what changed on the site and in the mod, by day and by release (src/site/changelog.js):
 //                                  for everyone who may see any of the others
-//   GET  /internal/roles           who may see these pages: super admins only
+//   GET  /internal/roles           who may see these pages: everyone who may see any of them sees it, super admins change it
 //   All of them are public/internal.html, with its tabs put in here; the first two are drawn by public/js/site/site-analytics.js,
 //   the others by public/js/site/internal.js. Those two files are only for whoever may see a page of theirs.
 //
 //   GET  /api/internal/servers     { me, week, tiers, servers: [{ id, slug, name, public, created_at, tier, limits, featured, used, updated_at }] }
 //   POST /api/internal/servers     { id, tier?, limits?: { metric: number | null }, featured? }   null: back to its tier's own
 //   GET  /api/internal/changelog   both changelogs as data (src/site/changelog.js)
-//   GET  /api/internal/roles       { supers, people: [{ email, pages, edit, added_by, added_at, has_account }] }
+//   GET  /api/internal/roles       { me: { super }, supers, people: [{ email, pages, edit, added_by, added_at, has_account }] }
 //   POST /api/internal/roles       { email, pages: [], edit } | { email, remove: true }
 //
 // A private server is in the list like any other, but by its name and what it has used of its limits only (server_usage, which its own
@@ -154,25 +154,27 @@ async function changeServer(env, me, b) {
 
 /* ---------- roles ---------- */
 
-async function people(env) {
+async function people(env, me) {
   const { results } = await env.DIRECTORY.prepare(
     `SELECT i.email, i.pages, i.edit, i.added_by, i.added_at, (a.id IS NOT NULL) AS has_account
      FROM internal_access i LEFT JOIN accounts a ON a.email = i.email ORDER BY i.added_at, i.email`
   ).all();
   return {
+    me: { super: me.super },
     supers: String(env.SUPER_ADMIN_EMAIL || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
     people: results.map((r) => ({ ...r, pages: cleanPages(r.pages), edit: !!r.edit, has_account: !!r.has_account })),
   };
 }
 
 async function changeRole(env, me, b) {
+  if (!me.super) return json({ error: 'Only super admins can change who sees these pages.' }, 403);
   const email = cleanEmail(b.email);
   if (!EMAIL_RE.test(email)) return json({ error: 'That isn’t an email address.', field: 'email' }, 400);
   if (isSuper(env, { email })) return json({ error: 'Super admins can always see and change everything here.', field: 'email' }, 400);
   if (b.remove === true) {
     await env.DIRECTORY.prepare('DELETE FROM internal_access WHERE email = ?').bind(email).run();
     console.log(`internal: ${me.email} took ${email} off`);
-    return json({ ok: true, ...(await people(env)) });
+    return json({ ok: true, ...(await people(env, me)) });
   }
   if (!Array.isArray(b.pages) || !b.pages.every((p) => GRANTS.includes(p))) return json({ error: 'expected pages' }, 400);
   const pages = cleanPages(b.pages);
@@ -183,7 +185,7 @@ async function changeRole(env, me, b) {
   await env.DIRECTORY.prepare('INSERT INTO internal_access (email, pages, edit, added_by, added_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (email) DO UPDATE SET pages = excluded.pages, edit = excluded.edit')
     .bind(email, pages.join(','), edit ? 1 : 0, me.email, now()).run();
   console.log(`internal: ${me.email} gave ${email} ${pages.join(', ')}${edit ? ' (may change servers)' : ''}`);
-  return json({ ok: true, ...(await people(env)) });
+  return json({ ok: true, ...(await people(env, me)) });
 }
 
 export async function handleInternal(request, env, url) {
@@ -193,7 +195,7 @@ export async function handleInternal(request, env, url) {
   if (!me || (known && !me.pages.includes(what))) return json({ error: 'not authorized' }, 403);
   if (!known) return json({ error: 'not found' }, 404);
   if (what === 'changelog') return request.method === 'GET' ? json(changelog()) : json({ error: 'method not allowed' }, 405);
-  if (request.method === 'GET') return json(what === 'servers' ? await servers(env, me) : await people(env));
+  if (request.method === 'GET') return json(what === 'servers' ? await servers(env, me) : await people(env, me));
   const r = await postBody(request, url);
   if (r instanceof Response) return r;
   const few = await limit(env, [[`internal:${me.email}`, 120, 600]]);

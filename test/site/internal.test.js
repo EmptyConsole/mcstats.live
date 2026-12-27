@@ -63,7 +63,11 @@ describe('who gets in', () => {
     const html = await (await call('/internal/github', { cookie: helper })).text();
     expect(html).not.toContain('/internal/servers');
     expect(html).toContain('/internal/changelog'); // (everyone who's in sees that one)
-    for (const p of ['/internal/analytics', '/internal/servers', '/internal/roles', '/api/internal/servers', '/api/internal/roles', '/api/site-analytics/data']) expect(await status(p, helper), p).toBe(403);
+    expect(html).toContain('/internal/roles'); // (and that one, to look at)
+    expect(await status('/internal/roles', helper)).toBe(200);
+    expect(await (await call('/api/internal/roles', { cookie: helper })).json()).toMatchObject({ me: { super: false }, supers: [OPERATOR], people: [{ email }] });
+    expect((await post('roles', { email, remove: true }, helper)).status).toBe(403);
+    for (const p of ['/internal/analytics', '/internal/servers', '/api/internal/servers', '/api/site-analytics/data']) expect(await status(p, helper), p).toBe(403);
     expect(await status('/api/site-analytics/days', helper)).toBe(200);
     // only super admins hand these out, and never to themselves by another's request
     expect((await post('roles', { email, pages: ['servers'], edit: true }, helper)).status).toBe(403);
