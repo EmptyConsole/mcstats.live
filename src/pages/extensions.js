@@ -45,7 +45,7 @@ const PLACE_CHOICES = [['', 'Default'], ['short', 'Short'], ['full', 'Full']];
 export const EXTENSIONS = {
   eggsmp: {
     name: 'Nueva Eggs',
-    about: 'Each player’s egg on their page (abilities, level, energy), in their 3D model’s off hand with its particles, and an Egg field on Admin → Players. For servers with the egg datapack.',
+    about: 'Each player’s egg on their page (abilities, level, energy), in their 3D model’s off hand with its particles, and an Egg field on Admin → Players. For servers with the Nueva egg datapack.',
     scripts: ['/extensions/eggsmp/extension.js'],
     styles: ['/extensions/eggsmp/extension.css'],
   },
