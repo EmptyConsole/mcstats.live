@@ -18,10 +18,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const downloads = join(root, 'public/downloads');
 const gh = (args, opts = {}) => execFileSync('gh', args, { cwd: root, encoding: 'utf8', ...opts });
 
-// Each changelog entry: `## <version> (<date>)` then its body, up to the next `## `.
+// Each changelog entry: `## <version> (<date>)` then its body, up to the next `## ` or `# ` (a day's heading).
 const changelog = readFileSync(join(root, 'mod/CHANGELOG.md'), 'utf8');
 const entries = new Map();
-for (const m of changelog.matchAll(/^## (\d+\.\d+\.\d+) \((\d{4}-\d{2}-\d{2})\)\n([\s\S]*?)(?=^## |(?![\s\S]))/gm)) {
+for (const m of changelog.matchAll(/^## (\d+\.\d+\.\d+) \((\d{4}-\d{2}-\d{2})\)\n([\s\S]*?)(?=^##? |(?![\s\S]))/gm)) {
   entries.set(m[1], { date: m[2], body: m[3].trim() });
 }
 const semver = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; };

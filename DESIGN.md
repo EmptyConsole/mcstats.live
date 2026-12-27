@@ -475,8 +475,8 @@ uppercase section labels (12px/700, `--muted`). It wears the site's green, like 
 - Bars have a 2px gap between neighbours and between stacked parts, square ends. The hover marker on a line is the
   usual round one, with a 2px `--surface` ring.
 
-**Changelog** has the filters in a card, then a card for each commit: its date in pixel type on the
-left, and its message on the right as the heading, 80 characters wide at most, with its section under it as a small tag that filters by it. Its changelog notes are closed until asked for; a breaking change in them has a 3px
+**Changelog** has the filters in a card, then the commits, newest first. Commits in a row by one person on one day share a card, with how many in its top right corner ("5x commits", when there's more than one) and a 1px `--grid` line between them. The date is in pixel type on the
+left, staying in view while you scroll, and each commit's message on the right as its heading, 80 characters wide at most, with its section under it as a small tag that filters by it. Its changelog notes are closed until asked for; a breaking change in them has a 3px
 `--critical` edge. Whose commit it is is a 4px line beside it and a square by the name, in the person's color from GitHub stats (above); the name itself stays in ink.
 
 ## Extensions

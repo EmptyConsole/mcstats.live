@@ -1520,7 +1520,7 @@ engines are kept out (`X-Robots-Tag`, a robots tag, and `/robots.txt`). `/site-a
 
 **Private servers** are listed too, but by name, address and what they've used of their limits, which is all their objects send. Nothing else about them is there.
 
-**The changelog** (`public/js/site/internal.js`) has a section for each commit on `main`, read from GitHub by the browser as GitHub stats does (no token, 60 requests an hour, kept in the browser and
+**The changelog** (`public/js/site/internal.js`) has each commit on `main`, those in a row by one person on one day in one panel, read from GitHub by the browser as GitHub stats does (no token, 60 requests an hour, kept in the browser and
 asked for again after 5 minutes). **Changelog notes** under a commit are the bullets it added or changed in `CHANGELOG.md`, read from its diff when opened. The part of the site a commit is about is the first
 one its message mentions (`AREAS`), and dates are in the reader's own time zone. A mod release links to its notes on GitHub. The filters are in the page's address, so a view can be linked to.
 

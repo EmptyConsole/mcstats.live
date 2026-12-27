@@ -10,10 +10,19 @@ it('every day in CHANGELOG.md ends with a GitHub username, a person’s', () => 
   const days = [...FULL.matchAll(/^## (\d{4}-\d\d-\d\d.*)$/gm)].map((m) => m[1]);
   expect(days.length).toBeGreaterThan(0);
   for (const d of days) {
-    const [, ...rest] = d.split(' · '), who = rest.pop() || '';
+    const [, ...rest] = d.split(' · '), who = rest[0] === rest.at(-1) || /^\d+x commits$/.test(rest.at(-1)) ? rest[0] : rest.at(-1);
     expect(who, d).toMatch(/^[A-Za-z0-9-]+$/); // (not the names they commit as, which can have spaces)
     expect(['ShyGuy', 'Fang Hai Sen'], d).not.toContain(who);
     expect(who, d).not.toMatch(/claude|cursor|copilot|codex/i);
+  }
+});
+
+it('a section says how many commits it has, when it’s more than one', () => {
+  const kept = FULL.slice(FULL.search(/^## \d/m), FULL.search(/^# By day$/m));
+  for (const s of kept.split(/^(?=## )/m)) {
+    const [h] = s.split('\n'), n = (s.match(/^### /gm) || []).length;
+    expect(n, h).toBeGreaterThan(0);
+    expect(/ · (\d+)x commits$/.exec(h)?.[1], h).toBe(n > 1 ? String(n) : undefined);
   }
 });
 

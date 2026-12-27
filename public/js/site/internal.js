@@ -203,7 +203,7 @@
   }
 
   // ---------- changelog ----------
-  // Every commit on main, one panel each. The repository is public, so this browser asks GitHub itself, with no token, as GitHub stats
+  // Every commit on main; those in a row by one person on one day share a panel. The repository is public, so this browser asks GitHub itself, with no token, as GitHub stats
   // does (site-analytics.js): 60 requests an hour from one address, 100 commits a request. What was read is kept in this browser, so
   // opening the page again only asks for the newest; once a week it reads them all again, in case history was rewritten.
   // What's picked is in the address, so a view can be linked to.
@@ -422,26 +422,42 @@
     };
     const dates = h('div', { class: 'cl-dates' }, date('from', 'From'), date('to', 'To'));
 
-    function entry(c) {
+    // one commit, in its panel
+    function commit(c) {
       const area = AREA_NAMES.get(c.area), into = h('div', { class: 'cl-notes' });
       const link = (href, cls, text) => h('a', { class: cls, href, target: '_blank', rel: 'noopener', text });
-      return h('article', { class: 'card cl-entry', id: c.sha.slice(0, 7), style: `--who:${Object.hasOwn(COLORS, c.who) ? COLORS[c.who] : 'var(--muted)'}` },
-        h('header', { class: 'cl-when' }, h('span', { class: 'cl-date', text: longDay(c.date) }),
-          h('span', { class: 'cl-sub', text: `${weekday(c.date)}, ${new Date(c.ts * 1000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` }),
+      return h('div', { class: 'cl-commit', id: c.sha.slice(0, 7) },
+        h('h2', { text: c.title }),
+        ...c.more.map((t) => h('p', { class: 'cl-text', text: t })),
+        h('div', { class: 'cl-tags' },
+          h('button', { type: 'button', class: 'sa-tag cl-area', title: `Only ${area}`, text: area, 'aria-pressed': String(F.area === c.area), onclick: () => { F.area = F.area === c.area ? 'all' : c.area; again(); } }),
+          c.version ? link(`${REPO}/releases/tag/v${c.version}`, 'sa-tag ok', `mod ${c.version}`) : null,
+          link(`${REPO}/commit/${c.sha}`, 'cl-sha', c.sha.slice(0, 7)),
+          h('span', { class: 'cl-sub', text: clock(c) })),
+        c.notes ? h('details', { ontoggle: (e) => { if (e.target.open) openNotes(c.sha, into); } }, h('summary', { text: 'Changelog notes' }), into) : null);
+    }
+    const clock = (c) => new Date(c.ts * 1000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    // a panel: commits in a row by one person on one day, newest first
+    function entry(run) {
+      const c = run[0];
+      return h('article', { class: 'card cl-entry', style: `--who:${Object.hasOwn(COLORS, c.who) ? COLORS[c.who] : 'var(--muted)'}` },
+        h('header', { class: 'cl-when' }, h('span', { class: 'cl-date', text: longDay(c.date) }), h('span', { class: 'cl-sub', text: weekday(c.date) }),
           h('span', { class: 'cl-who' }, h('i', { 'aria-hidden': 'true' }), c.who)),
-        h('div', { class: 'cl-body' },
-          h('h2', { text: c.title }),
-          ...c.more.map((t) => h('p', { class: 'cl-text', text: t })),
-          h('div', { class: 'cl-tags' },
-            h('button', { type: 'button', class: 'sa-tag cl-area', title: `Only ${area}`, text: area, 'aria-pressed': String(F.area === c.area), onclick: () => { F.area = F.area === c.area ? 'all' : c.area; again(); } }),
-            c.version ? link(`${REPO}/releases/tag/v${c.version}`, 'sa-tag ok', `mod ${c.version}`) : null,
-            link(`${REPO}/commit/${c.sha}`, 'cl-sha', c.sha.slice(0, 7))),
-          c.notes ? h('details', { ontoggle: (e) => { if (e.target.open) openNotes(c.sha, into); } }, h('summary', { text: 'Changelog notes' }), into) : null));
+        run.length > 1 ? h('span', { class: 'cl-many', text: `${run.length}x commits` }) : null,
+        h('div', { class: 'cl-body' }, ...run.map(commit)));
+    }
+    function runs(commits) {
+      const out = [];
+      for (const c of commits) {
+        const last = out.at(-1)?.[0];
+        if (last && last.who === c.who && last.date === c.date) out.at(-1).push(c); else out.push([c]);
+      }
+      return out;
     }
     function draw() {
       const shown = C.filter((c) => passes(c)), days = new Set(shown.map((c) => c.date)).size;
       count.textContent = `${shown.length.toLocaleString('en-US')} commit${shown.length === 1 ? '' : 's'} on ${days} day${days === 1 ? '' : 's'}`;
-      list.replaceChildren(...(shown.length ? shown.map(entry) : [h('section', { class: 'card' }, h('p', { class: 'sa-note', style: 'margin:0', text: 'No commits match. Try a longer time or fewer filters.' }))]));
+      list.replaceChildren(...(shown.length ? runs(shown).map(entry) : [h('section', { class: 'card' }, h('p', { class: 'sa-note', style: 'margin:0', text: 'No commits match. Try a longer time or fewer filters.' }))]));
       dates.hidden = F.when !== 'pick';
       clear.hidden = Object.keys(BLANK).every((k) => F[k] === BLANK[k]);
       for (const m of menus) m.fill();

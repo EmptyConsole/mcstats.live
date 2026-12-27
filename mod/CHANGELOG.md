@@ -19,11 +19,15 @@ gets a new version, however small.
 
 This file is also what admins are shown when their server runs an older mod: the dashboard's Admin page
 lists every entry newer than the server's version, and the mod (2.1.0 or newer) tells operators in game.
+Releases one person made in a row on the same day are under one `# <date> · <GitHub username> · <how many>x releases` heading
+(no count for a single one); the scripts that read this file go by each version's own `## <version> (<date>)`.
 So write entries for a server admin, with each change as a `- ` bullet under a `###` heading (a bold
 lead-in like `**Whispers.**` becomes its title). If servers should update soon (a security fix, data being
 lost), put this line straight under the version's heading, and the notice says so louder:
 
     **Urgent:** why, in one sentence.
+
+# 2026-12-26 · automagicle
 
 ## 2.32.0 (2026-12-26)
 
@@ -34,6 +38,8 @@ lost), put this line straight under the version's heading, and the notice says s
 - **`/mcstats page [player]`** gives a link to your page, or another player's. It was `/mcstats link`, which people also typed to link their account.
 - **`/mcstats link` asks which you meant**: `/mcstats connect`, to link your mcstats.live account by email, or `/mcstats page`, to see your profile. If you switched `/mcstats link` off on the website, `/mcstats page` is off too.
 - **`/mcstats connect` sends you back to the page** to click Connect, with a link if it isn't open. It used to sound as if you had to open the email.
+
+# 2026-12-25 · ShyGuyGameDev · 2x releases
 
 ## 2.31.0 (2026-12-25)
 
@@ -58,6 +64,8 @@ Fly through nether portals and end portals in Liveview.
 - **Only when the other side is there already.** Liveview never makes a portal, a platform or new land: a nether portal has to have one it links to, and
   somebody has to have been to the End. Otherwise you fly past, and it says the portal has no other side yet.
 - It's for those with the Liveview permission. Visitors stay in the locations you made public.
+
+# 2026-12-24 · automagicle · 3x releases
 
 ## 2.29.0 (2026-12-24)
 
@@ -101,6 +109,8 @@ Rewinds show what a flagged player's LuckPerms groups may do.
   nothing in LuckPerms is changed.
 - **Every group a player is in.** A rewind has all the groups the player was put in, as they were at that moment. Older mods only send the primary one.
 
+# 2026-12-23 · automagicle
+
 ## 2.27.0 (2026-12-23)
 
 Smoother Liveview, less terrain to send, and Liveview for your visitors if you switch it on.
@@ -115,6 +125,8 @@ Smoother Liveview, less terrain to send, and Liveview for your visitors if you s
   can look and nothing else: the mod refuses commands and item moves from them, and holds them to the distance you set (1,000 blocks at most).
 - **Less work for visitors.** The dashboard keeps a copy of the ground around those locations. The mod sends each part of it once,
   however many visitors look, and after that only what changes there. Older mods from 2.25.0 can do this too, with a little more work for the server.
+
+# 2026-12-22 · automagicle
 
 ## 2.26.7 (2026-12-22)
 
@@ -139,6 +151,8 @@ and after; a slower server takes longer for both.
   seconds until the rewind was sent. Now that goes on in the background. The version being replaced does the waiting, so this counts for updates after this one.
 - **Armor and held items on a slow server.** Under heavy lag, half of the players could have old armor or items in the seconds before a flag.
 - **Players who left** are no longer kept in memory after their last seconds are over.
+
+# 2026-12-22 · HFang1012 · 7x releases
 
 ## 2.26.6 (2026-12-22)
 
@@ -227,6 +241,8 @@ and after; a slower server takes longer for both.
 - **It's light.** Keeping the last seconds takes about 0.02 ms of a 50 ms tick on a small server and about 0.1 ms with 100 players.
   Recording adds about 0.1 ms while it lasts. It never loads chunks, and with `liveview=false` in the config it's all off.
 
+# 2026-12-22 · automagicle · 2x releases
+
 ## 2.25.1 (2026-12-22)
 
 ### Changed
@@ -267,6 +283,8 @@ and after; a slower server takes longer for both.
 - **The home page's live view takes its terrain from the website's own copy.** This only matters for the server shown on
   mcstats.live's home page: its world is sent once, then only what changes, however many people are looking.
 
+# 2026-12-21 · ShyGuyGameDev · 3x releases
+
 ## 2.24.0 (2026-12-21)
 
 ### Changed
@@ -300,6 +318,8 @@ and after; a slower server takes longer for both.
 - **The old commands.** `/liveview key` and `/liveview access` still work but no longer decide who gets in, and say so.
   To stop someone, untick them on Admin → Roles: an open view closes within about 15 seconds.
 
+# 2026-12-21 · automagicle
+
 ## 2.21.0 (2026-12-21)
 
 ### Changed
@@ -312,6 +332,8 @@ and after; a slower server takes longer for both.
   Server → AFK time) stays off: the new line doesn't override it.
 - **License.** The mod is now all rights reserved, no longer MIT (see the Terms of Service on mcstats.live). Copies of
   2.20.0 and older keep the license they came with.
+
+# 2026-12-20 · ShyGuyGameDev
 
 ## 2.20.0 (2026-12-20)
 
@@ -326,6 +348,8 @@ and after; a slower server takes longer for both.
 - **The message after joining comes a minute later.** Each player is told about the server's mcstats page one minute
   after they join, instead of two seconds, so it isn't lost among the join messages. It's sent whatever
   `notice_every_15_minutes` says.
+
+# 2026-12-19 · ShyGuyGameDev
 
 ## 2.19.0 (2026-12-19)
 
@@ -345,6 +369,8 @@ and after; a slower server takes longer for both.
 - **What a kill was made with.** A player's kill now says which item they held (a mace, a bow, bare hands), not only
   a weapon's custom name, so the Combat page can list the top PvP weapons.
 
+# 2026-12-17 · ShyGuyGameDev
+
 ## 2.18.0 (2026-12-17)
 
 ### Added
@@ -358,6 +384,8 @@ and after; a slower server takes longer for both.
 - A server can also have a key of its own, made on the page under Admin → Network. That key says which server it is,
   so the `backend=` line can't be wrong, and it can be replaced without touching the others.
 - Messages sent from the website or Discord go to every server of the network, and are logged once.
+
+# 2026-12-14 · automagicle · 2x releases
 
 ## 2.17.1 (2026-12-14)
 
@@ -388,6 +416,8 @@ and after; a slower server takes longer for both.
   get the new lines; add them yourself. A file without them has AFK detection on, at 5 minutes. It can also be
   turned off from the website: Admin → Server → AFK time.
 
+# 2026-12-13 · ShyGuyGameDev
+
 ## 2.16.0 (2026-12-13)
 
 ### Added
@@ -397,6 +427,8 @@ and after; a slower server takes longer for both.
   since messages from the website and Discord are logged as chat. Joins, leaves, deaths and advancements are still
   logged unless `system_messages=false`, and private messages and commands are never sent either way. Existing config
   files don't get the new line; add it yourself. A file without it keeps recording chat.
+
+# 2026-12-09 · ShyGuyGameDev · 3x releases
 
 ## 2.15.1 (2026-12-09)
 
@@ -444,6 +476,8 @@ and after; a slower server takes longer for both.
 - On Windows, which won't let a running jar be replaced, the new version is downloaded next to the old one as a
   `.pending` file, and the dashboard tells you how to swap them while the server is stopped.
 
+# 2026-12-06 · ShyGuyGameDev · 2x releases
+
 ## 2.13.0 (2026-12-06)
 
 ### Added
@@ -464,6 +498,8 @@ and after; a slower server takes longer for both.
   dashboard's Admin → Roles. Only a file the mod makes from now on has the new notes; an existing file is left as it
   is, and nothing in it needs changing.
 
+# 2026-12-05 · ShyGuyGameDev
+
 ## 2.12.0 (2026-12-05)
 
 ### Added
@@ -473,6 +509,8 @@ and after; a slower server takes longer for both.
   switches itself on and shows it under their name on their page, in place of MMOCore's class. A player with no class
   shows none. Nothing to set up: it's on while WysternClasses' placeholders are there, unless you put
   `wysternclasses=off` in `plugins/mcstats/mcstats-rpg.properties`.
+
+# 2026-12-03 · automagicle · 3x releases
 
 ## 2.11.0 (2026-12-03)
 
@@ -508,12 +546,16 @@ and after; a slower server takes longer for both.
   with web chat and Liveview both off never connects, so until now its update notices could only guess, and could
   offer the wrong jar (which doesn't load on that server).
 
+# 2026-12-02 · automagicle
+
 ## 2.9.3 (2026-12-02)
 
 ### Changed
 
 - **The tracked-by message's second line is short:** "Link your own server at mcstats.live", the name clickable (it
   opens https://mcstats.live/), in place of the longer invitation.
+
+# 2026-12-02 · ShyGuyGameDev · 2x releases
 
 ## 2.9.2 (2026-12-02)
 
@@ -532,6 +574,8 @@ and after; a slower server takes longer for both.
   joining still doesn't, since only they see it. With `system_messages=false` neither is logged.
 - **The message names mcstats.live** ("tracked by mcstats.live") and has a second line inviting players to link a
   server of their own at https://mcstats.live/, clickable like the link to your server's page.
+
+# 2026-12-02 · automagicle · 2x releases
 
 ## 2.9.0 (2026-12-02)
 
@@ -564,6 +608,8 @@ and after; a slower server takes longer for both.
   With `web_chat=false` it tells the dashboard so, and messages and whispers from the dashboard still don't reach
   the game. To turn Liveview off, set `liveview=false` as before. Nothing to change in your config.
 
+# 2026-12-02 · ShyGuyGameDev · 2x releases
+
 ## 2.7.2 (2026-12-02)
 
 ### Changed
@@ -582,6 +628,8 @@ and after; a slower server takes longer for both.
   link with every upload too. The `/mcstats` menus' links work with web chat off for the same reason. Nothing to
   change in your config.
 
+# 2026-12-01 · ShyGuyGameDev
+
 ## 2.7.0 (2026-12-01)
 
 ### Added
@@ -590,6 +638,8 @@ and after; a slower server takes longer for both.
   (`plugins/mcstats/` on Paper), the dashboard used to say your server wasn't connected, though its chat and stats
   kept arriving. The mod now tells it with each upload, so the Chat log's message box, the Admin page, Liveview and
   the Discord bot say web chat was turned off on the server instead. Nothing to change in your config.
+
+# 2026-12-01 · automagicle
 
 ## 2.6.2 (2026-12-01)
 
@@ -602,6 +652,8 @@ and after; a slower server takes longer for both.
 - **Clearer upload errors.** When an upload is refused, the console no longer blames Cloudflare Access; it says
   the key is wrong, or the url is.
 
+# 2026-12-01 · ShyGuyGameDev
+
 ## 2.6.1 (2026-12-01)
 
 ### Changed
@@ -610,6 +662,8 @@ and after; a slower server takes longer for both.
   every server uploads to the same address, `https://mcstats.live/api/ingest/chat`, and its key says which server it
   is, so the only line to fill in is `token=`. A file that already has a `url=` line keeps using it, so nothing
   changes for a server that's set up.
+
+# 2026-11-30 · ShyGuyGameDev
 
 ## 2.6.0 (2026-11-30)
 
@@ -632,6 +686,8 @@ and after; a slower server takes longer for both.
 - **One Paper jar can cover several versions**, like the Fabric ones: `mcstats-paper-2.6.0+mc1.21.8.jar` runs on
   1.21.6 to 1.21.8. On a version its jar isn't for, the plugin still says which to download and stays off.
 
+# 2026-11-29 · automagicle
+
 ## 2.5.0 (2026-11-29)
 
 ### Added
@@ -652,6 +708,8 @@ and after; a slower server takes longer for both.
   Bows, crossbows, hoes, fishing rods, sticks, blaze and breeze rods, and MMOItems weapons now count as
   weapons carried. Worn armor, and anything named, with lore or from MMOItems, is sent with its tooltip.
 
+# 2026-11-26 · automagicle
+
 ## 2.4.0 (2026-11-26)
 
 ### Added
@@ -666,6 +724,8 @@ and after; a slower server takes longer for both.
   dashboard's chat log tags it and the bot doesn't post it back. Someone on Discord who hasn't linked a player
   shows in grey italics with a `*` after their name, and isn't logged as any player. Older versions show these
   messages with the `[Web]` tag, and the bot won't send guests' messages to them.
+
+# 2026-11-26 · HFang1012
 
 ## 2.3.0 (2026-11-26)
 
@@ -688,6 +748,8 @@ and after; a slower server takes longer for both.
 
 - **`/liveview optout` and `/liveview optin`.** Every player online now shows in Liveview. Earlier opt-outs
   in `config/mcstats-liveview.json` are no longer read.
+
+# 2026-11-25 · HFang1012 · 2x releases
 
 ## 2.2.0 (2026-11-25)
 
@@ -720,6 +782,8 @@ and after; a slower server takes longer for both.
 - **Liveview chat as the game shows it.** Chat lines now carry their colors, team names and formatting,
   /say and /me read as they do in game, action bar text no longer shows up as chat, and joins, leaves and
   deaths appear once instead of twice. Needs this version; older mods still show plain chat.
+
+# 2026-11-22 · automagicle
 
 ## 2.0.0 (2026-11-22)
 
@@ -774,6 +838,8 @@ are not carried over: make the two keys with the commands above. Players who had
 Needs a dashboard deployed from this version or newer (the `LiveRelay` Durable Object, and the Liveview
 permissions on its Roles page).
 
+# 2026-11-20 · automagicle
+
 ## 1.9.0 (2026-11-20)
 
 ### Added
@@ -781,6 +847,8 @@ permissions on its Roles page).
 - The gear report includes the tooltip the game shows for each weapon and tool (name, enchantments,
   attributes, lore), so a player's page shows their real enchantments instead of working them out from
   death messages.
+
+# 2026-11-18 · automagicle · 2x releases
 
 ## 1.8.0 (2026-11-18)
 
@@ -810,6 +878,8 @@ permissions on its Roles page).
   The mod now reconnects after the dashboard has said for 40 seconds that it doesn't hold the
   connection, and gives up on a connection attempt that hasn't finished within a minute.
 
+# 2026-11-16 · automagicle · 2x releases
+
 ## 1.7.0 (2026-11-16)
 
 ### Added
@@ -825,6 +895,8 @@ permissions on its Roles page).
 - The mod's answer to a message from the dashboard could get stuck behind a ping.
 - A message the server was too busy to show within 4 seconds is dropped, instead of turning up in game
   after the sender had been told it failed.
+
+# 2026-11-14 · automagicle · 3x releases
 
 ## 1.6.0 (2026-11-14)
 
@@ -852,6 +924,8 @@ permissions on its Roles page).
 - **Egg.** The gear report includes each player's Egg SMP egg type, level and energy, read from the egg
   mod's scoreboard scores. Nothing is sent where those don't exist.
 
+# 2026-11-13 · automagicle · 2x releases
+
 ## 1.3.0 (2026-11-13)
 
 ### Added
@@ -868,6 +942,8 @@ permissions on its Roles page).
 - **Gear.** Each online player's armor (with trims and dye), both hands, and the weapons, tools and Egg
   SMP eggs in their inventory, checked every 10 seconds and sent to `/api/ingest/gear` when it changes,
   at most once a minute per player. The dashboard draws the 3D player model from it.
+
+# 2026-10-30 · automagicle · 3x releases
 
 ## 1.1.0 (2026-10-30)
 
@@ -890,6 +966,8 @@ permissions on its Roles page).
 - A config file saved with a byte-order mark (some web panels and Windows editors add one) is read
   correctly.
 - The console says when the config's `url` or `token` is blank, and when the chat log has connected.
+
+# 2026-10-29 · automagicle
 
 ## 1.0.0 (2026-10-29)
 

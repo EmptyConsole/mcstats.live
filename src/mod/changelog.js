@@ -24,6 +24,8 @@ export function parseChangelog(md) {
     bullet = null;
   };
   for (const line of md.split('\n')) {
+    // "# 2026-12-22 · name · 7x releases": whose the next ones are, and no part of the release above it
+    if (/^# /.test(line)) { end(); rel = section = null; continue; }
     const h2 = /^## (\d+\.\d+\.\d+\S*)\s*(?:\((\d{4}-\d\d-\d\d)\))?/.exec(line);
     if (h2) {
       end();
