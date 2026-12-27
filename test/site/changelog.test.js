@@ -22,12 +22,15 @@ describe('the page’s data', () => {
     for (const e of d.entries) for (const s of e.sections) for (const i of s.items) expect(ids.has(i.area), i.text).toBe(true);
   });
 
-  it('is for everyone who may see any internal page, nobody else, and only to read', async () => {
+  it('is only for those given it, and only to read', async () => {
     const helper = await accountCookie('reader@example.org');
     expect((await get('')).status).toBe(403);
     expect((await get(helper)).status).toBe(403);
     const grant = (pages) => call('/api/internal/roles', { method: 'POST', cookie: op, body: { email: 'reader@example.org', pages } });
-    expect((await grant(['github'])).status).toBe(200);
+    await grant(['github', 'servers']);
+    expect((await get(helper)).status).toBe(403);
+    expect((await call('/internal/changelog', { cookie: helper })).status).toBe(403);
+    expect((await grant(['changelog'])).status).toBe(200);
     expect((await get(helper)).status).toBe(200);
     expect((await call('/internal/changelog', { cookie: helper })).status).toBe(200);
     expect((await call('/api/internal/servers', { cookie: helper })).status).toBe(403);

@@ -5,8 +5,7 @@
 //   GET  /internal/analytics       the site's own numbers (src/site/siteanalytics.js), at /site-analytics before
 //   GET  /internal/github          who has been committing (read from GitHub by the page itself)
 //   GET  /internal/servers         "Servers and limits": every server with its tier and what it has used of its limits
-//   GET  /internal/changelog       what changed on the site and in the mod, by day (src/site/changelog.js):
-//                                  for everyone who may see any of the others
+//   GET  /internal/changelog       what changed on the site and in the mod, by day (src/site/changelog.js)
 //   GET  /internal/roles           who may see these pages: super admins only
 //   All of them are public/internal.html, with its tabs put in here; the first two are drawn by public/js/site/site-analytics.js,
 //   the others by public/js/site/internal.js. Those two files are only for whoever may see a page of theirs.

@@ -298,7 +298,10 @@
   }
 
   // ---------- roles ----------
-  const GRANTS = [['analytics', 'Site analytics'], ['github', 'GitHub stats'], ['servers', 'Servers and limits']];
+  const GRANTS = [['analytics', 'Site analytics'], ['github', 'GitHub stats'], ['servers', 'Servers and limits'], ['changelog', 'Changelog']];
+  const EDIT = 'Edit servers in Servers and limits';
+  // a cell for each page, in order, with the one for changing servers right after the page it's about
+  const cells = (page, edit) => GRANTS.flatMap((g) => (g[0] === 'servers' ? [page(g), edit()] : [page(g)]));
   let R = null;
   function renderRoles(said = '') {
     const err = h('p', { class: 'sa-err', role: 'alert', text: said, hidden: !said });
@@ -316,26 +319,26 @@
     };
     const people = R.people.map((p) => h('tr', {},
       h('td', { class: 'in-name' }, h('b', { text: p.email }), h('span', { class: 'meta', text: `${p.has_account ? '' : 'no account yet · '}${p.added_by ? `added by ${p.added_by.split('@')[0]}, ` : ''}${day(p.added_at)}` })),
-      ...GRANTS.map(([id, name]) => h('td', {}, tick(p.pages.includes(id), `${p.email}: ${name}`, (on) => send({ email: p.email, pages: on ? [...p.pages, id] : p.pages.filter((x) => x !== id), edit: p.edit })))),
-      h('td', {}, tick(p.edit, `${p.email}: change servers’ tiers and limits`, (on) => send({ email: p.email, pages: p.pages, edit: on }), !p.pages.includes('servers'))),
+      ...cells(([id, name]) => h('td', {}, tick(p.pages.includes(id), `${p.email}: ${name}`, (on) => send({ email: p.email, pages: on ? [...p.pages, id] : p.pages.filter((x) => x !== id), edit: p.edit }))),
+        () => h('td', {}, tick(p.edit, `${p.email}: ${EDIT}`, (on) => send({ email: p.email, pages: p.pages, edit: on }), !p.pages.includes('servers')))),
       h('td', {}, h('button', { type: 'button', class: 'btn btn-quiet', text: 'Remove', 'aria-label': `Remove ${p.email}`, onclick: () => send({ email: p.email, remove: true }) }))));
     const supers = R.supers.map((e) => h('tr', {}, h('td', { class: 'in-name' }, h('b', { text: e }), h('span', { class: 'meta', text: 'super admin (SUPER_ADMIN_EMAIL)' })), h('td', { colspan: GRANTS.length + 2, class: 'sa-note', text: 'Everything, and this page' })));
     const email = h('input', { class: 'adm-input', type: 'email', required: true, placeholder: 'their account’s email', autocomplete: 'off', style: 'width:240px' });
     const picks = GRANTS.map(([id, name]) => ({ id, box: tick(false, name), name }));
-    const edit = tick(false, 'May change servers', null, true);
+    const edit = tick(false, EDIT, null, true);
     const servers = picks.find((p) => p.id === 'servers').box;
     servers.addEventListener('change', () => { edit.disabled = !servers.checked; if (!servers.checked) edit.checked = false; });
     const bad = h('p', { class: 'sa-err', role: 'alert', hidden: true });
     const form = h('form', { class: 'in-edit' }, h('div', { class: 'in-edit-row' }, h('label', {}, 'Email', email),
-      ...picks.map((p) => h('label', { class: 'adm-check' }, p.box, p.name)), h('label', { class: 'adm-check' }, edit, 'May change servers'), h('button', { type: 'submit', class: 'btn btn-primary', text: 'Add' })), bad);
+      ...cells(([id, name]) => h('label', { class: 'adm-check' }, picks.find((p) => p.id === id).box, name), () => h('label', { class: 'adm-check' }, edit, EDIT)), h('button', { type: 'submit', class: 'btn btn-primary', text: 'Add' })), bad);
     form.addEventListener('submit', (ev) => {
       ev.preventDefault();
       bad.hidden = true;
       send({ email: email.value, pages: picks.filter((p) => p.box.checked).map((p) => p.id), edit: edit.checked }, bad);
     });
-    main.replaceChildren(head('Roles', h('span', { text: 'Who may see the internal pages, and change servers. Everyone here sees Changelog too; only super admins see this one.' })),
+    main.replaceChildren(head('Roles', h('span', { text: 'Who may see the internal pages, and change servers. Only super admins see this one.' })),
       card('Accounts', 'saved as you click', h('div', { class: 'sa-scroll' }, h('table', { class: 'sa-table in-roles' },
-        h('thead', {}, h('tr', {}, h('th', { text: 'Account' }), ...GRANTS.map(([, n]) => h('th', { text: n })), h('th', { text: 'May change servers' }), h('th', { 'aria-label': 'Remove' }))),
+        h('thead', {}, h('tr', {}, h('th', { text: 'Account' }), ...cells(([, n]) => h('th', { text: n }), () => h('th', { text: EDIT })), h('th', { 'aria-label': 'Remove' }))),
         h('tbody', {}, ...supers, ...people))), err),
       card('Add an account', 'they sign in to mcstats.live with this email', form));
   }
