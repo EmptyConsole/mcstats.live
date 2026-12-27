@@ -156,7 +156,7 @@
     .in-edit-row:last-child { margin: 14px 0 0; }
     .in-roles td, .in-roles th { text-align: center; }
     .in-roles td:first-child, .in-roles th:first-child { text-align: left; }
-    /* Changelog: the filters, then a panel for each person's day with its date on the left */
+    /* Changelog: the filters, then a panel for each commit with its date on the left */
     .cl-area:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
     .cl-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
     .cl-tools label { display: grid; gap: 3px; font-size: 12px; font-weight: 600; color: var(--ink-2); min-width: 0; }
@@ -167,28 +167,31 @@
     .cl-count { font-weight: 650; font-variant-numeric: tabular-nums; }
     .cl-list { display: grid; gap: 14px; margin-top: 14px; }
     .cl-entry { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px 24px; scroll-margin-top: 80px; margin: 0; }
-    .cl-when { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; align-self: start; position: sticky; top: 76px; }
-    .cl-when h2 { font: 400 22px/1.1 var(--px-30); }
+    .cl-when { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; align-self: start; }
+    .cl-date { font: 400 22px/1.1 var(--px-30); }
     .cl-sub { font-size: 12.5px; color: var(--muted); }
-    /* (the person's color is a square by their name and a line beside their changes, never the text: yellow is faint on the light panel) */
+    /* (the person's color is a square by their name and a line beside their commit, never the text: yellow is faint on the light panel) */
     .cl-who { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 650; }
     .cl-who i { width: 10px; height: 10px; flex: none; background: var(--who); }
     .cl-body { min-width: 0; padding-left: 18px; border-left: 4px solid var(--who); }
-    .cl-versions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
-    .cl-versions a { text-decoration: none; }
-    .cl-versions a:hover { text-decoration: underline; }
-    .cl-body h3 { margin: 18px 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-    .cl-body > h3:first-child { margin-top: 3px; }
+    .cl-body h2 { margin: 0; max-width: 80ch; font-size: 15px; font-weight: 650; line-height: 1.45; overflow-wrap: anywhere; }
+    .cl-body p.cl-text { margin: 6px 0 0; font-size: 14px; line-height: 1.5; }
+    .cl-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 10px; }
+    .cl-tags a { text-decoration: none; }
+    .cl-tags a:hover { text-decoration: underline; }
+    .cl-sha { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .cl-body details { margin-top: 10px; }
+    .cl-body summary { width: fit-content; font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
+    .cl-notes { margin-top: 4px; }
     .cl-items { list-style: none; margin: 0; padding: 0; }
-    .cl-items > li { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px 16px; padding: 8px 0; border-top: 1px solid var(--grid); font-size: 14px; line-height: 1.5; }
+    .cl-items > li { padding: 8px 0; border-top: 1px solid var(--grid); font-size: 14px; line-height: 1.5; }
     .cl-items > li:first-child { border-top: 0; }
     .cl-text { min-width: 0; max-width: 80ch; color: var(--ink-2); overflow-wrap: anywhere; }
     .cl-text b { color: var(--ink); font-weight: 650; }
     .cl-text a { color: var(--series-1); }
     .cl-text code { padding: 0 4px; font-size: .92em; background: var(--surface-2); }
-    .cl-text ul { margin: 4px 0 0; padding-left: 18px; }
     .cl-breaking .cl-text { box-shadow: -3px 0 0 var(--critical); padding-left: 10px; }
-    .cl-area { flex: none; margin-top: 2px; padding: 1px 6px; border: 0; font-family: inherit; cursor: pointer; }
+    .cl-area { flex: none; padding: 1px 6px; border: 0; font-family: inherit; cursor: pointer; }
     .cl-area:hover { color: var(--ink); text-decoration: underline; }
     .cl-area[aria-pressed="true"] { background: color-mix(in srgb, var(--series-1) 22%, var(--surface-2)); color: var(--ink); }
     @media (max-width: 720px) {
@@ -196,9 +199,8 @@
       .cl-tools .cl-search { flex-basis: 100%; }
       .cl-dates { flex: 1 1 100%; }
       .cl-entry { grid-template-columns: minmax(0, 1fr); }
-      .cl-when { position: static; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+      .cl-when { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
       .cl-body { padding-left: 12px; }
-      .cl-items > li { flex-direction: column; }
     }
     @media (max-width: 800px) {
       .sa-tiles.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -1511,7 +1511,7 @@ engines are kept out (`X-Robots-Tag`, a robots tag, and `/robots.txt`). `/site-a
 | `/internal/github` | who has been committing |
 | `/internal/servers` | **Servers and limits**: every server with its tier and what it has used of its [limits](#usage-limits). Tier, single limits, and whether it's under **Our partners** on the landing page are changed here |
 | `/internal/servers/partners` | its second part, **Partners**: the order of the servers on the landing page, and which two are on `/join`. Seen and changed by the same accounts |
-| `/internal/changelog` | **Changelog**: `CHANGELOG.md`, with filters for time, website or mod, section, and who. |
+| `/internal/changelog` | **Changelog**: every commit, with filters for time, website or mod, section, and who. |
 | `/internal/roles` | which accounts see which of these, and who may change servers: super admins only |
 
 **Who gets in**: the super admins (`SUPER_ADMIN_EMAIL`), and the accounts they let in (`internal_access`), signed in to their mcstats account. Anyone else gets a plain **Not authorized** page
@@ -1520,8 +1520,9 @@ engines are kept out (`X-Robots-Tag`, a robots tag, and `/robots.txt`). `/site-a
 
 **Private servers** are listed too, but by name, address and what they've used of their limits, which is all their objects send. Nothing else about them is there.
 
-**The changelog** (`src/site/changelog.js`) is the Markdown file itself, bundled into the Worker as text (`rules` in `wrangler.jsonc`), so every deploy brings the page up to date. The
-file doesn't say which part of the site a change is about: that's the first one it mentions (`AREAS`). The name is the end of a day's heading. Mod versions link to their notes on GitHub. The filters are in the page's address, so a view can be linked to.
+**The changelog** (`public/js/site/internal.js`) has a section for each commit on `main`, read from GitHub by the browser as GitHub stats does (no token, 60 requests an hour, kept in the browser and
+asked for again after 5 minutes). **Changelog notes** under a commit are the bullets it added or changed in `CHANGELOG.md`, read from its diff when opened. The part of the site a commit is about is the first
+one its message mentions (`AREAS`), and dates are in the reader's own time zone. A mod release links to its notes on GitHub. The filters are in the page's address, so a view can be linked to.
 
 **Our partners** on the landing page (`src/site/partners.js`): two banners were made by hand in `public/index.html`, marked with their server's id, and the Worker takes one out when it isn't
 chosen. Any other chosen server gets one made from its own name, icon, description and address. Only a public server's shows. Their order is `server_limits.position`. `/join` has two under its form, as small links to their pages: the landing page's first two, until others are picked (any public servers; `site_settings` `join_partners`). A change shows within a minute.

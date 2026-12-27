@@ -6,7 +6,7 @@
 //   GET  /internal/github          who has been committing (read from GitHub by the page itself)
 //   GET  /internal/servers         "Servers and limits": every server with its tier and what it has used of its limits
 //   GET  /internal/servers/partners   its second part: which partners are on the front page and /join, and in what order
-//   GET  /internal/changelog       what changed on the site and in the mod, by day (src/site/changelog.js)
+//   GET  /internal/changelog       every commit to the repository (read from GitHub by the page itself)
 //   GET  /internal/roles           who may see these pages: super admins only
 //   All of them are public/internal.html, with its tabs put in here; the first two are drawn by public/js/site/site-analytics.js,
 //   the others by public/js/site/internal.js. Those two files are only for whoever may see a page of theirs.
@@ -15,7 +15,6 @@
 //   POST /api/internal/servers     { id, tier?, limits?: { metric: number | null }, featured? }   null: back to its tier's own
 //   GET  /api/internal/partners    { me, max, custom, home: [{ id, slug, name, public }], join: [the same], servers: every public one }
 //   POST /api/internal/partners    { home: [ids, all of them] } | { join: [ids, at most max] | null }   null: the front page's first ones
-//   GET  /api/internal/changelog   the changelog as data (src/site/changelog.js)
 //   GET  /api/internal/roles       { supers, people: [{ email, pages, edit, added_by, added_at, has_account }] }
 //   POST /api/internal/roles       { email, pages: [], edit } | { email, remove: true }
 //
@@ -29,7 +28,6 @@ import { tenantStub } from '../core/tenantenv.js';
 import { json } from '../core/util.js';
 import { GTAG } from '../pages/gtag.js';
 import { cleanLimits, MAX_LIMIT, METRIC_IDS, METRICS, TIERS, WEEK, weekOf, weekStart } from '../usage/limits.js';
-import { changelog } from './changelog.js';
 import { cleanPages, GRANTS, insider, postBody } from './insiders.js';
 import { chosenPartners, forgetPartners, ON_JOIN } from './partners.js';
 
@@ -226,11 +224,10 @@ async function changeRole(env, me, b) {
 export async function handleInternal(request, env, url) {
   const me = await insider(request, env, url);
   const what = url.pathname.slice('/api/internal/'.length);
-  const known = ['servers', 'partners', 'changelog', 'roles'].includes(what);
+  const known = ['servers', 'partners', 'roles'].includes(what);
   // (Partners is a part of Servers and limits: whoever sees that sees it)
   if (!me || (known && !me.pages.includes(what === 'partners' ? 'servers' : what))) return json({ error: 'not authorized' }, 403);
   if (!known) return json({ error: 'not found' }, 404);
-  if (what === 'changelog') return request.method === 'GET' ? json(changelog()) : json({ error: 'method not allowed' }, 405);
   if (request.method === 'GET') return json(await { servers, partners: partnerLists, roles: people }[what](env, me));
   const r = await postBody(request, url);
   if (r instanceof Response) return r;

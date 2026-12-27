@@ -32,7 +32,7 @@ Nothing yet.
 
 - **The changelog says who made each change**: every heading ends with the person's GitHub username. The older ones were filled in from the commit history.
 - **GitHub stats: Who committed has People and Agents buttons.** Agents shows which agent commits were made with, like Claude or Cursor, and Human for those made without one. Claude is white, Cursor grey and Human black.
-- **Internal pages: a Changelog page**, for the site's operators. It has this changelog, updates by itself with every deploy, and filters by time, section and who made the change, and shows whose each change is in their color from GitHub stats. Super admins choose who sees it, on Roles.
+- **Internal pages: a Changelog page**, for the site's operators. Every commit on GitHub has a section of its own, with what it added to this changelog under **Changelog notes**. It filters by time, section and who made the change, and shows whose each commit is in their color from GitHub stats. Super admins choose who sees it, on Roles.
 - **Extensions: Nueva Eggs** is the new name of Egg SMP eggs, and any server's owners and admins can switch it on or off on Admin → Extensions. Only the site's operators could.
 - **The site's operators are no longer admins of every server.** They have only the role a server gives them, like anyone else, and show in Admin → Roles like anyone else. An owner can't be changed or removed by anyone now.
 

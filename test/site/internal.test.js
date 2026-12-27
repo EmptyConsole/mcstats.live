@@ -25,7 +25,7 @@ describe('who gets in', () => {
         expect(html).toContain('Not authorized');
         expect(html).not.toContain('internal-tabs');
       }
-      for (const p of ['/internal.html', '/js/site/internal.js', '/js/site/site-analytics.js', '/api/internal/servers', '/api/internal/changelog', '/api/internal/roles', '/api/site-analytics/days']) expect(await status(p, cookie), p).toBe(403);
+      for (const p of ['/internal.html', '/js/site/internal.js', '/js/site/site-analytics.js', '/api/internal/servers', '/api/internal/roles', '/api/site-analytics/days']) expect(await status(p, cookie), p).toBe(403);
       for (const what of ['servers', 'roles']) expect((await post(what, { id: s.id, tier: 'partner', email: s.owner, pages: ['servers'] }, cookie)).status).toBe(403);
     }
   });
@@ -63,7 +63,7 @@ describe('who gets in', () => {
     const html = await (await call('/internal/github', { cookie: helper })).text();
     expect(html).not.toContain('/internal/servers');
     expect(html).not.toContain('/internal/changelog');
-    for (const p of ['/internal/analytics', '/internal/servers', '/internal/changelog', '/internal/roles', '/js/site/internal.js', '/api/internal/servers', '/api/internal/changelog', '/api/internal/roles', '/api/site-analytics/data']) expect(await status(p, helper), p).toBe(403);
+    for (const p of ['/internal/analytics', '/internal/servers', '/internal/changelog', '/internal/roles', '/js/site/internal.js', '/api/internal/servers', '/api/internal/roles', '/api/site-analytics/data']) expect(await status(p, helper), p).toBe(403);
     expect(await status('/api/site-analytics/days', helper)).toBe(200);
     // only super admins hand these out, and never to themselves by another's request
     expect((await post('roles', { email, pages: ['servers'], edit: true }, helper)).status).toBe(403);

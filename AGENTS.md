@@ -67,7 +67,6 @@ src/site/               the site's own API and pages, not any one server's
   home.js               the landing page's real example server (HOME_SERVER): its summary, and its chat's "may I talk"
   seo.js                search engines: sitemap, robots, which server pages may be indexed (INDEXABLE)
   internal.js, insiders.js      /internal/*: the operators' pages (analytics, github, servers, roles) and who gets into which
-  changelog.js          CHANGELOG.md as data for /internal/changelog: the .md file is bundled into the Worker as text
   partners.js           which partner banners the landing page shows (chosen on /internal/servers)
   siteanalytics.js, sitecounts.js, census.js      the site's own analytics (operators only), hourly cron
   ops.js                operator-only routes (OPS_TOKEN) for scripts/legacy/copy-tenant.mjs and scripts/dev/fake-*.mjs
@@ -378,9 +377,10 @@ dashboard tells them to update whenever the number is newer than theirs:
   number that has already shipped (this happened to 1.8.0, 2.0.0, 2.3.0 and 2.4.0, and to the Paper plugin's first
   jars, numbered 2.4.0). Fabric, Paper and Forge share the number.
 
-Operators read CHANGELOG.md at `/internal/changelog` (src/site/changelog.js), which parses the version that was pushed: keep the
-heading formats below, or a day goes missing there. The section it files a change under is the first part of the
-site the bullet mentions, so start a bullet with the page's name ("Chat log: …"); a new part of the site gets a line in `AREAS`.
+Operators read `/internal/changelog`, which lists every commit on GitHub (public/js/site/internal.js reads them), each as a section
+of its own headed by its commit message, with the lines it added to CHANGELOG.md under **Changelog notes**. So the commit message is
+what they see first, and a change's bullets belong in its own commit. The section a commit is filed under is the first part of the
+site its message mentions: start it with the page's name ("Chat log: …"). A new part of the site gets a line in `AREAS` there.
 
 How to keep CHANGELOG.md:
 
@@ -432,7 +432,7 @@ and put live on mcstats.live by itself, usually within two minutes. So don't pus
   `src/mod/modinfo.gen.js`), `public/` (pages, scripts, CSS, i18n, extensions and their server.js, the jars in
   `public/downloads/`), `src/core/schema.js` (servers migrate as they start) and `wrangler.jsonc` (bindings, vars,
   routes, Durable Object migrations). A push of only docs, `test/`, `scripts/`, `brand/` or unreleased mod source is
-  built too, and changes nothing anyone sees (but for CHANGELOG.md, which `/internal/changelog` shows).
+  built too, and changes nothing anyone sees.
 - **A new file in `directory-migrations/` is applied before the push**: `npm run dir:migrate:remote`. Don't count on
   the build to do it: code that reaches the site before its migration meets the old database and 500s. Applying a
   migration that's already applied does nothing, so when unsure, run it.

@@ -5,7 +5,7 @@
 // said. That's all there is of a server here; its stats are on its own pages, for whoever may see those. Edit opens a server's row:
 // its tier, limits of its own in place of the tier's, and whether its banner is on the home page.
 // Its other part, Partners (/internal/servers/partners): the order of the servers on the front page, and which two are on /join.
-// Changelog: CHANGELOG.md as the live version of the site has it, with filters.
+// Changelog: every commit to the repository, read from GitHub by this browser, with filters. A commit's lines in CHANGELOG.md open under it.
 // Roles: which accounts may see which of the internal pages, and who may change servers. Super admins only.
 (() => {
   const $ = (s, root = document) => root.querySelector(s);
@@ -203,15 +203,50 @@
   }
 
   // ---------- changelog ----------
+  // Every commit on main, one panel each. The repository is public, so this browser asks GitHub itself, with no token, as GitHub stats
+  // does (site-analytics.js): 60 requests an hour from one address, 100 commits a request. What was read is kept in this browser, so
+  // opening the page again only asks for the newest; once a week it reads them all again, in case history was rewritten.
   // What's picked is in the address, so a view can be linked to.
   const REPO = 'https://github.com/EmptyConsole/mcstats.live';
+  const GH_API = 'https://api.github.com/repos/EmptyConsole/mcstats.live';
   const PARTS = [['all', 'Website, mod and bot'], ['website', 'Website'], ['mod', 'Mod'], ['discord', 'Discord bot']];
   const WHEN = [['all', 'All time'], ['1', 'Today'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['pick', 'Pick dates…']];
   // each person's color, the same as on GitHub stats (GH_COLORS in site-analytics.js)
   const COLORS = { automagicle: 'var(--sa-orange)', ShyGuyGameDev: 'var(--sa-purple)', HFang1012: 'var(--sa-yellow)' };
-  const NOBODY = '-'; // (a heading somebody left their name off)
+  // What a commit is about: the first of these its message mentions; two that start at the same place go by this order, which is why
+  // "Admin → Liveview" is Liveview and Admin comes last. A new part of the site gets a line here.
+  const AREAS = [
+    ['internal', 'Internal pages', /site analytics|github stats|(the |site’s |site's )?internal pages|\/internal\b|the changelog|google analytics/i],
+    ['home', 'Home page', /(the )?(home|front|landing) page|our partners|check any server|search engines/i],
+    ['liveview', 'Liveview', /(admin → )?liveview|world caching|saved locations?|a location\b|cache (now|again)|following a player/i],
+    ['moderation', 'Moderation', /(admin → )?moderation|rewinds?\b|anticheats?/i],
+    ['analytics', 'Analytics', /(admin → )?analytics|how far new players|new players\b|players gained|\bfunnel/i],
+    ['discord', 'Discord', /(admin → )?discord|the bot\b|slash commands/i],
+    ['extensions', 'Extensions and RPG', /(admin → )?extensions?\b|add-ons?\b|mmocore|wystern\w*|\brpg\b|\beggs?\b|\bmoney\b|bount(y|ies)|professions?/i],
+    ['chat', 'Chat', /(admin → )?chat\b|web chat|whispers?\b/i],
+    ['combat', 'Combat', /combat|deaths?\b|\bkills?\b/i],
+    ['teams', 'Teams and seasons', /(admin → )?(teams?|seasons?)\b|by team|luckperms groups|guilds?\b|rosters?\b/i],
+    ['networks', 'Networks', /(admin → )?networks?\b|`?backend=/i],
+    ['accounts', 'Accounts and roles', /(admin → )?roles?\b|your servers|join(ing a server| links?| page| password)|sign(ed|ing)?[ -]in|accounts?\b|\bemails?\b/i],
+    ['setup', 'Setting up a server', /(setting up|linking|making) a server|the setup|\/new\b/i],
+    ['players', 'Player pages', /player(['’]s)? (pages?|profiles?|model|card)|profiles?\b|character card|equipment|\bgear\b|\barmou?r\b|tooltips?\b|enchant\w*|advancements?|custom items|\bskins?\b/i],
+    ['activity', 'Activity', /activity|players online|online now|who['’]s online|as online|online (list|bar)|leaderboards?|busiest times|retention|\bafk\b|charts?\b|graphs?\b|heatmap|players seen|total played|this week vs/i],
+    ['languages', 'Languages and time zones', /languages?\b|time zones?\b|translat\w*/i],
+    ['mod', 'The mod itself', /the mod\b|\bjars?\b|config file|`\/mcstats|\/mcstats\b|\b(fabric|paper|forge)\b|mod updates?|update notices?|lag spikes/i],
+    ['admin', 'Admin', /admins?\b|layout & ui|usage limits?|performance/i],
+  ];
+  const OTHER = 'other';
+  const AREA_NAMES = new Map([...AREAS.map(([id, name]) => [id, name]), [OTHER, 'Everything else']]);
+  function areaOf(text) {
+    let best = OTHER, at = Infinity;
+    for (const [id, , re] of AREAS) {
+      const i = text.search(re);
+      if (i >= 0 && i < at) { best = id; at = i; }
+    }
+    return best;
+  }
   const BLANK = { q: '', when: 'all', from: '', to: '', part: 'all', area: 'all', who: 'all' };
-  let C = null, F = null;
+  let C = null, F = null; // the commits, newest first, and the filters
   const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const daysBack = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return isoDay(d); };
   const longDay = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -223,7 +258,7 @@
     for (const k of Object.keys(BLANK)) F[k] = p.get(k) || BLANK[k];
     if (!WHEN.some(([v]) => v === F.when)) F.when = 'all';
     if (!PARTS.some(([v]) => v === F.part)) F.part = 'all';
-    if (!C.areas.some((a) => a.id === F.area)) F.area = 'all';
+    if (!AREA_NAMES.has(F.area)) F.area = 'all';
   }
   function addressOf(f) {
     const p = new URLSearchParams();
@@ -231,7 +266,7 @@
     return `${location.pathname}${p.size ? `?${p}` : ''}`;
   }
 
-  // The bit of Markdown the changelogs use: **bold**, `code` and links. Made as elements, never as HTML.
+  // The bit of Markdown the changelog uses: **bold**, `code` and links. Made as elements, never as HTML.
   function md(text) {
     const out = [], re = /\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]*)\]\(([^)\s]*)\)/g;
     let at = 0;
@@ -249,32 +284,118 @@
     return out.filter((x) => x !== '');
   }
 
-  // Whether a change passes the filters, all but one if `but` names it (what that one's own menu counts by).
-  function passes(e, s, i, but) {
+  async function gh(path) {
+    let res;
+    try { res = await fetch(`${GH_API}${path}`, { headers: { Accept: 'application/vnd.github+json' }, credentials: 'omit', referrerPolicy: 'no-referrer' }); } catch { throw new Error('Couldn’t reach GitHub.'); }
+    if (res.ok) return res;
+    if ((res.status === 403 || res.status === 429) && res.headers.get('X-RateLimit-Remaining') === '0') {
+      const min = Math.max(1, Math.ceil((Number(res.headers.get('X-RateLimit-Reset')) - Date.now() / 1000) / 60)) || 60;
+      throw new Error(`GitHub allows 60 requests an hour from one address, and they’re used up. Try again in ${min} min.`);
+    }
+    throw new Error(`GitHub didn’t answer (HTTP ${res.status}).`);
+  }
+  async function ghCommits(query) {
+    const out = [];
+    for (let page = 1; page <= 25; page++) { // (at most 2,500 commits, to stay inside the hour's requests)
+      const res = await gh(`/commits?per_page=100&page=${page}${query}`);
+      out.push(...await res.json());
+      if (!/rel="next"/.test(res.headers.get('Link') || '')) break;
+    }
+    return out;
+  }
+  // What's kept: { at, full, commits: [{ sha, who, ts, committed, text, notes }] }, times in unix seconds; `notes` is whether the
+  // commit touched CHANGELOG.md. Returns it with `error` when GitHub couldn't be asked but there are commits from before.
+  async function readCommits() {
+    const KEY = 'mcs-internal-changelog', t = Math.floor(Date.now() / 1000);
+    let kept = null;
+    try { kept = JSON.parse(localStorage.getItem(KEY)); } catch {}
+    if (!Array.isArray(kept?.commits) || !kept.commits.length) kept = null;
+    if (kept && t - kept.at < 300) return kept;
+    try {
+      const again = !kept || t - kept.full > 7 * 86400;
+      // from three days before the newest one known: a commit can be pushed after a later one
+      const since = again ? '' : `&since=${new Date((Math.max(...kept.commits.map((c) => c.committed)) - 3 * 86400) * 1000).toISOString()}`;
+      const [all, noted] = await Promise.all([ghCommits(since), ghCommits(`&path=CHANGELOG.md${since}`)]);
+      const withNotes = new Set(noted.map((c) => c.sha)), secs = (d) => Math.floor(Date.parse(d) / 1000);
+      const seen = new Map(again ? [] : kept.commits.map((c) => [c.sha, c]));
+      for (const c of all) {
+        seen.set(c.sha, {
+          sha: c.sha, who: c.author?.login || c.commit.author.name, ts: secs(c.commit.author.date), committed: secs(c.commit.committer.date),
+          // the message without the lines about who helped and which session it came from
+          text: c.commit.message.split('\n').filter((l) => !/^(co-authored-by|signed-off-by|claude-session):/i.test(l)).join('\n').trim(), notes: withNotes.has(c.sha),
+        });
+      }
+      kept = { at: t, full: again ? t : kept.full, commits: [...seen.values()].sort((a, b) => b.ts - a.ts) };
+      try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch {}
+      return kept;
+    } catch (e) {
+      if (!kept) throw e;
+      return { ...kept, error: e.message };
+    }
+  }
+  function commitOf(c) {
+    const [title, ...rest] = c.text.split('\n');
+    const area = areaOf(c.text), version = /^Mod (\d+\.\d+\.\d+)\b/.exec(title)?.[1] || null;
+    return {
+      ...c, title, area, version, date: isoDay(new Date(c.ts * 1000)),
+      more: rest.join('\n').split(/\n\s*\n/).map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean),
+      part: version || area === 'mod' ? 'mod' : area === 'discord' ? 'discord' : 'website',
+    };
+  }
+
+  // A commit's own bullets in CHANGELOG.md, from its diff of the file: the ones with a line it added or changed. One that was only
+  // moved is on both sides of the diff, and is left out.
+  function notesIn(patch) {
+    const side = (sign) => {
+      const out = [];
+      let block = null;
+      for (const line of patch.split('\n')) {
+        if (line.startsWith('@@')) { block = null; continue; }
+        if (line[0] !== sign && line[0] !== ' ') continue;
+        const text = line.slice(1), bullet = /^\s*- (.*)$/.exec(text);
+        if (!text.trim() || text.startsWith('#')) { block = null; continue; }
+        if (bullet || !block) out.push(block = { text: '', touched: false });
+        block.text = `${block.text} ${(bullet ? bullet[1] : text).trim()}`.trim();
+        if (line[0] === sign) block.touched = true;
+      }
+      return out.filter((b) => b.touched && b.text !== 'Nothing yet.').map((b) => b.text);
+    };
+    const before = new Set(side('-'));
+    return side('+').filter((t) => !before.has(t));
+  }
+  const notes = new Map(); // by commit, once opened
+  async function openNotes(sha, into) {
+    try {
+      if (!notes.has(sha)) {
+        into.replaceChildren(h('p', { class: 'sa-note', text: 'Reading from GitHub…' }));
+        const file = (await (await gh(`/commits/${sha}`)).json()).files?.find((f) => f.filename === 'CHANGELOG.md');
+        notes.set(sha, file?.patch ? notesIn(file.patch) : []);
+      }
+      const list = notes.get(sha);
+      into.replaceChildren(list.length ? h('ul', { class: 'cl-items' }, ...list.map((t) => h('li', { class: /^\*\*Breaking:?\*\*/i.test(t) ? 'cl-breaking' : null }, h('div', { class: 'cl-text' }, md(t)))))
+        : h('p', { class: 'sa-note', text: 'Nothing new to read here: it only moved or removed lines, or changed too many to show.' }));
+    } catch (e) { into.replaceChildren(h('p', { class: 'sa-err', text: e.message })); }
+  }
+
+  // Whether a commit passes the filters, all but one if `but` names it (what that one's own menu counts by).
+  function passes(c, but) {
     if (but !== 'when' && F.when !== 'all') {
       const from = F.when === 'pick' ? F.from : daysBack(F.when - 1), to = F.when === 'pick' ? F.to : '';
-      if (!e.date ? F.when === 'pick' : (from && e.date < from) || (to && e.date > to)) return false;
+      if ((from && c.date < from) || (to && c.date > to)) return false;
     }
-    if (but !== 'part' && F.part !== 'all' && s.part && s.part !== F.part) return false;
-    if (but !== 'area' && F.area !== 'all' && i.area !== F.area) return false;
-    if (but !== 'who' && F.who !== 'all' && (e.who || NOBODY) !== F.who) return false;
-    const words = F.q.toLowerCase().split(/\s+/).filter(Boolean);
-    if (!words.length) return true;
-    const all = [i.text, ...i.more, s.title, e.who].filter(Boolean).join(' ').replace(/\*\*|`/g, '').toLowerCase();
-    return words.every((w) => all.includes(w));
+    for (const k of ['part', 'area', 'who']) if (but !== k && F[k] !== 'all' && c[k] !== F[k]) return false;
+    const all = `${c.text} ${c.who} ${c.sha}`.toLowerCase();
+    return F.q.toLowerCase().split(/\s+/).every((w) => all.includes(w));
   }
-  const each = (fn) => { for (const e of C.entries) for (const s of e.sections) for (const i of s.items) fn(e, s, i); };
-  const countBy = (but, key) => {
+  const countBy = (key) => {
     const n = new Map();
-    each((e, s, i) => { if (passes(e, s, i, but)) { const k = key(e, s, i); n.set(k, (n.get(k) || 0) + 1); } });
+    for (const c of C) if (passes(c, key)) n.set(c[key], (n.get(c[key]) || 0) + 1);
     return n;
   };
-  const changes = (n) => `${n.toLocaleString('en-US')} change${n === 1 ? '' : 's'}`;
 
-  function renderChangelog() {
-    const areaName = new Map(C.areas.map((a) => [a.id, a.name]));
+  function renderChangelog(error) {
     const list = h('div', { class: 'cl-list' }), count = h('span', { class: 'cl-count', role: 'status' });
-    const clear = h('button', { type: 'button', class: 'btn btn-quiet', text: 'Clear filters', onclick: () => { Object.assign(F, BLANK); save(); renderChangelog(); $('.cl-tools input').focus(); } });
+    const clear = h('button', { type: 'button', class: 'btn btn-quiet', text: 'Clear filters', onclick: () => { Object.assign(F, BLANK); save(); renderChangelog(error); $('.cl-tools input').focus(); } });
     const save = () => history.replaceState(null, '', addressOf(F));
 
     const menu = (key, label, options) => {
@@ -284,13 +405,13 @@
       return { fill, field: h('label', {}, label, e) };
     };
     const withCount = (name, n) => `${name} (${n || 0})`;
-    const people = [...new Set(C.entries.map((e) => e.who || NOBODY))].sort((a, b) => (a === NOBODY) - (b === NOBODY) || a.localeCompare(b));
+    const people = [...new Set(C.map((c) => c.who))].sort((a, b) => a.localeCompare(b));
     if (F.who !== 'all' && !people.includes(F.who)) people.push(F.who);
     const menus = [
       menu('when', 'When', () => WHEN),
-      menu('part', 'Website or mod', () => { const n = countBy('part', (e, s) => s.part); return PARTS.map(([v, t]) => [v, v === 'all' ? t : withCount(t, n.get(v))]); }),
-      menu('area', 'Section', () => { const n = countBy('area', (e, s, i) => i.area); return [['all', 'Every section'], ...C.areas.filter((a) => n.get(a.id) || a.id === F.area).map((a) => [a.id, withCount(a.name, n.get(a.id))])]; }),
-      menu('who', 'Who', () => { const n = countBy('who', (e) => e.who || NOBODY); return [['all', 'Everyone'], ...people.map((p) => [p, withCount(p === NOBODY ? 'No name' : p, n.get(p))])]; }),
+      menu('part', 'Website or mod', () => { const n = countBy('part'); return PARTS.map(([v, t]) => [v, v === 'all' ? t : withCount(t, n.get(v))]); }),
+      menu('area', 'Section', () => { const n = countBy('area'); return [['all', 'Every section'], ...[...AREA_NAMES].filter(([id]) => n.get(id) || id === F.area).map(([id, name]) => [id, withCount(name, n.get(id))])]; }),
+      menu('who', 'Who', () => { const n = countBy('who'); return [['all', 'Everyone'], ...people.map((p) => [p, withCount(p, n.get(p))])]; }),
     ];
     const search = h('input', { class: 'adm-input', type: 'search', placeholder: 'Words or a version', value: F.q });
     search.addEventListener('input', () => { F.q = search.value.trim(); again(); });
@@ -301,35 +422,34 @@
     };
     const dates = h('div', { class: 'cl-dates' }, date('from', 'From'), date('to', 'To'));
 
-    const item = (i) => h('li', { class: i.breaking ? 'cl-breaking' : null },
-      h('div', { class: 'cl-text' }, md(i.text), i.more.length ? h('ul', {}, ...i.more.map((t) => h('li', {}, md(t)))) : null),
-      h('button', { type: 'button', class: 'sa-tag cl-area', title: `Only ${areaName.get(i.area)}`, text: areaName.get(i.area), 'aria-pressed': String(F.area === i.area), onclick: () => { F.area = F.area === i.area ? 'all' : i.area; again(); } }));
-    const versionLink = (v) => h('a', { class: 'sa-tag ok', href: `${REPO}/releases/tag/v${v}`, target: '_blank', rel: 'noopener', text: `mod ${v}` });
-    function entry(e, sections) {
-      return h('article', { class: 'card cl-entry', id: e.id, style: `--who:${Object.hasOwn(COLORS, e.who || '') ? COLORS[e.who] : 'var(--muted)'}` },
-        h('header', { class: 'cl-when' }, h('h2', { text: e.date ? longDay(e.date) : 'Not live yet' }), h('span', { class: 'cl-sub', text: e.date ? weekday(e.date) : 'Waiting to be pushed' }),
-          e.who ? h('span', { class: 'cl-who' }, h('i', { 'aria-hidden': 'true' }), e.who) : null, e.note ? h('span', { class: 'cl-sub', text: e.note }) : null,
-          e.versions.length ? h('span', { class: 'cl-versions' }, ...e.versions.map(versionLink)) : null),
-        h('div', { class: 'cl-body' }, ...sections.map((s) => [s.title ? h('h3', { text: s.title }) : null, h('ul', { class: 'cl-items' }, ...s.items.map(item))])));
+    function entry(c) {
+      const area = AREA_NAMES.get(c.area), into = h('div', { class: 'cl-notes' });
+      const link = (href, cls, text) => h('a', { class: cls, href, target: '_blank', rel: 'noopener', text });
+      return h('article', { class: 'card cl-entry', id: c.sha.slice(0, 7), style: `--who:${Object.hasOwn(COLORS, c.who) ? COLORS[c.who] : 'var(--muted)'}` },
+        h('header', { class: 'cl-when' }, h('span', { class: 'cl-date', text: longDay(c.date) }),
+          h('span', { class: 'cl-sub', text: `${weekday(c.date)}, ${new Date(c.ts * 1000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` }),
+          h('span', { class: 'cl-who' }, h('i', { 'aria-hidden': 'true' }), c.who)),
+        h('div', { class: 'cl-body' },
+          h('h2', { text: c.title }),
+          ...c.more.map((t) => h('p', { class: 'cl-text', text: t })),
+          h('div', { class: 'cl-tags' },
+            h('button', { type: 'button', class: 'sa-tag cl-area', title: `Only ${area}`, text: area, 'aria-pressed': String(F.area === c.area), onclick: () => { F.area = F.area === c.area ? 'all' : c.area; again(); } }),
+            c.version ? link(`${REPO}/releases/tag/v${c.version}`, 'sa-tag ok', `mod ${c.version}`) : null,
+            link(`${REPO}/commit/${c.sha}`, 'cl-sha', c.sha.slice(0, 7))),
+          c.notes ? h('details', { ontoggle: (e) => { if (e.target.open) openNotes(c.sha, into); } }, h('summary', { text: 'Changelog notes' }), into) : null));
     }
     function draw() {
-      let n = 0;
-      const shown = [], days = new Set();
-      for (const e of C.entries) {
-        const sections = e.sections.map((s) => ({ ...s, items: s.items.filter((i) => passes(e, s, i)) })).filter((s) => s.items.length);
-        if (sections.length) { shown.push(entry(e, sections)); days.add(e.date); n += sections.reduce((a, s) => a + s.items.length, 0); }
-      }
-      count.textContent = `${changes(n)} on ${days.size} day${days.size === 1 ? '' : 's'}`;
-      list.replaceChildren(...(shown.length ? shown : [h('section', { class: 'card' }, h('p', { class: 'sa-note', style: 'margin:0', text: 'No changes match. Try a longer time or fewer filters.' }))]));
+      const shown = C.filter((c) => passes(c)), days = new Set(shown.map((c) => c.date)).size;
+      count.textContent = `${shown.length.toLocaleString('en-US')} commit${shown.length === 1 ? '' : 's'} on ${days} day${days === 1 ? '' : 's'}`;
+      list.replaceChildren(...(shown.length ? shown.map(entry) : [h('section', { class: 'card' }, h('p', { class: 'sa-note', style: 'margin:0', text: 'No commits match. Try a longer time or fewer filters.' }))]));
       dates.hidden = F.when !== 'pick';
       clear.hidden = Object.keys(BLANK).every((k) => F[k] === BLANK[k]);
       for (const m of menus) m.fill();
     }
     function again() { save(); draw(); }
 
-    const latest = C.entries.find((e) => e.date);
     main.replaceChildren(
-      head('Changelog', h('span', { text: `Updates by itself with every deploy${latest ? ` · last entry ${longDay(latest.date)}` : ''}` })),
+      head('Changelog', h('span', { text: `Every commit on GitHub · last one ${longDay(C[0].date)}` }), error ? h('span', { class: 'sa-err', text: `${error} These are the commits from last time.` }) : null),
       h('section', { class: 'card cl-filters', 'aria-label': 'Filters' },
         h('div', { class: 'cl-tools' }, h('label', { class: 'cl-search' }, 'Search', search), ...menus.map((m) => m.field), dates),
         h('div', { class: 'cl-result' }, count, clear)),
@@ -338,12 +458,13 @@
   }
   async function loadChangelog() {
     try {
-      C = await api('/api/internal/changelog');
+      const { commits, error } = await readCommits();
+      C = commits.map(commitOf);
       readAddress();
-      renderChangelog();
+      renderChangelog(error);
       const jump = () => document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
       jump();
-      addEventListener('popstate', () => { readAddress(); renderChangelog(); jump(); });
+      addEventListener('popstate', () => { readAddress(); renderChangelog(error); jump(); });
     } catch (e) { main.replaceChildren(card('Changelog', null, h('p', { class: 'sa-err', text: e.message }))); }
   }
 
