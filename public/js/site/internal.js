@@ -4,6 +4,7 @@
 // Servers and limits: every server, its tier and what it has used of its limits this week (src/usage/limits.js), as its own object last
 // said. That's all there is of a server here; its stats are on its own pages, for whoever may see those. Edit opens a server's row:
 // its tier, limits of its own in place of the tier's, and whether its banner is on the home page.
+// Its other part, Partners (/internal/servers/partners): the order of the servers on the front page, and which two are on /join.
 // Changelog: CHANGELOG.md as the live version of the site has it, with filters.
 // Roles: which accounts may see which of the internal pages, and who may change servers. Super admins only.
 (() => {
@@ -56,6 +57,9 @@
   $('#internal-tabs [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 
   // ---------- servers and limits ----------
+  // its two parts, under the page's title
+  const parts = (now) => h('nav', { class: 'in-parts', 'aria-label': 'Servers and limits' },
+    ...[['', 'Limits'], ['partners', 'Partners']].map(([id, name]) => h('a', { href: `/internal/servers${id ? `/${id}` : ''}`, 'aria-current': now === id ? 'page' : null, text: name })));
   const NAMES = {
     cache: ['World caching', 'MB'], liveview: ['Liveview', 'hours'], views: ['Page visits', ''], chat: ['Chat log lines', ''], players: ['Hours played', ''], rewinds: ['Rewinds', ''],
   };
@@ -140,6 +144,7 @@
     main.replaceChildren(
       head('Servers and limits', h('span', { text: `${D.servers.length} servers · ${((n) => `${n} partner${n === 1 ? '' : 's'}`)(D.servers.filter((s) => s.tier === 'partner').length)} · ${near ? `${near} at 90% or more` : 'none near a limit'}` }),
         h('span', { text: `Week of ${day(D.week.from)}, resets ${day(D.week.resets)} at 00:00 UTC` }), h('button', { type: 'button', class: 'btn btn-quiet', text: 'Refresh', onclick: loadServers })),
+      parts(''),
       h('section', { class: 'card' },
         h('div', { class: 'in-tools' }, search, pick('Which servers', [['all', 'All servers'], ['partner', 'Partners'], ['basic', 'Basic'], ['near', '90% or more']], 'show'),
           pick('Public or private', [['all', 'Public and private'], ['public', 'Public'], ['private', 'Private']], 'who'),
@@ -150,6 +155,51 @@
   }
   async function loadServers() {
     try { D = await api('/api/internal/servers'); renderServers(); } catch (e) { main.replaceChildren(card('Servers and limits', null, h('p', { class: 'sa-err', text: e.message }))); }
+  }
+
+  // ---------- partners ----------
+  let P = null;
+  function renderPartners(said = '', focus = null) {
+    const edit = P.me.edit;
+    const err = h('p', { class: 'sa-err', role: 'alert', text: said, hidden: !said });
+    // everything waits while one change is saved, so two clicks can't cross
+    const send = async (body, then) => {
+      for (const b of main.querySelectorAll('button, select')) b.disabled = true;
+      try { P = await api('/api/internal/partners', body); renderPartners('', then); } catch (e) { renderPartners(e.message, then); }
+    };
+    // a list in its order, with buttons to move each one (and take it off, where that's done here)
+    const list = (key, servers, off) => {
+      const ids = servers.map((s) => s.id);
+      const move = (i, by) => { const next = [...ids]; [next[i], next[i + by]] = [next[i + by], next[i]]; send({ [key]: next }, `${key}:${ids[i]}:${by}`); };
+      const btn = (s, i, by) => h('button', { type: 'button', class: 'btn btn-quiet', text: by < 0 ? '↑' : '↓', title: by < 0 ? 'Move up' : 'Move down', 'aria-label': `Move ${s.name} ${by < 0 ? 'up' : 'down'}`,
+        'data-at': `${key}:${s.id}:${by}`, disabled: i + by < 0 || i + by >= ids.length, onclick: () => move(i, by) });
+      return h('ol', { class: 'sa-list in-order' }, ...servers.map((s, i) => h('li', {},
+        h('span', { class: 'in-place', text: i + 1 }),
+        h('span', { class: 'grow in-name' }, h('a', { href: `/${encodeURIComponent(s.slug)}` }, h('b', { text: s.name })), h('span', { class: 'meta', text: `/${s.slug}${s.public ? '' : ' · private now, so it isn’t shown'}` })),
+        edit ? [btn(s, i, -1), btn(s, i, 1), off ? h('button', { type: 'button', class: 'btn btn-quiet', text: 'Remove', 'aria-label': `Remove ${s.name}`, onclick: () => send({ [key]: ids.filter((x) => x !== s.id) }) }) : null] : null)));
+    };
+    const joined = P.join.map((s) => s.id);
+    const more = P.servers.filter((s) => !joined.includes(s.id));
+    const pick = h('select', { class: 'adm-input', 'aria-label': 'Server to add' }, h('option', { value: '', text: 'Add a public server…' }), ...more.map((s) => h('option', { value: s.id, text: `${s.name} (/${s.slug})` })));
+    pick.addEventListener('change', () => { if (pick.value) send({ join: [...joined, pick.value] }); });
+    main.replaceChildren(
+      head('Servers and limits', h('span', { text: 'Which partners are shown, and in what order. The site follows within a minute.' })),
+      parts('partners'), err,
+      h('div', { class: 'grid2' },
+        card('Front page', '“Our partners”', P.home.length ? list('home', P.home, false) : h('p', { class: 'sa-note', text: 'No partners are on the front page.' }),
+          h('p', { class: 'sa-note' }, 'To add or remove one, press Edit on its row in ', h('a', { href: '/internal/servers', text: 'Limits' }), '.')),
+        card('View a linked server', '/join, under the form', P.join.length ? list('join', P.join, true) : h('p', { class: 'sa-note', text: 'No partners are shown there.' }),
+          edit ? h('div', { class: 'in-tools in-add' }, joined.length < P.max ? pick : h('span', { class: 'sa-note', text: `${P.max} fit. Remove one to add another.` }),
+            P.custom ? h('button', { type: 'button', class: 'btn btn-quiet', text: 'Use the front page’s first two', onclick: () => send({ join: null }) }) : null) : null,
+          P.custom ? null : h('p', { class: 'sa-note', text: 'These are the front page’s first two, until you change something here.' }))));
+    // the button that was pressed keeps the focus, or the other one when its server can't go further
+    if (focus) {
+      const at = (f) => main.querySelector(`[data-at="${f}"]:not(:disabled)`);
+      (at(focus) || at(focus.replace(/(-?)1$/, (m, minus) => (minus ? '1' : '-1'))))?.focus();
+    }
+  }
+  async function loadPartners() {
+    try { P = await api('/api/internal/partners'); renderPartners(); } catch (e) { main.replaceChildren(card('Partners', null, h('p', { class: 'sa-err', text: e.message }))); }
   }
 
   // ---------- changelog ----------
@@ -346,5 +396,5 @@
     try { R = await api('/api/internal/roles'); renderRoles(); } catch (e) { main.replaceChildren(card('Roles', null, h('p', { class: 'sa-err', text: e.message }))); }
   }
 
-  ({ roles: loadRoles, changelog: loadChangelog })[document.body.dataset.tab]?.() ?? loadServers();
+  ({ roles: loadRoles, changelog: loadChangelog })[document.body.dataset.tab]?.() ?? (document.body.dataset.part === 'partners' ? loadPartners() : loadServers());
 })();

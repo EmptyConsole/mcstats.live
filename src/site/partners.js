@@ -1,8 +1,9 @@
-// "Our partners" on the landing page, and the first two of them under the form on /join: which servers' banners are there. The site's operators choose on /internal/servers
-// (src/site/internal.js; server_limits.featured in the DIRECTORY).
+// "Our partners" on the landing page, and the two under the form on /join: which servers' banners are there, and in what order. The
+// site's operators choose on /internal/servers and its Partners part (src/site/internal.js); it's server_limits.featured and
+// position, and site_settings join_partners, in the DIRECTORY.
 //
-// Two were made by hand and are in public/index.html, each marked with its server's id (data-server): the Worker takes one away when
-// it isn't chosen any more. Any other server's is made here, in the same shape, from what its admins have set as its name, icon,
+// Two were made by hand and are in public/index.html, each marked with its server's id (data-server): the Worker puts them in their
+// place, or leaves one out when it isn't chosen any more. Any other server's is made here, in the same shape, from what its admins have set as its name, icon,
 // description and address (Admin → Server). Only a public server's, since anyone can read it.
 import { tenantStub } from '../core/tenantenv.js';
 
@@ -13,7 +14,7 @@ const HAND = [
   { id: '781d18e6a1dc8825', slug: 'plex-smp', name: 'PLEX SMP', icon: '/partners/plex-smp.png' },
 ];
 export const BY_HAND = HAND.map((s) => s.id);
-const ON_JOIN = 2; // how many /join has room for
+export const ON_JOIN = 2; // how many /join has room for
 let kept = { at: 0, value: null };
 export const forgetPartners = () => { kept = { at: 0, value: null }; };
 
@@ -49,47 +50,70 @@ function joinRow(s) {
       `;
 }
 
-const joinRows = (servers) => servers.slice(0, ON_JOIN).map(joinRow).join('');
+// The row an id stands for: { id, slug, name, public, closed_at }. One made by hand is known even where there's no such server (a
+// developer's machine); its banner and icon are the ones made for it.
+const handOf = (id) => HAND.find((s) => s.id === id);
+const whole = (r) => (r.slug ? r : { ...r, ...handOf(r.id), public: 1, closed_at: null });
+const shows = (r) => !!(r.slug && r.public && !r.closed_at);
 
-// { gone: ids of the ones by hand that aren't to show, more: the others' banners, join: the rows on /join }. When it can't be looked up, the page is as it comes.
-async function homePartners(env) {
+// What's chosen, whether or not it can show: { home: rows in order, join: rows in order, custom }. /join has the first two of the
+// landing page's until someone picks its own (site_settings join_partners, a JSON list of ids).
+export async function chosenPartners(env) {
+  const [home, picked, set] = (await env.DIRECTORY.batch([
+    env.DIRECTORY.prepare(`SELECT l.server_id AS id, s.slug, s.name, s.public, s.closed_at FROM server_limits l LEFT JOIN servers s ON s.id = l.server_id
+      WHERE l.featured = 1 ORDER BY l.position, l.server_id`),
+    env.DIRECTORY.prepare(`SELECT j.value AS id, s.slug, s.name, s.public, s.closed_at
+      FROM json_each((SELECT value FROM site_settings WHERE key = 'join_partners')) j LEFT JOIN servers s ON s.id = j.value ORDER BY j.key`),
+    env.DIRECTORY.prepare("SELECT 1 FROM site_settings WHERE key = 'join_partners'"),
+  ])).map((r) => r.results);
+  const known = (list) => list.filter((r) => r.slug || handOf(r.id)).map(whole);
+  const custom = set.length > 0, all = known(home);
+  return { home: all, custom, join: custom ? known(picked) : all.filter(shows).slice(0, ON_JOIN) };
+}
+
+// { home: [{ id, html }] in order (html is null for one made by hand: the page has it), join: the rows on /join }. Null when it
+// can't be looked up: the pages are then as they come.
+async function partners(env) {
   if (kept.value && Date.now() - kept.at < KEEP_MS) return kept.value;
   try {
-    const { results } = await env.DIRECTORY.prepare(
-      'SELECT l.server_id AS id, l.featured, s.slug, s.name, s.public, s.closed_at FROM server_limits l LEFT JOIN servers s ON s.id = l.server_id WHERE l.featured = 1 OR l.server_id IN (?, ?) ORDER BY l.position'
-    ).bind(...BY_HAND).all();
-    const hidden = (r) => !r.featured || (r.slug && (!r.public || r.closed_at));
-    const others = results.filter((r) => r.slug && !BY_HAND.includes(r.id) && !hidden(r));
-    const more = (await Promise.all(others.map(async (r) => {
+    const { home, join } = await chosenPartners(env);
+    const on = [...new Map([...home, ...join].filter(shows).map((r) => [r.id, r])).values()];
+    // what its admins have set as its icon, description and address, from its own object
+    const own = new Map(await Promise.all(on.map(async (r) => {
+      if (handOf(r.id)) return [r.id, { ...handOf(r.id), slug: r.slug }];
       try {
-        const own = await tenantStub(env, r.id).banner();
-        return own ? { ...r, ...own } : null;
+        const its = await tenantStub(env, r.id).banner();
+        return [r.id, its && { ...r, ...its }];
       } catch (err) {
         console.error(`partners: ${r.slug}:`, err.message);
-        return null;
+        return [r.id, null];
       }
-    }))).filter(Boolean);
-    const gone = results.filter((r) => BY_HAND.includes(r.id) && hidden(r)).map((r) => r.id);
-    // in the landing page's order: the ones by hand first
-    const hand = HAND.filter((s) => !gone.includes(s.id)).map((s) => ({ ...s, slug: results.find((r) => r.id === s.id)?.slug || s.slug }));
-    kept = { at: Date.now(), value: { gone, more: more.map(banner).join(''), join: joinRows([...hand, ...more]) } };
+    })));
+    const ready = (list) => list.map((r) => own.get(r.id)).filter(Boolean);
+    kept = { at: Date.now(), value: {
+      home: ready(home).map((s) => ({ id: s.id, html: handOf(s.id) ? null : banner(s) })),
+      join: ready(join).map(joinRow).join(''),
+    } };
   } catch (err) {
     console.error('partners:', err.message);
-    kept = { at: Date.now(), value: kept.value || { gone: [], more: '', join: joinRows(HAND) } };
+    kept = { at: Date.now(), value: kept.value };
   }
   return kept.value;
 }
 
-// Puts them on the landing page as it's sent (src/index.js homePage).
-export async function withPartners(rw, env) {
-  const { gone, more } = await homePartners(env);
-  if (gone.length) rw = rw.on('article.home-partner[data-server]', { element(e) { if (gone.includes(e.getAttribute('data-server'))) e.remove(); } });
-  return more ? rw.on('.home-partner-open', { element(e) { e.before(more, { html: true }); } }) : rw;
+// The landing page's html with its banners in the chosen order (src/index.js homePage): the ones made by hand are lifted out of the
+// page and put back in their places among the others.
+export async function withPartners(html, env) {
+  const chosen = await partners(env);
+  if (!chosen) return html;
+  const made = new Map();
+  const rest = html.replace(/<article class="home-partner" data-server="([^"]+)"[\s\S]*?<\/article>\s*/g, (all, id) => { made.set(id, all); return ''; });
+  return rest.replace('<div class="home-partner-open">', (open) => chosen.home.map((s) => s.html ?? made.get(s.id) ?? '').join('') + open);
 }
 
-// The first two on /join (src/index.js joinHtml); public/js/site/site.js keeps them under the form it draws.
+// The ones on /join (src/index.js joinHtml); public/js/site/site.js keeps them under the form it draws.
 export async function withJoinPartners(rw, env) {
-  const { join } = await homePartners(env);
+  const join = (await partners(env))?.join ?? HAND.map(joinRow).join('');
   return join ? rw.on('#site-main', { element(e) {
     e.append(`<section class="join-partners" id="join-partners" data-where="partners" aria-labelledby="join-partners-title">
       <h2 class="join-partners-title" id="join-partners-title">Or check out one of our partners:</h2>

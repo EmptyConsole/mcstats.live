@@ -5,6 +5,7 @@
 //   GET  /internal/analytics       the site's own numbers (src/site/siteanalytics.js), at /site-analytics before
 //   GET  /internal/github          who has been committing (read from GitHub by the page itself)
 //   GET  /internal/servers         "Servers and limits": every server with its tier and what it has used of its limits
+//   GET  /internal/servers/partners   its second part: which partners are on the front page and /join, and in what order
 //   GET  /internal/changelog       what changed on the site and in the mod, by day (src/site/changelog.js)
 //   GET  /internal/roles           who may see these pages: super admins only
 //   All of them are public/internal.html, with its tabs put in here; the first two are drawn by public/js/site/site-analytics.js,
@@ -12,6 +13,8 @@
 //
 //   GET  /api/internal/servers     { me, week, tiers, servers: [{ id, slug, name, public, created_at, tier, limits, featured, used, updated_at }] }
 //   POST /api/internal/servers     { id, tier?, limits?: { metric: number | null }, featured? }   null: back to its tier's own
+//   GET  /api/internal/partners    { me, max, custom, home: [{ id, slug, name, public }], join: [the same], servers: every public one }
+//   POST /api/internal/partners    { home: [ids, all of them] } | { join: [ids, at most max] | null }   null: the front page's first ones
 //   GET  /api/internal/changelog   the changelog as data (src/site/changelog.js)
 //   GET  /api/internal/roles       { supers, people: [{ email, pages, edit, added_by, added_at, has_account }] }
 //   POST /api/internal/roles       { email, pages: [], edit } | { email, remove: true }
@@ -28,10 +31,11 @@ import { GTAG } from '../pages/gtag.js';
 import { cleanLimits, MAX_LIMIT, METRIC_IDS, METRICS, TIERS, WEEK, weekOf, weekStart } from '../usage/limits.js';
 import { changelog } from './changelog.js';
 import { cleanPages, GRANTS, insider, postBody } from './insiders.js';
-import { forgetPartners } from './partners.js';
+import { chosenPartners, forgetPartners, ON_JOIN } from './partners.js';
 
 const ROOT = '/internal';
 const TABS = { analytics: 'Site analytics', github: 'GitHub stats', servers: 'Servers and limits', changelog: 'Changelog', roles: 'Roles' };
+const PARTS = { servers: ['partners'] }; // a page's other parts, at /internal/<page>/<part>
 const SCRIPTS = { '/js/site/site-analytics.js': ['analytics', 'github'], '/js/site/internal.js': ['servers', 'changelog', 'roles'] };
 const OLD = '/site-analytics';
 const MAX_PEOPLE = 50;
@@ -73,14 +77,14 @@ export async function internalPage(request, env, url) {
     if (!SCRIPTS[p].some((t) => me.pages.includes(t))) return refuse();
     res = await env.ASSETS.fetch(new Request(new URL(p, url)));
   } else {
-    const tab = p.startsWith(`${ROOT}/`) ? p.slice(ROOT.length + 1) : '';
-    if (!Object.hasOwn(TABS, tab)) return to(`${ROOT}/${me.pages[0]}`);
+    const [tab, part = '', ...more] = p.startsWith(`${ROOT}/`) ? p.slice(ROOT.length + 1).split('/') : [''];
+    if (!Object.hasOwn(TABS, tab) || more.length || (part && !PARTS[tab]?.includes(part))) return to(`${ROOT}/${me.pages[0]}`);
     if (!me.pages.includes(tab)) return refuse();
     const tabs = me.pages.map((t) => `<a href="${ROOT}/${t}"${t === tab ? ' aria-current="page"' : ''}>${TABS[t]}</a>`).join('');
     const script = Object.keys(SCRIPTS).find((s) => SCRIPTS[s].includes(tab));
     res = new HTMLRewriter()
       .on('title', { element(e) { e.setInnerContent(`${TABS[tab]} · mcstats.live`); } })
-      .on('body', { element(e) { e.setAttribute('data-tab', tab); } })
+      .on('body', { element(e) { e.setAttribute('data-tab', tab); if (part) e.setAttribute('data-part', part); } })
       .on('#internal-tabs', { element(e) { e.setInnerContent(tabs, { html: true }); } })
       .on('head', { element(e) { e.append(`<script src="${script}" defer></script>`, { html: true }); } })
       .transform(await env.ASSETS.fetch(new Request(new URL(ROOT, url))));
@@ -151,6 +155,40 @@ async function changeServer(env, me, b) {
   return json({ ok: true, server: row(await find()) });
 }
 
+/* ---------- partners: which are on the front page and /join, and in what order (src/site/partners.js) ---------- */
+
+async function partnerLists(env, me) {
+  const [{ home, join, custom }, { results }] = await Promise.all([
+    chosenPartners(env), env.DIRECTORY.prepare('SELECT id, slug, name, public FROM servers WHERE closed_at IS NULL AND public = 1 ORDER BY name COLLATE NOCASE').all(),
+  ]);
+  const plain = (list) => list.map((r) => ({ id: r.id, slug: r.slug, name: r.name, public: !!r.public && !r.closed_at }));
+  return { me: { email: me.email, edit: me.edit }, max: ON_JOIN, custom, home: plain(home), join: plain(join), servers: plain(results) };
+}
+
+async function changePartners(env, me, b) {
+  if (!me.edit) return json({ error: 'You can look at the partners, but not change them.' }, 403);
+  const ids = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string') && new Set(v).size === v.length;
+  const lists = await partnerLists(env, me);
+  if (b.home !== undefined) {
+    if (!ids(b.home)) return json({ error: 'expected home: a list of servers' }, 400);
+    if (b.home.length !== lists.home.length || !lists.home.every((s) => b.home.includes(s.id))) return json({ error: 'The partners on the front page changed meanwhile. Reload the page.' }, 409);
+    if (b.home.length) await env.DIRECTORY.batch(b.home.map((id, i) => env.DIRECTORY.prepare('UPDATE server_limits SET position = ? WHERE server_id = ?').bind(i + 1, id)));
+  } else if (b.join === null) {
+    await env.DIRECTORY.prepare("DELETE FROM site_settings WHERE key = 'join_partners'").run();
+  } else {
+    if (!ids(b.join)) return json({ error: 'expected join: a list of servers' }, 400);
+    if (b.join.length > ON_JOIN) return json({ error: `Only ${ON_JOIN} fit on that page.` }, 400);
+    // (one that's there already may stay, and be moved, while it's private: it just doesn't show)
+    const can = new Set([...lists.servers, ...lists.home.filter((s) => s.public), ...lists.join].map((s) => s.id));
+    if (!b.join.every((id) => can.has(id))) return json({ error: 'Only a public server can be there.' }, 409);
+    await env.DIRECTORY.prepare("INSERT INTO site_settings (key, value, set_by, set_at) VALUES ('join_partners', ?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = excluded.value, set_by = excluded.set_by, set_at = excluded.set_at")
+      .bind(JSON.stringify(b.join), me.email, now()).run();
+  }
+  forgetPartners();
+  console.log(`internal: ${me.email} set the partners on ${b.home ? 'the front page' : '/join'} to ${JSON.stringify(b.home ?? b.join)}`);
+  return json({ ok: true, ...(await partnerLists(env, me)) });
+}
+
 /* ---------- roles ---------- */
 
 async function people(env) {
@@ -188,14 +226,15 @@ async function changeRole(env, me, b) {
 export async function handleInternal(request, env, url) {
   const me = await insider(request, env, url);
   const what = url.pathname.slice('/api/internal/'.length);
-  const known = ['servers', 'changelog', 'roles'].includes(what);
-  if (!me || (known && !me.pages.includes(what))) return json({ error: 'not authorized' }, 403);
+  const known = ['servers', 'partners', 'changelog', 'roles'].includes(what);
+  // (Partners is a part of Servers and limits: whoever sees that sees it)
+  if (!me || (known && !me.pages.includes(what === 'partners' ? 'servers' : what))) return json({ error: 'not authorized' }, 403);
   if (!known) return json({ error: 'not found' }, 404);
   if (what === 'changelog') return request.method === 'GET' ? json(changelog()) : json({ error: 'method not allowed' }, 405);
-  if (request.method === 'GET') return json(what === 'servers' ? await servers(env, me) : await people(env));
+  if (request.method === 'GET') return json(await { servers, partners: partnerLists, roles: people }[what](env, me));
   const r = await postBody(request, url);
   if (r instanceof Response) return r;
   const few = await limit(env, [[`internal:${me.email}`, 120, 600]]);
   if (!few.ok) return tooMany(few.retry);
-  return what === 'servers' ? changeServer(env, me, r.b) : changeRole(env, me, r.b);
+  return { servers: changeServer, partners: changePartners, roles: changeRole }[what](env, me, r.b);
 }

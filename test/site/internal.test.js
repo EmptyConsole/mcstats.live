@@ -130,4 +130,48 @@ describe('servers and limits', () => {
     await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { public: false, password: s.password, confirm: s.password } });
     expect(await shown()).toEqual(BY_HAND);
   });
+
+  it('puts the partners on the home page in the order chosen, and any two public servers on /join', async () => {
+    const on = async (path, what) => { forgetPartners(); return [...(await (await call(path)).text()).matchAll(new RegExp(`<(?:article|a) class="${what}" data-server="([^"]+)"`, 'g'))].map((m) => m[1]); };
+    const home = () => on('/', 'home-partner'), join = () => on('/join', 'join-partner');
+    const lists = async (cookie = op) => (await call('/api/internal/partners', { cookie })).json();
+    const [a, b] = [await makeServer('in-join-a'), await makeServer('in-join-b')];
+    await call(`/${a.slug}/api/admin/server`, { method: 'POST', cookie: a.cookie, body: { public: true } });
+    const now = (await lists()).home.map((x) => x.id);
+    expect(now.slice(0, 2)).toEqual(BY_HAND);
+    expect(await lists()).toMatchObject({ custom: false, max: 2, join: BY_HAND.map((id) => ({ id })) });
+
+    // the home page's order, which /join follows until it has its own
+    const turned = [BY_HAND[1], BY_HAND[0], ...now.slice(2)];
+    expect((await post('partners', { home: turned })).status).toBe(200);
+    expect((await home()).slice(0, 2)).toEqual([BY_HAND[1], BY_HAND[0]]);
+    expect(await (await call('/')).text()).toContain('play.wysterncraft.xyz'); // the whole banner moved
+    expect(await join()).toEqual([BY_HAND[1], BY_HAND[0]]);
+    expect((await post('partners', { home: [BY_HAND[0]] })).status).toBe(409);
+
+    // its own: any public server, two at most
+    expect(await (await post('partners', { join: [a.id, BY_HAND[0]] })).json()).toMatchObject({ custom: true, join: [{ id: a.id }, { id: BY_HAND[0] }] });
+    expect(await join()).toEqual([a.id, BY_HAND[0]]);
+    expect((await home())).not.toContain(a.id);
+    expect((await post('partners', { join: [b.id] })).status).toBe(409); // private
+    for (const bad of [{}, { join: 'x' }, { join: [a.id, a.id] }, { join: [a.id, ...BY_HAND] }, { home: 1 }]) expect((await post('partners', bad)).status, JSON.stringify(bad)).toBe(400);
+    expect((await post('partners', { join: [] })).status).toBe(200);
+    expect(await (await call('/join')).text()).not.toContain('join-partners');
+    await post('partners', { join: null });
+    expect(await join()).toEqual([BY_HAND[1], BY_HAND[0]]);
+
+    // who may: whoever sees Servers and limits looks, and only those who may change servers change it
+    const email = 'arranger@example.org', helper = await accountCookie(email);
+    for (const cookie of ['', a.cookie, helper]) {
+      expect(await status('/api/internal/partners', cookie)).toBe(403);
+      expect(await status('/internal/servers/partners', cookie)).toBe(403);
+      expect((await post('partners', { join: [] }, cookie)).status).toBe(403);
+    }
+    await post('roles', { email, pages: ['servers'], edit: false });
+    expect(await status('/internal/servers/partners', helper)).toBe(200);
+    expect((await lists(helper)).me).toEqual({ email, edit: false });
+    expect((await post('partners', { join: [] }, helper)).status).toBe(403);
+    expect(await (await call('/internal/servers/partners', { cookie: op })).text()).toContain('data-part="partners"');
+    expect((await call('/internal/servers/nope', { cookie: op })).status).toBe(302);
+  });
 });

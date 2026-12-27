@@ -122,6 +122,16 @@
     .in-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 12px; }
     .in-tools .adm-input { width: 220px; }
     .in-tools .sa-note { margin: 0 0 0 auto; }
+    .in-parts { display: flex; gap: 18px; margin: 0 0 14px; border-bottom: 1px solid var(--grid); font-size: 14px; font-weight: 600; }
+    .in-parts a { padding: 6px 1px 8px; color: var(--ink-2); text-decoration: none; }
+    .in-parts a:hover { color: var(--ink); }
+    .in-parts a[aria-current] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--series-1); }
+    .in-parts a:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+    .in-order .in-place { min-width: 1.2em; font: 400 20px/1 var(--px-20); color: var(--muted); }
+    .in-order .btn:disabled { opacity: .35; }
+    .in-tools.in-add { margin: 12px 0 0; }
+    .in-add .adm-input { width: auto; max-width: 100%; }
+    .in-add .sa-note { margin: 0; }
     .in-table { min-width: 980px; }
     .in-table td { vertical-align: middle; }
     .in-table .in-name { min-width: 170px; max-width: 240px; overflow-wrap: anywhere; }

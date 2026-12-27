@@ -151,7 +151,7 @@ async function homePage(request, env, url, ctx) {
     env.ASSETS.fetch(new Request(new URL('/', url))), request.method === 'HEAD' ? '' : homeScript(env, ctx),
   ]);
   if (!res.ok || !(res.headers.get('Content-Type') || '').includes('text/html')) return res;
-  let rw = await withPartners(absoluteOgImage(new HTMLRewriter(), url), env);
+  let rw = absoluteOgImage(new HTMLRewriter(), url);
   if (example) rw = rw.on('script[src="/js/home/home.js"]', { element(e) { e.before(example, { html: true }); } });
   if (lang !== 'en') {
     rw = rw
@@ -163,8 +163,10 @@ async function homePage(request, env, url, ctx) {
         e.before(`<script src="/i18n/${lang}.js" defer></script><script src="/i18n/home/${lang}.js" defer></script>`, { html: true });
       } });
   }
-  const out = rw.transform(res);
+  // with our partners' banners in their order (src/site/partners.js)
+  const out = rw.transform(new Response(await withPartners(await res.text(), env), res));
   const headers = new Headers(out.headers);
+  headers.delete('Content-Length');
   headers.delete('ETag');
   headers.delete('Last-Modified');
   headers.set('Cache-Control', 'private, no-cache');

@@ -451,7 +451,8 @@ instead of a panel's; its button runs the width of the card.
   and the number beside it always says the same, so colour is never the only sign. Under it, one line of what's counted and what happens at the limit.
 - An ordinary mod update's notice (`.mod-update-plain`) isn't shown on a phone, upright or on its side; an urgent one, or a mod that has stopped reporting, is.
 - **Warnings** are the mod update's notice (`.mod-update`), yellow, or with a red edge once a limit is reached. A box over the page (`.usage-dialog`) only when something has stopped, once a week.
-- `/internal/servers` has the same bars, 4px, one in each cell; a limit of the server's own is bold.
+- `/internal/servers` has the same bars, 4px, one in each cell; a limit of the server's own is bold. Its two parts, **Limits** and **Partners**, are links under the title
+  (`.in-parts`), the current one with a 2px accent line; Partners' lists are moved with ↑ and ↓ and saved as you click.
 
 ## Site analytics
 
