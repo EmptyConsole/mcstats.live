@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-27 · ShyGuyGameDev · 8x commits
+## 2026-12-27 · ShyGuyGameDev · 9x commits
+
+### Internal pages: Servers and limits keeps when each mod was last heard from when a new week starts
+
+#### Website
+
+- **When a server's mod was last heard from** no longer goes hours out of date on Servers and limits for the first minutes of a new week.
 
 ### Internal pages: Servers and limits says when each server's mod was last heard from, or that it was never linked
 

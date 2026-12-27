@@ -104,6 +104,10 @@ describe('servers and limits', () => {
     // and the newer of the two counts
     await runInDurableObject(stub, (t) => { t.put('LAST_UPLOAD_AT', then + 3600); t.load(); return t.meter.check(); });
     expect((await find()).heard_at).toBe(then + 3600);
+    // a new week has no report yet: last week's still says
+    await env.DIRECTORY.prepare("UPDATE server_usage SET week = '2020-01-06' WHERE server_id = ?").bind(s.id).run();
+    expect(await find()).toMatchObject({ heard_at: then + 3600, used: null });
+    await runInDurableObject(stub, (t) => t.meter.check());
   });
 
   it('changes a tier and single limits, which the server goes by at once', async () => {

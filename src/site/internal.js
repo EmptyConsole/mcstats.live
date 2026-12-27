@@ -96,20 +96,21 @@ export async function internalPage(request, env, url) {
 /* ---------- servers and limits ---------- */
 
 const parsed = (text) => { try { return JSON.parse(text); } catch { return null; } };
-const COLS = `s.id, s.slug, s.name, s.public, s.created_at, l.tier, l.limits, l.featured, u.data, u.updated_at, c.data AS census
+const COLS = `s.id, s.slug, s.name, s.public, s.created_at, l.tier, l.limits, l.featured, u.data, u.updated_at, c.data AS census,
+  (SELECT MAX(json_extract(h.data, '$.heard')) FROM server_usage h WHERE h.server_id = s.id) AS heard
   FROM servers s LEFT JOIN server_limits l ON l.server_id = s.id LEFT JOIN server_usage u ON u.server_id = s.id AND u.week = ?1
   LEFT JOIN server_census c ON c.server_id = s.id`;
 // When a server's mod last sent anything (unix seconds), 0 if it never has, null if the server hasn't said yet. Its ten-minute report
-// says (src/usage/meter.js), and so does the site's census, which is older but there from before a week's first report.
-function heardAt(used, census) {
-  const said = [used?.heard, census && 'last_upload_at' in census ? census.last_upload_at || census.first_upload_at || 0 : null].filter(Number.isFinite);
+// says (src/usage/meter.js; the newest of any week's, since a new week starts with none), and so does the site's census, which is older.
+function heardAt(heard, census) {
+  const said = [heard, census && 'last_upload_at' in census ? census.last_upload_at || census.first_upload_at || 0 : null].filter(Number.isFinite);
   return said.length ? Math.max(...said) : null;
 }
 const usedOf = (data) => data && Object.fromEntries(Object.entries(data).filter(([k]) => k !== 'heard'));
 const row = (r) => ({
   id: r.id, slug: r.slug, name: r.name, public: !!r.public, created_at: r.created_at,
   tier: r.tier === 'partner' ? 'partner' : 'basic', limits: cleanLimits(r.limits), featured: !!r.featured,
-  used: usedOf(parsed(r.data)), updated_at: r.updated_at ?? null, heard_at: heardAt(parsed(r.data), parsed(r.census)),
+  used: usedOf(parsed(r.data)), updated_at: r.updated_at ?? null, heard_at: heardAt(r.heard, parsed(r.census)),
 });
 
 async function servers(env, me) {
