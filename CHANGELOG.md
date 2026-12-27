@@ -32,7 +32,7 @@ Nothing yet.
 
 - **The changelog says who made each change**: every heading ends with the person's name. The older ones were filled in from the commit history.
 - **GitHub stats: Who committed has People and Agents buttons.** Agents shows which agent commits were made with, like Claude or Cursor, and Human for those made without one.
-- **Internal pages: a Changelog page**, for the site's operators. It has this changelog and the mod's, updates by itself with every deploy, and filters by time, section and who made the change.
+- **Internal pages: a Changelog page**, for the site's operators. It has this changelog and the mod's, updates by itself with every deploy, and filters by time, section and who made the change. Everyone who can see any internal page sees it.
 
 ## 2026-12-27 · automagicle
 

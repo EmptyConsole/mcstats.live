@@ -1513,7 +1513,7 @@ engines are kept out (`X-Robots-Tag`, a robots tag, and `/robots.txt`). `/site-a
 | `/internal/analytics` | the site's own numbers ([Site analytics](#site-analytics)) |
 | `/internal/github` | who has been committing |
 | `/internal/servers` | **Servers and limits**: every server with its tier and what it has used of its [limits](#usage-limits). Tier, single limits, and whether it's under **Our partners** on the landing page are changed here |
-| `/internal/changelog` | **Changelog**: `CHANGELOG.md` and `mod/CHANGELOG.md`, with filters for time, website or mod, section, and who |
+| `/internal/changelog` | **Changelog**: `CHANGELOG.md` and `mod/CHANGELOG.md`, with filters for time, website or mod, section, and who. Everyone who's let in to any of these sees it |
 | `/internal/roles` | which accounts see which of these, and who may change servers: super admins only |
 
 **Who gets in**: the super admins (`SUPER_ADMIN_EMAIL`), and the accounts they let in (`internal_access`), signed in to their mcstats account. Anyone else gets a plain **Not authorized** page

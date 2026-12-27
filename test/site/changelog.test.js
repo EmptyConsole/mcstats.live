@@ -28,17 +28,17 @@ describe('the page’s data', () => {
     for (const [, id] of FULL.matchAll(/\(mod\/CHANGELOG\.md#([^)]+)\)/g)) expect(releases.has(id), id).toBe(true);
   });
 
-  it('is only for those let in to it, and only to read', async () => {
+  it('is for everyone who may see any internal page, nobody else, and only to read', async () => {
     const helper = await accountCookie('reader@example.org');
     expect((await get('')).status).toBe(403);
     expect((await get(helper)).status).toBe(403);
     const grant = (pages) => call('/api/internal/roles', { method: 'POST', cookie: op, body: { email: 'reader@example.org', pages } });
-    await grant(['github']);
-    expect((await get(helper)).status).toBe(403);
-    expect((await grant(['changelog'])).status).toBe(200);
+    expect((await grant(['github'])).status).toBe(200);
     expect((await get(helper)).status).toBe(200);
     expect((await call('/internal/changelog', { cookie: helper })).status).toBe(200);
     expect((await call('/api/internal/servers', { cookie: helper })).status).toBe(403);
+    await call('/api/internal/roles', { method: 'POST', cookie: op, body: { email: 'reader@example.org', remove: true } });
+    expect((await get(helper)).status).toBe(403);
     expect((await call('/api/internal/changelog', { method: 'POST', cookie: op, body: {} })).status).toBe(405);
   });
 });

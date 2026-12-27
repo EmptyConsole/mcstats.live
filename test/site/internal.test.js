@@ -62,12 +62,13 @@ describe('who gets in', () => {
     expect((await call('/internal', { cookie: helper })).headers.get('Location')).toBe('/internal/github');
     const html = await (await call('/internal/github', { cookie: helper })).text();
     expect(html).not.toContain('/internal/servers');
-    for (const p of ['/internal/analytics', '/internal/servers', '/internal/roles', '/js/site/internal.js', '/api/internal/servers', '/api/internal/changelog', '/api/site-analytics/data']) expect(await status(p, helper), p).toBe(403);
+    expect(html).toContain('/internal/changelog'); // (everyone who's in sees that one)
+    for (const p of ['/internal/analytics', '/internal/servers', '/internal/roles', '/api/internal/servers', '/api/internal/roles', '/api/site-analytics/data']) expect(await status(p, helper), p).toBe(403);
     expect(await status('/api/site-analytics/days', helper)).toBe(200);
     // only super admins hand these out, and never to themselves by another's request
     expect((await post('roles', { email, pages: ['servers'], edit: true }, helper)).status).toBe(403);
     expect((await post('roles', { email: 'x@example.org', pages: ['servers'] }, op, { Origin: 'https://evil.example' })).status).toBe(403);
-    for (const bad of [{ email, pages: [] }, { email, pages: ['roles'] }, { email: 'nope', pages: ['github'] }, { email: OPERATOR, pages: ['github'] }]) expect((await post('roles', bad)).status).toBe(400);
+    for (const bad of [{ email, pages: [] }, { email, pages: ['roles'] }, { email, pages: ['changelog'] }, { email: 'nope', pages: ['github'] }, { email: OPERATOR, pages: ['github'] }]) expect((await post('roles', bad)).status).toBe(400);
     expect((await (await post('roles', { email, remove: true })).json()).people).toEqual([]);
     expect(await status('/internal/github', helper)).toBe(403);
   });

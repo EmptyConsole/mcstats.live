@@ -313,7 +313,7 @@
   }
 
   // ---------- roles ----------
-  const GRANTS = [['analytics', 'Site analytics'], ['github', 'GitHub stats'], ['servers', 'Servers and limits'], ['changelog', 'Changelog']];
+  const GRANTS = [['analytics', 'Site analytics'], ['github', 'GitHub stats'], ['servers', 'Servers and limits']];
   let R = null;
   function renderRoles(said = '') {
     const err = h('p', { class: 'sa-err', role: 'alert', text: said, hidden: !said });
@@ -348,7 +348,7 @@
       bad.hidden = true;
       send({ email: email.value, pages: picks.filter((p) => p.box.checked).map((p) => p.id), edit: edit.checked }, bad);
     });
-    main.replaceChildren(head('Roles', h('span', { text: 'Who may see the internal pages, and change servers. Only super admins see this one.' })),
+    main.replaceChildren(head('Roles', h('span', { text: 'Who may see the internal pages, and change servers. Everyone here sees Changelog too; only super admins see this one.' })),
       card('Accounts', 'saved as you click', h('div', { class: 'sa-scroll' }, h('table', { class: 'sa-table in-roles' },
         h('thead', {}, h('tr', {}, h('th', { text: 'Account' }), ...GRANTS.map(([, n]) => h('th', { text: n })), h('th', { text: 'May change servers' }), h('th', { 'aria-label': 'Remove' }))),
         h('tbody', {}, ...supers, ...people))), err),

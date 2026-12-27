@@ -7,8 +7,10 @@ import { accountOf } from '../accounts/account.js';
 import { isSuper } from '../accounts/roles.js';
 import { json } from '../core/util.js';
 
-// The pages an account can be given, in the order of their tabs; Roles comes after them, for super admins.
-export const GRANTS = ['analytics', 'github', 'servers', 'changelog'];
+// The pages an account can be given, in the order of their tabs. Changelog comes after them, for everyone who's in at all (it holds
+// nothing about servers or accounts), and Roles last, for super admins.
+export const GRANTS = ['analytics', 'github', 'servers'];
+const FOR_ALL = ['changelog'];
 export const cleanPages = (v) => GRANTS.filter((p) => (Array.isArray(v) ? v : String(v || '').split(',')).includes(p));
 
 export const local = (url) => url.hostname === 'localhost' || url.hostname === '127.0.0.1';
@@ -19,10 +21,10 @@ export async function insider(request, env, url) {
   // a developer's own machine with DEV_NO_AUTH: whoever DEV_EMAIL is, as everywhere else on the site
   if (!email && env.DEV_NO_AUTH === '1' && local(url) && env.DEV_EMAIL) email = env.DEV_EMAIL.toLowerCase();
   if (!email) return null;
-  if (isSuper(env, { email })) return { email, super: true, pages: [...GRANTS, 'roles'], edit: true };
+  if (isSuper(env, { email })) return { email, super: true, pages: [...GRANTS, ...FOR_ALL, 'roles'], edit: true };
   const row = await env.DIRECTORY.prepare('SELECT pages, edit FROM internal_access WHERE email = ?').bind(email).first();
   const pages = cleanPages(row?.pages);
-  return pages.length ? { email, super: false, pages, edit: !!row.edit && pages.includes('servers') } : null;
+  return pages.length ? { email, super: false, pages: [...pages, ...FOR_ALL], edit: !!row.edit && pages.includes('servers') } : null;
 }
 
 // A POST's JSON body, from this site's own pages only: { b }, or a Response when it isn't one.
