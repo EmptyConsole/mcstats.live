@@ -11,6 +11,8 @@
 //     wrong (a line lost or sent late) is put right by the next one.
 // The list also says who's AFK (mod 2.17.0, src/stats/afk.js), so a badge turns to "AFK" the moment the mod notices and
 // back the moment the player moves again.
+// And who's vanished (mod 2.33.0): those are kept apart (st.vanished), and only the pages of this server's admins are sent
+// them, as a list of their own beside everyone else's. Every other page is told nothing, not even that something changed.
 // With no list for ONLINE_FRESH_SECONDS (the mod isn't running, or the server is asleep) what this
 // knows is marked stale, and pages go back to the once-a-minute check's numbers.
 // On a network (src/stats/backends.js) each backend sends its own list and its own lines: each list is kept apart
@@ -68,6 +70,7 @@ export class Presence extends DurableObject {
       // st: { reportAt (ms the last list arrived), up, stopping, players: [{ uuid, name, afk? }] (as the server
       // names them; afk: when an AFK player stopped, unix seconds), since: { uuid: ms }, joins: { lowercased name: ms } }
       this.st = (await ctx.storage.get('st')) || { reportAt: 0, up: false, stopping: false, players: [], since: {}, joins: {} };
+      this.st.vanished ??= []; // [{ uuid, name, backend }], as players; never sent to a page that isn't an admin's
     });
   }
 
@@ -90,38 +93,46 @@ export class Presence extends DurableObject {
       server.serializeAttachment({ ign: typeof viewer.ign === 'string' ? viewer.ign : null, admin: viewer.admin === true, staff: viewer.staff === true });
       this.ctx.acceptWebSocket(server);
       await this.syncWeb();
-      server.send(JSON.stringify(await this.view()));
+      server.send(JSON.stringify(await this.view(viewer.staff === true)));
       return new Response(null, { status: 101, webSocket: client });
     }
 
-    // who's in game and who's on the website, for sending a whisper (src/live/link.js); where: each player's backend
+    // who's in game and who's on the website, for sending a whisper (src/live/link.js); where: each player's backend.
+    // vanished: on, but only for admins to know
     if (path === '/state') {
       const on = this.st.up ? this.st.players : [];
-      return json({ game: on.map((p) => p.name), where: Object.fromEntries(on.map((p) => [p.name, p.backend ?? ''])), web: this.webNames() });
+      const vanished = this.st.up ? this.st.vanished : [];
+      return json({
+        game: on.map((p) => p.name), vanished: vanished.map((p) => p.name),
+        where: Object.fromEntries([...on, ...vanished].map((p) => [p.name, p.backend ?? ''])), web: this.webNames(),
+      });
     }
 
     if (request.method !== 'POST') return json({ error: 'not found' }, 404);
     const body = await request.json().catch(() => null);
 
-    // a backend's list: { backend, players: [{ uuid, name, afk? }], stopping }, already checked by src/stats/online.js
+    // a backend's list: { backend, players: [{ uuid, name, afk?, vanished? }], stopping }, already checked by src/stats/online.js
     if (path === '/report' && body && Array.isArray(body.players)) {
       const now = Date.now();
-      const before = this.key();
-      const prev = new Set(this.st.players.map((p) => p.uuid));
+      const before = this.key(), beforeVanished = this.key(this.st.vanished);
+      const prev = new Set([...this.st.players, ...this.st.vanished].map((p) => p.uuid));
+      const wasVanished = new Set(this.st.vanished.map((p) => p.uuid));
       const backend = typeof body.backend === 'string' ? body.backend : '';
       this.st.lists ??= {};
       this.st.lists[backend] = {
         at: now, stopping: !!body.stopping,
-        players: body.stopping ? [] : body.players.map((p) => ({ uuid: p.uuid, name: p.name, backend, ...(Number.isFinite(p.afk) && { afk: p.afk }) })),
+        players: body.stopping ? [] : body.players.map((p) => ({ uuid: p.uuid, name: p.name, backend, ...(Number.isFinite(p.afk) && { afk: p.afk }), ...(p.vanished === true && { vanished: true }) })),
       };
       this.merge(now);
       const missing = [];
-      for (const p of this.st.players) if (!prev.has(p.uuid) && !this.st.since[p.uuid]) missing.push(p);
+      for (const p of [...this.st.players, ...this.st.vanished]) if (!prev.has(p.uuid) && !this.st.since[p.uuid]) missing.push(p);
+      // someone who stops being vanished is on from now: an earlier time would say they'd been there all along
+      for (const p of this.st.players) if (wasVanished.has(p.uuid)) this.st.since[p.uuid] = now;
       await this.fillSince(missing, now);
       this.prune(now);
       await this.save();
       // a change goes out at once; an unchanged list still goes out, so pages know it's current
-      await this.broadcast(before !== this.key());
+      await this.broadcast(before !== this.key(), beforeVanished !== this.key(this.st.vanished));
       return json({ ok: true });
     }
 
@@ -169,8 +180,8 @@ export class Presence extends DurableObject {
   }
 
   // What a list looks like, to tell whether it changed.
-  key() {
-    return `${this.st.up ? 1 : 0}|${this.st.players.map((p) => `${p.uuid}:${p.name}:${p.backend ?? ''}${p.afk ? ':afk' : ''}`).sort().join(',')}`;
+  key(players = this.st.players) {
+    return `${this.st.up ? 1 : 0}|${players.map((p) => `${p.uuid}:${p.name}:${p.backend ?? ''}${p.afk ? ':afk' : ''}`).sort().join(',')}`;
   }
 
   // Every backend's list that's recent enough, together: who's on (each player once, on the backend whose list is
@@ -179,7 +190,8 @@ export class Presence extends DurableObject {
     const fresh = Object.values(this.st.lists || {}).filter((l) => now - l.at <= ONLINE_FRESH_SECONDS * 1000).sort((a, b) => a.at - b.at);
     const who = new Map();
     for (const l of fresh) for (const p of l.players) who.set(p.uuid, p);
-    this.st.players = [...who.values()];
+    this.st.players = [...who.values()].filter((p) => !p.vanished);
+    this.st.vanished = [...who.values()].filter((p) => p.vanished);
     this.st.reportAt = fresh.length ? fresh[fresh.length - 1].at : this.st.reportAt;
     this.st.up = fresh.some((l) => !l.stopping);
     this.st.stopping = !!fresh.length && fresh.every((l) => l.stopping);
@@ -203,6 +215,7 @@ export class Presence extends DurableObject {
         const left = this.st.players.filter((p) => (p.backend ?? '') !== backend);
         if (left.length !== this.st.players.length) changed = true;
         this.st.players = left;
+        this.st.vanished = this.st.vanished.filter((p) => (p.backend ?? '') !== backend);
         if (this.st.lists?.[backend]) this.st.lists[backend] = { ...this.st.lists[backend], at: e.ts, stopping: stopped, players: [] };
         const others = Object.entries(this.st.lists || {}).some(([b, l]) => b !== backend && !l.stopping && now - l.at <= ONLINE_FRESH_SECONDS * 1000);
         const up = !stopped || others;
@@ -217,6 +230,8 @@ export class Presence extends DurableObject {
       if (e.kind === 'leave' && at >= 0 && (this.st.players[at].backend ?? '') === backend) {
         this.st.players.splice(at, 1);
         changed = true;
+      } else if (this.st.vanished.some((p) => p.name.toLowerCase() === lname)) {
+        // vanished as far as the last list knows: the next one says whether they still are, and whether they've left
       } else if (e.kind === 'join' && typeof e.uuid === 'string' && e.uuid) {
         if (at >= 0) {
           // moved here from another backend: the same session, on a new backend
@@ -259,7 +274,7 @@ export class Presence extends DurableObject {
 
   // Forget start times for players no longer on, and join lines too old to use.
   prune(now) {
-    const on = new Set(this.st.players.map((p) => p.uuid));
+    const on = new Set([...this.st.players, ...this.st.vanished].map((p) => p.uuid));
     for (const uuid of Object.keys(this.st.since)) if (!on.has(uuid)) delete this.st.since[uuid];
     for (const [n, t] of Object.entries(this.st.joins)) if (now - t > JOIN_MEMORY_MS) delete this.st.joins[n];
   }
@@ -295,8 +310,9 @@ export class Presence extends DurableObject {
 
   // What pages get: { type, fresh, up, stopping, report_at, players: [{ uuid, name, start_ts, afk? }] }, with
   // hidden players left out and each person once, under their main account (afk: since when, unix seconds; someone
-  // on with two accounts is AFK only if both are).
-  async view() {
+  // on with two accounts is AFK only if both are). staff: for this server's admins, who also get vanished: [{ uuid, name,
+  // start_ts, backend }], the players on whom nobody else is to know about.
+  async view(staff = false) {
     const { hidden, alias } = await this.loadInfo();
     const people = new Map();
     for (const p of this.st.players) {
@@ -313,6 +329,17 @@ export class Presence extends DurableObject {
       } else people.set(name.toLowerCase(), { uuid, name, start_ts: since, backend: p.backend ?? '', ...(p.afk && { afk: p.afk }) });
     }
     const players = [...people.values()].sort((a, b) => a.start_ts - b.start_ts || a.name.localeCompare(b.name));
+    const vanished = [];
+    if (staff && this.st.up) {
+      for (const p of this.st.vanished) {
+        const main = alias.get(p.name.toLowerCase());
+        const name = main?.name || p.name;
+        if (hidden.has(name.toLowerCase()) || hidden.has(p.name.toLowerCase()) || people.has(name.toLowerCase())) continue;
+        if (vanished.some((v) => v.name.toLowerCase() === name.toLowerCase())) continue;
+        vanished.push({ uuid: main?.uuid || p.uuid, name, start_ts: Math.floor((this.st.since[p.uuid] || Date.now()) / 1000), backend: p.backend ?? '' });
+      }
+      vanished.sort((a, b) => a.start_ts - b.start_ts || a.name.localeCompare(b.name));
+    }
     const fresh = this.st.reportAt > 0 && Date.now() - this.st.reportAt <= ONLINE_FRESH_SECONDS * 1000;
     return {
       type: 'presence',
@@ -324,12 +351,15 @@ export class Presence extends DurableObject {
       report_at: Math.floor(this.st.reportAt / 1000),
       sent_at: Math.floor(Date.now() / 1000),
       players: this.st.up ? players : [],
+      ...(staff && { vanished }),
     };
   }
 
-  async broadcast(changed) {
+  // changed: whether what everyone sees changed; vanishedChanged: whether who's vanished did, which only admins' pages hear of.
+  async broadcast(changed, vanishedChanged = false) {
     if (!this.ctx.getWebSockets().length) return;
-    this.send(JSON.stringify({ ...(await this.view()), changed }));
+    this.send(JSON.stringify({ ...(await this.view(true)), changed: changed || vanishedChanged }), (v) => !!v.staff);
+    if (changed || !vanishedChanged) this.send(JSON.stringify({ ...(await this.view()), changed }), (v) => !v.staff);
   }
 
   // To every open page, or those whose viewer (who's signed in there) passes `to`.

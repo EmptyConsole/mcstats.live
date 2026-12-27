@@ -415,6 +415,10 @@ main {
 .chip.afk .chip-name { opacity: 0.55; }
 .chip.afk .since { color: var(--afk-quiet); font-weight: 600; letter-spacing: 0.02em; }
 .chip.afk img { filter: grayscale(0.6); opacity: 0.8; }
+/* someone vanished in game, whom only the server's admins see: faded, with "Vanished" where the time was */
+.chip.vanished .chip-name { opacity: 0.55; }
+.chip.vanished .since { font-weight: 600; }
+.chip.vanished img { opacity: 0.4; }
 /* Who's online as just heads (Heads above the list): about a chip's height, spaced a little wider; the name and
    since-when are on hover (and still read out by screen readers) */
 .chips.heads { gap: 12px 14px; }
@@ -1377,6 +1381,7 @@ a.msg-name:hover { text-decoration: underline; }
 .chat-chips { flex: 1; min-width: 0; flex-wrap: nowrap; gap: 14px; margin: 0; padding: 3px 5px 5px 3px; overflow-x: auto; scrollbar-width: none; }
 .chat-chips .chip { flex: none; }
 .chat-chips .chip:not(.afk) .since { display: none; } /* (AFK is said here too) */
+.chat-chips .chip.vanished .since { display: inline; }
 .chat-online-empty { flex: 1; font-size: 13px; }
 /* beside the last-known chips, how old they are */
 .chat-chips:not(:empty) + .chat-online-empty { flex: none; white-space: nowrap; }

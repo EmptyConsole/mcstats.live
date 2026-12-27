@@ -24,7 +24,17 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-27 · ShyGuyGameDev · 5x commits
+## 2026-12-27 · ShyGuyGameDev · 6x commits
+
+### Mod 2.33.0: vanished players aren’t shown to players or counted
+
+#### Website
+
+- **Vanished players are hidden** (needs mod 2.33.0, on Paper or a fork of it). Someone in `/vanish` isn't in Online now, the online count, the Discord bot or whisper suggestions, and the time isn't counted as played. The server's admins still see them under Online now, marked **Vanished**.
+
+#### Mod 2.33.0
+
+- Tells the website who's vanished, with EssentialsX and other plugins that mark players the same way, and keeps them out of the `/mcstats` menu's online list. [Details](mod/CHANGELOG.md#2330-2026-12-27)
 
 ### Site analytics: how much Minecraft players and servers grew since last week, in percent
 

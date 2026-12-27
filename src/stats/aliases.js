@@ -48,14 +48,15 @@ export async function playerGroup(db, { uuid = null, name = null }) {
   };
 }
 
-// { uuid, name } for a player the server mod has named by this uuid (or name), latest first: who's on now,
+// { uuid, name } for a player the server mod has named by this uuid (or name), latest first: who's on now (not
+// someone vanished: having a page would say they're there),
 // then the chat log, then gear reports. null if it never has.
 async function namedByMod(db, { uuid = null, name = null }) {
   const [col, v] = uuid ? ['uuid', uuid.toLowerCase()] : ['name', name];
   const match = (c) => (uuid ? `lower(${c}) = ?1` : `${c} = ?1 COLLATE NOCASE`);
   const tries = [
     `SELECT json_extract(o.value, '$.uuid') AS uuid, json_extract(o.value, '$.name') AS name
-     FROM backend_online s, json_each(s.players) o WHERE s.stopping = 0 AND ${match(`json_extract(o.value, '$.${col}')`)} LIMIT 1`,
+     FROM backend_online s, json_each(s.players) o WHERE s.stopping = 0 AND json_extract(o.value, '$.vanished') IS NULL AND ${match(`json_extract(o.value, '$.${col}')`)} LIMIT 1`,
     `SELECT uuid, name FROM chat WHERE ${match(col)} AND uuid IS NOT NULL AND name IS NOT NULL ORDER BY ts_ms DESC LIMIT 1`,
     `SELECT uuid, name FROM gear WHERE ${match(col)} AND uuid IS NOT NULL ORDER BY ts DESC LIMIT 1`,
   ];

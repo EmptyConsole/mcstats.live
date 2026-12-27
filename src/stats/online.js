@@ -5,6 +5,10 @@
 // On a network (src/stats/backends.js) each backend sends its own list, kept in its own row of backend_online, and
 // the lists are taken together when they're read: everyone on any backend, each player once, on the backend
 // whose list is newest (a player moving between backends is briefly on two lists).
+//
+// The mod marks a player who's vanished (mod 2.33.0: /vanish in Essentials, or another plugin's). They're kept in the list with
+// "vanished": true, but modOnline gives them apart from everyone else, so nothing that counts or names who's on has
+// them. Only the live list shows them, to the server's admins (src/live/presence.js).
 
 import { json, UUID_RE, ingestDenied } from '../core/util.js';
 import { tellPresence } from '../live/presence.js';
@@ -84,7 +88,7 @@ export async function ingestOnline(request, env) {
     }
     // the address they joined with (mod 2.19.0, src/stats/joins.js)
     const host = cleanHost(p.host);
-    players.push({ uuid, name: p.name, ...(group && { group }), ...(afk != null && { afk }), ...(host && { host }) });
+    players.push({ uuid, name: p.name, ...(group && { group }), ...(afk != null && { afk }), ...(host && { host }), ...(p.vanished === true && { vanished: true }) });
   }
   const stopping = body.stopping === true;
   // (a list sent on the way down says nothing of AFK: what the last one said about afk_after stays)
@@ -100,7 +104,7 @@ export async function ingestOnline(request, env) {
   if (Array.isArray(body.stats) && body.stats.length) await ingestStats(env.DB, body.stats, now).catch((err) => console.error('stats:', err.message));
   if (!stopping && body.perf) await ingestPerf(env.DB, body.perf, backend, now).catch((err) => console.error('perf:', err.message));
   // the live badges (src/live/presence.js), for this backend's list
-  await tellPresence(env, '/report', { backend, players: players.map(({ uuid, name, afk }) => ({ uuid, name, ...(afk != null && { afk }) })), stopping });
+  await tellPresence(env, '/report', { backend, players: players.map(({ uuid, name, afk, vanished }) => ({ uuid, name, ...(afk != null && { afk }), ...(vanished && { vanished }) })), stopping });
   // LuckPerms groups (mod 2.9.0, src/stats/teamsync.js): players' groups and the server's, and teams from them when they're the
   // source; the first ones switch the LuckPerms extension on
   if (!stopping && (players.some((p) => p.group) || Array.isArray(body.groups))) {
@@ -120,7 +124,8 @@ export async function ingestOnline(request, env) {
 }
 
 // The mod's latest lists, every backend's that's recent enough to trust, taken together:
-//   { players: [{ uuid, name, backend, afk? }], stopping, age, backends: [{ id, up, players }] } or null
+//   { players: [{ uuid, name, backend, afk? }], vanished: [the same], stopping, age, backends: [{ id, up, players }] } or null
+// (vanished: on, but hidden from the players in game: in none of the counts, and never to be named to anyone but admins)
 // (afk: when an AFK player stopped, unix seconds). stopping only when every backend heard from is stopping: the
 // network is up while any of it is. A player on two lists (moving between backends) counts once, on the newest.
 export async function modOnline(db, nowSeconds) {
@@ -140,7 +145,8 @@ export async function modOnline(db, nowSeconds) {
     for (const p of list) where.set(p.uuid, { ...p, backend: r.backend });
     backends.push({ id: r.backend, up: !r.stopping });
   }
-  const players = [...where.values()];
+  const players = [...where.values()].filter((p) => !p.vanished);
+  const vanished = [...where.values()].filter((p) => p.vanished);
   for (const b of backends) b.players = players.filter((p) => p.backend === b.id).length;
-  return { players, stopping: backends.every((b) => !b.up), age: nowSeconds - fresh[fresh.length - 1].ts, backends };
+  return { players, vanished, stopping: backends.every((b) => !b.up), age: nowSeconds - fresh[fresh.length - 1].ts, backends };
 }

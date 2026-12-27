@@ -9,6 +9,9 @@
 // aren't counted as one busy hour. A total that goes down (a new world, a reset of the stats files) starts the
 // player over from the new numbers the same way.
 //
+// Someone who was vanished for any of the time since their last numbers (mod 2.33.0: "vanished" on their entry) starts over
+// too: their total moves on, and what they did isn't counted in any hour.
+//
 // Read for a player's tiles (today and total, src/core/api.js) and for the Combat page's mob kills each day.
 
 import { marks } from './aliases.js';
@@ -21,14 +24,14 @@ const MAX_PLAYERS = 500;
 const MAX_STEP = 5_000_000;
 const PER_QUERY = 90; // bound values per statement stay under the database's 100
 
-// The mod's stats as sent: [{ uuid, mined, placed, mob_kills }], re-checked -> [{ uuid, mined, placed, mob_kills }]
+// The mod's stats as sent: [{ uuid, mined, placed, mob_kills, vanished? }], re-checked -> the same
 export function cleanStats(list) {
   if (!Array.isArray(list)) return [];
   const out = new Map();
   for (const s of list.slice(0, MAX_PLAYERS)) {
     if (!s || typeof s.uuid !== 'string' || !UUID_RE.test(s.uuid)) continue;
     if (!KEYS.every((k) => Number.isSafeInteger(s[k]) && s[k] >= 0 && s[k] < 2 ** 31)) continue;
-    out.set(s.uuid.toLowerCase(), { uuid: s.uuid.toLowerCase(), mined: s.mined, placed: s.placed, mob_kills: s.mob_kills });
+    out.set(s.uuid.toLowerCase(), { uuid: s.uuid.toLowerCase(), mined: s.mined, placed: s.placed, mob_kills: s.mob_kills, ...(s.vanished === true && { vanished: true }) });
   }
   return [...out.values()];
 }
@@ -50,7 +53,7 @@ export async function ingestStats(db, list, now) {
     const step = old ? KEYS.map((k) => r[k] - old[k]) : null;
     if (step && step.every((d) => d === 0)) continue;
     // (a total that went down, or jumped impossibly far, is a new starting point rather than play)
-    const counted = step && step.every((d) => d >= 0 && d <= MAX_STEP);
+    const counted = step && !r.vanished && step.every((d) => d >= 0 && d <= MAX_STEP);
     stmts.push(db.prepare(
       `INSERT INTO player_stats (uuid, mined, placed, mob_kills, ts) VALUES (?, ?, ?, ?, ?)
        ON CONFLICT(uuid) DO UPDATE SET mined = excluded.mined, placed = excluded.placed, mob_kills = excluded.mob_kills, ts = excluded.ts`

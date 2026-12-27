@@ -1147,6 +1147,23 @@ keyboard, and shows who's AFK now (`src/stats/afk.js`; mod 2.17.0).
   "AFK" in the tooltip. A player's page: AFK stretches on the Online strip, the total split under the tile, and each
   recent session's AFK time. The landing page doesn't show it.
 
+## Vanished players
+
+Someone vanished in game (`/vanish` in EssentialsX, or another plugin's) is hidden on the site too (mod 2.33.0, on Paper
+and its forks).
+
+- **Who decides.** The mod (`compat/Vanish`), by the "vanished" mark such plugins set on a player. It's looked at every
+  second. A list with someone new on it waits half a second, as EssentialsX vanishes a silent joiner just after they join.
+- **How it reaches the site.** `vanished: true` on their entry in the list of who's online. `modOnline` (`src/stats/online.js`)
+  gives them apart from everyone else, so whatever counts or names who's on leaves them out without having to know.
+- **What's recorded.** Nothing, for that time: no session, stint, AFK time or place in a check's count. The minute check keeps when it
+  last left each one out (the `vanished` table), so coming back within a few minutes starts a new session instead of
+  carrying the old one on. Blocks and mobs move their totals on but go in no hour (`src/stats/gamestats.js`), and the mod
+  sends no gear until they're back. Chat, deaths, advancements, joins and leaves are logged when the game says them.
+- **Who sees them.** This server's owners and admins, on the live list only: `Presence` sends their pages a `vanished` list beside the
+  players, drawn as faded chips marked **Vanished** and in no count. Other pages aren't sent it, or told that it changed.
+  Someone who comes back is "since" that moment. An admin's whisper from the site reaches them; anyone else's says there's no such player.
+
 ## Cracked or premium
 
 Beside the status at the top of a server's pages is a tag saying whether players need a paid Minecraft account to join:

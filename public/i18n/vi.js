@@ -25,6 +25,8 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "Told from the accounts its players joined with.": "Xác định từ các tài khoản mà người chơi dùng để vào.",
   // AFK: time on the server but away from the keyboard (app.js "AFK")
   "AFK": "AFK",
+  "Vanished": "Đang ẩn",
+  "Vanished in game: only this server’s admins see them here": "Đang ẩn trong game (vanish): chỉ quản trị viên của máy chủ này thấy ở đây",
   "AFK: on the server with no mouse or keyboard input for {time}": "AFK: ở trong máy chủ nhưng không dùng chuột hay bàn phím ({time})",
   "AFK: on the server but away from the keyboard": "AFK: ở trong máy chủ nhưng rời bàn phím",
   "{n} AFK": "{n} AFK",

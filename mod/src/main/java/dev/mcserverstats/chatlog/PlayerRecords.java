@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.ToLongFunction;
 
+import dev.mcserverstats.compat.Vanish;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -106,7 +107,7 @@ final class PlayerRecords {
 
 	private static List<Entry> load(MinecraftServer server) {
 		Map<UUID, Entry> out = new HashMap<>();
-		for (ServerPlayer p : server.getPlayerList().getPlayers()) out.put(p.getUUID(), of(server, p));
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) out.put(p.getUUID(), of(server, p, null));
 		Path dir = server.getWorldPath(LevelResource.PLAYER_STATS_DIR);
 		if (Files.isDirectory(dir)) {
 			try (DirectoryStream<Path> files = Files.newDirectoryStream(dir, "*.json")) {
@@ -140,7 +141,7 @@ final class PlayerRecords {
 			// someone who was online when this was read has since left: still listed, now offline
 			out.put(e.uuid(), e.online() ? withOnline(e, false) : e);
 		}
-		for (ServerPlayer p : server.getPlayerList().getPlayers()) out.put(p.getUUID(), of(server, p));
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) out.put(p.getUUID(), of(server, p, out.get(p.getUUID())));
 		return List.copyOf(out.values());
 	}
 
@@ -150,8 +151,11 @@ final class PlayerRecords {
 				e.jumps(), e.fishCaught(), e.tradedWithVillager());
 	}
 
-	private static Entry of(MinecraftServer server, ServerPlayer p) {
-		return entry(p.getUUID(), p.getScoreboardName(), true, isOp(server, p), System.currentTimeMillis(), p.getStats());
+	// Someone vanished is listed as offline, last seen when they were before (0: not known): everyone can open the menus.
+	private static Entry of(MinecraftServer server, ServerPlayer p, Entry before) {
+		boolean vanished = Vanish.on(p);
+		long seen = !vanished ? System.currentTimeMillis() : before == null ? 0 : before.lastSeenMs();
+		return entry(p.getUUID(), p.getScoreboardName(), !vanished, isOp(server, p), seen, p.getStats());
 	}
 
 	private static boolean isOp(MinecraftServer server, ServerPlayer p) {

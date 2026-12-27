@@ -5,15 +5,18 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
 import dev.mcserverstats.liveview.mc.ServerChecks;
+import dev.mcserverstats.compat.Vanish;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -49,8 +52,14 @@ import net.minecraft.world.level.block.Block;
 //     report that gets lost (a newer one replaces it before it's sent) costs nothing; for that reason the same stats
 //     ride on every report for STATS_RIDE_MS after they're taken. A player's totals add up a couple of thousand
 //     numbers, so they're read a player a tick rather than everyone's at once.
+//
+// From 2.33.0 a player who's vanished (compat/Vanish) has "vanished": true: the dashboard counts them nowhere and
+// shows them only to the server's admins. Their entry in "stats" has it too if they were vanished at any time since
+// their last numbers, so what they did then isn't counted. EssentialsX vanishes whoever joins silently a few ticks after
+// they've joined, so a list with someone new on it waits half a second, or they'd be shown to everyone for that long.
 final class OnlineReporter {
 	private static final int CHECK_TICKS = 20;
+	private static final int NEWCOMER_TICKS = 10;
 	private static final long HEARTBEAT_MS = 20_000;
 	private static final long PERF_MS = 15_000;
 	private static final long STATS_MS = 5 * 60_000;
@@ -84,6 +93,10 @@ final class OnlineReporter {
 	private final ArrayDeque<ServerPlayer> toRead = new ArrayDeque<>();
 	private final Map<UUID, int[]> read = new HashMap<>();
 	private boolean taking;
+	// players vanished at any check since their numbers were last sent
+	private final Set<UUID> hid = new HashSet<>();
+	// the list is waiting for someone new to be vanished, if they're going to be
+	private boolean waited;
 
 	OnlineReporter(Uploader uploader) {
 		this.uploader = uploader;
@@ -104,6 +117,12 @@ final class OnlineReporter {
 		if (++ticks < CHECK_TICKS) return;
 		ticks = 0;
 		List<ServerPlayer> online = new ArrayList<>(server.getPlayerList().getPlayers());
+		if (Vanish.POSSIBLE && !waited && online.stream().anyMatch(p -> !was.containsKey(p.getUUID()))) {
+			waited = true;
+			ticks = CHECK_TICKS - NEWCOMER_TICKS;
+			return;
+		}
+		waited = false;
 		online.sort(Comparator.comparing(ServerPlayer::getUUID));
 		long t = System.currentTimeMillis();
 		noteLeavers(online);
@@ -133,6 +152,10 @@ final class OnlineReporter {
 			// the address they typed to get here (2.19.0), found once when they come on
 			String host = hosts.computeIfAbsent(p.getUUID(), (u) -> Optional.ofNullable(JoinHosts.of(p))).orElse(null);
 			if (host != null) o.addProperty("host", host);
+			if (Vanish.on(p)) {
+				o.addProperty("vanished", true);
+				hid.add(p.getUUID());
+			}
 			if (afkAfter > 0 && afk.idle(p.getUUID(), t) >= afkAfter) {
 				o.addProperty("afk", true);
 				away.add(o);
@@ -223,10 +246,13 @@ final class OnlineReporter {
 			o.addProperty("mined", n[0]);
 			o.addProperty("placed", n[1]);
 			o.addProperty("mob_kills", n[2]);
+			if (hid.contains(e.getKey())) o.addProperty("vanished", true);
 			out.add(o);
 		}
 		// players who aren't on any more needn't be remembered once their last numbers are out
 		sent.keySet().retainAll(was.keySet());
+		// (whoever is still vanished is noted again as the list is made)
+		hid.clear();
 		stats = out.isEmpty() ? null : out;
 		statsUntil = t + STATS_RIDE_MS;
 	}

@@ -25,6 +25,8 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "Told from the accounts its players joined with.": "플레이어들이 접속한 계정을 보고 판단했습니다.",
   // AFK: time on the server but away from the keyboard (app.js "AFK")
   "AFK": "AFK",
+  "Vanished": "숨김",
+  "Vanished in game: only this server’s admins see them here": "게임에서 숨은 상태(vanish): 이 서버의 관리자에게만 여기 표시됩니다",
   "AFK: on the server with no mouse or keyboard input for {time}": "AFK(잠수): 서버에 있지만 마우스나 키보드 입력이 없는 상태 ({time})",
   "AFK: on the server but away from the keyboard": "AFK(잠수): 서버에 있지만 자리를 비운 상태",
   "{n} AFK": "{n} AFK",

@@ -61,10 +61,10 @@ export async function poll(env, nowSeconds, onPing = null) {
 
   const [dup, open, hidden, afkOpen, stintsOpen] = await db.batch([
     db.prepare('SELECT source FROM snapshots WHERE ts = ?').bind(ts),
-    db.prepare('SELECT id, uuid, start_ts FROM sessions WHERE end_ts >= ? AND source IS NULL').bind(ts - SESSION_GAP),
+    db.prepare(`SELECT id, uuid, start_ts FROM sessions WHERE end_ts >= ? AND source IS NULL AND ${notSinceVanished('sessions')}`).bind(ts - SESSION_GAP),
     db.prepare('SELECT name FROM hidden_players'),
     db.prepare('SELECT uuid, start_ts FROM afk WHERE end_ts >= ?').bind(ts - SESSION_GAP),
-    db.prepare('SELECT id, uuid, backend FROM stints WHERE end_ts >= ? AND source IS NULL').bind(ts - SESSION_GAP),
+    db.prepare(`SELECT id, uuid, backend FROM stints WHERE end_ts >= ? AND source IS NULL AND ${notSinceVanished('stints')}`).bind(ts - SESSION_GAP),
   ]);
   // this minute was already recorded (unless only by an import: mcstats's own check takes its place, src/admin/imports/plan.js)
   if (dup.results.some((r) => r.source == null)) return;
@@ -93,6 +93,9 @@ export async function poll(env, nowSeconds, onPing = null) {
   const afkNow = Math.min(afk.count, online);
 
   const stmts = [
+    // vanished players are in none of what follows; that they were at this check is remembered while it could matter
+    ...(mod?.vanished || []).map((p) => db.prepare('INSERT OR REPLACE INTO vanished (uuid, ts) VALUES (?, ?)').bind(p.uuid, ts)),
+    db.prepare('DELETE FROM vanished WHERE ts < ?').bind(ts - SESSION_GAP),
     ...(imported ? [db.prepare('DELETE FROM snapshots WHERE ts = ?').bind(ts), db.prepare('DELETE FROM snapshot_backends WHERE ts = ?').bind(ts)] : []),
     db.prepare('INSERT INTO snapshots (ts, up, online, max, listed, afk) VALUES (?, ?, ?, ?, ?, ?)')
       .bind(ts, up ? 1 : 0, online, max, seen.size, afkNow),
@@ -155,6 +158,10 @@ export async function poll(env, nowSeconds, onPing = null) {
   if (seen.size) await repairBlips(db, ts);
 }
 
+// SQL condition: the player of this row hasn't been vanished since it ended. A session is carried on over a missed check or
+// two, but not over time they spent vanished.
+const notSinceVanished = (t) => `NOT EXISTS (SELECT 1 FROM vanished v WHERE v.uuid = ${t}.uuid AND v.ts > ${t}.end_ts)`;
+
 // An hour's figures worked out again from its checks (after some of them changed). An hour with no checks kept
 // is left as it is.
 export const REBUILD_HOUR_SQL = `INSERT INTO hourly (hour_ts, samples, up_samples, online_sum, peak, afk_sum, active_peak)
@@ -173,6 +180,7 @@ export const rebuildHour = (db, h) => db.prepare(REBUILD_HOUR_SQL).bind(h);
 //   seen    Map uuid -> name: everyone either names, once (by UUID, and by name in case the two disagree)
 //   online  how many are on. With the mod's list: everyone in the union (its list is complete; the
 //           ping's count can lag behind). Without it: the ping's count, or how many it named if that's more.
+//           Someone the mod says is vanished is in neither, even if the ping names them.
 //   added   how many the mod's list had that the ping didn't name
 export function mergeOnline(data, mod) {
   const pingUp = data?.online === true;
@@ -180,12 +188,13 @@ export function mergeOnline(data, mod) {
   const up = mod ? modUp : pingUp;
   const seen = new Map();
   const names = new Set();
+  const vanished = new Set((mod?.vanished || []).flatMap((p) => [p.uuid, p.name.toLowerCase()]));
   if (!up) return { up, seen, online: 0, max: null, added: 0 };
   const add = (uuid, name) => {
     const id = typeof uuid === 'string' ? uuid.toLowerCase() : '';
     if (!id || id === NIL_UUID || seen.has(id)) return false;
     const n = name || 'unknown';
-    if (names.has(n.toLowerCase())) return false;
+    if (names.has(n.toLowerCase()) || vanished.has(id) || vanished.has(n.toLowerCase())) return false;
     seen.set(id, n);
     names.add(n.toLowerCase());
     return true;

@@ -185,7 +185,7 @@ export async function recordPlayer(env, { player, minutes, who }) {
   let where = '';
   try {
     const st = await (await presence(env).fetch('https://presence/state')).json();
-    const name = (st.game || []).find((n) => n.toLowerCase() === player.toLowerCase());
+    const name = [...(st.game || []), ...(st.vanished || [])].find((n) => n.toLowerCase() === player.toLowerCase());
     if (name && st.where?.[name] != null) where = st.where[name];
   } catch { /* the unnamed one */ }
   const res = await link(env, where).fetch('https://link/record', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ player, minutes, who }) });
@@ -414,7 +414,7 @@ export async function sendWebChat(request, env, url, who) {
     let where = '';
     try {
       const st = await (await presence(env).fetch('https://presence/state')).json();
-      const name = (st.game || []).find((n) => n.toLowerCase() === command.target.toLowerCase());
+      const name = [...(st.game || []), ...(player.admin ? st.vanished || [] : [])].find((n) => n.toLowerCase() === command.target.toLowerCase());
       if (name && st.where?.[name] != null) where = st.where[name];
     } catch { /* the unnamed one */ }
     const res = await link(env, where).fetch('https://link/whisper', {
@@ -686,7 +686,8 @@ export class ServerLink extends DurableObject {
         console.error('whisper state:', err.message);
       }
       const find = (list) => (list || []).find((n) => n.toLowerCase() === target.toLowerCase());
-      const inGame = find(state.game), onWeb = (await mayWhisper(this.env.DB)).receive ? find(state.web) : null;
+      // (someone vanished can be whispered to by an admin; to anyone else they aren't there)
+      const inGame = find(state.game) ?? (admin ? find(state.vanished) : null), onWeb = (await mayWhisper(this.env.DB)).receive ? find(state.web) : null;
       const ws = this.socket();
       const chatOff = !!ws && ws.deserializeAttachment()?.chat === false;
       if (inGame && chatOff && !onWeb) return json({ error: WEB_CHAT_OFF_TEXT, reason: 'off' }, 503);

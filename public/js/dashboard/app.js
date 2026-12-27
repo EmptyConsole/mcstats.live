@@ -3134,9 +3134,11 @@ function renderSeasonNote() {
   if (kids) note.replaceChildren(...kids);
 }
 
+const chipTitle = (p) => (p.vanished ? L('Vanished in game: only this server’s admins see them here') : otherName(p.name));
+
 function makeChip(p) {
   knownNames.set(p.uuid, p.name);
-  const chip = playerLink(el('a', { class: 'chip', title: otherName(p.name) },
+  const chip = playerLink(el('a', { class: 'chip', title: chipTitle(p) },
     headImg(p.name, 24),
     colorName(el('span', { class: 'chip-name', text: shownName(p.name) }), p.uuid, p.name),
     el('span', { class: 'since' })
@@ -3165,8 +3167,10 @@ function makeChip(p) {
 }
 
 // What a chip says after the name: since when they've been on, or "AFK" for someone away from their keyboard
-// (p.afk: since when), whose chip is also greyer: the name in chips, the head in Heads.
+// (p.afk: since when), whose chip is also greyer: the name in chips, the head in Heads. Someone vanished in game (p.vanished),
+// whom only this server's admins are sent, says that instead.
 function markChip(chip, p) {
+  chip.classList.toggle('vanished', !!p.vanished);
   const away = p.afk && afkShown() ? p.afk : 0;
   chip.classList.toggle('afk', !!away);
   if (away) chip.dataset.afk = away; else delete chip.dataset.afk;
@@ -3175,7 +3179,7 @@ function markChip(chip, p) {
   chip.classList.toggle('shade', !!team);
   if (team) chip.style.setProperty('--shade', teamVar(team)); else chip.style.removeProperty('--shade');
   const since = chip.querySelector('.since');
-  since.textContent = away ? L('AFK') : L('since {time}', { time: fmt(p.start_ts, { hour: 'numeric', minute: '2-digit' }) });
+  since.textContent = p.vanished ? L('Vanished') : away ? L('AFK') : L('since {time}', { time: fmt(p.start_ts, { hour: 'numeric', minute: '2-digit' }) });
   // on a network, which of its servers they're on
   const where = bkTag(p.backend);
   chip.querySelector('.bk-tag')?.remove();
@@ -3217,7 +3221,7 @@ function syncChips(list, players, bg = '--surface', { afkLast = false } = {}) {
     if (existing) {
       colorName(existing.querySelector('.chip-name'), p.uuid, p.name).textContent = shownName(p.name);
       markChip(existing, p);
-      if (otherName(p.name)) existing.title = otherName(p.name);
+      if (chipTitle(p)) existing.title = chipTitle(p);
       else existing.removeAttribute('title');
       continue;
     }
@@ -3266,7 +3270,7 @@ $('#online-scroll').addEventListener('scroll', (e) => syncLeaderboardFade(e.curr
 
 function renderOnlineChips() {
   const now = onlineNow();
-  const list = archived() ? [] : now.online;
+  const list = archived() ? [] : [...now.online, ...now.vanished];
   const afk = state.status?.afk; // (last: whether AFK players go at the end, Admin → Server)
   $('#now-online').hidden = !list.length;
   // (with AFK left out of this section in Admin → Layout & UI, everyone's chip is the same)
@@ -4959,7 +4963,9 @@ async function showPlayer(uuid, { refresh = false } = {}) {
   status.replaceChildren();
   if (afkSince) status.append(el('span', { class: 'badge badge-afk', text: L('AFK') }), L('since {time}', { time: fmt(afkSince, { hour: 'numeric', minute: '2-digit' }) }));
   else if (isOnline) status.append(el('span', { class: 'badge', text: L('Online') }), L('since {time}', { time: fmt(r.sessions.at(-1)[0], { hour: 'numeric', minute: '2-digit' }) }));
-  else if (r.sessions.length) status.append(L('Last seen {ago}', { ago: ago(r.sessions.at(-1)[1]) }));
+  else if (!archived() && onlineNow().vanished.some((o) => o.uuid === player.uuid)) {
+    status.append(el('span', { class: 'badge badge-afk', title: L('Vanished in game: only this server’s admins see them here'), text: L('Vanished') }));
+  } else if (r.sessions.length) status.append(L('Last seen {ago}', { ago: ago(r.sessions.at(-1)[1]) }));
   else status.append(L('Not seen this season'));
   if (player.first_seen) status.append(` · ${L('first seen {date}', { date: fmt(player.first_seen, { month: 'short', day: 'numeric', year: 'numeric' }) })}`);
   // what of theirs came from an import (src/admin/imports/plan.js), said quietly so it isn't taken for mcstats's own
@@ -6693,7 +6699,7 @@ function composeMode() {
 function whisperTargets() {
   const out = new Map();
   const may = compose.me?.whispers;
-  for (const p of onlineAll().online) out.set(p.name.toLowerCase(), { name: p.name, web: false });
+  for (const p of [...onlineAll().online, ...onlineAll().vanished]) out.set(p.name.toLowerCase(), { name: p.name, web: false });
   for (const n of may?.receive === false ? [] : presence.data?.web || []) if (!out.has(n.toLowerCase())) out.set(n.toLowerCase(), { name: n, web: true });
   const me = compose.me?.ign?.toLowerCase();
   if (me) out.delete(me);
@@ -7143,15 +7149,15 @@ onlineBarNarrow.addEventListener('change', syncOnlineBar);
 syncOnlineBar();
 
 function renderChatOnline() {
-  const { last, online } = onlineNow();
+  const { last, online, vanished } = onlineNow();
   const fresh = last && nowSec() - last.ts <= 300;
   // with nothing new for a while, who was on last stays (as on the Activity page), saying how old it is
   const paused = pausedSince();
   // (AFK as Online now on Activity has it: marked unless the admins left it out there, and at the end unless they switched that off)
-  const list = fresh || (!paused && last) ? online : [];
+  const list = fresh || (!paused && last) ? [...online, ...vanished] : [];
   syncChips($('#chat-chips'), afkIn('now') ? list : list.map(({ afk: _, ...p }) => p), '--surface', { afkLast: state.status?.afk?.last !== false });
   const empty = $('#chat-online-empty');
-  empty.hidden = fresh && online.length > 0;
+  empty.hidden = fresh && list.length > 0;
   empty.textContent = paused ? L('Server offline since {time}', { time: clock(paused) })
     : !fresh ? (last ? L('No live data since {time}', { time: ago(last.ts) }) : L('No recent data')) : !last.up ? L('Server offline') : L('Nobody online right now');
   const n = fresh && last.up ? last.online : 0;
@@ -7332,9 +7338,11 @@ function renderCard({ name, uuid, chatInfo, player, error }) {
   // chips have it, so it's right even when their sessions were fetched a minute ago), else "Last seen 12m ago".
   const status = headRow.querySelector('.pc-status');
   const on = !archived() && uuid ? onlineNow().online.find((o) => o.uuid === uuid) : null;
+  const vanished = !on && !archived() && uuid && onlineNow().vanished.some((o) => o.uuid === uuid);
   // (and, beside it in the AFK color, that they're away from their keyboard and for how long)
   if (on) status.append(el('span', {}, el('span', { class: 'pc-on', text: L('Online') }), ` ${L('since {time}', { time: clock(on.start_ts) })}`,
     ...(on.afk && afkShown() ? [' · ', el('span', { class: 'pc-afk', text: L('AFK') }), ` ${dur(Math.max(60, nowSec() - on.afk))}`] : [])));
+  else if (vanished) status.textContent = L('Vanished');
   else if (player) status.textContent = player.sessions.length ? L('Last seen {ago}', { ago: ago(player.sessions.at(-1)[1]) }) : L('Not seen yet');
   if (error) {
     kids.push(el('div', { class: 'pc-note', text: error }));
@@ -16307,23 +16315,26 @@ function livePresence() {
 
 // What to show as online now: the live list when it's current, otherwise the last minute check's.
 // last is shaped like status.last ({ ts, up, online, listed, max, afk }); each of online may have afk (since when).
+// vanished: players hidden in game, which only this server's admins are sent (src/live/presence.js); no count has them.
 function onlineNow() {
   const all = onlineAll();
   if (BK.on == null || !all.last) return all;
   // one server of a network picked: who's on that one
   const online = all.online.filter((p) => (p.backend ?? '') === BK.on);
+  const vanished = all.vanished.filter((p) => (p.backend ?? '') === BK.on);
   const b = state.status?.backends?.find((x) => x.id === BK.on);
   const up = all.live ? !!all.last.up && (b ? b.up || online.length > 0 : true) : b ? b.up : !!all.last.up;
-  return { ...all, online, last: { ...all.last, up: up ? 1 : 0, online: online.length, listed: online.length, afk: online.filter((x) => x.afk).length, max: null } };
+  return { ...all, online, vanished, last: { ...all.last, up: up ? 1 : 0, online: online.length, listed: online.length, afk: online.filter((x) => x.afk).length, max: null } };
 }
 function onlineAll() {
   const st = state.status;
   const p = SEASON === CURRENT_SEASON && !archived() ? livePresence() : null;
-  if (!p || !st) return { last: st?.last ?? null, online: st?.online ?? [], live: false };
+  if (!p || !st) return { last: st?.last ?? null, online: st?.online ?? [], vanished: [], live: false };
   const n = p.players.length;
   return {
     last: { ...(st.last || {}), ts: Math.max(p.sent_at, st.last?.ts ?? 0), up: p.up ? 1 : 0, online: n, listed: n, afk: p.players.filter((x) => x.afk).length },
     online: p.players,
+    vanished: (p.vanished || []).map((v) => ({ ...v, vanished: true })),
     live: true,
     stopping: p.stopping,
     reportAt: p.report_at,
@@ -16334,7 +16345,7 @@ function onlineAll() {
 function syncPresence() {
   if (!state.status || archived()) return;
   const now = onlineNow();
-  const key = JSON.stringify([now.live, now.last?.up, now.stopping, now.online.map((p) => [p.uuid, p.name, p.start_ts, !!p.afk])]);
+  const key = JSON.stringify([now.live, now.last?.up, now.stopping, now.online.map((p) => [p.uuid, p.name, p.start_ts, !!p.afk]), now.vanished.map((p) => [p.uuid, p.name])]);
   if (key === presence.shown) return;
   presence.shown = key;
   presenceUpdate = true;

@@ -793,6 +793,14 @@ export const MIGRATIONS = [
       sql.exec('ALTER TABLE discord_feeds_new RENAME TO discord_feeds');
     },
   },
+  {
+    // The last check each vanished player was left out of (src/stats/poll.js), kept for a few minutes: someone who vanishes and
+    // comes back starts a new session, rather than having the time between counted as played.
+    v: 27,
+    up(sql) {
+      sql.exec('CREATE TABLE IF NOT EXISTS vanished (uuid TEXT PRIMARY KEY, ts INTEGER NOT NULL) WITHOUT ROWID');
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the

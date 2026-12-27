@@ -1,5 +1,6 @@
 package dev.mcserverstats.liveview.mc;
 
+import dev.mcserverstats.compat.Vanish;
 import dev.mcserverstats.liveview.LogOnce;
 import dev.mcserverstats.liveview.snapshot.Interest;
 import dev.mcserverstats.liveview.snapshot.PlayerFrame;
@@ -132,12 +133,10 @@ public final class PlayerSampler {
 				return true;
 			}
 			//#if PAPER
-			//$$ org.bukkit.entity.Player bukkit = player.getBukkitEntity();
-			//$$ for (org.bukkit.metadata.MetadataValue mark : bukkit.getMetadata("vanished")) {
-			//$$ 	if (mark.asBoolean()) {
-			//$$ 		return true;
-			//$$ 	}
+			//$$ if (Vanish.on(player)) {
+			//$$ 	return true;
 			//$$ }
+			//$$ org.bukkit.entity.Player bukkit = player.getBukkitEntity();
 			//$$ for (ServerPlayer other : players) {
 			//$$ 	if (other != player && !other.getBukkitEntity().canSee(bukkit)) {
 			//$$ 		return true;

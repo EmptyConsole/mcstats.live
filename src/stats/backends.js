@@ -111,7 +111,7 @@ export async function networkState(t, perms) {
     const o = online.get(b.id);
     const fresh = o && now - o.ts <= LIVE_SECS && !o.stopping;
     let players = 0;
-    try { players = fresh ? JSON.parse(o.players).length : 0; } catch { /* none */ }
+    try { players = fresh ? JSON.parse(o.players).filter((p) => !p.vanished).length : 0; } catch { /* none */ }
     return {
       ...b, unnamed: b.id === '', up: !!fresh, online: players, heard_at: o?.ts ?? b.last_seen ?? null,
       key: keys.has(b.id) ? { created_at: keys.get(b.id) } : null, link: links[i],

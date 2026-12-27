@@ -171,7 +171,8 @@ export async function handleApi(request, env, url, ctx) {
   if (url.pathname === '/api/admin/analytics/server') return serverAnalytics(env, url, who);
   if (url.pathname === '/api/admin/analytics/funnel') return funnel(env, url, who); // new players' stages (src/admin/funnel.js)
   // Who's online, pushed over a WebSocket as players join and leave (src/live/presence.js).
-  // The page says who's signed in, so whispers reach them and the server knows they're on the website.
+  // The page says who's signed in, so whispers reach them and the server knows they're on the website, and so that
+  // this server's admins (staff) are told who's vanished.
   if (url.pathname === '/api/live') {
     const player = await playerFor(env, who.email, who.perms).catch(() => null);
     const watch = new Request('https://presence/watch', request);

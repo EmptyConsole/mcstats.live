@@ -27,6 +27,22 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+# 2026-12-27 · ShyGuyGameDev
+
+## 2.33.0 (2026-12-27)
+
+Players who are vanished aren't shown to other players or counted (Paper and its forks, such as Purpur).
+
+### Vanish
+
+- **`/vanish` hides you on the website too.** Vanished players aren't in Online now, the online count, the Discord bot or whisper suggestions. It works with EssentialsX, and with
+  other vanish plugins that set the usual "vanished" mark on a player, such as SuperVanish and PremiumVanish.
+- **Admins still see them** under Online now, marked **Vanished**. That's the server's owners and admins on the website, not mods or members.
+- **Time vanished isn't counted**: no playtime, sessions, AFK time, or blocks and mobs in the daily counts. Coming back starts a new session. Playtime from before this version stays.
+- **In game too.** The `/mcstats` menu shows a vanished player as offline, and its commands don't suggest them to players.
+- **Chat, deaths and advancements** are still logged when the game shows them to everyone. So are join and leave messages, unless your plugin silences those: in EssentialsX that's
+  `allow-silent-join-quit`, with the permissions `essentials.silentjoin.vanish` and `essentials.silentquit`.
+
 # 2026-12-26 · automagicle
 
 ## 2.32.0 (2026-12-26)

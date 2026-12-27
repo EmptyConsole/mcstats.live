@@ -118,7 +118,7 @@ final class McstatsMenus {
 				lore.add(text("Click to view!", ChatFormatting.YELLOW));
 				if (McstatsCommands.on("profile")) b.put(13, new Button(icon(head(player.getUUID(), player), text("Your Profile", ChatFormatting.GREEN), lore), c -> profile(player).open()));
 
-				int online = server.getPlayerList().getPlayerCount();
+				int online = (int) server.getPlayerList().getPlayers().stream().filter(p -> !dev.mcserverstats.compat.Vanish.on(p)).count();
 				int known = PlayerRecords.all(server).size();
 				if (McstatsCommands.on("stats")) b.put(20, new Button(icon(Items.FILLED_MAP, text("Server Stats", ChatFormatting.GREEN), List.of(
 						text("Every player who has played here.", ChatFormatting.GRAY),

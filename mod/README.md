@@ -40,6 +40,9 @@ sprint, switching hotbar slot, moving items in an inventory, chatting or running
 pistons, minecarts), a held-down key and clicking in place don't count. On Minecraft 1.21.1 and older the server
 isn't told which keys are down, so it goes by the camera, hotbar, inventory, sneaking, chat and commands. Nobody is
 kicked or told anything in game. `afk_detection=false` turns it off.
+**Who's vanished** (2.33.0 or newer; Paper and its forks): players hidden by EssentialsX's `/vanish`, or by another plugin that sets
+the usual "vanished" mark, are marked in that list. The dashboard shows them only to the server's admins and counts
+none of that time.
 **Game stats, performance and join addresses** (2.19.0 or newer), with that list too: `stats`, each player's totals
 from the game's own statistics (`mined`, every block's "Mined" added up; `placed`, every block item's "Used"; and
 `mob_kills`), every 5 minutes for the players whose numbers changed and once more for a player who just left; `perf`,

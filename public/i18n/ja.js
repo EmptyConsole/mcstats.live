@@ -25,6 +25,8 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "Told from the accounts its players joined with.": "プレイヤーが参加に使ったアカウントから判断しています。",
   // AFK: time on the server but away from the keyboard (app.js "AFK")
   "AFK": "AFK",
+  "Vanished": "非表示中",
+  "Vanished in game: only this server’s admins see them here": "ゲーム内で非表示（vanish）中：ここではこのサーバーの管理者にだけ表示されます",
   "AFK: on the server with no mouse or keyboard input for {time}": "AFK（放置）：サーバーにいるが、マウスやキーボードの操作がない状態（{time}）",
   "AFK: on the server but away from the keyboard": "AFK（放置）：サーバーにいるが、キーボードから離れている状態",
   "{n} AFK": "{n} AFK",

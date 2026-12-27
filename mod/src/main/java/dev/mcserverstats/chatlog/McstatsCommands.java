@@ -197,11 +197,12 @@ final class McstatsCommands {
 		return 1;
 	}
 
-	// Everyone on but whoever's typing.
+	// Everyone on but whoever's typing, and (unless they're an admin) anyone vanished.
 	private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> others(CommandContext<CommandSourceStack> c,
 			com.mojang.brigadier.suggestion.SuggestionsBuilder b) {
 		ServerPlayer me = c.getSource().getPlayer();
-		return SharedSuggestionProvider.suggest(c.getSource().getServer().getPlayerList().getPlayers().stream().filter(p -> p != me)
+		boolean admin = dev.mcserverstats.compat.Compat.admins().test(c.getSource());
+		return SharedSuggestionProvider.suggest(c.getSource().getServer().getPlayerList().getPlayers().stream().filter(p -> p != me && (admin || !dev.mcserverstats.compat.Vanish.on(p)))
 				.map(ServerPlayer::getScoreboardName), b);
 	}
 

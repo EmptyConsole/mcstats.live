@@ -25,6 +25,8 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "Told from the accounts its players joined with.": "根据玩家加入时使用的账号判断。",
   // AFK: time on the server but away from the keyboard (app.js "AFK")
   "AFK": "AFK",
+  "Vanished": "已隐身",
+  "Vanished in game: only this server’s admins see them here": "在游戏中隐身（vanish）：这里只有本服务器的管理员能看到",
   "AFK: on the server with no mouse or keyboard input for {time}": "AFK（挂机）：在服务器里，但没有操作鼠标或键盘（{time}）",
   "AFK: on the server but away from the keyboard": "AFK（挂机）：在服务器里，但人不在键盘前",
   "{n} AFK": "{n} AFK",

@@ -29,6 +29,7 @@ import java.util.concurrent.Executors;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import dev.mcserverstats.compat.Vanish;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -666,7 +667,8 @@ public final class Rewinds {
 			return off;
 		}
 		ServerPlayer player = server.getPlayerList().getPlayerByName(name);
-		if (player == null) {
+		// (nor is someone vanished, as far as other players are told)
+		if (player == null || by != null && player != by && Vanish.on(player) && !staff(by)) {
 			return name + " isn’t on the server.";
 		}
 		if (player == by) {

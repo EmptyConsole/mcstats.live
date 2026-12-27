@@ -25,6 +25,8 @@ window.MCS_I18N = { lang: 'ru', strings: {
   "Told from the accounts its players joined with.": "Определено по аккаунтам, с которых заходили игроки.",
   // AFK: time on the server but away from the keyboard (app.js "AFK")
   "AFK": "AFK",
+  "Vanished": "Скрыт",
+  "Vanished in game: only this server’s admins see them here": "Скрыт в игре (vanish): здесь его видят только администраторы этого сервера",
   "AFK: on the server with no mouse or keyboard input for {time}": "AFK: на сервере, но без действий мышью и клавиатурой ({time})",
   "AFK: on the server but away from the keyboard": "AFK: на сервере, но не у клавиатуры",
   "{n} AFK": "{n} AFK",

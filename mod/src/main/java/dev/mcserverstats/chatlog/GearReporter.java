@@ -155,6 +155,8 @@ final class GearReporter {
 		long now = System.currentTimeMillis();
 		Seen s = seen.computeIfAbsent(id, u -> new Seen());
 		s.onAt = now;
+		// (gear says when it was last seen, which would tell everyone they're on: it's sent once they're back)
+		if (dev.mcserverstats.compat.Vanish.on(player)) return;
 		if (now - s.sentAt < MIN_GAP_MS) return;
 		JsonObject gear;
 		try {
