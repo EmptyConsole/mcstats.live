@@ -1552,8 +1552,10 @@ day, week or month, added up over time, by weekday and by hour in the analytics'
 repository is public, so the page asks GitHub's API from the viewer's own browser, with no token and nothing going
 through the Worker: 60 requests an hour from one address, 100 commits each. What it read is kept in that browser
 (`sa-github` in localStorage), so opening it again only asks for the newest commits; it reads them all again once a week.
-A commit counts for its author. Agents such as Claude or Cursor are left out, as authors (`AGENT_LOGINS` in
-`site-analytics.js`, and any GitHub bot) and as co-authors.
+A commit counts for its author, and agents that commit as themselves are left out (`AGENT_LOGINS` in
+`site-analytics.js`, and any GitHub bot). **Who committed** has a **People** / **Agents** switch: Agents splits every
+commit by the agent it was made with, which is its author or the first agent among its `Co-Authored-By` lines
+(`agentOf`), and a commit with neither is **Human**.
 
 **Baselines**: a number you set for accounts or servers (your own test accounts, what there was at launch…). The
 baseline on a day is the latest one from on or before it; one with no date counts from the start. The Growth charts

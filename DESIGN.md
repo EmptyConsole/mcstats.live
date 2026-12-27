@@ -463,7 +463,8 @@ uppercase section labels (12px/700, `--muted`). It wears the site's green, like 
 - The **GitHub** half gives each person a colour of their own (`GH_COLORS` in site-analytics.js): automagicle orange
   (`--sa-orange`), ShyGuyGameDev purple (`--sa-purple`), HFang1012 yellow (`--sa-yellow`). The orange is deeper and the
   yellow lighter than `--series-2` and `--series-3`, which are too alike side by side. Anyone else is "Others" in
-  `--muted`. The pie has 2px `--surface` gaps and its names, numbers and shares in a list beside it, since yellow is
+  `--muted`. By agent (`GH_AGENTS`), Claude is orange, Cursor blue (`--sa-2`), Human yellow and other agents `--muted`.
+  The pie has 2px `--surface` gaps and its names, numbers and shares in a list beside it, since yellow is
   faint on the light panel.
 - A **baseline** is a 2px dashed line in `--ink-2`, never a colour; an estimate drawn over bars is the same.
 - Bars have a 2px gap between neighbours and between stacked parts, square ends. The hover marker on a line is the

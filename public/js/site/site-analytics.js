@@ -279,6 +279,7 @@
     window: store.get('people-window', '30'),
     tab: document.body.dataset.tab === 'github' ? 'github' : 'site', // which of the two pages this is
     commits: store.get('commits', 'd'),
+    committed: store.get('committed', 'people'), // "Who committed": people or agents
     jars: false, // the list of downloads by jar, folded away until it's opened
   };
   let census = { running: false, text: '' };
@@ -523,8 +524,8 @@
   // Who has been committing to the repository and when. It's public, so this browser asks GitHub itself, with no
   // token: GitHub allows 60 requests an hour from one address, and one request reads 100 commits. What was read is
   // kept in this browser, so opening the page again only asks for the newest commits; once a week it reads them all
-  // again, in case history was rewritten. A commit belongs to its author; agents that commit as themselves are left
-  // out, and an agent named as a co-author never counts.
+  // again, in case history was rewritten. A commit belongs to its author, and agents that commit as themselves are left
+  // out; only "Who committed" set to Agents counts them, and the agents named as co-authors.
   const REPO = 'EmptyConsole/mcstats.live';
   const GH_PAGES = 40; // at most 4,000 commits in one go, to stay inside GitHub's hourly allowance
   const GH_FRESH = 5 * 60; // seconds a reading is good for without asking again
@@ -536,12 +537,30 @@
     const { name = '', email = '' } = c.commit.author || {};
     return /\[bot\]$|^(claude|cursor|copilot|codex|devin|gemini|jules)\b/i.test(name) || /@anthropic\.com$|@cursor\.com$/i.test(email);
   };
-  // { at, full, truncated, repo: { stars, forks }, commits: [[sha, who, written, committed, agent]] }, times in unix seconds
+  // The agent a commit was made with: 'Claude', 'Cursor', 'Other' for any other agent, or '' when a person made it alone.
+  // It's the author when an agent committed as itself, otherwise the first agent among the message's co-authors.
+  const AGENT_SIGNS = [
+    ['Claude', /^claude\b|@anthropic\.com$/i],
+    ['Cursor', /^cursor(agent)?\b|@cursor\.com$/i],
+  ];
+  const CO_AGENT = /@(anthropic|cursor|openai)\.com$|\[bot\]@|\+(copilot|codex|devin-ai-integration|google-labs-jules|gemini-code-assist)@users\.noreply\.github\.com$/i;
+  const agentOf = (c) => {
+    const named = (...signs) => AGENT_SIGNS.find(([, re]) => signs.some((x) => x && re.test(x)))?.[0] || 'Other';
+    if (isAgent(c)) return named(c.author?.login, c.commit.author?.name, c.commit.author?.email);
+    for (const [, name, email] of (c.commit.message || '').matchAll(/^co-authored-by:\s*(.*?)\s*<([^>\n]+)>\s*$/gim)) {
+      // by the address, as a person can be called Claude too
+      if (CO_AGENT.test(email)) return named(name, email);
+    }
+    return '';
+  };
+  // { at, full, truncated, repo: { stars, forks }, commits: [[sha, who, written, committed, by an agent itself, agent used]] },
+  // times in unix seconds
   let G = null;
   let gh = { running: false, error: '' };
   try {
     const kept = JSON.parse(store.get('github', 'null'));
-    if (kept?.repo && Array.isArray(kept.commits)) G = kept;
+    // one kept from before the agent used was noted is read again
+    if (kept?.repo && Array.isArray(kept.commits) && kept.commits.every((c) => c.length === 6)) G = kept;
   } catch { /* read it again */ }
 
   async function ghGet(path) {
@@ -571,7 +590,7 @@
         const res = await ghGet(`/commits?per_page=100&page=${page}${since}`);
         for (const c of await res.json()) {
           const sha = c.sha.slice(0, 12);
-          seen.set(sha, [sha, c.author?.login || c.commit.author.name, secs(c.commit.author.date), secs(c.commit.committer.date), isAgent(c) ? 1 : 0]);
+          seen.set(sha, [sha, c.author?.login || c.commit.author.name, secs(c.commit.author.date), secs(c.commit.committer.date), isAgent(c) ? 1 : 0, agentOf(c)]);
         }
         more = /rel="next"/.test(res.headers.get('Link') || '');
       }
@@ -601,13 +620,13 @@
     ];
   }
 
-  // The commits by people, each with its day, hour and weekday in the analytics' time zone.
+  // Every commit with its day, hour and weekday in the analytics' time zone; `own` is one an agent made as itself.
   function ghCommits() {
     const f = new Intl.DateTimeFormat('en-US', { timeZone: D.tz || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
-    return G.commits.filter((c) => !c[4]).map(([, who, ts]) => {
+    return G.commits.map(([, who, ts, , own, agent]) => {
       const p = Object.fromEntries(f.formatToParts(new Date(ts * 1000)).map((x) => [x.type, x.value]));
       const day = `${p.year}-${p.month}-${p.day}`;
-      return { who, ts, day, hour: Number(p.hour), weekday: (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7 };
+      return { who, ts, own: !!own, agent, day, hour: Number(p.hour), weekday: (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7 };
     });
   }
 
@@ -620,6 +639,11 @@
     if (all.some((c) => !Object.hasOwn(GH_COLORS, c.who))) people.push({ label: 'Others', color: 'var(--muted)', has: (c) => !Object.hasOwn(GH_COLORS, c.who) });
     return people;
   }
+
+  // The same for the agents commits were made with, with "Human" for those made without one.
+  const GH_AGENTS = [['Claude', 'Claude', 'var(--sa-orange)'], ['Cursor', 'Cursor', 'var(--sa-2)'], ['Other', 'Other agents', 'var(--muted)'], ['', 'Human', 'var(--sa-yellow)']];
+  const ghAgents = (every) => GH_AGENTS.filter(([agent]) => every.some((c) => c.agent === agent))
+    .map(([agent, label, color]) => ({ label, color, has: (c) => c.agent === agent }));
 
   // A pie of rows [{ label, color, value }], clockwise from the top, with who's who, their number and share beside it.
   function pie(rows, label) {
@@ -648,7 +672,8 @@
 
   function githubSection() {
     if (!G) return [card('Commits', null, h('p', { class: gh.error ? 'sa-err' : 'sa-note', text: gh.error || 'Reading commits from GitHub…' }))];
-    const all = ghCommits();
+    const every = ghCommits();
+    const all = every.filter((c) => !c.own); // by people
     if (!all.length) return [card('Commits', null, h('p', { class: 'sa-note', text: 'No commits yet.' }))];
     const first = all.reduce((a, c) => (c.day < a ? c.day : a), D.today);
     const from = view.range === 'all' ? [first, addDays(D.today, -6)].sort()[0] : addDays(D.today, -(Number(view.range) - 1));
@@ -698,9 +723,14 @@
     });
     const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     const hour = (x) => `${String(x).padStart(2, '0')}:00`;
+    // by person, or by the agent used, where commits an agent made as itself count too
+    const byAgent = view.committed === 'agents';
+    const counted = byAgent ? every.filter((c) => c.day >= from) : mine;
+    const who = card('Who committed', `${fmt(counted.length)} commits in ${rangeName()}`,
+      counted.length ? pie((byAgent ? ghAgents(every) : people).map((p) => ({ label: p.label, color: p.color, value: counted.filter(p.has).length })), 'Who committed') : h('p', { class: 'sa-note', text: 'No commits in this range.' }));
+    $('.card-head', who).append(seg([['people', 'People'], ['agents', 'Agents']], view.committed, (v) => { view.committed = v; store.set('committed', v); render(); }, 'Who committed, by'));
     out.push(h('div', { class: 'grid2' },
-      card('Who committed', `${fmt(mine.length)} commits in ${rangeName()}`,
-        mine.length ? pie(people.map((p) => ({ label: p.label, color: p.color, value: mine.filter(p.has).length })), 'Who committed') : h('p', { class: 'sa-note', text: empty })),
+      who,
       card('Total commits', 'Added up, all time', chart({
         label: 'Total commits', days, series: totals,
         tip: (i) => [h('div', { class: 'sa-tip-day', text: dayLabel(days[i], true) }), ...totals.map((x) => tipRow(x.label, fmt(x.values[i]), x.color, 'line'))],
@@ -708,10 +738,10 @@
       card('Day of the week', `Commits in ${rangeName()}`, stacked('Commits by day of the week', WEEK.map((_, i) => i), (c) => c.weekday, (i) => WEEK[i].slice(0, 3), (i) => WEEK[i], true)),
       card('Time of day', `When commits were made, in ${D.tz || 'UTC'} time`, stacked('Commits by hour', Array.from({ length: 24 }, (_, i) => i), (c) => c.hour, hour, (i) => `${hour(i)} to ${hour((i + 1) % 24)}`, true))));
 
-    const agents = G.commits.length - all.length;
+    const agents = every.length - all.length;
     out.push(h('p', { class: 'sa-note' },
-      'Commits on the main branch, by their author and the time they were written. Agents such as Claude aren’t counted, as authors or co-authors',
-      agents ? ` (${fmt(agents)} commit${agents === 1 ? '' : 's'} left out)` : '', '. ',
+      'Commits on the main branch, by their author and the time they were written. Agents such as Claude are only counted in Who committed, under Agents',
+      agents ? ` (${fmt(agents)} commit${agents === 1 ? '' : 's'} by agents themselves left out of the rest)` : '', '. ',
       G.truncated ? `Only the newest ${fmt(GH_PAGES * 100)} commits were read.` : ''));
     return out;
   }

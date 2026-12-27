@@ -31,6 +31,7 @@ Nothing yet.
 ### Website
 
 - **The changelog says who made each change**: every new heading ends with the person's name. Older ones stay as they were.
+- **GitHub stats: Who committed has People and Agents buttons.** Agents shows which agent commits were made with, like Claude or Cursor, and Human for those made without one.
 
 ## 2026-12-27
 
