@@ -260,6 +260,11 @@ later close. A new page or Admin section adds its question to `REACH` or `REACH_
   week or month still going has a 1px dashed `--ink-2` outline inside its cell.
 - A breakdown into bands (Admin → Analytics' session lengths, `.an-hbars`) is labelled horizontal bars: the name, an 8px
   `--series-1` bar on `--surface-2`, the count and its share, as on the site analytics page.
+- Which new players come back (`.an-sig`) leads with one figure in `--px-40` and the sentence it belongs to, and draws that figure as a 2px `--ink` line
+  through every bar under it, so each reads as over or under the usual. Who the playtime comes from (`.an-share`) leads the same way: a `--series-1` line over a 14% fill of it, a dashed
+  `--muted` line for an even split, and an 8px `--ink` square where the sentence's group is.
+- The chat search has no panel of its own: the log shows what's found, the words marked in 45% `--warning`. On a line under the pointer is a small
+  **Show in chat** (`.found-go`); on a touch screen it's a `--muted` arrow, always there.
 - Admin → Analytics' Server view is in groups of cards, each under a pixel heading (`.an-sec`: `400 30px var(--px-30)`, 28px
   above it) with the question it answers beside it in 13px `--ink-2`. **What stands out** (`.an-finds`) comes first: a
   sentence a row, 14px, after an 8px square: `--good`, `--warning`, `--critical`, or `--muted` for something that's just

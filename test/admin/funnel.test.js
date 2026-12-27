@@ -2,7 +2,7 @@
 // where whoever misses a stage and does a later one is told apart from whoever has gone.
 import { env, runInDurableObject } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { cleanStages } from '../../src/admin/funnel.js';
+import { cleanStages, daysNeeded, PRESETS } from '../../src/admin/funnel.js';
 import { accountCookie, call, makeServer } from '../helpers.js';
 
 const DAY = 86400;
@@ -96,6 +96,26 @@ describe('GET /api/admin/analytics/funnel', () => {
     expect(d.before).toBe(1);
     expect(d.stages.map((s) => s.was)).toEqual([1, 1, 1, 0, 0]);
     expect((await get('days=365')).before).toBeNull();
+  });
+
+  it('picks the longest stages the server has enough days of data for, when none are asked for', async () => {
+    expect(daysNeeded(30)).toEqual([43, 51, 66, 126]);
+    expect(daysNeeded(7)).toEqual([20, 28, 43, 103]);
+    expect(daysNeeded(365)).toEqual(daysNeeded(30));
+    // [days since the first session, the preset picked]
+    for (const [age, preset] of [[10, 0], [50, 0], [51, 1], [65, 1], [66, 2], [126, 3]]) {
+      const s = await makeServer(`funnel-age-${age}`);
+      const at = today - age * DAY + 3600;
+      await runInDurableObject(stub(s), (_o, st) => {
+        st.storage.sql.exec('INSERT INTO players (uuid, name, first_seen) VALUES (?, ?, ?)', id(1), 'First', at);
+        st.storage.sql.exec('INSERT INTO sessions (uuid, start_ts, end_ts) VALUES (?, ?, ?)', id(1), at, at + 60);
+      });
+      const ask = async (q = '') => (await call(`/${s.slug}/api/admin/analytics/funnel?tz=UTC&days=30${q}`, { cookie: s.cookie })).json();
+      const d = await ask();
+      expect(d.cfg.cuts, `${age} days`).toEqual(PRESETS[preset]);
+      expect(d.presets.map((p) => p.ready)).toEqual(PRESETS.map((_, i) => age >= daysNeeded(30)[i]));
+      expect((await ask('&cuts=1,7,30')).cfg.cuts).toEqual([1, 7, 30]); // asked for: as asked
+    }
   });
 
   it('is for this server’s admins', async () => {

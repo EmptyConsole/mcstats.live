@@ -361,7 +361,7 @@ export const likeArg = (s) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 //   before=TS:ID  the next page
 export async function searchChat(env, url, season) {
   const q = url.searchParams;
-  const limit = Math.min(50, Math.max(1, Math.floor(Number(q.get('limit'))) || 30));
+  const limit = Math.min(100, Math.max(1, Math.floor(Number(q.get('limit'))) || 30));
   const text = (q.get('q') || '').trim().slice(0, 100);
   const where = [], args = [];
   const bounds = ['ts_ms >= ?', 'ts_ms < ?', 'hidden = 0'];

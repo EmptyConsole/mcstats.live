@@ -10,6 +10,7 @@
 //   people     three short lists with names, to act on while it still matters: regulars who are away for longer than is
 //              usual for them, new players on their way to becoming regulars, and players back after a long break
 //   habits     how many days people play on, and how much of the time played each group makes up
+//   shares     how much of the time played the players who play most make up, over the last day, week and month
 //   slots      the times of the week with the most players on, for picking when to hold an event
 //
 // ctx: { all: the days read (src/stats/insights.js daysIn), R and last: the range's first and last index in it, N: how
@@ -261,6 +262,30 @@ export function habits({ all, R, N, sessions, playedOn }) {
   for (const v of [...secs.values()].sort((a, b) => b - a)) { if (run * 2 >= total) break; run += v; half++; }
   return { bands, half };
 }
+
+// How much of the last day's, week's and month's time played (up to now, whatever the range) comes from the players who
+// played most: for each, how many played, all of their time, and `top`: [n, the seconds the n who played most make up
+// together]. Every n up to 50, then further and further apart, so a big server's line is still a short list.
+export const SPANS = [1, 7, 30];
+export function shares({ sessions, end }) {
+  return SPANS.map((days) => {
+    const from = end - days * DAY;
+    const secs = new Map();
+    for (const [k, , s, e] of sessions) if (e > from) secs.set(k, (secs.get(k) || 0) + e - Math.max(s, from));
+    const list = [...secs.values()].sort((a, b) => b - a);
+    const top = [];
+    let sum = 0, next = 1;
+    list.forEach((v, i) => {
+      const n = i + 1;
+      sum += v;
+      if (n !== next && n !== list.length && !MARKS.includes(n)) return;
+      top.push([n, sum]);
+      if (n >= next) next = n < 50 ? n + 1 : Math.ceil(n * 1.05);
+    });
+    return { days, players: list.length, secs: sum, top };
+  });
+}
+export const MARKS = [1, 5, 10, 25, 50, 100, 250, 500, 1000]; // the groups the page names (app.js SHARE_MARKS)
 
 // The times of the week (weekday, hour) with the most players on, on average over the range (over four weeks at least,
 // so one busy evening isn't a habit, and 90 days at most), with how many different players were on then. No two within three hours of each other.

@@ -1262,13 +1262,14 @@ const tip = $('#tooltip');
 let tipPinned = false;
 let tipSkipPin = false; // the click that closed a frozen tooltip doesn't freeze another
 
-// rows: [{ value, label, color }]
+// rows: [{ value, label, color }], or { who: { uuid, name } } for a player's name, in their color as in any list
 function showTip(x, y, rows) {
   if (tipPinned) return;
   tip.replaceChildren(
     ...rows.map((r) => {
       if (r.players) return playerList(r.players);
       if (r.node) return r.node;
+      if (r.who) return el('div', { class: 'row' }, colorName(el('span', { class: 'tip-who', text: shownName(r.who.name) }), r.who.uuid, r.who.name));
       const row = el('div', { class: 'row' });
       if (r.color) row.append(el('span', { class: 'key', style: `background:${r.color}` }));
       if (r.value != null) row.append(el('span', { class: 'tv', text: r.value }));
@@ -4465,7 +4466,7 @@ function showView(name) {
   if (name !== 'live') liveMod?.hide(); // Liveview stops drawing, and lets go of its connection after a while
   document.body.classList.toggle('chat-mode', name === 'chat');
   document.body.classList.toggle('live-mode', name === 'live'); // Liveview shows in-game names only: no IGN / Name switch
-  if (name !== 'chat') closeSearch();
+  if (name !== 'chat') closeSearch({ redraw: false });
   if (state.status) renderSeasonNote();
   renderLayoutNote(name);
   if (name !== 'admin') paintReach(name); // (Admin's says which section: adminTab)
@@ -5918,6 +5919,7 @@ const MOVE_MS = 15_000;
 function chatMoves() {
   const to = new Map(), skip = new Set();
   if (BK.list.length < 2 || BK.on != null) return { to, skip };
+  if (search.shown) return { to, skip }; // (every line that was found is shown as it is)
   const ms = chat.messages;
   for (let i = 0; i < ms.length; i++) {
     const m = ms[i];
@@ -5966,7 +5968,7 @@ const chatLine = (m) => el('div', { class: 'msg-line' },
 
 // Your whispers that fall within the stretch of the log that's loaded.
 function shownWhispers() {
-  if (!chat.loaded || !chat.whispers.length) return [];
+  if (!chat.loaded || search.shown || !chat.whispers.length) return [];
   const first = chat.messages[0], last = chat.messages.at(-1);
   return chat.whispers.filter((w) => (!chat.moreBefore || !first || w.ts >= first.ts) && (!chat.moreAfter || !last || w.ts <= last.ts));
 }
@@ -6050,13 +6052,21 @@ function renderChat(fresh = new Set(), freshWhispers = new Set()) {
     }
   };
   settlePending();
-  const moves = chatMoves();
-  for (const m of [...chat.messages, ...pendingMessages()]) {
+  const moves = chatMoves(), found = search.shown;
+  for (const m of found ? search.results : [...chat.messages, ...pendingMessages()]) {
     if (moves.skip.has(m.id)) continue;
     putWhispers(m.ts);
     dayBreak(m.ts);
+    if (m.kind === 'whisper') { // (among the ones found)
+      const row = whisperRow(m);
+      markFound(row, found);
+      row.append(foundGo(m));
+      frag.append(row);
+      chat.lines.push({ el: row, ts: m.ts, id: m.id });
+      continue;
+    }
     // what was unread when the page opened starts under a "New" line
-    if (chat.newFrom != null && prev && prev.id <= chat.newFrom && m.id > chat.newFrom) {
+    if (!found && chat.newFrom != null && prev && prev.id <= chat.newFrom && m.id > chat.newFrom) {
       frag.append(el('div', { class: 'chat-new', role: 'separator' }, el('span', { text: L('New') })));
       group = null;
     }
@@ -6065,6 +6075,7 @@ function renderChat(fresh = new Set(), freshWhispers = new Set()) {
       const opens = !group || prev.kind !== m.kind || prev.name !== m.name || prev.via !== m.via || (prev.backend ?? '') !== (m.backend ?? '') || m.ts - prev.ts > CHAT_GROUP_MS;
       if (opens) {
         group = msgGroup(m);
+        if (found) markFound(group, found);
         frag.append(group);
       }
       node = chatLine(m);
@@ -6086,6 +6097,7 @@ function renderChat(fresh = new Set(), freshWhispers = new Set()) {
       node = moves.to.has(m.id) ? movedRow(m, moves.to.get(m.id)) : sysRow(m);
       frag.append(node);
     }
+    if (found) { markFound(node, found); node.append(foundGo(m)); }
     if (fresh.has(m.id)) node.classList.add('msg-new');
     node.dataset.chatId = m.id;
     if (m.kind === 'death') node.dataset.death = '1';
@@ -6101,7 +6113,10 @@ function renderChat(fresh = new Set(), freshWhispers = new Set()) {
 function renderChatEdge() {
   const top = $('#chat-top');
   if (!chat.loaded) top.replaceChildren(el('div', { class: 'chat-note loading', text: L('Loading chat…') }));
-  else if (!chat.messages.length && !shownWhispers().length) {
+  else if (search.shown) {
+    top.replaceChildren(...(!search.results.length ? [el('div', { class: 'chat-empty' }, el('strong', { text: L('No messages found.') }))]
+      : search.loading ? [el('div', { class: 'chat-note loading', text: L('Loading older messages…') })] : []));
+  } else if (!chat.messages.length && !shownWhispers().length) {
     // (the chat log comes from the mcstats.live mod: a server that has never had it is told to install it)
     top.replaceChildren(el('div', { class: 'chat-empty' },
       el('strong', { text: L('No chat yet') }),
@@ -6162,12 +6177,14 @@ async function loadChatLatest() {
     messages: res.messages, moreBefore: res.more_before, moreAfter: false,
     maxId: res.max_id, loaded: true, pinned: null,
   });
+  if (search.shown) { if (search.back) search.back.bottom = true; return; } // (the log is showing what was found: it's there when that closes)
   renderChat();
   setScroll(chatScroll.scrollHeight);
   chat.bottomGap = 0;
 }
 
 async function loadOlder() {
+  if (search.shown) return findOlder();
   if (chat.loading || !chat.moreBefore || !chat.messages.length) return;
   chat.loading = 'older';
   renderChatEdge();
@@ -6193,7 +6210,7 @@ async function loadOlder() {
 }
 
 async function loadNewer() {
-  if (chat.loading || !chat.moreAfter || !chat.messages.length) return;
+  if (search.shown || chat.loading || !chat.moreAfter || !chat.messages.length) return;
   chat.loading = 'newer';
   try {
     const last = chat.messages.at(-1);
@@ -6229,6 +6246,7 @@ async function jumpChatTo(t, id = null, whisper = null) {
   // let a load that's already out finish first, so it doesn't land on top of the jump
   for (let i = 0; chat.loading && i < 100; i++) await new Promise((r) => setTimeout(r, 50));
   if (chat.loading) return;
+  closeSearch({ redraw: false });
   chat.loading = 'jump';
   let line = null;
   try {
@@ -6263,7 +6281,7 @@ async function jumpChatTo(t, id = null, whisper = null) {
 
 // Everything up to the newest message counts as seen once the reader is at the bottom of the log.
 function markSeen() {
-  if (DUMMY || archived() || $('#view-chat').hidden || document.hidden || !chat.loaded || chat.moreAfter || fromBottom() > 60) return;
+  if (DUMMY || archived() || $('#view-chat').hidden || document.hidden || !chat.loaded || search.shown || chat.moreAfter || fromBottom() > 60) return;
   if (chat.seenId == null || chat.maxId > chat.seenId) {
     chat.seenId = chat.maxId;
     remember('chatSeen', String(chat.maxId));
@@ -6311,7 +6329,7 @@ async function pollChat() {
   chat.maxId = Math.max(chat.maxId, res.max_id);
   // At the bottom of the log (or on the way there, having just sent something) what arrives is seen as it
   // arrives, so it's never counted as unread: not even for the moment before the log has scrolled to it.
-  const follow = (fromBottom() < 60 && chat.pinned == null) || performance.now() < chat.followUntil;
+  const follow = !search.shown && ((fromBottom() < 60 && chat.pinned == null) || performance.now() < chat.followUntil);
   if (follow && !chat.moreAfter) {
     chat.unread = 0;
     if (chat.seenId == null || chat.maxId > chat.seenId) {
@@ -6320,6 +6338,7 @@ async function pollChat() {
     }
   } else chat.unread = res.unread ?? 0;
   renderUnread();
+  if (search.shown && res.messages.length) findNewer().catch(() => {});
   if (!res.messages.length || chat.moreAfter || chat.loading) return;
   const known = new Set(chat.messages.map((m) => m.id));
   const fresh = res.messages.filter((m) => !known.has(m.id));
@@ -6332,6 +6351,7 @@ async function pollChat() {
   }
   // (the logged copy of a message you sent takes the place of the one already showing, without a flourish)
   const mine = settlePending();
+  if (search.shown) return;
   renderChat(new Set(fresh.filter((m) => !mine.has(m.id)).map((m) => m.id)));
   if (follow) {
     chat.quietUntil = performance.now() + 800;
@@ -6587,6 +6607,7 @@ async function sendChat() {
   if (!text || compose.sending || !(me?.ign || me?.admin)) return;
   composeError('');
   closeSuggest();
+  if (search.shown || searching()) closeSearch(); // to see it arrive
   if (text.startsWith('/')) return sendWhisper(text);
   // No check of me.linked here: it's from the last look (up to a minute old), and the mod may have reconnected
   // since (it does after every deploy). The server knows now; if it really isn't connected, the send says so.
@@ -6836,7 +6857,8 @@ function addWhispers(list, { fresh = false, follow = false } = {}) {
   const add = (list || []).filter((w) => w && !known.has(w.id));
   if (!add.length) return;
   chat.whispers = chat.whispers.concat(add).sort((a, b) => a.ts - b.ts || a.id - b.id).slice(compose.me?.whispers?.all ? -5000 : -500);
-  if ($('#view-chat').hidden || !chat.loaded) return;
+  if (search.shown && search.kind === 'whisper' && fresh) findNewer().catch(() => {});
+  if ($('#view-chat').hidden || !chat.loaded || search.shown) return;
   const stick = follow || (fromBottom() < 60 && chat.pinned == null);
   const anchor = chatAnchor();
   renderChat(new Set(), fresh ? new Set(add.map((w) => w.id)) : new Set());
@@ -6860,15 +6882,15 @@ async function onWhisper(w) {
 
 function updateChatJump() {
   const btn = $('#chat-jump');
-  const n = chat.unread;
-  btn.hidden = !n && !chat.moreAfter && fromBottom() < 400;
+  const n = search.shown ? 0 : chat.unread; // (what's unread is in the whole log)
+  btn.hidden = !n && (search.shown || !chat.moreAfter) && fromBottom() < 400;
   btn.classList.toggle('unread', n > 0);
   btn.textContent = n ? L('{n} unread ↓', { n: n > 99 ? '99+' : n }) : L('Jump to latest ↓');
 }
 
 $('#chat-jump').addEventListener('click', async () => {
   chat.pinned = null;
-  if (chat.moreAfter) await loadChatLatest().catch((e) => showError(e.message));
+  if (chat.moreAfter && !search.shown) await loadChatLatest().catch((e) => showError(e.message));
   else chatScroll.scrollTo({ top: chatScroll.scrollHeight, behavior: reducedMotion() ? 'auto' : 'smooth' });
   updateChatJump();
   syncChatTime();
@@ -7019,7 +7041,7 @@ function renderOnlineThen(force = false) {
       // a fresh image each time: the list mode's 16px ones are reused there and can't be in two places
       const a = playerLink(el('a', { class: 'cg-headcell', 'aria-label': shownName(p.name) },
         headImg(p.name, 22, { width: 22, height: 22, loading: 'eager' })), p.uuid, p.name);
-      a.dataset.tip = shownName(p.name);
+      a.dataset.ign = p.name;
       return a;
     }
     if (!onlineHeads.has(p.name)) onlineHeads.set(p.name, headImg(p.name, 16, { width: 16, height: 16, loading: 'eager' }));
@@ -7054,7 +7076,7 @@ $('#cg-online-mode').addEventListener('click', () => {
   renderOnlineThen(true);
 });
 // a head's name the moment the pointer is on it (the site's own tooltip, not the browser's slow one)
-attachCellTips($('#cg-online-list'), '.cg-headcell', (a) => [{ value: a.dataset.tip }]);
+attachCellTips($('#cg-online-list'), '.cg-headcell', (a) => [{ who: { uuid: a.dataset.uuid, name: a.dataset.ign } }]);
 
 // Works out the chat's time from the scroll position and moves everything that follows it.
 function syncChatTime() {
@@ -7125,7 +7147,9 @@ function renderChatOnline() {
   const fresh = last && nowSec() - last.ts <= 300;
   // with nothing new for a while, who was on last stays (as on the Activity page), saying how old it is
   const paused = pausedSince();
-  syncChips($('#chat-chips'), fresh || (!paused && last) ? online : [], '--surface');
+  // (AFK as Online now on Activity has it: marked unless the admins left it out there, and at the end unless they switched that off)
+  const list = fresh || (!paused && last) ? online : [];
+  syncChips($('#chat-chips'), afkIn('now') ? list : list.map(({ afk: _, ...p }) => p), '--surface', { afkLast: state.status?.afk?.last !== false });
   const empty = $('#chat-online-empty');
   empty.hidden = fresh && online.length > 0;
   empty.textContent = paused ? L('Server offline since {time}', { time: clock(paused) })
@@ -7152,6 +7176,7 @@ async function showChat({ refresh = false } = {}) {
   renderChat();
   const jump = chat.pendingJump; // "Show in chat log" from a player's page
   chat.pendingJump = null;
+  if (search.shown) search.back = null; // (the log is loaded again: closing the search goes to its end)
   if (jump) await jumpChatTo(jump.ts / 1000, jump.id);
   else {
     await loadChatLatest();
@@ -7164,6 +7189,7 @@ async function showChat({ refresh = false } = {}) {
   syncChatTime();
   updateChatJump();
   fillChat();
+  if (!jump && searching()) await runSearch(); // (another of a network's servers was picked while searching)
 }
 
 let chatTicks = 0;
@@ -7428,35 +7454,75 @@ function openChatPeek([id, ts, kind, text], x, y) {
 
 /* ---------- chat search (⌘F / Ctrl+F on the chat page) ---------- */
 
-const search = { q: '', in: 'all', from: '', kind: '', results: [], more: false, req: 0, players: null, timer: 0 };
+// Searching and filtering happen in the log itself: while there's something to find, the log shows only the lines that match,
+// in time order with the newest at the bottom, loading older ones as it's scrolled up, exactly as it does otherwise. The whole
+// log is kept meanwhile (chat.messages goes on getting what's new), so closing the search puts it back where it was.
+const search = {
+  q: '', in: 'all', from: '', kind: '',
+  shown: null, // what the lines in the log were found by ({ q, in }) while it's showing found ones, else null
+  results: [], // those lines, oldest first (messages, or whispers)
+  more: false, loading: false, req: 0, players: null, timer: 0,
+  back: null, // where the whole log was: { bottom: at its end, anchor }
+};
+const SEARCH_PAGE = 100;
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+$('#sf-from').dataset.search = L('Find a player');
 $('#search-kbd').textContent = isMac ? '⌘F' : 'Ctrl F';
 
-// The search sits at the head of the chat log; its results and filters drop down over the log while it's open.
-// typing: put the cursor in the search box (not when it's opened for its filters, which would bring up a phone's keyboard).
-function openSearch(typing = true) {
-  const q = $('#search-q');
-  if (!$('#search-pop').hidden) { if (typing) { q.focus(); q.select(); } return; }
-  closeCard();
-  $('#search-pop').hidden = false;
-  $('#search-close').hidden = false;
-  q.setAttribute('aria-expanded', 'true');
-  $('#search-filter-btn').setAttribute('aria-expanded', String(!$('#search-filters').hidden));
-  if (typing && document.activeElement !== q) { q.focus(); q.select(); }
-  loadSearchPlayers().catch(() => {});
-  if (!search.results.length) renderSearch();
+const searching = () => !!(search.q.trim() || search.from || search.kind);
+// Every message this page has, in the log or found: for changes to one of them (an admin's), which can be in both.
+const loadedMessages = () => (search.shown ? [...chat.messages, ...search.results.filter((m) => m.kind !== 'whisper')] : chat.messages);
+function dropMessages(test) {
+  const n = loadedMessages().length;
+  chat.messages = chat.messages.filter((m) => !test(m));
+  search.results = search.results.filter((m) => m.kind === 'whisper' || !test(m));
+  return loadedMessages().length !== n;
 }
 
-function closeSearch() {
-  $('#search-pop').hidden = true;
-  $('#search-close').hidden = true;
-  $('#search-q').setAttribute('aria-expanded', 'false');
-  $('#search-filter-btn').setAttribute('aria-expanded', 'false');
+function openSearch() {
+  closeCard();
+  const q = $('#search-q');
+  q.focus();
+  q.select();
+}
+
+// Closing it takes the search and every filter off, and the log is all of its messages again. redraw: false when what comes
+// next draws the log itself.
+function closeSearch({ redraw = true } = {}) {
+  clearTimeout(search.timer);
+  search.req++;
+  Object.assign(search, { q: '', in: 'all', from: '', kind: '', loading: false });
+  $('#search-q').value = '';
+  $('#sf-from').value = '';
+  $('#sf-kind').value = '';
+  toggleFilters(false);
+  syncSearchFilters();
+  showWholeLog(redraw);
+}
+
+// The log as it was before anything was searched for.
+function showWholeLog(redraw = true) {
+  chatScroll.classList.remove('busy');
+  if (!search.shown) return syncSearchBar();
+  const back = search.back;
+  Object.assign(search, { shown: null, results: [], more: false, back: null });
+  syncSearchBar();
+  if (!redraw || !chat.loaded || $('#view-chat').hidden) return;
+  renderChat();
+  if (!back || back.bottom || !chat.lines.some((l) => l.id === back.anchor?.id)) setScroll(chatScroll.scrollHeight);
+  else restoreAnchor(back.anchor);
+  chat.bottomGap = fromBottom();
+  markSeen();
+  renderUnread();
+  updateChatJump();
+  syncChatTime();
+  fillChat();
 }
 
 async function loadSearchPlayers() {
   if (search.players) return;
   const { players } = await api('/api/chat/players');
+  if (search.players) return; // (asked for twice at once)
   search.players = players;
   for (const p of players) knownNames.set(p.uuid, p.name);
   $('#sf-from').append(...players.map((p) => el('option', { value: p.uuid, text: p.n ? `${p.name} (${p.n.toLocaleString()})` : p.name })));
@@ -7482,43 +7548,113 @@ function syncSearchFilters() {
   const badge = $('#search-filter-n');
   badge.hidden = !n;
   badge.textContent = n;
+  syncSearchBar();
 }
 
-async function runSearch(more = false) {
+// The bar's own state: how many were found, and Close while there's anything to close.
+function syncSearchBar() {
+  const n = search.results.length;
+  const count = $('#search-count');
+  count.hidden = !search.shown;
+  count.textContent = search.shown ? L('{n} found', { n: `${num(n)}${search.more ? '+' : ''}` }) : '';
+  $('#search-close').hidden = !(searching() || search.in !== 'all' || search.shown || !$('#search-filters').hidden);
+}
+
+function searchParams(before) {
   const q = search.q.trim();
-  if (!q && !search.from && !search.kind) {
-    search.results = [];
-    search.more = false;
-    search.req++;
-    renderSearch();
-    return;
-  }
-  const params = new URLSearchParams();
+  const params = new URLSearchParams({ limit: SEARCH_PAGE });
   if (q) params.set('q', q);
   if (q && search.in !== 'all') params.set('in', search.in);
   if (search.from) params.set('from', search.from);
   if (search.kind) params.set('kind', search.kind);
-  if (more) {
-    const last = search.results.at(-1);
-    params.set('before', `${last.ts}:${last.id}`);
-  }
-  const req = ++search.req;
-  if (!more) $('#search-results').classList.add('busy');
-  try {
-    const res = await api(`/api/chat/search?${params}`);
-    if (req !== search.req) return;
-    search.results = more ? search.results.concat(res.results) : res.results;
-    search.more = res.more;
-    renderSearch();
-    if (!more) $('#search-results').scrollTop = 0;
-  } finally {
-    if (req === search.req) $('#search-results').classList.remove('busy');
-  }
+  if (before) params.set('before', `${before.ts}:${before.id}`);
+  return params;
 }
 
+// Finds the newest that match and shows them in the log, at the bottom of it.
+async function runSearch() {
+  clearTimeout(search.timer);
+  const req = ++search.req;
+  search.loading = false;
+  if (!searching()) return showWholeLog();
+  chatScroll.classList.add('busy');
+  try {
+    const res = await api(`/api/chat/search?${searchParams()}`);
+    if (req !== search.req) return;
+    if (!search.shown) search.back = { bottom: fromBottom() < 60 && chat.pinned == null, anchor: chatAnchor() };
+    Object.assign(search, { shown: { q: search.q.trim(), in: search.in }, results: res.results.reverse(), more: res.more });
+    chat.pinned = null;
+    syncSearchBar();
+    renderChat();
+    setScroll(chatScroll.scrollHeight);
+    chat.bottomGap = 0;
+    updateChatJump();
+    syncChatTime();
+  } finally {
+    if (req === search.req) chatScroll.classList.remove('busy');
+  }
+  fillChat();
+}
+
+// Older ones that match, as the log is scrolled up.
+async function findOlder() {
+  if (search.loading || !search.more || !search.results.length) return;
+  search.loading = true;
+  const req = search.req;
+  renderChatEdge();
+  try {
+    const res = await api(`/api/chat/search?${searchParams(search.results[0])}`);
+    if (req !== search.req) return;
+    const anchor = chatAnchor();
+    search.results = res.results.reverse().concat(search.results);
+    search.more = res.more;
+    search.loading = false;
+    syncSearchBar();
+    renderChat();
+    restoreAnchor(anchor);
+  } finally {
+    if (req === search.req) { search.loading = false; renderChatEdge(); }
+  }
+  fillChat();
+}
+
+// Something new was said while the log shows what was found: whatever of it matches is added at the bottom.
+async function findNewer() {
+  if (!search.shown) return;
+  const req = search.req;
+  const res = await api(`/api/chat/search?${searchParams()}`);
+  if (req !== search.req || !search.shown) return;
+  const known = new Set(search.results.map((m) => m.id));
+  const last = search.results.at(-1);
+  const fresh = res.results.filter((m) => !known.has(m.id) && (!last || m.ts >= last.ts)).reverse();
+  if (!fresh.length) return;
+  const stick = fromBottom() < 60, anchor = chatAnchor();
+  search.results = search.results.concat(fresh);
+  syncSearchBar();
+  renderChat(new Set(fresh.map((m) => m.id)));
+  if (stick) setScroll(chatScroll.scrollHeight);
+  else restoreAnchor(anchor);
+  updateChatJump();
+}
+
+// Marks what was typed wherever it's in a line that was found: in names, in messages, or both, as it was looked for.
+function markFound(node, { q, in: where }) {
+  if (!q) return;
+  const needle = q.toLowerCase();
+  const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, {
+    acceptNode: (t) => {
+      if (t.parentElement.closest('time, .msg-tag, .bk-tag, .found-go')) return NodeFilter.FILTER_REJECT;
+      if (where === 'name' && !t.parentElement.closest('.msg-name')) return NodeFilter.FILTER_REJECT;
+      if (where === 'text' && t.parentElement.closest('.msg-meta')) return NodeFilter.FILTER_REJECT;
+      return t.data.toLowerCase().includes(needle) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    },
+  });
+  const hits = [];
+  while (walk.nextNode()) hits.push(walk.currentNode);
+  for (const t of hits) t.replaceWith(...highlighted(t.data, q));
+}
 // Where the words matched, marked.
 function highlighted(text, q) {
-  if (!q) return [text];
   const out = [];
   const lower = text.toLowerCase(), needle = q.toLowerCase();
   let at = 0;
@@ -7531,109 +7667,34 @@ function highlighted(text, q) {
   return out;
 }
 
-function searchItem(m) {
-  if (m.kind === 'whisper') return searchWhisper(m);
-  const talk = m.kind === 'chat' || m.kind === 'say' || m.kind === 'emote';
-  const q = search.q.trim();
-  const shown = displayText(m);
-  // a system line already starts with the name, which the header shows
-  const text = talk || !m.text.startsWith(shown) ? m.text : m.text.slice(shown.length).trim();
-  const own = m.display?.find((p) => p.c && m.name && p.t.includes(m.name));
-  const item = el('button', { type: 'button', class: `sr-item sr-${m.kind}` },
-    el('div', { class: 'sr-meta' },
-      talk ? chatAvatar(m, 16) : el('span', { class: 'sr-icon' }, icon(SYS_ICONS[m.kind] || SYS_ICONS.system, 13)),
-      el('span', { class: `sr-name${own ? ' mc' : ''}`, ...(own && { style: mcStyle(own.c) }) },
-        ...highlighted(shown, search.in === 'text' ? '' : q)),
-      el('time', { text: `${relativeDay(hourInfo(m.ts / 1000).date, { month: 'short', day: 'numeric' })} · ${clock(m.ts / 1000)}` })),
-    el('div', { class: 'sr-text' }, ...highlighted(text, search.in === 'name' ? '' : q)));
-  item.addEventListener('click', () => {
-    for (const x of $('#search-results').querySelectorAll('.sr-item.current')) x.classList.remove('current');
-    item.classList.add('current');
-    jumpChatTo(m.ts / 1000, m.id).catch((e) => showError(e.message));
+// On each line that was found: a button to read it where it was said, in the whole log.
+function foundGo(m) {
+  const b = el('button', { type: 'button', class: 'found-go', title: L('Close the search and go to this message'), 'aria-label': L('Show in chat') }, el('span', { text: L('Show in chat') }));
+  b.addEventListener('click', () => {
+    if (m.kind === 'whisper') {
+      addWhispers([m]); // (put in the log if it wasn't loaded)
+      jumpChatTo((m.ts + 0.5) / 1000, null, m.id).catch((e) => showError(e.message));
+    } else jumpChatTo(m.ts / 1000, m.id).catch((e) => showError(e.message));
   });
-  return item;
-}
-
-// A whisper that was found: who to whom, and what. Picking it goes to its place in the log, where it's put if it wasn't loaded.
-function searchWhisper(w) {
-  const q = search.q.trim();
-  const who = (n) => highlighted(n === '@admin' ? L('Admin') : shownName(n), search.in === 'text' ? '' : q);
-  const item = el('button', { type: 'button', class: 'sr-item sr-whisper' },
-    el('div', { class: 'sr-meta' },
-      el('span', { class: 'sr-icon' }, icon(WHISPER_ICON, 13)),
-      el('span', { class: 'sr-name' }, ...who(w.sender), ' → ', ...who(w.target)),
-      el('time', { text: `${relativeDay(hourInfo(w.ts / 1000).date, { month: 'short', day: 'numeric' })} · ${clock(w.ts / 1000)}` })),
-    el('div', { class: 'sr-text' }, ...highlighted(w.text, search.in === 'name' ? '' : q)));
-  item.addEventListener('click', () => {
-    for (const x of $('#search-results').querySelectorAll('.sr-item.current')) x.classList.remove('current');
-    item.classList.add('current');
-    addWhispers([w]);
-    jumpChatTo((w.ts + 0.5) / 1000, null, w.id).catch((e) => showError(e.message));
-  });
-  return item;
-}
-
-function renderSearch() {
-  const root = $('#search-results');
-  const q = search.q.trim();
-  if (!q && !search.from && !search.kind) {
-    root.replaceChildren(el('div', { class: 'sr-hint' },
-      `${L('Type to search messages and names.')} `,
-      el('button', { type: 'button', class: 'link-btn', text: L('Filters') }), ` ${L('narrow it to one player or kind of message.')}`));
-    root.querySelector('.link-btn').addEventListener('click', () => toggleFilters(true));
-    return;
-  }
-  if (!search.results.length) {
-    root.replaceChildren(el('div', { class: 'sr-hint', text: L('No messages found.') }));
-    return;
-  }
-  const n = search.results.length;
-  const kids = [el('div', { class: 'sr-count', text: Ln(n, '{n} result, newest first', '{n} results, newest first', { n: `${num(n)}${search.more ? '+' : ''}` }) }), ...search.results.map(searchItem)];
-  if (search.more) {
-    const more = el('button', { type: 'button', class: 'sr-more', text: L('Show older results') });
-    more.addEventListener('click', () => { more.disabled = true; runSearch(true).catch((e) => showError(e.message)); });
-    kids.push(more);
-  }
-  root.replaceChildren(...kids);
+  return b;
 }
 
 function toggleFilters(open = $('#search-filters').hidden) {
   $('#search-filters').hidden = !open;
   $('#search-filter-btn').setAttribute('aria-expanded', String(open));
+  if (open) loadSearchPlayers().catch(() => {});
+  syncSearchBar();
 }
 
 const searchSoon = () => {
   clearTimeout(search.timer);
   search.timer = setTimeout(() => runSearch().catch((e) => showError(e.message)), 220);
 };
-$('#search-q').addEventListener('focus', () => { if ($('#search-pop').hidden) openSearch(); });
 $('#search-close').addEventListener('click', () => { closeSearch(); $('#search-q').blur(); });
-// a click anywhere outside the search (the log, the chart) puts the results away
-document.addEventListener('pointerdown', (e) => {
-  if (!$('#search-pop').hidden && !$('#chat-find').contains(e.target)) closeSearch();
-});
-// on a phone the results cover the log: picking one puts them away, to show it there
-$('#search-results').addEventListener('click', (e) => {
-  if (e.target.closest('.sr-item') && matchMedia('(max-width: 640px)').matches) closeSearch();
-});
-$('#search-filter-btn').addEventListener('click', () => {
-  if (!$('#search-pop').hidden) return toggleFilters();
-  openSearch(false); // (the filters are in the panel the search opens)
-  toggleFilters(true);
-});
-$('#search-q').addEventListener('input', (e) => { search.q = e.target.value; searchSoon(); });
+$('#search-filter-btn').addEventListener('click', () => toggleFilters());
+$('#search-q').addEventListener('input', (e) => { search.q = e.target.value; syncSearchBar(); searchSoon(); });
 $('#search-q').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { clearTimeout(search.timer); runSearch().catch((err) => showError(err.message)); }
-  if (e.key === 'ArrowDown') { e.preventDefault(); $('#search-results .sr-item')?.focus(); }
-});
-$('#search-results').addEventListener('keydown', (e) => {
-  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-  const items = [...$('#search-results').querySelectorAll('.sr-item')];
-  const i = items.indexOf(document.activeElement);
-  if (i === -1) return;
-  e.preventDefault();
-  if (e.key === 'ArrowUp' && i === 0) $('#search-q').focus();
-  else items[Math.min(items.length - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1)))].focus();
+  if (e.key === 'Enter') runSearch().catch((err) => showError(err.message));
 });
 $('#sf-in').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -7650,9 +7711,9 @@ document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f' && !$('#view-chat').hidden) {
     e.preventDefault();
     openSearch();
-  } else if (e.key === 'Escape') {
+  } else if (e.key === 'Escape' && !e.defaultPrevented) {
     if (!pcard.hidden) closeCard();
-    else if (!$('#search-pop').hidden) closeSearch();
+    else if (!$('#view-chat').hidden && !$('#search-close').hidden) { closeSearch(); $('#search-q').blur(); }
   }
 });
 
@@ -11780,6 +11841,7 @@ function renderServerAnalytics() {
   const monthsCard = card(L('Retention'), L('share of each month’s new players still playing, week by week'), monthsKey, months);
   monthsCard.classList.add('ret-card');
 
+  const sharesCard = anSharesCard(d.shares);
   const flowBox = el('div', { class: 'chart', id: 'an-srv-flow' });
   const flowCard = anFlowCard(d.flow, flowBox);
   const began = d.since && days.length && d.since >= Math.min(days[0].start, Date.parse(`${d.newcomers.from}T00:00:00Z`) / 1000, fnState.data?.start ?? Infinity);
@@ -11798,6 +11860,7 @@ function renderServerAnalytics() {
     cohortCard,
     anSection(LA('Regulars'), LA('Who plays most, and who’s slipping away?')),
     anPeople(d.people),
+    sharesCard.card,
     el('div', { class: 'grid2' }, habitsCard, lengthsCard),
     anSection(LA('When and from where'), LA('When is everyone on, and how did they find you?')),
     el('div', { class: 'grid2' }, hoursCard, onlineCard),
@@ -11805,6 +11868,7 @@ function renderServerAnalytics() {
     el('p', { class: 'adm-intro', text: LA('In this page’s time zone. A player’s other accounts count as them, and hidden players are left out. New means first seen that day.') })].filter(Boolean));
 
   drawFlow(flowBox, d.flow);
+  sharesCard.fill();
   renderRetention(stats.months, months, monthsKey);
   if (!days.length) return;
   const buckets = days.map((x, i) => ({ key: x.date, date: x.date, start: x.start, end: days[i + 1]?.start ?? x.start + 86400 }));
@@ -11864,11 +11928,11 @@ function anFindings(d) {
   if (nc.n >= 10) {
     const pct = share(back, joined), was = nc.before?.n >= 10 ? share(nc.before.steps[2], nc.before.n) : null;
     const vars = { pct: num(pct), was: num(was ?? 0) };
-    if (was != null && pct - was >= 5) out.push(['good', LA('{pct}% of new players came back within a week, up from {was}% before.', vars), LA('What goes with coming back')]);
-    else if (was != null && was - pct >= 5) out.push(['bad', LA('{pct}% of new players came back within a week, down from {was}% before.', vars), LA('What goes with coming back')]);
-    else out.push(['', LA('{pct}% of new players came back within a week.', vars), LA('What goes with coming back')]);
+    if (was != null && pct - was >= 5) out.push(['good', LA('{pct}% of new players came back within a week, up from {was}% before.', vars), LA('Which new players come back')]);
+    else if (was != null && was - pct >= 5) out.push(['bad', LA('{pct}% of new players came back within a week, down from {was}% before.', vars), LA('Which new players come back')]);
+    else out.push(['', LA('{pct}% of new players came back within a week.', vars), LA('Which new players come back')]);
     const left = share(joined - stayed, joined);
-    if (left >= 25) out.push(['bad', LA('{pct}% of new players left within ten minutes and weren’t back that week.', { pct: num(left) }), LA('What goes with coming back')]);
+    if (left >= 25) out.push(['bad', LA('{pct}% of new players left within ten minutes and weren’t back that week.', { pct: num(left) }), LA('Which new players come back')]);
   }
   // the first day's biggest difference
   const says = {
@@ -11878,7 +11942,7 @@ function anFindings(d) {
   };
   const gaps = Object.entries(nc.signals).filter(([k, x]) => says[k] && x.yes.n >= 8 && x.no.n >= 8)
     .map(([k, x]) => [k, anPct(x.yes), anPct(x.no)]).filter(([, a, b]) => a - b >= 10).sort((x, y) => (y[1] - y[2]) - (x[1] - x[2]));
-  if (gaps.length) out.push(['good', says[gaps[0][0]]({ a: num(gaps[0][1]), b: num(gaps[0][2]) }), LA('What goes with coming back')]);
+  if (gaps.length) out.push(['good', says[gaps[0][0]]({ a: num(gaps[0][1]), b: num(gaps[0][2]) }), LA('Which new players come back')]);
   const od = d.people.overdue;
   if (od.n) out.push(['warn', LAn(od.n, '{n} regular has been away longer than usual.', '{n} regulars have been away longer than usual.'), LA('Usually on by now')]);
   const f = d.flow.list.filter((x) => !x.now).at(-1);
@@ -11901,24 +11965,31 @@ function anFindings(d) {
 // Every stage follows the same people, and its days don't overlap the next one's. People don't go through them in order:
 // someone can miss the first week and turn up in the second. So a stage's bar is solid for those who did it and striped
 // for those who didn't but did a later one; only what's missing above both has gone.
-const FN_PRESETS = [['1,2,4,7', LA('First week')], ['1,7,30', LA('First month')], ['1,7,30,90', LA('Three months')]];
+// Until the admin picks stages of their own, the Worker chooses: the longest of these the server has enough days of data
+// for (`auto`). Custom stages are remembered in this browser; one of these isn't, so the page moves on to a longer one by
+// itself once there's the data for it.
+const FN_PRESETS = [['1,2,4,7', LA('First week')], ['1,7,15', LA('First two weeks')], ['1,7,30', LA('First month')], ['1,7,30,90', LA('Three months')]];
+const fnIsPreset = (cuts) => FN_PRESETS.some(([x]) => x === cuts.join());
 const FN_PLAIN = { cuts: [1, 7, 30], time: 10, chat: false, often: null };
 const FN_MAX = 180, FN_CUTS = 6; // (as in src/admin/funnel.js)
-const fnState = { cfg: { ...FN_PLAIN }, data: null, days: 0, req: 0, open: false, pick: null, box: null, nums: null };
+const fnState = { cfg: { ...FN_PLAIN }, auto: true, data: null, days: 0, req: 0, open: false, pick: null, box: null, nums: null };
 try {
   const c = JSON.parse(recall('analyticsFunnel') || 'null');
-  if (Array.isArray(c?.cuts) && c.cuts.length && c.cuts.every(Number.isInteger)) fnState.cfg = { ...FN_PLAIN, ...c };
+  if (c && typeof c === 'object') {
+    fnState.auto = !(Array.isArray(c.cuts) && c.cuts.length && c.cuts.every(Number.isInteger)) || fnIsPreset(c.cuts);
+    fnState.cfg = { ...FN_PLAIN, ...c, ...(fnState.auto && { cuts: FN_PLAIN.cuts }) };
+  }
 } catch {}
 
 // Asks for the funnel as it's set. The stages the Worker made of it are the ones kept.
 async function loadFunnel() {
-  const { cfg } = fnState, days = stats.days, req = ++fnState.req;
-  const q = new URLSearchParams({ days, tz: TZ, cuts: cfg.cuts.join(), time: cfg.time, ...(cfg.chat && { chat: 1 }), ...(cfg.often && { often: `${cfg.often.n}-${cfg.often.within}` }) });
+  const { cfg, auto } = fnState, days = stats.days, req = ++fnState.req;
+  const q = new URLSearchParams({ days, tz: TZ, ...(!auto && { cuts: cfg.cuts.join() }), time: cfg.time, ...(cfg.chat && { chat: 1 }), ...(cfg.often && { often: `${cfg.often.n}-${cfg.often.within}` }) });
   const d = await api(`/api/admin/analytics/funnel?${q}`);
   if (req !== fnState.req) return; // changed again meanwhile
   Object.assign(fnState, { data: d, cfg: d.cfg, days });
 }
-async function setFunnel(change) {
+async function setFunnel(change, auto = fnState.auto && !change.cuts) {
   const cfg = { ...fnState.cfg, ...change };
   // (a stage about days before a cut that's gone goes to the nearest one there is)
   if (cfg.often && !cfg.cuts.slice(1).includes(cfg.often.within)) {
@@ -11927,8 +11998,9 @@ async function setFunnel(change) {
   }
   if (cfg.often) cfg.often = { ...cfg.often, n: Math.min(cfg.often.n, cfg.often.within) };
   fnState.cfg = cfg;
+  fnState.auto = auto;
   fnState.pick = null;
-  remember('analyticsFunnel', JSON.stringify(cfg));
+  remember('analyticsFunnel', JSON.stringify({ ...cfg, cuts: auto || fnIsPreset(cfg.cuts) ? null : cfg.cuts }));
   drawFunnel(true);
   try { await loadFunnel(); } catch (e) { toast(e.message); }
   drawFunnel();
@@ -11965,7 +12037,8 @@ function drawFunnel(busy = false) {
   const at = document.activeElement?.closest?.('[data-fn]')?.dataset.fn; // what's drawn again keeps the focus
   const key = cfg.cuts.join();
   const seg = el('div', { class: 'seg', role: 'group', 'aria-label': LA('Stages') }, ...FN_PRESETS.map(([cuts, text]) => {
-    const b = el('button', { type: 'button', text, 'data-fn': `p${cuts}`, 'aria-pressed': String(cuts === key) });
+    const p = d?.presets?.find((x) => x.cuts.join() === cuts);
+    const b = el('button', { type: 'button', text, 'data-fn': `p${cuts}`, 'aria-pressed': String(cuts === key), ...(p && !p.ready && { class: 'fn-early', title: LA('Not enough data yet: this needs {n} days of it', { n: num(p.need) }) }) });
     b.addEventListener('click', () => { if (cuts !== key) setFunnel({ cuts: cuts.split(',').map(Number) }); });
     return b;
   }));
@@ -11993,7 +12066,7 @@ function fnMoved(pct, was, of, n) {
 // The big figures: of the funnel's new players, how many were on at all from a day on, whichever stages they missed. The
 // last one is about other people (everyone who played in the range before), so it's under a heading of its own.
 function fnNumbers(d) {
-  const says = { 1: LA('came back'), 7: LA('still played a week on'), 30: LA('still played a month on'), 90: LA('still played three months on') };
+  const says = { 1: LA('came back'), 7: LA('still played a week on'), 15: LA('still played two weeks on'), 30: LA('still played a month on'), 90: LA('still played three months on') };
   const row = (n, of, label, sub, was, wasOf) => {
     const pct = of ? Math.round((n / of) * 100) : null;
     return el('div', { class: 'fn-num' }, el('b', { text: pct == null ? '–' : `${num(pct)}%` }),
@@ -12087,7 +12160,7 @@ function fnEditor(cfg) {
   const pick = el('select', { class: 'adm-input', 'data-fn': 'within', 'aria-label': LA('Counted over their first days') }, ...cuts.slice(1).map((c) => el('option', { value: String(c), text: num(c), selected: c === within ? '' : null })));
   pick.addEventListener('change', () => setFunnel({ often: { n: least, within: Number(pick.value) } }));
   const reset = el('button', { type: 'button', class: 'btn btn-quiet', 'data-fn': 'reset', text: LA('Reset') });
-  reset.addEventListener('click', () => setFunnel({ ...FN_PLAIN }));
+  reset.addEventListener('click', () => setFunnel({ ...FN_PLAIN }, true));
   return el('div', { class: 'fn-edit' },
     el('div', {}, el('h3', { text: LA('Days since they joined') }), el('ol', { class: 'fn-cuts' }, ...stretch), el('div', { class: 'fn-acts' }, add, reset)),
     el('div', {}, el('h3', { text: LA('Other stages') }), el('div', { class: 'fn-checks' },
@@ -12098,35 +12171,160 @@ function fnEditor(cfg) {
     el('p', { class: 'reg-note fn-note', text: LA('Everyone counted has had a whole week in the last stage, so earlier stages follow newer players. Day 1 is the day after they joined.') }));
 }
 
-// What new players' first day had in it, and the share of each kind who came back within a week.
+// Which new players come back: everyone who joined over a stretch of days, split by what their first day had in it, and the
+// share of each part who came back within a week. A sentence says who they are, and a line through every bar is all of them
+// together, so each part reads as better or worse than usual.
 function anSignalsCard(nc) {
   const s = nc.signals;
   const bandNames = [LA('Under 5 min'), LA('5–10 min'), LA('10–30 min'), LA('30 min – 1 h'), LA('1–2 h'), LA('2 h or more')];
-  const groups = [
+  const title = LA('Which new players come back');
+  const all = { n: nc.n, back: nc.steps[2] };
+  if (!nc.n) return anCard(title, null, el('div', { class: 'empty', text: LA('Nobody to count yet') }));
+  const few = 5, enough = 10; // fewer than these: no share, and nothing said about the difference
+  const split = [
     [LA('Was anyone on when they joined?'), [[LA('Somebody was'), s.company.yes], [LA('Nobody was'), s.company.no]]],
-    [LA('Did they say something in chat?'), [[LA('Yes'), s.chat.yes], [LA('No'), s.chat.no]]],
-    [LA('Did they die?'), [[LA('Yes'), s.died.yes], [LA('No'), s.died.no]]],
+    [LA('Did they say something in chat?'), [[LA('Chatted'), s.chat.yes], [LA('Didn’t chat'), s.chat.no]]],
+    [LA('Did they die?'), [[LA('Died'), s.died.yes], [LA('Didn’t die'), s.died.no]]],
     // (a question nobody answered one way says nothing: no chat at all may only mean it isn't recorded)
   ].filter(([, rows]) => rows.every(([, x]) => x.n));
-  groups.push([LA('How long did they play that day?'), nc.stayed.list.map((x, i) => [bandNames[i], x]).filter(([, x]) => x.n)]);
-  // first, all of them: what the rest is to be held against
-  if (nc.n) groups.unshift([LA('Back within a week'), [[LA('All of them'), { n: nc.n, back: nc.steps[2] }]]]);
-  const few = 5;
-  const top = Math.max(10, ...groups.flatMap(([, rows]) => rows.map(([, x]) => (x.n >= few ? anPct(x) : 0))));
+  // How far apart the two answers are, in points: -1 when that could just as well be chance (more often than one time in ten,
+  // for two shares of so many players).
+  const apart = ([, [[, a], [, b]]]) => {
+    if (Math.min(a.n, b.n) < enough) return -1;
+    const p = (a.back + b.back) / (a.n + b.n), gap = Math.abs(a.back / a.n - b.back / b.n);
+    return gap < 0.05 || gap > 1.64 * Math.sqrt(p * (1 - p) * (1 / a.n + 1 / b.n)) ? Math.round(gap * 100) : -1;
+  };
+  split.sort((a, b) => apart(b) - apart(a)); // what differs most first
+  const says = (g) => { const v = apart(g); return v < 0 ? LA('too few players to tell') : v >= 15 ? LA('big difference') : v >= 5 ? LA('some difference') : LA('little difference'); };
+  const groups = [...split.map((g) => [...g, says(g), apart(g) >= 15]),
+    [LA('How long did they play that day?'), nc.stayed.list.map((x, i) => [bandNames[i], x]).filter(([, x]) => x.n), null]].filter(([, rows]) => rows.length);
+  const usual = anPct(all);
+  const top = Math.max(10, usual, ...groups.flatMap(([, rows]) => rows.map(([, x]) => (x.n >= few ? anPct(x) : 0))));
   const row = ([name, x]) => {
     const pct = x.n >= few ? anPct(x) : null;
-    const title = LA('{back} of {n} new players', { back: num(x.back), n: num(x.n) });
-    return el('div', { class: 'an-hbar', title },
+    return el('div', { class: 'an-hbar' },
       el('span', { class: 'an-hbar-name', text: name }),
       el('span', { class: 'an-hbar-track', role: 'presentation' }, el('i', { style: `width:${pct ? Math.max(1, (pct / top) * 100) : 0}%` })),
-      el('span', { class: 'num', text: pct == null ? '–' : `${num(pct)}%` }),
-      el('span', { class: 'num muted', text: LA('of {n}', { n: num(x.n) }) }));
+      el('span', { class: 'num an-sig-pct', text: pct == null ? '–' : `${num(pct)}%` }),
+      el('span', { class: 'num muted', text: LA('{back} of {n}', { back: num(x.back), n: num(x.n) }) }));
   };
-  return anCard(LA('What goes with coming back'), LAn(nc.n, '{n} new player who joined {from} – {to}', '{n} new players who joined {from} – {to}', fnDates(nc)),
-    el('p', { class: 'an-whose', text: LA('First week only, so these can be newer players than above.') }),
-    ...(groups.at(-1)[1].length ? groups.map(([q, rows]) => el('div', { class: 'an-sig' }, el('h3', { text: q }), el('div', { class: 'an-hbars' }, ...rows.map(row))))
-      : [el('div', { class: 'empty', text: LA('Nobody to count yet') })]),
-    el('p', { class: 'reg-note', text: LA('These go together; one may not cause the other. A dash is fewer than {n} players.', { n: few }) }));
+  const { from, to } = fnDates(nc);
+  return anCard(title, null,
+    el('div', { class: 'an-sig-lead' }, el('b', { text: `${num(usual)}%` }),
+      el('p', { text: LAn(nc.n, '{back} of the {n} new player who joined {from} – {to} came back within a week.', '{back} of the {n} new players who joined {from} – {to} came back within a week.', { back: num(all.back), from, to }) })),
+    el('p', { class: 'an-whose' }, LA('Here are the same players, split by their first day. Each bar is the share of that group who came back.'), ' ',
+      el('span', { class: 'an-sig-key' }, el('i', { 'aria-hidden': 'true' }), `${LA('All of them')}: ${num(usual)}%`)),
+    ...groups.map(([q, rows, said, big]) => el('div', { class: 'an-sig', style: `--usual:${usual / top}` },
+      el('h3', {}, q, said ? el('span', { class: big ? 'an-sig-big' : null, text: said }) : null), el('div', { class: 'an-hbars' }, ...rows.map(row)))),
+    el('p', { class: 'reg-note', text: `${LA('Only players who have had a full week to come back are counted.')} ${LA('These go together; one may not cause the other. A dash is fewer than {n} players.', { n: few })}` }));
+}
+
+// ---- Who the playtime comes from: how much of it the players who play most make up (src/admin/engagement.js shares) ----
+//
+// The line starts at whoever played most and adds one player at a time: at 50 it's the share the top 50 make up together.
+// The dashed line is what it would be if everyone had played for as long as each other.
+const SHARE_MARKS = [1, 5, 10, 25, 50, 100, 250, 500, 1000]; // (MARKS there: the answer always has these)
+const shareState = { days: 30 };
+// The share of a span's playtime its top n made up, from the points there are.
+function shareOf(x, n) {
+  const i = x.top.findIndex(([k]) => k >= n);
+  if (i < 0) return 1;
+  const [k, v] = x.top[i], [k0, v0] = x.top[i - 1] ?? [0, 0];
+  return (v0 + ((v - v0) * (n - k0)) / (k - k0)) / Math.max(1, x.secs);
+}
+function anSharesCard(list) {
+  const card = anCard(LA('Who the playtime comes from'), null);
+  const names = { 1: LA('Daily'), 7: LA('Weekly'), 30: LA('Monthly') };
+  const span = (x) => (x.days === 1 ? L('Last {n} hours', { n: num(24) }) : L('Last {n} days', { n: num(x.days) }));
+  const chart = el('div', { class: 'chart', id: 'an-srv-shares' });
+  const seg = el('div', { class: 'seg', role: 'group', 'aria-label': LA('Who the playtime comes from') }, ...list.map((x) => {
+    const b = el('button', { type: 'button', text: names[x.days], title: span(x) });
+    b.addEventListener('click', () => { shareState.days = x.days; fill(); });
+    return b;
+  }));
+  card.querySelector('.card-head').append(seg);
+  const sub = el('span', { class: 'card-sub' });
+  card.querySelector('h2').after(sub);
+  const lead = el('p', { class: 'an-share-lead' }), body = el('div', { class: 'an-share' });
+  card.append(lead, body);
+  const pct = (v) => `${num(Math.round(v * 100))}%`;
+  function fill() {
+    const x = list.find((s) => s.days === shareState.days) ?? list.at(-1);
+    [...seg.children].forEach((b, i) => b.setAttribute('aria-pressed', String(list[i] === x)));
+    sub.textContent = span(x);
+    lead.hidden = !x.players;
+    if (!x.players) { body.replaceChildren(el('div', { class: 'empty', text: LA('Nobody played in this time.') })); return; }
+    const marks = SHARE_MARKS.filter((n) => n < x.players);
+    // the group the sentence is about: whichever comes nearest to half of it all
+    const about = marks.length ? marks.reduce((m, n) => (Math.abs(shareOf(x, n) - 0.5) < Math.abs(shareOf(x, m) - 0.5) ? n : m)) : x.players;
+    lead.replaceChildren(el('b', { text: pct(shareOf(x, about)) }), el('span', { text: LAn(about, 'of the playtime is from the top player, out of {total}', 'of the playtime is from the top {n} players, out of {total}', { total: num(x.players) }) }));
+    const rows = marks.slice(-6);
+    body.replaceChildren(
+      el('div', {}, el('div', { class: 'legend' }, anKey('var(--series-1)', LA('Share of the playtime')), el('span', {}, el('span', { class: 'key an-share-even' }), LA('If everyone played equally'))), chart),
+      el('div', { class: 'an-hbars' },
+        el('span', { class: 'an-hbar-h', text: L('Players') }), el('span'), el('span', { class: 'an-hbar-h num', text: LA('Of the time') }), el('span', { class: 'an-hbar-h num', text: LA('Hours') }),
+        ...[...rows, x.players].map((n) => el('div', { class: 'an-hbar' },
+          el('span', { class: 'an-hbar-name', text: n === x.players ? LA('All of them') : LAn(n, 'Top player', 'Top {n} players') }),
+          el('span', { class: 'an-hbar-track', role: 'presentation' }, el('i', { style: `width:${shareOf(x, n) * 100}%` })),
+          el('span', { class: 'num', text: pct(shareOf(x, n)) }),
+          el('span', { class: 'num muted', text: fmtHours((shareOf(x, n) * x.secs) / 3600) })))));
+    drawShares(chart, x, about);
+  }
+  return { card, fill };
+}
+function drawShares(root, x, about) {
+  const draw = () => {
+    root.replaceChildren();
+    const W = Math.max(240, root.clientWidth), H = root.clientHeight || 240;
+    const m = { l: 40, r: 12, t: 10, b: 24 };
+    const pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const at = (n) => m.l + (n / x.players) * pw, y = (v) => m.t + (1 - v) * ph;
+    const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': LA('Who the playtime comes from') });
+    for (const v of [0, 0.25, 0.5, 0.75, 1]) {
+      svg.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: v ? 'gridline' : 'baseline' }));
+      const tx = sv('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'axis-text' });
+      tx.textContent = `${num(v * 100)}%`;
+      svg.append(tx);
+    }
+    const step = Math.max(1, niceStep(x.players / Math.max(2, Math.floor(pw / 70))));
+    for (let n = step; n <= x.players; n += step) {
+      const tx = sv('text', { x: at(n), y: H - 6, 'text-anchor': 'middle', class: 'axis-text' });
+      tx.textContent = num(n);
+      keepInside(tx, at(n), W);
+      svg.append(tx);
+    }
+    const line = [[0, 0], ...x.top].map(([n, s]) => `${at(n).toFixed(1)},${y(s / Math.max(1, x.secs)).toFixed(1)}`).join('L');
+    svg.append(sv('path', { d: `M${line}L${at(x.players)},${y(0)}L${at(0)},${y(0)}Z`, class: 'an-share-area' }),
+      sv('line', { x1: at(0), y1: y(0), x2: at(x.players), y2: y(1), class: 'an-share-diag' }),
+      sv('path', { d: `M${line}`, class: 'an-share-line' }));
+    // the group the sentence above is about, and under the pointer whichever it's on
+    const mark = (n, cls) => {
+      const g = sv('g', { class: cls });
+      g.append(sv('line', { x1: at(n), x2: at(n), y1: y(shareOf(x, n)), y2: y(0) }), sv('rect', { x: at(n) - 4, y: y(shareOf(x, n)) - 4, width: 8, height: 8 }));
+      return g;
+    };
+    svg.append(mark(about, 'an-share-mark'));
+    let over = null;
+    const hit = sv('rect', { x: m.l, y: m.t, width: pw, height: ph, fill: 'transparent' });
+    const off = () => { over?.remove(); over = null; hideTip(); };
+    const show = (e) => {
+      const n = Math.max(1, Math.min(x.players, Math.round(((e.clientX - svg.getBoundingClientRect().left - m.l) / pw) * x.players)));
+      const v = shareOf(x, n);
+      over?.remove();
+      over = mark(n, 'an-share-over');
+      hit.before(over);
+      showTip(e.clientX, e.clientY, [{ value: `${num(Math.round(v * 100))}%`, label: LA('Share of the playtime'), color: 'var(--series-1)' },
+        { value: LAn(n, 'Top player', 'Top {n} players'), label: LA('{pct}% of all {total}', { pct: num(Number(((n / x.players) * 100).toFixed(n / x.players < 0.1 ? 1 : 0))), total: num(x.players) }) },
+        { label: LA('{n} h played', { n: fmtHours((v * x.secs) / 3600) }) }]);
+    };
+    hit.addEventListener('pointermove', show);
+    hit.addEventListener('pointerdown', show);
+    hit.addEventListener('pointerleave', off);
+    svg.append(hit);
+    root.append(svg);
+  };
+  redraws.set(root, draw);
+  draw();
 }
 
 // A player in one of the lists: their head and name, a line about them, and a figure. (As Regulars who stopped.)
@@ -13546,9 +13744,7 @@ function hideLikeThis(m, row, e) {
     }
     toast(`${res.changed ? LAn(res.changed, 'Hid {n} message', 'Hid {n} messages') : LA('Rule added')} · ${LA('change it under Chat log rules on the admin page')}`, { ms: 5000 });
     admin.data = null; // the admin page reads the rules again
-    const before = chat.messages.length;
-    chat.messages = chat.messages.filter((x) => !ruleMatches(rule, x));
-    if (chat.messages.length !== before && !$('#view-chat').hidden) renderChat();
+    if (dropMessages((x) => ruleMatches(rule, x)) && !$('#view-chat').hidden) { syncSearchBar(); renderChat(); }
   };
   const ok = el('button', { type: 'button', class: 'ctx-primary', text: LA('Hide') });
   ok.addEventListener('click', go);
@@ -13584,7 +13780,7 @@ document.addEventListener('contextmenu', (e) => {
   e.preventDefault();
   closeAdminMenu();
   const id = Number(row.dataset.chatId);
-  const shown = chat.messages.find((x) => x.id === id); // (a death in the Combat log may not be loaded here)
+  const shown = loadedMessages().find((x) => x.id === id); // (a death in the Combat log may not be loaded here)
   const item = (text, run, danger = false) => {
     const b = el('button', { type: 'button', role: 'menuitem', class: danger ? 'danger' : '', text });
     b.addEventListener('click', () => { closeAdminMenu(); run(); });
@@ -13620,7 +13816,7 @@ window.addEventListener('scroll', (e) => {
 // one to take the kill away). The death then counts as that player's kill on the Combat page.
 // The killer a death has now, and whether its "(by name)" note shows, from whatever is loaded.
 function deathKiller(id) {
-  const m = deathLog.items.find((x) => x.id === id) || chat.messages.find((x) => x.id === id);
+  const m = deathLog.items.find((x) => x.id === id) || loadedMessages().find((x) => x.id === id);
   const d = combat.rows.find((x) => x.id === id);
   return { killer: m?.killer ?? d?.killer ?? null, note: !!m?.attr_note };
 }
@@ -13647,7 +13843,7 @@ function attributeDeath(id, row, e) {
     for (const d of combat.rows) if (d.id === id) { d.killer = who; if (who) d.mob = null; }
     const note = who && noteBox.checked ? 1 : 0;
     for (const m of deathLog.items) if (m.id === id) { m.killer = who; m.attr_note = note; if (who) m.mob = null; }
-    for (const m of chat.messages) if (m.id === id) { m.killer = who; m.attr_note = note; }
+    for (const m of loadedMessages()) if (m.id === id) { m.killer = who; m.attr_note = note; }
     if (!$('#view-chat').hidden) renderChat();
     renderDeathLog(); // drawn even while its page is hidden, so it's right when it next shows
     if (!$('#view-combat').hidden) renderCombat();
@@ -13694,8 +13890,8 @@ async function adminRemove(id, action) {
   combat.rows = combat.rows.filter((d) => d.id !== id);
   deathLog.items = deathLog.items.filter((m) => m.id !== id);
   if (action === 'chat.delete') {
-    chat.messages = chat.messages.filter((m) => m.id !== id);
-    if (!$('#view-chat').hidden) renderChat();
+    dropMessages((m) => m.id === id);
+    if (!$('#view-chat').hidden) { syncSearchBar(); renderChat(); }
   }
   for (const n of document.querySelectorAll(`.pcb-recent [data-chat-id="${id}"]`)) n.remove();
   if (!$('#view-combat').hidden) { renderDeathLog(); renderCombat(); }
@@ -15036,7 +15232,8 @@ const AFIND_ITEMS = [
   ['analytics', LA('What stands out'), null, 'insights findings summary highlights analytics', { find: anFind('server', LA('What stands out')) }],
   ['analytics', LA('Players gained and lost'), null, 'growth churn gained lost net new returning resurrected', { find: anFind('server', LA('Players gained and lost')) }],
   ['analytics', LA('How far new players get'), null, 'funnel stages steps drop off onboarding new players first week month conversion retention churn returning came back coming back', { find: anFind('server', LA('How far new players get')) }],
-  ['analytics', LA('What goes with coming back'), null, 'first day first session retention reasons chat deaths alone', { find: anFind('server', LA('What goes with coming back')) }],
+  ['analytics', LA('Which new players come back'), null, 'what goes with coming back first day first session retention reasons chat deaths alone', { find: anFind('server', LA('Which new players come back')) }],
+  ['analytics', LA('Who the playtime comes from'), null, 'top players share of playtime player hours concentration percent half daily weekly monthly', { find: anFind('server', LA('Who the playtime comes from')) }],
   ['analytics', LA('Who new players meet'), null, 'welcome greeters helpers met new players', { find: anFind('server', LA('Who new players meet')) }],
   ['analytics', L('Retention'), null, 'retention curve months churn still playing', { find: anFind('server', L('Retention')) }],
   ['analytics', LA('Usually on by now'), null, 'at risk churn slipping away inactive regulars missing', { find: anFind('server', LA('Usually on by now')) }],

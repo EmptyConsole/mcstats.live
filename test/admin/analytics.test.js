@@ -5,7 +5,7 @@
 // their first day was like, players gained and lost, and who to look out for. Both are for this server's admins only.
 import { env, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { people } from '../../src/admin/engagement.js';
+import { MARKS, people, shares } from '../../src/admin/engagement.js';
 import { call, idCookie, makeServer, viewerCookie } from '../helpers.js';
 
 const DAY = 86400;
@@ -141,6 +141,21 @@ describe('Admin → Analytics, Server', () => {
     const year = await (await call(`/${a.slug}/api/admin/analytics/server?days=365&tz=UTC`, { cookie: a.cookie })).json();
     expect(year.newcomers.n).toBe(5);
     expect(year.newcomers.before).toBeNull();
+  });
+
+  it('how much of the time played the top players make up', () => {
+    const end = 100 * DAY, h = 3600;
+    const at = (daysAgo, hours, k) => [k, k, end - daysAgo * DAY, end - daysAgo * DAY + hours * h];
+    const [day, week, month] = shares({ end, sessions: [at(40, 9, 'old'), at(20, 6, 'a'), at(5, 3, 'b'), at(1.25, 8, 'c'), at(0.5, 1, 'a')] });
+    // (c's session began before the last day and ran two hours into it)
+    expect(day).toEqual({ days: 1, players: 2, secs: 3 * h, top: [[1, 2 * h], [2, 3 * h]] });
+    expect(week).toEqual({ days: 7, players: 3, secs: 12 * h, top: [[1, 8 * h], [2, 11 * h], [3, 12 * h]] });
+    expect(month).toEqual({ days: 30, players: 3, secs: 18 * h, top: [[1, 8 * h], [2, 15 * h], [3, 18 * h]] });
+    // a big server's line is a short list, that still has every group the page names, and everyone
+    const big = shares({ end, sessions: Array.from({ length: 3000 }, (_, i) => at(0.5, 1, `p${i}`)) })[0];
+    expect(big.top.length).toBeLessThan(160);
+    for (const n of [...MARKS, 3000]) expect(big.top.find(([k]) => k === n)).toEqual([n, n * h]);
+    expect(shares({ end, sessions: [] })[0]).toEqual({ days: 1, players: 0, secs: 0, top: [] });
   });
 
   it('counts the days someone was away the same at any time of day', () => {

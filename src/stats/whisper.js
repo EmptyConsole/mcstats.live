@@ -121,7 +121,7 @@ export async function searchWhispers(env, url, me, season, all = false) {
   const every = all && may.admins;
   if (!(me || every) || !may.on) return json({ results: [], more: false });
   const q = url.searchParams;
-  const limit = Math.min(50, Math.max(1, Math.floor(Number(q.get('limit'))) || 30));
+  const limit = Math.min(100, Math.max(1, Math.floor(Number(q.get('limit'))) || 30));
   const where = [`(((sender = ? OR target = ?) AND via != 'players')${every ? ' OR admins = 1' : ''})`, 'ts_ms >= ?', 'ts_ms < ?'];
   const args = [me ?? '', me ?? '', season.lo * 1000, season.hi * 1000];
   const text = (q.get('q') || '').trim().slice(0, 100);

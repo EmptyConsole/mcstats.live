@@ -20,6 +20,9 @@
 // of the last stage: the later the stages reach, the earlier the players. The same stretch before it is judged as it
 // stood then (nothing its players did since counts), so the two can be compared.
 //
+// Asked without `cuts`, it picks the stages itself: the longest of the ready-made ones (PRESETS) this server has been
+// recorded for long enough to fill (`ready`), so a new server isn't shown months it doesn't have.
+//
 // Days are those a session began on, as in src/admin/engagement.js: an evening that runs past midnight isn't coming back.
 
 import { cached } from '../core/cache.js';
@@ -35,12 +38,14 @@ const LAST_WEEK = 6; // the days after its first that the last stage is given
 const MAX_CUT = 180;
 const MAX_CUTS = 6;
 const NAMES = 5;
-export const PRESETS = [[1, 2, 4, 7], [1, 7, 30], [1, 7, 30, 90]]; // First week, First month, Three months (app.js FN_PRESETS)
+export const PRESETS = [[1, 2, 4, 7], [1, 7, 15], [1, 7, 30], [1, 7, 30, 90]]; // First week, First two weeks, First month, Three months (app.js FN_PRESETS)
+const PLAIN = [1, 7, 30]; // when what's asked for makes no sense
+const FULL = 30; // the days of new players a preset needs to be full (or the whole range, for a shorter one)
 
 // The stages asked for, made sensible: whatever can't be is left out or put back to how it comes.
 export function cleanStages(q) {
   let cuts = [...new Set(String(q.get('cuts') || '').split(',').map(Number))].filter((n) => Number.isInteger(n) && n >= 1 && n <= MAX_CUT).sort((a, b) => a - b).slice(0, MAX_CUTS);
-  if (!cuts.length) cuts = [...PRESETS[1]];
+  if (!cuts.length) cuts = [...PLAIN];
   if (cuts[0] !== 1) cuts = [1, ...cuts].slice(0, MAX_CUTS);
   const time = q.get('time') === null ? 10 : Math.floor(Number(q.get('time')));
   const [n, within] = String(q.get('often') || '').split('-').map(Number);
@@ -50,6 +55,17 @@ export function cleanStages(q) {
     chat: q.get('chat') === '1',
     often: Number.isInteger(n) && n >= 2 && n <= within && cuts.slice(1).includes(within) ? { n, within } : null,
   };
+}
+
+// How many days of recording each of the presets needs: its players' days to join in, and then the time all of them must have had.
+export const daysNeeded = (days) => PRESETS.map((cuts) => cuts.at(-1) + LAST_WEEK + Math.min(days, FULL));
+
+// How many whole days ago recording began, in this time zone (the first session to end: ends are indexed, starts aren't).
+async function daysRecorded(db, tz, now) {
+  const first = await db.prepare('SELECT start_ts FROM sessions ORDER BY end_ts LIMIT 1').first();
+  if (!first) return 0;
+  const z = zone(tz);
+  return Math.max(0, Math.round((z.dayStart(now) - z.dayStart(first.start_ts)) / DAY));
 }
 
 function stagesOf({ cuts, time, chat, often }) {
@@ -145,12 +161,16 @@ export async function funnel(env, url, who) {
   const asked = Number(url.searchParams.get('days'));
   const days = RANGES.includes(asked) ? asked : 30;
   const tz = cleanTz(url.searchParams.get('tz')) || cleanTz(env.TZ_NAME) || 'UTC';
-  const cfg = cleanStages(url.searchParams);
   const now = Math.floor(Date.now() / 1000);
+  const need = daysNeeded(days), recorded = await daysRecorded(env.DB, tz, now);
+  const q = new URLSearchParams(url.searchParams);
+  // (none of them full yet: the shortest, which has the most to show)
+  if (!q.get('cuts')) q.set('cuts', PRESETS[Math.max(0, need.findLastIndex((n) => recorded >= n))].join());
+  const cfg = cleanStages(q);
   const work = () => compute(env.DB, { tz, days, now, cfg });
   // Only the stages that come ready made are kept (five minutes): an admin's own can be anything, and would fill the cache table.
   const p = PRESETS.findIndex((x) => x.join() === cfg.cuts.join());
   const plain = p >= 0 && cfg.time === 10 && !cfg.chat && !cfg.often;
-  const data = plain ? await cached(env.DB, `funnel1:${p}:${days}:${tz}`, 300, work) : await work();
-  return json({ days, cfg, ...data });
+  const data = plain ? await cached(env.DB, `funnel2:${p}:${days}:${tz}`, 300, work) : await work();
+  return json({ days, cfg, presets: PRESETS.map((cuts, i) => ({ cuts, need: need[i], ready: recorded >= need[i] })), ...data });
 }

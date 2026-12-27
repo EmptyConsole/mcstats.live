@@ -243,7 +243,7 @@ Admin it is a draft on the Save bar; nothing changes until Save.
 | **Description** | admins | Up to 280 characters under the name in that header. A line break starts a new line. The header stays hidden until there is an icon or a description, and Admin → Layout & UI can switch it off altogether. |
 | **Short description** | admins | Up to 100 characters, on one line (`ABOUT_SHORT`): what phones (600px and under) show in that header instead, beside the icon. Empty, it's the description's first sentence, cut at a word with … when that's over 100 (`shortAbout` in app.js); the field's placeholder shows it. |
 | **Config file builder** | admins | Not a setting: the mod's config file (`MOD.config_template`, sent with `GET /api/admin/server`) as a form, written out to copy or download. Nothing is saved or sent; the key stays blank unless typed in. |
-| **AFK time** | admins | On unless switched off. Off, nothing is recorded as AFK and the pages show none of it; what was recorded before comes back when it's switched on again. The note says after how long the server's mod calls a player AFK (its `afk_after_minutes`). Under it, **Move AFK players to the end of Online now** (`AFK_LAST`, on unless switched off). See [AFK time](#afk-time). |
+| **AFK time** | admins | On unless switched off. Off, nothing is recorded as AFK and the pages show none of it; what was recorded before comes back when it's switched on again. The note says after how long the server's mod calls a player AFK (its `afk_after_minutes`). Under it, **Move AFK players to the end of Online now** (`AFK_LAST`, on unless switched off), on Activity and along the bottom of the Chat log. See [AFK time](#afk-time). |
 | **Little playtime** | admins | Off unless switched on (`MIN_PLAYTIME`, in minutes; 5 when first ticked, up to 600). On, anyone whose time on the server in all, across every season and under their main account, is less than that is left out of the leaderboard, the player search (which reads the leaderboard) and the "Players seen" count. Nothing is deleted and nothing else changes: their time still counts in the charts and totals, they show in Who's online while they're on, and their page still opens. Unlike hidden players it's worked out when read (`shortPlayers` in `src/stats/hidden.js`, cached 5 minutes), so a player shows up once they've played long enough. |
 | **Search engines** | owners and admins | On for a server made public on /new, off otherwise. Only a public server can turn it on, after a warning: its pages then say `index, follow` with a canonical address, its Activity page is titled "<name>: Minecraft Server Stats, Players & Playtime" (`seo_title`, kept by app.js), and it's listed in `/sitemap.xml` (src/site/seo.js). Making the server private turns it off, and it stays off if it's made public again. Every other server page says `noindex`. |
 | **Address** (`/<address>`) | owners and admins | Moves the server: the old address stops existing (its join link too) and everyone joins again at the new one (cookies are per address). It can't be a name the site uses or may come to use (`RESERVED` in `src/core/directory.js`). Whoever moves it is let in at the new address straight away. The first server can't be moved while the old shared `CHAT_INGEST_TOKEN` is still set, because that token finds it by its address. At most 5 moves a day. |
@@ -672,14 +672,17 @@ says that whoever already played then counts as new.
   monthly count. **Online at once**: the most on together each day (a sweep over everyone's sessions) and the average.
 - **How far new players get**: a funnel whose stages the admin picks, from a request of its own
   (`GET /api/admin/analytics/funnel?days=&tz=&cuts=1,7,30&time=10&chat=1&often=3-7`, `src/admin/funnel.js`; kept in the browser as
-  `analyticsFunnel`). `cuts` are the days each stretch begins on (1,7,30 is days 1–6, days 7–29 and day 30 on, day 1 being the day
+  `analyticsFunnel`, except stages that come ready made). Asked without `cuts`, as the page does until the admin picks some, it takes the longest of
+  **First week**, **First two weeks**, **First month** and **Three months** that the server has enough days of data for: 30 days of new players (the
+  whole range, for 7 days), and the time all of them must have had since. `presets` says which are `ready`; the others are greyed, but can be picked.
+  `cuts` are the days each stretch begins on (1,7,30 is days 1–6, days 7–29 and day 30 on, day 1 being the day
   after they joined), so stretches never overlap or leave a gap; the last has no end. Before them can come minutes played and a chat message on
   the first day, and after the first stretch, playing on some number of days. Nobody has to go through the stages in order: each
   counts who did it (solid), who didn't but did a later one (striped), and by what's missing, who had gone. Solid and striped together only
   go down, and what they lose from one stage to the next is who was last seen in it. Every stage follows the same players: those
   who joined over a stretch as long as the range, ending far enough back for all of them to have had a whole week of the last
   stage. ▲/▼ is against the same stretch before, judged as it stood then (ranges up to 90 days, ten players or more in each).
-  The big figures, in a card of their own under it, are of the same players: how many were on at all from day 1, 7, 30 or 90 on. The one under **Of everyone, new
+  The big figures, in a card of their own under it, are of the same players: how many were on at all from day 1, 7, 15, 30 or 90 on. The one under **Of everyone, new
   or not** isn't about them: of all who played in the range before, how many played in this one (`carried`). Picking a stage
   lists the newest five who were last seen in it and the newest five who missed it. Only the stages that come ready made are kept in `cache`.
 - **Session lengths** in seven bands, and the median. **Retention by week joined** (by month for a year): each of the
@@ -690,8 +693,10 @@ says that whoever already played then counts as new.
 - **New players' first week** (`newcomers`). It follows those who joined over a stretch as long as the range, ending eight days
   ago, so each has had seven whole days to come back in, and the range before can be compared fairly. (They can be newer players
   than the funnel's, whose stages reach further; the card says when they joined.) A day, here and in the funnel, is the one a session *began* on, so an evening that
-  runs past midnight isn't coming back. **What goes with coming back** compares the share who came back by what their first
-  day had in it: somebody on when they joined, a chat message of theirs, a death, and how long they played. Fewer
+  runs past midnight isn't coming back. **Which new players come back** says how many of them did, and then splits the same
+  players by what their first day had in it: somebody on when they joined, a chat message of theirs, a death, and how long they played. Each bar is the share of that
+  group who came back, with a line where the share of them all is. Beside each question is whether it makes a big (15 points or more), some or little
+  difference, or that there are too few players to tell (under ten in a group, or a gap that could be chance); the biggest comes first. Fewer
   than five players show a dash, and a question everyone answered the same way is left out. **Who new players meet**:
   who was on with at least three of them for five minutes or more of their first visit, and how many of those came back.
 - **Players gained and lost** (`flow`): for each of the last twelve weeks (months, for a year), its players who were on the period before
@@ -701,6 +706,9 @@ says that whoever already played then counts as new.
   time (the 90th percentile). Days when nobody at all played don't count towards that, so a server that was off isn't everyone
   staying away. **Becoming regulars**: joined in the last 30 days, on three days or more and in the last week. **Back after a break**: on in
   the last 7 days after 21 or more away.
+- **Who the playtime comes from** (`shares`): how much of the player-hours of the last 24 hours, 7 days or 30 days (Daily, Weekly, Monthly; up to now,
+  whatever the range) the top players make up: a line that adds one player at a time from whoever played most, against a dashed one for everyone playing equally, and
+  the share of the top 1, 5, 10, 25, 50, 100 and so on. The sentence above it is about the group nearest to half.
 - **How often people play** (`habits`): players by how many days of the range they were on, each group's share of all the
   time played, and the fewest players who make up half of it. **Best times for an event** (`slots`): the three hours of the
   week with the most on, on average, over the range (28 days at least, 90 at most), at least three hours apart. The quietest hour is the
@@ -995,6 +1003,9 @@ looked at from anywhere. It needs mod 2.26.0 or newer with Liveview on in its co
   `/mcstats record <player> <minutes>`.
 
 Another flag on someone who's being recorded already is added to that rewind and never starts a second one.
+
+The list scrolls in a box of its own. Its menu narrows it to one type of violation: every check that rewinds were flagged for (`checks`, so one flagged for two is under both),
+flags by players, and recordings, each with how many there are among what's shown and searched for.
 
 **Basic and partner servers** (`src/moderation/plan.js`). Which a server is goes by its tier, set on `/internal/servers` ([Usage limits](#usage-limits)):
 
@@ -1816,17 +1827,18 @@ connections; the page reconnects by itself.
   the log with a "web" tag. At most one message every 1.5 seconds and 8 per 30 seconds per player, 256 characters each.
   Above it, a players online graph follows the chat. Its cursor marks the time of the bottom message on screen,
   and the graph pages back a day when that time leaves its left edge. Beside it is who was online at that moment,
-  as a grid of heads (name on hover) or a list of names; it starts on the list where the server is rarely above five players.
+  as a grid of heads (name on hover, in the player's color) or a list of names; it starts on the list where the server is rarely above five players.
   Clicking the graph jumps the chat to that time. Names show as they do in game chat, with team prefixes and colors
   (exact on the light page, with a Minecraft-style shadow on pale ones; lightened where needed on the dark page). Deaths and advancements show the whole message in its
   game colors: a killer's name, a named weapon, the advancement's title. Deaths are highlighted in red, as are leaves.
-  **Search** (the button at the top, or ⌘F / Ctrl+F on the chat page) finds messages and names as you type; its filters
+  **Search** (at the head of the log, or ⌘F / Ctrl+F on the chat page) shows what it finds in the log itself, as you type: only the lines that match, newest at the bottom, with older
+  ones loading as you scroll up and new ones added as they're said. Closing it (×, or Escape) takes the search and its filters off and puts the whole log back where it was. Its filters
   narrow it to message text or names only, one player, or one kind of message (chat, deaths, advancements, joins and
-  leaves, or whispers for whoever can see some here: `searchWhispers` in `src/stats/whisper.js`). Picking a result opens the chat there. When the server shuts down (the mod logs "Server stopped"), the status
+  leaves, or whispers for whoever can see some here: `searchWhispers` in `src/stats/whisper.js`). **Show in chat** on a line closes the search and goes to it in the whole log. When the server shuts down (the mod logs "Server stopped"), the status
   at the top says **Offline** until it's back. Chat, deaths and advancements you haven't seen yet are counted in red
   on the Chat log tab and in the page title, and on the jump button while you're scrolled up. The count is remembered in
   the browser, and a "New" line marks where they start when you open the page. Both the graph and the bar of who's online now
-  (along the bottom) fold away, and the page remembers that. On a phone who's online starts folded into its count.
+  (along the bottom, AFK players last and marked as in Online now on Activity) fold away, and the page remembers that. On a phone who's online starts folded into its count.
   **Need something custom?** under the log is only for the server's admins, and never on a phone; closed, it's back the next day, and a week
   after each later close. That's kept on the mcstats account (`/api/account/reach`, `accounts.reach_closed`), so one admin
   closing it doesn't close it for the others.

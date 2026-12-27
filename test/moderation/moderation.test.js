@@ -39,6 +39,7 @@ describe('moderation', () => {
     await events(key, [{ t: 'flag', id, at: Date.now(), source: 'grim', source_name: 'Grim', check: 'KillAura', vl: 9, n: 3 }]);
     const list = await (await api(a, 'moderation', a.cookie)).json();
     expect(list.rows.find((r) => r.id === id)).toMatchObject({ name: 'Steve', check: 'Reach', flags: 4, vl: 9, status: 'ready', saved: false });
+    expect(list.rows.find((r) => r.id === id).checks.sort()).toEqual(['KillAura', 'Reach']); // what it can be filtered by
     expect(list.plan).toMatchObject({ partner: false, max: 10, record_max: 0, keep_days: 7 });
     expect(list.settings).toMatchObject({ before: 5, after: 5, coords_hidden: true });
     const res = await api(a, `moderation/rewind/${id}`, a.cookie);

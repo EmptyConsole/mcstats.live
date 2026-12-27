@@ -13,8 +13,8 @@
 //             in each week (month) after the one they joined in: the classic retention table
 //   lengths   how long the range's sessions were, in a few bands
 //   hours     how many were on, on average, at each hour of the day
-//   newcomers, flow, people, habits, slots   new players' first week, players gained and lost, who to look out for, how
-//             often people play and the best times for an event: src/admin/engagement.js
+//   newcomers, flow, people, habits, shares, slots   new players' first week, players gained and lost, who to look out for,
+//             how often people play, how much of the time the top players make up, and the best times for an event: src/admin/engagement.js
 //   since     when the first session was recorded: whoever was already playing by then counts as new
 //
 // Read from sessions and the players table the way the Activity page's playerbase sections are (src/stats/insights.js,
@@ -26,7 +26,7 @@ import { cleanTz, json } from '../core/util.js';
 import { POLL_SECONDS } from '../stats/poll.js';
 import { dayIndex, daysIn, playerKeys, zone } from '../stats/insights.js';
 import { isAdmin } from './admin.js';
-import { CHANCE, flow, habits, newcomers, people, sessionsOf, slots } from './engagement.js';
+import { CHANCE, flow, habits, newcomers, people, sessionsOf, shares, slots } from './engagement.js';
 
 const DAY = 86400;
 const RANGES = [7, 30, 90, 365];
@@ -214,6 +214,7 @@ export async function compute(db, { tz, days: N, now }) {
     flow: { unit, list: flow(ctx, { periods, periodOf, activeIn, from, whole: whole(periods[0]) }) },
     people: people(ctx, lastBefore),
     habits: habits(ctx),
+    shares: shares(ctx),
     slots: slots(ctx),
     since: since?.ts ?? null,
   };
@@ -226,6 +227,6 @@ export async function serverAnalytics(env, url, who) {
   const days = RANGES.includes(asked) ? asked : 30;
   const tz = cleanTz(url.searchParams.get('tz')) || cleanTz(env.TZ_NAME) || 'UTC';
   const now = Math.floor(Date.now() / 1000);
-  const data = await cached(env.DB, `srvanalytics3:${days}:${tz}`, 300, () => compute(env.DB, { tz, days, now }));
+  const data = await cached(env.DB, `srvanalytics4:${days}:${tz}`, 300, () => compute(env.DB, { tz, days, now }));
   return json({ days, ...data });
 }

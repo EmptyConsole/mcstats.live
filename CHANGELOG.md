@@ -29,6 +29,13 @@ Nothing yet.
 ### Website
 
 - **You stay signed in for longer**: 90 days instead of 30, and every visit starts the 90 days again.
+- **Chat log: searching and filtering happen in the log itself**, not in a small box over it. It shows only the messages that match, loads older ones as you scroll up and adds new ones as they're said. **Show in chat** on a message goes to where it was said, and closing the search brings all the messages back.
+- **Chat log: AFK players are at the end of who's online**, along the bottom, with the word AFK after their name, as on Activity. The same setting on Admin → Server switches the order off.
+- **Chat log: names over the heads in Online then are in the player's team or group color.**
+- **Admin → Analytics: How far new players get opens on the longest timeframe your server has enough data for**, and **First two weeks** is a new one between First week and First month.
+- **Admin → Analytics: "What goes with coming back" is now Which new players come back.** It says how many new players it's about, when they joined and how many came back, then compares them by their first day, with whether each thing makes a big difference.
+- **Admin → Analytics: Who the playtime comes from** shows how much of the daily, weekly or monthly playtime your top players make up, like "44% of the playtime is from the top 50 players".
+- **Admin → Moderation: filter rewinds by type of violation**, with how many there are of each. The list now scrolls in its own box.
 
 ## 2026-12-26 · mod 2.32.0
 

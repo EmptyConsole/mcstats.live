@@ -41,7 +41,7 @@ export const canRun = (perms) => !!(perms?.super || perms?.admin || perms?.staff
 
 async function state(env, who) {
   const plan = planOf(env);
-  const [rows, link, sources, now, tag] = await Promise.all([
+  const [rows, link, sources, now, tag, checks] = await Promise.all([
     env.DB.prepare(
       `SELECT id, at_ms AS at, uuid, name, kind, source, source_name, check_name, reason, by_name, backend, status, start_ms, end_ms, flags, vl, verdict, verdict_by IS NOT NULL AS reviewed, saved,
               note IS NOT NULL AS noted, json_extract(ctx, '$.groups') AS groups FROM rewinds ORDER BY at_ms DESC LIMIT ${plan.cap + 50}`
@@ -49,7 +49,11 @@ async function state(env, who) {
     linkStatus(env),
     env.DB.prepare('SELECT source AS id, MAX(source_name) AS name, SUM(n) AS n FROM flags GROUP BY source ORDER BY n DESC LIMIT 40').all().then((r) => r.results),
     groupsNow(env), tagger(env),
+    // everything each was flagged for: another flag while one is being recorded can be for something else
+    env.DB.prepare('SELECT DISTINCT rewind, check_name FROM flags WHERE check_name IS NOT NULL ORDER BY rewind').raw(),
   ]);
+  const flaggedFor = new Map();
+  for (const [id, check] of checks) (flaggedFor.get(id) || flaggedFor.set(id, []).get(id)).push(check);
   const version = link?.version ?? link?.last_version ?? null;
   return json({
     plan: { partner: plan.partner, max: plan.max, split: plan.split, record_max: plan.record_max, keep_days: plan.keep_days, cap: plan.cap },
@@ -63,7 +67,7 @@ async function state(env, who) {
     },
     sources,
     rows: rows.map((r) => ({
-      id: r.id, at: r.at, uuid: r.uuid, name: r.name, kind: r.kind, source: r.source, source_name: r.source_name, check: r.check_name, reason: r.reason, by: named(r.by_name),
+      id: r.id, at: r.at, uuid: r.uuid, name: r.name, kind: r.kind, source: r.source, source_name: r.source_name, check: r.check_name, checks: flaggedFor.get(r.id) ?? (r.check_name ? [r.check_name] : []), reason: r.reason, by: named(r.by_name),
       ...(r.backend && { backend: r.backend }), status: r.status, secs: r.end_ms ? Math.round((r.end_ms - r.start_ms) / 1000) : null, flags: r.flags, vl: r.vl,
       verdict: r.verdict, saved: !!r.saved, noted: !!r.noted,
       // their LuckPerms groups then, or for a rewind from before those were kept, the one they're in now

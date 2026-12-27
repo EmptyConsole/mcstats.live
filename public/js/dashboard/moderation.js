@@ -50,7 +50,8 @@ const groupTags = (list) => (list?.length ? el('span', { class: 'rw-groups' }, .
 
 /* ---------- the list ---------- */
 
-const view = { data: null, at: 0, q: '', sort: 'new', show: 'open', limit: 60 };
+const PAGE = 60; // rows drawn at first, and added each time the list is scrolled near its end
+const view = { data: null, at: 0, q: '', sort: 'new', show: 'open', type: '', limit: PAGE, top: 0 }; // top: how far down the list is scrolled
 const SORTS = {
   new: [LA('Newest first'), (a, b) => b.at - a.at],
   old: [LA('Oldest first'), (a, b) => a.at - b.at],
@@ -65,9 +66,15 @@ const SHOWS = {
 };
 const plain = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-function found() {
+// What a rewind can be filtered by: each check it was flagged for ("Reach", whichever anticheat said so; one rewind can have
+// several), or that a player flagged them, or that someone recorded them. As values of the menu: "c:reach", "k:player".
+const typesOf = (r) => (r.types ??= r.kind === 'record' ? ['k:record'] : r.kind === 'player' || r.kind === 'staff' ? ['k:player', ...checksOf(r)] : checksOf(r));
+const checksOf = (r) => [...new Set((r.checks ?? [r.check]).filter(Boolean).map((c) => `c:${c.toLowerCase()}`))];
+
+// (type: null to leave that filter out, for the counts beside the menu's choices)
+function found(type = view.type) {
   const words = plain(view.q).split(/\s+/).filter(Boolean);
-  const rows = view.data.rows.filter((r) => SHOWS[view.show][1](r) && words.every((w) => (r.words ??= plain([r.name, r.source_name, r.check, r.reason, r.by, r.kind, r.verdict && VERDICTS[r.verdict], r.backend, ...(r.groups || []).flatMap((g) => [g.id, groupName(g)])].join(' '))).includes(w)));
+  const rows = view.data.rows.filter((r) => SHOWS[view.show][1](r) && (!type || typesOf(r).includes(type)) && words.every((w) => (r.words ??= plain([r.name, r.source_name, r.check, ...(r.checks || []), r.reason, r.by, r.kind, r.verdict && VERDICTS[r.verdict], r.backend, ...(r.groups || []).flatMap((g) => [g.id, groupName(g)])].join(' '))).includes(w)));
   if (view.sort === 'often') {
     const n = new Map();
     for (const r of view.data.rows) n.set(r.uuid, (n.get(r.uuid) || 0) + 1);
@@ -90,6 +97,7 @@ function row(r) {
 function nothing() {
   const { mod, rows, settings } = view.data;
   if (view.q) return [LA('Nothing matches “{text}”.', { text: view.q })];
+  if (view.type) return [LA('There are none here yet.')];
   if (rows.length) return [view.show === 'open' ? LA('Every rewind has been reviewed.') : LA('There are none here yet.')];
   if (mod.supported === false) {
     return [LA('Rewinds need version {needs} of the mod or newer, and this server runs {version}.', { needs: mod.needs, version: mod.version }) + ' ', el('a', { href: '#/admin/mod', text: LA('Update the mod') })];
@@ -100,26 +108,51 @@ function nothing() {
 }
 
 function listCard() {
-  const list = el('div', { class: 'rw-list' });
-  const more = el('button', { type: 'button', class: 'btn', text: LA('Show more') });
-  more.addEventListener('click', () => { view.limit += 100; draw(); });
+  // the list scrolls in its own box, with more of it drawn as its end comes near
+  const list = el('div', { class: 'rw-list', tabindex: '0', role: 'group', 'aria-label': LA('Rewinds') });
+  let rows = [];
+  const grow = () => {
+    if (list.children.length >= rows.length || list.scrollTop + list.clientHeight < list.scrollHeight - 400) return;
+    const from = view.limit;
+    view.limit += PAGE;
+    list.append(...rows.slice(from, view.limit).map(row));
+  };
+  list.addEventListener('scroll', () => { view.top = list.scrollTop; grow(); }, { passive: true });
   const search = el('input', { class: 'adm-input rw-search', type: 'search', placeholder: LA('Player, group, check, or who flagged them'), 'aria-label': LA('Search rewinds'), autocomplete: 'off', spellcheck: 'false' });
   search.value = view.q;
-  search.addEventListener('input', () => { view.q = search.value.trim(); view.limit = 60; draw(); });
+  search.addEventListener('input', () => { view.q = search.value.trim(); redraw(); });
   const sort = el('select', { class: 'adm-input', 'aria-label': LA('Sort by') }, ...Object.entries(SORTS).map(([v, [text]]) => el('option', { value: v, text })));
   sort.value = view.sort;
-  sort.addEventListener('change', () => { view.sort = sort.value; draw(); });
-  const show = seg(LA('Which rewinds'), Object.entries(SHOWS).map(([v, [text]]) => [v, text]), view.show, (v) => { view.show = v; view.limit = 60; press(show, v); draw(); });
+  sort.addEventListener('change', () => { view.sort = sort.value; redraw(); });
+  const type = el('select', { class: 'adm-input', 'aria-label': LA('Type of violation'), 'data-search': LA('Find a type') });
+  type.addEventListener('change', () => { view.type = type.value; redraw(); });
+  // Every type there is a rewind of, most first, each with how many there are among what's shown and searched for now.
+  const names = new Map();
+  for (const r of view.data.rows) for (const c of [r.check, ...(r.checks ?? [])]) if (c && !names.has(`c:${c.toLowerCase()}`)) names.set(`c:${c.toLowerCase()}`, c);
+  names.set('k:player', LA('Flagged by a player'));
+  names.set('k:record', LA('Recorded by {name}', { name: LA('a mod or admin') }));
+  const drawTypes = () => {
+    const count = new Map(), here = found('');
+    for (const r of view.data.rows) for (const t of typesOf(r)) count.set(t, count.get(t) ?? 0);
+    for (const r of here) for (const t of typesOf(r)) count.set(t, count.get(t) + 1);
+    if (view.type && !count.has(view.type)) view.type = '';
+    const list = [...count].sort((a, b) => b[1] - a[1] || names.get(a[0]).localeCompare(names.get(b[0])));
+    type.replaceChildren(el('option', { value: '', text: `${LA('Every violation')} (${num(here.length)})` }), ...list.map(([t, n]) => el('option', { value: t, text: `${names.get(t)} (${num(n)})` })));
+    type.value = view.type;
+  };
+  const show = seg(LA('Which rewinds'), Object.entries(SHOWS).map(([v, [text]]) => [v, text]), view.show, (v) => { view.show = v; press(show, v); redraw(); });
+  const redraw = () => { view.limit = PAGE; view.top = 0; draw(); list.scrollTop = 0; };
   function draw() {
-    const rows = found();
+    drawTypes();
+    rows = found();
     for (const b of show.children) b.textContent = `${SHOWS[b.dataset.v][0]} ${num(view.data.rows.filter(SHOWS[b.dataset.v][1]).length)}`;
     list.replaceChildren(...(rows.length ? rows.slice(0, view.limit).map(row) : [el('div', { class: 'empty rw-empty' }, ...nothing())]));
-    more.hidden = rows.length <= view.limit;
   }
   draw();
+  requestAnimationFrame(() => { list.scrollTop = view.top; }); // back from a rewind: where it was
   const { plan } = view.data;
   return card(LA('Rewinds'), LA('kept for {n} days, {max} at most; saved ones stay', { n: plan.keep_days, max: plan.cap }),
-    el('div', { class: 'rw-tools' }, show, search, sort), list, more);
+    el('div', { class: 'rw-tools' }, show, search, type, sort), list);
 }
 
 /* ---------- recording a player for minutes (partner servers) ---------- */
