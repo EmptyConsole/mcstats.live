@@ -425,16 +425,17 @@
     };
     const dates = h('div', { class: 'cl-dates' }, date('from', 'From'), date('to', 'To'));
 
+    const link = (href, cls, text) => h('a', { class: cls, href, target: '_blank', rel: 'noopener', text });
+    const versionLink = (v) => link(`${REPO}/releases/tag/v${v}`, 'sa-tag ok', `mod ${v}`);
     // one commit, in its panel
     function commit(c) {
       const area = AREA_NAMES.get(c.area), into = h('div', { class: 'cl-notes' });
-      const link = (href, cls, text) => h('a', { class: cls, href, target: '_blank', rel: 'noopener', text });
       return h('div', { class: 'cl-commit', id: c.sha.slice(0, 7) },
         h('h2', { text: c.title }),
         ...c.more.map((t) => h('p', { class: 'cl-text', text: t })),
         h('div', { class: 'cl-tags' },
           h('button', { type: 'button', class: 'sa-tag cl-area', title: `Only ${area}`, text: area, 'aria-pressed': String(F.area === c.area), onclick: () => { F.area = F.area === c.area ? 'all' : c.area; again(); } }),
-          c.version ? link(`${REPO}/releases/tag/v${c.version}`, 'sa-tag ok', `mod ${c.version}`) : null,
+          c.version ? versionLink(c.version) : null,
           link(`${REPO}/commit/${c.sha}`, 'cl-sha', c.sha.slice(0, 7)),
           h('span', { class: 'cl-sub', text: clock(c) })),
         c.notes ? h('details', { ontoggle: (e) => { if (e.target.open) openNotes(c.sha, into); } }, h('summary', { text: 'Changelog notes' }), into) : null);
@@ -442,10 +443,11 @@
     const clock = (c) => new Date(c.ts * 1000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
     // a panel: commits in a row by one person on one day, newest first
     function entry(run) {
-      const c = run[0];
+      const c = run[0], versions = [...new Set(run.map((x) => x.version).filter(Boolean))]; // the mod versions made in it
       return h('article', { class: 'card cl-entry', style: `--who:${Object.hasOwn(COLORS, c.who) ? COLORS[c.who] : 'var(--muted)'}` },
         h('header', { class: 'cl-when' }, h('span', { class: 'cl-date', text: longDay(c.date) }), h('span', { class: 'cl-sub', text: weekday(c.date) }),
-          h('span', { class: 'cl-who' }, h('i', { 'aria-hidden': 'true' }), c.who)),
+          h('span', { class: 'cl-who' }, h('i', { 'aria-hidden': 'true' }), c.who),
+          versions.length ? h('span', { class: 'cl-versions' }, ...versions.map(versionLink)) : null),
         run.length > 1 ? h('span', { class: 'cl-many', text: `${run.length}x commits` }) : null,
         h('div', { class: 'cl-body' }, ...run.map(commit)));
     }
