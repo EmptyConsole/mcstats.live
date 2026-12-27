@@ -358,7 +358,7 @@ The Worker injects only the extensions a server has switched on, so other server
 ## Versions and the changelog
 
 CHANGELOG.md (at the root) is one timeline of everything users would notice, website and mod, newest first, with a
-heading per day. mod/CHANGELOG.md is the mod's own, versioned and more detailed.
+heading per person per day. mod/CHANGELOG.md is the mod's own, versioned and more detailed.
 
 **The website has no version number.** Only one version of it is ever live, so a number would tell no one
 anything. Its changes are listed by the date they were deployed. Don't add a version to package.json.
@@ -378,21 +378,28 @@ dashboard tells them to update whenever the number is newer than theirs:
 
 How to keep CHANGELOG.md:
 
-- Each user-visible change adds a bullet in the same commit, under today's heading (`## YYYY-MM-DD`, the user's
-  local date; make it if it isn't there) and under `### Website`, `### Mod X.Y.Z` or `### Discord bot`. Write
+- **Every new heading ends with the name of the person whose changes are under it**: `## 2026-12-26 · ShyGuy`, or
+  `## 2026-12-26 · mod 2.32.0 · ShyGuy` with a mod release. The name is the git account the work is committed as
+  (`git config user.name`). It's always the person, never the agent: don't put Claude, Cursor or any other tool
+  there. If the git name is a tool's, or isn't set, ask the user what name to use.
+- Each person has their own heading for a day. If today's only heading is someone else's, or has no name, leave it as
+  it is and add yours above it. Headings from before this rule have no name; don't add names to them.
+- Each user-visible change adds a bullet in the same commit, under the user's heading for today
+  (`## YYYY-MM-DD · Name`, their local date; make it if it isn't there) and under `### Website`, `### Mod X.Y.Z` or `### Discord bot`. Write
   for the people who use the site, in the commit-message voice. Internal changes (tests, refactors, docs for
   developers like this file) need no entry.
 - A change committed but not pushed that day goes under `## Unreleased` instead; when it's pushed (and so live), move it under
-  that day's heading and leave `## Unreleased` saying "Nothing yet."
+  the user's heading for that day and leave `## Unreleased` saying "Nothing yet."
 - A website feature that needs a newer mod says "(needs mod X.Y.Z)".
 - Something that stops working the old way, so server owners or members must act (a removed feature, addresses
   that change with no redirect, a step they must take), gets a `**Breaking:** what and what to do` line straight
   under the day's heading. Website breaks are rare; ask the user first, as for a major mod release.
-- A mod release: the day's heading gains ` · mod X.Y.Z` (`## 2026-11-29 · mod 2.5.0`), and its `### Mod X.Y.Z`
+- A mod release: the user's heading for the day gains ` · mod X.Y.Z` before the name
+  (`## 2026-11-29 · mod 2.5.0 · ShyGuy`), and its `### Mod X.Y.Z`
   section has a line or two of summary and a link to its entry in mod/CHANGELOG.md
   (`[Details](mod/CHANGELOG.md#250-2026-11-29)`). The full entry goes in mod/CHANGELOG.md, written for server
   admins: src/mod/changelog.js parses it and the dashboard and the mod show it to them, so keep its format (`- `
-  bullets under `###` headings, `**Urgent:**` for urgent releases). The entry's heading is `## X.Y.Z (YYYY-MM-DD)`:
+  bullets under `###` headings, `**Urgent:**` for urgent releases). The entry's heading is `## X.Y.Z (YYYY-MM-DD)`, with no name:
   scripts/github-release.mjs finds the notes by it. The whole release, in order, is under Shipping → Releasing the mod.
 
 ## Shipping
@@ -402,7 +409,7 @@ How to keep CHANGELOG.md:
   (`git add -p` or `git apply --cached`); don't stash, autostash, commit or discard theirs.
 - Order: commit (with its CHANGELOG.md bullet) → `git fetch` and rebase → `npm test` → push (which deploys, below)
   → check the live site. A mod release adds steps; see "Releasing the mod".
-- CHANGELOG.md often conflicts on rebase, since both of you add to today's heading: keep both sets of bullets. If
+- CHANGELOG.md often conflicts on rebase, since both of you add at the top: keep both headings, each with its own bullets. If
   a collaborator released the mod meanwhile, take the next version after theirs.
 - Commit messages are a short summary of what changed for the user ("Site analytics: pick the time zone days are
   counted in, by place"), not of the code.
@@ -438,7 +445,7 @@ and put live on mcstats.live by itself, usually within two minutes. So don't pus
 - If wrangler says it isn't signed in, ask the user to run `npx wrangler login` (it needs a browser); don't try to
   get around it.
 - CHANGELOG.md's `## Unreleased` is for a change committed and deliberately not pushed yet. When it's pushed, move
-  its bullets under that day's heading (leave "Nothing yet.") in the same push.
+  its bullets under the user's heading for that day (leave "Nothing yet.") in the same push.
 
 ### Releasing the mod
 
@@ -446,7 +453,7 @@ A new mod version is seven steps, all of them every time. Fabric, Paper and Forg
 
 1. **Source commit.** The change, `version` bumped in mod/gradle.properties (patch, minor or major as above; ask before
    a major), a `## X.Y.Z (YYYY-MM-DD)` entry at the top of mod/CHANGELOG.md, and the summary in CHANGELOG.md (the
-   day's heading gains ` · mod X.Y.Z`). Commit: "Mod X.Y.Z: what it does for server owners".
+   user's heading for the day gains ` · mod X.Y.Z` before their name). Commit: "Mod X.Y.Z: what it does for server owners".
 2. **Jars commit.** `npm run build:mod` (every edition, every Minecraft version; check its output for versions that
    didn't build), then `npm test`. Commit `public/downloads/` and src/mod/modinfo.gen.js as "Mod X.Y.Z jars".
 3. **Push** (fetch and rebase first), then **tag the jars commit** and push the tag:

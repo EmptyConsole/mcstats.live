@@ -14,6 +14,8 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
   major release means server owners have to do something. The mod's full notes, written for server admins and
   shown to them in the dashboard and in game, are in [mod/CHANGELOG.md](mod/CHANGELOG.md). An entry here whose
   heading names a mod version has a short summary of that release, with a link.
+- **Each heading ends with the name of the person who made the changes under it**, from 2026-12-27 on, so a day has
+  one heading per person. Older headings have no name.
 - **"(needs mod X.Y.Z)"** marks a website feature that only works with that mod version or newer.
 - **Breaking:** under a date means something stopped working the old way and server owners or members have to act.
 
@@ -23,6 +25,12 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 ## Unreleased
 
 Nothing yet.
+
+## 2026-12-27 · ShyGuy
+
+### Website
+
+- **The changelog says who made each change**: every new heading ends with the person's name. Older ones stay as they were.
 
 ## 2026-12-27
 
