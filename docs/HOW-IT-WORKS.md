@@ -1544,7 +1544,7 @@ because they live behind sign-in or inside each server's own objects. Nothing on
 
 | Section | What | Where it comes from |
 | --- | --- | --- |
-| Growth | Accounts and servers, total and above your baseline, as charts with the baseline as a dashed line | `accounts.created_at`, `servers.created_at` (whole history); baselines in `site_baselines` |
+| Growth | How much Minecraft players and servers grew since a week ago, in percent; accounts and servers, total and above your baseline, as charts with the baseline as a dashed line | the week: `site_snapshots`; `accounts.created_at`, `servers.created_at` (whole history); baselines in `site_baselines` |
 | People | Devices by day, week and month (signed in, never signed in, opened a dashboard, new), an estimate of people, and devices on light vs dark (the site's theme and the system setting) | `site_counts` from `public/js/analytics/visit.js`; active accounts from `accounts.seen_day` |
 | Accounts | Active today, this week, this month; what accounts are across servers (player only, admin only, owner only, mixed, in no server); servers per account; members invited by email with no account yet | the census, matched against `accounts` |
 | Servers | From created to active (finished setup, mod connected, active in 30 days, 7 days, 24 hours, players on now); public or private, address set, Discord linked; members and Minecraft players per server; players and chat lines across the site | the census and the directory |

@@ -789,6 +789,9 @@
     pick.addEventListener('change', () => { view.window = pick.value; store.set('people-window', pick.value); render(); });
     const out = [h('div', { class: 'sa-section-row' }, h('h2', { class: 'sa-section', text: 'Growth' }),
       h('label', { class: 'sa-window' }, h('span', { text: 'People and devices for' }), pick))];
+    out.push(h('div', { class: 'tiles sa-tiles two' },
+      weekTile('Minecraft players', T.players.total, (sn) => sn.players?.total, 'Every player each server has ever seen, added up across servers (someone on two servers counts twice). A server importing its old players counts as growth too.'),
+      weekTile('Servers', T.servers, (sn) => sn.servers, 'Servers on mcstats, without the closed ones.')));
     const tiles = h('div', { class: 'tiles sa-tiles' });
     const p = peopleIn(view.window);
     const wName = windowName(view.window);
@@ -812,6 +815,16 @@
     for (const metric of ['accounts', 'servers']) grid.append(growthCard(metric, days));
     out.push(grid);
     return out;
+  }
+
+  // How much a total grew since a week ago, in percent, from the snapshot of that day (or the last one before it).
+  function weekTile(name, total, of, title) {
+    const then = D.snapshots.findLast(([d]) => d <= addDays(D.today, -7));
+    const was = then && of(then[1]);
+    if (!(was > 0)) return tile(`${name}, vs last week`, '–', 'needs a count from a week ago', title);
+    const change = Math.round(((total - was) / was) * 1000) / 10;
+    return tile(`${name}, vs last week`, `${change > 0 ? '+' : change < 0 ? '−' : ''}${Math.abs(change).toLocaleString('en-US')}%`,
+      [h('b', { text: plus(total - was) }), ` · ${fmt(was)} on ${dayLabel(then[0])}, ${fmt(total)} now`], title);
   }
 
   function growthCard(metric, days) {
