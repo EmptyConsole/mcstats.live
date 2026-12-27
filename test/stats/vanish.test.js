@@ -151,6 +151,35 @@ describe('who sees them', () => {
     expect(await link(true)).toMatch(/isn't connected right now/); // found: only the mod isn't there to tell
   });
 
+  it('everyone, where an admin has switched the extension off', async () => {
+    const s = await makeServer('vanish-off');
+    const key = await newKey(s);
+    const set = (body, cookie = s.cookie) => call(`/${s.slug}/api/admin/server`, { method: body ? 'POST' : 'GET', cookie, body });
+    const have = async () => (await (await set()).json()).extensions;
+    expect((await (await set()).json()).known_extensions.find((x) => x.id === 'essentialsvanish')?.name).toBe('EssentialsX Vanish');
+    await send(key, [alex, steve]);
+    expect(await have()).not.toContain('essentialsvanish');
+    // the first vanished player switches it on, for that very list
+    await send(key, [alex, hid(steve)]);
+    expect(await have()).toContain('essentialsvanish');
+    expect((await tenant(s).onlineNow()).players).toEqual(['Alex']);
+    expect((await call(`/${s.slug}`, { cookie: s.cookie })).status).toBe(200);
+
+    expect((await set({ extensions: [] }, await idCookie(s, 'someone@example.org'))).status).toBeGreaterThanOrEqual(400);
+    expect((await set({ extensions: [] })).status).toBe(200);
+    // off, they're like anyone else, and it stays off
+    const stats = (mined) => ({ stats: [{ uuid: STEVE, mined, placed: 0, mob_kills: 0, vanished: true }] });
+    await send(key, [alex, hid(steve)], stats(10));
+    await send(key, [alex, hid(steve)], stats(15));
+    expect(await have()).not.toContain('essentialsvanish');
+    expect((await tenant(s).onlineNow()).players).toEqual(['Alex', 'Steve']);
+    expect((await rows(s, 'SELECT SUM(mined) AS n FROM stat_hours'))[0].n).toBe(5);
+    // and on again by hand
+    expect((await set({ extensions: ['essentialsvanish'] })).status).toBe(200);
+    await send(key, [alex, hid(steve)]);
+    expect((await tenant(s).onlineNow()).players).toEqual(['Alex']);
+  });
+
   it('a mod that doesn’t say changes nothing', async () => {
     const s = await makeServer('vanish-old');
     await send(await newKey(s), [alex, { ...steve, vanished: 'yes' }]);

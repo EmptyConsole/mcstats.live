@@ -8,7 +8,9 @@
 //
 // The mod marks a player who's vanished (mod 2.33.0: /vanish in Essentials, or another plugin's). They're kept in the list with
 // "vanished": true, but modOnline gives them apart from everyone else, so nothing that counts or names who's on has
-// them. Only the live list shows them, to the server's admins (src/live/presence.js).
+// them. Only the live list shows them, to the server's admins (src/live/presence.js). That's the EssentialsX Vanish extension
+// (src/pages/extensions.js), which the first vanished player switches on: where an admin has switched it off, the marks are
+// dropped here and they're players like any other.
 
 import { json, UUID_RE, ingestDenied } from '../core/util.js';
 import { tellPresence } from '../live/presence.js';
@@ -18,6 +20,7 @@ import { AFK_AFTER_MAX, AFK_AFTER_MIN, AFK_SLACK, afkOn } from './afk.js';
 import { ingestStats } from './gamestats.js';
 import { cleanPerf, ingestPerf } from './perf.js';
 import { cleanHost } from './joins.js';
+import { hasExtension } from '../pages/extensions.js';
 
 const MAX_PLAYERS = 500;
 const NAME_RE = /^[A-Za-z0-9_.]{1,20}$/; // Java names, and Bedrock ones through Floodgate's "." prefix
@@ -90,6 +93,11 @@ export async function ingestOnline(request, env) {
     const host = cleanHost(p.host);
     players.push({ uuid, name: p.name, ...(group && { group }), ...(afk != null && { afk }), ...(host && { host }), ...(p.vanished === true && { vanished: true }) });
   }
+  const stats = Array.isArray(body.stats) ? body.stats : [];
+  const vanished = [...players, ...stats].some((p) => p?.vanished === true);
+  // (the env was made before the extension was switched on by this list, so what that says counts too)
+  const hides = vanished && (!!env.AUTO_EXTENSION?.('essentialsvanish') || hasExtension(env, 'essentialsvanish'));
+  if (!hides) for (const p of players) delete p.vanished;
   const stopping = body.stopping === true;
   // (a list sent on the way down says nothing of AFK: what the last one said about afk_after stays)
   const backend = env.BACKEND || '';
@@ -101,7 +109,7 @@ export async function ingestOnline(request, env) {
   ).bind(now, JSON.stringify(stopping ? [] : players), stopping ? 1 : 0, afkAfter, backend, perf && JSON.stringify(perf)).run();
   // the game's own counts (mod 2.19.0): blocks mined and placed and mobs killed, for whoever's changed (src/stats/gamestats.js);
   // and how the server is running (src/stats/perf.js). Neither is worth refusing the list over.
-  if (Array.isArray(body.stats) && body.stats.length) await ingestStats(env.DB, body.stats, now).catch((err) => console.error('stats:', err.message));
+  if (stats.length) await ingestStats(env.DB, hides ? stats : stats.map((s) => ({ ...s, vanished: false })), now).catch((err) => console.error('stats:', err.message));
   if (!stopping && body.perf) await ingestPerf(env.DB, body.perf, backend, now).catch((err) => console.error('perf:', err.message));
   // the live badges (src/live/presence.js), for this backend's list
   await tellPresence(env, '/report', { backend, players: players.map(({ uuid, name, afk, vanished }) => ({ uuid, name, ...(afk != null && { afk }), ...(vanished && { vanished }) })), stopping });

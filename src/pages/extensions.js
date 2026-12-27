@@ -31,6 +31,8 @@
 // An extension marked `auto` is switched on by itself the first time the mod's uploads have what it's for (src/core/tenant.js
 // autoExtension), once: an admin who switches it off has it off.
 //
+// One that only changes what the site does with what the mod sends (EssentialsX Vanish) has no folder, scripts or styles.
+//
 // To add one: make the folder, list it here, and switch it on for the server.
 import * as mmocoreServer from '../../public/extensions/mmocore/server.js';
 import * as luckpermsServer from '../../public/extensions/luckperms/server.js';
@@ -70,6 +72,15 @@ export const EXTENSIONS = {
     // switched on by itself, once, by the first upload with players' groups (src/core/tenant.js autoExtension); on a server with
     // no teams yet, its groups then become the teams
     auto: { teams: 'groups' },
+  },
+  essentialsvanish: {
+    name: 'EssentialsX Vanish',
+    about: 'Players in /vanish are hidden on the site too: not in Online now, the online count or the Discord bot, and the time isn’t counted as played. This server’s owners and admins still see them, marked Vanished. Switched off, they show and count like anyone else. Works with other vanish plugins that mark players the same way. Needs the Paper plugin (mod 2.33.0); switched on by itself the first time someone vanishes.',
+    // nothing on the page or in a folder of its own: src/stats/online.js drops the mod's "vanished" marks where it's off
+    scripts: [],
+    styles: [],
+    // switched on by itself, once, by the first list with someone vanished on it, so nobody is shown before an admin finds this
+    auto: true,
   },
   wysterncombat: {
     name: 'WysternCraft Combat',

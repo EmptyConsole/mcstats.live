@@ -394,6 +394,8 @@ players reported, said underneath), with them highlighted and their own row adde
 the plugin didn't give is worked out the same way. `GET /api/fishing/player?name=`, only where it's on; hidden players
 are left out.
 
+**EssentialsX Vanish**: hides vanished players ([Vanished players](#vanished-players)).
+
 **WysternCraft Classes** (`public/extensions/wysternclasses/`): for servers with the WysternClasses plugin. The Paper
 plugin (2.12.0, with PlaceholderAPI) sends each online player's class (`rpg.wysternclass`, `""` for none). It's kept
 with their gear report (`gear.wysternclass`, src/stats/gear.js), so there's no table or route of its own, and the extension
@@ -1152,6 +1154,10 @@ keyboard, and shows who's AFK now (`src/stats/afk.js`; mod 2.17.0).
 Someone vanished in game (`/vanish` in EssentialsX, or another plugin's) is hidden on the site too (mod 2.33.0, on Paper
 and its forks).
 
+- **An extension.** All of it is the EssentialsX Vanish extension (`essentialsvanish` in `src/pages/extensions.js`; it has no folder), switched on by
+  itself by the first list with someone vanished on it. Where an admin has switched it off, `ingestOnline` drops the marks, and
+  vanished players show and count like anyone else. What the mod does in game, their gear not being sent, and Liveview
+  for visitors leaving them out stay the same either way.
 - **Who decides.** The mod (`compat/Vanish`), by the "vanished" mark such plugins set on a player. It's looked at every
   second. A list with someone new on it waits half a second, as EssentialsX vanishes a silent joiner just after they join.
 - **How it reaches the site.** `vanished: true` on their entry in the list of who's online. `modOnline` (`src/stats/online.js`)

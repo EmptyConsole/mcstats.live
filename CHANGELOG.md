@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-27 · ShyGuyGameDev · 6x commits
+## 2026-12-27 · ShyGuyGameDev · 7x commits
+
+### Extensions: EssentialsX Vanish, to choose whether vanished players are hidden
+
+#### Website
+
+- **EssentialsX Vanish is an extension**, on Admin → Extensions (needs mod 2.33.0). It switches itself on the first time someone vanishes. Switch it off and vanished players show in Online now and count like anyone else.
 
 ### Mod 2.33.0: vanished players aren’t shown to players or counted
 

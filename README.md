@@ -26,7 +26,7 @@ It's free, with nothing to host yourself.
 
 - **Who's online right now**, updated within a second or two of someone joining or leaving.
 - **Vanished staff stay hidden**: someone in `/vanish` isn't shown to players or counted (Paper servers). Admins still see
-  them.
+  them, and can switch this off.
 - **Cracked or premium**: a tag at the top of the page says whether players need a paid Minecraft account to join,
   told from the accounts they joined with.
 - **Players online over time**, a daily activity heatmap and a calendar of the server's busiest hours.
