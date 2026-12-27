@@ -241,9 +241,10 @@
     const card = h('section', { class: 'card site-card join-card' },
       h('h1', { class: 'site-title', text: 'View a linked server' }),
       linkNote ? h('p', { class: 'site-err join-note', role: 'alert', text: linkNote }) : null,
-      h('p', { class: 'site-sub', text: 'Type the server’s name to see its players, chat and fights. Have a join link? Just open it.' }),
+      h('p', { class: 'site-sub', text: 'Have a join link? Just open it.' }),
       form, members);
-    main.replaceChildren(h('div', { class: 'join-stage' }, back, card));
+    // two of our partners, which the Worker put on the page (src/site/partners.js), stay under the form
+    main.replaceChildren(h('div', { class: 'join-stage' }, back, card, document.getElementById('join-partners')));
     (given ? pass : name).focus();
     // sent here with a server's address: if this browser can see it after all (a member, say), it goes on in
     if (given) canView(slugOf(given)).then((open) => { if (open && !pass.value) location.replace(open); });

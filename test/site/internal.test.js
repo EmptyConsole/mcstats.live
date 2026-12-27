@@ -111,15 +111,20 @@ describe('servers and limits', () => {
 
   it('puts a public server’s banner on the home page and takes it off, those made by hand too', async () => {
     const shown = async () => { forgetPartners(); return [...(await (await call('/')).text()).matchAll(/<article class="home-partner" data-server="([^"]+)"/g)].map((m) => m[1]); };
+    const onJoin = async () => { forgetPartners(); return [...(await (await call('/join')).text()).matchAll(/<a class="join-partner" data-server="([^"]+)"/g)].map((m) => m[1]); };
     expect([...page.matchAll(/data-server="([^"]+)"/g)].map((m) => m[1])).toEqual(BY_HAND);
     expect(await shown()).toEqual(BY_HAND);
     expect((await post('servers', { id: s.id, featured: true })).status).toBe(409); // private
     await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { public: true, about: 'Fun <b>& games</b>' } });
     expect((await post('servers', { id: s.id, featured: true })).status).toBe(200);
     expect(await shown()).toEqual([...BY_HAND, s.id]);
+    expect(await onJoin()).toEqual(BY_HAND); // only the first two fit there
     expect(await (await call('/')).text()).not.toContain('Fun <b>');
     await env.DIRECTORY.prepare('UPDATE server_limits SET featured = 0 WHERE server_id = ?').bind(BY_HAND[0]).run();
     expect(await shown()).toEqual([BY_HAND[1], s.id]);
+    expect(await onJoin()).toEqual([BY_HAND[1], s.id]);
+    const join = await (await call('/join')).text();
+    expect(join).toContain(`href="/${s.slug}#/"`);
     await env.DIRECTORY.prepare('UPDATE server_limits SET featured = 1 WHERE server_id = ?').bind(BY_HAND[0]).run();
     // private again: it's gone from there by itself
     await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { public: false, password: s.password, confirm: s.password } });

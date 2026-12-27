@@ -4188,6 +4188,23 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .join-back-arrow { display: flex; color: var(--ink-2); transition: transform 0.12s steps(2, end); }
 .join-back:hover .join-back-arrow { color: var(--ink); transform: translateX(-2px); }
 .join-back:focus-visible { outline: 2px solid var(--series-1); outline-offset: 3px; }
+/* under the form, two of our partners (src/site/partners.js): the landing page's banner, small, and all of it a link */
+.join-partners { display: grid; gap: 14px; max-width: 460px; margin: 22px auto 0; }
+.join-partners-title { margin: 0; font-size: 14px; font-weight: 600; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 0 8px rgba(0, 0, 0, 0.45); }
+.join-partner {
+  position: relative; isolation: isolate; display: flex; align-items: center; gap: 14px; padding: 10px 16px 10px 12px;
+  overflow: hidden; color: #fff; text-decoration: none; background: #1a1030; --pc: #2a1a48; box-shadow: var(--pixel), var(--lift);
+}
+.join-partner-art {
+  position: absolute; inset: 0; z-index: -1; image-rendering: pixelated;
+  background: linear-gradient(90deg, rgba(18, 8, 34, 0.92) 0%, rgba(18, 8, 34, 0.8) 50%, rgba(18, 8, 34, 0.35)), var(--art) 50% 38% / cover no-repeat;
+}
+.join-partner-icon { flex: none; width: 40px; height: 40px; image-rendering: pixelated; }
+.join-partner-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 25px/1.1 var(--px-20); text-shadow: 2px 2px 0 #000; }
+.join-partner-go { flex: none; filter: drop-shadow(2px 2px 0 #000); transition: transform 0.12s steps(2, end); }
+.join-partner:hover { --pc: #e4dced; }
+.join-partner:hover .join-partner-go { transform: translateX(3px); }
+.join-partner:focus-visible { outline: 3px solid var(--series-1); outline-offset: 4px; }
 /* the note over the password: when to leave it empty */
 .join-pass-note { margin: -2px 0 2px; }
 @media (max-width: 760px) {
@@ -4197,7 +4214,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 @media (max-width: 600px) {
   .site-card.join-card { padding: 18px 16px 20px; }
 }
-@media (prefers-reduced-motion: reduce) { .join-back-arrow { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .join-back-arrow, .join-partner-go { transition: none; } }
 
 /* /new: the address with its free-or-taken line, and the private-or-public choice */
 .wiz-url { display: flex; align-items: stretch; background: var(--surface-2); border: 1px solid var(--edge); }

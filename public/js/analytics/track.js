@@ -69,7 +69,7 @@
   // the other clicks worth knowing of, which lead nowhere that's a cta above: what was clicked -> the event and what it says
   const CLICKS = [
     ['.home-partner-chip', 'contact_click', (e) => ({ method: e.matches('[href^="mailto:"]') ? 'email' : 'discord' })],
-    ['.home-partner-link, .home-partner-go', 'partner_click', () => ({ action: 'stats' })],
+    ['.home-partner-link, .home-partner-go, .join-partner', 'partner_click', () => ({ action: 'stats' })],
     ['.home-partner-more', 'partner_click', () => ({ action: 'website' })],
     ['.home-partner-ip', 'partner_click', () => ({ action: 'address' })],
     ['a[href^="/api/discord/install"]', 'discord_add_click', () => ({})],

@@ -1523,7 +1523,7 @@ engines are kept out (`X-Robots-Tag`, a robots tag, and `/robots.txt`). `/site-a
 file doesn't say which part of the site a change is about: that's the first one it mentions (`AREAS`). The name is the end of a day's heading. Mod versions link to their notes on GitHub. The filters are in the page's address, so a view can be linked to.
 
 **Our partners** on the landing page (`src/site/partners.js`): two banners were made by hand in `public/index.html`, marked with their server's id, and the Worker takes one out when it isn't
-chosen. Any other chosen server gets one made from its own name, icon, description and address. Only a public server's shows. A change shows within a minute.
+chosen. Any other chosen server gets one made from its own name, icon, description and address. Only a public server's shows. The first two are also on `/join`, under the form, as small links to their pages. A change shows within a minute.
 
 ## Site analytics
 

@@ -441,6 +441,9 @@ instead of a panel's; its button runs the width of the card.
 - **Back** (`.join-back`, a plain `.btn` with a 5×5 pixel arrow) sits to the left of the card, above it under 760px.
   On the password step it goes back to the name; on the name, to the page before when that was ours, else it says
   **Home**.
+- **Partners** (`.join-partners`): under the card, a small white label and two of the landing page's partner banners made
+  small (`.join-partner`: 40px icon, name in the pixel font, the icon's art behind, a pixel `>` at the right). The whole
+  banner is a link; its frame turns light and the `>` steps right on hover.
 
 ## Usage
 

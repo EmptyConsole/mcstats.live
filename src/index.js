@@ -52,7 +52,7 @@ import { discordAdmin } from './discord/admin.js';
 import { uploadOrigin } from './site/site.js';
 import { handleSiteAnalytics, recordVisit, serveDownload } from './site/siteanalytics.js';
 import { handleInternal, internalPage, isInternalPage } from './site/internal.js';
-import { withPartners } from './site/partners.js';
+import { withJoinPartners, withPartners } from './site/partners.js';
 import { hourlyCensus } from './site/census.js';
 import { purgeClosed } from './accounts/closing.js';
 import { teamUseOf, teamWordOf } from './stats/teamsync.js';
@@ -169,6 +169,19 @@ async function homePage(request, env, url, ctx) {
   headers.delete('Last-Modified');
   headers.set('Cache-Control', 'private, no-cache');
   headers.set('Vary', 'Cookie');
+  return new Response(request.method === 'HEAD' ? null : out.body, { status: out.status, headers });
+}
+
+// /join, with two partners under its form (src/site/partners.js). They can change without a deploy, so no ETag to answer
+// 304 with: each request is answered afresh.
+async function joinHtml(request, env, url) {
+  const res = await env.ASSETS.fetch(new Request(new URL('/join', url)));
+  if (!res.ok || !(res.headers.get('Content-Type') || '').includes('text/html')) return res;
+  const out = (await withJoinPartners(absoluteOgImage(new HTMLRewriter(), url), env)).transform(res);
+  const headers = new Headers(out.headers);
+  headers.delete('ETag');
+  headers.delete('Last-Modified');
+  headers.set('Cache-Control', 'private, no-cache');
   return new Response(request.method === 'HEAD' ? null : out.body, { status: out.status, headers });
 }
 
@@ -504,6 +517,7 @@ async function route(request, env, ctx) {
   if (p === '/stats' || p === '/stats.html') return new Response('Not found', { status: 404 });
   // the landing page, in the language its visitor picked (English unless they did)
   if (p === '/' && (request.method === 'GET' || request.method === 'HEAD')) return homePage(request, env, url, ctx);
+  if (p === '/join' && (request.method === 'GET' || request.method === 'HEAD')) return joinHtml(request, env, url);
   // the landing page's example players, in the game's own textures (only the few it uses)
   if (p.startsWith('/api/mc/') && request.method === 'GET') return serveHomeAsset(env, p.slice(8));
   if (p.startsWith('/api/')) return json({ error: 'not found' }, 404);
