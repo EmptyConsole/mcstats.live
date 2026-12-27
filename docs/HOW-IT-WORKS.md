@@ -973,9 +973,14 @@ On a network they pick among the servers that have a public location.
   Liveview makes one afresh; raising `"rev"` in the setting below does it for all of them.
 - **The server's admins decide what visitors get**, on **Admin → Liveview** (whoever may manage the server and use Liveview): whether there are any, which
   locations are public, how far from one they may go (50 to 1000 blocks, the mod's own limit), and whether they may watch the real
-  server, follow players, open inventories, open chests and see coordinates (off unless switched on). What gives something away asks
+  server, fly through blocks, follow players, open inventories, open chests and see coordinates (off unless switched on). What gives something away asks
   first, and stays marked amber. A change reaches everyone watching at once. The relay holds visitors to it
-  (`src/live/demoseats.js`), but for following a player, which only the page can refuse. Commands and item moves aren't there: the mod never takes one from a visitor.
+  (`src/live/demoseats.js`), but for following a player and flying through blocks, which only the page can refuse. Commands and item moves aren't there: the mod never takes one from a visitor.
+- **Solid blocks** (`public/js/dashboard/solid.js`), with **Fly through blocks** switched off: walls, floors, leaves and glass stop the camera, which slides
+  along them; water, plants, crops and torches don't. It goes by the faces the ground is drawn from, so it works with any mod that has visitors.
+  A face only stops what comes from its front, so nobody gets stuck inside something. Where the ground hasn't come yet the camera waits for it, 4 seconds at most.
+  It's for how a tour feels and keeps nothing secret: the browser has the ground behind the walls, a cached copy leaves out unlit caves' walls,
+  and following a player goes wherever they are.
   A location in the Nether or the End can be public too, but only live: a copy leaves out what no daylight reaches.
 - **Where the locations are is private.** They're in the server's own `LIVE_PLACES` setting, with the rest of this in `LIVE_VISITORS`; the home page's server has
   both in the directory database's `site_settings` instead, key `home_demo` (`src/live/democonfig.js` has their shape). They go only to that server's mod and its admins' own pages. Everything a visitor's page is sent is

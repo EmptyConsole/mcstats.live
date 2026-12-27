@@ -233,6 +233,14 @@ void main() {
   // whether a copy has a tile: it's been filled in that far (src/live/democopy.js whole), or someone has looked there
   const inCopy = (c, tx, tz) => !!c.edits?.[`${tx}.${tz}`] || Math.max(...[tx, tz].map((t) => Math.max(-t * TILE, t * TILE + TILE - 1))) * 16 <= c.radius + (VIEW_CHUNKS - 1) * 16;
   const height = () => Math.floor(lv.camera.position.y / 16);
+  // Whether the ground of a chunk is still on its way: its tile, or what a server without tiles sends (its "pending").
+  let toCome = 0;
+  function coming(cx, cz) {
+    const source = ground();
+    if (showing !== 'copy' || !source) return !!seat?.live && toCome > 0;
+    const tx = Math.floor(cx / TILE), tz = Math.floor(cz / TILE);
+    return inCopy(source, tx, tz) && !tiles.get(`${tx}.${tz}`)?.here;
+  }
 
   let drawnFrom = 0; // which copy (v) the tiles here are of
   function showCopy() {
@@ -483,6 +491,7 @@ void main() {
   function onStatus(m) {
     if (!seat?.live || kept) return;
     // "pending": how much of the terrain around the camera is still to come. None, twice: what's still the copy's can go.
+    toCome = m.pending || 0;
     if (m.pending > 0) doneAt = 0;
     else if (!doneAt) doneAt = performance.now();
     else if (stale.size) lv.queueSection(async () => { for (const key of stale) lv.dropSection(key); stale.clear(); });
@@ -601,7 +610,7 @@ void main() {
     url: (u) => (typeof u === 'string' ? mapped(u) : u),
     onSection: (key) => { stale.delete(key); },
     cloudsAt: () => (middle ? middle.y + 70 : 192),
-    keepInside, onFrame, onHello, may,
+    keepInside, onFrame, onHello, may, coming,
     where(p, dimension) {
       const at = place.from;
       return at && may('coordinates') ? `${[p.x + at[0], p.y + at[1], p.z + at[2]].map((n) => Math.floor(n)).join(' ')}, ${dimension}` : dimension;

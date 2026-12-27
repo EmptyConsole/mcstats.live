@@ -10,7 +10,7 @@
 //                  (mine; neither: one of the owners'). area: how far out its copy is filled in, when
 //                  that isn't the server's own cache.area; 0: it isn't, unless someone says to
 //        home      whether this is the server on the site's home page (HOME_SERVER), whose visitors come from there as well
-//        visitors  { on, live, radius, min, most, may: { inventories, chests, follow, coordinates }, cache: { looked, fill, area } }, or
+//        visitors  { on, live, radius, min, most, may: { inventories, chests, follow, coordinates, through }, cache: { looked, fill, area } }, or
 //                  null for an admin who doesn't run the server (canManage): they have the locations only
 //        copies    { <place id>: { radius, area, done, old, bytes, looked, filling, asked } } (src/live/democopy.js); watching: visitors on the
 //                  real server now; can: 'ok', or why none can be; room: { used, of } in bytes, of the server's limit
@@ -32,7 +32,7 @@
 // since with a public one it's for anyone on the internet; on the home page's server that's all of it.
 //
 // What a visitor may do is held to by the relay (src/live/demoseats.js) and the mod (mod/…/hub/Demo.java), which never takes a command or an
-// item move from one, or lets one further than RADIUS, whatever is set here. Following a player is only the page's to refuse.
+// item move from one, or lets one further than RADIUS, whatever is set here. Following a player and flying through blocks are only the page's to refuse.
 import { canManage, isSuper, loadPerms } from '../accounts/roles.js';
 import { limit, tooMany } from '../core/limiter.js';
 import { json } from '../core/util.js';

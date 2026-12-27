@@ -1578,6 +1578,8 @@ window.MCS_ADMIN_I18N = { lang: 'ru', strings: {
   "Anyone on the internet can watch your players live.": "Любой человек в интернете сможет смотреть на ваших игроков вживую.",
   "Farthest they can go from a location, in blocks": "Как далеко можно уйти от места, в блоках",
   "{min} to {max}. The mod allows no more than {max}.": "От {min} до {max}. Больше {max} мод не позволяет.",
+  "Fly through blocks": "Летать сквозь блоки",
+  "When off, walls and floors stop the camera. It doesn’t hide what’s behind them.": "Если выключено, стены и полы останавливают камеру. То, что за ними, это не скрывает.",
   "Follow players": "Следовать за игроками",
   "See through a player’s eyes as they move.": "Смотреть глазами игрока, пока он движется.",
   "Open inventories": "Открывать инвентари",

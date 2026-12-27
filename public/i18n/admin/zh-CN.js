@@ -1580,6 +1580,8 @@ window.MCS_ADMIN_I18N = { lang: 'zh-CN', strings: {
   "Anyone on the internet can watch your players live.": "互联网上的任何人都能实时观看你的玩家。",
   "Farthest they can go from a location, in blocks": "离地点的最远距离（格）",
   "{min} to {max}. The mod allows no more than {max}.": "{min} 到 {max}。模组不允许超过 {max}。",
+  "Fly through blocks": "穿过方块飞行",
+  "When off, walls and floors stop the camera. It doesn’t hide what’s behind them.": "关闭后，墙壁和地板会挡住镜头，但不会隐藏后面的东西。",
   "Follow players": "跟随玩家",
   "See through a player’s eyes as they move.": "以移动中玩家的视角观看。",
   "Open inventories": "打开物品栏",

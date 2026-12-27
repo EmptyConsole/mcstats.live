@@ -1578,6 +1578,8 @@ window.MCS_ADMIN_I18N = { lang: 'id', strings: {
   "Anyone on the internet can watch your players live.": "Siapa pun di internet bisa menonton pemainmu secara langsung.",
   "Farthest they can go from a location, in blocks": "Sejauh apa mereka bisa pergi dari lokasi, dalam blok",
   "{min} to {max}. The mod allows no more than {max}.": "{min} sampai {max}. Mod tidak mengizinkan lebih dari {max}.",
+  "Fly through blocks": "Terbang menembus blok",
+  "When off, walls and floors stop the camera. It doesn’t hide what’s behind them.": "Jika dimatikan, dinding dan lantai menghentikan kamera. Ini tidak menyembunyikan apa yang ada di baliknya.",
   "Follow players": "Mengikuti pemain",
   "See through a player’s eyes as they move.": "Melihat lewat mata pemain saat mereka bergerak.",
   "Open inventories": "Membuka inventaris",

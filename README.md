@@ -82,8 +82,8 @@ either on your server's Roles page.
 
 It works on a phone too: a stick that flies you where you look, and fullscreen.
 
-You can let your visitors in too, if you like: they get a Liveview tab with only the locations you made public, and you choose how far they can go and what they
-can see. mcstats keeps a copy of the world there, so it loads quickly and your server hardly has to send it.
+You can let your visitors in too, if you like: they get a Liveview tab with only the locations you made public, and you choose how far they can go, what they
+can see and whether they can fly through blocks. mcstats keeps a copy of the world there, so it loads quickly and your server hardly has to send it.
 
 ### Moderation
 

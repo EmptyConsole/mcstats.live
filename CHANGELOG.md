@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-27 · ShyGuyGameDev · 3x commits
+## 2026-12-27 · ShyGuyGameDev · 4x commits
+
+### Liveview for visitors: admins can stop them flying through blocks
+
+#### Website
+
+- **Liveview for visitors: you can stop them flying through blocks.** Untick **Fly through blocks** on Admin → Liveview and walls, floors, leaves and glass stop their camera, while water and plants don’t. It’s on unless you switch it off. It doesn’t hide what’s behind a wall, so keep the distance small around anything secret.
 
 ### Internal pages: on the Changelog, and in both changelog files, one person's commits in a row on the same day are in one section, with how many there are
 

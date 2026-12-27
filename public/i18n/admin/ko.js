@@ -1578,6 +1578,8 @@ window.MCS_ADMIN_I18N = { lang: 'ko', strings: {
   "Anyone on the internet can watch your players live.": "인터넷의 누구나 플레이어를 실시간으로 볼 수 있습니다.",
   "Farthest they can go from a location, in blocks": "장소에서 갈 수 있는 최대 거리(블록)",
   "{min} to {max}. The mod allows no more than {max}.": "{min}~{max}. 모드는 {max}을(를) 넘는 거리를 허용하지 않습니다.",
+  "Fly through blocks": "블록 통과해서 날기",
+  "When off, walls and floors stop the camera. It doesn’t hide what’s behind them.": "끄면 벽과 바닥이 카메라를 막습니다. 그 뒤에 있는 것을 숨기지는 않습니다.",
   "Follow players": "플레이어 따라가기",
   "See through a player’s eyes as they move.": "움직이는 플레이어의 시점으로 봅니다.",
   "Open inventories": "인벤토리 열기",

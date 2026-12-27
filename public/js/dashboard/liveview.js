@@ -30,6 +30,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 import { glintPattern, skinSheet } from '/js/shared/mcicons.js';
 import { hermite, Stream, Track, wingAim, WINGS_FOLDED } from '/js/dashboard/motion.js';
 import { Mesher, readHead } from '/js/dashboard/meshing.js';
+import { slide, wallsOf } from '/js/dashboard/solid.js';
 import { having, SectionCache, TILE } from '/js/dashboard/livecache.js';
 
 // ---------- shared state (the 3D engine below reads these) ----------
@@ -4295,6 +4296,12 @@ function flyTo(player) {
   const facing = (Number(player.yaw) || 0) * Math.PI / 180;
   const fx = -Math.sin(facing), fz = Math.cos(facing);
   camera.position.set(player.x - fx * 5, player.y + 3, player.z - fz * 5);
+  if (solid()) { // not on the other side of a wall from them
+    followEye.set(player.x, player.y + 1.62, player.z);
+    followDir.copy(camera.position).sub(followEye);
+    const want = followDir.length();
+    camera.position.copy(followEye).addScaledVector(followDir.normalize(), clearDistance(followEye, followDir, want));
+  }
   const dx = player.x - camera.position.x, dy = player.y + 1.4 - camera.position.y, dz = player.z - camera.position.z;
   yaw = Math.atan2(-dx, -dz);
   pitch = Math.atan2(dy, Math.hypot(dx, dz));
@@ -4549,6 +4556,33 @@ const velocity = new THREE.Vector3();
 const movedTo = new THREE.Vector3(NaN, NaN, NaN);
 const FLY_EASE = { side: 0.8, up: 0.6 };
 const UP_SPEED = 0.675; // up and down is about two thirds of the sideways speed, as in the game; sprinting is sideways only
+// Visitors whose server's admins don't let them fly through blocks (solid.js). A section's faces are sorted for it the first time the camera
+// is beside them. Where the ground is still on its way the camera waits for it, or it would be under it by the time it's there; not for
+// long, since it may never come, and then not again until there's ground around it.
+const solid = () => !!HOME && !HOME.may('through');
+function wallsAt(cx, sy, cz) {
+  const entry = sections.get(sectionKey(cx, sy, cz));
+  if (!entry) return null;
+  return entry.walls ??= wallsOf(entry.meshes.map((m) => ({ pos: m.geometry.attributes.position.array, tint: m.geometry.attributes.tint.array, through: m.material === translucentMaterial })));
+}
+const WAIT_GROUND_MS = 4000;
+let groundWait = 0; // since when it has waited, or 0
+function groundComing(step) {
+  const p = camera.position;
+  const bare = [[p.x, p.z], [p.x + step.x, p.z + step.z]].map((at) => at.map((v) => Math.floor(v / 16))).filter(([cx, cz]) => !columnSections.has(cx + ',' + cz));
+  if (!bare.length) { groundWait = 0; return false; }
+  if (!bare.some(([cx, cz]) => HOME.coming(cx, cz))) return false;
+  groundWait ||= performance.now();
+  return performance.now() - groundWait < WAIT_GROUND_MS;
+}
+const flown = new THREE.Vector3();
+function moveSolid(dt) {
+  flown.copy(velocity).multiplyScalar(dt);
+  if (!flown.lengthSq()) return;
+  if (groundComing(flown)) { velocity.set(0, 0, 0); return; }
+  slide(camera.position, flown, wallsAt);
+  for (const axis of ['x', 'y', 'z']) if (!flown[axis]) velocity[axis] = 0;
+}
 let byStick = false; // flown with the stick: up and down speed up and glide like sideways, so it goes straight where it's pointed
 function move(dt) {
   // anything else that put the camera somewhere (go to, follow, /tp) also stopped it
@@ -4577,7 +4611,7 @@ function move(dt) {
   velocity.z = targetZ + (velocity.z - targetZ) * keepH;
   velocity.y = targetY + (velocity.y - targetY) * keepV;
   if (velocity.lengthSq() < 1e-6) velocity.set(0, 0, 0);
-  camera.position.addScaledVector(velocity, dt);
+  if (solid()) moveSolid(dt); else camera.position.addScaledVector(velocity, dt);
   camera.position.y = Math.max(-2100, Math.min(2100, camera.position.y));
   HOME?.keepInside(camera.position, velocity);
   camera.rotation.set(pitch, yaw, 0);

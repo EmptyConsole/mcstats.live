@@ -10,7 +10,7 @@
 //   LIVE_PLACES     [{ "id", "name", "dimension", "x", "y", "z", "yaw", "pitch", "public", "by", "backend", "area" }]
 //   LIVE_VISITORS   { "on": true, "radius": 300, "may": { … }, "cache": { … }, "rev": 1 }
 // The home page's server has them in the DIRECTORY's site_settings (key home_demo) instead, never in this repository:
-//   { "server": "<slug>", "on": true, "live": true, "rev": 1, "radius": 1000, "may": { "inventories", "chests", "follow", "coordinates" },
+//   { "server": "<slug>", "on": true, "live": true, "rev": 1, "radius": 1000, "may": { "inventories", "chests", "follow", "coordinates", "through" },
 //     "cache": { "looked", "fill", "area" }, "places": [ … ] }
 // on      the master switch: no visitors at all without it, here or on the home page. On for the home page's server unless it's
 //         switched off, off for every other unless it's switched on
@@ -23,7 +23,8 @@
 // yaw and pitch are which way a visitor first looks, as F3 shows them, and may be left out. "public" is whether visitors have the
 // location: on the home page's server unless it's false, on any other only if it's true, since its admins may have saved it before
 // there were any visitors. Raising "rev" makes every copy afresh. "coordinates", off unless they switch it on, shows visitors
-// where they are.
+// where they are. "through", on unless they switch it off, lets them fly through blocks; it's only the page that stops them
+// (public/js/dashboard/solid.js), so it hides nothing.
 // Without the home_demo setting (a test or dev server, say) there's no real Liveview on the home page, only its made-up example.
 import { serverBySlug } from '../core/directory.js';
 import { tenantStub } from '../core/tenantenv.js';
@@ -35,7 +36,7 @@ export const MIN_REACH = 50; // the least it can be set to
 export const MAX_PLACES = 16; // public ones, and as many of each account's own
 export const OVERWORLD = 'minecraft:overworld';
 // What visitors may do, unless its server's admins say otherwise
-export const MAY = { inventories: true, chests: true, follow: true, coordinates: false };
+export const MAY = { inventories: true, chests: true, follow: true, coordinates: false, through: true };
 export const mayOf = (set) => Object.fromEntries(Object.entries(MAY).map(([k, usual]) => [k, typeof set?.[k] === 'boolean' ? set[k] : usual]));
 export const reachOf = (n, usual = RADIUS) => (Number.isFinite(n) ? Math.round(Math.max(MIN_REACH, Math.min(RADIUS, n))) : usual);
 export const USUAL_REACH = 300; // for a server that isn't the home page's, unless its admins say

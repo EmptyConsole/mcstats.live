@@ -1578,6 +1578,8 @@ window.MCS_ADMIN_I18N = { lang: 'vi', strings: {
   "Anyone on the internet can watch your players live.": "Bất kỳ ai trên internet đều có thể xem trực tiếp người chơi của bạn.",
   "Farthest they can go from a location, in blocks": "Khoảng cách xa nhất từ một địa điểm, tính bằng khối",
   "{min} to {max}. The mod allows no more than {max}.": "Từ {min} đến {max}. Mod không cho phép quá {max}.",
+  "Fly through blocks": "Bay xuyên khối",
+  "When off, walls and floors stop the camera. It doesn’t hide what’s behind them.": "Khi tắt, tường và sàn sẽ chặn camera. Việc này không che giấu những gì ở phía sau.",
   "Follow players": "Theo dõi người chơi",
   "See through a player’s eyes as they move.": "Nhìn qua mắt người chơi khi họ di chuyển.",
   "Open inventories": "Mở túi đồ",

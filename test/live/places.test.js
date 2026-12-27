@@ -141,7 +141,7 @@ describe('the home page’s server', () => {
     expect((await page()).places).toEqual([]);
     d = await act(home, { action: 'save', place: { ...SPOT, name: 'Town', x: 4321, public: true } });
     expect(d.home).toBe(true);
-    expect(d.visitors).toEqual({ on: true, live: true, radius: 1000, min: 50, most: 1000, may: { inventories: true, chests: true, follow: true, coordinates: false }, cache: { looked: true, fill: 'auto', area: 1000 } });
+    expect(d.visitors).toEqual({ on: true, live: true, radius: 1000, min: 50, most: 1000, may: { inventories: true, chests: true, follow: true, coordinates: false, through: true }, cache: { looked: true, fill: 'auto', area: 1000 } });
     let text = JSON.stringify(await page());
     expect(text).toContain('Town');
     expect(text).not.toContain('Secret');
