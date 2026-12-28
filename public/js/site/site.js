@@ -960,17 +960,16 @@
     const checkSlug = () => {
       clearTimeout(timer);
       free = null;
+      const n = ++asked; // an answer about what was typed before this is dropped
       const v = slug.value;
       if (!v) { status.className = 'wiz-slug-status'; status.textContent = 'Players open the stats at this address.'; return; }
       status.className = 'wiz-slug-status';
       status.textContent = 'Checking…';
       timer = setTimeout(async () => {
-        const n = ++asked;
         try {
           const r = await api(`/api/site/slug?name=${encodeURIComponent(v)}`);
           if (n !== asked) return;
           free = r;
-          if (r.slug !== v) slug.value = r.slug;
           status.className = `wiz-slug-status ${r.ok ? 'ok' : 'bad'}`;
           status.textContent = r.ok ? `${location.host}/${r.slug} is free.` : r.error;
         } catch (x) {
@@ -986,6 +985,9 @@
       slug.setSelectionRange(at, at);
       checkSlug();
     });
+    // a dash at the end may be waiting for the next word, so it's only tidied away once they're done with the box
+    const tidySlug = () => { slug.value = slugify(slug.value); };
+    slug.addEventListener('blur', tidySlug);
     checkSlug();
 
     const passBox = h('div', { class: 'site-form wiz-pass' },
@@ -1019,6 +1021,7 @@
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       say(err, '');
+      tidySlug();
       if (free && !free.ok && free.slug === slug.value) { say(err, free.error); slug.focus(); return; }
       if (visibility === 'private' && pass.value !== confirm.value) { say(err, 'The two passwords aren’t the same.'); confirm.focus(); return; }
       busy(go, async () => {

@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 13x commits
+## 2026-12-28 · ShyGuyGameDev · 14x commits
+
+### New server: the address box keeps what you type
+
+#### Website
+
+- The address box no longer changes what you’re typing: pausing after a dash took the dash away, and a slow check could put back an older address.
 
 ### Your servers: mods see that they're a mod
 
