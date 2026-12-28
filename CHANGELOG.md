@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 21x commits
+## 2026-12-28 · ShyGuyGameDev · 22x commits
+
+### Your servers: the note about removing one mentions mods
+
+#### Website
+
+- Your servers: the note about removing a server mentions mods too.
 
 ### Site analytics: Devices and Active today name the time zone they're counted in
 

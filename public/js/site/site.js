@@ -796,7 +796,7 @@
       h('p', { class: 'site-sub', text: 'The servers you’ve made, joined or added, the one you opened last at the top.' }),
       list, empty, closing, err,
       h('p', { class: 'site-hint my-note' },
-        'Removing a server means leaving it: you stop being its owner, admin or member, and it comes off this list. ',
+        'Removing a server means leaving it: you stop being its owner, admin, mod or member, and it comes off this list. ',
         'A server you only joined with its password, or a public one you added, just comes off the list. ',
         'If you’re the only owner, make someone else an owner first. ',
         h('b', { text: 'If you’re the last person on a server, removing it disconnects the server' }),
