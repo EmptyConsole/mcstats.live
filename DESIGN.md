@@ -182,6 +182,7 @@ nothing behind them. `apple-touch-icon.png` stays square and opaque: iOS rounds 
 | Player badge | `.chip` | `padding: 2px 11px 2px 2px`, 8px gap, 24px head, 13px/550, `--raise`; hover mixes in 18% `--ink` |
 | Segmented control | `.seg` | `padding: 2px; gap: 2px`; buttons 26px tall, `padding: 0 10px`, 13px; pressed is 600 and marked by the tab style (line: `--picked` with `--picked-line`; frame: `--raise`) |
 | Icon button | `.icon-btn` | 30×30px, `--surface-2`; hover `--grid`; disabled 35% opacity |
+| Cursors | | a hand on whatever can be clicked or ticked (its label too), the arrow on a button or tick box that's off just now, `not-allowed` on a field or menu that's off, `help` where only a tooltip comes, `grab` on what's dragged, the arrow over a chart's labels |
 | Button | `.btn` | 13px/600, `padding: 6px 14px`, `--raise` with frame; hover `--surface-2` |
 | Primary button | `.btn-primary` | `--series-1` background, `--accent-ink` text, cut corners + drop; hover `brightness(1.08)` |
 | Admin field | `.srv-fields` > `.site-field` | Admin → Server: fields stacked 14px apart in a 640px column; label 13px/600 `--ink-2`, hint 12.5px `--muted`, error 13.5px `--critical`; text boxes 14px, `padding: 6px 9px`, up to 340px wide |

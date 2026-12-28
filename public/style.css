@@ -1515,7 +1515,7 @@ a.msg-name:hover { text-decoration: underline; }
   cursor: pointer;
 }
 .chat-send:hover:not(:disabled) { filter: brightness(1.08); }
-.chat-send:disabled { background: var(--grid); color: var(--muted); cursor: not-allowed; }
+.chat-send:disabled { background: var(--grid); color: var(--muted); cursor: default; }
 .chat-compose-err {
   position: absolute;
   left: 16px;
@@ -2369,7 +2369,7 @@ a.pcb-who:hover { text-decoration: underline; }
 .srv-row .srv-input.srv-minutes { flex: 0 0 72px; width: 72px; }
 .wiz-panel .site-label.wiz-or { margin-top: 22px; }
 .srv-vis { max-width: 560px; }
-.wiz-vis-opt:has(.wiz-vis-radio:disabled) { cursor: not-allowed; opacity: 0.6; }
+.wiz-vis-opt:has(.wiz-vis-radio:disabled) { cursor: default; opacity: 0.6; }
 .srv-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 2px; }
 .srv-swatch { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border: 0; background: var(--raise); color: var(--ink);
   font: inherit; font-size: 13px; font-weight: 600; box-shadow: var(--frame); cursor: pointer; }
@@ -3084,6 +3084,10 @@ input[type="search"], input[type="number"], input[type="datetime-local"], textar
 input[type="datetime-local"] { appearance: auto; -webkit-appearance: auto; }
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 input:disabled, textarea:disabled, select:disabled, .mc-select:disabled { color: var(--muted); cursor: not-allowed; }
+/* What can't be pressed just now, or ticked, has the ordinary arrow: a hand would say it does something. */
+button:disabled, label:has(> :is(input[type="checkbox"], input[type="radio"]):disabled) { cursor: default; }
+/* a chart's own labels are words to read, not to select; a part of it that can be clicked says so itself */
+.chart > svg { cursor: default; }
 input:focus-visible, textarea:focus-visible, select:focus-visible, .mc-select:focus-visible { outline: 2px solid var(--series-1); outline-offset: -1px; }
 input:-webkit-autofill, textarea:-webkit-autofill {
   -webkit-text-fill-color: var(--ink); caret-color: var(--ink);
@@ -3241,7 +3245,7 @@ input[type="color"]::-webkit-color-swatch, input[type="color"]::-moz-color-swatc
 .site-inline { display: flex; gap: 8px; flex-wrap: wrap; }
 .site-inline .adm-input { padding: 6px 8px; font-size: 14px; }
 .site-inline input { flex: 1 1 200px; min-width: 0; }
-.site-check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--ink-2); }
+.site-check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--ink-2); cursor: pointer; }
 .site-check input { margin-top: 3px; }
 .site-err { margin: 0; font-size: 13.5px; color: var(--critical); }
 .site-ok { margin: 0; font-size: 13.5px; color: var(--good); }
@@ -3441,7 +3445,7 @@ img.pic-img.mc { width: 40px; height: 40px; image-rendering: pixelated; }
 .sea-field .adm-time { padding: 6px 8px; font-size: 14px; }
 .sea-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .sea-remove, .sea-danger { color: var(--critical); }
-.sea-dialog .btn:disabled, .sea-actions .btn:disabled, .sea-fields .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.sea-dialog .btn:disabled, .sea-actions .btn:disabled, .sea-fields .btn:disabled { opacity: 0.45; cursor: default; }
 .sea-dialog { width: min(480px, calc(100vw - 32px)); }
 .sea-dialog [hidden] { display: none !important; }
 .sea-opts { display: grid; gap: 8px; margin: 0 0 12px; }
@@ -4867,8 +4871,8 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .srv-check { display: inline-flex; align-items: flex-start; gap: 10px; cursor: pointer; }
 .srv-check > input[type="checkbox"] { margin-top: 4px; }
 .srv-checks { display: grid; gap: 8px; justify-items: start; }
-.srv-check-off { color: var(--muted); cursor: not-allowed; }
-.srv-check-off input { cursor: not-allowed; }
+.srv-check-off { color: var(--muted); cursor: default; }
+.srv-check-off input { cursor: default; }
 
 .site-inline .site-ok { align-self: center; }
 
