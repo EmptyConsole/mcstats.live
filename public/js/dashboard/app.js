@@ -15719,8 +15719,8 @@ async function route() {
   // Admin's sections: #/admin (Players), #/admin/players/<name>, #/admin/teams, …
   const adm = location.hash.match(/^#\/admin(?:\/(players|teams|chatlog|mod|data)(?:\/([^/]{1,40}))?)?$/);
   const rew = location.hash.match(/^#\/admin\/rewinds(?:\/([0-9a-f]{16}))?$/);
-  // the pill at the top of every page: the admin pages that don't load it with their own data have it loaded beside them
-  if (location.hash.startsWith('#/admin/') && !adm && !state.status) loadStatus().catch(() => {});
+  // the pill at the top of every page: the admin pages that don't load it with their own data, and extensions' own pages, have it loaded beside them
+  if (((location.hash.startsWith('#/admin/') && !adm) || extensionPageAt()) && !state.status) loadStatus().catch(() => {});
   try {
     if (m) await showPlayer(m[1]);
     else if (location.hash === '#/chat') await showChat();
@@ -16128,8 +16128,8 @@ async function refresh() {
   if (document.hidden || refreshing || archived() || MCS.slow) return; // a finished season doesn't change (slow: past the week's page visits, src/usage/)
   refreshing = true;
   try {
-    // the pill at the top of Admin and Liveview, which load no status of their own here: when it hasn't come yet, or no live list is pushed
-    if (/^#\/(admin|live)\b/.test(location.hash) && (!state.status || !livePresence())) await loadStatus();
+    // the pill at the top of Admin, Liveview and extensions' own pages, which load no status of their own here: when it hasn't come yet, or no live list is pushed
+    if ((/^#\/(admin|live)\b/.test(location.hash) || extensionPageAt()) && (!state.status || !livePresence())) await loadStatus();
     const m = location.hash.match(/^#\/player\/([0-9a-fA-F-]{36})$/);
     if (m) await showPlayer(m[1], { refresh: true });
     else if (location.hash === '#/chat') await showChat({ refresh: true });

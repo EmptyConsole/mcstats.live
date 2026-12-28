@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 35x commits
+## 2026-12-28 · ShyGuyGameDev · 36x commits
+
+### Extensions: the online pill loads on their own pages too
+
+#### Website
+
+- Extensions with a page of their own (Advancements, RPG): the pill at the top says whether the server is online and how many are on when
+  the page is opened directly. It stayed on “Loading…”.
 
 ### Liveview: half-typed coordinates no longer lose the camera
 
