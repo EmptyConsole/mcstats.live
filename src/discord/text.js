@@ -63,12 +63,20 @@ export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many
 
 // The start of the day `secs` falls on, in time zone `tz` (unix seconds).
 export function dayStart(tz, secs = Date.now() / 1000) {
+  const [midnight, offset] = wallMidnight(tz, secs);
+  // The clocks may have changed since midnight, or at it: so the offset from a few hours before that midnight goes first,
+  // if it lands on the same day.
+  const first = midnight - wallMidnight(tz, midnight - offset - 4 * 3600)[1];
+  return wallMidnight(tz, first)[0] === midnight ? first : midnight - offset;
+}
+// The midnight before `secs` as that zone's clocks read (seconds, as if it were UTC), and how far they're ahead of UTC then.
+function wallMidnight(tz, secs) {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
     .formatToParts(new Date(secs * 1000));
   const get = (t) => Number(parts.find((p) => p.type === t).value);
   const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second')) / 1000;
   const offset = asUtc - Math.floor(secs);
-  return Date.UTC(get('year'), get('month') - 1, get('day')) / 1000 - offset;
+  return [Date.UTC(get('year'), get('month') - 1, get('day')) / 1000, offset];
 }
 
 // The hour of the day (0-23) `secs` falls on in `tz`.

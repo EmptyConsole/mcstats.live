@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 15x commits
+## 2026-12-28 · ShyGuyGameDev · 16x commits
+
+### Discord: days start at midnight when the clocks change
+
+#### Discord bot
+
+- On days the clocks change, “today” and the daily summary start at midnight. They started an hour early or late.
 
 ### Discord: Peak today counts from midnight
 
