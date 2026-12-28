@@ -1611,7 +1611,7 @@ because they live behind sign-in or inside each server's own objects. Nothing on
 
 | Section | What | Where it comes from |
 | --- | --- | --- |
-| Growth | Where this week (Monday to Sunday) is heading against how last week ended, in percent, for Minecraft players, servers, accounts, page views, people (estimated) and devices: the count so far, plus the rest of last week's daily pattern at this week's pace (`project` in `public/js/site/site-analytics.js`); accounts and servers, total and above your baseline, as charts with the baseline as a dashed line | the week: `site_snapshots`; page views: Cloudflare's daily count for the zone, UTC days, bots included (`pageViewWeeks` in `src/site/performance.js`, with `CF_STATS_TOKEN`); people and devices: `gap:` counters in `site_counts`, and active accounts from each day's snapshot (`weekSeen`); `accounts.created_at`, `servers.created_at` (whole history); baselines in `site_baselines` |
+| Growth | Where this week (Monday to Sunday) is heading against how last week ended, in percent, for Minecraft players seen, active servers (a player was on), accounts used, page views, people (estimated) and devices: the count so far, plus the rest of last week's daily pattern at this week's pace (`project` in `public/js/site/site-analytics.js`); accounts and servers, total and above your baseline, as charts with the baseline as a dashed line | players and active servers: each server's sessions, by the census (`week` in `aggregate`); accounts: `accounts_active` in `site_snapshots`; page views: Cloudflare's daily count for the zone, UTC days, bots included (`pageViewWeeks` in `src/site/performance.js`, with `CF_STATS_TOKEN`); people and devices: `gap:` counters in `site_counts`, and active accounts from each day's snapshot (`weekSeen`); `accounts.created_at`, `servers.created_at` (whole history); baselines in `site_baselines` |
 | People | Devices by day, week and month (signed in, never signed in, opened a dashboard, new), an estimate of people, and devices on light vs dark (the site's theme and the system setting) | `site_counts` from `public/js/analytics/visit.js`; active accounts from `accounts.seen_day` |
 | Accounts | Active today, this week, this month; what accounts are across servers (player only, admin only, owner only, mixed, in no server); servers per account; members invited by email with no account yet | the census, matched against `accounts` |
 | Servers | From created to active (finished setup, mod connected, active in 30 days, 7 days, 24 hours, players on now); public or private, address set, Discord linked; members and Minecraft players per server; players and chat lines across the site | the census and the directory |
@@ -1638,8 +1638,8 @@ draw it as a dashed line and can show the totals with it taken off.
 
 **The census**: every server's numbers are in its own Durable Object, so the site's totals are put together by
 asking each one (`Tenant.census()`, plus its `ServerLink` for the mod's version and connection), 30 at a time,
-oldest first, and keeping each answer in `server_census`. A cron runs it every hour (`17 * * * *`; servers older than
-6 hours are asked again), reads the bot's Discord count, and saves the day's totals in `site_snapshots`. **Refresh**
+oldest first, and keeping each answer in `server_census`. A cron runs it every hour (`17 * * * *`; servers not asked
+in the last 50 minutes are asked again), reads the bot's Discord count, and saves the day's totals in `site_snapshots`. **Refresh**
 on the page asks every server now; the page asks the stale ones by itself when it opens.
 
 **Privacy**, which is the point of doing it this way:

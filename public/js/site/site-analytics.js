@@ -490,11 +490,14 @@
       const c = D.totals.census;
       // servers never asked, or the oldest answer more than 6 hours old: ask those now
       if (!census.running && (c.missing > 0 || (c.oldest && D.now - c.oldest > 6 * 3600))) runCensus(D.now - 6 * 3600, false);
+      // or some that answered before they said who was on each week: ask everyone, once (one may not be able to answer)
+      else if (!census.running && D.totals.week.missing > 0 && !askedWeeks) { askedWeeks = true; runCensus(D.now, false); }
     } catch (err) {
       main.replaceChildren(card(view.tab === 'github' ? 'GitHub stats' : 'Site analytics', null, h('p', { class: 'sa-err', text: err.message })));
     }
   }
 
+  let askedWeeks = false;
   // Asks the servers again, a batch per request, until every census is newer than `since`.
   async function runCensus(since, discordToo = true) {
     if (census.running) return;
@@ -801,10 +804,10 @@
     const out = [h('div', { class: 'sa-section-row' }, h('h2', { class: 'sa-section', text: 'Growth' }),
       h('label', { class: 'sa-window' }, h('span', { text: 'People and devices for' }), pick))];
     out.push(h('div', { class: 'tiles sa-tiles two' },
-      weekTile('Minecraft players', T.players.total, (sn) => sn.players?.total, 'Every player each server has ever seen, added up across servers (someone on two servers counts twice). A server importing its old players counts as growth too.'),
-      weekTile('Servers', T.servers, (sn) => sn.servers, 'Servers on mcstats, without the closed ones.'),
+      weekTile('Minecraft players seen', T.week.players, 'Players who were on a server in the week, added up across servers (someone on two servers counts twice).'),
+      weekTile('Active servers', T.week.servers, 'Servers with at least one player on in the week.', T.servers),
       viewsTile(),
-      weekTile('Accounts', T.accounts, (sn) => sn.accounts, 'mcstats accounts, without deleted ones.'),
+      weekTile('Accounts used', accountsWeek(), 'mcstats accounts that signed in or visited in the week.', T.accounts),
       seenTile('People, est.', 'est', '≈', 'Accounts active in the week, plus devices never signed in, divided by how many devices a signed-in person uses.'),
       seenTile('Devices', 'all', '', 'Browsers that opened any mcstats page in the week, each counted once. Browsers asking not to be tracked aren’t counted.')),
     h('p', { class: 'sa-note' }, h('b', { text: 'These are estimates.' }), ' Weeks run Monday to Sunday. Each percentage compares where this week is heading by Sunday with how last week ended: '
@@ -856,16 +859,19 @@
   }
   const weekSpan = (monday) => `${dayLabel(monday)} to ${dayLabel(addDays(monday, 6))}`;
 
-  // A total (servers, accounts, players): what it will be on Sunday against what it was last Sunday, from each day's snapshot (written over
-  // every hour, so it ends up as the total when that day ended; a day without one takes the last before it).
-  function weekTile(name, total, of, title) {
+  // Something seen in the week: `week` is { now: this week's count so far, last: last week's running count at the end of each day }.
+  // `most` is how many there are in all, for what can't sensibly pass it.
+  function weekTile(name, week, title, most = Infinity) {
+    if (!(week?.last?.[6] > 0)) return tile(`${name}, vs last week`, '–', 'needs a full week of counts', title);
+    const will = Math.max(week.now, Math.min(most, project([0, ...week.last], weekGone(), week.now)));
+    return flowTile(name, will, week.last[6], week.now, '', weekStart(D.today), title);
+  }
+  // The accounts used in the week, from each day's snapshot (written over every hour); a day without one keeps the count before it.
+  function accountsWeek() {
     const monday = weekStart(D.today);
-    const end = (day) => { const sn = D.snapshots.findLast(([d]) => d <= day); return sn && of(sn[1]); };
-    const ends = daysFrom(addDays(monday, -8), addDays(monday, -1)).map(end);
-    const was = ends[7];
-    if (ends.some((n) => n == null) || !(was > 0)) return tile(`${name}, vs last week`, '–', 'needs a full week of counts', title);
-    const will = total + project(ends.map((n) => n - ends[0]), weekGone(), total - was) - (total - was);
-    return changeTile(name, will, was, `${fmt(was)} on ${dayLabel(addDays(monday, -1))}, ≈${fmt(will)} on ${dayLabel(addDays(monday, 6))}`, `${title} ${fmt(total)} now.`);
+    const last = [];
+    for (const day of daysFrom(addDays(monday, -7), addDays(monday, -1))) last.push(snapByDay.get(day)?.accounts_active?.w ?? last.at(-1) ?? 0);
+    return snapByDay.get(addDays(monday, -1)) ? { now: D.totals.accounts_active.w, last } : null;
   }
 
   // Pages the whole site serves in the week (Cloudflare's count, whose days and weeks are UTC).

@@ -4,8 +4,9 @@
 import { env, SELF } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { accountCookie, call, makeServer, ORIGIN } from '../helpers.js';
+import { tenantStub } from '../../src/core/tenantenv.js';
 import { MOD } from '../../src/mod/modinfo.gen.js';
-import { hourlyCensus } from '../../src/site/census.js';
+import { hourlyCensus, twoWeeks } from '../../src/site/census.js';
 import { RESERVED } from '../../src/core/directory.js';
 
 const OPERATOR = 'operator@example.org'; // SUPER_ADMIN_EMAIL in vitest.config.mjs
@@ -62,6 +63,35 @@ describe('the census of the servers', () => {
     // the page's own visit keeps today's snapshot up to date
     expect(d.snapshots.at(-1)[0]).toBe(today());
     expect(d.snapshots.at(-1)[1]).toMatchObject({ servers: 2, accounts: 4 });
+  });
+
+  it('counts the players seen and the servers with one on, this week and by each day of last week', async () => {
+    const days = twoWeeks('UTC');
+    const [a, b] = (await env.DIRECTORY.prepare('SELECT id FROM servers ORDER BY slug').all()).results.map((r) => tenantStub(env, r.id));
+    const [mon, wed, thisMon] = [days[0][1], days[2][1], days[7][1]];
+    const cols = ['uuid', 'start_ts', 'end_ts'];
+    await a.importRows('sessions', cols, [
+      ['p1', mon - 60, mon + 60], ['p1', wed + 60, wed + 90], // on over midnight, and back on Wednesday: once, from Monday
+      ['p2', wed + 60, wed + 90], ['p2', thisMon, thisMon + 1],
+      ['p3', mon - 900, mon - 600], // the week before last: not at all
+    ]);
+    await b.importRows('sessions', cols, [['p1', wed + 60, wed + 90]]);
+    const op = await accountCookie(OPERATOR);
+    await env.DIRECTORY.prepare('UPDATE server_census SET taken_at = taken_at - 60').run(); // (one asked this very second isn't asked again)
+    expect((await census(op)).asked).toBe(2);
+    expect((await data(op)).totals.week).toEqual({
+      players: { now: 1, last: [1, 1, 3, 3, 3, 3, 3] },
+      servers: { now: 1, last: [1, 1, 2, 2, 2, 2, 2] },
+      missing: 0,
+    });
+  });
+
+  it('starts each day at midnight in the time zone, also when the clocks change', () => {
+    // Los Angeles went back an hour on Sunday 2026-11-01
+    const days = twoWeeks('America/Los_Angeles', Date.parse('2026-11-04T20:00:00Z') / 1000);
+    expect(days.map(([d]) => d)).toEqual(['26', '27', '28', '29', '30', '31'].map((d) => `2026-10-${d}`).concat(['01', '02', '03', '04'].map((d) => `2026-11-${d}`)));
+    expect(days[6][1]).toBe(Date.parse('2026-11-01T07:00:00Z') / 1000);
+    expect(days[7][1]).toBe(Date.parse('2026-11-02T08:00:00Z') / 1000);
   });
 
   it('the hourly run asks the servers, reads the bot’s Discord count and keeps today’s numbers', async () => {
