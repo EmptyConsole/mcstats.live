@@ -1,7 +1,7 @@
 // /internal/performance (src/site/performance.js): who sees it, how a month's use is added up and projected, and what counts as slow.
 import { env } from 'cloudflare:test';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { costOf, forgetPerformance, group, health, meter, METER_IDS, monthOf, performance, spells, storedByDay } from '../../src/site/performance.js';
+import { costOf, forgetPerformance, group, health, meter, METER_IDS, monthOf, pageViewWeeks, performance, spells, storedByDay } from '../../src/site/performance.js';
 import { accountCookie, call, makeServer } from '../helpers.js';
 
 const DAY = 86400, at = (s) => Date.parse(s) / 1000;
@@ -30,6 +30,32 @@ describe('who sees it', () => {
     expect(res.status).toBe(503);
     expect((await res.json()).error).toContain('CF_STATS_TOKEN');
     expect((await call(PATH, { method: 'POST', cookie: op, body: {} })).status).toBe(405);
+  });
+});
+
+describe('page views, week against week', () => {
+  const now = at('2026-12-28T15:00:00Z');
+  const token = { ...env, CF_STATS_TOKEN: 'cf-test' };
+  const rows = (n) => Array.from({ length: n }, (_, i) => ({ dimensions: { date: new Date((at('2026-12-14T00:00:00Z') + i * DAY) * 1000).toISOString().slice(0, 10) }, sum: { pageViews: i < 7 ? 100 : 150 } }));
+  const answer = (body) => vi.stubGlobal('fetch', vi.fn(async () => Response.json(body)));
+  const zones = (n) => ({ data: { viewer: { zones: [{ httpRequests1dGroups: rows(n) }] } } });
+  beforeEach(() => forgetPerformance());
+  afterEach(() => { vi.unstubAllGlobals(); forgetPerformance(); });
+
+  it('compares the last seven full days with the seven before, and asks once', async () => {
+    answer(zones(14));
+    const want = { now: 1050, was: 700, from: '2026-12-21', to: '2026-12-27', was_from: '2026-12-14', was_to: '2026-12-20' };
+    expect(await pageViewWeeks(token, now)).toEqual(want);
+    expect(await pageViewWeeks(token, now)).toEqual(want);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it('is nothing without a token, all fourteen days or an answer', async () => {
+    answer(zones(9));
+    expect(await pageViewWeeks({ ...env, CF_STATS_TOKEN: '' }, now)).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await pageViewWeeks(token, now)).toBeNull();
+    answer({ errors: [{ message: 'not authorized' }] });
+    expect(await pageViewWeeks(token, now)).toBeNull();
   });
 });
 

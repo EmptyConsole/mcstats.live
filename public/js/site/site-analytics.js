@@ -791,7 +791,9 @@
       h('label', { class: 'sa-window' }, h('span', { text: 'People and devices for' }), pick))];
     out.push(h('div', { class: 'tiles sa-tiles two' },
       weekTile('Minecraft players', T.players.total, (sn) => sn.players?.total, 'Every player each server has ever seen, added up across servers (someone on two servers counts twice). A server importing its old players counts as growth too.'),
-      weekTile('Servers', T.servers, (sn) => sn.servers, 'Servers on mcstats, without the closed ones.')));
+      weekTile('Servers', T.servers, (sn) => sn.servers, 'Servers on mcstats, without the closed ones.'),
+      viewsTile(),
+      weekTile('Accounts', T.accounts, (sn) => sn.accounts, 'mcstats accounts, without deleted ones.')));
     const tiles = h('div', { class: 'tiles sa-tiles' });
     const p = peopleIn(view.window);
     const wName = windowName(view.window);
@@ -822,9 +824,21 @@
     const then = D.snapshots.findLast(([d]) => d <= addDays(D.today, -7));
     const was = then && of(then[1]);
     if (!(was > 0)) return tile(`${name}, vs last week`, '–', 'needs a count from a week ago', title);
+    return changeTile(name, total, was, `${fmt(was)} on ${dayLabel(then[0])}, ${fmt(total)} now`, title);
+  }
+
+  // Pages the whole site served in the last seven full days, against the seven before (Cloudflare's count).
+  function viewsTile() {
+    const v = D.page_views;
+    const title = 'Pages served across the whole site in the last 7 full days, against the 7 before. Counted by Cloudflare in UTC days, bots included. Moving between tabs on a server’s page isn’t another view.';
+    if (!(v?.was > 0)) return tile('Page views, vs last week', '–', 'couldn’t be read from Cloudflare', title);
+    return changeTile('Page views', v.now, v.was, `${fmt(v.was)} on ${dayLabel(v.was_from)} to ${dayLabel(v.was_to)}, ${fmt(v.now)} on ${dayLabel(v.from)} to ${dayLabel(v.to)}`, title);
+  }
+
+  function changeTile(name, total, was, sub, title) {
     const change = Math.round(((total - was) / was) * 1000) / 10;
     return tile(`${name}, vs last week`, `${change > 0 ? '+' : change < 0 ? '−' : ''}${Math.abs(change).toLocaleString('en-US')}%`,
-      [h('b', { text: plus(total - was) }), ` · ${fmt(was)} on ${dayLabel(then[0])}, ${fmt(total)} now`], title);
+      [h('b', { text: plus(total - was) }), ` · ${sub}`], title);
   }
 
   function growthCard(metric, days) {

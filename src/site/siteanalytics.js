@@ -21,6 +21,7 @@ import { ipKey, limit, tooMany } from '../core/limiter.js';
 import { cleanTz, json } from '../core/util.js';
 import { aggregate, BATCH, refreshCensus, refreshDiscordCount, saveSnapshot } from './census.js';
 import { insider, local, postBody } from './insiders.js';
+import { pageViewWeeks } from './performance.js';
 import { bump, DAY_RE, forgetSiteTz, periodsOf, siteDay, siteTz } from './sitecounts.js';
 import { discordReady } from '../discord/api.js';
 import { MOD } from '../mod/modinfo.gen.js';
@@ -57,12 +58,13 @@ async function data(env, me) {
   const totals = await aggregate(env);
   // today's snapshot follows the latest numbers, whoever looks
   await saveSnapshot(env, totals);
-  const [hist, snaps, counts, dl, base] = await Promise.all([
+  const [hist, snaps, counts, dl, base, views] = await Promise.all([
     history(env),
     db.prepare('SELECT day, data FROM site_snapshots ORDER BY day').all(),
     db.prepare("SELECT day, metric, n FROM site_counts WHERE metric NOT LIKE 'dl:%' ORDER BY day").all(),
     db.prepare("SELECT day, metric, n FROM site_counts WHERE metric LIKE 'dl:%' ORDER BY day").all(),
     baselines(env),
+    pageViewWeeks(env),
   ]);
   const tz = await siteTz(env);
   const today = await siteDay(env);
@@ -74,6 +76,7 @@ async function data(env, me) {
     counts: counts.results.map((r) => [r.day, r.metric, r.n]),
     downloads: dl.results.map((r) => [r.day, r.metric, r.n]),
     baselines: base,
+    page_views: views, // the last two weeks', or null when Cloudflare didn't say
     discord_ready: discordReady(env),
     census_batch: BATCH,
     mod: { latest: MOD.version, files: (MOD.downloads || []).map((d) => ({ file: d.file, version: d.version, label: d.label, edition: editionOf(d) })) },
