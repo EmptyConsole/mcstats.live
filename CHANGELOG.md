@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 40x commits
+## 2026-12-28 · ShyGuyGameDev · 41x commits
+
+### Bounties: no more “null” under a player's Bounty card
+
+#### Website
+
+- WysternCombat: a player's Bounty card no longer has the word “null” under it when nothing has happened with their bounty yet.
 
 ### Header: a server’s many pages no longer cover its name and status
 

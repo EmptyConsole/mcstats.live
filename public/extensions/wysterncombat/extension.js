@@ -313,7 +313,7 @@
           stat('Streak', int(p.streak || 0), p.best ? `best ${int(p.best)}` : '', 'flame'),
           stat('PvP K/D', kd(p), `${int(p.kills || 0)} · ${int(p.deaths || 0)}`),
           stat('Claimed', d.hunted?.count ? money(d.hunted.amount, { d, place: 'claimed' }) : '–', d.hunted?.count ? plural(d.hunted.count, 'bounty', 'bounties') : 'none yet', 'gold')),
-        events.length ? el('ol', { class: 'wk-feed wk-feed-mine' }, ...events) : null);
+        ...(events.length ? [el('ol', { class: 'wk-feed wk-feed-mine' }, ...events)] : []));
       requestAnimationFrame(() => bountyChart(chart, (d.history || []).map(([t, b]) => [t, b]).filter(([, b]) => b != null), d));
     };
     const had = mine.get(name);
