@@ -153,8 +153,8 @@ would draw a stray box.
 Pixel art (heads, icons, logo) always has `image-rendering: pixelated` and is shown at a whole
 multiple of its size (24px heads in badges, 14px in tooltips).
 
-The logo (`.logo`, the favicons, `brand/mcstats-logo.png`) has rounded corners, a sixth of its width, with nothing
-behind them. `apple-touch-icon.png` stays square and opaque: iOS rounds it itself and paints see-through corners black.
+The logo (`.logo`, the favicons, `og.png`, `brand/mcstats-logo.png`) has rounded corners, a sixth of its width, with
+nothing behind them. `apple-touch-icon.png` stays square and opaque: iOS rounds it itself and paints see-through corners black.
 
 ## Spacing and layout
 

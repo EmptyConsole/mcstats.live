@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 32x commits
+## 2026-12-28 · ShyGuyGameDev · 33x commits
+
+### Link previews: the logo has rounded corners
+
+#### Website
+
+- The logo shown when a link to mcstats is shared has rounded corners, like the one on the site.
 
 ### Logo: rounded corners, on the site and in the browser tab
 
