@@ -33,6 +33,7 @@
 //   - a nudge whenever new chat is logged, so pages fetch it at once instead of at their next check.
 import { DurableObject } from 'cloudflare:workers';
 import { siblingEnv } from '../core/tenantenv.js';
+import { selectIn } from '../core/sql.js';
 import { ONLINE_FRESH_SECONDS } from '../stats/online.js';
 import { json } from '../core/util.js';
 import { backendIds, linkName } from '../stats/backends.js';
@@ -262,9 +263,9 @@ export class Presence extends DurableObject {
     if (!lookup.length) return;
     let open = new Map();
     try {
-      const { results } = await this.env.DB.prepare(
-        `SELECT uuid, MIN(start_ts) AS start_ts FROM sessions WHERE end_ts >= ? AND uuid IN (${lookup.map(() => '?').join(', ')}) GROUP BY uuid`
-      ).bind(Math.floor(now / 1000) - SESSION_GAP, ...lookup.map((p) => p.uuid)).all();
+      const results = await selectIn(this.env.DB, lookup.map((p) => p.uuid),
+        (marks) => `SELECT uuid, MIN(start_ts) AS start_ts FROM sessions WHERE end_ts >= ? AND uuid IN (${marks}) GROUP BY uuid`,
+        [Math.floor(now / 1000) - SESSION_GAP]);
       open = new Map(results.map((r) => [r.uuid, r.start_ts * 1000]));
     } catch (err) {
       console.error('presence sessions:', err.message);

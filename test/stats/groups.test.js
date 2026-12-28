@@ -1,5 +1,6 @@
 // Teams from the game (src/stats/teamsync.js): LuckPerms groups from the mod's online list, MMOCore guilds from players' RPG
 // stats, and the LuckPerms extension that switches itself on (src/pages/extensions.js `auto`).
+import { env, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { call, makeServer, newKey, upload, viewerCookie } from '../helpers.js';
 
@@ -120,6 +121,28 @@ describe('what the teams are called', () => {
     const stranger = await call(`/${s.slug}/api/admin/server`, { method: 'POST', body: { team_word: 'teams' } });
     expect([401, 403]).toContain(stranger.status);
     expect((await (await admin(s)).json()).team_word).toBe('');
+  });
+});
+
+describe('a busy server', () => {
+  it('takes a list of more players than the database takes values in one question', async () => {
+    const s = await makeServer('grp-busy');
+    const key = await newKey(s);
+    const players = Array.from({ length: 150 }, (_, i) => ({ uuid: `00000000-0000-4000-8000-000000001${String(i).padStart(3, '0')}`, name: `Busy${i}`, group: 'default' }));
+    // the last of them has been on for ten minutes already
+    const now = Math.floor(Date.now() / 1000), last = players[149];
+    await runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), (_o, st) => {
+      st.storage.sql.exec('INSERT INTO sessions (uuid, start_ts, end_ts) VALUES (?, ?, ?)', last.uuid, now - 600, now - 30);
+    });
+    const res = await online(key, players);
+    expect(res.status).toBe(200);
+    expect((await res.json()).players).toBe(150);
+    const { players: rows } = await roster(s, await viewerCookie(s));
+    expect(rows).toHaveLength(150);
+    expect(rows.every((p) => p.team === 'default')).toBe(true);
+    await runInDurableObject(env.PRESENCE.get(env.PRESENCE.idFromName(s.id)), (o) => {
+      expect(o.st.since[last.uuid]).toBe((now - 600) * 1000);
+    });
   });
 });
 

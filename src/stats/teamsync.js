@@ -18,6 +18,7 @@
 //     for the team they were on then (as when an admin moves someone)
 //   - a player with no guild (guilds as the source) or class has no team
 // An admin's own edits to these teams (colours, names, where they show) stay; only who's on which team follows the game.
+import { selectIn } from '../core/sql.js';
 
 const SLUG_MAX = 24;
 const PALETTE = ['#2f7de0', '#d4552d', '#1fa64a', '#a855f7', '#dd9a00', '#14918c', '#cf4689', '#6b7280', '#c42f2a', '#4f46e5'];
@@ -69,7 +70,7 @@ export async function noteGroups(db, players, catalog) {
   let changed = false;
   const named = players.filter((p) => p.group);
   if (named.length) {
-    const { results } = await db.prepare(`SELECT name, grp FROM player_groups WHERE name IN (${named.map(() => '?').join(', ')})`).bind(...named.map((p) => p.name)).all();
+    const results = await selectIn(db, named.map((p) => p.name), (marks) => `SELECT name, grp FROM player_groups WHERE name IN (${marks})`);
     const had = new Map(results.map((r) => [r.name, r.grp]));
     const now = Math.floor(Date.now() / 1000);
     for (const p of named) {

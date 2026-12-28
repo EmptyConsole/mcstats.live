@@ -24,6 +24,15 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2026-12-27 · ShyGuyGameDev
+
+### Online now: servers with more than 100 players on keep their groups, teams and time online
+
+#### Website
+
+- **Fixed: with more than 100 players online, LuckPerms groups and the teams made from them stopped updating**, and the mod was told its upload had failed.
+- **Fixed: how long each player has been on** could start from zero when more than 100 appeared at once, such as after a restart of the site.
+
 ## 2026-12-28 · automagicle · 4x commits
 
 ### Chat log: checking for new chat no longer reads the whole log, and game textures stop failing to load

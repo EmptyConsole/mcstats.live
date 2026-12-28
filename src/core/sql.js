@@ -82,6 +82,20 @@ export function localDb(storage) {
   };
 }
 
+// Every row of a query that lists what it wants one by one ("… name IN (…)"), however long the list: the database takes at
+// most 100 bound values in a statement, so it's asked in parts. A server with more than 100 players on fits no other way.
+//   sqlFor(marks) -> the query, marks being the part's question marks; before: values bound ahead of the list's
+const PER_QUERY = 90;
+export async function selectIn(db, list, sqlFor, before = []) {
+  const out = [];
+  for (let i = 0; i < list.length; i += PER_QUERY) {
+    const part = list.slice(i, i + PER_QUERY);
+    const { results } = await db.prepare(sqlFor(part.map(() => '?').join(', '))).bind(...before, ...part).all();
+    out.push(...results);
+  }
+  return out;
+}
+
 // The same database, reached from another object or the Worker through the server's Tenant stub
 // (its query() method). Each call is one round trip; a batch is one round trip and one transaction.
 export function remoteDb(stub) {
