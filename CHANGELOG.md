@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 10x commits
+## 2026-12-28 · ShyGuyGameDev · 11x commits
+
+### Discord: linking a server to another Discord server stops the posts in the old one
+
+#### Discord bot
+
+- Linking a server to a different Discord server stops the bot's posts in the one it was linked to before. It kept posting there, chat included. If you've moved a server between Discords, remove the old channels under Admin → Discord.
 
 ### Languages: the last few English words on the Activity, Chat log and Combat pages are translated
 

@@ -1,7 +1,7 @@
 // Setting a linked server up on Discord: its channels, the setting each one has, the webhooks its feeds post
 // through, and unlinking. Used by Admin → Discord (src/discord/admin.js) and by /mcstats setup's wizard in Discord.
 import { channelPermissions, discord, isSnowflake, missingFor, P, problem } from './api.js';
-import { CHANNEL_NAMES, clearLink, dropChannel, getChannels, getFeeds, MAX_CHANNELS, PRESETS, putChannel, setBroken } from './store.js';
+import { CHANNEL_NAMES, clearLink, dropChannel, getChannels, getFeeds, MAX_CHANNELS, PRESETS, putChannel, setBroken, setLink } from './store.js';
 import { unlinkGuild } from './server.js';
 import { relayOf } from './relay.js';
 
@@ -124,11 +124,24 @@ export async function removeChannel(env, srv, channelId) {
 }
 export const FEED_WORDS = { status: 'the status message', events: 'events', chat: 'the chat relay', digest: 'the daily summary' };
 
-// Unlinks the server from its guild: the bot's webhooks and status message go, then both records of the link.
-export async function unlink(env, srv) {
+// The bot is done in the guild the server is linked to: its webhooks and status messages there go, and what the server kept
+// of the link and its channels.
+export async function leaveGuild(env, srv) {
   const feeds = await getFeeds(srv.db);
   await relayOf(env, srv.row.id).forget().catch((err) => console.error('discord relay forget:', err.message));
   for (const id of new Set(feeds.map((f) => f.webhook_id).filter(Boolean))) await deleteWebhook(env, id);
   await clearLink(srv.db);
+}
+
+// Unlinks the server from its guild, in its own record and the directory's.
+export async function unlink(env, srv) {
+  await leaveGuild(env, srv);
   await unlinkGuild(env, srv.row.id);
+}
+
+// Notes the guild a server is linked to now (server.js linkGuild has checked that it may be). When it was linked to another
+// before, the bot stops posting there: those channels are in a Discord the server isn't linked to any more.
+export async function moveTo(env, srv, link) {
+  if (srv.link?.guild_id && srv.link.guild_id !== link.guild_id) await leaveGuild(env, srv);
+  await setLink(srv.db, link);
 }

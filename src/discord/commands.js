@@ -16,9 +16,9 @@ import {
 } from './render.js';
 import { EM, loadEmojis } from './emoji.js';
 import { clip, esc, hours, nameMd, stamp } from './text.js';
-import { cleanCode, getChannels, playerOf, PRESETS, setLink, unlinkPlayer, useCode } from './store.js';
+import { cleanCode, getChannels, playerOf, PRESETS, unlinkPlayer, useCode } from './store.js';
 import { linkGuild, openServer } from './server.js';
-import { FEED_WORDS, guildInfo, removeChannel, setChannel, unlink } from './setup.js';
+import { FEED_WORDS, guildInfo, moveTo, removeChannel, setChannel, unlink } from './setup.js';
 import { relayOf } from './relay.js';
 import { serverBySlug, SLUG_RE } from '../core/directory.js';
 import { ADMIN_SUBCOMMANDS } from './definitions.js';
@@ -231,7 +231,7 @@ const MCSTATS = {
       const linked = await linkGuild(env, i.guild_id, row_.id, by);
       if (linked.error) return private_('This Discord server is already linked to another mcstats server. Unlink it there first (`/mcstats unlink`).');
       const info = await guildInfo(env, i.guild_id);
-      await setLink(target.db, { guild_id: i.guild_id, guild_name: info.guild?.name ?? null, guild_icon: info.guild?.icon ?? null, by });
+      await moveTo(env, target, { guild_id: i.guild_id, guild_name: info.guild?.name ?? null, guild_icon: info.guild?.icon ?? null, by });
       srv = await openServer(env, row_, origin);
       return wizard(srv, { channel: here(i) }, `✅ Linked to **${esc(srv.name)}**. Now pick a channel, and what the bot does there.`);
     }

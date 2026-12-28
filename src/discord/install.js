@@ -17,7 +17,8 @@ import { playerFor } from '../live/link.js';
 import { signToken, unb64url, verifyToken } from '../accounts/session.js';
 import { API, INSTALL_PERMISSIONS, isSnowflake, P } from './api.js';
 import { linkGuild, openServer } from './server.js';
-import { linkPlayer, playerOf, setLink } from './store.js';
+import { moveTo } from './setup.js';
+import { linkPlayer, playerOf } from './store.js';
 import { relayOf } from './relay.js';
 
 const dec = new TextDecoder();
@@ -88,7 +89,7 @@ export async function oauth(request, env, url, origin) {
   if (!guild || !isSnowflake(guild.id)) return back(row.slug, 'failed');
   const linked = await linkGuild(env, guild.id, row.id, owner.email);
   if (linked.error) return back(row.slug, 'taken');
-  await setLink(srv.db, { guild_id: guild.id, guild_name: guild.name ?? null, guild_icon: guild.icon ?? null, by: owner.email });
+  await moveTo(env, srv, { guild_id: guild.id, guild_name: guild.name ?? null, guild_icon: guild.icon ?? null, by: owner.email });
   await relayOf(env, row.id).changed();
   console.log(`discord: ${owner.email} linked ${row.slug} to guild ${guild.id}`);
   return back(row.slug, 'linked');

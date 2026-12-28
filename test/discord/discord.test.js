@@ -130,6 +130,24 @@ describe('interactions', () => {
 });
 
 describe('linking', () => {
+  it('linking to another Discord server stops the posts in the one before', async () => {
+    const s = await makeServer('dc-moved');
+    await linkWithCode(s, newGuild());
+    const set = await admin(s, { action: 'channel', channel_id: '300000000000000001', setting: 'bridge' });
+    expect(set.status).toBe(200);
+    expect((await set.json()).channels).toHaveLength(1);
+    const next = newGuild();
+    await linkWithCode(s, next);
+    const now = await (await admin(s)).json();
+    expect(now.link.guild_id).toBe(next);
+    expect(now.channels).toEqual([]);
+    expect(discord.hooksDeleted).toHaveLength(1);
+    // linking the same one again keeps its channels
+    await admin(s, { action: 'channel', channel_id: '300000000000000002', setting: 'status' });
+    await linkWithCode(s, next);
+    expect((await (await admin(s)).json()).channels).toHaveLength(1);
+  });
+
   it('with a code: needs Manage Server, a code for that server, and works once', async () => {
     const s = await makeServer('dc-code');
     const other = await makeServer('dc-code-other');
