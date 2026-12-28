@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 11x commits
+## 2026-12-28 · ShyGuyGameDev · 12x commits
+
+### Discord: the daily summary's chart covers the whole day
+
+#### Discord bot
+
+- The daily summary's chart runs from midnight to midnight. It left out the first hour of the day and always ended on an empty one.
 
 ### Discord: linking a server to another Discord server stops the posts in the old one
 

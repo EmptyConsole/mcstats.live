@@ -216,7 +216,8 @@ export async function daySummary(srv, at = now()) {
   const from = dayStart(srv.tz, to - 3600);
   const lb = (await srv.view(`/api/leaderboard?from=${from}&to=${to}`)).players || [];
   if (!lb.length) return null;
-  const hourly = await srv.view(`/api/hourly?from=${from}&to=${to - 1}`);
+  // from the start of the hour the day begins in, which is half an hour earlier in a zone like India's
+  const hourly = await srv.view(`/api/hourly?from=${Math.floor(from / 3600) * 3600}&to=${to - 1}`);
   let peak = 0, peakAt = null;
   const byHour = new Map();
   for (const [ts, , , , p] of hourly.rows) {
@@ -224,7 +225,7 @@ export async function daySummary(srv, at = now()) {
     if (p > peak) { peak = p; peakAt = ts; }
   }
   const values = [];
-  for (let ts = from + 3600; ts <= to; ts += 3600) values.push(byHour.get(Math.floor(ts / 3600) * 3600) || 0);
+  for (let ts = from; ts < to; ts += 3600) values.push(byHour.get(Math.floor(ts / 3600) * 3600) || 0);
   const out = {
     from, to, players: lb.length, secs: lb.reduce((n, p) => n + p.secs, 0), top: lb.slice(0, 8), peak, peak_at: peakAt, values,
     new_players: lb.filter((p) => p.first_seen >= from && p.first_seen < to).map((p) => p.name),
