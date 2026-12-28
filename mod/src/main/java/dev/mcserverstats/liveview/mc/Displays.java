@@ -14,7 +14,7 @@ import net.minecraft.world.level.block.state.BlockState;
  *
  * <p>The game keeps all of it in the entity's synced data and its getters are private, so it's read from the values the
  * server sends to players: {@code SynchedEntityData.getNonDefaultValues()} (public, null when everything is as it
- * starts), each with the number it has in the protocol. VERIFIED by javap on the 1.20.1 to 26.3 jars: {@code Entity}
+ * starts), each with the number it has in the protocol. VERIFIED by javap on the 1.20.1 to 26.4.1 jars: {@code Entity}
  * has 0 to 7; {@code Display} goes on with when the interpolation starts and how long it takes, from 1.20.2 how long
  * moving takes, then translation, scale, left and right rotation, billboard, brightness, view range, shadow radius and
  * strength, width, height and glow color; and then what each kind has of its own. A value that isn't of the type

@@ -10,17 +10,17 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 
 import dev.mcserverstats.chatlog.PlayerRecords.Entry;
 import dev.mcserverstats.chatlog.PlayerRecords.Sort;
+import dev.mcserverstats.compat.Compat;
 import dev.mcserverstats.rewind.Rewinds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -127,56 +127,53 @@ final class McstatsCommands {
 		dispatcher.register(Commands.literal("mcstats")
 				.executes(c -> on("view") ? openOrHelp(c, "main") : help(c.getSource()))
 				.then(Commands.literal("help").executes(c -> help(c.getSource())))
-				.then(Commands.literal("view").requires(s -> on("view")).executes(c -> openOrHelp(c, "main")))
-				.then(Commands.literal("menu").requires(s -> on("view")).executes(c -> openOrHelp(c, "main")))
-				.then(Commands.literal("profile").requires(s -> on("profile")).executes(c -> openOrHelp(c, "profile")))
-				.then(Commands.literal("top").requires(s -> on("top")).executes(c -> openOrHelp(c, "top")))
+				.then(Commands.literal("view").requires(Compat.when(() -> on("view"), p -> true)).executes(c -> openOrHelp(c, "main")))
+				.then(Commands.literal("menu").requires(Compat.when(() -> on("view"), p -> true)).executes(c -> openOrHelp(c, "main")))
+				.then(Commands.literal("profile").requires(Compat.when(() -> on("profile"), p -> true)).executes(c -> openOrHelp(c, "profile")))
+				.then(Commands.literal("top").requires(Compat.when(() -> on("top"), p -> true)).executes(c -> openOrHelp(c, "top")))
 				.then(Commands.literal("stats")
-						.requires(s -> on("stats"))
+						.requires(Compat.when(() -> on("stats"), p -> true))
 						.executes(c -> openOrHelp(c, "stats"))
-						.then(Commands.argument("player", StringArgumentType.word())
-								.suggests((c, b) -> SharedSuggestionProvider.suggest(
-										PlayerRecords.all(c.getSource().getServer()).stream().map(Entry::name), b))
+						.then(Commands.argument("player", StringArgument.word())
+								.suggests(Compat.suggest((server, me) -> PlayerRecords.all(server).stream().map(Entry::name)))
 								.executes(McstatsCommands::statsOf)))
 				.then(Commands.literal("link")
-						.requires(s -> on("link") || on("connect"))
+						.requires(Compat.when(() -> on("link") || on("connect"), p -> true))
 						.executes(McstatsCommands::whichLink)
-						.then(Commands.argument("anything", StringArgumentType.greedyString()).executes(McstatsCommands::whichLink)))
+						.then(Commands.argument("anything", StringArgument.greedyString()).executes(McstatsCommands::whichLink)))
 				.then(Commands.literal("page")
-						.requires(s -> on("link"))
+						.requires(Compat.when(() -> on("link"), p -> true))
 						.executes(c -> page(c, null))
-						.then(Commands.argument("player", StringArgumentType.word())
-								.suggests((c, b) -> SharedSuggestionProvider.suggest(
-										PlayerRecords.all(c.getSource().getServer()).stream().map(Entry::name), b))
-								.executes(c -> page(c, StringArgumentType.getString(c, "player")))))
+						.then(Commands.argument("player", StringArgument.word())
+								.suggests(Compat.suggest((server, me) -> PlayerRecords.all(server).stream().map(Entry::name)))
+								.executes(c -> page(c, StringArgument.getString(c, "player")))))
 				.then(Commands.literal("connect")
-						.requires(s -> on("connect"))
+						.requires(Compat.when(() -> on("connect"), p -> true))
 						.executes(c -> connect(c, null))
-						.then(Commands.argument("email", StringArgumentType.greedyString())
-								.executes(c -> connect(c, StringArgumentType.getString(c, "email").strip()))))
-				.then(Commands.literal("disconnect").requires(s -> on("disconnect")).executes(McstatsCommands::disconnect))
+						.then(Commands.argument("email", StringArgument.greedyString())
+								.executes(c -> connect(c, StringArgument.getString(c, "email").strip()))))
+				.then(Commands.literal("disconnect").requires(Compat.when(() -> on("disconnect"), p -> true)).executes(McstatsCommands::disconnect))
 				.then(Commands.literal("particle")
-						.requires(s -> on("particle"))
-						.then(Commands.argument("name", StringArgumentType.word())
-								.suggests((c, b) -> SharedSuggestionProvider.suggest(
-										java.util.stream.Stream.concat(java.util.stream.Stream.of("none"),
-												McstatsMenus.PARTICLES.stream().map(McstatsMenus.Particle::id)), b))
+						.requires(Compat.when(() -> on("particle"), p -> true))
+						.then(Commands.argument("name", StringArgument.word())
+								.suggests(Compat.suggest((server, me) -> java.util.stream.Stream.concat(java.util.stream.Stream.of("none"),
+												McstatsMenus.PARTICLES.stream().map(McstatsMenus.Particle::id))))
 								.executes(McstatsCommands::particle)))
 				.then(Commands.literal("flag")
-						.requires(s -> on("flag") && rewinds.mayFlag(s.getPlayer()))
-						.then(Commands.argument("player", StringArgumentType.word())
-								.suggests(McstatsCommands::others)
+						.requires(Compat.when(() -> on("flag"), p -> rewinds.mayFlag(p)))
+						.then(Commands.argument("player", StringArgument.word())
+								.suggests(Compat.suggest(McstatsCommands::others))
 								.executes(c -> flag(c, ""))
-								.then(Commands.argument("why", StringArgumentType.greedyString())
-										.executes(c -> flag(c, StringArgumentType.getString(c, "why"))))))
+								.then(Commands.argument("why", StringArgument.greedyString())
+										.executes(c -> flag(c, StringArgument.getString(c, "why"))))))
 				.then(Commands.literal("record")
-						.requires(s -> on("record") && rewinds.mayRecord(s.getPlayer()))
-						.then(Commands.argument("player", StringArgumentType.word())
-								.suggests(McstatsCommands::others)
+						.requires(Compat.when(() -> on("record"), p -> rewinds.mayRecord(p)))
+						.then(Commands.argument("player", StringArgument.word())
+								.suggests(Compat.suggest(McstatsCommands::others))
 								.then(Commands.literal("stop").executes(c -> record(c, 0)))
-								.then(Commands.argument("minutes", IntegerArgumentType.integer(1, 15))
-										.executes(c -> record(c, IntegerArgumentType.getInteger(c, "minutes"))))))
-				.then(Commands.literal("reset").requires(s -> on("reset")).executes(McstatsCommands::reset)));
+								.then(Commands.argument("minutes", IntegerArgument.integer(1, 15))
+										.executes(c -> record(c, IntegerArgument.getInteger(c, "minutes"))))))
+				.then(Commands.literal("reset").requires(Compat.when(() -> on("reset"), p -> true)).executes(McstatsCommands::reset)));
 	}
 
 	static int help(CommandSourceStack source) {
@@ -187,33 +184,34 @@ final class McstatsCommands {
 			String command = line[0];
 			String typed = command.contains("<") ? command.substring(0, command.indexOf('<')) : command;
 			Component c = Component.literal("  " + command).withStyle(s -> s.withColor(ChatFormatting.AQUA)
-							.withClickEvent(dev.mcserverstats.compat.Compat.suggestCommand(typed)))
+							.withClickEvent(Compat.suggestCommand(typed)))
 					.append(Component.literal("  " + line[1]).withStyle(ChatFormatting.GRAY));
 			source.sendSuccess(() -> c, false);
 		}
 		source.sendSuccess(() -> Component.literal("  /liveview help").withStyle(s -> s.withColor(ChatFormatting.AQUA)
-						.withClickEvent(dev.mcserverstats.compat.Compat.suggestCommand("/liveview help")))
+						.withClickEvent(Compat.suggestCommand("/liveview help")))
 				.append(Component.literal("  Liveview's commands").withStyle(ChatFormatting.GRAY)), false);
 		return 1;
 	}
 
 	// Everyone on but whoever's typing, and (unless they're an admin) anyone vanished.
-	private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> others(CommandContext<CommandSourceStack> c,
-			com.mojang.brigadier.suggestion.SuggestionsBuilder b) {
-		ServerPlayer me = c.getSource().getPlayer();
-		boolean admin = dev.mcserverstats.compat.Compat.admins().test(c.getSource());
-		return SharedSuggestionProvider.suggest(c.getSource().getServer().getPlayerList().getPlayers().stream().filter(p -> p != me && (admin || !dev.mcserverstats.compat.Vanish.on(p)))
-				.map(ServerPlayer::getScoreboardName), b);
+	private static java.util.stream.Stream<String> others(MinecraftServer server, ServerPlayer me) {
+		boolean admin = me == null || Compat.admins().test(me.createCommandSourceStack());
+		return server.getPlayerList().getPlayers().stream().filter(p -> p != me && (admin || !dev.mcserverstats.compat.Vanish.on(p)))
+				.map(ServerPlayer::getScoreboardName);
 	}
 
 	private static int flag(CommandContext<CommandSourceStack> c, String why) {
-		String name = StringArgumentType.getString(c, "player");
+		// (asked here too: from Minecraft 26.4 the command can't be hidden from only some players, Compat.when)
+		if (!rewinds.mayFlag(c.getSource().getPlayer())) return answer(c, "You can’t flag players on this server.", null);
+		String name = StringArgument.getString(c, "player");
 		String no = rewinds.flag(c.getSource().getServer(), c.getSource().getPlayer(), name, why);
 		return answer(c, no, "Thanks. The last few seconds of " + name + " are being saved for the server’s mods to look at.");
 	}
 
 	private static int record(CommandContext<CommandSourceStack> c, int minutes) {
-		String name = StringArgumentType.getString(c, "player");
+		if (!rewinds.mayRecord(c.getSource().getPlayer())) return answer(c, "You can’t record players on this server.", null);
+		String name = StringArgument.getString(c, "player");
 		int most = rewinds.recordMax();
 		if (minutes > most && most > 0) return answer(c, "A player can be recorded for up to " + most + " minutes.", null);
 		String no = rewinds.record(c.getSource().getServer(), c.getSource().getPlayer(), c.getSource().getTextName(), name, minutes);
@@ -257,7 +255,7 @@ final class McstatsCommands {
 	private static int statsOf(CommandContext<CommandSourceStack> c) {
 		ServerPlayer p = playerOrSay(c.getSource());
 		if (p == null) return 0;
-		String name = StringArgumentType.getString(c, "player");
+		String name = StringArgument.getString(c, "player");
 		Optional<Entry> e = PlayerRecords.find(c.getSource().getServer(), name);
 		if (e.isEmpty()) {
 			c.getSource().sendFailure(Component.literal("No stats for " + name + " on this server."));
@@ -281,7 +279,7 @@ final class McstatsCommands {
 
 	private static Component suggested(String command) {
 		return Component.literal(command).withStyle(s -> s.withColor(ChatFormatting.AQUA)
-				.withClickEvent(dev.mcserverstats.compat.Compat.suggestCommand(command)));
+				.withClickEvent(Compat.suggestCommand(command)));
 	}
 
 	private static int page(CommandContext<CommandSourceStack> c, String name) {
@@ -318,7 +316,7 @@ final class McstatsCommands {
 	private static int particle(CommandContext<CommandSourceStack> c) {
 		ServerPlayer p = playerOrSay(c.getSource());
 		if (p == null) return 0;
-		String name = StringArgumentType.getString(c, "name").toLowerCase();
+		String name = StringArgument.getString(c, "name").toLowerCase();
 		if (name.equals("none") || name.equals("off")) {
 			menus.profiles().setParticle(p.getUUID(), null);
 			McstatsMenus.say(p, "You have no particle effect on the website now.");

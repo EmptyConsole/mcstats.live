@@ -5,9 +5,9 @@ to its **Combat** page, what each player wears and carries to the **3D model** o
 sent from the dashboard in game, and (from 2.0.0) lets the dashboard's admins watch the world live in its
 **Liveview** tab.
 It's one jar with no other dependencies (the bits of Fabric API it uses are bundled inside), with a jar for every
-Minecraft release from **1.20.1** to **26.3** on Fabric Loader 0.15 or newer (one jar per group of versions:
+Minecraft release from **1.20.1** to **26.4.1** on Fabric Loader 0.15 or newer (one jar per group of versions:
 1.20.1, 1.20.2, 1.20.3–1.20.4, 1.20.5–1.20.6, 1.21–1.21.1, 1.21.2–1.21.3, 1.21.4, 1.21.5, 1.21.6–1.21.8,
-1.21.9–1.21.10, 1.21.11, 26.1–26.1.2, 26.2 and 26.3). Java 17 or newer up to 1.20.4, 21 up to 1.21.11, 25 for 26.x.
+1.21.9–1.21.10, 1.21.11, 26.1–26.1.2, 26.2, 26.3, 26.4 and 26.4.1). Java 17 or newer up to 1.20.4, 21 up to 1.21.11, 25 for 26.x.
 Players don't install anything.
 
 What each version added is in [CHANGELOG.md](CHANGELOG.md). Everything below is true of every edition unless the
@@ -421,7 +421,8 @@ itself refuses it with "Unsupported API version". Before 1.20.5 Paper ran on Spi
 Paper, and usually on forks of Paper such as Purpur (untested); not on Spigot, Bukkit or Folia.
 
 Built for every Paper release from 1.20.1 (Paper skipped 1.20.3, 1.21.2 and 26.1): jars for 1.20.1, 1.20.2, 1.20.4,
-1.20.5–1.20.6, 1.21–1.21.1, 1.21.3, 1.21.4, 1.21.5, 1.21.6–1.21.8, 1.21.9–1.21.10, 1.21.11, 26.1.1–26.1.2, 26.2 and 26.3.
+1.20.5–1.20.6, 1.21–1.21.1, 1.21.3, 1.21.4, 1.21.5, 1.21.6–1.21.8, 1.21.9–1.21.10, 1.21.11, 26.1.1–26.1.2, 26.2, 26.3,
+26.4 and 26.4.1.
 Before 1.20.6, where Paper has no command event, /mcstats and /liveview go straight into the game's own command
 dispatcher, which Paper turns into Bukkit commands (again after each reload).
 
@@ -451,8 +452,8 @@ the server's `mods/` folder and keeps its files in `config/`, exactly as the Fab
 join (`displayTest="IGNORE_ALL_VERSION"`).
 
 Built for every Forge release from 1.20.1 (Forge skipped 1.20.5 and 1.21.2): jars for 1.20.1, 1.20.2, 1.20.3–1.20.4,
-1.20.6, 1.21–1.21.1, 1.21.3, 1.21.4, 1.21.5, 1.21.6–1.21.8, 1.21.9–1.21.10, 1.21.11, 26.1–26.1.2, 26.2 and 26.3, each
-saying which Minecraft and Forge versions it takes in its `META-INF/mods.toml`.
+1.20.6, 1.21–1.21.1, 1.21.3, 1.21.4, 1.21.5, 1.21.6–1.21.8, 1.21.9–1.21.10, 1.21.11, 26.1–26.1.2, 26.2, 26.3, 26.4
+and 26.4.1, each saying which Minecraft and Forge versions it takes in its `META-INF/mods.toml`.
 
 It uses the Fabric mod's four mixins as they are (`src/mixin`). What Fabric API gives the Fabric mod comes from Forge's
 events (server start and stop, commands, ticks, players joining and leaving, deaths, block breaks, attacks, using items
@@ -466,6 +467,13 @@ Forge runs on Mojang's names.
 tree and who's online all reached it. Up to 1.21.11 (26.1 on Fabric and Paper) a test player also joined, was given dyed
 and trimmed armor, a renamed enchanted sword and an Egg SMP egg, opened `/mcstats view`, chatted, died and left, and the
 gear report carried all of it.
+
+2.34.0 was booted on 26.4 and 26.4.1 on each loader: tab completion for `/mcstats`, `/liveview` and `/msg`, the command list
+players are sent, and a core taking over without a restart, at start and after `/reload`. No player joined.
+
+From 26.4 the game keeps two trees of its commands, made from a full one it then drops (`CommandTree` in `shell/`), and on
+Fabric and Forge a command can't be hidden from only some players: `/mcstats flag` and `/mcstats record` show for everyone
+there, and refuse whoever may not use them.
 
 The mod's User-Agent ends in `Forge` (`mcstats-chat/2.6.0 (Minecraft 1.20.1) Forge`), so the dashboard offers Forge jars
 in its update notices and on Admin → Mod and commands.

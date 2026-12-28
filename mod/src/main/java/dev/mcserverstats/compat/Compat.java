@@ -23,10 +23,46 @@ public final class Compat {
 
 	// Operators (permission level 3), as a command's .requires(...) or a check on any source.
 	public static Predicate<CommandSourceStack> admins() {
-		//#if MC >= 1.21.6
-		return Commands.hasPermission(Commands.LEVEL_ADMINS);
+		//#if MC >= 26.4
+		return Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_ADMINS);
+		//#elseif MC >= 1.21.6
+		//$$ return Commands.hasPermission(Commands.LEVEL_ADMINS);
 		//#else
 		//$$ return source -> source.hasPermission(Commands.LEVEL_ADMINS);
+		//#endif
+	}
+
+	// When a command is there to be used, for its .requires(...): while `on` says so, by whoever `who` lets (null for the
+	// console). From 26.4 the game only takes checks of its own kind on Fabric and Forge, and those are told a source's
+	// permissions but not whose they are. `who` can't be asked there, so the command shows for everyone and has to
+	// check for itself when it's run.
+	public static Predicate<CommandSourceStack> when(java.util.function.BooleanSupplier on, Predicate<ServerPlayer> who) {
+		//#if MC >= 26.4 && !PAPER
+		return new net.minecraft.server.permissions.PermissionProviderCheck<>(new net.minecraft.server.permissions.PermissionCheck() {
+			@Override
+			public boolean check(net.minecraft.server.permissions.PermissionSet permissions) {
+				return on.getAsBoolean();
+			}
+
+			// (how a check is saved in a data pack, which this one never is)
+			@Override
+			public com.mojang.serialization.MapCodec<? extends net.minecraft.server.permissions.PermissionCheck> codec() {
+				return com.mojang.serialization.MapCodec.unit(this);
+			}
+		});
+		//#else
+		//$$ return source -> on.getAsBoolean() && who.test(source.getPlayer());
+		//#endif
+	}
+
+	// An argument's suggestions, worked out on the server from who's typing (null for the console).
+	public static com.mojang.brigadier.suggestion.SuggestionProvider<CommandSourceStack> suggest(
+			java.util.function.BiFunction<net.minecraft.server.MinecraftServer, ServerPlayer, java.util.stream.Stream<String>> words) {
+		//#if MC >= 26.4
+		return net.minecraft.commands.suggestions.SuggestionProviders.serverOnly((server, c, b) -> net.minecraft.commands.suggestions.SuggestionContext.suggest(
+				words.apply(server, c.getSource().entity() instanceof ServerPlayer p ? p : null), b));
+		//#else
+		//$$ return (c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(words.apply(c.getSource().getServer(), c.getSource().getPlayer()), b);
 		//#endif
 	}
 

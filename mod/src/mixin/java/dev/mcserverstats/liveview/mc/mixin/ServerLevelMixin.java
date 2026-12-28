@@ -26,7 +26,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(ServerLevel.class)
 public abstract class ServerLevelMixin {
-	// Every mixin target's descriptor was checked by javap -s on each version's jar (1.20.1 to 26.3): they
+	// Every mixin target's descriptor was checked by javap -s on each version's jar (1.20.1 to 26.4.1): they
 	// aren't checked when compiling, and with defaultRequire 0 a wrong one only stops that hook working.
 	//#if MC >= 1.21.4
 	@Inject(

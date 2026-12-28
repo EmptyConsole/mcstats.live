@@ -3,6 +3,14 @@
 #   <condition> | <name> -> <replacement>
 # A name starting with "." only matches after a dot (a method or field). More specific names come first.
 
+# 26.4 wrapped Brigadier's argument types in the game's own, with the same methods, and named the text visitor that
+# goes through all of a message apart from a new one that stops after so many pieces
+MC < 26.4 | net.minecraft.commands.arguments.StringArgument -> com.mojang.brigadier.arguments.StringArgumentType
+MC < 26.4 | net.minecraft.commands.arguments.IntegerArgument -> com.mojang.brigadier.arguments.IntegerArgumentType
+MC < 26.4 | StringArgument -> StringArgumentType
+MC < 26.4 | IntegerArgument -> IntegerArgumentType
+MC < 26.4 | .visitUnbounded -> .visit
+
 # 1.21 made ResourceLocation's constructor private (parse() instead); before 1.21 it's the constructor
 MC < 1.21 | Identifier.parse -> new ResourceLocation
 # 1.21.11 renamed ResourceLocation to Identifier, and sorted projectiles into packages

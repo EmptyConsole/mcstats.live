@@ -325,8 +325,10 @@ public final class Looks {
 	}
 
 	private static int color(net.minecraft.world.item.DyeColor dye) {
-		//#if MC >= 1.21
-		return dye.getTextureDiffuseColor() & 0xFFFFFF;
+		//#if MC >= 26.4
+		return net.minecraft.util.CommonColors.TEXTURE_TINT_COLORS.pick(dye) & 0xFFFFFF;
+		//#elseif MC >= 1.21
+		//$$ return dye.getTextureDiffuseColor() & 0xFFFFFF;
 		//#else
 		//$$ float[] c = dye.getTextureDiffuseColors();
 		//$$ return rgb(c[0], c[1], c[2]);

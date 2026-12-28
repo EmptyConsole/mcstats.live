@@ -6,7 +6,7 @@
 
 Your server gets its own page at `mcstats.live/<your-server>`. Players open it in a browser and don't install
 anything. You add one mod or plugin to the server, and it works on **Fabric, Paper and Forge, for every Minecraft
-version from 1.20.1 to 26.3**.
+version from 1.20.1 to 26.4.1**.
 
 ## Getting started
 

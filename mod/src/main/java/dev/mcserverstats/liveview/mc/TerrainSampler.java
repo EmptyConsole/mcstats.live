@@ -298,7 +298,11 @@ public final class TerrainSampler {
 			@SuppressWarnings("unchecked")
 			Holder<Biome>[] biomes = new Holder[64];
 			for (int i = 0; i < 64; i++) {
-				biomes[i] = section.getNoiseBiome(i & 3, i >> 4, i >> 2 & 3);
+				//#if MC >= 26.4
+				biomes[i] = section.getBiome(i & 3, i >> 4, i >> 2 & 3);
+				//#else
+				//$$ biomes[i] = section.getNoiseBiome(i & 3, i >> 4, i >> 2 & 3);
+				//#endif
 			}
 			if (section.hasOnlyAir()) {
 				byte[] skyLight = hasSky ? light(LightLayer.SKY, id.cx(), id.sy(), id.cz()) : null;

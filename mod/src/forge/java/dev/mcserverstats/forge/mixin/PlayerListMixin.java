@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 // What Fabric API's message events are on Fabric (ServerMessageEvents, which hook these same three methods), for
 // Forge, which has no event for a message once it's been sent to everyone: a player's chat, a /say or /me, and a
 // system message (joins, deaths, advancements). Each only reads what was sent, after it went out, and hands it to
-// ForgeEntry, which passes it on as FabricEntry does. The signatures are the same from 1.20.1 to 26.3 (javap).
+// ForgeEntry, which passes it on as FabricEntry does. The signatures are the same from 1.20.1 to 26.4.1 (javap).
 @Mixin(PlayerList.class)
 abstract class PlayerListMixin {
 	@Inject(method = "broadcastChatMessage(Lnet/minecraft/network/chat/PlayerChatMessage;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/chat/ChatType$Bound;)V",

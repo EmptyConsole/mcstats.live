@@ -41,6 +41,12 @@ Liveview shows the Nether, the End and every other world on Paper, and you can s
 - **Picking a dimension takes you somewhere with something to see**: the matching place between the Overworld and the Nether, the platform in the End, or that world's spawn. If nobody has been
   there, it's the nearest land that exists. Before, the camera kept its coordinates, which were often empty. Nothing is ever generated for it.
 
+### Minecraft versions
+
+- **Minecraft 26.4 and 26.4.1**, on Fabric, Paper and Forge. Paper's own builds for them are still alpha (26.4) and beta (26.4.1).
+- **On Fabric and Forge 26.4**, `/mcstats flag` and `/mcstats record` show up for every player. They
+  still only work for whoever may use them, and say so to anyone else.
+
 # 2026-12-27 · ShyGuyGameDev
 
 ## 2.33.0 (2026-12-27)

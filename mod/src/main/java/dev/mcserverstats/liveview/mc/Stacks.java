@@ -143,7 +143,7 @@ public final class Stacks {
 	private static void line(StringBuilder out, Component component) {
 		out.append('[');
 		boolean[] first = {true};
-		component.visit((Style style, String text) -> {
+		component.visitUnbounded((Style style, String text) -> {
 			if (text.isEmpty()) {
 				return java.util.Optional.empty();
 			}

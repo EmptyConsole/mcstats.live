@@ -102,8 +102,11 @@ public final class ItemData {
 
 	// No tooltip at all (a menu's filler panes). Before 1.20.5 there's no such thing: the pane is named " ".
 	public static void hideTooltip(ItemStack stack) {
-		//#if MC >= 1.21.5
-		stack.set(DataComponents.TOOLTIP_DISPLAY, new net.minecraft.world.item.component.TooltipDisplay(true, new java.util.LinkedHashSet<>()));
+		//#if MC >= 26.4
+		// (the first is whether long lines are split, which is on for every item)
+		stack.set(DataComponents.TOOLTIP_DISPLAY, new net.minecraft.world.item.component.TooltipDisplay(true, true, new java.util.LinkedHashSet<>()));
+		//#elseif MC >= 1.21.5
+		//$$ stack.set(DataComponents.TOOLTIP_DISPLAY, new net.minecraft.world.item.component.TooltipDisplay(true, new java.util.LinkedHashSet<>()));
 		//#elseif MC >= 1.20.5
 		//$$ stack.set(DataComponents.HIDE_TOOLTIP, net.minecraft.util.Unit.INSTANCE);
 		//#else

@@ -128,7 +128,7 @@ public final class PaperPlugin extends JavaPlugin {
 	// game's own one once it's built: at start and after each /minecraft:reload (PaperEvents), then sends players
 	// the new tree.
 	void whisperSuggestions(MinecraftServer server) {
-		WhisperSuggestions.apply(server.getCommands().getDispatcher());
+		WhisperSuggestions.apply(dev.mcserverstats.shell.CommandTree.of(server.getCommands()));
 		for (net.minecraft.server.level.ServerPlayer p : server.getPlayerList().getPlayers()) server.getCommands().sendCommands(p);
 	}
 

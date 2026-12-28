@@ -12,6 +12,64 @@ export const MOD = {
   "java": ">=25",
   "downloads": [
     {
+      "file": "mcstats-fabric-2.34.0+mc26.4.1.jar",
+      "edition": "fabric",
+      "version": "2.34.0",
+      "minecraft": "26.4.1",
+      "label": "26.4.1",
+      "java": ">=25",
+      "loader": ">=0.18.4"
+    },
+    {
+      "file": "mcstats-forge-2.34.0+mc26.4.1.jar",
+      "edition": "forge",
+      "version": "2.34.0",
+      "minecraft": "26.4.1",
+      "label": "26.4.1",
+      "java": ">=25",
+      "loader": null,
+      "built": "26.4.1"
+    },
+    {
+      "file": "mcstats-paper-2.34.0+mc26.4.1.jar",
+      "edition": "paper",
+      "version": "2.34.0",
+      "minecraft": "26.4.1",
+      "label": "26.4.1",
+      "java": ">=25",
+      "loader": null,
+      "built": "26.4.1"
+    },
+    {
+      "file": "mcstats-fabric-2.34.0+mc26.4.jar",
+      "edition": "fabric",
+      "version": "2.34.0",
+      "minecraft": "26.4",
+      "label": "26.4",
+      "java": ">=25",
+      "loader": ">=0.18.4"
+    },
+    {
+      "file": "mcstats-forge-2.34.0+mc26.4.jar",
+      "edition": "forge",
+      "version": "2.34.0",
+      "minecraft": "26.4",
+      "label": "26.4",
+      "java": ">=25",
+      "loader": null,
+      "built": "26.4"
+    },
+    {
+      "file": "mcstats-paper-2.34.0+mc26.4.jar",
+      "edition": "paper",
+      "version": "2.34.0",
+      "minecraft": "26.4",
+      "label": "26.4",
+      "java": ">=25",
+      "loader": null,
+      "built": "26.4"
+    },
+    {
       "file": "mcstats-fabric-2.34.0+mc26.3.jar",
       "edition": "fabric",
       "version": "2.34.0",
@@ -20254,6 +20312,30 @@ export const MOD = {
     }
   ],
   "hashes": {
+    "mcstats-fabric-2.34.0+mc26.4.1.jar": {
+      "sha256": "148802cbf43c9c49319646ed22bafb89f6254ec9b766cb3b2488024f8067b80e",
+      "size": 1319152
+    },
+    "mcstats-forge-2.34.0+mc26.4.1.jar": {
+      "sha256": "70d5d57d015d08da3b843b0d9fc1e786c95ba1d64e0957c093782ac4ecbae130",
+      "size": 848254
+    },
+    "mcstats-paper-2.34.0+mc26.4.1.jar": {
+      "sha256": "a1210421a6adda7b2ec6d76df71d88465c6b7f457a7c82e7f429fbf7d91f429e",
+      "size": 883829
+    },
+    "mcstats-fabric-2.34.0+mc26.4.jar": {
+      "sha256": "d5896d371328eeab91feb3de36b065413800bb3383e0a523bab55f9644391246",
+      "size": 1311492
+    },
+    "mcstats-forge-2.34.0+mc26.4.jar": {
+      "sha256": "e827d2f66869632c6c8241a6e2567f5dbbc3e46fad517c527623b0acc0ab8035",
+      "size": 848247
+    },
+    "mcstats-paper-2.34.0+mc26.4.jar": {
+      "sha256": "ee34d0da43c9806a094e508664c7a1fca7a870dda8d04631a5d3147fd76bee7a",
+      "size": 883825
+    },
     "mcstats-fabric-2.34.0+mc26.3.jar": {
       "sha256": "d28ebf07ab0604fcb26466758701fa67e1ca3f34300b3fd1923fc542e027a24c",
       "size": 1318377
@@ -20454,7 +20536,9 @@ export const MOD = {
       "1.21.11",
       "26.1.2",
       "26.2",
-      "26.3"
+      "26.3",
+      "26.4",
+      "26.4.1"
     ],
     "java": ">=25",
     "config_file": "plugins/mcstats/mcstats-chat.properties"
@@ -20475,7 +20559,9 @@ export const MOD = {
       "1.21.11",
       "26.1.2",
       "26.2",
-      "26.3"
+      "26.3",
+      "26.4",
+      "26.4.1"
     ],
     "forge_built": "65.1.6",
     "java": ">=25",
@@ -20505,6 +20591,19 @@ export const MOD = {
             {
               "title": "Picking a dimension takes you somewhere with something to see",
               "text": ": the matching place between the Overworld and the Nether, the platform in the End, or that world's spawn. If nobody has been there, it's the nearest land that exists. Before, the camera kept its coordinates, which were often empty. Nothing is ever generated for it."
+            }
+          ]
+        },
+        {
+          "section": "Minecraft versions",
+          "items": [
+            {
+              "title": "Minecraft 26.4 and 26.4.1",
+              "text": ", on Fabric, Paper and Forge. Paper's own builds for them are still alpha (26.4) and beta (26.4.1)."
+            },
+            {
+              "title": "On Fabric and Forge 26.4",
+              "text": ", /mcstats flag and /mcstats record show up for every player. They still only work for whoever may use them, and say so to anyone else."
             }
           ]
         }

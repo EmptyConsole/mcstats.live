@@ -54,7 +54,7 @@ final class PlayersWhispers {
 		//#else
 		// (one the server doesn't have says so to the player, and whispers nothing)
 		String name = command.replaceFirst("^/", "").split("\\s", 2)[0];
-		if (server.getCommands().getDispatcher().getRoot().getChild(name) == null) return;
+		if (dev.mcserverstats.shell.CommandTree.of(server.getCommands()).getRoot().getChild(name) == null) return;
 		//#endif
 		Matcher m = COMMAND.matcher(command);
 		ServerPlayer to = null;

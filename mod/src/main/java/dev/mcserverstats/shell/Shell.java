@@ -239,7 +239,7 @@ public final class Shell {
 			next = (Core) main.getConstructor().newInstance();
 			core = next;
 			next.attach(server);
-			registerCommands(server.getCommands().getDispatcher());
+			registerCommands(CommandTree.of(server.getCommands()));
 			LOG.info("mcstats {} is running", version);
 		} catch (Throwable t) {
 			LOG.error("mcstats {} couldn't start while the server runs; going on with {} until the next restart, which starts {}", version, oldVersion, version, t);
@@ -250,12 +250,13 @@ public final class Shell {
 				Core again = old.getClass().getConstructor().newInstance();
 				core = again;
 				again.attach(server);
-				registerCommands(server.getCommands().getDispatcher());
+				registerCommands(CommandTree.of(server.getCommands()));
 			} catch (Throwable t2) {
 				LOG.error("mcstats is off until the next restart", t2);
 				core = NONE;
 			}
 		}
+		CommandTree.changed(server.getCommands());
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) server.getCommands().sendCommands(p);
 	}
 
@@ -266,7 +267,7 @@ public final class Shell {
 			LOG.warn("mcstats {} didn't stop cleanly", coreVersion, t);
 		}
 		core = NONE;
-		removeCommands(server.getCommands().getDispatcher());
+		removeCommands(CommandTree.of(server.getCommands()));
 	}
 
 	// Takes the running core's commands out of the game's tree (Brigadier can add a child but not take one away).
@@ -275,6 +276,10 @@ public final class Shell {
 		Set<String> names = new LinkedHashSet<>(owned);
 		owned.clear();
 		if (names.isEmpty()) return;
+		//#if MC >= 26.4 && PAPER
+		//$$ // (Paper's root has to be asked, as it takes them out of the trees made from it too)
+		//$$ for (String n : names) dispatcher.getRoot().removeCommand(n);
+		//#else
 		try {
 			for (String field : new String[] { "children", "literals", "arguments" }) {
 				Field f = CommandNode.class.getDeclaredField(field);
@@ -285,6 +290,7 @@ public final class Shell {
 		} catch (ReflectiveOperationException | RuntimeException e) {
 			LOG.warn("Couldn't take the old /mcstats and /liveview away; the new ones are added over them", e);
 		}
+		//#endif
 	}
 
 	// Server thread: restarts the server for the update waiting (auto_restart=when_empty).

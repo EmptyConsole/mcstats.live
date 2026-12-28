@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 33x commits
+## 2026-12-28 · ShyGuyGameDev · 34x commits
+
+### Mod 2.34.0: runs on Minecraft 26.4 and 26.4.1
+
+#### Mod 2.34.0
+
+- The mod and plugin have jars for Minecraft 26.4 and 26.4.1, on Fabric, Paper and Forge. Servers already on 2.34.0 don’t have to do anything.
+  [Details](mod/CHANGELOG.md#2340-2026-12-28)
 
 ### Link previews: the logo has rounded corners
 

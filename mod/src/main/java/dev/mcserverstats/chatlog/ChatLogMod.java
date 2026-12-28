@@ -934,7 +934,7 @@ public final class ChatLogMod {
 	private static String killItem(MinecraftServer server, UUID killer, Component named) {
 		try {
 			ItemStack stack = null;
-			if (named != null) stack = named.visit((style, text) -> Optional.ofNullable(dev.mcserverstats.compat.Compat.hoverItem(style)), Style.EMPTY).orElse(null);
+			if (named != null) stack = named.visitUnbounded((style, text) -> Optional.ofNullable(dev.mcserverstats.compat.Compat.hoverItem(style)), Style.EMPTY).orElse(null);
 			if (stack == null) {
 				ServerPlayer p = server.getPlayerList().getPlayer(killer);
 				if (p == null) return null;
@@ -950,7 +950,7 @@ public final class ChatLogMod {
 
 	// The entity a name in a message stands for (names carry it as their hover text).
 	private static HoverEvent.EntityTooltipInfo entityOf(Component c) {
-		return c.visit((style, text) -> Optional.ofNullable(dev.mcserverstats.compat.Compat.hoverEntity(style)), Style.EMPTY).orElse(null);
+		return c.visitUnbounded((style, text) -> Optional.ofNullable(dev.mcserverstats.compat.Compat.hoverEntity(style)), Style.EMPTY).orElse(null);
 	}
 
 	// Text as chat shows it (team prefixes, colors), as [{ t: text, c: "#rrggbb", p: player }] pieces.
@@ -958,7 +958,7 @@ public final class ChatLogMod {
 	static JsonArray styled(Component c, int max) {
 		JsonArray out = new JsonArray();
 		HoverEvent[] seen = new HoverEvent[1];
-		c.visit((style, text) -> {
+		c.visitUnbounded((style, text) -> {
 			if (!text.isEmpty() && out.size() < max) {
 				JsonObject piece = new JsonObject();
 				piece.addProperty("t", text);
@@ -1008,7 +1008,7 @@ public final class ChatLogMod {
 			for (Component line : dev.mcserverstats.compat.ItemData.tooltip(stack, current)) {
 				if (lines.size() >= 24) break;
 				JsonArray pieces = new JsonArray();
-				line.visit((style, text) -> {
+				line.visitUnbounded((style, text) -> {
 					if (!text.isEmpty() && pieces.size() < 8) {
 						JsonObject piece = new JsonObject();
 						piece.addProperty("t", text.length() > 120 ? text.substring(0, 120) : text);
