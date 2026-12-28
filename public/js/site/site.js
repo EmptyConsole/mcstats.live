@@ -1575,8 +1575,9 @@
       h('span', { class: 'my-dot', 'data-state': state }), h('span', { class: 'top-drop-name', text: sv.name || sv.slug }),
       what ? h('span', { class: 'top-drop-what', text: what }) : null);
   };
-  const drawMine = (servers) => mineList.replaceChildren(
-    ...(servers == null ? [h('p', { class: 'top-drop-note', text: TL('Loading…') })]
+  const drawMine = (servers, failed = false) => mineList.replaceChildren(
+    ...(failed ? [h('p', { class: 'top-drop-note', text: TL('Couldn’t reach mcstats. Check your connection and try again.') })]
+      : servers == null ? [h('p', { class: 'top-drop-note', text: TL('Loading…') })]
       : servers.length ? servers.map(mineRow)
         : [h('p', { class: 'top-drop-note', text: TL('No servers yet. Join one or create your own, and it shows up here.') })]),
     h('a', { class: 'top-drop-all', role: 'menuitem', href: '/servers', text: servers?.length ? TL('Manage your servers') : TL('Open your servers') }));
@@ -1589,7 +1590,7 @@
     mineLink.setAttribute('aria-expanded', String(on));
     if (on && Date.now() - mineAt > 60000) {
       mineAt = Date.now();
-      api('/api/site/mine').then((r) => drawMine(r.servers || []), () => { mineAt = 0; drawMine([]); });
+      api('/api/site/mine').then((r) => drawMine(r.servers || []), () => { mineAt = 0; drawMine(null, true); });
     }
   };
   // a moment's grace on the way out, so crossing the gap to the list doesn't close it
