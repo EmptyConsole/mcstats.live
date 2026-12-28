@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 25x commits
+## 2026-12-28 · ShyGuyGameDev · 26x commits
+
+### Admin: an address with a broken player name opens the list of players
+
+#### Website
+
+- Admin → Players: an address with a broken name in it opens the list of players. It showed an error.
 
 ### Your servers: the menu says when the list couldn't be loaded
 

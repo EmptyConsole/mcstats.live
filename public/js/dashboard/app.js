@@ -13031,7 +13031,7 @@ function renderAdmin() {
     for (const a of draft.aliases) { add(a.alias); add(a.name); }
     for (const e of draft.emails) add(e.ign);
     const pick = admin.pick && (people.has(admin.pick) || IGN_OK.test(admin.pick)) ? admin.pick : null;
-    if (pick && !people.has(pick)) add(decodeURIComponent(location.hash.split('/').pop() || pick));
+    if (pick && !people.has(pick)) add(unescaped(location.hash.split('/').pop() || pick));
     const changed = changedPlayers();
     const about = (key) => ({
       name: people.get(key),
@@ -15697,6 +15697,9 @@ document.addEventListener('keydown', (e) => {
 
 /* ---------- routing & refresh ---------- */
 
+// Part of an address as it was before it was written into one; one that was cut short or typed wrong stays as it is.
+const unescaped = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
+
 async function route() {
   // after an import (Admin → Import data), the other pages start again from what's there now
   if (dataChanged && !location.hash.startsWith('#/admin')) { location.reload(); return; }
@@ -15722,7 +15725,7 @@ async function route() {
     if (m) await showPlayer(m[1]);
     else if (location.hash === '#/chat') await showChat();
     else if (location.hash === '#/combat') await showCombat();
-    else if (adm) await showAdmin(adm[1] || 'players', adm[2] ? decodeURIComponent(adm[2]) : null);
+    else if (adm) await showAdmin(adm[1] || 'players', adm[2] ? unescaped(adm[2]) : null);
     else if (location.hash === '#/admin/layout') await showLayoutAdmin();
     else if (location.hash === '#/admin/server') await showServerAdmin();
     else if (location.hash === '#/admin/extensions') await showServerAdmin('extensions');
