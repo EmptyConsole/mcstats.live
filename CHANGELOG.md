@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 16x commits
+## 2026-12-28 · ShyGuyGameDev · 17x commits
+
+### Extensions: bounties claimed on a merged account count for the player
+
+#### Website
+
+- WysternCraft Combat: bounties claimed on a player’s other account count for the player, in **Bounty hunters** and **Bounty activity**. They were listed under the other account’s name, even when the player is hidden.
 
 ### Discord: days start at midnight when the clocks change
 

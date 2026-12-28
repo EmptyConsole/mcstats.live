@@ -74,6 +74,26 @@ describe('WysternCraft Combat', () => {
     expect((await call(`/${s.slug}/api/pvp/summary`, { cookie: viewer })).status).toBe(404);
   });
 
+  it('a bounty claimed on another account of theirs counts for the player, and not at all once they’re hidden', async () => {
+    const s = await makeServer('wk-d');
+    const key = await newKey(s);
+    const t0 = Date.now() - 600_000;
+    await gear(key, [report('Ann', A, t0, pvp(5000, 1, 0, 0)), report('Bob', B, t0, pvp(0, 0, 0, 0))]);
+    await tenant(s).query([
+      { q: "INSERT INTO deaths (id, ts_ms, victim, killer, cause) VALUES (900002, ?, 'Ann', 'BobAlt', 'melee')", p: [t0 + 60_000], mode: 'run' },
+      { q: "INSERT INTO player_aliases (alias, name) VALUES ('BobAlt', 'Bob')", p: [], mode: 'run' },
+    ]);
+    await gear(key, [report('Ann', A, t0 + 120_000, pvp(0, 1, 1, 0))]);
+    const viewer = await viewerCookie(s);
+    const read = async () => (await call(`/${s.slug}/api/pvp/summary`, { cookie: viewer })).json();
+    expect((await read()).hunters).toEqual([{ name: 'Bob', amount: 5000, count: 1 }]);
+    await tenant(s).query([{ q: "INSERT INTO hidden_players (name) VALUES ('Bob')", p: [], mode: 'run' }]);
+    const sum = await read();
+    expect(sum.hunters).toEqual([]);
+    expect(sum.events[0]).toMatchObject({ kind: 'claimed', name: 'Ann' });
+    expect(sum.events[0].by).toBeUndefined();
+  });
+
   it('strangers and other servers can’t read it, and hidden players are left out', async () => {
     const s = await makeServer('wk-b');
     const other = await makeServer('wk-c');

@@ -112,9 +112,10 @@ async function feed(db, hiddenSet) {
      FROM pvp_history h ORDER BY h.ts DESC LIMIT ${HISTORY_SCAN}`
   ).all();
   const oldest = results.length ? results.at(-1).ts : Math.floor(Date.now() / 1000);
-  // PvP deaths since then, to say who claimed each bounty and ended each streak
+  // PvP deaths since then, to say who claimed each bounty and ended each streak (a kill by one of a player's other accounts
+  // is theirs, as on the rest of the Combat page)
   const { results: kills } = await db.prepare(
-    `SELECT id, ts_ms, victim, killer FROM deaths WHERE killer IS NOT NULL AND uncounted = 0 AND ts_ms >= ? ORDER BY ts_ms`
+    `SELECT id, ts_ms, victim, ${canonName('killer')} AS killer FROM deaths WHERE killer IS NOT NULL AND uncounted = 0 AND ts_ms >= ? ORDER BY ts_ms`
   ).bind((oldest - 86400) * 1000).all();
   // the death that did it: the last PvP death of theirs in that time (null when the death log has none, or the killer
   // is hidden)
