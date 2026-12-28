@@ -6,6 +6,7 @@
 import { env, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { call, chatEvent, idCookie, makeServer, newKey, upload, viewerCookie } from '../helpers.js';
+import { playerKeys } from '../../src/stats/insights.js';
 import { poll } from '../../src/stats/poll.js';
 
 const tenant = (s) => env.TENANT.get(env.TENANT.idFromName(s.id));
@@ -184,5 +185,15 @@ describe('the Activity page’s weeks and newcomers', () => {
     expect(open.cohorts).toEqual([]); // (Retention is still admins' only)
     // a stranger reads nothing
     expect((await call(`/${a.slug}/api/insights`)).status).not.toBe(200);
+  });
+
+  it('a name two accounts have had links to the newest of them', async () => {
+    const a = await makeServer('ins-same-name');
+    const now = Math.floor(Date.now() / 1000);
+    await rows(a, 'INSERT INTO players (uuid, name, first_seen) VALUES (?, ?, ?), (?, ?, ?)', ALEX, 'Alex', now - 9e5, STEVE, 'Alex', now - 1e5);
+    await runInDurableObject(tenant(a), async (o) => {
+      const { info } = await playerKeys(o.serverEnv().DB);
+      expect(info.get('alex')).toMatchObject({ uuid: STEVE, first_seen: now - 9e5 });
+    });
   });
 });

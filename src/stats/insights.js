@@ -82,7 +82,7 @@ export async function playerKeys(db) {
     keyOf.set(p.uuid, key);
     const have = info.get(key);
     const own = p.name.toLowerCase() === key;
-    if (!have) info.set(key, { name: main, uuid: p.uuid, first_seen: p.first_seen, own });
+    if (!have) info.set(key, { name: main, uuid: p.uuid, first_seen: p.first_seen, own, seen: p.first_seen });
     else {
       have.first_seen = Math.min(have.first_seen, p.first_seen);
       // the main account's uuid to link to; among its own rows, the newest

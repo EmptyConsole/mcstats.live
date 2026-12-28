@@ -24,6 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2026-12-28 · ShyGuyGameDev
+
+### Activity: a name two accounts have had links to the newest one
+
+#### Website
+
+- **Fixed: Regulars who stopped, and Admin → Analytics' lists of players**, could link to an old account when two accounts have had the same name. They link to the newest one.
+
 ## 2026-12-27 · ShyGuyGameDev · 3x commits
 
 ### Networks: one server's charts for a finished season stop where the season did
