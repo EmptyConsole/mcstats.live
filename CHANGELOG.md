@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 38x commits
+## 2026-12-28 · ShyGuyGameDev · 39x commits
+
+### RPG: the average profession table fits on a phone
+
+#### Website
+
+- RPG: on a phone, the “Average profession level” table fits its card. A player's lowest profession goes under their name instead of
+  running off the side of the screen.
 
 ### Liveview: enchanted items in hands shimmer as they do in the game
 
