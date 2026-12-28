@@ -379,12 +379,12 @@
   ];
   const windowName = (w) => (WINDOWS.find(([k]) => k === w) || WINDOWS[2])[1];
 
-  // Devices seen at least once from `from` to today, counted from the away-gaps on the days from `covered` on: on each
+  // Devices seen at least once from `from` to `to` (today unless given), counted from the away-gaps on the days from `covered` on: on each
   // of those days, the visits whose browser had been away long enough that its last visit was before `from`, so it
   // isn't counted twice in the window.
-  function gapDevices(kind, from, covered) {
+  function gapDevices(kind, from, covered, to = D.periods.d) {
     let total = 0;
-    for (let day = covered; day <= D.periods.d; day = addDays(day, 1)) {
+    for (let day = covered; day <= to; day = addDays(day, 1)) {
       const j = Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400_000);
       for (let g = j + 1; g <= 31; g++) total += cnt(`gap:${kind}:${g}`, day);
     }
@@ -457,6 +457,18 @@
       since: !since || since > start ? since || P.d : null,
       estimated: a.estimated, exactFrom: a.exactFrom, about: `the last ${n} days`,
     };
+  }
+  // Devices and people in the seven days ending on `to`, a day that's over, for the Growth tiles: { all, est }. Devices are exact, from
+  // the away-gaps; active accounts are what that day's snapshot said of its last seven days. Null when either doesn't reach that far back.
+  function weekEnding(to) {
+    const from = addDays(to, -6);
+    const first = gapSince();
+    const accounts = snapByDay.get(to)?.accounts_active?.r7;
+    if (!first || first >= from || accounts == null) return null;
+    const all = gapDevices('a', from, from, to);
+    const signed = Math.min(all, gapDevices('s', from, from, to));
+    const perPerson = accounts > 0 && signed > 0 ? Math.max(1, signed / accounts) : 1;
+    return { all, est: Math.round(accounts + (all - signed) / perPerson) };
   }
   // The day device counting began, when that's partway through the period (else null).
   function partialDay(kind, day) {
@@ -793,7 +805,9 @@
       weekTile('Minecraft players', T.players.total, (sn) => sn.players?.total, 'Every player each server has ever seen, added up across servers (someone on two servers counts twice). A server importing its old players counts as growth too.'),
       weekTile('Servers', T.servers, (sn) => sn.servers, 'Servers on mcstats, without the closed ones.'),
       viewsTile(),
-      weekTile('Accounts', T.accounts, (sn) => sn.accounts, 'mcstats accounts, without deleted ones.')));
+      weekTile('Accounts', T.accounts, (sn) => sn.accounts, 'mcstats accounts, without deleted ones.'),
+      seenTile('People, est.', 'est', '≈', 'Accounts active in the last 7 full days, plus devices never signed in, divided by how many devices a signed-in person uses, against the 7 days before.'),
+      seenTile('Devices', 'all', '', 'Browsers that opened any mcstats page in the last 7 full days, each counted once, against the 7 days before. Browsers asking not to be tracked aren’t counted.')));
     const tiles = h('div', { class: 'tiles sa-tiles' });
     const p = peopleIn(view.window);
     const wName = windowName(view.window);
@@ -833,6 +847,15 @@
     const title = 'Pages served across the whole site in the last 7 full days, against the 7 before. Counted by Cloudflare in UTC days, bots included. Moving between tabs on a server’s page isn’t another view.';
     if (!(v?.was > 0)) return tile('Page views, vs last week', '–', 'couldn’t be read from Cloudflare', title);
     return changeTile('Page views', v.now, v.was, `${fmt(v.was)} on ${dayLabel(v.was_from)} to ${dayLabel(v.was_to)}, ${fmt(v.now)} on ${dayLabel(v.from)} to ${dayLabel(v.to)}`, title);
+  }
+
+  // People or devices (`key` of weekEnding) in the last seven full days, against the seven before. Today is left out, since it isn't over.
+  function seenTile(name, key, about, title) {
+    const to = addDays(D.today, -1), wasTo = addDays(D.today, -8);
+    const now = weekEnding(to)?.[key], was = weekEnding(wasTo)?.[key];
+    if (now == null || !(was > 0)) return tile(`${name}, vs last week`, '–', 'needs two full weeks of counts', title);
+    const span = (end) => `${dayLabel(addDays(end, -6))} to ${dayLabel(end)}`;
+    return changeTile(name, now, was, `${about}${fmt(was)} on ${span(wasTo)}, ${about}${fmt(now)} on ${span(to)}`, title);
   }
 
   function changeTile(name, total, was, sub, title) {
