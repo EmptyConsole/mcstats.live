@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 48x commits
+## 2026-12-28 · ShyGuyGameDev · 49x commits
+
+### Site analytics: “vs last week” estimates how this week will end
+
+#### Website
+
+- Site analytics: the “vs last week” boxes now all use weeks from Monday to Sunday, and compare an estimate of how this week will end with
+  how last week did. The estimate follows last week's daily pattern at this week's pace; a note under the boxes says so.
 
 ### Site analytics: every “vs last week” box gives both its dates
 

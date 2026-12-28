@@ -96,23 +96,26 @@ function keep(key, ttl, make) {
 
 /* ---------- page views, for the site analytics ---------- */
 
-// Pages the whole site served in the last seven full days and in the seven before them, for the Growth tiles on /internal/analytics
-// (src/site/siteanalytics.js). Days are UTC, as Cloudflare counts them, and today is left out because it isn't over.
-// -> { now, was, from, to, was_from, was_to }, or null when Cloudflare can't be asked or doesn't have all fourteen days.
+// Pages the whole site served on each day of last week and of this one so far, for the Growth tiles on /internal/analytics
+// (src/site/siteanalytics.js), which estimate where this week will end. Weeks start on Monday; days are UTC, as Cloudflare counts them.
+// -> { week: this week's Monday, days: from last week's Monday on, at: when it was asked }, or null when Cloudflare can't be asked or
+// a day that's over is missing. Today is the last of `days` once Cloudflare has something for it.
 export async function pageViewWeeks(env, now = Math.floor(Date.now() / 1000)) {
   if (!env.CF_STATS_TOKEN) return null;
-  const day = (back) => dayOf(now - back * DAY);
+  const today = dayOf(now);
   try {
-    return await keep(`views:${day(0)}`, HOUR, async () => {
-      const z = await zone(env, `httpRequests1dGroups(limit: 14, orderBy: [date_ASC], filter: { date_geq: "${day(14)}", date_leq: "${day(1)}" }) { dimensions { date } sum { pageViews } }`, 5000);
-      const rows = z.httpRequests1dGroups;
-      if (rows.length < 14) throw new Error(`only ${rows.length} of 14 days`);
-      const views = (list) => list.reduce((n, r) => n + r.sum.pageViews, 0);
-      const split = day(7);
-      return {
-        now: views(rows.filter((r) => r.dimensions.date >= split)), was: views(rows.filter((r) => r.dimensions.date < split)),
-        from: split, to: day(1), was_from: day(14), was_to: day(8),
-      };
+    return await keep(`views:${today}`, HOUR, async () => {
+      const into = (new Date(now * 1000).getUTCDay() + 6) % 7; // days of this week that are over
+      const from = dayOf(now - (into + 7) * DAY);
+      const z = await zone(env, `httpRequests1dGroups(limit: 14, orderBy: [date_ASC], filter: { date_geq: "${from}", date_leq: "${today}" }) { dimensions { date } sum { pageViews } }`, 5000);
+      const by = new Map(z.httpRequests1dGroups.map((r) => [r.dimensions.date, r.sum.pageViews]));
+      const days = [];
+      for (let back = into + 7; back >= 0; back--) {
+        const n = by.get(dayOf(now - back * DAY));
+        if (n != null) days.push(n);
+        else if (back > 0) throw new Error(`nothing for ${dayOf(now - back * DAY)}`);
+      }
+      return { week: dayOf(now - into * DAY), days, at: now };
     });
   } catch (err) {
     console.warn('page views:', err.message);
