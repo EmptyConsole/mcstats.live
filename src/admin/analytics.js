@@ -4,9 +4,13 @@
 //   GET  /api/admin/analytics  ?days=N  the Analytics tab's Page view (admins only; who visited is never in it)
 // Rows are per visitor, page and UTC day, so a busy day is still only a few hundred rows.
 import { json, UUID_RE } from '../core/util.js';
+import { EXTENSIONS } from '../pages/extensions.js';
 import { isAdmin } from './admin.js';
 
-const PAGES = new Set(['home', 'chat', 'combat', 'admin', 'live', 'advancements']);
+// The site's own pages, and the ones extensions add (the Advancements tab's, and those marked `own` in an extension's
+// layout, as the RPG tab is).
+const PAGES = new Set(['home', 'chat', 'combat', 'admin', 'live', 'advancements',
+  ...Object.values(EXTENSIONS).flatMap((x) => Object.entries(x.layout || {}).filter(([, page]) => page.own).map(([id]) => id))]);
 const MAX_DAYS = 365;
 
 const day = (ts) => new Date(ts * 1000).toISOString().slice(0, 10);

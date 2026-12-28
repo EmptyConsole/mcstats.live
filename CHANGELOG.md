@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 3x commits
+## 2026-12-28 · ShyGuyGameDev · 4x commits
+
+### Analytics: views of the RPG tab are counted
+
+#### Website
+
+- **Fixed: Admin → Analytics counts views of the RPG tab.** They were left out.
 
 ### Player pages: today starts at midnight on days the clocks change and in half-hour time zones
 

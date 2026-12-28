@@ -11640,7 +11640,7 @@ function renderAnalytics() {
   const root = $('#analytics');
   // Each visitor is only a number here: the page never gets their email or name (src/admin/analytics.js).
   const rows = d.rows.filter((r) => !(stats.noAdmins && d.visitors[r.v]?.admin));
-  const pageName = (p) => (p.startsWith('player:') ? `${LA('Player')} · ${d.players[p.slice(7)] || LA('unknown')}` : { home: LA('Activity'), chat: LA('Chat log'), combat: LA('Combat'), admin: LA('Admin'), live: 'Liveview', advancements: LA('Advancements') }[p] || p);
+  const pageName = (p) => (p.startsWith('player:') ? `${LA('Player')} · ${d.players[p.slice(7)] || LA('unknown')}` : { home: LA('Activity'), chat: LA('Chat log'), combat: LA('Combat'), admin: LA('Admin'), live: 'Liveview', advancements: LA('Advancements') }[p] || extensionPages().find((x) => x.id === p)?.title || p);
   const time = (min) => (min < 60 ? LA('{n} min', { n: num(min) }) : LA('{n} h', { n: fmtHours(min / 60) }));
   const dayTs = (day) => Date.parse(`${day}T00:00:00Z`) / 1000;
 

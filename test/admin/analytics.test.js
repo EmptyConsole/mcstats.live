@@ -45,6 +45,17 @@ describe('Admin → Analytics, Page', () => {
   });
 });
 
+describe('Admin → Analytics, extensions’ pages', () => {
+  it('counts views of a page an extension adds, and of no page that isn’t there', async () => {
+    const a = await makeServer('an-rpg');
+    const hit = (page) => call(`/${a.slug}/api/hit`, { method: 'POST', cookie: a.cookie, body: { page } });
+    expect((await hit('rpg')).status).toBe(200);
+    expect((await hit('nowhere')).status).toBe(400);
+    const d = await (await call(`/${a.slug}/api/admin/analytics?days=30`, { cookie: a.cookie })).json();
+    expect(d.rows.map((r) => r.page)).toEqual(['rpg']);
+  });
+});
+
 describe('Admin → Analytics, Server', () => {
   it('players each day, new and returning, and the most on at once, from the sessions', async () => {
     const a = await makeServer('an-server');
