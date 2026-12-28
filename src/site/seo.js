@@ -15,7 +15,8 @@ export const canonicalOf = (env, url) => `${origin(env, url)}${url.pathname.repl
 
 export async function sitemap(env, url) {
   const base = origin(env, url);
-  const { results } = await env.DIRECTORY.prepare('SELECT slug FROM servers WHERE indexable = 1 ORDER BY created_at').all();
+  // (a closed server keeps its row for a week, in case whoever closed it changes their mind: src/accounts/closing.js)
+  const { results } = await env.DIRECTORY.prepare('SELECT slug FROM servers WHERE indexable = 1 AND closed_at IS NULL ORDER BY created_at').all();
   const locs = [...SITE.map((p) => base + p), ...results.map((r) => `${base}/${r.slug}`)];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${
     locs.map((l) => `  <url><loc>${l.replace(/&/g, '&amp;')}</loc></url>\n`).join('')}</urlset>\n`;

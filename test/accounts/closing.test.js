@@ -83,9 +83,13 @@ describe('the last one leaving', () => {
     const s = await makeServer('last-close');
     const key = await newKey(s);
     const view = await viewerCookie(s);
+    await env.DIRECTORY.prepare('UPDATE servers SET indexable = 1 WHERE slug = ?').bind(s.slug).run();
+    const sitemap = async () => (await call('/sitemap.xml')).text();
+    expect(await sitemap()).toContain(`/${s.slug}</loc>`);
     const res = await remove(s.slug, s.cookie, true);
     expect(res.status, await res.clone().text()).toBe(200);
     expect(await res.json()).toMatchObject({ ok: true, closed: true });
+    expect(await sitemap()).not.toContain(`/${s.slug}</loc>`);
     const row = await dirRow(s.slug);
     expect(row.closed_at).toBeGreaterThan(0);
 
