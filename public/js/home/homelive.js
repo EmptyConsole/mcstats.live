@@ -10,7 +10,7 @@
 // when the section comes near and calls mount(ctx); what it gets back is how it tells the world what happened.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 import { buildModel, cube, mountPlayer } from '/js/shared/player3d.js';
-import { B, DIMS, blockName, buildPlace, loadAtlas, makeMaterials, rayBlock } from '/js/home/homeworld.js';
+import { B, DIMS, blockName, buildPlace, loadAtlas, makeMaterials, makePlaces, rayBlock } from '/js/home/homeworld.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -114,7 +114,7 @@ export async function mount(ctx) {
   const actorRoot = new THREE.Group();
   scene.add(actorRoot);
 
-  const [atlas] = await Promise.all([loadAtlas(), document.fonts?.load('40px "Jersey 10"').catch(() => {})]);
+  const [atlas, made] = await Promise.all([loadAtlas(), makePlaces(), document.fonts?.load('40px "Jersey 10"').catch(() => {})]);
   const mats = makeMaterials(atlas);
   const U = mats.uniforms;
 
@@ -254,7 +254,7 @@ export async function mount(ctx) {
 
   function placeOf(name) {
     if (places[name]) return places[name];
-    const w = buildPlace(name, atlas, mats);
+    const w = buildPlace(name, made, atlas, mats);
     w.group.visible = false;
     scene.add(w.group);
     places[name] = w;

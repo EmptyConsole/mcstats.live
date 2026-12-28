@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 43x commits
+## 2026-12-28 · ShyGuyGameDev · 44x commits
+
+### Landing page: the made-up world loads without stalling the page
+
+#### Website
+
+- The made-up world on the landing page no longer stops the page for a moment while it loads. Its places are worked out in the background.
 
 ### Liveview: pick another of a network's servers when one is off
 

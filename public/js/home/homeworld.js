@@ -9,9 +9,10 @@
 // the way the game draws them: its face shading, smooth lighting and ambient occlusion, the biome colours of
 // plains grass and each kind of leaves, and the shapes of torches, crops and lily pads.
 //
-// Each place is generated whole when it's first needed (blocks and light), but its meshes are made a chunk at a
-// time, nearest the camera first (Place.pump, called every frame by homelive.js), the way the game loads chunks:
-// the overworld alone is 256 by 256 blocks, too much to mesh in one go without the page stalling.
+// Each place is generated whole (blocks and light), all three in a worker while the textures load (makePlaces), since
+// working them out takes long enough to be felt as the page standing still. Its meshes are made here a chunk at a time,
+// nearest the camera first (Place.pump, called every frame by homelive.js), the way the game loads chunks: the
+// overworld alone is 256 by 256 blocks, too much to mesh in one go.
 //
 // The places were designed smaller, and each still has that design in the middle: Place.shift is how far the
 // design's coordinates moved, so homelive.js can keep naming spots (where each player spends their time) in them.
@@ -1127,11 +1128,42 @@ export function makeMaterials(atlas) {
   return { uniforms, solid, thin, clear, hex3 };
 }
 
-// name -> a Place with .group (empty to start with: pump fills it a chunk at a time) ready to add to a scene
-export function buildPlace(name, atlas, mats) {
+// name -> its Place: every block and its light, nothing drawn yet
+function makePlace(name) {
   const w = MAKE[name]();
   w.id = name;
   lightUp(w);
+  return w;
+}
+
+// The worker is this same file: asked for a place, it answers with it. Only its data crosses over, not its methods.
+const NAME = 'homeworld';
+if (typeof document === 'undefined' && globalThis.name === NAME) {
+  for (const name of DIMS) {
+    const w = { ...makePlace(name) };
+    postMessage(w, Object.values(w).filter(ArrayBuffer.isView).map((a) => a.buffer));
+  }
+  postMessage(null);
+}
+
+// -> Map of name -> Place, made in a worker. Without one (it can't start, or stops part way) those missing are made by
+// buildPlace when they're needed.
+export function makePlaces() {
+  return new Promise((done) => {
+    const made = new Map();
+    let worker = null;
+    const end = () => { worker?.terminate(); done(made); };
+    try {
+      worker = new Worker(new URL('./homeworld.js', import.meta.url), { type: 'module', name: NAME });
+      worker.onmessage = ({ data }) => { if (data) made.set(data.id, Object.assign(Object.create(Place.prototype), data)); else end(); };
+      worker.onerror = worker.onmessageerror = (e) => { e.preventDefault?.(); end(); };
+    } catch { end(); }
+  });
+}
+
+// name, and those already made -> its Place with .group (empty to start with: pump fills it a chunk at a time) ready to add to a scene
+export function buildPlace(name, made, atlas, mats) {
+  const w = made.get(name) ?? makePlace(name);
   const { sx, sz } = w;
   w.group = new THREE.Group();
   w.cols = Math.ceil(sx / CHUNK);
