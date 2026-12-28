@@ -231,9 +231,10 @@ const dowOf = (d) => new Date(`${d}T00:00:00Z`).getUTCDay();
 const fmtDay = (d, opts = { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) =>
   new Date(`${d}T12:00:00Z`).toLocaleDateString(LOCALE, { timeZone: 'UTC', ...opts });
 
+// When today began. Asked of the clock itself, since midnight isn't always as many hours ago as the hour says: the
+// clocks may have changed since, and some zones' days start at half past a UTC hour.
 function startOfTodayTs() {
-  const now = nowSec();
-  return Math.floor(now / 3600) * 3600 - hourInfo(now).hour * 3600;
+  return zonedTs(todayStr());
 }
 
 const hourFmt = new Intl.DateTimeFormat(LOCALE, { hour: 'numeric', timeZone: 'UTC' });
