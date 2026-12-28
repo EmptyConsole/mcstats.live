@@ -10011,6 +10011,7 @@ async function srvSave() {
     MCS.banner = r.banner || '';
     MCS.banner_bg = r.banner_bg || '';
     MCS.icon = r.icon ? `${BASE}${r.icon}` : null;
+    MCS.data_note = r.data_note;
     layoutSaved = fullLayout(r.layout);
     // a new address is a new page; a new name is on every page's title; a new time zone moves every day and hour shown: load it afresh
     if (r.moved) { srv.draft = null; location.href = `${r.moved}#/admin/server`; return; }

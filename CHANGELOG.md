@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 19x commits
+## 2026-12-28 · ShyGuyGameDev · 20x commits
+
+### Admin: the leaderboard's note about where the data starts changes as soon as it's saved
+
+#### Website
+
+- Admin → Server: switching **Before the data** on or off shows on the leaderboard and the Players seen tile straight away, without loading the page again.
 
 ### Export data: chosen dates are days in the server's time zone
 
