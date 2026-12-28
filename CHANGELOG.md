@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev
+## 2026-12-28 · ShyGuyGameDev · 2x commits
+
+### Activity: a new season's first weeks no longer count the last season's days
+
+#### Website
+
+- **Fixed: in a new season's first two weeks**, This week vs last week and New-player retention also counted days from the season before.
 
 ### Activity: a name two accounts have had links to the newest one
 

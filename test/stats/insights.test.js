@@ -6,7 +6,7 @@
 import { env, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { call, chatEvent, idCookie, makeServer, newKey, upload, viewerCookie } from '../helpers.js';
-import { playerKeys } from '../../src/stats/insights.js';
+import { compute, playerKeys } from '../../src/stats/insights.js';
 import { poll } from '../../src/stats/poll.js';
 
 const tenant = (s) => env.TENANT.get(env.TENANT.idFromName(s.id));
@@ -194,6 +194,21 @@ describe('the Activity page’s weeks and newcomers', () => {
     await runInDurableObject(tenant(a), async (o) => {
       const { info } = await playerKeys(o.serverEnv().DB);
       expect(info.get('alex')).toMatchObject({ uuid: STEVE, first_seen: now - 9e5 });
+    });
+  });
+
+  it('a new season’s first weeks don’t count the last season’s days', async () => {
+    const a = await makeServer('ins-new-season');
+    const now = Math.floor(Date.now() / 1000);
+    const D = 86400;
+    await rows(a, 'INSERT INTO players (uuid, name, first_seen) VALUES (?, ?, ?), (?, ?, ?)', ALEX, 'Alex', now - 5 * D, STEVE, 'Steve', now - 2 * D);
+    await rows(a, 'INSERT INTO sessions (uuid, start_ts, end_ts) VALUES (?, ?, ?), (?, ?, ?), (?, ?, ?)',
+      ALEX, now - 5 * D, now - 5 * D + 600, ALEX, now - 3600, now - 1800, STEVE, now - 2 * D, now - 2 * D + 600);
+    await runInDurableObject(tenant(a), async (o) => {
+      const r = await compute(o.serverEnv().DB, { tz: 'UTC', lo: now - 3 * D, hi: 4e9, now });
+      expect(r.week.now).toMatchObject({ players: 2, new: 1, sessions: 2 });
+      expect(r.week.before).toMatchObject({ players: 0, new: 0, sessions: 0, secs: 0 });
+      expect(r.retention.d7).toEqual({ n: 1, back: 0 });
     });
   });
 });

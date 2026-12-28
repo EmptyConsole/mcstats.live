@@ -151,8 +151,11 @@ export async function compute(db, { tz, lo, hi, now }) {
     return { date: d.date, start: d.start, players: seen[i].size, new: fresh };
   });
 
-  // the last 7 days next to the 7 before
-  const weekOf = async (a, b) => {
+  // the last 7 days next to the 7 before. Only this season's part of them counts: in a season's first two weeks the
+  // days before it belong to the last one, and a stretch wholly before the season has nothing in it.
+  const weekOf = async (from7, b) => {
+    const a = Math.max(from7, lo);
+    if (a >= b) return { players: 0, new: 0, sessions: 0, secs: 0, kills: 0, deaths: 0, mob_kills: null };
     const who = new Set();
     let secs = 0, count = 0, fresh = 0;
     for (const [uuid, s, e0] of sessions) {
@@ -174,7 +177,7 @@ export async function compute(db, { tz, lo, hi, now }) {
   const cameBack = (span) => {
     let n = 0, back = 0;
     for (const [k, p] of info) {
-      if (p.first_seen < end - span * DAY || p.first_seen >= days[today].start || p.first_seen >= end) continue;
+      if (p.first_seen < lo || p.first_seen < end - span * DAY || p.first_seen >= days[today].start || p.first_seen >= end) continue;
       n++;
       const first = dayIndex(days, p.first_seen);
       if ([...(dayOf.get(k) || [])].some((i) => i > first)) back++;
