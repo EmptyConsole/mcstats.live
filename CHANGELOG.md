@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · automagicle · 3x commits
+## 2026-12-28 · automagicle · 4x commits
+
+### Chat log: checking for new chat no longer reads the whole log, and game textures stop failing to load
+
+#### Website
+
+- **Fixed: block, item and armor pictures sometimes didn't load** when a page asked for many at once, such as the home page or Liveview.
+- **An open page does far less work.** Checking for new chat reads only the new lines, however long the chat log is, and a server with years of imported history no longer has all of it read again every few minutes.
 
 ### Internal pages: a new Performance page shows how the site is doing on Cloudflare, and what the month will cost
 

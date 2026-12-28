@@ -344,6 +344,7 @@ describe('time nothing was recorded', () => {
     const db = { prepare: (q) => ({ bind: (...args) => ({
       all: () => runInDurableObject(tenant(a), (_o, s) => ({ results: s.storage.sql.exec(q, ...args).toArray() })),
       first: () => runInDurableObject(tenant(a), (_o, s) => s.storage.sql.exec(q, ...args).toArray()[0] ?? null),
+      run: () => runInDurableObject(tenant(a), (_o, s) => { s.storage.sql.exec(q, ...args); }),
     }) }) };
     const out = await silences(db, 0, 2 ** 40, t0 + 11400);
     expect(out.unrecorded).toEqual([[t0 + 3600, t0 + 5400], [t0 + 9600, t0 + 10800]]);

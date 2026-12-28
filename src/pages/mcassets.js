@@ -34,8 +34,32 @@ async function cached(key, maxAge, make) {
 let jarUrl = null; // per isolate
 let directory = null; // { version, bytes, text }
 
-async function clientJar(version) {
-  if (jarUrl?.version === version) return jarUrl.url;
+// A page asks for a hundred textures at once, and in an isolate that has just started none of them finds the jar's table of contents
+// here yet. It's 3 MB, and as much again as text: each request loading its own filled the isolate's 128 MB, and all of them failed. So
+// one loads it, and the rest wait until it's here. They look for it now and then rather than waiting on the first one's promise, which the
+// runtime doesn't allow between requests (src/site/home.js says what happens). If the one loading it goes away (its page was closed),
+// another takes over after `STUCK_MS`; if it fails, so do those who were waiting, and the next request tries again.
+//   job: { at: since when someone's loading it, or 0; failed: when that last failed; why }
+const LOOK_MS = 20, STUCK_MS = 5_000;
+const jobs = { url: { at: 0, failed: 0 }, directory: { at: 0, failed: 0 } };
+async function onlyOne(job, have, load) {
+  const asked = Date.now();
+  while (!have() && job.at && Date.now() - job.at < STUCK_MS) await new Promise((r) => { setTimeout(r, LOOK_MS); });
+  if (have()) return have();
+  if (job.failed > asked) throw new Error(job.why);
+  const mine = job.at = Date.now();
+  try {
+    return await load();
+  } catch (err) {
+    Object.assign(job, { failed: Date.now(), why: err.message });
+    throw err;
+  } finally {
+    if (job.at === mine) job.at = 0;
+  }
+}
+
+const clientJar = (version) => onlyOne(jobs.url, () => jarUrl?.version === version && jarUrl.url, () => findJar(version));
+async function findJar(version) {
   const manifest = await (await fetch(MANIFEST, { cf: { cacheTtl: 3600 } })).json();
   const entry = manifest.versions.find((v) => v.id === version);
   if (!entry) throw new Error(`Minecraft ${version} isn't in Mojang's version list`);
@@ -54,8 +78,8 @@ const u16 = (b, i) => b[i] | (b[i + 1] << 8);
 const u32 = (b, i) => (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)) >>> 0;
 
 // The zip's central directory: every file's name, size and where it starts.
-async function centralDirectory(version) {
-  if (directory?.version === version) return directory;
+const centralDirectory = (version) => onlyOne(jobs.directory, () => directory?.version === version && directory, () => loadDirectory(version));
+async function loadDirectory(version) {
   const res = await cached(`jar-dir/${version}`, 30 * 86400, async () => {
     const url = await clientJar(version);
     const tail = new Uint8Array(await (await fetch(url, { headers: { Range: 'bytes=-65558' } })).arrayBuffer());

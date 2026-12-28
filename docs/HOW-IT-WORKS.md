@@ -1289,7 +1289,7 @@ and the hourly figures recomputed. It waits until the chat log has caught up pas
 
 ## Time nothing was recorded
 
-`/api/status` carries `unrecorded` and `offline`, lists of `[from, to]` (`src/stats/silences.js`, cached for 5 minutes). A
+`/api/status` carries `unrecorded` and `offline`, lists of `[from, to]` (`src/stats/silences.js`, cached for 5 minutes; past ones are remembered until something changes the past). A
 *silence* is 10 minutes or more with no minute check from either mcstats or an import, from the earliest record on,
 including the time since the last check. Part of a silence is **known offline** when every backend's latest `server`
 line in the chat log at the start of it said the server was stopping, within 5 minutes of the last check: it stays
@@ -1306,7 +1306,10 @@ Each server's data is in its own object's SQLite, where Cloudflare counts every 
 the plan's allowance). Each open dashboard tab refreshes once a minute, so those queries must read only what changed:
 sessions by the `end_ts` index, combat updates by row number, the latest server start/stop by `chat_kind`, and the
 season's player total and peak kept for 5 minutes in the `cache` table. A refresh reads under ~100 rows, however long
-the season gets.
+the season gets. New chat, asked for every 10 seconds, is read by row number too: left to choose, SQLite goes by the time or
+kind index and reads the whole log each time, so those columns are written `+ts_ms` and `+kind` there, which rules their indexes out.
+The [silences](#time-nothing-was-recorded) take every check ever made, so the ones found are kept in `cache` and only the checks since
+are read, all of them again once a day. `test/stats/rowsread.test.js` counts the rows; [Performance](#performance) shows them for the live site.
 
 ## Hiding a player
 

@@ -322,7 +322,7 @@ export async function handleApi(request, env, url, ctx) {
       // a network's backends, each with whether it's up and how many are on it now (src/stats/backends.js); [] otherwise
       backends: backends.length ? await backendsNow(db, backends) : [],
       // stretches nothing was recorded, and stretches the server is known to have been off (src/stats/silences.js)
-      ...(await cached(db, `silences:${season.n ?? 'all'}:${Math.floor(Date.now() / 300_000)}`, 300, () => silences(db, lo, hi, Math.floor(Date.now() / 1000)))),
+      ...(await cached(db, `silences:${season.n ?? 'all'}`, 300, () => silences(db, lo, hi, Math.floor(Date.now() / 1000)))),
       // history brought in from elsewhere (src/admin/imports/plan.js): { source, from, to } (unix seconds), or null
       imported: importedSpan(env),
       // seconds since the mod last uploaded anything (it sends who's online every 20 seconds), null if it never has:

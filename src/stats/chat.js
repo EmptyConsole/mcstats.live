@@ -293,8 +293,11 @@ export async function readChat(env, url, season) {
 
   if (q.has('since_id')) {
     const since = Math.max(0, Math.floor(Number(q.get('since_id'))) || 0);
+    // Every open page asks this every 10 seconds, and there's rarely more than a line or two to read. The + before a column keeps
+    // SQLite from going by that column's index: left to choose, it goes by time (or kind) and reads the whole log to find nothing new.
+    // By id, it starts right after the last line the page has.
     const [rows, max] = await db.batch([
-      db.prepare(`SELECT ${COLS} FROM chat WHERE id > ?1 AND ${inSeason(3, 4)} ORDER BY id LIMIT ?2`)
+      db.prepare(`SELECT ${COLS} FROM chat WHERE id > ?1 AND +ts_ms >= ?3 AND +ts_ms < ?4 AND hidden = 0${backendWhere(url, season, '+backend', '+ts_ms')} ORDER BY id LIMIT ?2`)
         .bind(since, limit + 1, lo, hi),
       maxId,
     ]);
@@ -306,8 +309,8 @@ export async function readChat(env, url, season) {
     if (q.has('unread_since')) {
       const seen = Math.max(0, Math.floor(Number(q.get('unread_since'))) || 0);
       body.unread = (await db.prepare(
-        `SELECT COUNT(*) AS n FROM (SELECT 1 FROM chat WHERE id > ? AND kind IN ('chat', 'say', 'emote', 'death', 'advancement')
-         AND ts_ms >= ? AND ts_ms < ? AND hidden = 0 LIMIT 1000)`
+        `SELECT COUNT(*) AS n FROM (SELECT 1 FROM chat WHERE id > ? AND +kind IN ('chat', 'say', 'emote', 'death', 'advancement')
+         AND +ts_ms >= ? AND +ts_ms < ? AND hidden = 0 LIMIT 1000)`
       ).bind(seen, lo, hi).first()).n;
     }
     return json(body);
