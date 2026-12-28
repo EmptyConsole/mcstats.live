@@ -833,12 +833,14 @@
     return out;
   }
 
-  // How much a total grew since a week ago, in percent, from the snapshot of that day (or the last one before it).
-  function weekTile(name, total, of, title) {
+  // How much a total grew since a week ago, in percent, from the snapshot of that day (or the last one before it). A day's
+  // snapshot is written over every hour, so it ends up as the total when that day ended.
+  function weekTile(name, total, of, about) {
+    const title = `${about} The total so far today, against the total at the end of the same weekday last week.`;
     const then = D.snapshots.findLast(([d]) => d <= addDays(D.today, -7));
     const was = then && of(then[1]);
     if (!(was > 0)) return tile(`${name}, vs last week`, '–', 'needs a count from a week ago', title);
-    return changeTile(name, total, was, `${fmt(was)} on ${dayLabel(then[0])}, ${fmt(total)} now`, title);
+    return changeTile(name, total, was, `${fmt(was)} on ${dayLabel(then[0])}, ${fmt(total)} on ${dayLabel(D.today)}`, title);
   }
 
   // Pages the whole site served in the last seven full days, against the seven before (Cloudflare's count).
