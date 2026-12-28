@@ -327,6 +327,23 @@ describe('feeds', () => {
     expect(discord.deletes).toContain(chatPost.id);
   });
 
+  it('on a network, say which of its servers each line came from', async () => {
+    const s = await makeServer('dc-network');
+    await linkWithCode(s, newGuild());
+    await admin(s, { action: 'share', share: { chat: true, deaths: true } });
+    expect((await admin(s, { action: 'channel', channel_id: '300000000000000002', setting: 'bridge' })).status).toBe(200);
+    await runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), (_o, st) => {
+      st.storage.sql.exec("INSERT INTO backends (id, name, color) VALUES ('lobby', 'Lobby', '#4a90d9'), ('survival', 'Survival', '#3fa34d')");
+    });
+    const key = await newKey(s);
+    const events = [chatEvent('anyone about'), chatEvent('Steve fell from a high place', { kind: 'death' })];
+    expect((await upload(key, events, { headers: { 'X-MCS-Backend': 'survival' } })).status).toBe(200);
+    expect(await runDurableObjectAlarm(relay(s))).toBe(true);
+    const said = discord.posts.find((p) => p.body.content === 'anyone about');
+    expect(said.body.username).toBe('[Survival] Steve');
+    expect(discord.posts.some((p) => /high place.* · Survival/.test(p.body.content || ''))).toBe(true);
+  });
+
   // The bot is in many Discord servers, and could post in any of them: a server's feeds go only to the one it's linked to.
   it('can’t be pointed at a channel of another Discord server', async () => {
     const s = await makeServer('dc-elsewhere');

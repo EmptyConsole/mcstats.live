@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 7x commits
+## 2026-12-28 · ShyGuyGameDev · 8x commits
+
+### Discord: posts from a network say which of its servers they came from
+
+#### Discord bot
+
+- **Fixed: on a network, Discord posts say which server they came from** (chat, joins, deaths and advancements). The name was left out.
 
 ### Teams: ones made from the game's groups and guilds can always be saved and shown
 

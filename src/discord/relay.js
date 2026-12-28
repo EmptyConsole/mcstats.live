@@ -70,7 +70,7 @@ export async function tellRelay(env, rows) {
         const d = describeDeath({ name: r.name, text: r.text, rich: r.rich ? safeJson(r.rich) : null, death: r.death });
         if (d.cause === 'border' && !d.killer) continue;
       }
-      if (CHAT_KINDS.has(r.kind) || EVENT_OF[r.kind]) items.push({ event_id: r.event_id, ts: r.ts, kind: r.kind, name: r.name, uuid: r.uuid, text: r.text, via: r.via });
+      if (CHAT_KINDS.has(r.kind) || EVENT_OF[r.kind]) items.push({ event_id: r.event_id, ts: r.ts, kind: r.kind, name: r.name, uuid: r.uuid, text: r.text, via: r.via, backend: r.backend });
     }
     if (items.length) await relayOf(env.RAW, env.TENANT.id).enqueue(items);
   } catch (err) {

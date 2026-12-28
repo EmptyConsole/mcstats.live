@@ -56,10 +56,10 @@ export function chatEvent(text, extra = {}) {
   return { id: `t${Date.now()}-${n}`, ts: Date.now(), kind: 'chat', name: 'Steve', uuid: '00000000-0000-4000-8000-000000000001', text, ...extra };
 }
 
-export function upload(token, events, { path = '/api/ingest/chat', query = '', body } = {}) {
+export function upload(token, events, { path = '/api/ingest/chat', query = '', body, headers = {} } = {}) {
   return SELF.fetch(`${ORIGIN}${path}${query}`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(body ?? { events }),
   });
 }
