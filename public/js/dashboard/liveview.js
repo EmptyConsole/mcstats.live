@@ -6224,7 +6224,7 @@ function updateFollow(dt) {
 }
 
 // ---------- commands as a spectator: /tp and /spectate move the camera, everything else runs at the camera ----------
-const COORD = /^(~-?\d*\.?\d*|-?\d+\.?\d*)$/;
+const COORD = /^(~(-?(\d+\.?\d*|\.\d+))?|-?\d+\.?\d*)$/; // (a lone ~- or ~. isn't a number, and would put the camera nowhere)
 function resolveCoord(token, base) {
   if (token.startsWith('~')) return base + (token.length > 1 ? Number(token.slice(1)) : 0);
   return Number(token);

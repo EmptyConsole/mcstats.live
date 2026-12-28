@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 34x commits
+## 2026-12-28 · ShyGuyGameDev · 35x commits
+
+### Liveview: half-typed coordinates no longer lose the camera
+
+#### Website
+
+- Liveview: half-typed coordinates like `~-` in the chat’s /tp or the coordinates box are refused. The view went blank until the page
+  was loaded again.
 
 ### Mod 2.34.0: runs on Minecraft 26.4 and 26.4.1
 
