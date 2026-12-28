@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 17x commits
+## 2026-12-28 · ShyGuyGameDev · 18x commits
+
+### Extensions: merged accounts show as their player in Top fishers
+
+#### Website
+
+- WysternCraft Fishing: a player’s other account in **Top fishers** shows as the player, once, and not at all when the player is hidden.
 
 ### Extensions: bounties claimed on a merged account count for the player
 

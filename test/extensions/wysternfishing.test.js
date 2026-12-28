@@ -76,4 +76,15 @@ describe('WysternCraft Fishing', () => {
     expect((await player(s, viewer, 'Ann')).top.catches.map((p) => p.name)).toEqual(['Ann']);
     expect((await call(`/${s.slug}/api/fishing/player?name=Cid`, { cookie: viewer })).status).toBe(404);
   });
+
+  it('a merged account in the plugin’s top list is its player, once, and hidden with them', async () => {
+    const s = await makeServer('wf-d');
+    const key = await newKey(s);
+    await gear(key, [report('Ann', A, Date.now(), { catches: 10, top: { catches: [['BobAlt', 99], ['Bob', 50], ['Ann', 10]] } }), report('Bob', B, Date.now(), { catches: 50 })]);
+    await tenant(s).query([{ q: "INSERT INTO player_aliases (alias, name) VALUES ('BobAlt', 'Bob')", p: [], mode: 'run' }]);
+    const viewer = await viewerCookie(s);
+    expect((await player(s, viewer, 'Ann')).top.catches).toEqual([{ name: 'Bob', value: 99, uuid: B }, { name: 'Ann', value: 10, uuid: A }]);
+    await tenant(s).query([{ q: "INSERT INTO hidden_players (name) VALUES ('Bob')", p: [], mode: 'run' }]);
+    expect((await player(s, viewer, 'Ann')).top.catches.map((p) => p.name)).toEqual(['Ann']);
+  });
 });

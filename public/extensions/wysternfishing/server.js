@@ -103,12 +103,13 @@ async function player(env, url) {
   if (await db.prepare('SELECT 1 FROM hidden_players WHERE name = ?').bind(group.name).first()) return json({ error: 'not found' }, 404);
   const marks = group.names.map(() => '?').join(', ');
   const main = canonName('s.name');
-  const [everyone, hist, tops, hidden] = await db.batch([
+  const [everyone, hist, tops, hidden, aliases] = await db.batch([
     db.prepare(`SELECT ${main} AS main, ${canonUuid('s.name', 's.uuid')} AS uuid, s.ts, s.data FROM fishing_stats s WHERE ${notHidden(main)} ORDER BY s.ts DESC LIMIT 5000`),
     db.prepare(`SELECT ts, catches, uniq, creatures FROM fishing_history WHERE name IN (${marks}) AND ts >= ? ORDER BY ts LIMIT 5000`)
       .bind(...group.names, Math.floor(Date.now() / 1000) - 90 * 86400),
     db.prepare('SELECT kind, data FROM fishing_top'),
     db.prepare('SELECT name FROM hidden_players'),
+    db.prepare('SELECT alias, name FROM player_aliases'),
   ]);
   // everyone's latest numbers, a player's accounts as one (their newest account's)
   const players = [];
@@ -127,8 +128,12 @@ async function player(env, url) {
   const uuidOf = new Map(players.map((p) => [p.name.toLowerCase(), p.uuid]));
   const top = {}, from = {};
   const pluginTop = Object.fromEntries(tops.results.map((r) => { try { return [r.kind, JSON.parse(r.data)]; } catch { return [r.kind, []]; } }));
+  // the plugin ranks accounts, so one that's merged into a player is that player here, once, at the higher of the two
+  const mainOf = new Map(aliases.results.map((r) => [String(r.alias).toLowerCase(), r.name]));
   for (const k of KINDS) {
-    const list = (pluginTop[k] || []).filter(([n]) => !hiddenSet.has(n.toLowerCase()));
+    const listed = new Set();
+    const list = (pluginTop[k] || []).map(([n, value]) => [mainOf.get(n.toLowerCase()) || n, value])
+      .filter(([n]) => !hiddenSet.has(n.toLowerCase()) && !listed.has(n.toLowerCase()) && listed.add(n.toLowerCase()));
     if (list.length) {
       top[k] = list.map(([n, value]) => ({ name: n, value, uuid: uuidOf.get(n.toLowerCase()) || null }));
       from[k] = 'plugin';
