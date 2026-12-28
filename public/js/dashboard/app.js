@@ -421,7 +421,7 @@ const TEAM_DEFAULTS = {
   red: { name: 'Red Faction', short: 'Red', color: '#d93a33', color_dark: '#f27a72' },
   blue: { name: 'Blue Faction', short: 'Blue', color: '#2a6fe3', color_dark: '#6ea8f5' },
 };
-const TEAM_ID = /^[a-z][a-z0-9-]{0,19}$/;
+const TEAM_ID = /^[a-z0-9][a-z0-9-]{0,23}$/; // (src/admin/admin.js TEAM_RE)
 const HEX = /^#[0-9a-f]{6}$/i;
 
 function setTeams(list, players) {

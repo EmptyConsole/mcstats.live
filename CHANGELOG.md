@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 6x commits
+## 2026-12-28 · ShyGuyGameDev · 7x commits
+
+### Teams: ones made from the game's groups and guilds can always be saved and shown
+
+#### Website
+
+- **Fixed: teams made from LuckPerms groups, guilds or classes** no longer stop Admin from saving when there are more than 12, or when a name is long or starts with a digit. Those teams also show their colors on every page now.
 
 ### Admin: Bedrock players, whose names start with a dot, can be hidden, merged and put on teams
 

@@ -146,6 +146,29 @@ describe('a busy server', () => {
   });
 });
 
+describe('Admin → Teams on a server whose teams come from the game', () => {
+  it('saves them back, however many there are and whatever their groups are called', async () => {
+    const s = await makeServer('grp-save');
+    const key = await newKey(s);
+    const viewer = await viewerCookie(s);
+    const names = ['1st-rank', ...Array.from({ length: 14 }, (_, i) => `a-rather-long-group-${i}`)];
+    const players = names.map((group, i) => ({ uuid: `00000000-0000-4000-8000-0000000002${String(i).padStart(2, '0')}`, name: `Saver${i}`, group }));
+    expect((await online(key, players, names.map((id) => ({ id })))).status).toBe(200);
+    const save = (body) => call(`/${s.slug}/api/admin?season=1`, { method: 'POST', cookie: s.cookie, body: { action: 'config.save', ...body } });
+    const before = await roster(s, viewer);
+    expect(before.teams.length).toBeGreaterThan(12);
+    const rows = before.players.map(({ ign, team }) => ({ ign, team }));
+    expect((await save({ teams: before.teams, roster: rows })).status).toBe(200);
+    expect((await roster(s, viewer)).teams.map((t) => t.id)).toEqual(before.teams.map((t) => t.id));
+    // more than there were is still too many, and a team's id still has rules
+    const extra = { ...before.teams[0], id: 'one-more' };
+    expect((await save({ teams: [...before.teams, extra] })).status).toBe(400);
+    expect((await save({ roster: [{ ...rows[0], team: 'Not An Id' }] })).status).toBe(400);
+    // someone who's left their guild or group is on the roster with no team
+    expect((await save({ roster: [{ ...rows[0], team: '' }, ...rows.slice(1)] })).status).toBe(200);
+  });
+});
+
 describe('the config file builder', () => {
   it('gets the mod’s config file as it comes, without a key, only for admins', async () => {
     const s = await makeServer('cfg-a');

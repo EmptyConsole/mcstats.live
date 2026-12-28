@@ -28,12 +28,15 @@ import { COMMANDS_MOD, commandsOf, commandsSupported } from '../mod/commands.js'
 import { tellDeleted } from '../discord/relay.js';
 
 const IGN_RE = /^[A-Za-z0-9_.]{1,32}$/; // (a Bedrock player's name starts with a dot, through Floodgate)
-const TEAM_RE = /^[a-z][a-z0-9-]{0,19}$/;
+const TEAM_RE = /^[a-z0-9][a-z0-9-]{0,23}$/; // (as wide as the ids made from the game's groups and guilds: teamsync.js teamSlug)
 const EGG_RE = /^[a-z][a-z0-9_]{0,23}$/;
 const COLOR_RE = /^#[0-9a-f]{6}$/i;
 const MAX_TEAMS = 12;
 const MAX_ROSTER = 500;
 const MAX_PERIODS = 2000;
+// Teams from the game (src/stats/teamsync.js) can run past these, and saving what's already there has to keep working:
+// a list may always be as long as the one it replaces.
+const roomFor = (max, have) => Math.max(max, have);
 const MAX_BODY = 4096, MAX_CONFIG_BODY = 512 * 1024;
 const MAX_EMAILS = 1000;
 const ADMIN_IGN = '@admin'; // roster_email's stand-in IGN for an admin chatting from the website (src/live/link.js)
@@ -248,16 +251,17 @@ const ACTIONS = {
     const list = (v, max) => (Array.isArray(v) && v.length <= max && v.every((x) => x && typeof x === 'object') ? v : null);
     const lower = (v) => v.toLowerCase();
     const stmts = [];
-    const [haveTeams, haveRoster, haveHidden, haveAliases] = await db.batch([
+    const [haveTeams, haveRoster, haveHidden, haveAliases, haveHistory] = await db.batch([
       db.prepare('SELECT id FROM teams WHERE season = ?').bind(season.n),
       db.prepare('SELECT ign, team FROM roster WHERE season = ?').bind(season.n),
       db.prepare('SELECT name FROM hidden_players'),
       db.prepare('SELECT alias FROM player_aliases'),
+      db.prepare('SELECT COUNT(*) AS n FROM team_history WHERE season = ?').bind(season.n),
     ]);
 
     let roster = haveRoster.results; // as it will be, for checking the teams against
     if (b.roster !== undefined) {
-      const rows = list(b.roster, MAX_ROSTER);
+      const rows = list(b.roster, roomFor(MAX_ROSTER, haveRoster.results.length));
       if (!rows) return bad('bad roster');
       const seen = new Set();
       roster = [];
@@ -266,7 +270,8 @@ const ACTIONS = {
         if (!name) return bad(`bad IGN: ${String(r.ign).slice(0, 40)}`);
         if (seen.has(lower(name))) return bad(`${name} is on the roster twice`);
         seen.add(lower(name));
-        if (typeof r.team !== 'string' || !TEAM_RE.test(r.team)) return bad(`bad team for ${name}`);
+        // ('' is on no team: someone whose guild or group they've left, src/stats/teamsync.js)
+        if (r.team !== '' && (typeof r.team !== 'string' || !TEAM_RE.test(r.team))) return bad(`bad team for ${name}`);
         const egg = r.egg == null || r.egg === '' ? null : r.egg;
         if (egg != null && (typeof egg !== 'string' || !EGG_RE.test(egg))) return bad(`bad egg for ${name}`);
         roster.push({ ign: name, team: r.team });
@@ -284,11 +289,11 @@ const ACTIONS = {
     }
 
     if (b.teams !== undefined) {
-      const rows = list(b.teams, MAX_TEAMS);
+      const rows = list(b.teams, roomFor(MAX_TEAMS, haveTeams.results.length));
       if (!rows) return bad(`bad teams (at most ${MAX_TEAMS})`);
       const ids = new Set();
       for (const t of rows) {
-        if (typeof t.id !== 'string' || !TEAM_RE.test(t.id)) return bad('a team needs an id: lowercase letters, digits and dashes, starting with a letter');
+        if (typeof t.id !== 'string' || !TEAM_RE.test(t.id)) return bad('a team needs an id: up to 24 lowercase letters, digits and dashes, not starting with a dash');
         if (ids.has(t.id)) return bad(`two teams are called ${t.id}`);
         ids.add(t.id);
         if (typeof t.color !== 'string' || !COLOR_RE.test(t.color)) return bad(`bad color for ${t.id}`);
@@ -317,7 +322,7 @@ const ACTIONS = {
     }
 
     if (b.history !== undefined) {
-      const rows = list(b.history, MAX_PERIODS);
+      const rows = list(b.history, roomFor(MAX_PERIODS, haveHistory.results[0].n));
       if (!rows) return bad('bad team history');
       const seen = new Set();
       stmts.push(db.prepare('DELETE FROM team_history WHERE season = ?').bind(season.n));

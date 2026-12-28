@@ -133,7 +133,7 @@
   const teamOf = new Map(); // lowercased name -> team id
   const chatHue = new Map(); // lowercased name -> the color of their name in chat
   function setTeams(list) {
-    const ok = (list ?? []).filter(([id, c]) => /^[a-z][a-z0-9-]{0,19}$/.test(id) && /^#[0-9a-f]{6}$/i.test(c));
+    const ok = (list ?? []).filter(([id, c]) => /^[a-z0-9][a-z0-9-]{0,23}$/.test(id) && /^#[0-9a-f]{6}$/i.test(c));
     if (!ok.length) return;
     teamRank.clear();
     ok.forEach(([id], i) => teamRank.set(id, i));
