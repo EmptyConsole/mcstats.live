@@ -134,7 +134,8 @@ src/mod/                what the Worker knows about the mod (the mod itself is m
   changelog.js          mod/CHANGELOG.md as data, for mod-info.mjs and the dashboard
   commands.js           the mod's /mcstats commands (COMMANDS_OFF)
 
-src/discord/            the Discord bot (relay.js is the DiscordRelay DO; gateway.js is DiscordGateway, its online status)
+src/discord/            the Discord bot (relay.js is the DiscordRelay DO; gateway.js is DiscordGateway, its online status);
+                        DISCORD.md → Pieces says what each file does
 
 public/                 served as it is. At its top only the pages and what must be at the site's top:
   *.html                the pages; a file's name is its address (join.html is /join). stats.html is the dashboard
@@ -148,7 +149,8 @@ public/js/dashboard/    a server's pages
   tenant.js             runs before app.js on a server's page (reads window.MCS, which the Worker puts there)
   admin-data.js         Admin → Import data and Export data (sql.js, fflate), loaded only when an admin opens them
   liveview.js           Liveview's page (three.js); also draws what visitors see and, as liveview.js?rewind=N, rewinds
-  motion.js, meshing.js, livecache.js   its parts: even movement; drawing sections in workers; the terrain a browser keeps
+  motion.js, meshing.js, livecache.js, solid.js   its parts: even movement; drawing sections in workers; the terrain a browser
+                        keeps; walls that stop a visitor's camera
   visit.js              the Liveview tab for a server's visitors, around public/js/home/homelivedemo.js
   moderation.js, rewind.js   Admin → Moderation and the player for its recordings, loaded when they're opened
   dummy.js              made-up activity for /?dummydata
@@ -184,8 +186,9 @@ scripts/discord/        setting the Discord app up: commands, emojis, setup (npm
 scripts/legacy/         the old single-server database's tools: copy-tenant, roster-sql (+ roster.example.json),
                         seed-fake, backfill-presence. Kept for the record; nothing new goes here
 test/                   vitest inside the Workers runtime; helpers.js (makes servers, cookies, keys) and setup.js at
-                        its top, the tests in folders named like src/'s (core, accounts, site, stats, live, admin,
-                        mod, discord) plus extensions/ for the extensions' own
+                        its top, the tests in folders named like src/'s (core, accounts, site, stats, usage,
+                        live, moderation, admin, pages, mod, discord) plus extensions/ for the extensions' own
+.github/workflows/      modrinth.yml, the Action that puts a mod release on Modrinth
 ```
 
 ### Where a new file goes

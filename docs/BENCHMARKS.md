@@ -64,7 +64,7 @@ It's only while a page has Liveview open, and depends more on what's near the ca
 
 - Fabric and Forge, other Minecraft versions, and mods after 2.29.0.
 - The first start, when the mod downloads and packs the game's textures. (It packs them again at each start: about 2 seconds, on another thread.)
-- A rewind being recorded: [mod/README.md → Moderation](../mod/README.md) has measurements of that. Keeping the last 5 seconds ready for one is
+- A rewind being recorded: [mod/README.md → Moderation](../mod/README.md#moderation-2260) has measurements of that. Keeping the last 5 seconds ready for one is
   on by default, and is in every number here.
 - Players exploring, building and fighting, several people watching Liveview at once, resource packs with custom items, and RPG plugins.
 

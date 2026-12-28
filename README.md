@@ -1,6 +1,8 @@
 # mcstats.live
 
-**A free stats page for your Minecraft server.** It shows you who played and for how long, with a chat log, combat page for every death and kill. Also tracks advancements and has every player's gear in 3D! There's also a discord bot which can show the stats on discord. Plus Liveview: for admins, hop into spectator mode from your browser!
+**A free stats page for your Minecraft server.** It shows who played and for how long, with a chat log, a combat page
+for every kill and death, advancements, and every player's gear in 3D. A Discord bot brings the stats to your Discord server. And with
+Liveview, admins can hop into spectator mode from their browser.
 
 **[Try it at mcstats.live](https://mcstats.live/?utm_source=github-readme)**: the home page shows a real server's stats, live.
 
@@ -17,6 +19,9 @@ version from 1.20.1 to 26.4.1**.
    [Releases](https://github.com/EmptyConsole/mcstats.live/releases). Put it in `mods/` (Fabric, Forge) or `plugins/`
    (Paper) and paste in the key the site gives you.
 4. Restart the server. Your page fills in as soon as the mod sends its first update.
+
+Running a network behind Velocity or BungeeCord? Put the mod on every server, but not on the proxy, and give each its own
+name. The setup shows you where.
 
 It's free, with nothing to host yourself.
 
@@ -79,13 +84,16 @@ scores, and a live death log.
 
 ### Liveview (for admins)
 
-A live 3D view of your world in the browser, just like spectator mode. Fly through the terrain and through portals, switch between all of the server's worlds, and click a player to look in their inventory. You can also look into any chest, and watch what happens as it happens. Admins can also run commands and move items. Save the places you go back to, and jump to them with one click. You choose who may do
-either on your server's Roles page.
+A live 3D view of your world in the browser, just like spectator mode. Fly through the terrain and through portals, switch
+between all of the server's worlds, and click a player to look in their inventory. Look into any chest, and watch what
+happens as it happens. Save the places you go back to, and jump to them with one click. Admins can also run commands and
+move items. You choose who may watch and who may do that on your server's Roles page.
 
 It works on a phone too: a stick that flies you where you look, and fullscreen.
 
-You can let your visitors in too, if you like: they get a Liveview tab with only the locations you made public, and you choose how far they can go, what they
-can see and whether they can fly through blocks. mcstats keeps a copy of the world there, so it loads quickly and your server hardly has to send it.
+You can let your visitors in too, if you like. They get a Liveview tab with only the locations you made public, and you choose
+how far they can go, what they can see and whether they can fly through blocks. mcstats keeps a copy of the world there, so it
+loads quickly and your server hardly has to send it.
 
 ### Moderation
 
@@ -119,7 +127,7 @@ what it does in each.
 
 ### Make it yours
 
-- **Who can see and do what**: public or private, join links, and owner, admin and member roles with their own
+- **Who can see and do what**: public or private, join links, and owner, admin, mod and member roles with their own
   permissions.
 - **Layout and look**: choose which sections each page shows, in what order and how wide, plus your accent color, icon
   and description. Light and dark themes.
@@ -143,13 +151,17 @@ what it does in each.
 ## Privacy
 
 Your server's data is kept apart from every other server's. A private server's pages open only with its password or
-join link. Chatting from the site and the admin pages need an mcstats account that's a member of your server. Only people you've ticked for Liveview on your Roles page can use Liveview (owners and admins to start with), and the mod's config file can turn it off. See the
+join link. Chatting from the site and the admin pages need an mcstats account that's a member of your server. Only people
+you've ticked for Liveview on your Roles page can fly around your whole world (owners and admins to start with); visitors see only the
+locations you make public, if any. The mod's config file can turn Liveview off altogether. See the
 [Privacy Policy](https://mcstats.live/privacy) and [Terms of Service](https://mcstats.live/terms).
 
 ## Is there a limit?
 
-There's a generous weekly limit on a few things, like chat log lines and Liveview hours, so that one server can't slow things down for the rest. Most servers never get close. Your admins see
-what you've used on the Usage page, and we email you well before you get there. Playtime, joins, deaths and advancements are always recorded. Partners have much higher limits.
+There's a generous weekly limit on a few things, like chat log lines and Liveview hours, so that one server can't slow
+things down for the rest. Most servers never get close. Your admins see what you've used on the Usage page, and we email you
+before you get there. Playtime, joins, deaths and advancements are always recorded. Partner servers have much
+higher limits.
 
 ## Will it slow my server down?
 
@@ -165,15 +177,17 @@ You shouldn't notice it. We ran a Paper server with and without mcstats, with up
 It uses around 25 MB of memory. While an admin watches Liveview, it takes about 0.5 ms a tick and uploads 70 to 100 KB/s. That was mod 2.29.0 on an Apple M3
 laptop with computer-controlled players, so expect somewhat more on a slower server. [All the results and how we measured](docs/BENCHMARKS.md)
 
-## Become a partner!
-We'd love to partner with your server! We can implement custom features and extensions for your server on mcstats.live. Contact us at @emptyconsolegamedev or email [consoleempty@gmail.com](mailto:consoleempty@gmail.com)!
+## Become a partner
+
+We'd love to partner with your server. Partners get higher limits, longer rewinds, and features and extensions made for
+their server. Message @emptyconsolegamedev on Discord, or email [consoleempty@gmail.com](mailto:consoleempty@gmail.com).
 
 ## Links
 
 - [What's new](CHANGELOG.md): changes to the site and the mod, by date.
 - [Mod releases](https://github.com/EmptyConsole/mcstats.live/releases): every version's notes and jars.
 - [The mod's setup and options](mod/README.md).
-- Questions or want to partner with us? Discord @emptyconsolegamedev, or email [consoleempty@gmail.com](mailto:consoleempty@gmail.com).
+- Questions? Discord @emptyconsolegamedev, or email [consoleempty@gmail.com](mailto:consoleempty@gmail.com).
 
 For developers: how it's built and deployed is in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md), the Discord bot in
 [DISCORD.md](DISCORD.md), the design system in [DESIGN.md](DESIGN.md), and the mod's wire format in

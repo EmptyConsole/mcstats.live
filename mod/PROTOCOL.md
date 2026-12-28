@@ -4,6 +4,9 @@ What travels between the server mod and the Liveview tab, and how. The mod's sid
 `src/main/java/dev/mcserverstats/liveview` (the messages are built in `hub/Messages.java`, the connection is
 `relay/RelayLink.java`); the dashboard's relay is `src/live/liveview.js`; the page is `public/js/dashboard/liveview.js`.
 
+[Rewinds](#rewinds-2260), the recordings on Admin → Moderation, are drawn from the same messages and have a part here too. What the
+mod uploads besides (chat, deaths, gear and the rest) is described in [README.md](README.md).
+
 Protocol version: `1`. The mod says it in `hello`; a page that sends a different `protocol` is dropped.
 
 ## Transport
@@ -229,7 +232,9 @@ Everything below is sent for the viewer's camera, not for the whole server:
 # Messages
 
 The rest of this file is the standalone Liveview mod's protocol notes, kept because they are still exact about
-each message. "Phase 1" to "Phase 4" and "stage 2" to "stage 4" are the steps it was built in.
+each message. "Phase 1" to "Phase 4" and "stage 2" to "stage 4" are the steps it was built in. Where they differ from the parts
+above, the parts above are how it works now: since 2.25.0 terrain is sent only around cameras, and the server loads saved chunks for
+a camera but never generates new ones ([Only what's being looked at](#only-whats-being-looked-at-2250)).
 
 `hello` is the first message a viewer gets, then `players` (the full list), `entities`, `status`, and `atlas`
 once the textures are ready:
@@ -626,7 +631,7 @@ Older versions send the same (2.26.3), though they kept it differently. Before 1
 - Section frame flag 16 (`FLAG_COMPACT`, 2.23.0 for demos, 2.25.0 for everyone): after the vertex count the mesh is 15 bytes a vertex instead of floats, stored a byte position at a time (every vertex's byte 0, then every vertex's byte 1, …) so that it compresses well. In order: `x`, `y`, `z` as `(value + 8) * 2048`, and `u`, `v` as `value * 32768`, each a u16, high byte first; `r`, `g`, `b` times 255; sky light; block light times 16.
 - Atlas meta gains `files`: `{name: url}` for `items` (resolved item models, see `ItemModels.java`), the glint textures, the default font and its glyph table, the tooltip sprites and the container screens.
 - Inventory slots gain `foil`, `color` (dye or potion tint), `damage`/`maxDamage`, `tooltip` (lines of `[text, rgb|-1, flags]` exactly as `ItemStack.getTooltipLines` builds them) and `contents` (shulker box, chest item or bundle contents).
-- Inventory slots gain `skull` (from the release after 2.30.0): a player head's skin, the hash at the end of its textures.minecraft.net address, which the page draws from `/api/skull/<hash>`. A head with only a player's name has `skullName` instead (`/api/skin/<name>`).
+- Inventory slots gain `skull` (2.31.0): a player head's skin, the hash at the end of its textures.minecraft.net address, which the page draws from `/api/skull/<hash>`. A head with only a player's name has `skullName` instead (`/api/skin/<name>`).
 - Page → server `{"type":"open_container","dimension","x","y","z"}` and `{"type":"close_container"}`; server → page `{"type":"container",...,"kind","title","rows","slots","missing"}`, resent whenever the contents change (checked every 10 ticks). `"unopened":true` (2.23.0) says it's a loot container nobody has opened, whose contents the game hasn't picked yet.
 - `camera` gains `fx`, `fy` and `fz` (2.30.0): where the camera was in the message before, only when all it did since is fly, in the same dimension. The mod
   looks along that line for a nether portal or end portal block it goes into (one it starts in doesn't count) and answers
@@ -644,4 +649,4 @@ Older versions send the same (2.26.3), though they kept it differently. Before 1
 - Chunks around each viewer's camera now simulate (`FLAG_SIMULATION`), so mobs there move; mobs within 128 blocks of a camera do not despawn for lack of a nearby player while a page is open.
 - `look` gains `foil` (bits: head 1, chest 2, legs 4, feet 8, main 16, off 32; on projectiles 64 is a crit arrow and 128 a dangerous wither skull, and a tipped arrow's `mainTint` is its potion color; on mobs, 256 (2.26.4) is a part the game shows only at times: a donkey's, mule's or llama's chests, a turtle's eggs, an armor stand's arms, an illager's arms when they aren't crossed, all of which the page hides without it), `mainTint`, `offTint` and `motion` `{pose, sprint, swing, swingOff, using, useOff, hurt, riding, radius?}`.
 - Particles gain `liveview:potion_splash` and `liveview:instant_splash` (level events 2002 and 2007, `color` is the potion color); item particles carry the item id in `block`.
-- Each viewer's camera holds a chunk ticket of the game's own `ender_pearl` type (camera radius, at most 12; 2 s timeout, refreshed twice a second), so the server loads and generates the chunks the camera flies to.
+- Each viewer's camera holds a chunk ticket of the game's own `ender_pearl` type (camera radius, at most 12; 2 s timeout, refreshed twice a second), so the server loads the chunks the camera flies to. Since 2.25.0 only chunks that are already saved are loaded, never generated, and only the nearest ones tick.

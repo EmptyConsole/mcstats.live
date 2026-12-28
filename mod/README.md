@@ -201,13 +201,13 @@ restart: going to 2.15.0 takes one more restart.
 
 ## Setup (once)
 
-The dashboard walks you through this: open it, choose **Create a server**, and follow the steps. In short:
+The dashboard walks you through this: open it, choose **Link a server**, and follow the steps. In short:
 
-1. **Install the mod** on the server: `mcstats-fabric-<version>+mc<minecraft>.jar` (Fabric; `mcstats-chat-…` up to 2.17.0) (from the dashboard's setup page) into the
-   server's `mods/` folder. The server needs Fabric Loader and the Minecraft version in `fabric.mod.json`;
-   the Fabric API pieces the mod uses are built into its jar (on Forge, `mcstats-forge-<version>.jar`, and the
-   server needs Forge). Restart the server once; that creates
-   `config/mcstats-chat.properties`.
+1. **Install the mod** on the server: download the jar for its software and Minecraft version from the setup page or
+   <https://mcstats.live/mod>, and put it in the server's `mods/` folder (`plugins/` on Paper). It's called
+   `mcstats-<fabric, paper or forge>-<version>+mc<minecraft>.jar` (`mcstats-chat-…` up to 2.17.0). A Fabric server needs
+   Fabric Loader but not Fabric API: the pieces the mod uses are built into its jar. Restart the server once; that
+   creates `config/mcstats-chat.properties`.
 2. **Connect it.** The setup page makes your server's key (it starts with `mcs_` and is shown once) and shows
    the file filled in. The one line that matters:
 
@@ -231,7 +231,7 @@ its first server only.
 ### Networks (2.18.0)
 
 Several servers behind a proxy (Velocity or BungeeCord) can share one mcstats page. Put the mod on every one of them
-(the lobby too), with the same `token=`, and give each a different name:
+(the lobby too, but not the proxy itself), with the same `token=`, and give each a different name:
 
 ```properties
 backend=survival
@@ -292,12 +292,12 @@ off is kept in `config/mcstats-commands-off.txt`, so it holds from the start of 
 Dashboard admins can watch the world from the dashboard's Liveview tab: the terrain around their camera, every
 online player, nearby mobs, inventories and chests, and a feed of what happens. Watching never changes the world.
 Those allowed controls can also run commands as the server console and move items in containers. The dashboard's
-[README](../README.md#liveview) describes the page; this is the server's side of it. What travels between the
+[README](../README.md#liveview-for-admins) describes the page; this is the server's side of it. What travels between the
 mod and the page, message by message, is in [PROTOCOL.md](PROTOCOL.md).
 
 **The website decides who gets in (2.22.0).** Everyone with the **Liveview** tick on the server's Admin → Roles page may
-watch, and everyone with **Liveview controls** may use the controls. Owners and admins have both from the start, and
-the site's operators can always do both. There's no key to enter. Taking a tick away ends an open view within
+watch, and everyone with **Liveview controls** may use the controls. Owners and admins have both from the start.
+There's no key to enter. Taking a tick away ends an open view within
 seconds. On the server you can still turn it off for everyone: `liveview=false` turns off all of Liveview and
 `liveview_control=false` only the controls (saved changes are picked up within a few seconds).
 
@@ -426,7 +426,7 @@ Built for every Paper release from 1.20.1 (Paper skipped 1.20.3, 1.21.2 and 26.1
 Before 1.20.6, where Paper has no command event, /mcstats and /liveview go straight into the game's own command
 dispatcher, which Paper turns into Bukkit commands (again after each reload).
 
-The Fabric mod's four mixins are replaced like this:
+The Fabric mod's mixins are replaced like this (the address a player typed to join needs none: Paper keeps it):
 
 | Fabric | Paper |
 | --- | --- |
@@ -455,7 +455,7 @@ Built for every Forge release from 1.20.1 (Forge skipped 1.20.5 and 1.21.2): jar
 1.20.6, 1.21–1.21.1, 1.21.3, 1.21.4, 1.21.5, 1.21.6–1.21.8, 1.21.9–1.21.10, 1.21.11, 26.1–26.1.2, 26.2, 26.3, 26.4
 and 26.4.1, each saying which Minecraft and Forge versions it takes in its `META-INF/mods.toml`.
 
-It uses the Fabric mod's four mixins as they are (`src/mixin`). What Fabric API gives the Fabric mod comes from Forge's
+It uses the Fabric mod's five mixins as they are (`src/mixin`). What Fabric API gives the Fabric mod comes from Forge's
 events (server start and stop, commands, ticks, players joining and leaving, deaths, block breaks, attacks, using items
 and blocks, data pack reloads), except the chat, /say, /me and server messages, which Forge has no event for once
 they've been sent: one more mixin, `PlayerListMixin` (`src/forge`), reads them where Fabric API does. Forge runs on SRG
@@ -589,22 +589,30 @@ To test a config file from your own computer, put a copy named `mcstats-chat.pro
 mod does and says what's wrong, without printing the secrets. Add `--check` to test without storing anything,
 or pass another file's path.
 
+## Settings
+
+In `config/mcstats-chat.properties` (`plugins/mcstats/mcstats-chat.properties` on Paper), which says what each one does too.
 
 | Key | |
 | --- | --- |
 | `token` | Your server's key from the dashboard's setup page (`mcs_…`) |
+| `backend` | On a network, this server's name on it ([Networks](#networks-2180)); blank on a single server (2.18.0) |
 | `record_chat` | `false` to keep players' chat, `/say` and `/me` out of the chat log and Liveview; web chat is then off too (2.16.0; default `true`) |
 | `afk_detection` | `false` to stop reporting who's AFK; the dashboard then shows no AFK time (2.17.0; default `true`; from 2.21.0 a file without it gets `afk_detection=true` added) |
 | `afk_after_minutes` | Minutes without input before a player is AFK, 1 to 60 (2.17.0; default `5`) |
 | `system_messages` | `false` to send only chat, without joins, leaves, deaths and advancements (default `true`) |
 | `web_chat` | `false` to stop showing chat sent from the dashboard (default `true`) |
 | `notice_every_15_minutes` | `false` to stop telling everyone on, every 15 minutes, that the server's stats are on mcstats.live; each player is still told once, 5 seconds after joining (2.20.0; default `true`) |
+| `notice_first_join_only` | `true` to send the message after joining only on a player's first join (2.24.0; default `false`; not in the file until you add it) |
 | `liveview` | `false` to turn Liveview off (default `true`; who may watch is set on the website, Admin → Roles) |
 | `liveview_control` | `false` to refuse commands and item moves from the dashboard, whoever they're from (default `true`) |
 | `liveview_camera_chunks` | Chunks of terrain sent around a viewer's camera, 2 to 12 (default `8`) |
 | `liveview_entity_blocks` | How far from a viewer's camera mobs are sent, in blocks, 0 to 128 (default `64`) |
 | `liveview_client_jar` | A Minecraft client jar to read textures and mobs' shapes from; blank downloads the official one |
 | `resource_pack` | Where custom items' looks come from (2.5.0): pack addresses (`https://…`) or paths on the server (a .zip or a folder), separated by commas, the first winning; blank uses server.properties' `resource-pack` plus Nexo's, Oraxen's or ItemsAdder's pack |
+| `auto_update` | `false` to stop the mod downloading newer versions of itself ([Updating itself](#updating-itself-2140-without-a-restart-from-2150); 2.14.0; default `true`) |
+| `update_without_restart` | `false` to keep a downloaded update for the next restart (2.15.0; default `true`) |
+| `auto_restart` | `when_empty` to restart the server for an update that needs it, once nobody has been on for 5 minutes; only if something starts it again (default `off`) |
 | `url` | Not in the file, and not needed: uploads go to `https://mcstats.live/api/ingest/chat`. Only add `url=` to send them to another copy of the site (a test one on your own computer, say), ending in `/api/ingest/chat` |
 
 A properties file made by an older version has none of the `liveview` keys (or `resource_pack`); add the ones you want to change.
@@ -620,9 +628,9 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-fabric-2.27.0+mc<mc>.jar (Fabric)
-                                 #   paper/<mc>/build/libs/mcstats-paper-2.17.0+mc<mc>.jar (Paper)
-                                 #   forge/<mc>/build/libs/mcstats-forge-2.17.0+mc<mc>.jar (Forge)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-fabric-<version>+mc<mc>.jar (Fabric)
+                                 #   paper/<mc>/build/libs/mcstats-paper-<version>+mc<mc>.jar (Paper)
+                                 #   forge/<mc>/build/libs/mcstats-forge-<version>+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version
 ./gradlew :paper-26.2:build      # one Paper version
 ./gradlew -p forge :26.2:build   # one Forge version
@@ -632,7 +640,7 @@ The Forge jars are a Gradle build of their own (`forge/`, with Architectury Loom
 for Forge), because its plugin can't be loaded next to Fabric's Loom in one build; `./gradlew build` runs it too. The
 first build of each Forge version sets Forge up, which takes several minutes.
 
-The source is in five parts: `src/main` is shared by all three; `src/mixin` has the four mixins the Fabric and Forge mods
+The source is in five parts: `src/main` is shared by all three; `src/mixin` has the five mixins the Fabric and Forge mods
 share; `src/fabric` is the Fabric entry point (`FabricEntry`) and `fabric.mod.json`; `src/forge` is the Forge entry point
 (`ForgeEntry`), its `PlayerListMixin` and `mods.toml`; and `src/paper` is the plugin (`PaperPlugin`, Bukkit's events in
 `PaperEvents`, the network watcher in `NetworkTap`) and its `plugin.yml`. All of it goes through the preprocessor

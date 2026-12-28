@@ -20,7 +20,8 @@ icons, the grass-block logo) without dressing up as the game.
   colour of its own instead (see "Accent and tab style"). Any other strong colour on a page belongs to a
   team, or to a state (good, warning, critical).
 - **Tight.** Panels are 14px apart, padding is small, and rows are close. Favour more data on screen
-  over breathing room. The space should feel efficently used (though not busy/cluttered) even on smaller windows and phones. However, remember to incorperate spacing where visually nessesary; don't make it cluttered that the user will be overwhelmed.
+  over breathing room, on small windows and phones too. But leave space where the eye needs it: never so
+  cluttered that it overwhelms.
 
 ## The name
 
@@ -33,9 +34,9 @@ hidden (cookies, storage keys, identifiers). Long documents (Terms, Privacy) say
 
 ## Colour tokens
 
-Always use the variable, never the hex. Dark follows the system unless the theme switch has set
-`data-theme` on `<html>`, so the dark values are declared twice in the stylesheet (media query and
-`:root[data-theme="dark"]`): change both.
+Always use the variable, never the hex. Every page is dark (`data-theme="dark"` on `<html>`) until someone picks light
+with the theme switch; the media query is only a fallback. The dark values are declared twice in the stylesheet (the
+media query and `:root[data-theme="dark"]`): change both.
 
 | Token | Light | Dark | Used for |
 | --- | --- | --- | --- |
@@ -94,7 +95,7 @@ Layering, from back to front: `--page` → `--surface` (panel) → `--surface-2`
 
 ## Type
 
-Fonts load from Google Fonts in [public/index.html](public/index.html).
+Fonts load from Google Fonts in every page's `<head>` ([public/index.html](public/index.html), for one).
 
 | Token | Face | Use at exactly | For |
 | --- | --- | --- | --- |
@@ -194,7 +195,7 @@ nothing behind them. `apple-touch-icon.png` stays square and opaque: iOS rounds 
 | Colour swatch | `.srv-swatch` | a raised button (`--raise`, frame), `padding: 6px 12px 6px 8px`, 16px colour square, 13px/600; chosen: `--picked` with `--picked-line` |
 | Quiet button | `.btn-quiet` | transparent, `--muted`, `padding: 4px 10px`; hover `--surface-2` |
 | Text input | `input`, `textarea`, `.adm-input` | every text, email, password, search, url, number and date field, and every textarea: 1px `--edge` border, `--surface-2`, `--ink`, no radius. `.adm-input` is 13px with `padding: 4px 8px`. Placeholder `--muted`. Autofill is painted `--surface-2` too. The search field in the search popover stays borderless |
-| Dropdown | `select:not(.tile-select)` | the same box as a text input; caret is a 10×6px pixel arrow in `--muted`, 9px from the right, `padding-right: 28px`. Options use `--surface` and `--ink`. `.tile-select` (a dropdown inside a sentence, including the season picker) stays transparent. A long list (time zones) gets `data-search`: a search box at the top of the list (`.mc-select-search`, sticky, a hairline under it) that narrows it as you type An option with `data-hint` has a line under its label saying what it does (12.5px, `--ink-2`), as a Discord channel's settings do. |
+| Dropdown | `select:not(.tile-select)` | the same box as a text input; caret is a 10×6px pixel arrow in `--muted`, 9px from the right, `padding-right: 28px`. Options use `--surface` and `--ink`. `.tile-select` (a dropdown inside a sentence, including the season picker) stays transparent. A long list (time zones) gets `data-search`: a search box at the top of the list (`.mc-select-search`, sticky, a hairline under it) that narrows it as you type. An option with `data-hint` has a line under its label saying what it does (12.5px, `--ink-2`), as a Discord channel's settings do. |
 | Language menu | `.lang-pick` | a dropdown with a 12px pixel globe before what's picked, each language named in its own words in the list. In a server's footer it's a `.tile-select` beside the time zone menu, showing the language's name. In the landing page's top bar it's a 28px block like the light/dark switch beside it (`--surface-2`, 12.5px/600 `--ink-2`), showing the short name (EN, DE) so the bar keeps its shape; under 600px it's a 28px square with the globe alone. The switch and the menu are one group (`.top-prefs`) that wraps as one |
 | Checkbox | `input[type=checkbox]` | 16×16, set in like an inventory slot (cut corners, dark top-left and light bottom-right); ticked: `--good` with the white pixel check (`--pixel-check-white`) and a drop. The /new checklist is the same box at 20×20 |
 | Radio | `input[type=radio]` | 16×16 set-in square; chosen: a 6px `--series-1` square in the middle. `.wiz-vis-radio` is hidden; its card is the control |
@@ -212,7 +213,7 @@ nothing behind them. `apple-touch-icon.png` stays square and opaque: iOS rounds 
 | Ready dialog | `.ready-dialog` | the first time setup is finished: 440px, frame + lift, a light backdrop (black at 35%); title `400 30px/1.1 var(--px-30)` with a 30px X; two `.ready-row`s (`--raise`, frame, 14px padding, a 24px pixel picture in `--series-1`, 15px/700 title over a 13px `--ink-2` line, a pixel chevron); a quiet Not now. A click outside closes it |
 | Checklist box | `.wiz-check-head input` | the checkbox above, at 20×20; a ticked row takes a 10% `--good` wash |
 | Visibility choice | `.wiz-vis` | two raised options (Private, Public) side by side, one column under 520px; the picked one `--picked` with the green line under it |
-| Edition choice | `.wiz-vis.mod-edition` | the same two options for Fabric and Paper (public/js/shared/ui.js `editionChoice`), on /mod, /new and Admin → Mod and commands; nothing picked until the owner picks (or the server's mod said), and the steps for the picked one appear under it |
+| Edition choice | `.wiz-vis.mod-edition` | the same options for Fabric, Paper and Forge (public/js/shared/ui.js `editionChoice`), on /mod, /new and Admin → Mod and commands; nothing picked until the owner picks (or the server's mod said), and the steps for the picked one appear under it |
 | Top bar | `.top` | left is the server: `.top-id` (name, then its status as a plain 8px square and 13px `--ink-2` text, no box), a 1px `--edge` rule, the tabs. Right is the visitor's own: search, Save, account, theme, each a 28px control set in (`--surface-2`, cut corners). A long name is cut short with its whole name as the tooltip; controls never shrink, and tabs that don't fit scroll sideways with Admin kept at the end. Tabs: Activity, Combat, Chat log, then Liveview and Admin for those allowed. 861–1100px: the status is its square alone. Under 860px: two rows (server and controls, then the tabs). Under 600px the name takes what the controls leave, the status is its square, and the tabs scroll sideways |
 | Cracked/premium tag | `.auth-tag` | beside the status in the top bar: a plain 22px tag (no shadow), 12.5px/600 `--ink-2` on `--surface-2` tinted 14% with the state (`--warning` cracked, `--good` premium), and a 9×12px pixel padlock (6×8 at 1.5×) in a darker shade of it, which lights up in the state's own colour, with a stronger tint, on hover; an ordinary arrow cursor: shut for premium, its shackle sprung open for cracked. 861–1100px and under 600px: the lock alone. Hover, keyboard focus or a tap opens its card under it (a tooltip: frame + lift, 280px); under 600px the card spans the screen under the bar. The landing page's partner banner wears it at 26px in the banner's own white-on-dark |
 | Save button | `.save-btn` | a set-in 28px control with a 10×12 pixel bookmark and "Save"; saved: the bookmark filled in `--series-1`, icon only (as it is under 900px) |
@@ -243,7 +244,7 @@ later close. A new page or Admin section adds its question to `REACH` or `REACH_
 ## Charts
 
 - Drawn as SVG directly on the panel surface; gridlines `--grid`, axes and tick labels `--axis` / `--muted`.
-- One series is blue (`--series-1`). Several series are team colours first, then `--series-2`, `--series-3`.
+- One series is the accent (`--series-1`). Several series are team colours first, then `--series-2`, `--series-3`.
 - Heatmaps use `--lv0`…`--lv4` only.
 - AFK time is never a colour of its own in a chart: it is the same colour paler. A bar's AFK part is its top, at 46%
   (`.dbar.afk`, in the bar's own or its team's colour); a leaderboard bar's is its far end, under a veil of the panel
@@ -304,7 +305,7 @@ later close. A new page or Admin section adds its question to `REACH` or `REACH_
 
 ## Liveview
 
-The Liveview tab ([public/js/dashboard/liveview.js](public/js/dashboard/liveview.js), admins only) is built from the same parts as the
+The Liveview tab ([public/js/dashboard/liveview.js](public/js/dashboard/liveview.js); for admins, and for visitors where a server lets them in) is built from the same parts as the
 rest: a page title with a segmented control for its sections, panels, number tiles, tables. Three things are its own.
 
 **The stage** (`.lv-stage`) is the 3D view: `--stage` behind it, `height: clamp(360px, 62vh, 760px)`, no frame of
@@ -318,7 +319,7 @@ Everything that floats over it follows the floating-layer recipe, so it reads ov
 | Following bar, error banner | `.lv-follow`, `.lv-banner` | centred, 52px from the top, frame + lift; the banner adds `inset 3px 0 0 var(--critical)` |
 | Camera position | `.lv-hud b`, `.lv-hud button` | `400 20px/1.1 var(--px-20)`, white, `text-shadow: 2px 2px 0 rgba(0,0,0,.6)`: the game's debug text. In the Liveview tab it's a button that turns into a field to type coordinates in, on 65% black with a 2px accent underline |
 | Touch controls | `.lv-pad`, `.lv-big` | bottom left, 14px in: a round stick, 104px across. Round on purpose, the one exception to the shapes above: black at 38% with a 2px white edge at 45%, a white knob, solid while held. Bottom right, 14px in, fullscreen as a 44px `.btn` with only its icon. Both hidden while a screen or list is open. The chat above them is drawn at about 4/3 instead of 2 |
-| Slider | `.lv-range input` | 6px set-in track (`--surface-2`, 1px `--edge`), 10×18px square blue handle |
+| Slider | `.lv-range input` | 6px set-in track (`--surface-2`, 1px `--edge`), 10×18px square handle in the accent |
 | Key cap | `.lv-keys kbd` | 11.5px/700, 18px tall, `--raise`, `0 0 0 1px var(--edge), 0 2px 0 var(--pit)` |
 | Key that can be changed | `.lv-cap` | the same cap with a 65% accent edge; solid accent while it waits for a key, `--critical` when it has none |
 | Command being typed | `.lv-chat-input.command` | `14px/20px ui-monospace` on 72% black; the command white, fixed words `#b8b8b8`, arguments in turn the game's aqua, yellow, green, light purple, gold |
@@ -394,7 +395,7 @@ has is a bug.
   another carried item in the hand. It's always the same one player (`HOME_PLAYER`); other names lead to their own pages.
 - **The chat log**: real rows (grouping, join and leave lines, deaths in the red band, advancements and kill weapons
   in game colours with tooltips), the message box, and the who's-online bar. The box is off for anyone who can't talk
-  there, and a line under it (`.home-chat-note`) says why, with a button to where that's put right.
+  there, and one link in the box's place (`.home-chat-cta`) says what to do about it and leads there.
 - **More**: three panels: Busiest times (the real `.weekgrid`), Fights (the top five of the last 7 days in the real
   `.cb-table`) and the death log, cut to the height of the other two and fading out at the bottom.
 - **Liveview**: the dashboard's own view with the notes above it (`.ld-notes`): what the demo leaves out, as plain text, and on
@@ -415,7 +416,7 @@ has is a bug.
   description, in the first window's bar, once at the top left over the three small panels, and over Liveview while
   that's the server's own world. Nothing made up ever has it.
 - Clicking a player anywhere leads to their page on the server's own site.
-- **In the visitor's language**: the language menu at the right of the top bar puts the whole page in one of 16
+- **In the visitor's language**: the language menu at the right of the top bar puts the whole page in one of 17
   languages (all but the Liveview example, the players' chat and the game's own messages), dates and numbers too.
   Under 860px the top bar's right-hand group (buttons, the switch and the language) stays together at the right
   edge, and where a long language makes it too wide for one row it wraps inside itself, still against the right.
@@ -440,12 +441,10 @@ page's top bar (its section links and **Link a new server**), its sky behind the
 one `.site-card` (`.join-card`, 460px) floating in the sky, so it has the floating layer's shadow (frame + lift)
 instead of a panel's; its button runs the width of the card.
 
-- **Two steps**: the server's name, then its password only if it needs one. The steps slide in 14px from the side
-  they go to (0.28s), and the password step shows the server set into the card (`.join-server`: `--surface-2`, cut
-  corners, the name as typed over the address it makes, a quiet **Change**).
-- **Back** (`.join-back`, a plain `.btn` with a 5×5 pixel arrow) sits to the left of the card, above it under 760px.
-  On the password step it goes back to the name; on the name, to the page before when that was ours, else it says
-  **Home**.
+- **One form**: the server's name and its password, with a line saying a public server has none (`.join-pass-note`), then
+  **View stats**. What went wrong is said under the button.
+- **Back** (`.join-back`, a plain `.btn` with a 5×5 pixel arrow) sits to the left of the card, above it on a small screen.
+  It goes to the page before when that was ours, else it says **Home**.
 - **Partners** (`.join-partners`): under the card, a small white label and two of the landing page's partner banners made
   small (`.join-partner`: 40px icon, name in the pixel font, the icon's art behind, a pixel `>` at the right). The whole
   banner is a link; its frame turns light and the `>` steps right on hover.
@@ -512,7 +511,6 @@ headed by its name (15px/700 with a muted "settings"), its settings in a 640px c
 Server section's checkbox rows; text is an admin text box up to 340px (a list of ids up to 520px in a 12.5px fixed
 face, with a muted example as placeholder); a choice of a few is a `.seg`.
 
-
 The MMOCore extension (`.rpg-…`, [public/extensions/mmocore/](public/extensions/mmocore/)) is built from the same parts, with
 more color than the rest of the site, since an RPG character is a lot of different things side by side. Each
 profession, attribute and kind of stat keeps one color everywhere (its bars, an 8px key square before its name, the
@@ -537,7 +535,7 @@ night). A class's bars (its level, its share, its players on the RPG tab) are it
 | Class breakdown | `.rpg-hbar` | labelled bars, each in its class's color; the picked one `--picked` with `--picked-line` |
 | Money | `.rpg-money` > `.rpg-cash` | a player's Money section: number cells joined by 1px `--edge` lines like the tiles, Net worth first across the row on a 7% wash of its color; label 13px/500 `--ink-2` after an 8px key square, amount `400 30px var(--px-30)` (short), the exact amount and the rank (600 `--ink-2`) in 12px under it. Currency colors: balance `--rpg-amber`, bank `--rpg-teal`, total `--rpg-green`. Sky Banker's account beside it (`.rpg-bank`: tier, an 8px fill of the limit, interest and next tier as a fact list); the money over time below, a line (not steps) with round joins |
 | Richest | `.rpg-money-table` | a column per currency and the total; the sorted column's heading is a quiet button picked with 13% of the accent and its cells 7%, as Combat's leaderboard |
-| Collections | `.rpg-colls` > `.rpg-coll` | a `.seg` of categories (an 6px key square in the category's color, then "started/all" in 11.5px `--muted`); a grid of set-in cards (`--surface-2`, cut corners, 190px min): 24px item icon, name 13px/600, the roman level in `--px-20` (MAX in the category's color, on a 12% wash), a 4px bar, "amount / next" in 11.5px `--muted`. Category colors: farming amber, mining blue, combat red, foraging green, fishing teal. Not started: hidden behind a quiet "Show the N not started" |
+| Collections | `.rpg-colls` > `.rpg-coll` | a `.seg` of categories (a 6px key square in the category's color, then "started/all" in 11.5px `--muted`); a grid of set-in cards (`--surface-2`, cut corners, 190px min): 24px item icon, name 13px/600, the roman level in `--px-20` (MAX in the category's color, on a 12% wash), a 4px bar, "amount / next" in 11.5px `--muted`. Category colors: farming amber, mining blue, combat red, foraging green, fishing teal. Not started: hidden behind a quiet "Show the N not started" |
 
 ## Motion
 

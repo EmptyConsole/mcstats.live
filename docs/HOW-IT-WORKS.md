@@ -19,7 +19,7 @@ It runs on Cloudflare (Workers, Durable Objects, D1), so nothing needs to stay o
   which stores them in that server's own database. It also shows chat typed on the dashboard in game (web chat).
   See [mod/README.md](../mod/README.md) for setup, and [mod/CHANGELOG.md](../mod/CHANGELOG.md) for what each of its
   versions added.
-- **Liveview** (for admins, and visitors if they switch that on; optional): a fourth tab that shows the world as it is right now, in 3D, straight from
+- **Liveview** (for admins, and visitors if they switch that on; optional): a tab that shows the world as it is right now, in 3D, straight from
   the server mod: fly a camera through the terrain, follow a player, open inventories and chests, read what's
   happening. Who may is set on Admin → Roles (see [Liveview](#liveview)).
 - **Discord bot** (optional): one bot for the whole site. An owner adds it to their Discord server from
@@ -44,14 +44,14 @@ The look of the dashboard (colors, type, the 2px pixel shapes, spacing, componen
 
 | Folder | What's in it |
 | --- | --- |
-| `src/` | The Worker. `index.js` is its entry; the rest is in a folder per part of the site: `core/` (a server's object, its database and API), `accounts/` (accounts, cookies, roles), `site/` (the site's own API, site analytics), `stats/` (what's recorded and read back, feature by feature), `live/` (the objects holding WebSockets: web chat, the live list, Liveview), `admin/` (the Admin page), `pages/` (what's put on a page before it's drawn: layout, look, language, extensions), `mod/` (what the Worker knows about the mod's versions) and `discord/` (the bot). |
-| `public/` | What's served as it is. Pages at its top (a file's name is its address), with `style.css`. Scripts under `js/`: `dashboard/` (a server's pages), `home/` (the landing page), `site/` (join, new, account, servers, site analytics), `shared/` (used by more than one) and `analytics/`. Then `icons/`, `i18n/` (the dictionaries), `extensions/<id>/`, `downloads/` (the mod's jars), `partners/` and `trims/`. |
+| `src/` | The Worker. `index.js` is its entry; the rest is in a folder per part of the site: `core/` (a server's object, its database and API), `accounts/` (accounts, cookies, roles), `site/` (the site's own API, site analytics), `stats/` (what's recorded and read back, feature by feature), `live/` (the objects holding WebSockets: web chat, the live list, Liveview), `admin/` (the Admin page), `pages/` (what's put on a page before it's drawn: layout, look, language, extensions), `mod/` (what the Worker knows about the mod's versions), `usage/` (the weekly limits), `moderation/` (flagged players and their recordings) and `discord/` (the bot). |
+| `public/` | What's served as it is. Pages at its top (a file's name is its address), with `style.css`. Scripts under `js/`: `dashboard/` (a server's pages), `home/` (the landing page), `site/` (join, new, account, servers, and the operators' pages), `shared/` (used by more than one) and `analytics/`. Then `icons/`, `i18n/` (the dictionaries), `extensions/<id>/`, `downloads/` (the mod's jars), `partners/` and `trims/`. |
 | `mod/` | The Fabric mod, Paper plugin and Forge mod ([mod/README.md](../mod/README.md)). |
 | `test/` | The tests, in folders named like `src/`'s, plus `extensions/`. |
 | `scripts/` | At its top, what the tests, the build and a mod release run. `dev/` makes test servers and previews, `discord/` sets the Discord app up, `legacy/` is the old single-server database's tools. |
 | `directory-migrations/`, `migrations/` | The directory database's migrations; the old single-server database's (frozen). |
 | `brand/` | Images for outside services (the Discord app, Modrinth, Google's sign-in screen). Not served. |
-| `docs/` | This file. |
+| `docs/` | This file, and [BENCHMARKS.md](BENCHMARKS.md): what the mod costs a server, with the raw numbers in `benchmarks/`. |
 
 ## Deploy
 
@@ -62,8 +62,8 @@ npx wrangler d1 create mcstats-directory     # paste its database_id into wrangl
 npm run dir:migrate:remote
 openssl rand -base64 48 | npx wrangler secret put SESSION_SECRET
 npx wrangler secret put RESEND_API_KEY        # sends account codes; EMAIL_FROM's domain must be verified in Resend
-npx wrangler secret put SUPER_ADMIN_EMAIL     # you: can do everything on any server you sign in to
-npm run build:mod                             # the Fabric and Paper jars that /new offers (needs Java 25; Java 21 is fetched for the 1.21.x Paper jars)
+npx wrangler secret put SUPER_ADMIN_EMAIL     # you: runs the site's own pages (/internal); on a server you're only what its list says
+npm run build:mod                             # the Fabric, Paper and Forge jars that /new offers (needs Java 25; Java 21 is fetched for the 1.21.x Paper jars)
 npm run deploy
 ```
 
@@ -74,7 +74,7 @@ Interactions Endpoint URL `https://<site>/api/discord/interactions`, the OAuth2 
 `https://<site>/api/discord/oauth`, and `npm run discord:commands` once.
 
 Signing in with Google is optional too: without its settings the Google button isn't shown. To switch it on, see
-[Sign in with Google](#sign-in-with-google): in short, an OAuth client in Google Cloud Console with the redirect
+[Sign in with Google](#sign-in-with-google-srcaccountsgooglejs): in short, an OAuth client in Google Cloud Console with the redirect
 `https://<site>/api/account/google/callback`, its Client ID as `GOOGLE_CLIENT_ID` in `wrangler.jsonc` and its secret
 as the `GOOGLE_CLIENT_SECRET` secret.
 
@@ -160,7 +160,8 @@ without stopping the mod like this:
   the server's id, and sent only to that server's pages (`Path=/<server>`, HttpOnly, Secure, SameSite=Lax). Joining A
   gives nothing on B. An mcstats **account** is signed in site-wide, but it's nobody on a server until it's a member
   there: being a member of A makes you nobody on B.
-- **Roles** are per server: `owner`, `admin`, `member` (src/accounts/roles.js), each a starting set of the five permissions.
+- **Roles** are per server: `owner`, `admin`, `mod`, `member` (src/accounts/roles.js), each a starting set of the six permissions
+  (see the dashboard, chat, admin, Liveview, Liveview's commands, Moderation).
   Owners and admins can do the same things (the Roles tab, the address, password and visibility, Discord linking),
   except that only an owner makes owners, and no one changes or removes an owner.
   Every admin check asks "is this email an admin *of this server*".
@@ -224,9 +225,10 @@ log is left empty.
 
 ## Admin page
 
-`#/admin` (linked in the footer for admins only) is one page with a menu down the left: **Players**, **Teams**,
-**Layout**, **Server**, **Extensions**, **Chat and deaths**, **Mod and commands**, **Connection and data**, **Analytics**, and, for
-owners and admins, **Roles**. **Moderation** is there too, and is all a mod sees. On a
+`#/admin` (the **Admin** tab, for admins only) is one page with a menu down the left: **Players**, **Teams**,
+**Layout & UI**, **Server**, **Extensions**, **Liveview**, **Discord**, **Network**, **Roles** (owners and admins only),
+**Moderation** (all a mod sees), **Chat and deaths**, **Mod and commands**, **Connection and data**, **Analytics**,
+**Performance**, **Usage**, **Import data** and **Export data**. On a
 phone the menu is a strip that scrolls sideways. One Save bar at the bottom covers every section. It only
 appears when something is unsaved, lists each change, and puts a count on the section it belongs to. Reset
 puts that draft back. Nothing on the site changes until Save, and Save applies all of it or none of it.
@@ -388,8 +390,8 @@ plugin (2.11.0, with PlaceholderAPI) sends each online player's catches, unique 
 ranks (`rpg.fishing`), and one player's report carries the plugin's top ten of each ([mod/README.md](../mod/README.md)).
 It's kept for every server (`fishing_stats`, `fishing_history` a row whenever a count changed, `fishing_top`; schema
 v13), and the extension switches itself on with the first upload that has it. With it on, a player's page gets a
-**Fishing** card after Combat (and the Bounty card): their three counts, each with their place on the server, a bar to
-#1 and how many behind; a click on one picks what the rest follows: that count over 90 days, and the top fishers (the
+**Fishing** card after Combat (and the Bounty card): their three counts, each with their place on the server, a bar to #1
+and how many behind; a click on one picks what the rest follows: that count over 90 days, and the top fishers (the
 plugin's own list, which counts players the site hasn't seen; until the mod has sent it, one worked out from the
 players reported, said underneath), with them highlighted and their own row added when they're further down. A rank
 the plugin didn't give is worked out the same way. `GET /api/fishing/player?name=`, only where it's on; hidden players
@@ -401,7 +403,7 @@ are left out.
 plugin (2.12.0, with PlaceholderAPI) sends each online player's class (`rpg.wysternclass`, `""` for none). It's kept
 with their gear report (`gear.wysternclass`, src/stats/gear.js), so there's no table or route of its own, and the extension
 switches itself on with the first upload from a server with the plugin. With it on, a player's page shows their class
-under their name, plain text in the game's aqua, first on that line; a player with no class has none. The MMOCore RPG
+under their name, a badge with the class in the game's aqua, first on that line; a player with no class has none. The MMOCore RPG
 extension then shows this class instead of its own: no MMOCore class badge under the name, and on its Character card
 this class (cyan, no icon) beside the level, or none. MMOCore's class still gives the level cap and the XP bar's colour
 there, and its RPG tab and teams from classes still use MMOCore's.
@@ -575,27 +577,6 @@ with the team they were on then: their playtime in the by-team charts and their 
 show the team they're on now). Each player's row opens an editor of their earlier teams, oldest first, with a bar of
 the season in the teams' colors: move the moment a stretch ended (to the minute), change which team (or no team)
 they were on in it, add a stretch, or remove one. Removing the earlier team makes the new one count for everything.
-The Mod connection card shows both halves of the server mod's connection: its uploads (chat, stats, and who's online,
-sent every 20 seconds whatever web chat is set to) and its live link (web chat and Liveview's handshake). **Test
-connection** checks all of it with nothing shown in game: it waits up to 30 seconds for the mod's next upload (the
-Tenant notes each one in memory, `modHeard()` in src/core/tenant.js), sends a round trip over the live link when it's open,
-and says whether the status check finds the server up; with the server up and the mod silent it offers the jar for
-the server's software, since a jar for the wrong edition is the usual cause. So a server with web chat off can still
-be tested. With web chat off and the live link closed on a mod from 2.8.0, Liveview is off in its config too
-(`liveview=false`), and the card and the Liveview tab say that, with the steps to turn it on (`lv_off` in
-src/live/liveview.js), rather than that the mod is too old. When the server's admin has switched web chat
-off in the mod's config (`web_chat=false`), mods from 2.8.0 still open that link for Liveview and say so when they
-connect (`X-MCS-Web-Chat: off`; the card shows "Connected, web chat off", and ServerLink refuses chat with reason
-`off`). Older mods never open it, but from 2.7.0 say so with each upload (`X-MCS-Web-Chat: off`). The card, the Chat log's message box, Liveview and the Discord bot's status then say web chat
-was turned off on the server, rather than that the server isn't connected (`webChatOff()` in src/live/link.js; it lapses
-5 minutes after the last upload that said so). Every upload that gets in is answered with the server's page
-(`X-MCS-Page`, src/index.js `ingest()`), as the link's hello is: mod 2.7.1 and newer link to it in their "stats are
-tracked by mcstats" notice and `/mcstats` menus, so those work with web chat off too.
-
-From 2.31.0 each upload also says whether the mod records chat (`X-MCS-Record-Chat`). With `record_chat=false` the
-Chat log page is only for the server's admins: everyone else gets no tab, no links to it, and Activity at its address
-(`noteRecordChat()` in src/core/tenant.js, `chatLogShown()` in app.js), and admins see a note over it that only they do. It stays that way while the server is down, and on
-a network it takes every backend having it off. The chat API still answers, since Liveview's recent activity reads it.
 
 ### Roles (who may do what)
 
@@ -648,6 +629,45 @@ nothing, so there it only counts in game.
 
 The old `ADMIN_EMAIL` secret only matters once: `scripts/legacy/copy-tenant.mjs` makes those emails admins of the first
 server. Players, teams, real names, chat emails and eggs are changed on the page; there is no roster file to keep in step any more.
+
+### Mod and commands
+
+This section has the mod's download (every jar, starting on the one for the Minecraft version the server
+runs), what changed when a newer one is out, and its in-game commands (`src/mod/commands.js`). Each `/mcstats`
+command has a switch, saved as it's clicked: one that's off is gone in game for everyone (it doesn't run, and
+leaves tab completion, `/mcstats help`, the menus and the list on the Activity page). `/mcstats help` always stays,
+and the `/liveview` commands are listed to read. The mod hears at once over its connection, and again every time it
+connects; it needs mod 2.4.0, and an older mod keeps every command. Both lists show what the server's own mod has: its
+uploads say which version it is (`MOD_VERSIONS`; the oldest, on a network), commands newer than that are left out, and
+`/mcstats page` shows as `/mcstats link` before 2.32.0. The same section decides whether the **In-game
+commands** box on the Activity page starts closed (it does unless switched off; its heading opens it).
+
+### Connection and data
+
+The Mod connection card shows both halves of the server mod's connection: its uploads (chat, stats, and who's online,
+sent every 20 seconds whatever web chat is set to) and its live link (web chat and Liveview's handshake). **Test
+connection** checks all of it with nothing shown in game: it waits up to 30 seconds for the mod's next upload (the
+Tenant notes each one in memory, `modHeard()` in src/core/tenant.js), sends a round trip over the live link when it's open,
+and says whether the status check finds the server up; with the server up and the mod silent it offers the jar for
+the server's software, since a jar for the wrong edition is the usual cause. So a server with web chat off can still
+be tested. With web chat off and the live link closed on a mod from 2.8.0, Liveview is off in its config too
+(`liveview=false`), and the card and the Liveview tab say that, with the steps to turn it on (`lv_off` in
+src/live/liveview.js), rather than that the mod is too old. When the server's admin has switched web chat
+off in the mod's config (`web_chat=false`), mods from 2.8.0 still open that link for Liveview and say so when they
+connect (`X-MCS-Web-Chat: off`; the card shows "Connected, web chat off", and ServerLink refuses chat with reason
+`off`). Older mods never open it, but from 2.7.0 say so with each upload (`X-MCS-Web-Chat: off`). The card, the Chat log's message box, Liveview and the Discord bot's status then say web chat
+was turned off on the server, rather than that the server isn't connected (`webChatOff()` in src/live/link.js; it lapses
+5 minutes after the last upload that said so). Every upload that gets in is answered with the server's page
+(`X-MCS-Page`, src/index.js `ingest()`), as the link's hello is: mod 2.7.1 and newer link to it in their "stats are
+tracked by mcstats" notice and `/mcstats` menus, so those work with web chat off too.
+
+From 2.31.0 each upload also says whether the mod records chat (`X-MCS-Record-Chat`). With `record_chat=false` the
+Chat log page is only for the server's admins: everyone else gets no tab, no links to it, and Activity at its address
+(`noteRecordChat()` in src/core/tenant.js, `chatLogShown()` in app.js), and admins see a note over it that only they do. It stays that way while the server is down, and on
+a network it takes every backend having it off. The chat API still answers, since Liveview's recent activity reads it.
+
+**Fill gaps now** looks for checks that were missed and fills in what can be known, as the hourly job does
+(see [Missed checks](#missed-checks-outages)).
 
 ### Analytics
 
@@ -821,7 +841,7 @@ every 15 seconds while the page is open (`?live=1`), with the picked range's ave
 ## Liveview
 
 `#/live`, the **Liveview** tab, is only there for accounts with the **Liveview** permission (see
-[Roles](#roles-who-may-do-what); by default, the `ADMIN_EMAIL` logins). It shows the Minecraft world
+[Roles](#roles-who-may-do-what); by default, the server's owners and admins). It shows the Minecraft world
 live: the terrain around your camera with the game's own textures, every online player, the mobs around them, and
 a feed of what happens. The server mod (2.0.0 or newer) does the work; nothing about the world is stored here.
 It used to be a separate mod with its own web page and passwords, and is now part of this one.
@@ -994,7 +1014,7 @@ On a network they pick among the servers that have a public location.
   both in the directory database's `site_settings` instead, key `home_demo` (`src/live/democonfig.js` has their shape). They go only to that server's mod and its admins' own pages. Everything a visitor's page is sent is
   measured from the location itself, unless those admins switch coordinates on. Never write them in the repository.
 - **Without the setting**, on a dev server for example, or until there's a mod or a copy to show, the page has a small
-  made-up world instead (`public/js/home/homelive.js`).
+  made-up world instead (`public/js/home/homelive.js`). It's worked out in a worker (`public/js/home/homeworld.js`), so the page doesn't stall meanwhile.
 - The page draws with the dashboard's own `public/js/dashboard/liveview.js`, given hooks by `public/js/home/homelivedemo.js`.
 
 ## Moderation
@@ -1331,16 +1351,6 @@ everything already recorded and nothing is rewritten; delete the row and the acc
 messages still show the name they were sent under (with the main account's team color). Admins do this on
 Admin → Players, where a player's row lists the accounts that merge into it.
 
-**Mod and commands** has the mod's download (every jar, starting on the one for the Minecraft version the server
-runs), what changed when a newer one is out, and the mod's in-game commands (`src/mod/commands.js`). Each `/mcstats`
-command has a switch, saved as it's clicked: one that's off is gone in game for everyone (it doesn't run, and
-leaves tab completion, `/mcstats help`, the menus and the list on the Activity page). `/mcstats help` always stays,
-and the `/liveview` commands are listed to read. The mod hears at once over its connection, and again every time it
-connects; it needs mod 2.4.0, and an older mod keeps every command. Both lists show what the server's own mod has: its
-uploads say which version it is (`MOD_VERSIONS`; the oldest, on a network), commands newer than that are left out, and
-`/mcstats page` shows as `/mcstats link` before 2.32.0. The same section decides whether the **In-game
-commands** box on the Activity page starts closed (it does unless switched off; its heading opens it).
-
 ## Getting the mod
 
 The jars are in `public/downloads/` (kept in git, so a deploy from a push serves them): `mcstats-fabric-*.jar` is the
@@ -1395,7 +1405,7 @@ Two things, separately:
   is kept as it is (not hashed) in the server's own object so admins can copy it again, and a link that no longer
   works leads to `/join`, which says so.
 - **Being someone**: an **mcstats account**, an email address and a password (or a Google account: see
-  [Sign in with Google](#sign-in-with-google)), signed in for the whole site at
+  [Sign in with Google](#sign-in-with-google-srcaccountsgooglejs)), signed in for the whole site at
   `/account` (**Sign in** at the top of any page leads there). One account is used on every server; what it may do on
   each is that server's own business (Roles, above). Someone who can look at a server becomes a **member** of it by
   choosing to (**Sign in** on its page, then "Continue as…"): it's asked for rather than automatic, because a server's
@@ -1591,7 +1601,7 @@ site's numbers, but no server names). Without the token the page says so. Withou
 
 ## Site analytics
 
-`/internal/analytics` and `/internal/github` ([Internal pages](#internal-pages); `src/site/siteanalytics.js`, `src/site/census.js`, `public/js/site/site-analytics.js`) are mcstats' own
+`/internal/analytics` and `/internal/github` ([Internal pages](#internal-pages); `src/site/siteanalytics.js`, `src/site/census.js`, `public/js/site/site-analytics.js`) are mcstats's own
 dashboard about itself, for the site's operators: the numbers a page-view tool like Google Analytics can't see,
 because they live behind sign-in or inside each server's own objects. Nothing on the site links to it.
 
@@ -1686,7 +1696,7 @@ started, never who: no email, server name, server address, key or file name goes
 | Event | When | Parameters |
 |---|---|---|
 | `cta_click` | a link to `/join`, `/new`, `/account` or `/mod` is clicked | `cta` (`join`, `create`, `sign_in`, `get_mod`), `ui_location`, `from_page` |
-| `mod_download` | a mod jar's download button is clicked | `loader` (`fabric`, `paper`), `mc_version`, `mod_version`, `ui_location`, `from_page` |
+| `mod_download` | a mod jar's download button is clicked | `loader` (`fabric`, `paper`, `forge`), `mc_version`, `mod_version`, `ui_location`, `from_page` |
 | `contact_click` | a way to reach us is clicked: the chips on the landing page and at the foot of a server's pages | `method` (`discord`, `email`), `ui_location` (`contact_admin_usage`, `contact_home`, …), `from_page` |
 | `partner_click` | something on a partner's banner is clicked | `action` (`stats`, `website`, `address`), `ui_location`, `from_page` |
 | `discord_add_click` | "Add to Discord" on Admin → Discord | `ui_location`, `from_page` |
@@ -1745,16 +1755,18 @@ connections; the page reconnects by itself.
 
 ## Dashboard
 
-- **Header**: S1 / S2 switch between seasons. When the season has a roster, **IGN / Name** switches every player's name
+- **Header**: a tab for each page: Activity, Combat, Chat log, the extensions' own, Liveview for those who may see it, and Admin for
+  admins, who can pin admin pages there too. When they don't fit, they scroll sideways and Admin stays in view. The footer has the
+  **Season** menu. When the season has a roster, **IGN / Name** switches every player's name
   (leaderboard, online chips, charts' who-was-online, chat, player pages and cards) between their in-game name and their
   real name, with the other one on hover; the choice is remembered in the browser. On the leaderboard, names are in
-  their team's color (red or blue), and player pages show the team.
+  their team's color, and player pages show the team.
   **Find a player** (the search box beside it, or `/`) lists everyone seen this season, matching in-game or real
   names as you type (online players first when it's empty); picking one opens their player page.
 
 - **Home**: an About header (the server's icon, name and description, once an admin has set one), live status and online players, stat tiles, players online over time, daily activity bars,
   leaderboard (bars in each player's team color; beside Busiest times it ends where that card does and scrolls in place past that, the next row fading out), and busiest hours as a week calendar (days across, hours down)
-  that can show everyone, one team in its color, or both teams blended by their share, with everyone's average by hour of day as bars under it. How its switch offers the teams is
+  that can show everyone, one team in its color, or the teams blended by their share, with everyone's average by hour of day as bars under it. How its switch offers the teams is
   Admin → Layout & UI's (the section's `v`, src/pages/layout.js `VIEWS`): a button for each (the default), only All and
   Mix, All and Mix with the teams in one menu between them, or no switch (everyone together). In Heads, a player on a team
   has their head's shadow in its colour. The players online chart adds a 1-hour moving-average trend line
@@ -1785,15 +1797,15 @@ connections; the page reconnects by itself.
 - **Combat** (its own page): every death the mod logs, for the range picked at the top (all time by default; up to two
   days is drawn by the hour, longer by the day, and all time by the week once it's more than 400 days).
   `/api/combat` gives the season's deaths 50,000 at a time, and the page asks until it has them all.
-  - **Red vs Blue**: one bar. Left of the divider is every Blue death: the ones no enemy caused (hatched), Blue's own
-    team kills, then Red's kills up to the divider. Right of it, mirrored, every Red death. Each side's kills hang off
-    the divider.
-  - **Kills and deaths over time**: stacked bars per hour or day (Red kills, Blue kills, other deaths), or running
+  - **Teams**: with two teams on the scoreboard, one bar headed with both names ("Red vs Blue"). Left of the divider is every
+    death of one: the ones no enemy caused (hatched), its own team kills, then the other's kills up to the divider. Right of it,
+    mirrored, the other's deaths. With one team, or three or more, each gets a block of its own (see [Teams](#teams)).
+  - **Kills and deaths over time**: stacked bars per hour or day (each team's kills, other deaths), or running
     totals as lines.
-  - **Leaderboard**: kills, deaths and K/D (kills ÷ deaths) for everyone on the roster. Click a heading to sort by it,
+  - **Leaderboard**: each player's kills, deaths and K/D (kills ÷ deaths). Click a heading to sort by it,
     again to reverse; the sorted column is highlighted and the bar under each name follows it. The sort is remembered.
   - **Death log** (beside the page, foldable): every death message, newest at the bottom, as the game worded it, with a bar in
-    the killer's faction color; All / PvP / Other filters it, a row's time opens the chat log at that moment, and new
+    the killer's team color; All / PvP / Other filters it, a row's time opens the chat log at that moment, and new
     deaths slide in as they're logged.
   - **Over time**: player kills, mob kills and deaths each day (or hour) on one chart, each on a scale of its own: the kills'
     on the left, mob kills' figures over player kills', and deaths' on the right, all counting in as many steps so they share their gridlines. Each line's key
@@ -1801,14 +1813,16 @@ connections; the page reconnects by itself.
     the last line on stays. Whether mob kills start on is **Mob kills by default** on Admin → Layout & UI (on unless it's unticked). Mob kills come from the game's statistics (mod 2.19.0, `GET /api/mobkills`, from
     `stat_hours`), so their line starts when the server first runs that version; on a server whose mod doesn't count
     them its key stays unticked and says why when pointed at.
-  A server that has never had the mod connected (`mod_ago` null in `/api/status`) and has no deaths recorded sees one
-  message in place of the page: the mod records combat, with a link to /mod. The Chat log's empty state says the same
-  there, or, once the mod has been connected, that messages show as players chat.
   - **Top PvP weapons**: kills grouped by the item the killer held (`deaths.weapon_item`, mod 2.19.0: the item a
     death message names, else the killer's main hand, `air` for none, shown as Fists), with a weapon's custom names
     listed under it. Older kills, without an item, are counted in a note under the list.
+
   A kill is a death the game credits to another player (being knocked off a cliff counts). Deaths logged before mod
   1.4.0 are worked out from the message itself.
+
+  A server that has never had the mod connected (`mod_ago` null in `/api/status`) and has no deaths recorded sees one
+  message in place of the page: the mod records combat, with a link to /mod. The Chat log's empty state says the same
+  there, or, once the mod has been connected, that messages show as players chat.
 - **Player pages: egg and combat**: an **egg card** (servers with the Egg SMP extension only: what the player's egg does: passive, primary, secondary
   and their cost, from `public/extensions/eggsmp/eggdata.js`, plus its level and energy as the mod last reported them) and a **combat
   card** (kills, deaths, K/D and where that ranks, who they kill most, who kills them most, what else kills them, and
@@ -1944,4 +1958,6 @@ connections; the page reconnects by itself.
   2,900 short wake-ups a day, so a connection lost in a deploy is noticed and remade).
   The live online list uses a second one (`Presence`), woken by the mod's reports (about every 20 seconds while the
   server's up) and holding the pages' WebSockets, which also sleep between updates. Liveview uses a third
-  (`LiveRelay`), which only exists while an admin is watching (see [Liveview](#liveview) for what that costs).
+  (`LiveRelay`), which only works while an admin or a visitor is watching (see [Liveview](#liveview) for what that costs).
+  The Discord bot's posts (`DiscordRelay`), Moderation's recordings (`RewindStore`) and the copy of the world visitors see
+  (`LiveCopy`) each have an object too, on the servers that use them.
