@@ -7818,7 +7818,7 @@ function combatPlayers(rows, { everyone = true } = {}) {
   for (const p of by.values()) p.kd = p.kills / Math.max(1, p.deaths);
   return [...by.values()];
 }
-const fmtKd = (p) => (p.kills + p.deaths === 0 ? '–' : p.kd.toFixed(2));
+const fmtKd = (p) => (p.kills + p.deaths === 0 ? '–' : p.kd.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
 /* the range the whole page shows */
 
