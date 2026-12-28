@@ -2578,14 +2578,15 @@ function zonedParts(ts) {
 function zonedTs(date, hour = 0, minute = 0) {
   const [y, mo, d] = date.split('-').map(Number);
   const want = Date.UTC(y, mo - 1, d, hour, minute) / 1000;
-  let t = want;
-  for (let i = 0; i < 3; i++) {
+  let t = want, was = t;
+  for (let i = 0; i < 4; i++) {
     const p = zonedParts(t);
     const got = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute) / 1000;
-    if (got === want) break;
+    if (got === want) return t;
+    was = t;
     t += want - got;
   }
-  return t;
+  return Math.max(t, was); // a time the clocks skipped (midnight itself, in Egypt or Chile): the moment they went forward
 }
 
 // 'YYYY-MM-DDTHH:MM' for <input type="datetime-local">, in the dashboard's time zone.
