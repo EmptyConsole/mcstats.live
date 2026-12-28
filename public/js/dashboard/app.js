@@ -9235,7 +9235,7 @@ function setMe(r) {
   $('#adm-tab-roles').hidden = !site.super;
   // the page was arranged before this said who they are: the admin-only sections come or go
   if (seesAdminOnly() !== saw) applyLayout(srv.draft ? fullLayout(srv.draft.layout) : layoutSaved);
-  // someone a super admin has switched "view" off for: every other request is refused, so say why
+  // someone an owner or admin has switched "view" off for: every other request is refused, so say why
   if (site.perms && !site.perms.view) showError(L('This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.', { email: r.email }));
 }
 
@@ -9395,7 +9395,7 @@ async function showLive() {
   if (!site.perms?.liveview && liveVisits()) return showVisit();
   const say = (title, text) => { $('#lv-gate-title').textContent = title; $('#lv-gate-text').textContent = text; };
   if (!site.perms?.liveview) {
-    say('This account can’t use Liveview', DUMMY ? 'It isn’t part of the sample data.' : 'A super admin can allow it under Admin, then Roles.');
+    say('This account can’t use Liveview', DUMMY ? 'It isn’t part of the sample data.' : 'An owner or admin of this server can allow it under Admin, then Roles.');
     return;
   }
   if (!state.status) loadStatus().catch(() => {}); // the pill at the top of every page

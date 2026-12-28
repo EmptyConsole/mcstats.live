@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 28x commits
+## 2026-12-28 · ShyGuyGameDev · 29x commits
+
+### Liveview: says an owner or admin of the server can let an account in
+
+#### Website
+
+- Liveview: when an account isn’t allowed to watch or use controls, the message says who can change that: an owner or admin of the
+  server, under Admin → Roles. It named the site’s super admins, who can’t.
 
 ### Liveview: clicks on the lists of players count while they move
 

@@ -4797,7 +4797,7 @@ const keyStepsFor = (a) => {
 // of the last answer from /api/liveview that returns one.
 const GATES = {
   checking: { title: 'Liveview', text: ['Checking the server…'] },
-  forbidden: { title: 'This account can’t use Liveview', text: ['A super admin can allow it on the dashboard, under Admin, then Roles.'] },
+  forbidden: { title: 'This account can’t use Liveview', text: ['An owner or admin of this server can allow it on the dashboard, under Admin, then Roles.'] },
   signedOut: { title: 'Your login expired', text: ['Reload the page to sign in again.'] },
   unreachable: { title: 'The dashboard didn’t answer', text: ['This page tries again by itself.'], retry: true },
   offline: {
@@ -5698,7 +5698,7 @@ async function turnOnControls() {
     if (fresh && fresh.server) access = fresh;
   } catch (error) { /* what was known before will do */ }
   if (access && access.may_control === false) {
-    toast('This account isn’t allowed controls. A super admin can allow them under Admin, then Roles.', true);
+    toast('This account isn’t allowed controls. An owner or admin of this server can allow them under Admin, then Roles.', true);
     return false;
   }
   if (lastStatus && lastStatus.controlAllowed === false) {
@@ -5713,7 +5713,7 @@ async function turnOnControls() {
       toast('Controls are on. Commands and item moves now change the world.');
       return true;
     }
-    if (r.reason === 'not_allowed') { toast('This account isn’t allowed controls. A super admin can allow them under Admin, then Roles.', true); return false; }
+    if (r.reason === 'not_allowed') { toast('This account isn’t allowed controls. An owner or admin of this server can allow them under Admin, then Roles.', true); return false; }
     if (r.reason !== 'locked') { toast('Controls couldn’t be turned on: the server didn’t answer.', true); return false; }
     access.control = false; // the control key was replaced since this account entered it
   }
