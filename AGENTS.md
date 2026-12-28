@@ -6,7 +6,7 @@ mod and Liveview's wire format. This file is the map: where things are, how they
 
 ## Finished means shipped
 
-Three rules that are easy to forget at the end of a task (the steps are under Shipping, below):
+Four rules that are easy to forget at the end of a task (the steps are under Shipping, below):
 
 - **A push to `main` is the deploy; check it landed.** Cloudflare builds and deploys every push by itself (see
   "Deploying"). A change people would notice isn't done when it's committed, or even when it's pushed: it's done when
@@ -18,6 +18,10 @@ Three rules that are easy to forget at the end of a task (the steps are under Sh
   https://modrinth.com/mod/mcstats.live (see "Releasing the mod"). Every version in mod/CHANGELOG.md is on GitHub;
   don't leave a gap. Modrinth gets only the newest version at the time it can be uploaded: one that a newer version
   overtakes before it's up is skipped, never uploaded late (Modrinth would list it as newer). Don't fill those in.
+- **The notes on GitHub Releases and Modrinth always match mod/CHANGELOG.md.** Every new release goes out with its entry on
+  both. If you change an entry after it's out (jars for a new Minecraft version, a correction), update both in the same
+  task: push, then `node scripts/github-release.mjs X.Y.Z` and `gh workflow run modrinth.yml -f versions=X.Y.Z`. Each
+  updates the notes that differ. Check that both really show the new text, and tell the user if either doesn't.
 - **If you made the version, getting it onto Modrinth is your job.** The Action does the upload, but don't assume it
   worked: after pushing the tag, wait for the run (`gh run list --workflow modrinth.yml --limit 1`, then
   `gh run watch <id>`) and read its log. Every jar of the version should say `uploaded` or `on Modrinth already`. If it
@@ -479,11 +483,11 @@ A new mod version is seven steps, all of them every time. Fabric, Paper and Forg
    (`gh run view --log-failed`), fix it and run it again from the Actions tab or with `gh workflow run modrinth.yml`.
    It also runs every 6 hours and catches up, including what Modrinth's daily limit (about 250 new versions)
    left for later. By hand it needs `MODRINTH_TOKEN` (a Modrinth token with "Read projects",
-   "Read versions" and "Create versions"; the Action has it as a repository secret); `--dry-run` shows what it would upload.
+   "Read versions", "Create versions" and, for updating changelogs, "Write versions"; the Action has it as a repository secret); `--dry-run` shows what it would upload.
 6. **Deployed by the push** in step 3: wait for its build ("Deploying"), since until it's live no server is told
    about the new version and servers that update themselves can't download it.
-7. **Check** that a new jar downloads from https://mcstats.live/downloads/, that the release is on GitHub and that the
-   Modrinth run succeeded.
+7. **Check** that a new jar downloads from https://mcstats.live/downloads/, that the release is on GitHub, that the
+   Modrinth run succeeded, and that both show the version's mod/CHANGELOG.md entry as it is now.
 
 If a release was missed, publish it afterwards with `node scripts/github-release.mjs X.Y.Z` (its tag must be on
 GitHub). `--all` fills every missing one. Modrinth catches up by itself on the next run (every 6 hours); never

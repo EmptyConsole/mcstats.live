@@ -14,6 +14,9 @@
 // (modrinth.com/settings/pats: reading is how it sees the project while it is a draft and what it already has); the
 // GitHub Action .github/workflows/modrinth.yml runs it with the repository's secret on every pushed tag v*.
 // It's safe to run again: it reads which versions the project already has and uploads only the jars that are missing.
+// A version that's up already gets its changelog again when its entry in mod/CHANGELOG.md has changed since (jars for
+// another Minecraft version added to it, say). That needs the token to have "Write versions" too; without it, it says so.
+// --all leaves changelogs alone.
 // Modrinth gets only the newest version: when a newer one is out before an older one is up (Modrinth's daily limit, a
 // failed run), the older one is dropped, not uploaded late. Order matters too: Modrinth dates a version by when it was
 // uploaded, and launchers take the latest upload as the newest version, so an old version uploaded after a newer one
@@ -123,12 +126,13 @@ const gameVersions = (await modrinth('/tag/game_version')).filter((g) => g.versi
 
 let project = null;
 const have = new Set();
+const ids = new Map(); // Modrinth's id for each version number it has
 if (token) {
   project = await modrinth(`/project/${encodeURIComponent(PROJECT)}`).catch((e) => {
     console.error(`Can't see the Modrinth project ${PROJECT} with this token (${e.message}).`);
     process.exit(1);
   });
-  for (const v of await modrinth(`/project/${project.id}/version?include_changelog=false`)) have.add(v.version_number);
+  for (const v of await modrinth(`/project/${project.id}/version?include_changelog=false`)) { have.add(v.version_number); ids.set(v.version_number, v.id); }
 } else console.log('No MODRINTH_TOKEN: listing every jar as if Modrinth had none.\n');
 
 let versions;
@@ -148,10 +152,35 @@ else versions = [/^version=(.+)$/m.exec(readFileSync(join(root, 'mod/gradle.prop
 // release (42 jars) fits easily: when the limit is reached this stops, and the next run (the Action runs every 6 hours)
 // carries on, with the newest version by then.
 let uploaded = 0, failed = 0, limited = false;
+
+// Gives a version's jars that are on Modrinth already the changelog as it is now, where it's another one.
+const sameText = (a, b) => String(a ?? '').replace(/\r\n/g, '\n').trim() === b.trim();
+async function updateChangelogs(version, jars) {
+  const there = jars.filter((j) => ids.has(j.number)).map((j) => ids.get(j.number));
+  if (!there.length) return;
+  const notes = changelogFor(version);
+  const old = (await modrinth(`/versions?ids=${encodeURIComponent(JSON.stringify(there))}`)).filter((v) => !sameText(v.changelog, notes));
+  if (!old.length) return;
+  if (dryRun) { console.log(`${version}: would update the changelog of ${old.length} jar(s).`); return; }
+  let done = 0;
+  try {
+    for (const v of old) {
+      await modrinth(`/version/${v.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changelog: notes }) });
+      done++;
+    }
+    console.log(`${version}: updated the changelog of ${done} jar(s).`);
+  } catch (e) {
+    // only a warning: the jars matter more, and a run every 6 hours would fail each time
+    const msg = `${version}: the changelog of ${old.length - done} jar(s) on Modrinth is out of date and couldn't be updated (${e.message}). The token needs "Write versions".`;
+    console.log(process.env.GITHUB_ACTIONS ? `::warning title=Modrinth changelogs::${msg}` : msg);
+  }
+}
+
 upload: for (const version of versions) {
   if (!entries.has(version)) { console.warn(`${version}: not in mod/CHANGELOG.md, skipped.`); continue; }
   const jars = jarsFor(version);
   if (!jars.length) { if (!args.includes('--all') && !newOnly) console.warn(`${version}: no jars in public/downloads/, skipped.`); continue; }
+  if (!args.includes('--all')) await updateChangelogs(version, jars);
   const missing = jars.filter((j) => !have.has(j.number));
   if (!missing.length) { console.log(`${version}: on Modrinth already (${jars.length} jar(s)).`); continue; }
   const notes = changelogFor(version);

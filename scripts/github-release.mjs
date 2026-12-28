@@ -6,7 +6,8 @@
 //   node scripts/github-release.mjs 2.15.1 2.9.4 those versions
 //   node scripts/github-release.mjs --all        every version in mod/CHANGELOG.md
 //   add --dry-run to print what it would publish, and publish nothing
-// It's safe to run again: a release that's already there only gets the jars it's missing. Only the newest version
+// It's safe to run again: a release that's already there only gets the jars it's missing, and its
+// notes again if its entry in mod/CHANGELOG.md has changed since (not with --all, which leaves notes alone). Only the newest version
 // in the changelog is marked Latest. A version whose tag isn't on GitHub is skipped with a warning.
 import { existsSync, readdirSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -77,6 +78,16 @@ try {
       const missing = paths.filter((_, i) => !have.has(jars[i]));
       if (missing.length && !dryRun) gh(['release', 'upload', tag, ...missing], { stdio: 'inherit' });
       console.log(`${version}: already released${missing.length ? `, ${dryRun ? 'would add' : 'added'} ${missing.length} jar(s)` : ''}.`);
+      const notes = notesFor(version, jars);
+      const now = gh(['release', 'view', tag, '--json', 'body', '--jq', '.body']).replace(/\r\n/g, '\n');
+      if (!args.includes('--all') && now.trim() !== notes.trim()) {
+        if (!dryRun) {
+          const file = join(tmp, `${version}.md`);
+          writeFileSync(file, notes);
+          gh(['release', 'edit', tag, '--notes-file', file], { stdio: 'inherit' });
+        }
+        console.log(`${version}: ${dryRun ? 'would update' : 'updated'} its notes.`);
+      }
       continue;
     }
     if (dryRun) { console.log(`=== ${tag} (${jars.length} jar(s))${version === newest ? ' Latest' : ''}\n${notesFor(version, jars)}`); continue; }
