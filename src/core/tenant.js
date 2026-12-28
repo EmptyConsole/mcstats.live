@@ -849,8 +849,8 @@ export class Tenant extends DurableObject {
   // For the site analytics (src/site/census.js): what this server amounts to, in counts. Its members' emails go out
   // as tags (session.js emailTag), so the census can tell how many servers an account belongs to, and in what
   // role, without any address leaving this object. No names: not the server's, not its players'.
-  // `days` is when each day began from last week's Monday to today, in the site analytics' time zone: [['YYYY-MM-DD', unix seconds], …].
-  async census(days = []) {
+  // `week` is when this week and last began, in the site analytics' time zone: { monday: 'YYYY-MM-DD', from, was_from } (unix seconds).
+  async census(week = null) {
     // (a server that isn't checking itself, being paused or having nothing to check, says what it has used here)
     await this.meter.check().catch((err) => console.error('usage:', err.message));
     const sql = this.ctx.storage.sql;
@@ -883,8 +883,12 @@ export class Tenant extends DurableObject {
         d7: count('SELECT COUNT(DISTINCT uuid) AS n FROM sessions WHERE end_ts >= ?', since(7)),
         d30: count('SELECT COUNT(DISTINCT uuid) AS n FROM sessions WHERE end_ts >= ?', since(30)),
       },
-      // and how many different ones were on from each Monday to the end of each day after it: { Monday: [Monday's, …] }
-      weeks: this.seenByWeek(days),
+      // and how many different ones were on this week so far, and last week up to this same moment of it
+      seen: week && {
+        monday: week.monday,
+        now: count('SELECT COUNT(DISTINCT uuid) AS n FROM sessions WHERE end_ts >= ?', week.from),
+        was: count('SELECT COUNT(DISTINCT uuid) AS n FROM sessions WHERE end_ts >= ? AND start_ts <= ?', week.was_from, week.was_from + now - week.from),
+      },
       online: online ? { status: online.status, n: online.online } : null,
       // chat lines the mod logged in the last 7 days (players talking, not joins or deaths)
       chat_7d: count("SELECT COUNT(*) AS n FROM chat WHERE kind = 'chat' AND ts_ms >= ?", since(7) * 1000),
@@ -894,22 +898,6 @@ export class Tenant extends DurableObject {
         players: count('SELECT COUNT(*) AS n FROM discord_players'),
       },
     };
-  }
-
-  seenByWeek(days) {
-    const weeks = {};
-    for (let i = 0; i < days.length; i += 7) {
-      const week = days.slice(i, i + 7);
-      const from = week[0][1], to = days[i + 7]?.[1] ?? Number.MAX_SAFE_INTEGER;
-      const seen = week.map(() => 0);
-      // each player counts from the first day of the week they were on (someone on over midnight on Sunday, from Monday)
-      for (const r of this.ctx.storage.sql.exec('SELECT MIN(start_ts) AS ts FROM sessions WHERE end_ts >= ? AND start_ts < ? GROUP BY uuid', from, to)) {
-        seen[Math.max(0, week.findLastIndex(([, start]) => start <= r.ts))] += 1;
-      }
-      let sum = 0;
-      weeks[week[0][0]] = seen.map((n) => (sum += n));
-    }
-    return weeks;
   }
 
   // ---------- RPC: copying the old database in (scripts/legacy/copy-tenant.mjs) ----------

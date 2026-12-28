@@ -39,22 +39,20 @@ async function linkOf(env, serverId) {
   }
 }
 
-// When each day began, from last week's Monday to today, in the site analytics' time zone: [['YYYY-MM-DD', unix seconds], …].
-export function twoWeeks(tz, ts = now()) {
-  const out = [];
-  let start = dayStart(tz, ts);
-  const from = weekBefore(weekStart(dayIn(tz, ts)));
-  for (;;) {
-    const day = dayIn(tz, start);
-    out.unshift([day, start]);
-    if (day <= from) return out;
-    start = dayStart(tz, start - 6 * 3600); // (a moment of the day before, whatever the clocks did)
-  }
+// When this week and last began, in the site analytics' time zone: { monday: 'YYYY-MM-DD', from, was_from } (unix seconds).
+export function weekStarts(tz, ts = now()) {
+  const begins = (t) => {
+    const monday = weekStart(dayIn(tz, t));
+    let start = dayStart(tz, t);
+    while (dayIn(tz, start) > monday) start = dayStart(tz, start - 6 * 3600); // (a moment of the day before, whatever the clocks did)
+    return [monday, start];
+  };
+  const [monday, from] = begins(ts);
+  return { monday, from, was_from: begins(from - 6 * 3600)[1] };
 }
-const weekBefore = (monday) => new Date(Date.parse(`${monday}T00:00:00Z`) - 7 * DAY * 1000).toISOString().slice(0, 10);
 
-async function censusOf(env, serverId, days) {
-  const [c, mod] = await Promise.all([tenantStub(env, serverId).census(days), linkOf(env, serverId)]);
+async function censusOf(env, serverId, week) {
+  const [c, mod] = await Promise.all([tenantStub(env, serverId).census(week), linkOf(env, serverId)]);
   return { ...c, mod };
 }
 
@@ -78,12 +76,12 @@ export async function refreshCensus(env, { before = now() - STALE_SECONDS, max =
     `SELECT s.id FROM servers s LEFT JOIN server_census c ON c.server_id = s.id
      WHERE s.closed_at IS NULL AND (c.taken_at IS NULL OR c.taken_at < ?1) ORDER BY COALESCE(c.taken_at, 0), s.id LIMIT ?2`
   ).bind(before, max).all();
-  const days = twoWeeks(await siteTz(env));
+  const week = weekStarts(await siteTz(env));
   let failed = 0;
   const writes = [];
   for (let i = 0; i < results.length; i += AT_ONCE) {
     const part = results.slice(i, i + AT_ONCE);
-    const answers = await Promise.all(part.map(({ id }) => censusOf(env, id, days).then((data) => ({ id, data }), (err) => ({ id, err }))));
+    const answers = await Promise.all(part.map(({ id }) => censusOf(env, id, week).then((data) => ({ id, data }), (err) => ({ id, err }))));
     for (const a of answers) {
       if (a.err) {
         failed += 1;
@@ -146,9 +144,9 @@ export async function aggregate(env) {
     members_per_server: Object.fromEntries(MEMBER_BUCKETS.map(([l]) => [l, 0])),
     players_per_server: Object.fromEntries(PLAYER_BUCKETS.map(([l]) => [l, 0])),
     players: { total: 0, d1: 0, d7: 0, d30: 0 },
-    // this week (from Monday) and last: players seen, and servers with a player on. `last` is last week's running count at the end of
-    // each day; `missing` is how many servers haven't said yet
-    week: { players: { now: 0, last: Array(7).fill(0) }, servers: { now: 0, last: Array(7).fill(0) }, missing: 0 },
+    // players seen, and servers with a player on: this week so far (`now`), and last week up to the same moment of it (`was`), each as of
+    // the server's census. `missing` is how many servers haven't said yet
+    week: { players: { now: 0, was: 0 }, servers: { now: 0, was: 0 }, missing: 0 },
     online_now: 0,
     chat_7d: 0,
     mod_versions: {}, mc_versions: {},
@@ -204,17 +202,13 @@ export async function aggregate(env) {
     for (const f of c.discord?.feeds || []) tally(out.discord.feeds, f);
     out.discord.players += c.discord?.players || 0;
     for (const k of ['total', 'd1', 'd7', 'd30']) out.players[k] += c.players?.[k] || 0;
-    if (c.weeks) {
-      const seen = c.weeks[p.w]?.at(-1) || 0;
-      out.week.players.now += seen;
-      if (seen) out.week.servers.now += 1;
-      const last = c.weeks[weekBefore(p.w)] || [];
-      for (let i = 0; i < 7; i++) {
-        const n = last[i] ?? last.at(-1) ?? 0; // (a census from partway through that week has only its first days)
-        out.week.players.last[i] += n;
-        if (n) out.week.servers.last[i] += 1;
+    if (!c.seen) out.week.missing += 1;
+    else if (c.seen.monday === p.w) { // (one from before this week began has nothing of it)
+      for (const k of ['now', 'was']) {
+        out.week.players[k] += c.seen[k];
+        if (c.seen[k]) out.week.servers[k] += 1;
       }
-    } else out.week.missing += 1;
+    }
     out.chat_7d += c.chat_7d || 0;
     tally(out.players_per_server, bucket(c.players?.total || 0, PLAYER_BUCKETS));
     // versions of the mod, and of Minecraft it said it runs on, for servers it has uploaded from

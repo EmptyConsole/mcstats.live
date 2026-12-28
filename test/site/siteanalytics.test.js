@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { accountCookie, call, makeServer, ORIGIN } from '../helpers.js';
 import { tenantStub } from '../../src/core/tenantenv.js';
 import { MOD } from '../../src/mod/modinfo.gen.js';
-import { hourlyCensus, twoWeeks } from '../../src/site/census.js';
+import { hourlyCensus, weekStarts } from '../../src/site/census.js';
 import { RESERVED } from '../../src/core/directory.js';
 
 const OPERATOR = 'operator@example.org'; // SUPER_ADMIN_EMAIL in vitest.config.mjs
@@ -65,33 +65,30 @@ describe('the census of the servers', () => {
     expect(d.snapshots.at(-1)[1]).toMatchObject({ servers: 2, accounts: 4 });
   });
 
-  it('counts the players seen and the servers with one on, this week and by each day of last week', async () => {
-    const days = twoWeeks('UTC');
+  it('counts the players seen and the servers with one on, this week and last week up to the same moment', async () => {
+    const { from, was_from: was } = weekStarts('UTC');
+    const later = was + Math.floor(Date.now() / 1000) - from + 600; // last week, ten minutes further on than now
     const [a, b] = (await env.DIRECTORY.prepare('SELECT id FROM servers ORDER BY slug').all()).results.map((r) => tenantStub(env, r.id));
-    const [mon, wed, thisMon] = [days[0][1], days[2][1], days[7][1]];
     const cols = ['uuid', 'start_ts', 'end_ts'];
     await a.importRows('sessions', cols, [
-      ['p1', mon - 60, mon + 60], ['p1', wed + 60, wed + 90], // on over midnight, and back on Wednesday: once, from Monday
-      ['p2', wed + 60, wed + 90], ['p2', thisMon, thisMon + 1],
-      ['p3', mon - 900, mon - 600], // the week before last: not at all
+      ['p1', was - 60, was + 60], ['p1', was, was + 1], // on over midnight, and again: once
+      ['p2', was, was + 1], ['p2', from, from + 1],
+      ['p3', was - 900, was - 600], // the week before last: not at all
+      ['p4', later, later + 60], // last week, but not by now
     ]);
-    await b.importRows('sessions', cols, [['p1', wed + 60, wed + 90]]);
-    const op = await accountCookie(OPERATOR);
+    await b.importRows('sessions', cols, [['p1', later, later + 60], ['p1', from, from + 1], ['p5', from, from + 1]]);
     await env.DIRECTORY.prepare('UPDATE server_census SET taken_at = taken_at - 60').run(); // (one asked this very second isn't asked again)
+    const op = await accountCookie(OPERATOR);
     expect((await census(op)).asked).toBe(2);
-    expect((await data(op)).totals.week).toEqual({
-      players: { now: 1, last: [1, 1, 3, 3, 3, 3, 3] },
-      servers: { now: 1, last: [1, 1, 2, 2, 2, 2, 2] },
-      missing: 0,
-    });
+    expect((await data(op)).totals.week).toEqual({ players: { now: 3, was: 2 }, servers: { now: 2, was: 1 }, missing: 0 });
   });
 
-  it('starts each day at midnight in the time zone, also when the clocks change', () => {
+  it('starts weeks at midnight on Monday in the time zone, also when the clocks change', () => {
     // Los Angeles went back an hour on Sunday 2026-11-01
-    const days = twoWeeks('America/Los_Angeles', Date.parse('2026-11-04T20:00:00Z') / 1000);
-    expect(days.map(([d]) => d)).toEqual(['26', '27', '28', '29', '30', '31'].map((d) => `2026-10-${d}`).concat(['01', '02', '03', '04'].map((d) => `2026-11-${d}`)));
-    expect(days[6][1]).toBe(Date.parse('2026-11-01T07:00:00Z') / 1000);
-    expect(days[7][1]).toBe(Date.parse('2026-11-02T08:00:00Z') / 1000);
+    const at = (s) => Date.parse(s) / 1000;
+    const want = { monday: '2026-11-02', from: at('2026-11-02T08:00:00Z'), was_from: at('2026-10-26T07:00:00Z') };
+    expect(weekStarts('America/Los_Angeles', at('2026-11-04T20:00:00Z'))).toEqual(want);
+    expect(weekStarts('America/Los_Angeles', at('2026-11-02T08:00:00Z'))).toEqual(want);
   });
 
   it('the hourly run asks the servers, reads the bot’s Discord count and keeps today’s numbers', async () => {

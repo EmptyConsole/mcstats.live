@@ -805,13 +805,13 @@
       h('label', { class: 'sa-window' }, h('span', { text: 'People and devices for' }), pick))];
     out.push(h('div', { class: 'tiles sa-tiles two' },
       weekTile('Minecraft players seen', T.week.players, 'Players who were on a server in the week, added up across servers (someone on two servers counts twice).'),
-      weekTile('Active servers', T.week.servers, 'Servers with at least one player on in the week.', T.servers),
+      weekTile('Active servers', T.week.servers, 'Servers with at least one player on in the week.'),
       viewsTile(),
-      weekTile('Accounts used', accountsWeek(), 'mcstats accounts that signed in or visited in the week.', T.accounts),
+      accountsTile(),
       seenTile('People, est.', 'est', '≈', 'Accounts active in the week, plus devices never signed in, divided by how many devices a signed-in person uses.'),
       seenTile('Devices', 'all', '', 'Browsers that opened any mcstats page in the week, each counted once. Browsers asking not to be tracked aren’t counted.')),
-    h('p', { class: 'sa-note' }, h('b', { text: 'These are estimates.' }), ' Weeks run Monday to Sunday. Each percentage compares where this week is heading by Sunday with how last week ended: '
-      + 'what’s counted so far, plus the days left following last week’s daily pattern at this week’s pace. They’re roughest early in the week.'));
+    h('p', { class: 'sa-note' }, 'Each box compares this week so far, from Monday, with last week up to the same day and time. '
+      + 'Page views, accounts, people and devices are kept by the day, so for them last week’s share of today is worked out from the time of day.'));
     const tiles = h('div', { class: 'tiles sa-tiles' });
     const p = peopleIn(view.window);
     const wName = windowName(view.window);
@@ -838,18 +838,13 @@
   }
 
   // ----- this week against last week -----
-  // Every one of these tiles compares where this week (Monday to Sunday) is heading with how last week ended.
+  // Every one of these tiles compares this week so far (from Monday) with last week up to the same day and time.
 
-  // Where this week will end, from last week's pattern. `last` is last week's running count at the end of each day ([0, Monday, … Sunday]),
-  // `at` how many days of this week have gone by (2.5 is Wednesday noon) and `soFar` this week's count until now. The rest of last week is
-  // added at this week's pace: its count so far against last week's by the same moment. An average day of last week is added to both, so
-  // the first hours of a Monday, which say little, start out from "the same as last week".
-  function project(last, at, soFar) {
+  // Last week's count by this point of it. `last` is its running count at the end of each day ([0, Monday, … ]) and `at` how many days
+  // of this week have gone by (2.5 is Wednesday noon): a day partway through gives that share of what it added.
+  function byNow(last, at) {
     const day = Math.min(6, Math.floor(at));
-    const same = last[day] + (last[day + 1] - last[day]) * Math.min(1, at - day);
-    const usual = last[7] / 7;
-    const pace = usual > 0 ? (Math.max(0, soFar) + usual) / (Math.max(0, same) + usual) : 1;
-    return soFar + (last[7] - same) * pace;
+    return last[day] + (last[day + 1] - last[day]) * Math.min(1, at - day);
   }
   // How many days of this week have gone by, in the analytics' time zone.
   function weekGone() {
@@ -857,58 +852,63 @@
       .formatToParts(new Date(D.now * 1000)).map((x) => [x.type, Number(x.value)]));
     return daysFrom(weekStart(D.today), D.today).length - 1 + (p.hour * 60 + p.minute) / 1440;
   }
-  const weekSpan = (monday) => `${dayLabel(monday)} to ${dayLabel(addDays(monday, 6))}`;
+  const noCompare = (name, title, why = 'nothing to compare with yet') => tile(`${name}, vs last week`, '–', why, title);
 
-  // Something seen in the week: `week` is { now: this week's count so far, last: last week's running count at the end of each day }.
-  // `most` is how many there are in all, for what can't sensibly pass it.
-  function weekTile(name, week, title, most = Infinity) {
-    if (!(week?.last?.[6] > 0)) return tile(`${name}, vs last week`, '–', 'needs a full week of counts', title);
-    const will = Math.max(week.now, Math.min(most, project([0, ...week.last], weekGone(), week.now)));
-    return flowTile(name, will, week.last[6], week.now, '', weekStart(D.today), title);
+  // Players or servers seen: { now, was }, which each server counts to the same moment of both weeks.
+  const weekTile = (name, week, title) => changeTile(name, week.now, week.was, '', D.today, title);
+
+  // Accounts used, from each day's snapshot (written over every hour, so it ends up as the count when that day ended).
+  function accountsTile() {
+    const title = 'mcstats accounts that signed in or visited in the week.';
+    const last = lastWeek((day) => snapByDay.get(day)?.accounts_active?.w);
+    if (!last) return noCompare('Accounts used', title, 'needs last week’s counts');
+    return changeTile('Accounts used', D.totals.accounts_active.w, byNow(last, weekGone()), '', D.today, title);
   }
-  // The accounts used in the week, from each day's snapshot (written over every hour); a day without one keeps the count before it.
-  function accountsWeek() {
-    const monday = weekStart(D.today);
-    const last = [];
-    for (const day of daysFrom(addDays(monday, -7), addDays(monday, -1))) last.push(snapByDay.get(day)?.accounts_active?.w ?? last.at(-1) ?? 0);
-    return snapByDay.get(addDays(monday, -1)) ? { now: D.totals.accounts_active.w, last } : null;
+  // Last week's running count at the end of each day, [0, Monday, … Sunday], from `of(day)`; a day without one keeps the count before it.
+  // Null when today's weekday has none.
+  function lastWeek(of) {
+    const before = addDays(weekStart(D.today), -7);
+    if (of(addDays(D.today, -7)) == null) return null;
+    const last = [0];
+    for (const day of daysFrom(before, addDays(before, 6))) last.push(of(day) ?? last.at(-1));
+    return last;
   }
 
-  // Pages the whole site serves in the week (Cloudflare's count, whose days and weeks are UTC).
+  // Pages the whole site served (Cloudflare's count, whose days and weeks are UTC).
   function viewsTile() {
     const v = D.page_views;
     const title = 'Pages served across the whole site in the week. Counted by Cloudflare in UTC days, bots included. Moving between tabs on a server’s page isn’t another view.';
+    if (!v) return noCompare('Page views', title, 'couldn’t be read from Cloudflare');
     const last = [0];
-    for (const n of v?.days.slice(0, 7) || []) last.push(last.at(-1) + n);
-    if (!(last[7] > 0)) return tile('Page views, vs last week', '–', 'couldn’t be read from Cloudflare', title);
+    for (const n of v.days.slice(0, 7)) last.push(last.at(-1) + n);
     const days = v.days.slice(7);
-    const soFar = days.reduce((a, n) => a + n, 0);
-    const over = Math.round((Date.parse(`${iso(new Date(v.at * 1000))}T00:00:00Z`) - Date.parse(`${v.week}T00:00:00Z`)) / 86400_000);
-    // (until Cloudflare has something for today, only the days before it have been counted)
-    const at = days.length > over ? over + (v.at % 86400) / 86400 : over;
-    return flowTile('Page views', project(last, at, soFar), last[7], soFar, '', v.week, title);
+    const asked = iso(new Date(v.at * 1000));
+    const over = daysFrom(v.week, asked).length - 1;
+    // (until Cloudflare has something for today, only the days before it are compared)
+    const today = days.length > over;
+    return changeTile('Page views', days.reduce((a, n) => a + n, 0), byNow(last, today ? over + (v.at % 86400) / 86400 : over), '', today ? asked : addDays(asked, -1), title);
   }
 
-  // People or devices (`key` of weekSeen) seen in the week.
+  // People or devices (`key` of weekSeen).
   function seenTile(name, key, about, title) {
-    const monday = weekStart(D.today), before = addDays(monday, -7);
+    const monday = weekStart(D.today);
     const now = weekSeen(monday, D.today)?.[key];
-    const last = [0];
-    for (const day of daysFrom(before, addDays(monday, -1))) last.push(weekSeen(before, day)?.[key] ?? (day === addDays(monday, -1) ? null : last.at(-1)));
-    if (now == null || !(last[7] > 0)) return tile(`${name}, vs last week`, '–', 'needs a full week of counts', title);
-    return flowTile(name, project(last, weekGone(), now), last[7], now, about, monday, title);
+    const last = lastWeek((day) => weekSeen(addDays(monday, -7), day)?.[key]);
+    if (now == null || !last) return noCompare(name, title, 'needs last week’s counts');
+    return changeTile(name, now, byNow(last, weekGone()), about, D.today, title);
   }
 
-  // A tile for something counted afresh each week.
-  const flowTile = (name, will, was, soFar, about, monday, title) => changeTile(name, will, was,
-    `${about}${fmt(was)} on ${weekSpan(addDays(monday, -7))}, ≈${fmt(will)} on ${weekSpan(monday)}`, `${title} ${about}${fmt(soFar)} so far this week.`);
-
-  // The percentage is green above 5%, red below 0, and the ordinary ink from 0 to 5%.
-  function changeTile(name, estimate, was, sub, title) {
-    const will = Math.round(estimate); // (as it's shown)
-    const change = Math.round(((will - was) / was) * 1000) / 10;
+  // `now` is this week's count, up to the day `to`, and `before` last week's by the same point. The percentage is green above 5%, red
+  // below 0, and the ordinary ink from 0 to 5%.
+  function changeTile(name, now, before, about, to, title) {
+    const was = Math.round(before); // (as it's shown)
+    if (!(was > 0)) return noCompare(name, title);
+    const monday = weekStart(to);
+    const span = (a, b) => (a === b ? dayLabel(a) : `${dayLabel(a)} to ${dayLabel(b)}`);
+    const change = Math.round(((now - was) / was) * 1000) / 10;
     return tile(`${name}, vs last week`, `${change > 0 ? '+' : change < 0 ? '−' : ''}${Math.abs(change).toLocaleString('en-US')}%`,
-      [h('b', { text: plus(will - was) }), ` · ${sub}`], title, change > 5 ? 'sa-up' : change < 0 ? 'sa-down' : null);
+      [h('b', { text: plus(now - was) }), ` · ${about}${fmt(was)} on ${span(addDays(monday, -7), addDays(to, -7))}, ${about}${fmt(now)} on ${span(monday, to)}`],
+      `${title} Last week is counted up to this same day and time.`, change > 5 ? 'sa-up' : change < 0 ? 'sa-down' : null);
   }
 
   function growthCard(metric, days) {

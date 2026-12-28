@@ -97,7 +97,7 @@ function keep(key, ttl, make) {
 /* ---------- page views, for the site analytics ---------- */
 
 // Pages the whole site served on each day of last week and of this one so far, for the Growth tiles on /internal/analytics
-// (src/site/siteanalytics.js), which estimate where this week will end. Weeks start on Monday; days are UTC, as Cloudflare counts them.
+// (src/site/siteanalytics.js), which compare this week so far with last week. Weeks start on Monday; days are UTC, as Cloudflare counts them.
 // -> { week: this week's Monday, days: from last week's Monday on, at: when it was asked }, or null when Cloudflare can't be asked or
 // a day that's over is missing. Today is the last of `days` once Cloudflare has something for it.
 export async function pageViewWeeks(env, now = Math.floor(Date.now() / 1000)) {
