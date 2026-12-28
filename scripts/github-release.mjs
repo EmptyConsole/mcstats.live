@@ -75,8 +75,8 @@ try {
     if (existing.has(tag)) {
       const have = new Set(gh(['release', 'view', tag, '--json', 'assets', '--jq', '.assets[].name']).split('\n').filter(Boolean));
       const missing = paths.filter((_, i) => !have.has(jars[i]));
-      if (missing.length) gh(['release', 'upload', tag, ...missing], { stdio: 'inherit' });
-      console.log(`${version}: already released${missing.length ? `, added ${missing.length} jar(s)` : ''}.`);
+      if (missing.length && !dryRun) gh(['release', 'upload', tag, ...missing], { stdio: 'inherit' });
+      console.log(`${version}: already released${missing.length ? `, ${dryRun ? 'would add' : 'added'} ${missing.length} jar(s)` : ''}.`);
       continue;
     }
     if (dryRun) { console.log(`=== ${tag} (${jars.length} jar(s))${version === newest ? ' Latest' : ''}\n${notesFor(version, jars)}`); continue; }
