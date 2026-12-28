@@ -81,14 +81,15 @@ as the `GOOGLE_CLIENT_SECRET` secret.
 Then open the site, choose **Link a server**, and follow the steps: create your mcstats account (or sign in), name the server, pick
 its address (`/<address>`, checked as you type; names the site uses or may come to use, like `/settings`, can't be taken) and whether its stats are **private** (players need its join
 password) or **public** (anyone with the address can look; no password needed), install the mod (two steps once the
-server's software is picked: download it, put it in the folder and restart; /mod has the longer version), then paste
+server's software is picked: download it, put it in the folder and restart; a third is only for networks: do the same on every server; /mod has the longer version), then paste
 the mod's file the next step shows, key and all (a server that has never had a key gets one as that step opens); the
 same step turns green when the mod's first upload arrives (it uploads within about 20 seconds of reading the key, with
 nobody on the server). The last of the five steps says how players get in, with the optional settings below it and
 inviting admins, web chat and Liveview folded away under them. The first time an owner gets there, a small dialog says the
 page is ready, with two ways on: **Import data** (Admin → Import data, for history from Plan) and **Check out admin
-settings** (Admin → Server); closing it leaves them on the last step. A network of several Minecraft servers is set up
-later, on Admin → Network (see Networks). Players of a private server get in with its **join
+settings** (Admin → Server); closing it leaves them on the last step. For a network of several Minecraft servers,
+the install and connect steps each have a part headed “Only if you run a network”: the mod and the same file go on every server, each with its own
+`backend=` name. Names, colours and separate keys are on Admin → Network (see Networks). Players of a private server get in with its **join
 link** (the last step offers to make one: a single address that lets in whoever opens it), or at `/join` with the
 server's name and password; a public server's stats are simply at its address. A public server can be made private
 later once it has a password.

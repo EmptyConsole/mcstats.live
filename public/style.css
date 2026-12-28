@@ -3509,6 +3509,11 @@ button.wiz-step-btn:hover { background: var(--surface-2); }
    Liveview), folded so the page ends at "Open my server" */
 .wiz-justkey { margin: 14px 0 4px; }
 .wiz-justkey .site-hint { margin: 0 0 8px; }
+/* and its part for networks, a box like the install step's, without a number */
+.wiz-network { margin: 14px 0; }
+.wiz-network .mod-head::before { content: none; }
+.wiz-network .wiz-check-body { padding-left: 0; }
+.wiz-network ul { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
 .wiz-fold { margin: 18px 0 0; }
 .wiz-fold + .wiz-fold { margin-top: 10px; }
 .wiz-fold + .site-row { margin-top: 22px; }

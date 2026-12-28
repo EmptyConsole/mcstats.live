@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 45x commits
+## 2026-12-28 · ShyGuyGameDev · 46x commits
+
+### Link a server: what to do if you run a network
+
+#### Website
+
+- Link a server: “Install the mod” has a third step for networks (several servers behind Velocity or BungeeCord): put the mod on every server, but
+  not on the proxy. “Connect the mod” then shows how to give each server its own name. Both say to skip them if you have just one server.
 
 ### Everywhere: the mouse cursor matches what can be clicked
 

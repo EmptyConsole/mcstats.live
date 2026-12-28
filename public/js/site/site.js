@@ -1197,7 +1197,8 @@
   // /new's install step, kept to what someone setting up a server has to do: download the jar, put it in the folder
   // and restart. The edition was just picked, so the server's software isn't a step of its own, only a line for a
   // server that isn't on it yet; what the mod doesn't need (Fabric API, other mods) isn't listed at all. /mod has the
-  // longer version for anyone reading up on it.
+  // longer version for anyone reading up on it. The third item is only for networks, and its title says so, so an owner
+  // of one server can pass over it; naming each server comes with the key, on the next step (networkNote).
   function wizardInstall(m, edition) {
     const code = (t) => h('code', { text: t });
     const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener', text });
@@ -1218,7 +1219,25 @@
         h('p', {}, 'Copy the jar into ', code(folder), ' on the ', h('strong', { text: 'server' }), ' (next to ', code('server.properties'), '), then restart it. ',
           'It makes ', code(configFile(m, edition) || 'config/mcstats-chat.properties'), ' as it starts; the next step fills that in.'),
         extra.length ? h('p', {}, 'It also needs ', ...extra.map(([k, v], i) => [i ? ', ' : '', code(`${k} ${v}`)]).flat(), '.') : null,
-        h('p', { class: 'site-hint' }, ...notYet)));
+        h('p', { class: 'site-hint' }, ...notYet)),
+      item('Only if you run a network: do the same on every server',
+        h('p', {}, h('strong', { text: 'Just one server? Skip this. ' }), 'A network is several Minecraft servers joined by a proxy, like Velocity or BungeeCord.'),
+        h('p', {}, 'Put the mod on each server, including the lobby, but not on the proxy. If a server runs different software or another Minecraft version, download the jar that matches it.')));
+  }
+
+  // The Connect step's part for networks: the same file on every server, with a different backend= name in each
+  // (src/stats/backends.js). It says first that one server needs none of it.
+  function networkNote() {
+    const code = (t) => h('code', { text: t });
+    return h('div', { class: 'wiz-check wiz-network' },
+      h('div', { class: 'wiz-check-head mod-head' }, h('span', { text: 'Only if you run a network' })),
+      h('div', { class: 'wiz-check-body' },
+        h('p', {}, h('strong', { text: 'Just one server? Skip this. ' }), 'Leave the ', code('backend='), ' line empty.'),
+        h('p', {}, 'On a network, put this same file on every server, with the same key. Then give each one its own name on the ', code('backend='), ' line:'),
+        h('ul', {},
+          h('li', {}, 'On the lobby: ', code('backend=lobby')),
+          h('li', {}, 'On survival: ', code('backend=survival'))),
+        h('p', { class: 'site-hint' }, 'Use lowercase letters, numbers, - or _, with no spaces. This page turns green when the first server connects; the others show up in Admin → Network as they connect.')));
   }
 
   async function stepInstall() {
@@ -1344,7 +1363,7 @@
       : null;
     if (W.key) shown(W.key);
     frame('Connect the mod', 'Your server’s key goes in the mod’s file, so the site knows the uploads are yours. This page turns green when the first one arrives.',
-      before, before ? h('div', { class: 'site-row' }, make) : null, out, err, status, tips,
+      before, before ? h('div', { class: 'site-row' }, make) : null, out, err, networkNote(), status, tips,
       h('div', { class: 'site-row' }, go, skip, before ? null : make));
     draw();
     if (W.key || s.info.key_created_at) watch();
