@@ -29,6 +29,11 @@ describe('server addresses', () => {
     expect(where(await call('/addr-none'))).toBe('/join?server=addr-none');
   });
 
+  it('an address with broken %-escapes is refused, not an error of ours', async () => {
+    const a = await makeServer('addr-broken');
+    for (const path of ['player', 'skin']) expect((await call(`/${a.slug}/api/${path}/%E0%A4%A`, { cookie: a.cookie })).status).toBe(400);
+  });
+
   it('the viewer cookie is for /<server> and what’s under it only', async () => {
     const a = await makeServer('addr-cookie');
     const res = await call('/api/site/join', { method: 'POST', body: { server: a.slug, password: a.password } });

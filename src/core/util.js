@@ -7,6 +7,12 @@ export function json(body, status = 200) {
   });
 }
 
+// A piece of an address with its %-escapes read, or '' when they don't spell anything ("%E0%A4"): decodeURIComponent
+// throws on those, and an address anyone can type is answered with "not found", not an error of ours.
+export function decoded(piece) {
+  try { return decodeURIComponent(piece); } catch { return ''; }
+}
+
 // For the mod's endpoints: null once its key for this server was checked (src/core/tenant.js sets INGEST_OK on
 // the server's env), otherwise the 401 to send.
 export const ingestDenied = (env) => (env.INGEST_OK === true ? null : json({ error: 'unauthorized' }, 401));

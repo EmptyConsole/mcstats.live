@@ -19,7 +19,7 @@ import { ADMIN_SENDER, readWhispers, searchWhispers } from '../stats/whisper.js'
 import { canonName, canonUuid, marks, playerGroup } from '../stats/aliases.js';
 import { hiddenAfk, hiddenSessions, hourlyWithoutHidden, minPlaytime, notHidden, shortPlayers, withoutHidden } from '../stats/hidden.js';
 import { afkAt, afkFor, afkOn, afkRows, afkState, afkTotals } from '../stats/afk.js';
-import { json, UUID_RE } from './util.js';
+import { decoded, json, UUID_RE } from './util.js';
 import { adminAction, adminState, isAdmin, me } from '../admin/admin.js';
 import { cached } from './cache.js';
 import { accountMode } from '../stats/cracked.js';
@@ -217,7 +217,7 @@ export async function handleApi(request, env, url, ctx) {
   if (url.pathname === '/api/mc/font.json') return serveFont(env);
   if (url.pathname.startsWith('/api/mc/')) return serveTexture(env, url.pathname.slice(8));
   const skin = url.pathname.match(/^\/api\/skin\/([^/]+)$/);
-  if (skin) return serveSkin(env, decodeURIComponent(skin[1]), (url.searchParams.get('uuid') || '').replace(/-/g, '').toLowerCase());
+  if (skin) return serveSkin(env, decoded(skin[1]), (url.searchParams.get('uuid') || '').replace(/-/g, '').toLowerCase());
   // custom items: the server's resource pack's own textures and models, and the skins player heads show (src/stats/pack.js)
   const pack = url.pathname.match(/^\/api\/pack\/([0-9a-f]{40})$/);
   if (pack) return servePack(env, pack[1]);
@@ -486,7 +486,7 @@ export async function handleApi(request, env, url, ctx) {
 
   const m = path.match(/^\/api\/player\/([^/]+)$/);
   if (m) {
-    const uuid = decodeURIComponent(m[1]);
+    const uuid = decoded(m[1]);
     if (!UUID_RE.test(uuid)) return json({ error: 'bad uuid' }, 400);
     // all of their accounts (src/stats/aliases.js), shown as the main one
     const group = await playerGroup(db, { uuid: uuid.toLowerCase() });
