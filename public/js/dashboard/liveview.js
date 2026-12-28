@@ -5308,12 +5308,26 @@ const dimName = (id) => DIM_NAMES[id] || (id || '').replace(/^minecraft:/, '').r
 const theDim = (id) => (id in DIM_NAMES ? 'the ' : '') + dimName(id);
 const sortedPlayers = () => [...players.values()].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
 
-let tableSignatures = new Map();
+// The rows are only made again when who's on changes. What changes as they play (where they are, their health) is written into the
+// rows that are there: someone running changes it several times a second, and a row that's replaced under the mouse swallows the click.
+const paintedTables = new Map(); // host -> { sig, cells: uuid -> its cells }
+function fillPlayerRow(cells, p) {
+  const say = (cell, text) => { if (cell && cell.textContent !== text) cell.textContent = text; };
+  say(cells.where, dimName(p.dimension));
+  say(cells.pos, [p.x, p.y, p.z].map((v) => Number.isFinite(v) ? Math.round(v) : '–').join(', '));
+  say(cells.hp, Number.isFinite(p.health) ? (p.health / 2).toFixed(1) + ' ♥' : '–');
+  say(cells.mode, cap(p.gameMode || '–'));
+}
 function paintPlayerTable(host, compact) {
   const rows = sortedPlayers();
-  const sig = (faceVersion) + '|' + rows.map((p) => [p.uuid, p.name, p.dimension, ...(compact ? [] : [Math.round(p.x), Math.round(p.y), Math.round(p.z)]), p.health, p.gameMode, p.skin].join(',')).join('|');
-  if (tableSignatures.get(host) === sig) return;
-  tableSignatures.set(host, sig);
+  const sig = faceVersion + '|' + rows.map((p) => [p.uuid, p.name, p.skin].join(',')).join('|');
+  const painted = paintedTables.get(host);
+  if (painted && painted.sig === sig) {
+    for (const p of rows) fillPlayerRow(painted.cells.get(p.uuid), p);
+    return;
+  }
+  const made = new Map();
+  paintedTables.set(host, { sig, cells: made });
   if (!rows.length) {
     host.replaceChildren(Object.assign(document.createElement('div'), { className: 'empty', textContent: 'Nobody is online. Players appear here as soon as they join.' }));
     return;
@@ -5349,16 +5363,16 @@ function paintPlayerTable(host, compact) {
       link.addEventListener('click', (e) => e.stopPropagation());
       who.firstChild.append(link);
     }
-    tr.insertCell().textContent = dimName(p.dimension);
+    const cells = { where: tr.insertCell() };
     if (!compact) {
-      const pos = tr.insertCell();
-      pos.className = 'num muted hide-sm';
-      pos.textContent = [p.x, p.y, p.z].map((v) => Number.isFinite(v) ? Math.round(v) : '–').join(', ');
+      cells.pos = tr.insertCell();
+      cells.pos.className = 'num muted hide-sm';
     }
-    const hp = tr.insertCell();
-    hp.className = 'num';
-    hp.textContent = Number.isFinite(p.health) ? (p.health / 2).toFixed(1) + ' ♥' : '–';
-    if (!compact) tr.insertCell().textContent = cap(p.gameMode || '–');
+    cells.hp = tr.insertCell();
+    cells.hp.className = 'num';
+    if (!compact) cells.mode = tr.insertCell();
+    fillPlayerRow(cells, p);
+    made.set(p.uuid, cells);
   }
   host.replaceChildren(table);
 }
@@ -6347,15 +6361,27 @@ if (!DEMO) {
   });
 }
 let sideSig = '';
+let sideFacts = new Map(); // uuid -> the small line under their name
+const sideFact = (p) => [Number.isFinite(p.health) ? (p.health / 2).toFixed(1) + ' ♥' : '', cap(p.gameMode || ''), dimName(p.dimension),
+  Number.isFinite(p.x) && !REWIND ? Math.floor(p.x) + ' ' + Math.floor(p.y) + ' ' + Math.floor(p.z) : ''].filter(Boolean).join(', ');
 // One row per player. The first line of buttons only looks (it moves your camera or opens a screen); the second,
-// which changes the player or the world, is only there while controls are on.
+// which changes the player or the world, is only there while controls are on. As in the tables, where someone is and their health are
+// written into the row that's there: made again as they walk, it would swallow clicks and forget a "Click again to kill".
 function paintSide(force) {
   if (side.hidden) return;
   if (HOME) { DEMO.paintPlaces($('side-list'), force); return; }
   const rows = sortedPlayers();
-  const sig = faceVersion + (controlsOn ? 'c' : 'w') + rows.map((p) => [p.uuid, p.name, p.dimension, p.gameMode, Math.round(p.health || 0), Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)].join(',')).join('|');
-  if (!force && sig === sideSig) return;
+  const tags = new Map(REWIND ? rows.map((p) => [p.uuid, DEMO.groupTag(p.uuid)]) : []);
+  const sig = faceVersion + (controlsOn ? 'c' : 'w') + rows.map((p) => [p.uuid, p.name, p.skin, p.gameMode, tags.get(p.uuid)?.textContent || ''].join(',')).join('|');
+  if (!force && sig === sideSig) {
+    for (const p of rows) {
+      const small = sideFacts.get(p.uuid), text = sideFact(p);
+      if (small && small.textContent !== text) small.textContent = text;
+    }
+    return;
+  }
   sideSig = sig;
+  sideFacts = new Map();
   const list = $('side-list');
   if (!rows.length) { list.replaceChildren(Object.assign(document.createElement('div'), { className: 'empty', textContent: 'Nobody is online.' })); return; }
   const button = (label, fn, cls) => {
@@ -6370,10 +6396,10 @@ function paintSide(force) {
     const head = document.createElement('div');
     head.className = 'lv-who-head';
     const label = document.createElement('div');
-    label.append(Object.assign(document.createElement('span'), { className: 'lv-name', textContent: p.name || p.uuid.slice(0, 8) }),
-      Object.assign(document.createElement('small'), { textContent: [Number.isFinite(p.health) ? (p.health / 2).toFixed(1) + ' ♥' : '', cap(p.gameMode || ''), dimName(p.dimension),
-        Number.isFinite(p.x) && !REWIND ? Math.floor(p.x) + ' ' + Math.floor(p.y) + ' ' + Math.floor(p.z) : ''].filter(Boolean).join(', ') }));
-    const tag = REWIND ? DEMO.groupTag(p.uuid) : null;
+    const small = Object.assign(document.createElement('small'), { textContent: sideFact(p) });
+    sideFacts.set(p.uuid, small);
+    label.append(Object.assign(document.createElement('span'), { className: 'lv-name', textContent: p.name || p.uuid.slice(0, 8) }), small);
+    const tag = tags.get(p.uuid);
     if (tag) label.querySelector('.lv-name').after(tag);
     head.append(faceCanvas(p, 'lv-face'), label);
     const look = document.createElement('div');

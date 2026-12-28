@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 27x commits
+## 2026-12-28 · ShyGuyGameDev · 28x commits
+
+### Liveview: clicks on the lists of players count while they move
+
+#### Website
+
+- Liveview: buttons in the Players menu and rows on the Players page always take a click while players are moving. The list was
+  made again under the mouse, which lost clicks and reset “Click again to kill”.
 
 ### Site analytics: Growth shows how page views and accounts changed since last week
 
