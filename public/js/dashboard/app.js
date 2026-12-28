@@ -1332,7 +1332,7 @@ function playerList(who) {
       if (!tipHeads.has(name)) tipHeads.set(name, headImg(name, 14, { width: 14, height: 14, loading: 'eager' }));
       list.append(el('div', { class: `tip-player${cls}` }, tipHeads.get(name), teamName(el('span', { text: shownName(name) }), name)));
     }
-    if (names.length > most) list.append(el('div', { class: 'tip-more', text: `+${names.length - most} more` }));
+    if (names.length > most) list.append(el('div', { class: 'tip-more', text: L('+{n} more', { n: num(names.length - most) }) }));
   };
   rows(Array.isArray(who) ? who : who.on, TIP_PLAYERS, '');
   if (who.afk?.length) {
@@ -3601,7 +3601,7 @@ async function renderServerWeekGrid() {
   const shown = activityTeams();
   const grids = Object.fromEntries(shown.map((t) => [t.id, per(secs[t.id].map((row) => row.map((v) => v / POLL)))]));
   const tip = (rows, label) => [...rows, { label: `${label} · ${span}` }];
-  const teamRow = (t, v) => ({ color: teamVar(t.id), value: `${fmtAvg(v)} ${t.short}`, label: 'avg' });
+  const teamRow = (t, v) => ({ color: teamVar(t.id), value: `${fmtAvg(v)} ${t.short}`, label: L('avg') });
 
   if (mode !== 'mix') {
     const t = teamInfo(mode);
@@ -6093,7 +6093,7 @@ function renderChat(fresh = new Set(), freshWhispers = new Set()) {
         const p = m.pending;
         if (!p.sent) {
           node.classList.add('msg-sending');
-          node.append(el('span', { class: 'msg-status', text: 'sending…' }));
+          node.append(el('span', { class: 'msg-status', text: L('sending…') }));
         }
         if (p.fresh) (opens ? group : node).classList.add('msg-new');
         p.fresh = false;
@@ -6994,7 +6994,7 @@ async function loadChatGraph(slide = 0) {
   renderLineChart($('#chat-chart'), {
     key: windowKey(w), from, to, step: POLL, yScale: chatScale, dataStart: chartStart(), whoAt,
     series: [{ name: 'online', cls: '1', color: 'var(--series-1)', area: true, pts: rows.map(([t, up, v]) => ({ t, v, down: !up })) }],
-    fmtValue: (v) => `${v} ${v === 1 ? 'player' : 'players'}`,
+    fmtValue: (v) => Ln(v, '{n} player', '{n} players'),
     fmtTime: (t) => `${fmt(t, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${L('click to read')}`,
     onPick: (t) => jumpChatTo(t).catch((e) => showError(e.message)),
     onDraw: (g) => { chat.geom = g; placeCursor(); },
@@ -8159,7 +8159,7 @@ function drawCombatTotal(root, spec) {
       dots[k].setAttribute('visibility', 'visible');
     });
     showTip(e.clientX, e.clientY, [
-      { label: `By ${fmt(t, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...(span > 300 * 86400 && { year: 'numeric' }) })}` },
+      { label: L('By {when}', { when: fmt(t, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...(span > 300 * 86400 && { year: 'numeric' }) }) }) },
       ...series.map((sr) => ({ value: num(countAt(sr.times, t)), label: sr.label, color: sr.color })),
     ]);
   };

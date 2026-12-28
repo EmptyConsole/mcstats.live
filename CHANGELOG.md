@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 9x commits
+## 2026-12-28 · ShyGuyGameDev · 10x commits
+
+### Languages: the last few English words on the Activity, Chat log and Combat pages are translated
+
+#### Website
+
+- Every language now also covers the player count on the Chat log's graph, “sending…” under a message on its way, “+3 more” under a long list of players, and the date on the Combat page's running total.
 
 ### Import data: deaths by falling blocks and cramming come in as Crushed
 
