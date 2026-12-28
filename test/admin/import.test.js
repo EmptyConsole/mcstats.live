@@ -66,6 +66,11 @@ describe('cutting Plan’s time at mcstats’s', () => {
     expect(itemOf('DIAMOND_SWORD')).toBe('diamond_sword');
     expect(itemOf('minecraft:bow')).toBe('bow');
     expect(causeOf('PROJECTILE')).toBe('shot');
+    // what a player's own deaths are called when the mod reports them: src/stats/combat.js
+    expect(causeOf('FALL')).toBe('fall');
+    expect(causeOf('FALLING_BLOCK')).toBe('crush');
+    expect(causeOf('CRAMMING')).toBe('crush');
+    expect(causeOf('SUFFOCATION')).toBe('suffocation');
     expect(causeOf(null)).toBe('unknown');
     expect(causeOf('UNKNOWN')).toBe('unknown');
   });

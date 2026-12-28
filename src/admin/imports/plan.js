@@ -243,6 +243,8 @@ const DAMAGE_CAUSES = [
   [/EXPLOSION|FIREWORK/, 'explosion'],
   [/^LAVA$/, 'lava'],
   [/FIRE|HOT_FLOOR|CAMPFIRE|MELTING/, 'fire'],
+  // before the falls: an anvil or a stalactite landing on someone isn't one (the same groups as src/stats/combat.js)
+  [/^FALLING_|CRAMMING/, 'crush'],
   [/FALL|FLY_INTO_WALL/, 'fall'],
   [/DROWN|DRYOUT/, 'drown'],
   [/VOID|OUT_OF_WORLD/, 'void'],
@@ -250,7 +252,7 @@ const DAMAGE_CAUSES = [
   [/WITHER/, 'wither'],
   [/LIGHTNING/, 'lightning'],
   [/THORNS|CONTACT|CACTUS/, 'thorns'],
-  [/SUFFOCATION|CRAMMING|FALLING_BLOCK/, 'suffocation'],
+  [/SUFFOCATION/, 'suffocation'],
   [/STARVATION/, 'starve'],
   [/FREEZE/, 'freeze'],
   [/SONIC_BOOM/, 'sonic'],

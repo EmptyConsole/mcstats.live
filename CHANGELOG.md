@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 8x commits
+## 2026-12-28 · ShyGuyGameDev · 9x commits
+
+### Import data: deaths by falling blocks and cramming come in as Crushed
+
+#### Website
+
+- Deaths from a falling block, or from being crammed in with too many mobs, are imported from Plan as Crushed. They came in as falls and suffocation. To fix deaths already imported, import the Plan file again.
 
 ### Discord: posts from a network say which of its servers they came from
 
