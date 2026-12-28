@@ -457,3 +457,15 @@ describe('search engines (src/site/seo.js)', () => {
     expect(await title()).not.toContain('Minecraft Server Stats');
   });
 });
+
+describe('players on Bedrock (src/admin/admin.js)', () => {
+  it('can be hidden, merged and put on the roster: their names start with a dot', async () => {
+    const a = await makeServer('sa-bedrock');
+    const save = (body) => call(`/${a.slug}/api/admin?season=1`, { method: 'POST', cookie: a.cookie, body: { action: 'config.save', ...body } });
+    expect((await save({ hidden: [{ name: '.Bedrock', note: null }], aliases: [{ alias: '.Alex', name: 'Alex' }] })).status).toBe(200);
+    const d = await (await call(`/${a.slug}/api/admin?season=1`, { cookie: a.cookie })).json();
+    expect(d.hidden.map((h) => h.name)).toEqual(['.Bedrock']);
+    expect(d.aliases).toEqual([expect.objectContaining({ alias: '.Alex', name: 'Alex' })]);
+    expect((await save({ hidden: [{ name: 'not a name', note: null }] })).status).toBe(400);
+  });
+});

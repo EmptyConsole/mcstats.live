@@ -27,7 +27,7 @@ import { forgetPlayer } from '../accounts/picture.js';
 import { COMMANDS_MOD, commandsOf, commandsSupported } from '../mod/commands.js';
 import { tellDeleted } from '../discord/relay.js';
 
-const IGN_RE = /^[A-Za-z0-9_]{1,32}$/;
+const IGN_RE = /^[A-Za-z0-9_.]{1,32}$/; // (a Bedrock player's name starts with a dot, through Floodgate)
 const TEAM_RE = /^[a-z][a-z0-9-]{0,19}$/;
 const EGG_RE = /^[a-z][a-z0-9_]{0,23}$/;
 const COLOR_RE = /^#[0-9a-f]{6}$/i;
@@ -502,7 +502,7 @@ const ACTIONS = {
     const id = chatId(b.id);
     if (!id) return bad('bad id');
     const killer = b.killer == null || b.killer === '' ? null : b.killer;
-    if (killer !== null && (typeof killer !== 'string' || !/^[A-Za-z0-9_]{1,16}$/.test(killer))) return bad('bad name');
+    if (killer !== null && (typeof killer !== 'string' || !/^[A-Za-z0-9_.]{1,20}$/.test(killer))) return bad('bad name');
     const d = await db.prepare('SELECT victim FROM deaths WHERE id = ?').bind(id).first();
     if (!d) return bad('not a death');
     if (killer && killer.toLowerCase() === d.victim.toLowerCase()) return bad('they can’t be credited with their own death');

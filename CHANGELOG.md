@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 5x commits
+## 2026-12-28 · ShyGuyGameDev · 6x commits
+
+### Admin: Bedrock players, whose names start with a dot, can be hidden, merged and put on teams
+
+#### Website
+
+- **Fixed: Bedrock players can be managed in Admin.** Their names start with a dot, so hiding or merging one, putting one on a team or crediting one with a kill was refused.
 
 ### Dates: a day whose midnight the clocks skip starts at the right moment
 

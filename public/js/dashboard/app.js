@@ -12586,7 +12586,7 @@ function adminEdited() {
   if (!admPointerDown) setTimeout(adminRedrawIfStale, 0);
 }
 
-const IGN_OK = /^[A-Za-z0-9_]{1,32}$/;
+const IGN_OK = /^[A-Za-z0-9_.]{1,32}$/; // (src/admin/admin.js IGN_RE; the dot is for Bedrock players' names)
 const EMAIL_OK = /^[^\s@"'<>,;]{1,64}@[^\s@"'<>,;]{1,180}\.[^\s@"'<>,;]{2,}$/;
 const playerHref = (name) => `#/admin/players/${encodeURIComponent(name)}`;
 
@@ -13836,10 +13836,10 @@ function attributeDeath(id, row, e) {
   const now = deathKiller(id);
   const names = [...new Set(knownNames.values())].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
   const list = el('datalist', { id: 'attr-names' }, ...names.map((n) => el('option', { value: n })));
-  const input = el('input', { type: 'text', list: 'attr-names', placeholder: LA('Player name'), maxlength: '16',
+  const input = el('input', { type: 'text', list: 'attr-names', placeholder: LA('Player name'), maxlength: '20',
     spellcheck: 'false', autocomplete: 'off', 'aria-label': LA('Player who gets the kill') });
   const go = async (killer) => {
-    if (killer !== null && !/^[A-Za-z0-9_]{1,16}$/.test(killer)) { input.focus(); input.select(); return; }
+    if (killer !== null && !/^[A-Za-z0-9_.]{1,20}$/.test(killer)) { input.focus(); input.select(); return; }
     closeAdminMenu();
     let res;
     try {
