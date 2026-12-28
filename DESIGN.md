@@ -116,8 +116,8 @@ that doesn't share a baseline.
 
 ## Shape: the 2px system
 
-No `border-radius` anywhere (`--r` and `--r-float` are `0px`). The one exception is the round marker
-that rides a chart's line.
+No `border-radius` anywhere (`--r` and `--r-float` are `0px`). The exceptions are the round marker
+that rides a chart's line, and the logo.
 
 All of these are built from box-shadows, declared on every element so they pick up local colours:
 
@@ -152,6 +152,9 @@ would draw a stray box.
 
 Pixel art (heads, icons, logo) always has `image-rendering: pixelated` and is shown at a whole
 multiple of its size (24px heads in badges, 14px in tooltips).
+
+The logo (`.logo`, the favicons, `brand/mcstats-logo.png`) has rounded corners, a sixth of its width, with nothing
+behind them. `apple-touch-icon.png` stays square and opaque: iOS rounds it itself and paints see-through corners black.
 
 ## Spacing and layout
 
