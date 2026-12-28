@@ -1,0 +1,382 @@
+// /internal/performance: how the site is doing on Cloudflare, in one place in place of the many pages of Cloudflare's own dashboard.
+// How fast it answers and what fails, when it was slow and what stood out then, how much of the month's allowance is used and where
+// that's heading, and what uses it. The page is public/js/site/performance.js.
+//
+//   GET /api/internal/performance?range=24h|7d|30d     (src/site/internal.js lets in only those who were given the page)
+//
+// Every number is Cloudflare's, asked for with CF_STATS_TOKEN, a token that can only read (docs/HOW-IT-WORKS.md, "Performance"): the
+// GraphQL Analytics API for what was used and how long it took, and the account's subscription for when its billing month starts. They're
+// Cloudflare's estimates, from samples once there's a lot, so a bill can differ a little. Nothing is stored here: answers are kept in
+// memory for a minute or a few, so opening the page again doesn't ask again (Cloudflare allows 300 questions in five minutes).
+//
+// Object names never leave this file: some hold an address or an email (the Limiter's). Only a server's id is read out of them,
+// and what's sent is that server's name, as Servers and limits lists it.
+import { json } from '../core/util.js';
+
+const API = 'https://api.cloudflare.com/client/v4';
+const DAY = 86400, HOUR = 3600;
+const PLAN_PRICE = 5; // Workers Paid a month, when the subscription can't be read
+
+// What Workers Paid includes in a month, and what more of it costs (developers.cloudflare.com/workers/platform/pricing,
+// /durable-objects/platform/pricing, /d1/platform/pricing and /workers/ci-cd/builds/limits-and-pricing, read on 2026-12-28).
+// More is billed by the whole unit. `stored`: billed by what's kept on average over the month, not by what adds up.
+export const METERS = {
+  do_reads: { included: 25e9, unit: 1e6, price: 0.001 },
+  do_writes: { included: 50e6, unit: 1e6, price: 1 },
+  do_duration: { included: 400_000, unit: 1e6, price: 12.5 },
+  do_requests: { included: 1e6, unit: 1e6, price: 0.15 },
+  do_storage: { included: 5, unit: 1, price: 0.2, stored: true },
+  requests: { included: 10e6, unit: 1e6, price: 0.3 },
+  cpu: { included: 30e6, unit: 1e6, price: 0.02 },
+  d1_reads: { included: 25e9, unit: 1e6, price: 0.001 },
+  d1_writes: { included: 50e6, unit: 1e6, price: 1 },
+  d1_storage: { included: 5, unit: 1, price: 0.75, stored: true },
+  builds: { included: 6000, unit: 1, price: 0.005 },
+};
+export const METER_IDS = Object.keys(METERS);
+const TIGHT = 0.8; // of what's included, by the end of the month: when it's no longer simply "on track"
+
+// The Durable Object classes, by the id Cloudflare gives each one's namespace (its API says only the id). A class missing here is
+// shown as "Other": add a new one with the id from the dashboard, Workers & Pages → Durable Objects.
+const PARTS = {
+  '7dcb49a5b3da45b0b5aa560c59961d56': 'Tenant',
+  '0e4a1217072e4a4da2e635fd8f7fd03a': 'ServerLink',
+  b5cc949cbfdf487f8813da7d7df9a227: 'Presence',
+  a7138eac2f864f84aaaa49536c3a4ebb: 'LiveRelay',
+  '7bb00360ab144c0d88b79538b2876df3': 'LiveCopy',
+  '8532029029db4531a11b70a5010f2c65': 'RewindStore',
+  d256d4b856ba4b39be063740ae0b5369: 'DiscordRelay',
+  '382cebaf24ed42c5ad2de1a92f429003': 'DiscordGateway',
+  '068d39299a5f4c8d96eeaa5c9494521f': 'Limiter',
+};
+const LIMITER = '068d39299a5f4c8d96eeaa5c9494521f';
+// These hold connections open for as long as someone's there, so how long their calls take says nothing about being slow.
+const HOLDS = new Set(['ServerLink', 'Presence', 'LiveRelay', 'DiscordGateway']);
+const partOf = (ns) => PARTS[ns] || 'Other';
+
+// The ranges to look at, and how long one point on their charts is.
+export const RANGES = {
+  '24h': { span: DAY, step: 900, dim: 'datetimeFifteenMinutes', zone: 'datetimeFifteenMinutes' },
+  '7d': { span: 7 * DAY, step: HOUR, dim: 'datetimeHour', zone: 'datetimeHour' },
+  '30d': { span: 30 * DAY, step: 6 * HOUR, dim: 'datetimeSixHours', zone: 'datetimeHour' },
+};
+
+const iso = (ts) => `${new Date(ts * 1000).toISOString().slice(0, 19)}Z`;
+const dayOf = (ts) => iso(ts).slice(0, 10);
+const unix = (s) => Math.floor(Date.parse(s) / 1000);
+const dayStart = (ts) => ts - (ts % DAY);
+
+/* ---------- asking Cloudflare ---------- */
+
+async function ask(env, path, body) {
+  const res = await fetch(`${API}${path}`, {
+    method: body ? 'POST' : 'GET', signal: AbortSignal.timeout(20_000),
+    headers: { Authorization: `Bearer ${env.CF_STATS_TOKEN}`, ...(body && { 'Content-Type': 'application/json' }) },
+    body: body && JSON.stringify(body),
+  });
+  const out = await res.json().catch(() => null);
+  const wrong = out?.errors?.[0]?.message;
+  if (!res.ok || wrong) throw new Error(wrong || `HTTP ${res.status}`);
+  return out;
+}
+const account = async (env, fields) => (await ask(env, '/graphql', { query: `{ viewer { accounts(filter: { accountTag: "${env.CF_ACCOUNT_ID}" }) { ${fields} } } }` })).data.viewer.accounts[0];
+const zone = async (env, fields) => (await ask(env, '/graphql', { query: `{ viewer { zones(filter: { zoneTag: "${env.CF_ZONE_ID}" }) { ${fields} } } }` })).data.viewer.zones[0];
+
+// Kept in this isolate's memory for `ttl` seconds. Whoever asks while it's being fetched waits for the same answer; a failure isn't kept.
+const kept = new Map();
+export const forgetPerformance = () => kept.clear();
+function keep(key, ttl, make) {
+  const have = kept.get(key);
+  if (have && Date.now() - have.at < ttl * 1000) return have.value;
+  const value = make();
+  kept.set(key, { at: Date.now(), value });
+  value.catch(() => { if (kept.get(key)?.value === value) kept.delete(key); });
+  return value;
+}
+
+/* ---------- the billing month ---------- */
+
+const addMonth = (ts, n = 1) => { const d = new Date(ts * 1000); const day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n); d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate())); return Math.floor(d.getTime() / 1000); };
+
+// The billing month `now` is in, from the account's subscriptions; the calendar month when they can't be read.
+export function monthOf(subscriptions, now) {
+  const plan = (subscriptions || []).find((s) => s?.rate_plan?.id === 'workers_paid');
+  let from = unix(plan?.current_period_start), to = unix(plan?.current_period_end);
+  if (!(from < to)) {
+    const d = new Date(now * 1000);
+    return { from: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 1000, to: Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) / 1000, billed: false, price: PLAN_PRICE };
+  }
+  // (just after a month ends, the subscription can still say the last one)
+  while (to <= now) { from = to; to = addMonth(from); }
+  return { from, to, billed: true, price: Number.isFinite(plan.price) ? plan.price : PLAN_PRICE };
+}
+const month = (env, now) => keep('month', HOUR, async () => {
+  const subs = await ask(env, `/accounts/${env.CF_ACCOUNT_ID}/subscriptions`).then((r) => r.result, (err) => { console.warn('performance: the billing month:', err.message); return null; });
+  return subs;
+}).then((subs) => monthOf(subs, now));
+
+/* ---------- what's used, day by day ---------- */
+
+// What's kept is measured by namespace or database, and a quiet one can be missing for a day: it's then what it last was.
+export function storedByDay(rows, key, value, days) {
+  const at = new Map();
+  for (const r of rows) at.set(`${r.dimensions[key]}|${r.dimensions.date}`, r.max[value]);
+  const last = new Map(), ids = [...new Set(rows.map((r) => r.dimensions[key]))];
+  return days.map((d) => ids.reduce((sum, id) => { if (at.has(`${id}|${d}`)) last.set(id, at.get(`${id}|${d}`)); return sum + (last.get(id) || 0); }, 0) / 1e9);
+}
+
+// Billable Durable Object requests: calls, RPC and alarms each count as one, and twenty incoming WebSocket messages as one
+// ("hibernation" is a sleeping object woken by one).
+const billable = (type, n) => (type === 'hibernation' ? n / 20 : n);
+
+const byDay = (env, now) => keep('days', 300, async () => {
+  const today = dayStart(now), first = today - 31 * DAY;
+  const days = Array.from({ length: 32 }, (_, i) => dayOf(first + i * DAY));
+  const f = `filter: { date_geq: "${days[0]}" }`;
+  const r = await account(env, `
+    w: workersInvocationsAdaptive(limit: 100, ${f}) { dimensions { date } sum { requests cpuTimeUs } }
+    i: durableObjectsInvocationsAdaptiveGroups(limit: 1000, ${f}) { dimensions { date type } sum { requests } }
+    p: durableObjectsPeriodicGroups(limit: 100, ${f}) { dimensions { date } sum { duration rowsRead rowsWritten inboundWebsocketMsgCount } }
+    s: durableObjectsSqlStorageGroups(limit: 2000, ${f}) { dimensions { date namespaceId } max { storedBytes } }
+    d: d1AnalyticsAdaptiveGroups(limit: 100, ${f}) { dimensions { date } sum { rowsRead rowsWritten } }
+    ds: d1StorageAdaptiveGroups(limit: 1000, ${f}) { dimensions { date databaseId } max { databaseSizeBytes } }
+    b: workersBuildsBuildMinutesAdaptiveGroups(limit: 100, ${f}) { dimensions { date } sum { buildMinutes } }`);
+  const sums = (rows, get) => { const m = new Map(); for (const x of rows) m.set(x.dimensions.date, (m.get(x.dimensions.date) || 0) + get(x)); return days.map((d) => m.get(d) || 0); };
+  const messages = sums(r.p, (x) => x.sum.inboundWebsocketMsgCount / 20);
+  return {
+    days,
+    series: {
+      requests: sums(r.w, (x) => x.sum.requests),
+      cpu: sums(r.w, (x) => x.sum.cpuTimeUs / 1000),
+      do_requests: sums(r.i, (x) => billable(x.dimensions.type, x.sum.requests)).map((n, i) => n + messages[i]),
+      do_duration: sums(r.p, (x) => x.sum.duration),
+      do_reads: sums(r.p, (x) => x.sum.rowsRead),
+      do_writes: sums(r.p, (x) => x.sum.rowsWritten),
+      do_storage: storedByDay(r.s, 'namespaceId', 'storedBytes', days),
+      d1_reads: sums(r.d, (x) => x.sum.rowsRead),
+      d1_writes: sums(r.d, (x) => x.sum.rowsWritten),
+      d1_storage: storedByDay(r.ds, 'databaseId', 'databaseSizeBytes', days),
+      builds: sums(r.b, (x) => x.sum.buildMinutes),
+    },
+    // the biggest database now: each may hold 10 GB
+    database: Math.max(0, ...r.ds.map((x) => x.max.databaseSizeBytes)),
+  };
+});
+
+// What more than the included costs, by the whole unit.
+export const costOf = (id, n) => { const m = METERS[id]; return n > m.included ? Math.ceil((n - m.included) / m.unit) * m.price : 0; };
+
+// Where a meter stands and where it's heading. `values` is a figure a day, the last of them today's so far.
+//   used       so far this month                  pace      a day, on average over the last seven full days
+//   projected  by the end of the month, at that pace        latest    the last 24 hours, about
+//   fast       the same at the last 24 hours' pace          runs_out  when what's included is gone, at the seven days' pace
+//   state      over (it's gone), will (it will be), tight (80% of it, or gone at the last 24 hours' pace) or ok
+export function meter(id, values, { from, to }, now) {
+  const { included, stored } = METERS[id];
+  const today = values.length - 1, part = (now % DAY) / DAY;
+  const start = Math.max(0, today - Math.round((dayStart(now) - from) / DAY)); // the month's first day
+  const month = values.slice(start), left = Math.max(0, (to - now) / DAY), length = (to - from) / DAY;
+  let used, pace, latest, projected, fast;
+  if (stored) {
+    latest = pace = values[today];
+    used = (month.slice(0, -1).reduce((a, b) => a + b, 0) + values[today] * part) / length;
+    projected = fast = used + (values[today] * left) / length;
+  } else {
+    const week = values.slice(Math.max(0, today - 7), today);
+    used = month.reduce((a, b) => a + b, 0);
+    latest = values[today] + (values[today - 1] || 0) * (1 - part);
+    pace = week.length ? week.reduce((a, b) => a + b, 0) / week.length : latest;
+    projected = used + pace * left;
+    fast = used + latest * left;
+  }
+  const state = used >= included ? 'over' : projected > included ? 'will' : projected > included * TIGHT || fast > included ? 'tight' : 'ok';
+  const perDay = stored ? values[today] / length : pace;
+  return {
+    id, included, stored: !!stored, used, pace, latest, projected, fast, state,
+    runs_out: state === 'will' && perDay > 0 ? Math.round(now + ((included - used) / perDay) * DAY) : null,
+    cost: costOf(id, projected), cost_now: costOf(id, used), cost_fast: costOf(id, fast),
+  };
+}
+
+/* ---------- who uses it: the last seven days, by part of the site and by server ---------- */
+
+const SERVER = /^([0-9a-f]{16})(?::|$)/; // an object for a server is named by its id, alone or first
+const users = (env, now) => keep('users', 600, async () => {
+  const f = `datetime_geq: "${iso(now - 7 * DAY)}"`;
+  const [r, { results }] = await Promise.all([
+    account(env, `
+      i: durableObjectsInvocationsAdaptiveGroups(limit: 200, filter: { ${f} }) { dimensions { namespaceId type } sum { requests } }
+      p: durableObjectsPeriodicGroups(limit: 100, filter: { ${f} }) { dimensions { namespaceId } sum { duration rowsRead rowsWritten } }
+      s: durableObjectsSqlStorageGroups(limit: 1000, orderBy: [date_ASC], filter: { date_geq: "${dayOf(now - 7 * DAY)}" }) { dimensions { date namespaceId } max { storedBytes } }
+      si: durableObjectsInvocationsAdaptiveGroups(limit: 9000, orderBy: [sum_requests_DESC], filter: { ${f}, namespaceId_neq: "${LIMITER}" }) { dimensions { name type } sum { requests } }
+      sp: durableObjectsPeriodicGroups(limit: 9000, orderBy: [sum_rowsRead_DESC], filter: { ${f}, namespaceId_neq: "${LIMITER}" }) { dimensions { name } sum { duration rowsRead rowsWritten } }`),
+    env.DIRECTORY.prepare('SELECT id, name FROM servers').all(),
+  ]);
+  const table = () => {
+    const rows = new Map();
+    return { rows, add(key, id, n) { if (!rows.has(key)) rows.set(key, {}); const o = rows.get(key); o[id] = (o[id] || 0) + n; } };
+  };
+  const usage = (t, key, s) => { t.add(key, 'do_duration', s.duration); t.add(key, 'do_reads', s.rowsRead); t.add(key, 'do_writes', s.rowsWritten); };
+  const parts = table(), servers = table();
+  for (const x of r.i) parts.add(partOf(x.dimensions.namespaceId), 'do_requests', billable(x.dimensions.type, x.sum.requests));
+  for (const x of r.p) usage(parts, partOf(x.dimensions.namespaceId), x.sum);
+  const now_ = new Map(r.s.map((x) => [x.dimensions.namespaceId, x.max.storedBytes])); // (in order of date: the last one counts)
+  for (const [ns, bytes] of now_) parts.add(partOf(ns), 'do_storage', bytes / 1e9);
+  const names = new Map(results.map((s) => [s.id, s.name]));
+  const server = (name) => SERVER.exec(name || '')?.[1];
+  for (const x of r.si) { const id = server(x.dimensions.name); if (id) servers.add(id, 'do_requests', billable(x.dimensions.type, x.sum.requests)); }
+  for (const x of r.sp) { const id = server(x.dimensions.name); if (id) usage(servers, id, x.sum); }
+  return {
+    parts: [...parts.rows].map(([id, use]) => ({ id, use })),
+    servers: [...servers.rows].map(([id, use]) => ({ name: names.get(id) ?? null, use })),
+  };
+});
+
+/* ---------- speed, errors and slow spells ---------- */
+
+const median = (list) => { const s = list.filter(Number.isFinite).sort((a, b) => a - b); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : 0; };
+const ms = (us) => (us == null ? null : Math.round(us / 100) / 10);
+const FAILED = 'status_notin: ["success", "clientDisconnected", "responseStreamDisconnected"]'; // (someone closing the page isn't a failure)
+
+const timeline = (env, id, now) => keep(`range:${id}`, 60, async () => {
+  const { span, step, dim, zone: zdim } = RANGES[id];
+  const from = Math.ceil((now - span) / step) * step, f = `datetime_geq: "${iso(from)}"`;
+  const pages = `requestSource: "eyeball"`; // what visitors and mods got; the rest is the Worker's own fetches and cache lookups, whose misses are logged as 504
+  const [a, z] = await Promise.all([
+    account(env, `
+      w: workersInvocationsAdaptive(limit: 1000, filter: { ${f} }) { dimensions { ${dim} } sum { requests } quantiles { requestDurationP50 requestDurationP95 cpuTimeP99 } }
+      bad: workersInvocationsAdaptive(limit: 3000, filter: { ${f}, ${FAILED} }) { dimensions { ${dim} status } sum { requests } }
+      v: workersInvocationsAdaptive(limit: 9000, orderBy: [${dim}_ASC], filter: { ${f}, eventType: "fetch" }) { dimensions { ${dim} scriptVersion } sum { requests } }
+      p: durableObjectsInvocationsAdaptiveGroups(limit: 5000, filter: { ${f}, type_in: ["http", "jsrpc"] }) { dimensions { ${dim} namespaceId } sum { requests } quantiles { wallTimeP75 } }
+      d: d1AnalyticsAdaptiveGroups(limit: 1000, filter: { ${f} }) { dimensions { ${dim} } quantiles { queryBatchTimeMsP95 } }
+      top: workersInvocationsAdaptive(limit: 1, filter: { ${f} }) { max { cpuTime } }
+      mem: durableObjectsPeriodicGroups(limit: 100, filter: { ${f} }) { dimensions { namespaceId } max { memoryUsageBytes } sum { exceededMemoryErrors exceededCpuErrors } }`),
+    zone(env, `
+      bad: httpRequestsAdaptiveGroups(limit: 5000, filter: { ${f}, ${pages}, edgeResponseStatus_geq: 500 }) { count dimensions { ${zdim} } }
+      paths: httpRequestsAdaptiveGroups(limit: 300, orderBy: [count_DESC], filter: { ${f}, ${pages}, edgeResponseStatus_geq: 500 }) { count dimensions { edgeResponseStatus clientRequestPath } }`)
+      .catch((err) => { console.warn('performance: the zone:', err.message); return null; }),
+  ]);
+  const at = new Map();
+  for (let t = from; t <= now; t += step) at.set(t, { t, requests: 0, p50: null, p95: null, cpu99: null, d1: null, failed: 0, memory: 0, pages: 0, parts: {} });
+  const point = (x, d = dim) => { const t = unix(x.dimensions[d]); return at.get(t - (t % step)); };
+  for (const x of a.w) { const o = point(x); if (o) Object.assign(o, { requests: x.sum.requests, p50: ms(x.quantiles.requestDurationP50), p95: ms(x.quantiles.requestDurationP95), cpu99: ms(x.quantiles.cpuTimeP99) }); }
+  for (const x of a.bad) { const o = point(x); if (o) { o.failed += x.sum.requests; if (x.dimensions.status === 'exceededMemory') o.memory += x.sum.requests; } }
+  for (const x of z?.bad || []) { const o = point(x, zdim); if (o) o.pages += x.count; }
+  for (const x of a.p) { const o = point(x); const part = partOf(x.dimensions.namespaceId); if (o && x.sum.requests >= 10 && !HOLDS.has(part)) o.parts[part] = ms(x.quantiles.wallTimeP75); }
+  for (const x of a.d) { const o = point(x); if (o) o.d1 = x.quantiles.queryBatchTimeMsP95; }
+  const points = [...at.values()];
+  // a version's first requests are when it went live; the ones already there at the start came before
+  const seen = new Set(), deploys = new Map();
+  for (const x of a.v) {
+    const t = unix(x.dimensions[dim]), v = x.dimensions.scriptVersion;
+    if (seen.has(v)) continue;
+    seen.add(v);
+    if (t > from) deploys.set(t, (deploys.get(t) || 0) + 1);
+  }
+  // (over a month nearly every point has one, which tells nothing)
+  const live = step > HOUR ? [] : [...deploys].map(([t, n]) => ({ t, n }));
+  return {
+    from, step, deploys: live, spells: spells(points, live, step),
+    points: points.map(({ parts, cpu99, d1, ...rest }) => rest),
+    paths: z ? group(z.paths) : null,
+    peaks: {
+      cpu: ms(a.top[0]?.max.cpuTime ?? 0),
+      memory: a.mem.map((x) => ({ part: partOf(x.dimensions.namespaceId), bytes: x.max.memoryUsageBytes })).sort((x, y) => y.bytes - x.bytes)[0] || null,
+      worker_memory: points.reduce((n, p) => n + p.memory, 0),
+      object_memory: a.mem.reduce((n, x) => n + x.sum.exceededMemoryErrors, 0),
+      out_of_cpu: a.mem.reduce((n, x) => n + x.sum.exceededCpuErrors, 0) + a.bad.filter((x) => x.dimensions.status === 'exceededResources').reduce((n, x) => n + x.sum.requests, 0),
+    },
+  };
+});
+
+// Failed addresses, those that differ only in what they're for put together: one texture of hundreds says nothing by itself.
+export function group(rows) {
+  const by = new Map();
+  for (const { count, dimensions: { edgeResponseStatus: status, clientRequestPath: path } } of rows) {
+    const plain = path.replace(/\/[^/]*\.(png|webp|jpg|json|jar|js|css)$/, '/*.$1').replace(/\/[0-9a-f]{8}-[0-9a-f-]{27}|\/[0-9a-f]{16,}|\/\d+(?=\/|$)/gi, '/*');
+    const key = `${status} ${plain}`;
+    if (!by.has(key)) by.set(key, { status, path: plain, n: 0 });
+    by.get(key).n += count;
+  }
+  return [...by.values()].sort((a, b) => b.n - a.n).slice(0, 8);
+}
+
+// When the site was slow or failing, newest first, and what was different then. A point is slow when its slowest twentieth took half as
+// long again as usual (the range's median) and 150 ms more, and failing when at least 5 requests and 1% of them failed. Points next to each
+// other, or one apart, are one spell. `why` is what stood out, most telling first: it happened at the same time, which isn't proof.
+export function spells(points, deploys, step) {
+  const busy = points.filter((p) => p.requests >= 20);
+  if (busy.length < 8) return [];
+  const usual = median(busy.map((p) => p.p95)), traffic = median(busy.map((p) => p.requests)), cpu = median(busy.map((p) => p.cpu99)), d1 = median(busy.map((p) => p.d1));
+  const parts = Object.fromEntries([...new Set(busy.flatMap((p) => Object.keys(p.parts)))].map((k) => [k, median(busy.map((p) => p.parts[k]))]));
+  // (a request the Worker failed is usually also a page that got a 5xx: the same failure, counted once)
+  const bad = (p) => Math.max(p.failed, p.pages);
+  const slow = (p) => p.p95 >= usual * 1.5 && p.p95 >= usual + 150;
+  const failing = (p) => bad(p) >= 5 && bad(p) >= p.requests * 0.01;
+  const out = [];
+  for (const p of busy) {
+    if (!slow(p) && !failing(p)) continue;
+    const last = out.at(-1);
+    if (last && p.t - last.at(-1).t <= 2 * step) last.push(p); else out.push([p]);
+  }
+  return out.map((list) => {
+    const from = list[0].t, to = list.at(-1).t + step, peak = list.reduce((a, b) => (b.p95 > a.p95 ? b : a));
+    const sum = (get) => list.reduce((n, p) => n + get(p), 0), top = (get) => Math.max(0, ...list.map((p) => get(p) || 0));
+    const why = [];
+    const memory = sum((p) => p.memory);
+    if (memory) why.push({ what: 'memory', n: memory });
+    const shipped = deploys.filter((d) => d.t >= from - step && d.t < to).reduce((n, d) => n + d.n, 0);
+    if (shipped && step <= HOUR) why.push({ what: 'deploy', n: shipped });
+    const times = top((p) => p.requests) / traffic;
+    if (times >= 1.8) why.push({ what: 'traffic', times });
+    const slowest = Object.entries(parts).map(([part, was]) => ({ part, was, ms: top((p) => p.parts[part]) })).filter((x) => x.was > 0 && x.ms >= x.was * 2 && x.ms >= x.was + 50).sort((a, b) => b.ms / b.was - a.ms / a.was)[0];
+    if (slowest) why.push({ what: 'part', ...slowest });
+    if (d1 > 0 && top((p) => p.d1) >= d1 * 3 && top((p) => p.d1) >= 20) why.push({ what: 'd1', ms: top((p) => p.d1), was: d1 });
+    if (cpu > 0 && top((p) => p.cpu99) >= cpu * 2 && top((p) => p.cpu99) >= 50) why.push({ what: 'cpu', ms: top((p) => p.cpu99), was: cpu });
+    return { from, to, slow: list.some(slow), p95: peak.p95, usual, failed: sum(bad), requests: sum((p) => p.requests), why };
+  }).reverse().slice(0, 20);
+}
+
+/* ---------- right now ---------- */
+
+const lastHour = (env, now) => keep('now', 60, async () => {
+  // (the last two minutes aren't all in yet)
+  const to = now - 120, one = 'sum { requests } quantiles { requestDurationP50 requestDurationP95 }';
+  const span = (from, until, more = '') => `limit: 1, filter: { datetime_geq: "${iso(from)}", datetime_lt: "${iso(until)}"${more} }`;
+  const r = await account(env, `
+    hour: workersInvocationsAdaptive(${span(to - HOUR, to)}) { ${one} }
+    usual: workersInvocationsAdaptive(${span(to - 7 * DAY, to)}) { ${one} }
+    bad: workersInvocationsAdaptive(${span(to - HOUR, to, `, ${FAILED}`)}) { sum { requests } }
+    usualBad: workersInvocationsAdaptive(${span(to - 7 * DAY, to, `, ${FAILED}`)}) { sum { requests } }`);
+  const shape = (x, bad, hours) => ({ requests: (x?.sum.requests || 0) / hours, failed: (bad?.sum.requests || 0) / hours, p50: ms(x?.quantiles.requestDurationP50), p95: ms(x?.quantiles.requestDurationP95) });
+  const hour = shape(r.hour[0], r.bad[0], 1), usual = shape(r.usual[0], r.usualBad[0], 168);
+  return { ...hour, usual, state: health(hour, usual) };
+});
+
+// bad: 2% of requests fail, or the slowest take three times what they usually do. warn: 0.5%, or half as long again. quiet: nothing came in.
+export function health(hour, usual) {
+  const share = hour.requests ? hour.failed / hour.requests : 0, times = usual.p95 ? hour.p95 / usual.p95 : 1;
+  if (!hour.requests) return 'quiet';
+  if ((share >= 0.02 && hour.failed >= 10) || times >= 3) return 'bad';
+  return (share >= 0.005 && hour.failed >= 5) || times >= 1.5 ? 'warn' : 'ok';
+}
+
+/* ---------- the page's answer ---------- */
+
+export async function performance(env, url) {
+  if (!env.CF_STATS_TOKEN) return json({ error: 'There’s no Cloudflare token yet. Make one that can read the account’s analytics and billing, and save it as the CF_STATS_TOKEN secret (docs/HOW-IT-WORKS.md, “Performance”).' }, 503);
+  const range = Object.hasOwn(RANGES, url.searchParams.get('range') || '') ? url.searchParams.get('range') : '24h';
+  const now = Math.floor(Date.now() / 1000);
+  try {
+    const [m, d, u, t, h] = await Promise.all([month(env, now), byDay(env, now), users(env, now), timeline(env, range, now), lastHour(env, now)]);
+    const meters = METER_IDS.map((id) => meter(id, d.series[id], m, now));
+    const total = (k) => m.price + meters.reduce((n, x) => n + x[k], 0);
+    return json({
+      at: now, range, month: { ...m, cost: total('cost'), cost_now: total('cost_now'), cost_fast: total('cost_fast') },
+      now: h, meters, days: d.days, daily: d.series, users: u, timeline: t, database: d.database,
+    });
+  } catch (err) {
+    console.error('performance:', err.message);
+    return json({ error: `Cloudflare didn’t give its numbers: ${err.message}. Try again in a minute.` }, 502);
+  }
+}

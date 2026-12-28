@@ -1541,6 +1541,7 @@ engines are kept out (`X-Robots-Tag`, a robots tag, and `/robots.txt`). `/site-a
 | | |
 | --- | --- |
 | `/internal/analytics` | the site's own numbers ([Site analytics](#site-analytics)) |
+| `/internal/performance` | how the site is doing on Cloudflare, and how much of the month's allowances is used ([Performance](#performance)) |
 | `/internal/github` | who has been committing |
 | `/internal/servers` | **Servers and limits**: every server with its tier, when its mod was last heard from (or **never linked**) and what it has used of its [limits](#usage-limits). Tier, single limits, and whether it's under **Our partners** on the landing page are changed here |
 | `/internal/servers/partners` | its second part, **Partners**: the order of the servers on the landing page, and which two are on `/join`. Seen and changed by the same accounts |
@@ -1559,6 +1560,24 @@ one its message mentions (`AREAS`), and dates are in the reader's own time zone.
 
 **Our partners** on the landing page (`src/site/partners.js`): two banners were made by hand in `public/index.html`, marked with their server's id, and the Worker takes one out when it isn't
 chosen. Any other chosen server gets one made from its own name, icon, description and address. Only a public server's shows. Their order is `server_limits.position`. `/join` has two under its form, as small links to their pages: the landing page's first two, until others are picked (any public servers; `site_settings` `join_partners`). A change shows within a minute.
+
+## Performance
+
+`/internal/performance` ([Internal pages](#internal-pages); `src/site/performance.js`, `public/js/site/performance.js`) has what would otherwise take many pages of Cloudflare's dashboard. Every number is
+Cloudflare's, from its GraphQL Analytics API. Nothing is stored: answers are kept in memory for 1 to 10 minutes (the billing month for an hour), and an open page asks again every 2 minutes.
+
+**The token**: the secret `CF_STATS_TOKEN`, a Cloudflare API token that can only read: **Account Analytics: Read** and **Billing: Read** on the account, and **Analytics: Read** on the mcstats.live zone. The account
+and zone it asks about are `CF_ACCOUNT_ID` and `CF_ZONE_ID` in `wrangler.jsonc`. Set it with `npx wrangler secret put CF_STATS_TOKEN`, and in `.dev.vars` to see the page on a dev server (with the live
+site's numbers, but no server names). Without the token the page says so. Without billing it goes by the calendar month, and without the zone it leaves out what failed.
+
+- **Allowances** (`METERS`) are what Workers Paid includes and what more costs, copied from Cloudflare's pricing pages: when Cloudflare changes them, change them there. A Durable Object request is a call, an RPC or an
+  alarm, or 20 incoming WebSocket messages. Worked out this way, the month to 2026-12-27 came to its invoice exactly ($5.15). Workers Logs' allowance isn't there, since the API doesn't say what's used.
+- **Heading for** is what's used so far, and then the average of the last 7 full days for each day left. **Close** is 80% of the allowance by the end, or past it at the last 24 hours' pace. What's kept (storage) is billed by
+  its average over the month.
+- **Slow** is when the slowest 5% of requests took 1.5 times as long as the range's median, and at least 150 ms longer. **Failing** is 5 requests and 1% of them. What stood out happened at the same time, which doesn't prove it's the cause.
+- **Failed** requests are those the Worker couldn't finish, or that got a 5xx. Only what visitors and mods asked for counts (`requestSource: "eyeball"`): Cloudflare logs a miss in the Worker's own cache as a 504, thousands a day.
+- **By part and by server** goes by Durable Object. Cloudflare only gives a class's namespace id, so `PARTS` names them: a new class is "Other" until its id is added. An object's name can hold an address or an email, so
+  names never leave the Worker, only the server's name that belongs to the id in them.
 
 ## Site analytics
 

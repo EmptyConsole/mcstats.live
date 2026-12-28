@@ -66,7 +66,9 @@ src/site/               the site's own API and pages, not any one server's
   status.js             the landing page's server status lookup
   home.js               the landing page's real example server (HOME_SERVER): its summary, and its chat's "may I talk"
   seo.js                search engines: sitemap, robots, which server pages may be indexed (INDEXABLE)
-  internal.js, insiders.js      /internal/*: the operators' pages (analytics, github, servers, roles) and who gets into which
+  internal.js, insiders.js      /internal/*: the operators' pages (analytics, performance, github, servers, roles) and who gets into which
+  performance.js        /internal/performance: Cloudflare's numbers for the site (CF_STATS_TOKEN), its monthly allowances and where they're heading.
+                        A new Durable Object class gets its namespace id in PARTS there
   partners.js           which partner banners the landing page shows (chosen on /internal/servers)
   siteanalytics.js, sitecounts.js, census.js      the site's own analytics (operators only), hourly cron
   ops.js                operator-only routes (OPS_TOKEN) for scripts/legacy/copy-tenant.mjs and scripts/dev/fake-*.mjs
@@ -148,8 +150,8 @@ public/js/dashboard/    a server's pages
 public/js/home/         the landing page: home.js, home3d.js, homefoot.js, and homesky.js, its sky (day and night), also
                         behind /join, which wears its footer too. Its Liveview: homedemo.js picks between the real
                         server's (homelivedemo.js) and a made-up world (homelive.js, homeworld.js, homeexample.js)
-public/js/site/         site.js, the site pages (/join, /new, /account, /servers); site-analytics.js and internal.js, the
-                        operators' analytics page's script (served only to operators: wrangler.jsonc says how)
+public/js/site/         site.js, the site pages (/join, /new, /account, /servers); site-analytics.js, performance.js and
+                        internal.js, the operators' pages' scripts (served only to operators: wrangler.jsonc says how)
 public/js/shared/       used by more than one of those: ui.js (shared helpers), player3d.js (the 3D player),
                         mcfont.js and mcicons.js (Minecraft's font and tooltips; items drawn as in an inventory slot)
 public/js/analytics/    track.js and visit.js, on every page (Analytics, below)
@@ -216,7 +218,7 @@ Keep the tops of folders short: a new file goes in the folder for its part of th
    Presence/LiveRelay/ServerLink object.
 5. Everything else falls through to `public/` (wrangler `assets`). `run_worker_first` lists the static files that
    skip the Worker, a folder at a time; a file missing from that list still works, it just runs the Worker first.
-   `/js/site/` is listed by file, never as a folder: site-analytics.js and internal.js in it are only for operators, and the Worker
+   `/js/site/` is listed by file, never as a folder: site-analytics.js, performance.js and internal.js in it are only for operators, and the Worker
    must see the request to check. The scripts' and icons' old addresses (`/app.js`, `/favicon.svg`) redirect to
    where they are now (`OLD_FILES` in src/index.js); leave that in place.
 

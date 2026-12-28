@@ -14,8 +14,8 @@
   // which can be any name the site doesn't use itself), the old addresses (/s/<server>/, /s1/), the stats page's
   // file (only served inside a server), and the site's own pages, so their link-preview image gets a full
   // address (src/index.js). What it doesn't handle it passes to the files in ./public itself, so a file missing
-  // from the list below still works; listing it only saves running the Worker for it. Two are left off on purpose:
-  // /downloads/* (the Worker counts mod downloads) and /js/site/site-analytics.js and internal.js (only the site's operators get
+  // from the list below still works; listing it only saves running the Worker for it. Some are left off on purpose:
+  // /downloads/* (the Worker counts mod downloads) and /js/site/site-analytics.js, performance.js and internal.js (only the site's operators get
   // them). So /js/site/ is listed a file at a time: never "!/js/*" or "!/js/site/*", which would hand that script
   // to anyone (an exclusion can't be undone by a later rule).
   "assets": {
@@ -104,7 +104,11 @@
   //   DISCORD_BOT_TOKEN  the Discord bot's token (Developer Portal → Bot); without it the bot is off. DISCORD.md
   //   DISCORD_CLIENT_SECRET  the Discord app's OAuth2 secret, for "Add to Discord" on the dashboard
   //   GOOGLE_CLIENT_SECRET   the Google OAuth client's secret, for "Continue with Google" (docs/HOW-IT-WORKS.md, "Sign in with Google")
+  //   CF_STATS_TOKEN     a Cloudflare API token that can only read, for /internal/performance (docs/HOW-IT-WORKS.md, "Performance")
   "vars": {
+    // The Cloudflare account and zone the site runs in, whose numbers /internal/performance shows (src/site/performance.js).
+    "CF_ACCOUNT_ID": "468e40df654459d3e5223bfca9e48673",
+    "CF_ZONE_ID": "99b1bc8b6a6d700d630064452e2bfd5a",
     // Every server runs the mod, which needs this Minecraft version; player pages draw armor and items with its textures.
     "MC_VERSION": "26.2",
     // The server the old shared CHAT_INGEST_TOKEN, the old /s1/ address and the old D1 data belong to.

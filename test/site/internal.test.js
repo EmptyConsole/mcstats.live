@@ -7,7 +7,7 @@ import { BY_HAND, forgetPartners } from '../../src/site/partners.js';
 import { accountCookie, call, makeServer } from '../helpers.js';
 
 const OPERATOR = 'operator@example.org';
-const PAGES = ['analytics', 'github', 'servers', 'changelog', 'roles'];
+const PAGES = ['analytics', 'performance', 'github', 'servers', 'changelog', 'roles'];
 const status = async (path, cookie) => (await call(path, { cookie })).status;
 let op;
 const post = (what, body, cookie = op, headers) => call(`/api/internal/${what}`, { method: 'POST', cookie, body, headers });
@@ -52,7 +52,7 @@ describe('who gets in', () => {
       expect(res.headers.get('Cache-Control')).toBe('no-store');
       const html = await res.text();
       for (const other of PAGES) expect(html).toContain(`href="/internal/${other}"`);
-      expect(html).toContain(p === 'analytics' || p === 'github' ? '/js/site/site-analytics.js' : '/js/site/internal.js');
+      expect(html).toContain(p === 'performance' ? '/js/site/performance.js' : p === 'analytics' || p === 'github' ? '/js/site/site-analytics.js' : '/js/site/internal.js');
     }
   });
 

@@ -1,0 +1,158 @@
+// /internal/performance (src/site/performance.js): who sees it, how a month's use is added up and projected, and what counts as slow.
+import { env } from 'cloudflare:test';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { costOf, forgetPerformance, group, health, meter, METER_IDS, monthOf, performance, spells, storedByDay } from '../../src/site/performance.js';
+import { accountCookie, call, makeServer } from '../helpers.js';
+
+const DAY = 86400, at = (s) => Date.parse(s) / 1000;
+const PATH = '/api/internal/performance';
+let op;
+beforeAll(async () => { op = await accountCookie('operator@example.org'); });
+
+describe('who sees it', () => {
+  it('nobody signed out, and no account that wasn’t given the page', async () => {
+    const s = await makeServer('pf-owner');
+    const helper = await accountCookie('pf-helper@example.org');
+    const give = (pages) => call('/api/internal/roles', { method: 'POST', cookie: op, body: { email: 'pf-helper@example.org', pages } });
+    await give(['github']);
+    for (const cookie of ['', s.cookie, helper]) for (const p of ['/internal/performance', '/js/site/performance.js', PATH]) expect((await call(p, { cookie })).status, p).toBe(403);
+    await give(['performance']);
+    expect((await call('/js/site/performance.js', { cookie: helper })).status).toBe(200);
+    const page = await call('/internal/performance', { cookie: helper });
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('/js/site/performance.js');
+    expect((await call('/internal/servers', { cookie: helper })).status).toBe(403);
+    expect((await call('/js/site/internal.js', { cookie: helper })).status).toBe(403);
+  });
+
+  it('says what to do when there’s no token, and only answers a GET', async () => {
+    const res = await call(PATH, { cookie: op });
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toContain('CF_STATS_TOKEN');
+    expect((await call(PATH, { method: 'POST', cookie: op, body: {} })).status).toBe(405);
+  });
+});
+
+describe('the billing month', () => {
+  const plan = (from, to) => [{ rate_plan: { id: 'teams_free' } }, { rate_plan: { id: 'workers_paid' }, current_period_start: from, current_period_end: to, price: 5 }];
+  it('is the subscription’s, moved on when it still says the last one', () => {
+    expect(monthOf(plan('2026-12-27T00:00:00Z', '2027-01-27T00:00:00Z'), at('2026-12-28T04:00:00Z'))).toMatchObject({ from: at('2026-12-27T00:00:00Z'), to: at('2027-01-27T00:00:00Z'), billed: true });
+    expect(monthOf(plan('2026-12-27T00:00:00Z', '2027-01-27T00:00:00Z'), at('2027-01-27T00:00:00Z'))).toMatchObject({ from: at('2027-01-27T00:00:00Z'), to: at('2027-02-27T00:00:00Z') });
+    expect(monthOf(plan('2026-12-31T00:00:00Z', '2027-01-31T00:00:00Z'), at('2027-02-01T00:00:00Z')).to).toBe(at('2027-02-28T00:00:00Z'));
+  });
+  it('is the calendar’s when it can’t be read', () => {
+    for (const none of [null, [], [{ rate_plan: { id: 'workers_paid' } }]]) expect(monthOf(none, at('2026-12-28T04:00:00Z'))).toMatchObject({ from: at('2026-12-01T00:00:00Z'), to: at('2027-01-01T00:00:00Z'), billed: false, price: 5 });
+  });
+});
+
+describe('an allowance', () => {
+  const month = { from: at('2026-12-01T00:00:00Z'), to: at('2026-12-31T00:00:00Z') }; // 30 days
+  const now = at('2026-12-11T12:00:00Z'); // ten and a half days in
+  const days = (n, today, before = 0) => [...Array(21).fill(before), ...Array(10).fill(n), today];
+
+  it('adds up this month only, and goes on at the last seven days’ pace', () => {
+    const m = meter('requests', days(100_000, 50_000, 9e6), month, now);
+    expect(m).toMatchObject({ used: 1_050_000, pace: 100_000, state: 'ok', runs_out: null, cost: 0 });
+    expect(m.projected).toBeCloseTo(1_050_000 + 100_000 * 19.5);
+    expect(m.latest).toBeCloseTo(100_000);
+  });
+  it('says when it runs out, and what going over costs', () => {
+    const m = meter('requests', days(500_000, 250_000), month, now); // 5.25M used, 15M by the end
+    expect(m.state).toBe('will');
+    expect(m.runs_out).toBe(now + 9.5 * DAY);
+    expect(m.cost).toBeCloseTo(1.5);
+    expect(meter('requests', days(1.2e6, 0), month, now).state).toBe('over');
+  });
+  it('is close from 80%, or when the last day alone would go over', () => {
+    expect(meter('requests', days(280_000, 140_000), month, now).state).toBe('tight');
+    expect(meter('requests', [...days(100_000, 0).slice(0, -1), 600_000], month, now).state).toBe('tight');
+  });
+  it('bills what’s kept by its average over the month', () => {
+    const m = meter('do_storage', days(3, 3), month, now);
+    expect(m.used).toBeCloseTo((3 * 10.5) / 30);
+    expect(m.projected).toBeCloseTo(3);
+    expect(meter('do_storage', days(6, 6), month, now)).toMatchObject({ state: 'will' });
+  });
+  it('costs what Cloudflare’s own invoice said: 1.96M object requests in a month were $0.15', () => {
+    expect(costOf('do_requests', 1_960_000)).toBeCloseTo(0.15);
+    expect(costOf('do_requests', 1_000_000)).toBe(0);
+    expect(costOf('do_reads', 59.2e9)).toBeCloseTo(34.2);
+  });
+  it('a day with no word of what’s kept is what it was before', () => {
+    const row = (id, date, b) => ({ dimensions: { id, date }, max: { b } });
+    expect(storedByDay([row('a', '1', 1e9), row('b', '1', 2e9), row('a', '3', 4e9)], 'id', 'b', ['0', '1', '2', '3'])).toEqual([0, 3, 3, 6]);
+  });
+});
+
+describe('slow spells', () => {
+  const point = (i, more) => ({ t: i * 900, requests: 1000, p50: 200, p95: 350, cpu99: 20, d1: 1, failed: 0, memory: 0, pages: 0, parts: { Tenant: 80 }, ...more });
+  const day = (odd = {}) => Array.from({ length: 40 }, (_, i) => point(i, odd[i]));
+  it('none on an even day, or with too little to go by', () => {
+    expect(spells(day(), [], 900)).toEqual([]);
+    expect(spells(day({ 5: { p95: 5000 } }).slice(0, 7), [], 900)).toEqual([]);
+    expect(spells(day({ 5: { p95: 5000, requests: 3 } }), [], 900)).toEqual([]);
+  });
+  it('puts points next to each other together, newest first, with what stood out', () => {
+    const list = spells(day({ 5: { p95: 900, requests: 2500 }, 6: { p95: 1200, parts: { Tenant: 400 } }, 20: { failed: 30, pages: 28, memory: 30 } }), [{ t: 5 * 900, n: 1 }], 900);
+    expect(list).toHaveLength(2);
+    expect(list[0]).toMatchObject({ from: 20 * 900, to: 21 * 900, slow: false, failed: 30, why: [{ what: 'memory', n: 30 }] });
+    expect(list[1]).toMatchObject({ from: 5 * 900, to: 7 * 900, slow: true, p95: 1200, usual: 350, failed: 0 });
+    expect(list[1].why.map((w) => w.what)).toEqual(['deploy', 'traffic', 'part']);
+  });
+  it('how it is now goes by the usual', () => {
+    const usual = { requests: 1000, failed: 1, p50: 200, p95: 350 }, hour = (more) => health({ ...usual, ...more }, usual);
+    expect([hour(), hour({ p95: 600 }), hour({ p95: 1100 }), hour({ failed: 6 }), hour({ failed: 25 }), hour({ requests: 0 })]).toEqual(['ok', 'warn', 'bad', 'warn', 'bad', 'quiet']);
+  });
+  it('puts the failures of one kind of file together', () => {
+    const row = (count, path) => ({ count, dimensions: { edgeResponseStatus: 503, clientRequestPath: path } });
+    expect(group([row(5, '/api/mc/textures/block/dirt.png'), row(2, '/api/site/home'), row(4, '/api/mc/textures/block/sand.png')])).toEqual([{ status: 503, path: '/api/mc/textures/block/*.png', n: 9 }, { status: 503, path: '/api/site/home', n: 2 }]);
+  });
+});
+
+describe('the answer', () => {
+  const secret = 'person@example.org';
+  const ours = { ...env, CF_STATS_TOKEN: 'test-stats-token', CF_ACCOUNT_ID: 'acc', CF_ZONE_ID: 'zone' };
+  const url = new URL(`https://mcstats.test${PATH}?range=24h`);
+  let asked;
+  beforeEach(() => { forgetPerformance(); asked = []; });
+  afterEach(() => { vi.unstubAllGlobals(); forgetPerformance(); });
+  // Cloudflare's side: every dataset empty but the objects', whose names hold a server's id or somebody's email
+  const cloudflare = (over) => vi.stubGlobal('fetch', async (to, init) => {
+    asked.push({ to: String(to), token: init.headers.Authorization });
+    const over_ = over?.(String(to), init);
+    if (over_) return over_;
+    if (String(to).endsWith('/subscriptions')) return Response.json({ result: [] });
+    const { query } = JSON.parse(init.body), sum = { requests: 7, duration: 1, rowsRead: 5, rowsWritten: 2 };
+    const node = Object.fromEntries([...query.matchAll(/(\w+): (?:workers|durableObjects|d1|httpRequests)\w+\(/g)].map(([, k]) => [k, k === 'si' || k === 'sp' ? ['a1b2c3d4e5f60718', 'a1b2c3d4e5f60718:copy:spawn', `code:${secret}`].map((name) => ({ dimensions: { name, type: 'jsrpc' }, sum })) : []]));
+    return Response.json({ data: { viewer: { accounts: [node], zones: [node] } }, errors: null });
+  });
+
+  it('has everything the page shows, and no object’s name', async () => {
+    await env.DIRECTORY.prepare("INSERT INTO servers (id, slug, name, created_at) VALUES ('a1b2c3d4e5f60718', 'pf-named', 'Named', 1)").run().catch(() => {});
+    cloudflare();
+    const res = await performance(ours, url), text = await res.clone().text(), out = await res.json();
+    expect(res.status, text).toBe(200);
+    expect(out.meters.map((m) => m.id)).toEqual(METER_IDS);
+    expect(out.timeline.points.length).toBeGreaterThan(94);
+    expect(out.now.state).toBe('quiet');
+    expect(out.month).toMatchObject({ billed: false, cost: 5 });
+    expect(out.users.servers).toHaveLength(1);
+    expect(out.users.servers[0].use).toMatchObject({ do_requests: 14, do_reads: 10 });
+    expect(text).not.toContain(secret);
+    expect(text).not.toContain('test-stats-token');
+    expect(asked.every((a) => a.to.startsWith('https://api.cloudflare.com/client/v4/') && a.token === 'Bearer test-stats-token')).toBe(true);
+    const n = asked.length;
+    await performance(ours, url);
+    expect(asked).toHaveLength(n); // (kept for a minute)
+  });
+
+  it('goes without the zone when only that can’t be read, and says so when Cloudflare doesn’t answer', async () => {
+    cloudflare((to, init) => (init.body?.includes('zoneTag') ? Response.json({ data: null, errors: [{ message: 'not authorized for that zone' }] }) : null));
+    expect((await (await performance(ours, url)).json()).timeline.paths).toBeNull();
+    forgetPerformance();
+    cloudflare(() => Response.json({ errors: [{ message: 'Authentication error' }] }, { status: 403 }));
+    const res = await performance(ours, url);
+    expect(res.status).toBe(502);
+    expect((await res.json()).error).toContain('Authentication error');
+  });
+});

@@ -476,6 +476,11 @@ uppercase section labels (12px/700, `--muted`). It wears the site's green, like 
 - Bars have a 2px gap between neighbours and between stacked parts, square ends. The hover marker on a line is the
   usual round one, with a 2px `--surface` ring.
 
+**Performance** (`/internal/performance`, `.pf-…`) starts with two cards that each lead with one answer in `--px-40` after a 16px status square: how it is now, and the month's bill. An allowance is a row (`.pf-limit`): its name, a 12px
+bar, what's used, and a verdict in words after a square (`--good`, `--warning`, `--critical`), so colour is never the only sign. The bar is solid for what's used, 135° stripes of the same colour for where it's heading, and a 2px
+`--ink` line for how far the month is; it's the accent, `--warning` when close and `--critical` when it will run out. Charts use the accent and `--sa-2`; failures are `--critical`. Slow spells are bands of 16% `--warning` behind the line, and a new version
+going live is a 2px `--ink-2` tick on the axis.
+
 **Changelog** has the filters in a card, then the commits, newest first. Commits in a row by one person on one day share a card, with how many in its top right corner ("5x commits", when there's more than one) and a 1px `--grid` line between them. The date is in pixel type on the
 left, with the person and the mod versions made in those commits under it, staying in view while you scroll, and each commit's message on the right as its heading, 80 characters wide at most, with its section under it as a small tag that filters by it. Its changelog notes are closed until asked for; a breaking change in them has a 3px
 `--critical` edge. Whose commit it is is a 4px line beside it and a square by the name, in the person's color from GitHub stats (above); the name itself stays in ink.

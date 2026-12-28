@@ -490,7 +490,7 @@
   }
 
   // ---------- roles ----------
-  const GRANTS = [['analytics', 'Site analytics'], ['github', 'GitHub stats'], ['servers', 'Servers and limits'], ['changelog', 'Changelog']];
+  const GRANTS = [['analytics', 'Site analytics'], ['performance', 'Performance'], ['github', 'GitHub stats'], ['servers', 'Servers and limits'], ['changelog', 'Changelog']];
   const EDIT = 'Edit Servers and limits';
   // a cell for each page, in order, with the one for changing servers right after the page it's about
   const cells = (page, edit) => GRANTS.flatMap((g) => (g[0] === 'servers' ? [page(g), edit()] : [page(g)]));

@@ -25,6 +25,8 @@ export default defineConfig(async () => {
           // signing in with Google (test/accounts/google.test.js fakes Google's token endpoint)
           GOOGLE_CLIENT_ID: 'test-client-id.apps.googleusercontent.com',
           GOOGLE_CLIENT_SECRET: 'test-google-client-secret',
+          // (never the developer's own from .dev.vars: test/site/performance.test.js fakes Cloudflare's side)
+          CF_STATS_TOKEN: '',
           TEST_DIRECTORY_MIGRATIONS: directory,
           TEST_LEGACY_MIGRATIONS: legacy,
         },

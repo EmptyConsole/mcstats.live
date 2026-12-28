@@ -24,7 +24,19 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · automagicle · 2x commits
+## 2026-12-28 · automagicle · 3x commits
+
+### Internal pages: a new Performance page shows how the site is doing on Cloudflare, and what the month will cost
+
+#### Website
+
+- **Performance** is a new page at `/internal/performance`, with Cloudflare's own numbers for the site in one place: how fast it answers right now and what fails, against
+  what's usual.
+- **Every monthly allowance of Workers Paid** has a bar: what's used, where it's heading by the end of the billing month, and whether that's on track, close, or running out, and when.
+  The month's bill is estimated from it.
+- **Slow spells** over the last 24 hours, 7 days or 30 days are listed with what stood out at the time: running out of memory, a new version going live, more traffic, or a slower part of the site.
+- **What uses it** shows an allowance day by day, and which part of the site and which servers use the most.
+- Super admins see it, and can give it to others under **Roles**.
 
 ### Mod 2.34.0: Liveview shows the Nether, the End and every other world on Paper, and you can switch to any of them
 
