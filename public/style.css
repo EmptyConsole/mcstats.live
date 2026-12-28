@@ -2651,7 +2651,8 @@ a.pcb-who:hover { text-decoration: underline; }
 .live-mode .name-toggle { display: none; }
 .lv-top { margin-bottom: 10px; }
 .lv-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
-.lv-gated .lv-bar { display: none; }
+/* On a network the menu of its servers stays while something's in the way: the one picked may be the only one that's off. */
+.lv-gated .lv-bar:not(:has(.bk-pick:not([hidden]))), .lv-gated .lv-bar > :not(.bk-pick-wrap) { display: none; }
 .lv-bar .adm-tabs .tab-badge { margin-left: 6px; vertical-align: 0; }
 
 /* watching only / controls on */
