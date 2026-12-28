@@ -611,6 +611,7 @@
   const ROLE = {
     owner: ['Owner', 'You made this server.'],
     admin: ['Admin', 'You can use its Admin page.'],
+    mod: ['Mod', 'You can use its Moderation page.'],
     member: ['Member', 'Signed in here: you can chat from the website.'],
     super: ['Site admin', 'You run mcstats.live, so you can do everything here.'],
     viewer: ['Joined', 'You joined with the server’s password. Sign in on its page to chat.'],
@@ -690,7 +691,7 @@
       r.online = cell;
       // what Remove does depends on who you are there: with a role, it's leaving
       const leaves = !!s.role;
-      r.remove.title = leaves ? `Leave ${s.name}: you stop being ${s.role === 'owner' ? 'an owner' : `a${s.role === 'admin' ? 'n admin' : ' member'}`} there, and it comes off this list` : 'Take it off this list';
+      r.remove.title = leaves ? `Leave ${s.name}: you stop being ${s.role === 'owner' ? 'an owner' : s.role === 'admin' ? 'an admin' : `a ${s.role}`} there, and it comes off this list` : 'Take it off this list';
       r.remove.setAttribute('aria-label', leaves ? `Leave ${s.name}` : `Remove ${s.name} from your servers`);
     }
 

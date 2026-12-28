@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 12x commits
+## 2026-12-28 · ShyGuyGameDev · 13x commits
+
+### Your servers: mods see that they're a mod
+
+#### Website
+
+- Mods of a private server see their role on Your servers. It said “No access” there, though the server opened.
 
 ### Discord: the daily summary's chart covers the whole day
 
