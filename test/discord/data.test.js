@@ -1,6 +1,6 @@
 // The numbers behind the Discord bot's posts (src/discord/data.js), from a server whose answers are made up here.
-import { describe, expect, it } from 'vitest';
-import { daySummary } from '../../src/discord/data.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { daySummary, lastHours } from '../../src/discord/data.js';
 
 const H = 3600;
 const at = (iso) => Date.parse(iso) / 1000;
@@ -32,5 +32,16 @@ describe('the daily summary', () => {
     expect(d.values).toHaveLength(24);
     expect(d.values[0]).toBe(4);
     expect(d.values[23]).toBe(2);
+  });
+});
+
+describe('the last 24 hours', () => {
+  afterEach(() => vi.useRealTimers());
+  it('charts them all, and counts the peak from midnight only', async () => {
+    vi.useFakeTimers({ now: new Date('2026-05-05T09:30:00Z'), toFake: ['Date'] });
+    const d = await lastHours(server('UTC', { '2026-05-04T20:00:00Z': 12, '2026-05-05T00:00:00Z': 4, '2026-05-05T08:00:00Z': 3 }));
+    expect(d.values).toHaveLength(24);
+    expect(Math.max(...d.values)).toBe(12);
+    expect(d.peak).toBe(4);
   });
 });

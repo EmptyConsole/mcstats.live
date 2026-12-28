@@ -44,18 +44,20 @@ export async function onlineNow(srv) {
   };
 }
 
-// Hourly averages for the last `hours` hours (oldest first), and the highest count in them.
+// Hourly averages for the last `hours` hours (oldest first), and the most on at once today: since midnight in the server's
+// time zone (from the hour midnight falls in).
 export async function lastHours(srv, hours = 24) {
   const to = now();
   const from = Math.floor((to - hours * 3600) / 3600) * 3600;
   const r = await srv.view(`/api/hourly?from=${from}&to=${to}`);
   const by = new Map(r.rows.map(([ts, samples, , sum, peak]) => [ts, { avg: samples ? sum / samples : 0, peak }]));
+  const today = Math.floor(dayStart(srv.tz, to) / 3600) * 3600;
   const out = [];
   let peak = 0;
   for (let ts = from + 3600; ts <= to; ts += 3600) {
-    const h = by.get(Math.floor(ts / 3600) * 3600) || { avg: 0, peak: 0 };
+    const h = by.get(ts) || { avg: 0, peak: 0 };
     out.push(h.avg);
-    peak = Math.max(peak, h.peak);
+    if (ts >= today) peak = Math.max(peak, h.peak);
   }
   return { values: out.slice(-hours), peak };
 }
