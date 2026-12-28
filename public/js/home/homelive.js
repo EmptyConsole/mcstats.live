@@ -544,9 +544,12 @@ export async function mount(ctx) {
   /* ---------------- the camera ---------------- */
 
   const eye = (a) => [a.x, a.y + 1.62, a.z];
+  // Whoever is followed in first person isn't drawn (moveCamera). They are again once the camera leaves them, however it does.
+  const showFollowed = () => { const m = actors.get(cam.follow)?.model; if (m) m.root.visible = true; };
   function startFollow(name, view = 'back') {
     const a = actors.get(name);
     if (!a) return;
+    if (cam.follow !== name) showFollowed();
     if (a.dim !== place.id) setPlace(a.dim, { keepCamera: true });
     cam.mode = 'follow'; cam.follow = name; cam.view = view;
     $('follow').hidden = false;
@@ -555,6 +558,7 @@ export async function mount(ctx) {
   }
   function stopFollow(quiet) {
     if (cam.mode === 'follow') cam.mode = 'free';
+    showFollowed();
     cam.follow = null;
     $('follow').hidden = true;
     if (!quiet) cam.pitch = clamp(cam.pitch, -1.5, 1.5);
