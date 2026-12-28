@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 41x commits
+## 2026-12-28 · ShyGuyGameDev · 42x commits
+
+### Seasons: no more “null” in the form that starts one
+
+#### Website
+
+- Admin → Teams: “Start Season” no longer has the word “null” in the middle of it on a server that isn't a network.
 
 ### Bounties: no more “null” under a player's Bounty card
 

@@ -10265,7 +10265,7 @@ function newSeasonDialog() {
       const where = seasonBackendPick('', (v) => { backend = v; }, 'sea:new:backend');
       form.append(
         el('div', { class: 'sea-opts', role: 'radiogroup', 'aria-label': LA('When it starts') }, nowOpt, laterOpt, later),
-        where ? el('div', { class: 'sea-later' }, where, el('span', { class: 'site-hint', text: LA('A season for one server starts that server afresh. The others carry on in Season {cur}.', { cur }) })) : null,
+        ...(where ? [el('div', { class: 'sea-later' }, where, el('span', { class: 'site-hint', text: LA('A season for one server starts that server afresh. The others carry on in Season {cur}.', { cur }) }))] : []),
         el('label', { class: 'sea-opt sea-copy' }, copy, el('span', {},
           LA('Bring over Season {cur}’s teams, players and sign-in emails', { cur }),
           el('span', { class: 'site-hint', text: LA('Without them Season {n} has no teams, and nobody can chat from the website until players are added in Admin → Players.', { n }) }))));
