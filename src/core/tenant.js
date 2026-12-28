@@ -39,7 +39,8 @@ import { TEAM_SOURCES, TEAM_USES, TEAM_WORDS } from '../stats/teamsync.js';
 import { cleanBackend, handleNetwork, linkName, listBackends, shownBackends } from '../stats/backends.js';
 import { configFor, uploadOrigin } from '../site/site.js';
 import { cleanAddress } from '../site/status.js';
-import { chatLinkOf, cleanChatLink } from '../accounts/chatlink.js';
+import { chatLinkOf, cleanChatLink, noteLink } from '../accounts/chatlink.js';
+import { notePlayer } from '../accounts/picture.js';
 import { connectedPlayer } from '../accounts/connect.js';
 import { isWhispers } from '../stats/whisper.js';
 import { handlePlaces } from '../live/places.js';
@@ -253,7 +254,8 @@ export class Tenant extends DurableObject {
   //   { last: true }                         they're the last one: asked again with close
   //   { closed: true, closed_at }            they were, and the server is closed now
   //   { error: 'only_owner' | 'legacy' }
-  async leave(email, { close = false } = {}) {
+  // check: only says which of these it would be; nothing changes (deleting an account asks every server first).
+  async leave(email, { close = false, check = false } = {}) {
     const e = cleanEmail(email);
     const sql = this.ctx.storage.sql;
     const mine = sql.exec('SELECT role FROM user_perms WHERE email = ?', e).toArray()[0];
@@ -264,13 +266,14 @@ export class Tenant extends DurableObject {
     const owners = others.filter((r) => r.role === 'owner').map((r) => r.email).sort((a, b) => people.has(b) - people.has(a));
     if (people.size) {
       if (mine.role === 'owner' && !owners.length) return { error: 'only_owner' };
+      if (check) return { left: true, owner: owners[0] ?? null };
       sql.exec('DELETE FROM user_perms WHERE email = ?', e);
       forgetPerms(this.serverEnv(), e);
       return { left: true, owner: owners[0] ?? null };
     }
     // the server from before servers had their own is the site's operators' to keep or not
     if (this.settings.LEGACY === '1') return { error: 'legacy' };
-    if (!close) return { last: true };
+    if (!close || check) return { last: true };
     const at = Math.floor(Date.now() / 1000);
     this.ctx.storage.transactionSync(() => {
       this.put('CLOSED_AT', at);
@@ -282,6 +285,18 @@ export class Tenant extends DurableObject {
     this.load();
     await this.arm(); // no more status checks while it's closed
     return { closed: true, closed_at: at };
+  }
+
+  // `email`'s mcstats account is being deleted (src/accounts/deleting.js), after it left: its linked player goes, and its
+  // page views are kept under a random name, so the analytics count the same.
+  async forgetAccount(email) {
+    const e = cleanEmail(email);
+    const sql = this.ctx.storage.sql;
+    sql.exec('DELETE FROM player_accounts WHERE email = ?', e);
+    sql.exec('UPDATE site_visits SET visitor = ? WHERE lower(visitor) = ?', `deleted-${crypto.randomUUID()}`, e);
+    const env = this.serverEnv();
+    forgetPerms(env, e);
+    await Promise.all([notePlayer(env, e, null), noteLink(env, e, null)]);
   }
 
   // The emails, of these, that have an mcstats account.

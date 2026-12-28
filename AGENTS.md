@@ -58,6 +58,7 @@ src/accounts/           who someone is and what they may do
   roles.js              per-server roles and permissions (owner/admin/member, user_perms)
   google.js, email.js, picture.js   Sign in with Google; email through Resend; account pictures
   joinlink.js, myservers.js, closing.js   join links; "Your servers"; leaving a server and what happens when nobody's left
+  deleting.js           deleting an account: leaving all its servers first, then everything of its own
   connect.js            connecting an account from in game (/mcstats connect)
   chatlink.js           whether players may link themselves to chat, and links made on other servers (CHAT_LINK)
 

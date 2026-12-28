@@ -404,7 +404,56 @@
       signInWays(me, pic),
       h('h2', { class: 'site-h2', text: 'Sign out' }),
       h('p', { class: 'site-sub', text: '“Everywhere” also signs out your other browsers and devices.' }),
-      h('div', { class: 'site-row' }, out('/api/account/logout', 'Sign out'), out('/api/account/logout-all', 'Sign out everywhere'))));
+      h('div', { class: 'site-row' }, out('/api/account/logout', 'Sign out'), out('/api/account/logout-all', 'Sign out everywhere')),
+      deleteSection()));
+  }
+
+  // "Delete account": the first click asks the site what deleting would do and shows it, with the button that does it
+  // (src/accounts/deleting.js). Nothing is deleted before that second button.
+  function deleteSection() {
+    const err = errorLine();
+    const ask = h('button', { type: 'button', class: 'btn acct-delete', text: 'Delete account' });
+    const sure = h('div', { class: 'acct-sure', role: 'group', 'aria-label': 'Delete your account?', hidden: true });
+    const row = h('div', { class: 'site-row' }, ask);
+    const back = () => { sure.hidden = true; row.hidden = false; say(err, ''); ask.focus(); };
+
+    function show(r) {
+      const go = h('button', { type: 'button', class: 'btn acct-delete armed', text: 'Yes, delete my account' });
+      const cancel = h('button', { type: 'button', class: 'btn', text: 'Cancel', onclick: back });
+      go.addEventListener('click', async () => {
+        go.disabled = cancel.disabled = true;
+        say(err, '');
+        try {
+          const done = await api('/api/account/delete', { confirm: true, close: r.closes.map((s) => s.slug) });
+          if (done.ok) { location.assign('/'); return; }
+          show(done); // another server would close now: they're asked again, with it named
+        } catch (x) {
+          say(err, x.message);
+          go.disabled = cancel.disabled = false;
+        }
+      });
+      const day = new Date(r.deletes_at * 1000).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+      sure.replaceChildren(...[
+        h('p', { class: 'site-label', text: 'Delete your account?' }),
+        h('p', { class: 'site-sub', text: 'You’re signed out everywhere and leave every server you’re on. This can’t be undone.' }),
+        r.closes.length ? h('p', { class: 'site-sub', text: `You’re the last person on ${r.closes.length === 1 ? 'this server, so it disconnects' : 'these servers, so they disconnect'} now and ${r.closes.length === 1 ? 'is' : 'are'} deleted on ${day}, with everything recorded:` }) : null,
+        r.closes.length ? h('ul', { class: 'wiz-mine' }, r.closes.map((s) => h('li', { text: `${s.name} (/${s.slug})` }))) : null,
+        h('div', { class: 'site-row' }, go, cancel)].filter(Boolean));
+      row.hidden = true;
+      sure.hidden = false;
+      cancel.focus();
+    }
+
+    ask.addEventListener('click', async () => {
+      ask.disabled = true;
+      say(err, '');
+      try { show(await api('/api/account/delete', {})); } catch (x) { say(err, x.message); }
+      ask.disabled = false;
+    });
+    return h('div', {},
+      h('h2', { class: 'site-h2', text: 'Delete account' }),
+      h('p', { class: 'site-sub', text: 'Deletes your mcstats account for good. What servers recorded about your player stays with them.' }),
+      row, sure, err);
   }
 
   // The Minecraft player this account is on each of its servers, and the ones it can link one on: linking is done on that

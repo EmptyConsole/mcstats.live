@@ -1461,6 +1461,12 @@ Making a member of someone shows the owners their email, and the page says so fi
   cookie, and a session can be ended from the server: **Sign out** deletes it, **Sign out everywhere** and a new
   password delete them all. (An ended session may still be honoured for up to 10 seconds, the time who's-signed-in is
   remembered in memory.)
+- **Deleting it** (`src/accounts/deleting.js`): **Delete account** on `/account` first says what would happen, and a second
+  button does it. The account leaves every server it's on, by the rules for removing a server: the only owner of a server
+  with other people on it is refused until someone else is an owner, and a server it's the last one on closes and is
+  deleted after 7 days (named before confirming, since with the account gone nobody can undo it). Every server is asked
+  before anything changes, and the account's own rows go last. What a server recorded about the player stays; the role,
+  the linked player and the email on its page views go.
 - **Guessing** is slowed: a wrong password and an address with no account get the same answer, taking the same time;
   asking for a code says the same thing either way; sign-in tries are limited per email and address (10 in 10
   minutes), per email, and per address. Requests that change anything must come from the site's own pages (Origin and

@@ -9,6 +9,8 @@
 //   POST /api/account/login     { email, password }         signs in
 //   POST /api/account/logout                                signs this browser out
 //   POST /api/account/logout-all                            signs the account out everywhere
+//   POST /api/account/delete    { confirm?, close? }        deletes the account (src/accounts/deleting.js). Without confirm
+//                                                           it only answers what that would do
 //   POST /api/account/change    { current, password, confirm }  a new password; signed out everywhere else
 //   GET  /api/account/me        { email, picture, google }  who's signed in (email: null if nobody), their picture
 //                                                           (src/accounts/picture.js), and whether Google sign-in is set up
@@ -42,6 +44,7 @@ import { ipKey, limit, tooMany } from '../core/limiter.js';
 import { accountCodeEmail, passwordChangedEmail, sendEmail, signInLink } from './email.js';
 import { json } from '../core/util.js';
 import { noteAccountSeen } from '../site/sitecounts.js';
+import { deleteAccount } from './deleting.js';
 import { googleReady, handleGoogle, unlinkGoogle } from './google.js';
 import { handlePicture, handlePictureRaw, pictureOf } from './picture.js';
 
@@ -310,6 +313,15 @@ export async function handleAccount(request, env, url) {
   if (path === '/logout-all') {
     await endSessions(env, me.id);
     return answer({ ok: true }, [signedOut()]);
+  }
+
+  if (path === '/delete') {
+    const lim = await limit(env, [[`delete:${me.id}`, 20, 600]]);
+    if (!lim.ok) return tooMany(lim.retry);
+    const out = await deleteAccount(env, me, b);
+    if (out.body.ok !== true) return json(out.body, out.status);
+    await endSessions(env, me.id); // the rows are gone already: this clears the ones remembered here
+    return answer(out.body, [signedOut()]);
   }
 
   if (path === '/keys') {

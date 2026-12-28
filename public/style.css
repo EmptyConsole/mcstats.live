@@ -212,6 +212,7 @@ a { color: inherit; }
   width: 24px;
   height: 24px;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Crect width='8' height='8' fill='%238a5a33'/%3E%3Crect width='8' height='3' fill='%235fae4c'/%3E%3Cpath fill='%235fae4c' d='M1 3h1v1H1zM4 3h2v1H4zM7 3h1v1H7z'/%3E%3Cpath fill='%2386cf6f' d='M0 0h2v1H0zM5 0h1v1H5zM3 1h1v1H3zM6 1h2v1H6z'/%3E%3Cpath fill='%236b4324' d='M2 5h1v1H2zM6 4h1v1H6zM4 6h2v1H4zM0 7h1v1H0z'/%3E%3Cpath fill='%23a47148' d='M0 4h1v1H0zM3 5h1v1H3zM6 6h1v1H6zM2 7h1v1H2z'/%3E%3C/svg%3E") 0 0 / 100% 100%;
+  border-radius: 16.67%; /* rounded like the favicon; the one mark that is (DESIGN.md) */
   image-rendering: pixelated;
 }
 
@@ -3285,6 +3286,12 @@ a.acct-me { text-decoration: none; }
 .acct-page .site-h2 { margin: 28px 0 8px; }
 .acct-page .site-form { max-width: 380px; }
 .acct-page .site-row { margin-top: 10px; }
+.acct-page .site-row[hidden], .acct-sure[hidden] { display: none; }
+.btn.acct-delete { color: var(--critical); }
+.btn.acct-delete.armed { color: #fff; --pc: var(--critical); background: var(--critical); box-shadow: var(--pixel); font-weight: 600; }
+.acct-sure { margin-top: 10px; padding: 12px 16px 14px; background: var(--surface-2); box-shadow: inset 3px 0 0 var(--critical); }
+.acct-sure .site-sub { margin: 6px 0 0; }
+.acct-page .site-err { margin-top: 10px; }
 
 /* the account's picture (src/accounts/picture.js) in the 28px account square: a Minecraft head at 24px (3× its 8px face),
    anything else fills the square. The letter stays the pixel face. */
