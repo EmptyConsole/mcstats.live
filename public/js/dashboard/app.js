@@ -7661,8 +7661,10 @@ function markFound(node, { q, in: where }) {
   while (walk.nextNode()) hits.push(walk.currentNode);
   for (const t of hits) t.replaceWith(...highlighted(t.data, q));
 }
-// Where the words matched, marked.
+// Where the words matched, marked. With nothing typed there's nothing to mark, and it has to stop there: an empty needle is
+// found at every place, so the loop below would never end (it crashed the tab when the header's player search opened).
 function highlighted(text, q) {
+  if (!q) return [text];
   const out = [];
   const lower = text.toLowerCase(), needle = q.toLowerCase();
   let at = 0;

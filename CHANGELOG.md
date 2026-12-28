@@ -24,6 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2026-12-28 · automagicle
+
+### Find a player: opening the search no longer freezes and crashes the page
+
+#### Website
+
+- **Fixed: opening the player search (or pressing /) froze the page until the browser gave up on it.** It happened on every server, big or small, since December 27.
+
 ## 2026-12-27 · ShyGuyGameDev · 11x commits
 
 ### Internal pages: the Changelog lists a section's new mod versions on the left, under the name
