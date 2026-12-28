@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 20x commits
+## 2026-12-28 · ShyGuyGameDev · 21x commits
+
+### Site analytics: Devices and Active today name the time zone they're counted in
+
+#### Website
+
+- Site analytics: the Devices card and the Active today tile name the time zone their days are counted in. They always said UTC.
 
 ### Admin: the leaderboard's note about where the data starts changes as soon as it's saved
 

@@ -893,7 +893,7 @@
         ];
       },
     });
-    const devCard = card('Devices', 'Each browser once per day, week or month (UTC)', c,
+    const devCard = card('Devices', `Each browser once per day, week or month, in ${D.tz || 'UTC'} time`, c,
       h('p', { class: 'sa-note' }, 'Stacked: devices that were signed in at least once in the period, and the rest. The dashed line is the estimate of people.'));
     $('.card-head', devCard).append(seg([['d', 'Days'], ['w', 'Weeks'], ['m', 'Months']], kind, (v) => { view.devices = v; store.set('devices', v); render(); }, 'Devices by'));
 
@@ -970,7 +970,7 @@
     const out = [h('h2', { class: 'sa-section', text: 'Accounts' })];
     const a = T.accounts_active;
     out.push(h('div', { class: 'tiles sa-tiles' },
-      tile('Active today', fmt(a.d), `${pct(a.d, T.accounts)} of accounts`, 'Accounts signed in and using the site today (UTC).'),
+      tile('Active today', fmt(a.d), `${pct(a.d, T.accounts)} of accounts`, `Accounts signed in and using the site today, in ${D.tz || 'UTC'} time.`),
       tile('Active this week', fmt(a.w), `${pct(a.w, T.accounts)} · since Monday`),
       tile('Active this month', fmt(a.m), `${pct(a.m, T.accounts)} · calendar month`),
       tile('Invited, no account', fmt(T.invited_no_account), 'members by email who haven’t made one', 'Emails added to a server (Roles, or invited on /new) with no mcstats account yet.'),
