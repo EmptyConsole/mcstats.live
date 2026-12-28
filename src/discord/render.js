@@ -143,8 +143,8 @@ const CAUSE_CHART = {
 
 // The item emoji for a death, from its cause and mob when we have them, otherwise from the sentence.
 export function deathIcon(em, e) {
-  const blob = `${e.mob || ''} ${e.text || ''}`.toLowerCase();
-  if (blob.includes('creeper')) return em.creeper;
+  // (the sentence begins with who died, and a player can have the word in their name)
+  if (e.mob ? /creeper/i.test(e.mob) : !e.killer && /\bcreeper\b/i.test(String(e.text || '').replace(/^\S+/, ''))) return em.creeper;
   if (e.killer || /slain|was killed by/i.test(e.text || '')) return em.sword;
   if (e.cause && CAUSE_ICON[e.cause]) return em[CAUSE_ICON[e.cause]];
   const text = String(e.text || '');
