@@ -2,7 +2,7 @@
 // backend= line (X-MCS-Backend) or by a key of its own. What's recorded says which backend it came from, the pages
 // can show one backend, and Admin → Network is for the server's admins, with keys for its owners only.
 import { describe, expect, it } from 'vitest';
-import { env, SELF } from 'cloudflare:test';
+import { env, runInDurableObject, SELF } from 'cloudflare:test';
 import { accountCookie, call, chatEvent, makeServer, newKey, ORIGIN, viewerCookie } from '../helpers.js';
 import { parseCommand } from '../../src/stats/whisper.js';
 import { backendConfig, cleanBackend } from '../../src/stats/backends.js';
@@ -132,6 +132,20 @@ describe('backends', () => {
     expect((await act(s, { action: 'forget', id: 'skyblock' })).status).toBe(200);
     n = await (await network(s)).json();
     expect(n.backends.some((b) => b.id === 'skyblock')).toBe(false);
+  });
+
+  it('one backend’s hours in a finished season stop where the season did', async () => {
+    const s = await makeServer('net-hours');
+    const end = Math.floor(Date.now() / 3600e3) * 3600 - 10 * 3600;
+    await runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), (o, st) => {
+      o.put('SEASON2_START', new Date(end * 1000).toISOString());
+      o.put('CURRENT_SEASON', '2');
+      o.load();
+      for (const ts of [end - 1800, end + 600]) st.storage.sql.exec("INSERT INTO snapshot_backends (backend, ts, online) VALUES ('lobby', ?, 1)", ts);
+    });
+    const hours = async (n) => (await (await call(`/${s.slug}/api/hourly?season=${n}&backend=lobby`, { cookie: s.cookie })).json()).rows.map((r) => r[0]);
+    expect(await hours(1)).toEqual([end - 3600]);
+    expect(await hours(2)).toEqual([end]);
   });
 
   it('is for the server’s admins, and keys for its owners', async () => {

@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-27 · ShyGuyGameDev · 2x commits
+## 2026-12-27 · ShyGuyGameDev · 3x commits
+
+### Networks: one server's charts for a finished season stop where the season did
+
+#### Website
+
+- **Fixed: on a network, one server's charts in a finished season** could show up to an hour of the season after it.
 
 ### Closing a server: it's no longer listed for search engines
 

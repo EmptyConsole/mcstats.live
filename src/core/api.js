@@ -383,14 +383,15 @@ export async function handleApi(request, env, url, ctx) {
   }
 
   if (path === '/api/hourly' && backendParam(url) != null) {
-    // one backend's hours, from its checks (src/stats/backends.js): only from when the network began
+    // one backend's hours, from its checks (src/stats/backends.js): only from when the network began, to the end of the
+    // hour `to` is in, as the whole server's are below, but never past the season's end
     const [reqFrom, reqTo] = range(url, 371, 800);
     const from = Math.max(reqFrom, Math.floor(lo / 3600) * 3600);
     const to = Math.min(reqTo, hi - 1);
     const rows = await db.prepare(
       `SELECT ts - ts % 3600 AS h, COUNT(*), COUNT(*), SUM(online), MAX(online), 0, MAX(online) FROM snapshot_backends
-       WHERE backend = ? AND ts >= ? AND ts < ? + 3600 GROUP BY h ORDER BY h`
-    ).bind(backendParam(url), from, to).raw();
+       WHERE backend = ? AND ts >= ? AND ts < ? GROUP BY h ORDER BY h`
+    ).bind(backendParam(url), from, Math.min((Math.floor(to / 3600) + 1) * 3600, hi)).raw();
     return json({ from, to, cols: ['hour_ts', 'samples', 'up_samples', 'online_sum', 'peak', 'afk_sum', 'active_peak'], rows });
   }
 
