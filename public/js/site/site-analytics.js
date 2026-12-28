@@ -252,7 +252,7 @@
     ]));
   }
 
-  const tile = (label, value, sub, title) => h('div', { class: 'tile', title: title || null },
+  const tile = (label, value, sub, title, cls) => h('div', { class: cls ? `tile ${cls}` : 'tile', title: title || null },
     h('div', { class: 'tile-label', text: label }),
     h('div', { class: 'tile-value', text: value }),
     sub ? h('div', { class: 'tile-sub' }, sub) : null);
@@ -858,10 +858,11 @@
     return changeTile(name, now, was, `${about}${fmt(was)} on ${span(wasTo)}, ${about}${fmt(now)} on ${span(to)}`, title);
   }
 
+  // The percentage is green above 5%, red below 0, and the ordinary ink from 0 to 5%.
   function changeTile(name, total, was, sub, title) {
     const change = Math.round(((total - was) / was) * 1000) / 10;
     return tile(`${name}, vs last week`, `${change > 0 ? '+' : change < 0 ? '−' : ''}${Math.abs(change).toLocaleString('en-US')}%`,
-      [h('b', { text: plus(total - was) }), ` · ${sub}`], title);
+      [h('b', { text: plus(total - was) }), ` · ${sub}`], title, change > 5 ? 'sa-up' : change < 0 ? 'sa-down' : null);
   }
 
   function growthCard(metric, days) {

@@ -285,6 +285,7 @@ later close. A new page or Admin section adds its question to `REACH` or `REACH_
   wraps under the range, still at the right.
 - Week-against-week figures (`.wk-cell`) show the change as ▲/▼ and a percentage: `--good` up, `--critical` down,
   but `--ink-2` where neither way is good news (deaths, mob kills).
+- Site analytics' “vs last week” tiles colour the whole percentage: `--good` above 5%, `--critical` below 0, `--ink` from 0 to 5%.
 - The Calendar's squares are sized to the card's width (9–16px), so a year always fits without scrolling; days
   before the server's data starts are hatched, like any chart's time before its data.
 - A scale for each line on one chart (Combat's Over time): the left side's lines are keyed at the top left, one under another,
