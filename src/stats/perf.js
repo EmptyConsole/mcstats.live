@@ -68,7 +68,8 @@ const stepFor = (span) => (span <= 2 * 86400 ? 60 : span <= 8 * 86400 ? 600 : 36
 export async function readPerf(env, url) {
   const db = env.DB;
   const now = Math.floor(Date.now() / 1000);
-  let to = Math.floor(Number(url.searchParams.get('to')) || now);
+  // (up to and including this second: in a minute's first one, that minute's row starts right now)
+  let to = Math.floor(Number(url.searchParams.get('to')) || now + 1);
   let from = Math.floor(Number(url.searchParams.get('from')) || to - 86400);
   if (to - from > MAX_DAYS * 86400) from = to - MAX_DAYS * 86400;
   if (from >= to) return json({ error: 'bad range' }, 400);
