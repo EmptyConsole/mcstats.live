@@ -218,7 +218,7 @@ a { color: inherit; }
 
 .top-right { display: flex; align-items: center; gap: 8px; min-width: 0; flex: none; }
 .brand { white-space: nowrap; flex: 0 1 auto; min-width: 0; }
-/* a long server name is cut short (the whole name is its tooltip); the tabs and controls never are */
+/* a long server name is cut short (the whole name is its tooltip); the controls never are, and tabs that don't fit scroll */
 .brand > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .brand .logo { flex: none; }
 /* the mcstats logo, on its own: back to the site's front page */
