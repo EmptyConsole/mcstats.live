@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 18x commits
+## 2026-12-28 · ShyGuyGameDev · 19x commits
+
+### Export data: chosen dates are days in the server's time zone
+
+#### Website
+
+- Admin → Export data: **Dates** go by the server’s time zone, as the times in the file do. They went by your browser’s, so an export from somewhere else could miss hours at one end and have extra ones at the other.
 
 ### Extensions: merged accounts show as their player in Top fishers
 

@@ -531,11 +531,21 @@ export async function showExport(root) {
   loadCounts(root);
 }
 
-const range = () => {
-  if (exp.scope === 'dates') {
-    const at = (v, end) => (v ? Math.floor(new Date(`${v}T00:00:00`).getTime() / 1000) + (end ? 86400 : 0) : null);
-    return { from: at(exp.from, false), to: at(exp.to, true) };
+// When a day (YYYY-MM-DD) begins in the server's time zone, which is the one the file's times are in, as unix seconds. Worked out
+// as app.js's zonedTs does, which goes by the zone the pages are shown in: that can be the viewer's own.
+function dayStart(date) {
+  const want = Date.parse(`${date}T00:00:00Z`) / 1000;
+  let t = want, was = t;
+  for (let i = 0; i < 4; i++) {
+    const got = Date.parse(`${timeText(t).replace(' ', 'T')}Z`) / 1000;
+    if (got === want) return t;
+    was = t;
+    t += want - got;
   }
+  return Math.max(t, was); // a midnight the clocks skipped: the moment they went forward
+}
+const range = () => {
+  if (exp.scope === 'dates') return { from: exp.from ? dayStart(exp.from) : null, to: exp.to ? dayStart(addDays(exp.to, 1)) : null };
   return { from: null, to: null };
 };
 const query = () => {
