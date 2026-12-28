@@ -2237,7 +2237,7 @@ function buildItem(id, display, opts = {}) {
   }
   inner.position.set(-0.5, -0.5, -0.5);
   outer.add(inner);
-  if (opts.foil) addGlint(info.meshes, false);
+  if (opts.foil) addGlint(info.meshes);
   outer.userData.materials = info.materials;
   return outer;
 }

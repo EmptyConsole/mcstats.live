@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 37x commits
+## 2026-12-28 · ShyGuyGameDev · 38x commits
+
+### Liveview: enchanted items in hands shimmer as they do in the game
+
+#### Website
+
+- Liveview: enchanted items that are held, dropped or in a frame have the moving shimmer they have in the game. They had only a flat tint.
 
 ### Landing page: a player you watched in first person is drawn again when you stop
 
