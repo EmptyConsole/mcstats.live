@@ -850,6 +850,11 @@ It used to be a separate mod with its own web page and passwords, and is now par
   anyone who isn't signed in to one. If another action had the key, it's left without one. The home page and rewinds keep the usual keys.
 - Flying into a nether portal or an end portal comes out of the other side (mod 2.30.0), where a player would, or at the world spawn from the End. The
   mod finds the way (`mc/Portals.java`) and never makes one: with no portal to link to, or an End nobody has been to, you fly past it. Not for visitors.
+- The dimension buttons list every world the server has (mod 2.34.0): up to three besides the game's own are buttons, more are in an **Other worlds** menu. Each keeps where the
+  camera last was in it. The first time, the mod finds a place (`mc/Arrivals.java`): where you are, 8 blocks to 1, between the Overworld and the Nether, the platform in the End, else that
+  world's spawn, or the nearest saved land to it. With an older mod the page guesses, and only knows the worlds somebody is in or a location is saved in.
+- Around a camera the mod only loads chunks that are saved, which it reads from each world's region files. Where those are differs: Paper up to 1.21.11 gives every world a folder of its
+  own (`Compat.regionFolder`).
 - Clicking the coordinates in the corner lets you type where to go (`X Y Z`, or `X Z`; `~` works as in `/tp`).
 - T or Enter types a chat message, sent the same way as from the Chat log (`[Web] <you> message`).
 - Watching never changes the world.

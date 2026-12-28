@@ -1,14 +1,15 @@
 package dev.mcserverstats.liveview.mc;
 
+import dev.mcserverstats.compat.Compat;
 import dev.mcserverstats.liveview.LogOnce;
 import dev.mcserverstats.liveview.snapshot.CameraPoint;
 import dev.mcserverstats.liveview.snapshot.Columns;
-import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -16,8 +17,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.dimension.DimensionType;
-import net.minecraft.world.level.storage.LevelResource;
 
 /**
  * Keeps the chunks around each viewer's camera loaded, so there's a world to see where no player is. It must cost the
@@ -70,7 +69,8 @@ public final class CameraChunks {
 	private static final int LOADS_BEHIND = 6; // in all of those ticks
 	/** What the last refresh found to load, nearest first; {@link #load} takes a few each tick. */
 	private static final ArrayDeque<Load> TO_LOAD = new ArrayDeque<>();
-	private static final Map<String, SavedChunks> SAVED = new HashMap<>();
+	/** By the world itself, not its name: a plugin can delete one and make another with the same name, whose chunks aren't there yet. */
+	private static final Map<ServerLevel, SavedChunks> SAVED = new WeakHashMap<>();
 	private static volatile Watched[] watched = {};
 	/** When {@link #watched} was last refreshed; once no page refreshes it (all closed), mobs despawn normally again. */
 	private static volatile long watchedAt;
@@ -144,7 +144,7 @@ public final class CameraChunks {
 				if (!camera.demo()) {
 					admins.add(new Watched(level.dimension(), camera.x(), camera.z()));
 				}
-				SavedChunks saved = SAVED.computeIfAbsent(camera.dimension(), key -> new SavedChunks(regionFolder(server, level)));
+				SavedChunks saved = savedIn(level);
 				int cx = (int) Math.floor(camera.x()) >> 4, cz = (int) Math.floor(camera.z()) >> 4;
 				int waiting = 0;
 				boolean middle = true; // everything the ticking ticket reaches is there
@@ -197,7 +197,8 @@ public final class CameraChunks {
 		}
 	}
 
-	private static void hold(ServerLevel level, ChunkPos pos) {
+	/** Server thread: asks for a chunk that is saved, and keeps it for a second. */
+	static void hold(ServerLevel level, ChunkPos pos) {
 		//#if MC >= 1.21.5
 		level.getChunkSource().addTicketWithRadius(STILL_TICKET, pos, 0);
 		//#else
@@ -206,8 +207,13 @@ public final class CameraChunks {
 	}
 
 	/** Server thread: whether a chunk has been made and saved. Not known the first time: it's looked up meanwhile. */
-	static SavedChunks.Saved saved(MinecraftServer server, ServerLevel level, int x, int z) {
-		return SAVED.computeIfAbsent(level.dimension().identifier().toString(), key -> new SavedChunks(regionFolder(server, level))).check(x, z);
+	static SavedChunks.Saved saved(ServerLevel level, int x, int z) {
+		return savedIn(level).check(x, z);
+	}
+
+	/** Server thread: what is saved of a world. */
+	static SavedChunks savedIn(ServerLevel level) {
+		return SAVED.computeIfAbsent(level, key -> new SavedChunks(Compat.regionFolder(level)));
 	}
 
 	private static SavedChunks.Saved withNeighbours(SavedChunks saved, int x, int z) {
@@ -224,9 +230,5 @@ public final class CameraChunks {
 			}
 		}
 		return all;
-	}
-
-	private static Path regionFolder(MinecraftServer server, ServerLevel level) {
-		return DimensionType.getStorageFolder(level.dimension(), server.getWorldPath(LevelResource.ROOT)).resolve("region");
 	}
 }

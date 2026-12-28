@@ -8,13 +8,17 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.zip.GZIPInputStream;
@@ -37,6 +41,10 @@ public final class SavedChunks {
 	/** A chunk that isn't there may be made by a player later: it is looked up again after this long. */
 	private static final long RECHECK_MS = 60_000;
 	private static final int MAX_KNOWN = 200_000;
+	/** Chunks {@link #nearest} reads the start of before it gives up. */
+	private static final int MAX_SEARCHED = 4_000;
+	/** A chunk, then the ones around it. */
+	private static final int[][] AROUND = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
 
 	private final Path folder;
 	private final Object lock = new Object();
@@ -105,6 +113,85 @@ public final class SavedChunks {
 				}
 			}
 		}
+	}
+
+	/**
+	 * On a worker: the saved chunk nearest to this one that can be shown (the ones around it are saved too), or null when none is. Region
+	 * files are looked through from the nearest out; each one's first 4 KB says which chunks it has.
+	 */
+	int[] nearest(int cx, int cz) throws IOException {
+		List<int[]> regions = new ArrayList<>();
+		try (DirectoryStream<Path> files = Files.newDirectoryStream(folder, "r.*.mca")) {
+			for (Path file : files) {
+				String[] name = file.getFileName().toString().split("\\.");
+				if (name.length == 4) {
+					try {
+						regions.add(new int[] {Integer.parseInt(name[1]), Integer.parseInt(name[2])});
+					} catch (NumberFormatException other) {
+						// not one of the game's
+					}
+				}
+			}
+		} catch (NoSuchFileException none) {
+			return null;
+		}
+		regions.sort(Comparator.comparingLong(r -> outside(r, cx, cz)));
+		Map<Long, Boolean> looked = new HashMap<>();
+		int[] best = null;
+		for (int[] region : regions) {
+			if (looked.size() > MAX_SEARCHED || (best != null && outside(region, cx, cz) >= away(best, cx, cz))) {
+				break;
+			}
+			List<int[]> chunks = new ArrayList<>();
+			try (FileChannel channel = FileChannel.open(folder.resolve("r." + region[0] + "." + region[1] + ".mca"), StandardOpenOption.READ)) {
+				ByteBuffer head = read(channel, 0, 4096);
+				for (int i = 0; head != null && i < 1024; i++) {
+					if (head.getInt(i * 4) != 0) {
+						chunks.add(new int[] {(region[0] << 5) + (i & 31), (region[1] << 5) + (i >> 5)});
+					}
+				}
+			} catch (NoSuchFileException gone) {
+				continue;
+			}
+			chunks.sort(Comparator.comparingLong(c -> away(c, cx, cz)));
+			for (int[] chunk : chunks) {
+				if (looked.size() > MAX_SEARCHED || (best != null && away(chunk, cx, cz) >= away(best, cx, cz))) {
+					break;
+				}
+				if (shows(chunk, looked)) {
+					best = chunk;
+					break;
+				}
+			}
+		}
+		return best;
+	}
+
+	private boolean shows(int[] chunk, Map<Long, Boolean> looked) {
+		for (int[] d : AROUND) {
+			int x = chunk[0] + d[0], z = chunk[1] + d[1];
+			if (!looked.computeIfAbsent(key(x, z), key -> {
+				try {
+					return full(folder, x, z);
+				} catch (IOException unreadable) {
+					return false;
+				}
+			})) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static long away(int[] chunk, int cx, int cz) {
+		long dx = chunk[0] - cx, dz = chunk[1] - cz;
+		return dx * dx + dz * dz;
+	}
+
+	/** How far a chunk is from a region's nearest corner or edge, squared; 0 inside it. */
+	private static long outside(int[] region, int cx, int cz) {
+		int x = region[0] << 5, z = region[1] << 5;
+		return away(new int[] {Math.max(x, Math.min(x + 31, cx)), Math.max(z, Math.min(z + 31, cz))}, cx, cz);
 	}
 
 	private static long key(int cx, int cz) {

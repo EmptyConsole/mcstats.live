@@ -350,6 +350,36 @@ public final class Messages {
 		return out.append(",\"closed\":true}").toString();
 	}
 
+	/** {"type":"dimensions","ids":[…]}: every dimension the server has, plugins' worlds too (2.34.0). A page may then send "visit". */
+	public static String dimensions(List<String> ids) {
+		StringBuilder out = new StringBuilder(40 + ids.size() * 28).append("{\"type\":\"dimensions\",\"ids\":[");
+		for (int i = 0; i < ids.size(); i++) {
+			if (i > 0) {
+				out.append(',');
+			}
+			string(out, ids.get(i));
+		}
+		return out.append("]}").toString();
+	}
+
+	/** {"type":"arrive","dimension","x","y","z","yaw"?}: where a "visit" puts the camera. {@code yaw} is null to keep the way it faced. */
+	public static String arrive(String dimension, double x, double y, double z, Integer yaw) {
+		StringBuilder out = new StringBuilder(120).append("{\"type\":\"arrive\",\"dimension\":");
+		string(out, dimension);
+		out.append(",\"x\":").append(x).append(",\"y\":").append(y).append(",\"z\":").append(z);
+		if (yaw != null) {
+			out.append(",\"yaw\":").append(yaw.intValue());
+		}
+		return out.append('}').toString();
+	}
+
+	/** {"type":"arrive","dimension","empty":true}: nobody has been to that dimension yet, so there's nothing to show. */
+	public static String arriveNowhere(String dimension) {
+		StringBuilder out = new StringBuilder(80).append("{\"type\":\"arrive\",\"dimension\":");
+		string(out, dimension);
+		return out.append(",\"empty\":true}").toString();
+	}
+
 	/** {"type":"particles","p":[[type,x,y,z,count,dx,dy,dz,speed,block|null,color],...]}; see mod/PROTOCOL.md. */
 	public static String particles(List<ParticleEvent> events) {
 		StringBuilder out = new StringBuilder(64 + events.size() * 96);

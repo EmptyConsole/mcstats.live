@@ -79,7 +79,7 @@ scores, and a live death log.
 
 ### Liveview (for admins)
 
-A live 3D view of your world in the browser, just like spectator mode. Fly through the terrain and through portals, and click a player to look in their inventory. You can also look into any chest, and watch what happens as it happens. Admins can also run commands and move items. Save the places you go back to, and jump to them with one click. You choose who may do
+A live 3D view of your world in the browser, just like spectator mode. Fly through the terrain and through portals, switch between all of the server's worlds, and click a player to look in their inventory. You can also look into any chest, and watch what happens as it happens. Admins can also run commands and move items. Save the places you go back to, and jump to them with one click. You choose who may do
 either on your server's Roles page.
 
 It works on a phone too: a stick that flies you where you look, and fullscreen.

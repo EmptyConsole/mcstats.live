@@ -160,7 +160,7 @@ public final class Portals {
 			ServerLevel to = server.getLevel(Level.END);
 			BlockPos at = ServerLevel.END_SPAWN_POINT;
 			SavedChunks.Saved there = to == null ? SavedChunks.Saved.NO
-					: to.isLoaded(at) ? SavedChunks.Saved.YES : CameraChunks.saved(server, to, at.getX() >> 4, at.getZ() >> 4);
+					: to.isLoaded(at) ? SavedChunks.Saved.YES : CameraChunks.saved(to, at.getX() >> 4, at.getZ() >> 4);
 			if (there == SavedChunks.Saved.YES) {
 				// a player stands on the platform a block under that point, facing west
 				flight.outbound().enqueue(Messages.portal(flight.dimension(), to.dimension().identifier().toString(),

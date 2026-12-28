@@ -4264,14 +4264,67 @@ let yaw = 0, pitch = -0.3;
 let carried = false; // something other than flying put the camera where it is since it was last sent
 let lastCameraSent = { t: 0, x: NaN, y: NaN, z: NaN, dim: '' };
 
-function setCameraDimension(dim) {
+// send: whether to say so now. A caller that moves the camera next says it once it's there: the mod takes one a tenth of a second
+// at most, and would load the ground around where the camera was until the next.
+function setCameraDimension(dim, send = true) {
   if (dim === cameraDim) return;
+  keepSpot();
   cameraDim = dim;
+  headed = null;
   paintDims();
   queueSection(async () => clearSections());
   clearSections();
   applySky();
-  sendCamera(true);
+  if (send) sendCamera(true);
+}
+
+// ---------- picking a dimension (the buttons over the view) ----------
+// Each one keeps where the camera last was in it. The first time, the mod finds a place (2.34.0, mc/Arrivals.java): where the camera is,
+// 8 blocks to 1, between the Overworld and the Nether, else that world's spawn, or the nearest land there is to see.
+const spots = new Map(); // dimension -> { x, y, z, yaw, pitch }
+let toldDims = null; // every dimension on the server, once the mod has said
+let headed = null; // the one picked, while the mod looks for a place in it
+const HEADED_MS = 12000;
+function keepSpot() {
+  if (!DEMO && cameraPlaced) spots.set(cameraDim, { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw, pitch });
+}
+function pickDimension(dim) {
+  headed = null;
+  if (dim === cameraDim) { paintDims(); return; }
+  stopFollow();
+  const spot = spots.get(dim), p = camera.position;
+  if (spot) arriveAt(dim, spot, spot.yaw, spot.pitch);
+  else if (toldDims && socket?.readyState === WebSocket.OPEN) {
+    const going = headed = { dim };
+    socket.send(JSON.stringify({ type: 'visit', dimension: dim, from: cameraDim, x: round(p.x), y: round(p.y), z: round(p.z) }));
+    paintDims();
+    setTimeout(() => { if (headed === going) guessSpot(dim); }, HEADED_MS);
+  } else guessSpot(dim);
+}
+function arriveAt(dim, at, faceYaw, facePitch) {
+  setCameraDimension(dim, false); // (first: it keeps which way the camera faced in the one it leaves)
+  yaw = faceYaw; pitch = facePitch;
+  velocity.set(0, 0, 0);
+  teleportCamera(at.x, at.y, at.z, dim);
+}
+// With an older mod: beside a player who's there, else where its ground most likely is.
+function guessSpot(dim) {
+  const there = [...players.values()].find((p) => p.dimension === dim && Number.isFinite(p.x));
+  if (there) { flyTo(there); return; }
+  const { x, y, z } = camera.position, nether = 'minecraft:the_nether', over = 'minecraft:overworld';
+  if (dim === 'minecraft:the_end') { arriveAt(dim, { x: 100.5, y: 50.6, z: 0.5 }, Math.PI / 2, 0); return; }
+  const scale = dim === nether && cameraDim === over ? 1 / 8 : dim === over && cameraDim === nether ? 8 : 1;
+  arriveAt(dim, { x: x * scale, y, z: z * scale }, yaw, pitch);
+}
+function onArrive(msg) {
+  if (!headed || msg.dimension !== headed.dim) return; // it went somewhere else meanwhile
+  headed = null;
+  if (msg.empty || ![msg.x, msg.y, msg.z].every(Number.isFinite)) {
+    toast('There’s nothing to see in ' + theDim(msg.dimension) + ' yet: nobody has been there.', true);
+    paintDims();
+    return;
+  }
+  arriveAt(msg.dimension, msg, Number.isFinite(msg.yaw) ? Math.PI - msg.yaw * DEG : yaw, -0.1);
 }
 
 function applySky() {
@@ -4292,7 +4345,7 @@ function applySky() {
 function flyTo(player) {
   if (!player || !Number.isFinite(player.x)) return;
   stopFollow();
-  setCameraDimension(player.dimension || cameraDim);
+  setCameraDimension(player.dimension || cameraDim, false);
   const facing = (Number(player.yaw) || 0) * Math.PI / 180;
   const fx = -Math.sin(facing), fz = Math.cos(facing);
   camera.position.set(player.x - fx * 5, player.y + 3, player.z - fz * 5);
@@ -4315,13 +4368,14 @@ function onPortal(msg) {
   if (msg.from !== cameraDim || following) return; // it went somewhere else meanwhile
   if (msg.closed) { toast('This portal has no other side yet. A player has to go through it first.', true); return; }
   if (typeof msg.dimension !== 'string' || ![msg.x, msg.y, msg.z].every(Number.isFinite)) return;
+  setCameraDimension(msg.dimension, false);
   if (Number.isFinite(msg.yaw)) { yaw = Math.PI - msg.yaw * DEG; pitch = 0; velocity.set(0, 0, 0); }
   else if (msg.turn) { yaw -= Math.PI / 2; velocity.set(-velocity.z, velocity.y, velocity.x); }
   camera.position.set(msg.x, msg.y, msg.z);
   movedTo.copy(camera.position); // (so that it keeps its speed)
   carried = true;
   cameraPlaced = true;
-  setCameraDimension(msg.dimension);
+  sendCamera(true);
 }
 
 // Whether the world is on screen here, told to the mod (2.25.0; an older one takes no notice). While it isn't, on the
@@ -4973,6 +5027,7 @@ function connect() {
   ws.addEventListener('close', (event) => {
     if (socket !== ws) return;
     socket = null;
+    if (headed) { headed = null; paintDims(); }
     if (!kept) queueSection(async () => clearSections()); // (else what's kept here stays, until it's heard what has changed)
     failPending();
     setControls(false);
@@ -5026,6 +5081,7 @@ function onServerMessage(msg) {
     paintSettings();
   } else if (msg.type === 'status') {
     lastStatus = msg;
+    paintDims();
     syncSkyClock(msg);
     DEMO?.onStatus(msg);
     if (controlsOn && msg.control !== true) {
@@ -5040,13 +5096,19 @@ function onServerMessage(msg) {
     if (!cameraPlaced && !players.size) {
       const s = msg.spawn;
       if (s && Number.isFinite(s.x) && Number.isFinite(s.y) && Number.isFinite(s.z)) {
-        if (s.dimension) setCameraDimension(s.dimension);
+        if (s.dimension) setCameraDimension(s.dimension, false);
         camera.position.set(s.x + 0.5, s.y + 9, s.z + 12.5);
         yaw = 0; pitch = -0.45;
       }
       cameraPlaced = true;
       sendCamera(true);
     }
+  } else if (msg.type === 'dimensions' && Array.isArray(msg.ids)) {
+    toldDims = msg.ids.filter((id) => typeof id === 'string');
+    for (const dim of spots.keys()) if (!toldDims.includes(dim)) spots.delete(dim); // a world made again under its name is another world
+    paintDims();
+  } else if (msg.type === 'arrive') {
+    onArrive(msg);
   } else if (msg.type === 'atlas') {
     banner.hidden = true;
     queueSection(() => loadAtlas(msg).catch((error) => { terrainEl.textContent = 'The textures didn’t load'; showBanner('The game’s textures didn’t load (' + error.message + ').'); }));
@@ -5243,6 +5305,7 @@ function paintStats() {
 
 const DIM_NAMES = { 'minecraft:overworld': 'Overworld', 'minecraft:the_nether': 'Nether', 'minecraft:the_end': 'End' };
 const dimName = (id) => DIM_NAMES[id] || (id || '').replace(/^minecraft:/, '').replace(/_/g, ' ');
+const theDim = (id) => (id in DIM_NAMES ? 'the ' : '') + dimName(id);
 const sortedPlayers = () => [...players.values()].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
 
 let tableSignatures = new Map();
@@ -6161,7 +6224,7 @@ function cameraCoords() {
   return c.x.toFixed(2) + ' ' + c.y.toFixed(2) + ' ' + c.z.toFixed(2);
 }
 function teleportCamera(x, y, z, dim) {
-  if (dim) setCameraDimension(dim);
+  if (dim) setCameraDimension(dim, false);
   camera.position.set(x, y, z);
   cameraPlaced = true;
   stopFollow();
@@ -6364,10 +6427,11 @@ function togglePlaces(open = placesEl.hidden) {
 }
 function goToPlace(place) {
   togglePlaces(false);
+  if (place.dimension) setCameraDimension(place.dimension, false); // (before it turns: which way it faced is kept with where it was)
   velocity.set(0, 0, 0);
   yaw = Math.PI - (place.yaw ?? 180) * Math.PI / 180;
   pitch = -(place.pitch ?? 5) * Math.PI / 180;
-  teleportCamera(place.x, place.y + 1.6, place.z, place.dimension);
+  teleportCamera(place.x, place.y + 1.6, place.z);
   canvas.focus({ preventScroll: true });
 }
 function paintPlaces() {
@@ -6791,11 +6855,44 @@ Object.assign(debugState, { stats: () => ({ sections: sections.size, vertices: v
   icon: itemIconCanvas, tooltip: tooltipCanvas, containerScreen, inventoryScreen, files, text: textCanvas, splash: spawnPotionSplash, camera,
   tracks, streams, entities, players, settings, weather, follow: () => [following, followMode], sky: () => sky.state, look: (y, p) => { yaw = y; pitch = p; } });
 
-function paintDims() {
-  for (const b of root.querySelectorAll('[data-dim]')) b.setAttribute('aria-pressed', String(b.dataset.dim === cameraDim));
-  if (lightingReady) applyLighting();
+// The game's own three dimensions are always buttons. A server's others (worlds a plugin or datapack made) join them while they're few;
+// more go in a menu beside them. An older mod doesn't list them: then it's those somebody has been seen in.
+const DIM_BUTTONS = 3;
+let dimsShown = '';
+const seenDims = new Set();
+function otherDims() {
+  if (!toldDims) {
+    for (const dim of [cameraDim, lastStatus?.spawn?.dimension, ...[...players.values()].map((p) => p.dimension), ...(access?.places || []).map((p) => p.dimension)]) if (dim) seenDims.add(dim);
+  }
+  return [...(toldDims || seenDims)].filter((id) => !(id in DIM_NAMES)).sort((a, b) => dimName(a).localeCompare(dimName(b), undefined, { numeric: true }));
 }
-for (const b of root.querySelectorAll('[data-dim]')) b.addEventListener('click', () => setCameraDimension(b.dataset.dim));
+function paintDims() {
+  if (lightingReady) applyLighting();
+  if (DEMO) return;
+  const others = otherDims(), gone = Object.keys(DIM_NAMES).filter((id) => toldDims && !toldDims.includes(id));
+  const more = $('dim-more'), sig = JSON.stringify([others, gone]);
+  if (sig !== dimsShown) {
+    dimsShown = sig;
+    const seg = $('dims'), goto = $('goto-dim'), was = goto.value, few = others.length <= DIM_BUTTONS;
+    for (const b of seg.querySelectorAll('[data-dim]')) if (b.dataset.dim in DIM_NAMES) b.hidden = gone.includes(b.dataset.dim); else b.remove();
+    if (few) seg.append(...others.map((id) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: dimName(id), title: id }); b.dataset.dim = id; return b; }));
+    const options = () => others.map((id) => new Option(dimName(id), id));
+    more.hidden = few;
+    more.replaceChildren(Object.assign(new Option('Other worlds', ''), { disabled: true, hidden: true }), ...(few ? [] : options()));
+    if (others.length > 10) more.dataset.search = 'Find a world'; else delete more.dataset.search;
+    goto.replaceChildren(new Option('This dimension', ''), ...Object.keys(DIM_NAMES).filter((id) => !gone.includes(id)).map((id) => new Option(DIM_NAMES[id], id)), ...options());
+    goto.value = [...goto.options].some((o) => o.value === was) ? was : '';
+  }
+  const on = headed?.dim ?? cameraDim;
+  for (const b of $('dims').querySelectorAll('[data-dim]')) b.setAttribute('aria-pressed', String(b.dataset.dim === on));
+  const inMenu = !more.hidden && others.includes(on);
+  if (more.value !== (inMenu ? on : '')) more.value = inMenu ? on : '';
+  more.classList.toggle('on', inMenu);
+}
+if (!DEMO) {
+  $('dims').addEventListener('click', (event) => { const b = event.target.closest('[data-dim]'); if (b) pickDimension(b.dataset.dim); });
+  $('dim-more').addEventListener('change', () => pickDimension($('dim-more').value));
+}
 paintDims();
 
 // The logo is the game's own grass block side texture, once the atlas is in.

@@ -1,6 +1,7 @@
 package dev.mcserverstats.liveview;
 
 import dev.mcserverstats.liveview.mc.ActionHooks;
+import dev.mcserverstats.liveview.mc.Arrivals;
 import dev.mcserverstats.liveview.mc.CommandRunner;
 import dev.mcserverstats.liveview.mc.EntitySampler;
 import dev.mcserverstats.liveview.mc.InventorySampler;
@@ -132,6 +133,7 @@ public final class LiveviewMod {
 				runtime = current;
 			}
 			current.start(configDir, new CommandRunner(server));
+			current.setDimensions(ServerChecks.dimensions(server));
 			current.setSpawn(ServerChecks.spawn(server));
 		} catch (Throwable thrown) {
 			LogOnce.warn("start", "Liveview failed to start", thrown);
@@ -154,6 +156,7 @@ public final class LiveviewMod {
 			TerrainSampler.clearCaches();
 			CameraChunks.clearCaches();
 			Portals.clear();
+			Arrivals.clear();
 			PlayerSampler.clearCaches();
 			EntitySampler.clearCaches();
 		} catch (Throwable thrown) {
@@ -214,6 +217,7 @@ public final class LiveviewMod {
 				runtime.setTickNanos(ServerChecks.averageTickNanos(server));
 				runtime.setSky(ServerChecks.sky(server));
 				runtime.setSpawn(ServerChecks.spawn(server));
+				runtime.setDimensions(ServerChecks.dimensions(server));
 			}
 			boolean behind = runtime.behind();
 			try {
@@ -257,6 +261,7 @@ public final class LiveviewMod {
 				LogOnce.warn("camera-chunk-tick", "Liveview failed to load chunks around a camera", thrown);
 			}
 			Portals.tick(server, runtime.takeFlights()); // (looks after its own errors)
+			Arrivals.tick(server, runtime.takeVisits()); // (so does this)
 			if (runtime.containerDue()) {
 				try {
 					for (PlayerHub.ContainerWatch watch : runtime.containerWatches()) {

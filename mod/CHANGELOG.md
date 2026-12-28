@@ -27,6 +27,20 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+# 2026-12-28 · automagicle
+
+## 2.34.0 (2026-12-28)
+
+Liveview shows the Nether, the End and every other world on Paper, and you can switch to any of them.
+
+### Liveview
+
+- **Fixed: no blocks in the Nether, the End or a plugin's worlds** on Paper and its forks up to Minecraft 1.21.11, unless a player was there. The mod looked for their saved chunks in the main
+  world's folder, and Paper keeps each world in its own.
+- **Every world is in the dimension buttons**, those made by plugins such as Multiverse and by datapacks too. A server with many gets a menu of them.
+- **Picking a dimension takes you somewhere with something to see**: the matching place between the Overworld and the Nether, the platform in the End, or that world's spawn. If nobody has been
+  there, it's the nearest land that exists. Before, the camera kept its coordinates, which were often empty. Nothing is ever generated for it.
+
 # 2026-12-27 · ShyGuyGameDev
 
 ## 2.33.0 (2026-12-27)

@@ -59,6 +59,7 @@ public final class PlayerHub {
 	private volatile List<Watch> watches = List.of();
 	private volatile List<ContainerWatch> containers = List.of();
 	private final java.util.concurrent.ConcurrentLinkedQueue<Flight> flights = new java.util.concurrent.ConcurrentLinkedQueue<>();
+	private final java.util.concurrent.ConcurrentLinkedQueue<Visit> visits = new java.util.concurrent.ConcurrentLinkedQueue<>();
 	private final AtomicInteger authenticated = new AtomicInteger();
 	/** How many of those are home page demos (hub.Demo). */
 	private final AtomicInteger demos = new AtomicInteger();
@@ -538,6 +539,31 @@ public final class PlayerHub {
 		}
 		List<Flight> taken = new java.util.ArrayList<>();
 		for (Flight next = flights.poll(); next != null; next = flights.poll()) {
+			taken.add(next);
+		}
+		return taken;
+	}
+
+	/** A dimension an admin picked on the page, and where their camera was (mc.Arrivals). */
+	public record Visit(Outbound outbound, String dimension, String from, double x, double y, double z) {
+	}
+
+	public void visit(Visit visit) {
+		synchronized (lock) {
+			Viewer viewer = viewers.get(visit.outbound());
+			if (viewer != null && viewer.demo == null && visits.size() < MAX_FLIGHTS) {
+				visits.add(visit);
+			}
+		}
+	}
+
+	/** Server thread, every tick: the dimensions picked since the last. */
+	public List<Visit> takeVisits() {
+		if (visits.isEmpty()) {
+			return List.of();
+		}
+		List<Visit> taken = new java.util.ArrayList<>();
+		for (Visit next = visits.poll(); next != null; next = visits.poll()) {
 			taken.add(next);
 		}
 		return taken;

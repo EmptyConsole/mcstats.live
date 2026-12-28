@@ -2962,6 +2962,12 @@ div:not(:has(.screen-keys)) > .screen-bar > label { margin-left: auto; min-width
 .lv-player-who { flex: 1 1 180px; min-width: 0; }
 .lv-player-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .lv-player-links a.btn { text-decoration: none; }
+/* the worlds that don't fit beside Overworld, Nether and End: marked like a pressed segment while it's one of them */
+.mc-select.lv-dim-more { height: 30px; max-width: 200px; font-size: 13px; border: 0; color: var(--ink-2); }
+.mc-select.lv-dim-more:hover, .mc-select.lv-dim-more.on { color: var(--ink); }
+.mc-select.lv-dim-more.on { background-color: var(--raise); font-weight: 600; box-shadow: var(--frame); }
+:root:not([data-tabs="frame"]) .mc-select.lv-dim-more.on { background-color: var(--picked); box-shadow: var(--frame), var(--picked-line); }
+#lv-dims { flex-wrap: wrap; }
 .lv-meter { height: 5px; margin-top: 6px; background: var(--surface-2); }
 .lv-meter i { display: block; height: 100%; width: 0; background: var(--critical); transition: width 0.25s cubic-bezier(0.2, 0.8, 0.3, 1); }
 .lv-meter.lv-food i { background: var(--series-3); }

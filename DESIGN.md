@@ -318,6 +318,7 @@ Everything that floats over it follows the floating-layer recipe, so it reads ov
 | Key cap | `.lv-keys kbd` | 11.5px/700, 18px tall, `--raise`, `0 0 0 1px var(--edge), 0 2px 0 var(--pit)` |
 | Key that can be changed | `.lv-cap` | the same cap with a 65% accent edge; solid accent while it waits for a key, `--critical` when it has none |
 | Command being typed | `.lv-chat-input.command` | `14px/20px ui-monospace` on 72% black; the command white, fixed words `#b8b8b8`, arguments in turn the game's aqua, yellow, green, light purple, gold |
+| Dimensions | `#lv-dims`, `.lv-dim-more` | a `.seg`: Overworld, Nether, End, then up to three of the server's own worlds. With more, those are in a 30px borderless dropdown beside it, "Other worlds" until one is picked, then its name, marked like a pressed segment; past ten it has a search box |
 | Players menu | `.lv-side` | covers the stage from 50px down (under the tool buttons, so they stay in reach) in solid `--surface`; rows divided by 1px `--grid` |
 
 White text straight on the world (the position, the hint, chat) always has a flat 1–2px black shadow, never a blur.

@@ -39,6 +39,20 @@ public final class Compat {
 		//#endif
 	}
 
+	// Where a world keeps its chunks. Up to 1.21.11 Paper gives every world a folder of its own beside the main one (world_nether/DIM-1,
+	// world_the_end/DIM1, and a plugin's worlds by their names), so there it's the world that knows; from 26.1 they're all in the
+	// main world's folder, as in the game itself. (VERIFIED by javap on Paper 1.20.1 to 26.3: LevelStorageAccess.getDimensionPath.)
+	public static java.nio.file.Path regionFolder(ServerLevel level) {
+		//#if PAPER && MC < 1.21.4
+		//$$ return level.convertable.getDimensionPath(level.dimension()).resolve("region");
+		//#elseif PAPER && MC < 26.1
+		//$$ return level.levelStorageAccess.getDimensionPath(level.dimension()).resolve("region");
+		//#else
+		return net.minecraft.world.level.dimension.DimensionType.getStorageFolder(level.dimension(),
+				level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)).resolve("region");
+		//#endif
+	}
+
 	// The lowest and highest chunk section a world has, both inclusive (before 1.21.2 the highest was exclusive).
 	public static int minSectionY(net.minecraft.world.level.LevelHeightAccessor level) {
 		//#if MC >= 1.21.2

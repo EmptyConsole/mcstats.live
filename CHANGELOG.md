@@ -24,7 +24,19 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · automagicle
+## 2026-12-28 · automagicle · 2x commits
+
+### Mod 2.34.0: Liveview shows the Nether, the End and every other world on Paper, and you can switch to any of them
+
+#### Website
+
+- **Liveview's dimension buttons have every world on the server**, not just Overworld, Nether and End (needs mod 2.34.0). With more than three others, they're in an **Other worlds** menu. They're
+  in the Players panel's **Go to** too.
+- **Each dimension keeps your place.** Go to the Nether and back, and you're where you were. The first time, you arrive somewhere with something to see (needs mod 2.34.0).
+
+#### Mod 2.34.0
+
+- Fixed: Liveview had no blocks in the Nether, the End or a plugin's worlds on Paper up to 1.21.11, unless a player was there. [Details](mod/CHANGELOG.md#2340-2026-12-28)
 
 ### Find a player: opening the search no longer freezes and crashes the page
 

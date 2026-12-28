@@ -1,12 +1,19 @@
 package dev.mcserverstats.liveview.mc;
 
 import dev.mcserverstats.liveview.LogOnce;
+import dev.mcserverstats.liveview.hub.Messages;
 import dev.mcserverstats.liveview.snapshot.WorldSky;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.dedicated.DedicatedServer;
+import net.minecraft.server.level.ServerLevel;
 
 /** Start-time hints about server settings that change what Liveview can show. */
 public final class ServerChecks {
+	/** More than anyone could pick from; some minigame plugins make a world for each game. */
+	private static final int MAX_DIMENSIONS = 300;
+
 	private ServerChecks() {
 	}
 
@@ -44,6 +51,22 @@ public final class ServerChecks {
 			return "{\"dimension\":\"" + dimension + "\",\"x\":" + pos.getX() + ",\"y\":" + pos.getY() + ",\"z\":" + pos.getZ() + "}";
 		} catch (Throwable thrown) {
 			LogOnce.warn("spawn", "Liveview could not read the world spawn", thrown);
+			return null;
+		}
+	}
+
+	/** Every dimension there is, as the message admins' pages get; null when that can't be told. Plugins make and remove worlds as they like. */
+	public static String dimensions(MinecraftServer server) {
+		try {
+			List<String> ids = new ArrayList<>();
+			for (ServerLevel level : server.getAllLevels()) {
+				if (ids.size() < MAX_DIMENSIONS) {
+					ids.add(Ids.dimension(level));
+				}
+			}
+			return Messages.dimensions(ids);
+		} catch (Throwable thrown) {
+			LogOnce.warn("dimensions", "Liveview could not list the server's dimensions", thrown);
 			return null;
 		}
 	}

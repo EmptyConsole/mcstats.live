@@ -358,6 +358,7 @@ public final class RelayLink {
 		lastViewerAt = System.currentTimeMillis();
 		runtime.ensureAssets();
 		hub.attach(viewer.queue, demo);
+		tellDimensions(viewer);
 		viewer.queue.enqueue(status(viewer), false);
 		if (demo == null) {
 			LogOnce.logger().info("Liveview: {} is watching", who);
@@ -444,6 +445,15 @@ public final class RelayLink {
 		return viewer.demo == null ? runtime.status(viewer.control) : runtime.demoStatus(viewer.queue);
 	}
 
+	/** An admin's page hears which dimensions there are when it opens, and again when that changes. */
+	private void tellDimensions(Viewer viewer) {
+		String now = runtime.dimensions();
+		if (viewer.demo == null && now != null && !now.equals(viewer.dimensions)) {
+			viewer.dimensions = now;
+			viewer.queue.enqueue(now, false);
+		}
+	}
+
 	private void gone(int id) {
 		Viewer viewer = viewers.remove(id);
 		if (viewer == null) {
@@ -524,6 +534,7 @@ public final class RelayLink {
 				}
 			}
 			case "camera" -> camera(viewer, obj);
+			case "visit" -> visit(viewer, obj);
 			case "cache" -> hub.caches(queue);
 			case "eyes" -> eyes(viewer, obj);
 			case "missing" -> missing(viewer, obj);
@@ -580,6 +591,18 @@ public final class RelayLink {
 		viewer.cameraAt = now;
 		viewer.cameraDimension = dimension;
 		hub.camera(viewer.queue, dimension, x, y, z);
+	}
+
+	/** {"type":"visit","dimension","from","x","y","z"}: a dimension picked on the page, and where the camera was. Answered with "arrive" (mc.Arrivals). */
+	private void visit(Viewer viewer, Json.Obj obj) {
+		String dimension = obj.string("dimension"), from = obj.string("from");
+		Double x = obj.number("x"), y = obj.number("y"), z = obj.number("z");
+		if (dimension == null || from == null || !DIMENSION.matcher(dimension).matches() || !DIMENSION.matcher(from).matches()
+				|| !finite(x, MAX_HORIZONTAL) || !finite(y, MAX_VERTICAL) || !finite(z, MAX_HORIZONTAL)) {
+			fail(viewer, "bad_message");
+			return;
+		}
+		hub.visit(new PlayerHub.Visit(viewer.queue, dimension, from, x, y, z));
 	}
 
 	/** {"type":"eyes","at":[[x,y,z],…]}: only from the dashboard itself, keeping its copy (hub.eyes); a visitor's are ignored there. */
@@ -771,6 +794,7 @@ public final class RelayLink {
 					lastStatus = now;
 					for (Viewer viewer : viewers.values()) {
 						viewer.queue.enqueue(status(viewer), true);
+						tellDimensions(viewer);
 					}
 					stopDemosWhenBusy(now);
 				}
@@ -901,6 +925,8 @@ public final class RelayLink {
 		private final long since = System.currentTimeMillis();
 		private final ViewerQueue queue = new ViewerQueue();
 		private volatile boolean control;
+		/** The list of dimensions it was told last. */
+		private volatile String dimensions;
 		private long cameraAt;
 		private String cameraDimension;
 		private final ArrayDeque<Long> commandTimes = new ArrayDeque<>();

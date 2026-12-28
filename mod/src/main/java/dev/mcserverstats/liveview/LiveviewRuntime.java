@@ -67,6 +67,7 @@ public final class LiveviewRuntime implements KeyController {
 	private volatile long tickNanos = -1;
 	private volatile WorldSky sky = WorldSky.UNKNOWN;
 	private volatile String spawn;
+	private volatile String dimensions;
 	private final List<ParticleEvent> particles = new ArrayList<>();
 
 	/**
@@ -235,6 +236,15 @@ public final class LiveviewRuntime implements KeyController {
 	/** Server thread: the world spawn as JSON (see ServerChecks.spawn), told to viewers with the status. */
 	public void setSpawn(String value) {
 		spawn = value;
+	}
+
+	/** Server thread: the server's dimensions as a message (Messages.dimensions), told to admins when it isn't what they were told last. */
+	public void setDimensions(String value) {
+		dimensions = value;
+	}
+
+	public String dimensions() {
+		return dimensions;
 	}
 
 	/**
@@ -457,6 +467,11 @@ public final class LiveviewRuntime implements KeyController {
 	public List<PlayerHub.Flight> takeFlights() {
 		PlayerHub current = hub;
 		return current == null ? List.of() : current.takeFlights();
+	}
+
+	public List<PlayerHub.Visit> takeVisits() {
+		PlayerHub current = hub;
+		return current == null ? List.of() : current.takeVisits();
 	}
 
 	public boolean containerDue() {
