@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 39x commits
+## 2026-12-28 · ShyGuyGameDev · 40x commits
+
+### Header: a server’s many pages no longer cover its name and status
+
+#### Website
+
+- The bar at the top of a server with many pages: the pages scroll sideways when there's no room for all of them. They used to cover the
+  server's name and whether it's online.
 
 ### RPG: the average profession table fits on a phone
 
