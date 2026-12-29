@@ -33,7 +33,7 @@ Five rules that are easy to forget at the end of a task (the steps are under Shi
 
 - **Every mod release is signed, with no exceptions.** Never tag, publish, upload or hand anyone a mod jar that isn't signed with the
   release key. Before pushing a tag, `node scripts/mod-info.mjs --check` must pass on the commit you're tagging: the tag starts the
-  Modrinth upload, which doesn't check signatures itself. The rules for the key are under Releasing the mod → Signing.
+  Modrinth upload, which uploads nothing of a version with a jar that isn't signed. The rules for the key are under Releasing the mod → Signing.
 
 ## What it is
 
@@ -516,7 +516,7 @@ on them. That only holds while the key stays private and every release is signed
 - **The private key** is `~/.config/mcstats/release-key.pem`. Only the scripts read it: never open, print, copy, move or upload it, or put
   it in the repository, a GitHub or Cloudflare secret, a log or a chat. If it's missing or isn't the key the mod trusts, tell the user and stop.
 - Never get around a signing failure: don't make a new key (`--new-key`), change `ReleaseKeys.java` or `mod/release-key.pub.pem`, lower
-  `SIGNED_FROM`, or weaken or skip the checks in `sign-release.mjs`, `mod-info.mjs`, `github-release.mjs` or `AutoUpdater`. Changing the key
+  `SIGNED_FROM`, or weaken or skip the checks in `sign-release.mjs`, `mod-info.mjs`, `github-release.mjs`, `modrinth-release.mjs` or `AutoUpdater`. Changing the key
   is the user's decision.
 - If the key may have leaked (it's in a commit, a message or a log), tell the user at once: it has to be replaced.
 

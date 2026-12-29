@@ -42,6 +42,8 @@ jobs:
             /src/mod/
             /mod/CHANGELOG.md
             /mod/gradle.properties
+            /mod/signatures/
+            /mod/src/main/java/dev/mcserverstats/chatlog/ReleaseKeys.java
       - uses: actions/setup-node@v4
         with:
           node-version: 24

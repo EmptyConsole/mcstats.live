@@ -22,11 +22,15 @@
 // uploaded, and launchers take the latest upload as the newest version, so an old version uploaded after a newer one
 // would be offered as an "update" to it. On 2026-12-23 every version from 2.7.2 to 2.26.6 was left out this way
 // (2.1.0 to 2.7.1 were up already). Naming an older version (or --all) still uploads it, out of order.
+// Every jar from 2.35.0 has to be signed with the release key (scripts/sign-release.mjs). All of a version's jars are checked before
+// the first is uploaded: if one has no good signature, none of them go up and the run fails.
 // Where public/downloads/ isn't on disk (the Action checks out only what it needs), the jars come from git instead.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { isSigned, signatureProblems } from './sign-release.mjs';
 import { zipEntry } from './zip.mjs';
 import { compareGame, gameLabel, inRange } from '../src/mod/modupdate.js';
 
@@ -93,6 +97,16 @@ function rangeOf(buf) {
   if (fabric) return String(JSON.parse(fabric.toString('utf8')).depends?.minecraft ?? '');
   const info = zipEntry(buf, 'mcstats.json');
   return info ? String(JSON.parse(info.toString('utf8')).minecraft ?? '') : '';
+}
+
+// What's wrong with the signatures of a version's jars, all of them and not only those Modrinth is missing, since the signed
+// list names every one: a list of lines, empty when all is well or the version is from before signing.
+function unsigned(version, jars) {
+  if (!isSigned(version)) return [];
+  return signatureProblems(version, Object.fromEntries(jars.map(({ file }) => {
+    const buf = readJar(file);
+    return [file, { sha256: createHash('sha256').update(buf).digest('hex'), size: buf.length }];
+  })));
 }
 
 // The changelog for Modrinth: the day it came out (Modrinth shows the day a version was uploaded, which for an older
@@ -183,6 +197,14 @@ upload: for (const version of versions) {
   if (!args.includes('--all')) await updateChangelogs(version, jars);
   const missing = jars.filter((j) => !have.has(j.number));
   if (!missing.length) { console.log(`${version}: on Modrinth already (${jars.length} jar(s)).`); continue; }
+  const wrong = unsigned(version, jars);
+  if (wrong.length) {
+    const msg = `${version} isn't signed by the release key, so none of its jars were uploaded (AGENTS.md → Signing):`;
+    console.error(`${process.env.GITHUB_ACTIONS ? '::error title=Unsigned mod release::' : ''}${msg}\n  ${wrong.join('\n  ')}`);
+    failed += missing.length;
+    continue;
+  }
+  if (isSigned(version)) console.log(`${version}: all ${jars.length} jar(s) are signed.`);
   const notes = changelogFor(version);
   if (dryRun) console.log(`=== ${version}\n${notes}`);
   for (const jar of missing) {
