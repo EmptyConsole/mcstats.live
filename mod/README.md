@@ -106,6 +106,10 @@ The on/off switches are picked up within a few seconds, like the rest; the two s
 are read when the server starts. `liveview_player_chunks`, in files made before 2.25.0, does nothing any more: terrain is
 only sent around cameras.
 
+From 2.35.1 an on/off setting can be written `true`, `on`, `yes` or `1`, and `false`, `off`, `no` or `0`; before, use only `true` and
+`false`. Put nothing after it on the line, comments included. Anything else is said in the log, and turns `record_chat`, `web_chat`,
+`liveview`, `liveview_control`, `liveview_commands` and `auto_update` off until it's fixed. Windows paths can be written as they are (`C:\packs\pack.zip`).
+
 ## Limiting what the website can do
 
 Three things on the website can act on your Minecraft server: mcstats can update itself, once you switch that on
@@ -669,7 +673,7 @@ Every jar from 2.35.0 is signed with mcstats's release key (Ed25519). The privat
 made on, not on the website or GitHub; the public one is built into the mod (`ReleaseKeys`) and in
 [release-key.pub.pem](release-key.pub.pem). What's signed is the jar's name, size and SHA-256, so an older jar, or one for
 other software, can't be passed off as the new version. The mod won't update itself to a jar that isn't signed: it says so in
-the log and on the dashboard, and goes on running as it is.
+the log and on the dashboard, and goes on running as it is. From 2.35.1 operators in game are warned about it too, without a download link.
 
 To check a jar you downloaded yourself, get `mcstats-<version>-SHA256SUMS` and its `.sig` from the
 [release on GitHub](https://github.com/EmptyConsole/mcstats.live/releases), and `release-key.pub.pem`, into the same folder

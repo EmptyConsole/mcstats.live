@@ -27,6 +27,24 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+# 2026-12-28 · ShyGuyGameDev
+
+## 2.35.1 (2026-12-28)
+
+Writing `off`, `no` or `0` in the config file now turns a setting off, an update that isn't signed is never offered to operators, and Windows paths work.
+
+### Config file
+
+- **Fixed: `off`, `no` and `0` didn't turn most settings off.** Only `false` did, so `liveview_control=off` or `auto_update=no` left them on. All of them work now, and so do `on`, `yes` and `1` for on. If you wrote one of these, that setting changes to what you wrote when you update.
+- **A value mcstats can't read is said in the log**, such as `flase`, or `false` with a comment after it. Until it's fixed, chat recording, web chat, Liveview, its controls and commands, and `auto_update` are off; the other settings stay as they are without the line.
+- **Fixed: Windows paths in `resource_pack` and `liveview_client_jar`.** `C:\packs\pack.zip` lost its backslashes, and one like `C:\users\me\pack.zip` stopped the whole file from being read. Write paths as Windows shows them; ones with doubled backslashes still work.
+- **A config file that can't be read is logged once**, not every second.
+
+### Updates
+
+- **Operators aren't sent to download an update the mod refused.** When a jar isn't signed by mcstats, they're warned not to install it by hand, with no link.
+- **Fixed: operators were told to swap the jar while the mod was already updating itself.** Doing both could leave two mcstats jars, which stops Fabric and Forge from starting. They get the download link only if updating itself doesn't work.
+
 # 2026-12-29 · automagicle
 
 ## 2.35.0 (2026-12-29)

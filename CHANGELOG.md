@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev
+## 2026-12-28 · ShyGuyGameDev · 2x commits
+
+### Mod 2.35.1: off, no and 0 turn settings off, refused updates aren’t offered, and Windows paths work
+
+#### Mod 2.35.1
+
+- `off`, `no` and `0` turn a setting off in the mod’s config file, as `false` does. Before, they left most of them on.
+- Operators are warned about an update that isn’t signed, not sent to download it, and Windows paths work in the config file. [Details](mod/CHANGELOG.md#2351-2026-12-28)
 
 ### Internal pages: a temporary link can last just 5 minutes
 

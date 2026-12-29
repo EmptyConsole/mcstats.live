@@ -91,6 +91,7 @@ final class AutoUpdater {
 	private final Supplier<Config> config;
 	private final BiConsumer<String, Path> placed; // a newer jar is in place (Shell.staged)
 	private final Consumer<State> report; // sent up the web chat connection, when it's open
+	private final Runnable failed; // it couldn't install a version after all, so operators need the download (ChatLogMod.tellOperators)
 	private final Function<String, State> ready; // a new version is in place: start it now or say why not (ChatLogMod.updateReady)
 	private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15))
 			.followRedirects(HttpClient.Redirect.NEVER).build();
@@ -102,7 +103,7 @@ final class AutoUpdater {
 
 	private volatile String staged; // the version put in place of this one, waiting for the restart
 	private volatile State stagedState; // what was said about it
-	private volatile String refused; // the last version whose jar wasn't signed, said once in the log
+	private volatile String refused; // the version whose jar the website last offered wasn't signed; said once in the log
 	private volatile String trying; // the version being downloaded now
 	private volatile State last; // how the last try ended, while it waits to try again
 	private volatile long lastAt;
@@ -111,7 +112,7 @@ final class AutoUpdater {
 	// tidy: whether to clear what earlier updates left in the jar's folder, which only the core the server started
 	// with does (one that took over later would remove the jar the shell is still reading).
 	AutoUpdater(String version, String edition, String agent, Supplier<Config> config, Supplier<Path> jar, String staged, boolean tidy,
-			BiConsumer<String, Path> placed, Consumer<State> report, Function<String, State> ready) {
+			BiConsumer<String, Path> placed, Consumer<State> report, Runnable failed, Function<String, State> ready) {
 		this.version = version;
 		this.edition = edition;
 		this.agent = agent;
@@ -119,6 +120,7 @@ final class AutoUpdater {
 		this.jar = jar;
 		this.placed = placed;
 		this.report = report;
+		this.failed = failed;
 		this.ready = ready;
 		if (staged != null && newer(staged, version) == 1) this.staged = staged;
 		if (tidy) tidy();
@@ -127,6 +129,17 @@ final class AutoUpdater {
 	// The version waiting for the next restart, or null.
 	String staged() {
 		return staged;
+	}
+
+	// Whether that version's jar, as the website last offered it, wasn't signed by mcstats: operators aren't sent to
+	// download it either (2.35.1).
+	boolean refused(String v) {
+		return v != null && v.equals(refused);
+	}
+
+	// Whether it's downloading that version now, so there's nothing for operators to do (2.35.1).
+	boolean installing(String v) {
+		return v != null && v.equals(trying);
 	}
 
 	// The dashboard's update message (WebChatLink, on its thread). base: the scheme, host and port the mod uploads to
@@ -156,6 +169,7 @@ final class AutoUpdater {
 			report.accept(new State("failed", v, "the jar it was offered isn't signed by mcstats, so it wasn't installed"));
 			return;
 		}
+		refused = null;
 		if (jar.get() == null) {
 			report.accept(new State("manual", v, "it couldn't tell which jar file it was loaded from"));
 			return;
@@ -194,14 +208,18 @@ final class AutoUpdater {
 			LOG.warn("Couldn't update mcstats to {}: {}", v, e.getMessage());
 			end = new State("failed", v, plain(e));
 		}
-		trying = null;
 		if (target == null) {
+			State before = last;
 			last = end;
 			lastAt = System.currentTimeMillis();
+			trying = null;
 			report.accept(end);
+			// operators were told it's updating itself: once for each version, not after every try
+			if (before == null || !v.equals(before.version())) failed.run();
 			return;
 		}
 		staged = v;
+		trying = null;
 		last = null;
 		placed.accept(v, target);
 		State next;

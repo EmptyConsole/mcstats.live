@@ -149,7 +149,7 @@ public final class ChatLogMod {
 		// only a core starting with the server clears the jar's folder: after an update was put in place, the .jar.old
 		// there is the one the shell is still running from
 		updater = new AutoUpdater(version, dev.mcserverstats.compat.Platform.name().toLowerCase(java.util.Locale.ROOT), agent, uploader::config, Shell::jar, Shell.staged(), Shell.bundled() && Shell.staged() == null, Shell::staged,
-				st -> link.tell(st.json()), this::updateReady);
+				st -> link.tell(st.json()), this::tellOperators, this::updateReady);
 
 		// Liveview (dev.mcserverstats.liveview): the dashboard's admins watching the world. It has its own
 		// connection for the view, opened only while someone watches; what it needs from this side is the
@@ -604,16 +604,32 @@ public final class ChatLogMod {
 		if (old != null && old.equals(m)) return;
 		String latest = str(m, "latest");
 		boolean urgent = m.has("urgent") && m.get("urgent").getAsBoolean();
+		if (refused(m)) { // the updater said so in the log; the website's own words about it aren't repeated
+			tellOperators();
+			return;
+		}
 		boolean auto = m.has("auto") && Platform.jar() != null && uploader.config().autoUpdate();
 		String how = !auto ? "Download it from the dashboard: " + jarUrl(m)
 				: uploader.config().updateWithoutRestart() ? "Downloading it, to start it without a restart if it can."
 				: "Downloading it; it starts with the next restart.";
 		if (urgent) LOG.warn("An urgent mcstats update is out: {} (this server runs {}). {}", latest, str(m, "current"), how);
 		else LOG.info("A newer mcstats is out: {} (this server runs {}). {}", latest, str(m, "current"), how);
+		tellOperators();
+	}
+
+	// Tells the operators online about the newer mod, as things are now.
+	private void tellOperators() {
 		MinecraftServer s = server;
 		if (s != null) s.execute(() -> {
 			for (ServerPlayer p : s.getPlayerList().getPlayers()) tellUpdate(p);
 		});
+	}
+
+	// Whether the jar this update message is about wasn't signed by mcstats (AutoUpdater). The version is looked up by both
+	// names it goes by there, so it stays refused if the website stops offering it to the updater and only says it's out.
+	private boolean refused(JsonObject m) {
+		return updater.refused(str(m, "latest"))
+				|| m.has("auto") && m.get("auto").isJsonObject() && updater.refused(str(m.getAsJsonObject("auto"), "version"));
 	}
 
 	// The newer version is in place of this jar (AutoUpdater, on its own thread). From 2.15.0 it takes over now
@@ -629,17 +645,25 @@ public final class ChatLogMod {
 			note = Shell.live(s, Shell.jar(), next);
 			if (note == null) return new AutoUpdater.State("live", next, null, null, null);
 		}
-		if (s != null) s.execute(() -> {
-			for (ServerPlayer p : s.getPlayerList().getPlayers()) tellUpdate(p);
-		});
+		tellOperators();
 		return new AutoUpdater.State("staged", next, null, note, c.autoRestart() ? "when_empty" : null);
 	}
 
 	// Tells an operator (permission level 3, like /liveview key) about the newer mod, if there is one: what to
-	// download, or, once it has updated itself, that a restart starts it.
+	// download, that it's updating itself, or, once it has, that a restart starts it. A jar that isn't signed by mcstats is
+	// never offered (2.35.1): they're warned about it instead, in this mod's own words only.
 	private void tellUpdate(ServerPlayer p) {
 		JsonObject m = update;
 		if (m == null || !dev.mcserverstats.compat.Compat.admins().test(p.createCommandSourceStack())) return;
+		if (refused(m)) {
+			MutableComponent no = Component.empty()
+					.append(Component.literal("[mcstats] ").withStyle(ChatFormatting.GRAY))
+					.append(Component.literal("Update refused: ").withStyle(ChatFormatting.RED, ChatFormatting.BOLD))
+					.append(Component.literal("the website offered " + WebChatLink.clean(str(m, "latest")) + ", but its jar isn't signed by mcstats. Nothing was installed. ").withStyle(ChatFormatting.RED))
+					.append(Component.literal("Don't install a jar from the website by hand until mcstats says what happened.").withStyle(ChatFormatting.GRAY));
+			unlogged(no, () -> p.sendSystemMessage(no));
+			return;
+		}
 		boolean urgent = m.has("urgent") && m.get("urgent").getAsBoolean();
 		boolean ready = str(m, "latest").equals(updater.staged());
 		ChatFormatting tone = urgent ? ChatFormatting.RED : ChatFormatting.YELLOW;
@@ -660,6 +684,11 @@ public final class ChatLogMod {
 			msg.append(Component.literal(WebChatLink.clean(str(m, "latest")) + " is downloaded and in place. It starts the next time the server restarts"
 					+ (uploader.config().autoRestart() ? ", which it does by itself once nobody's been on for 5 minutes."
 							: urgent ? "; restart soon." : ".")).withStyle(ChatFormatting.GRAY));
+			unlogged(msg, () -> p.sendSystemMessage(msg));
+			return;
+		}
+		if (updater.installing(str(m, "latest"))) {
+			msg.append(Component.literal("mcstats is updating itself, so there's nothing to download.").withStyle(ChatFormatting.GRAY));
 			unlogged(msg, () -> p.sendSystemMessage(msg));
 			return;
 		}

@@ -145,32 +145,74 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 		String text = Files.readString(file, StandardCharsets.UTF_8);
 		if (text.startsWith("\uFEFF")) text = text.substring(1);
 		Properties p = new Properties();
-		p.load(new StringReader(text));
-		addMissingLines(file, text, p);
+		p.load(new StringReader(pathsAsWritten(text)));
+		boolean recordChat = on(p, "record_chat", true, false), control = on(p, "liveview_control", true, false);
+		addMissingLines(file, text, p, control);
 		return new Config(
 				get(p, "url").isEmpty() ? DEFAULT_URL : get(p, "url"), get(p, "token"),
-				!get(p, "record_chat").equalsIgnoreCase("false"),
-				!get(p, "system_messages").equalsIgnoreCase("false"),
-				!get(p, "web_chat").equalsIgnoreCase("false") && !get(p, "record_chat").equalsIgnoreCase("false"),
+				recordChat,
+				on(p, "system_messages", true, true),
+				on(p, "web_chat", true, false) && recordChat,
 				new LiveSettings(
-						!get(p, "liveview").equalsIgnoreCase("false"),
-						!get(p, "liveview_control").equalsIgnoreCase("false"),
-						commands(p),
+						on(p, "liveview", true, false),
+						control,
+						commands(p, control),
 						LiveSettings.number(get(p, "liveview_camera_chunks")),
 						LiveSettings.number(get(p, "liveview_entity_blocks")),
 						-1,
 						get(p, "liveview_client_jar"),
-						!get(p, "record_chat").equalsIgnoreCase("false")),
+						recordChat),
 				get(p, "resource_pack"),
-				!get(p, "auto_update").equalsIgnoreCase("false"),
-				!get(p, "update_without_restart").equalsIgnoreCase("false"),
+				on(p, "auto_update", true, false),
+				on(p, "update_without_restart", true, true),
 				get(p, "auto_restart").equalsIgnoreCase("when_empty"),
-				!get(p, "afk_detection").equalsIgnoreCase("false"),
+				on(p, "afk_detection", true, true),
 				afkAfter(get(p, "afk_after_minutes")) * 60,
 				backend(get(p, "backend")),
-				!get(p, "notice_every_15_minutes").equalsIgnoreCase("false"),
-				get(p, "notice_first_join_only").equalsIgnoreCase("true"));
+				on(p, "notice_every_15_minutes", true, true),
+				on(p, "notice_first_join_only", false, false));
 	}
+
+	// An on/off setting as written: true, on, yes or 1, and false, off, no or 0 (2.35.1; before, only "false" turned most of
+	// them off, so liveview_control=off left it on). blank: what it is with no line, or nothing after the =. unclear: what it
+	// is when the value is something else, which is said in the log: off for what lets the website act on the server or sends
+	// it chat, since whoever changed that line most likely meant to stop it.
+	private static boolean on(Properties p, String key, boolean blank, boolean unclear) {
+		String v = get(p, key);
+		switch (v.toLowerCase(java.util.Locale.ROOT)) {
+			case "": return blank;
+			case "true", "on", "yes", "1": return true;
+			case "false", "off", "no", "0": return false;
+			default:
+				ChatLogMod.LOG.warn("{}={} in mcstats-chat.properties isn't true or false, so it's {}. Write {}=true or {}=false, with nothing after it.",
+						key, v, unclear ? "on" : "off", key, key);
+				return unclear;
+		}
+	}
+
+	// The settings that hold a path on this server, which on Windows has backslashes. In a properties file a backslash starts
+	// an escape: C:\packs\a.zip loses them, and a folder starting with u (C:\\users, with one) stops the whole file from being read.
+	private static final java.util.regex.Pattern PATH_LINE = java.util.regex.Pattern.compile(
+			"(?m)^([ \\t\\f]*(?:resource_pack|liveview_client_jar)[ \\t\\f]*[=:][ \\t\\f]*)(.*)$");
+	// A backslash on its own that isn't an escape a program saving the file would write (\:, \=, \#, \!, a space, \\u00e9).
+	private static final java.util.regex.Pattern LONE_BACKSLASH = java.util.regex.Pattern.compile(
+			"(?<!\\\\)(?:\\\\\\\\)*\\\\(?![\\\\:=#! ]|u[0-9a-fA-F]{4})");
+
+	// The file's text with those paths' backslashes doubled, so they're read as written (2.35.1). A value that has them
+	// doubled or escaped already is left alone, and so is a backslash after the last comma, which goes on to the next line.
+	private static String pathsAsWritten(String text) {
+		return PATH_LINE.matcher(text).replaceAll(m -> {
+			String value = m.group(2), more = "";
+			java.util.regex.Matcher next = CONTINUED.matcher(value);
+			if (next.find()) {
+				more = value.substring(next.start());
+				value = value.substring(0, next.start());
+			}
+			if (LONE_BACKSLASH.matcher(value).find()) value = value.replace("\\", "\\\\");
+			return java.util.regex.Matcher.quoteReplacement(m.group(1) + value + more);
+		});
+	}
+	private static final java.util.regex.Pattern CONTINUED = java.util.regex.Pattern.compile(",[ \\t]*\\\\$");
 
 	// backend= as written, lowercased: "" when it's blank or isn't a name the dashboard takes (said once in the log).
 	private static String lastBadBackend = null;
@@ -184,17 +226,16 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 		return "";
 	}
 
-	// liveview_commands as written: on only when it says true. A file made before 2.35.0 has no such line and keeps what it
-	// had, commands on unless liveview_control=false.
-	private static boolean commands(Properties p) {
-		return p.containsKey("liveview_commands") ? get(p, "liveview_commands").equalsIgnoreCase("true")
-				: !get(p, "liveview_control").equalsIgnoreCase("false");
+	// liveview_commands as written: on only when it says so. A file made before 2.35.0 has no such line and keeps what it
+	// had, commands on unless liveview_control is off.
+	private static boolean commands(Properties p, boolean control) {
+		return p.containsKey("liveview_commands") ? on(p, "liveview_commands", false, false) : control;
 	}
 
 	// Settings a file made by an older version doesn't have are added at its end once, with their explanation and the value
 	// the server has without them, so the line is there to see and change: AFK detection (2.21.0), Liveview console commands
 	// and updates (2.35.0). A file that can't be written stays as it is, and works the same.
-	private static void addMissingLines(Path file, String text, Properties p) {
+	private static void addMissingLines(Path file, String text, Properties p, boolean control) {
 		StringBuilder add = new StringBuilder();
 		StringBuilder names = new StringBuilder();
 		if (!p.containsKey("afk_detection")) {
@@ -205,7 +246,7 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 			names.append("afk_detection=true");
 		}
 		if (!p.containsKey("liveview_commands")) {
-			String line = "liveview_commands=" + commands(p);
+			String line = "liveview_commands=" + commands(p, control);
 			add.append('\n').append(block("# Liveview console commands").replaceAll("(?m)^liveview_commands=.*$", line));
 			names.append(names.isEmpty() ? "" : ", ").append(line);
 		}

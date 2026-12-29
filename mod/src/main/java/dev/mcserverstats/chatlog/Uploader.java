@@ -560,10 +560,17 @@ final class Uploader {
 				backoff = 0;
 			}
 			config = next;
+			configProblem = null;
 		} catch (Exception e) {
-			ChatLogMod.LOG.error("Couldn't read {}: {}", configFile, e.getMessage());
+			// tried again every second, so said once for each problem, not each try (2.35.1)
+			String problem = e.getClass().getSimpleName() + ": " + e.getMessage();
+			if (problem.equals(configProblem)) return;
+			configProblem = problem;
+			ChatLogMod.LOG.error("Couldn't read {} ({}). {} It's read again as soon as it's fixed.", configFile, problem,
+					config.ready() ? "mcstats goes on with the settings it had." : "Nothing is sent to the dashboard until then.");
 		}
 	}
+	private String configProblem; // why the config file couldn't be read, as last logged; null when it could
 
 	private void loadPending() {
 		if (!Files.exists(pendingFile)) return;
