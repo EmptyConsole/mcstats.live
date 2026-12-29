@@ -43,7 +43,7 @@ public final class Messages {
 
 	/** The status a home page demo gets: no spawn (it says where things are), and how much terrain is still to come. */
 	public static String demoStatus(int viewers, boolean atlasReady, double mspt, dev.mcserverstats.liveview.snapshot.WorldSky sky, int pending) {
-		String status = status(viewers, 0, atlasReady, false, false, mspt, sky, null);
+		String status = status(viewers, 0, atlasReady, false, false, false, mspt, sky, null);
 		return status.substring(0, status.length() - 1) + ",\"pending\":" + pending + "}";
 	}
 
@@ -272,10 +272,11 @@ public final class Messages {
 
 	/**
 	 * {"type":"status",…}: sent to each viewer every couple of seconds. {@code control} is whether this viewer has
-	 * controls switched on; {@code controlAllowed} whether the server lets the dashboard run commands at all;
+	 * controls switched on; {@code controlAllowed} whether the server lets the dashboard use controls at all;
+	 * {@code commandsAllowed} whether those include console commands (2.35.0);
 	 * {@code spawn} the world spawn as JSON, or null when unknown.
 	 */
-	public static String status(int viewers, long droppedDeltas, boolean atlasReady, boolean control, boolean controlAllowed, double mspt,
+	public static String status(int viewers, long droppedDeltas, boolean atlasReady, boolean control, boolean controlAllowed, boolean commandsAllowed, double mspt,
 			dev.mcserverstats.liveview.snapshot.WorldSky sky, String spawn) {
 		return "{\"type\":\"status\",\"viewers\":"
 				+ viewers
@@ -287,6 +288,8 @@ public final class Messages {
 				+ control
 				+ ",\"controlAllowed\":"
 				+ controlAllowed
+				+ ",\"commandsAllowed\":"
+				+ commandsAllowed
 				+ ",\"mspt\":"
 				+ (Double.isFinite(mspt) ? Math.round(mspt * 10.0) / 10.0 : -1)
 				+ ",\"skyDarken\":"

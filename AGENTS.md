@@ -177,7 +177,7 @@ directory-migrations/   D1 DIRECTORY migrations (servers, accounts, sessions, si
 migrations/             the OLD single-server D1 database's migrations. Frozen: nothing reads it at runtime
 mod/                    the Fabric mod (mod/versions/<mc>/), Paper plugin (mod/paper/<mc>/) and Forge mod
                         (mod/forge/<mc>/, a Gradle build of its own), Java, Gradle
-scripts/                what builds, checks and releases, at its top: mod-info, mod-release, github-release,
+scripts/                what builds, checks and releases, at its top: mod-info, mod-release, sign-release, github-release,
                         modrinth-release, zip (reads a file out of a jar), i18n-check, egg-tooltips.py (their names are in the mod's source and every dictionary)
 scripts/dev/            for trying things on a dev or test server: fake-network (+ fake-liveview), fake-analytics, fake-plan,
                         wizard-preview, test-chat-ingest,
@@ -472,14 +472,18 @@ A new mod version is seven steps, all of them every time. Fabric, Paper and Forg
    a major), a `## X.Y.Z (YYYY-MM-DD)` entry at the top of mod/CHANGELOG.md, and the summary in CHANGELOG.md, in
    under the commit's own heading. Commit: "Mod X.Y.Z: what it does for server owners".
 2. **Jars commit.** `npm run build:mod` (every edition, every Minecraft version; check its output for versions that
-   didn't build), then `npm test`. Commit `public/downloads/` and src/mod/modinfo.gen.js as "Mod X.Y.Z jars".
+   didn't build), then `npm test`. It also signs the jars (scripts/sign-release.mjs), which needs the release
+   key, `~/.config/mcstats/release-key.pem`: mod/README.md → Signed releases. If this computer doesn't have it, stop and tell the user:
+   mods from 2.35.0 refuse an unsigned update. Never make a new key to get around it, print it, or commit it. Commit
+   `public/downloads/`, `mod/signatures/` and src/mod/modinfo.gen.js as "Mod X.Y.Z jars".
 3. **Push** (fetch and rebase first), then **tag the jars commit** and push the tag:
    `git tag vX.Y.Z && git push origin vX.Y.Z`.
 4. **GitHub release.** `node scripts/github-release.mjs` publishes the version in mod/gradle.properties on
    https://github.com/EmptyConsole/mcstats.live/releases: the mod/CHANGELOG.md entry as its notes, every jar of that
    version attached, marked Latest. It needs `gh` signed in with write access (`gh auth status`); `--dry-run` shows
    what it would publish. It's safe to run again: it only adds what's missing. Check the release has all its jars
-   (`gh release view vX.Y.Z --json assets --jq '.assets|length'`, one per edition per Minecraft version).
+   (`gh release view vX.Y.Z --json assets --jq '.assets|length'`, one per edition per Minecraft version, plus
+   the signed list of their SHA-256s and its `.sig`).
 5. **Modrinth**, by itself: pushing the tag starts the GitHub Action "Modrinth" (.github/workflows/modrinth.yml),
    which runs `node scripts/modrinth-release.mjs --new` and uploads the jars of the newest version, only that one,
    to https://modrinth.com/mod/mcstats.live (never an older one, which Modrinth would list as newer), each as a Modrinth version of its own (`X.Y.Z+fabric-1.21.10`: Modrinth wants one Minecraft range

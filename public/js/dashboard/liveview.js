@@ -5199,6 +5199,7 @@ function onServerMessage(msg) {
       controlsWanted = false;
       toast('The server switched controls off. You’re back to watching only.', true);
     }
+    setCommandsOff(msg.commandsAllowed === false);
     setControls(msg.control === true);
     applyLighting();
     // Nobody online to start beside: start over the world spawn, looking a little down, rather than wherever
@@ -5755,6 +5756,17 @@ function slotEl(index, ghost) {
 const controlPill = $('control-pill'), controlLabel = $('control-label');
 let controlsOn = false;
 let controlsWanted = false; // switched on in this visit, so a reconnect brings them back
+// Whether the server takes console commands from here (liveview_commands in the mod's config, 2.35.0: off unless its owner
+// turned them on). A mod from before that doesn't say, and takes them with controls on. Moving items needs only controls.
+let commandsOff = false;
+const COMMANDS_OFF = 'Console commands are off on this server. To allow them, set liveview_commands=true in the mod’s config file.';
+function setCommandsOff(off) {
+  if (commandsOff === off) return;
+  commandsOff = off;
+  root.classList.toggle('lv-commands-off', off); // swaps the console and the player buttons for a note
+  sideSig = '';
+  schedulePaint();
+}
 function setControls(on) {
   if (controlsOn === on && controlPill.dataset.init) return;
   controlPill.dataset.init = '1';
@@ -5762,7 +5774,7 @@ function setControls(on) {
   controlPill.setAttribute('aria-pressed', String(on));
   controlLabel.textContent = on ? 'Controls on' : 'Watching only';
   controlPill.title = on
-    ? 'Commands and item moves change the world. Click to go back to watching only.'
+    ? 'What you do here changes the world. Click to go back to watching only.'
     : 'You’re only watching: nothing you do here changes the world. Click to turn on controls.';
   // everything that needs controls is shown or swapped for a note by this one class
   root.classList.toggle('lv-controls-on', on);
@@ -5820,7 +5832,7 @@ async function turnOnControls() {
     const r = await armControls(true);
     if (r.on) {
       controlsWanted = true;
-      toast('Controls are on. Commands and item moves now change the world.');
+      toast(commandsOff ? 'Controls are on. Moving items now changes the world. Console commands are off on this server.' : 'Controls are on. Commands and item moves now change the world.');
       return true;
     }
     if (r.reason === 'not_allowed') { toast('This account isn’t allowed controls. An owner or admin of this server can allow them under Admin, then Roles.', true); return false; }
@@ -5888,6 +5900,7 @@ function failPending() {
 
 // Runs one command as the server console; returns { ok, lines } or null. Needs controls on: it never turns them on.
 async function runCommand(command, { quiet = false } = {}) {
+  if (commandsOff) { toast(COMMANDS_OFF, true); return null; }
   if (!controlsOn) { toast('That changes the world: turn on controls first.', true); return null; }
   if (!socket || socket.readyState !== WebSocket.OPEN) { toast('Not connected to the server.', true); return null; }
   const id = ++commandSeq;
@@ -6400,6 +6413,7 @@ async function spectatorCommand(command) {
 async function serverCommand(command) {
   const yawDeg = (180 - yaw * 180 / Math.PI).toFixed(1), pitchDeg = (-pitch * 180 / Math.PI).toFixed(1);
   const wrapped = 'execute in ' + cameraDim + ' positioned ' + cameraCoords() + ' rotated ' + yawDeg + ' ' + pitchDeg + ' run ' + command;
+  if (commandsOff) { pushChat(plain(COMMANDS_OFF, 0xFF5555)); return; }
   if (!controlsOn) { pushChat(plain('That runs on the server, so it needs controls on (the button at the top of the page).', 0xFF5555)); return; }
   const result = await runCommand(wrapped, { quiet: true });
   if (!result) return;
@@ -6523,7 +6537,7 @@ function paintSide(force) {
       ...(REWIND ? [] : [button('Details', () => { location.hash = liveHash('player/' + p.uuid); })]));
     row.append(head, look);
     const name = safeName(p);
-    if (controlsOn && name) {
+    if (controlsOn && !commandsOff && name) {
       const act = document.createElement('div');
       act.className = 'lv-acts lv-acts-control';
       const modes = document.createElement('div');

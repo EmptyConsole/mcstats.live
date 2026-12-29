@@ -183,13 +183,14 @@ that starts the rewind, and the dashboard doesn't pass them on while coordinates
 Sent to each viewer when it connects, every two seconds, and whenever its controls change:
 
 ```json
-{"type":"status","viewers":1,"droppedDeltas":0,"atlasReady":true,"control":false,"controlAllowed":true,
+{"type":"status","viewers":1,"droppedDeltas":0,"atlasReady":true,"control":false,"controlAllowed":true,"commandsAllowed":false,
  "mspt":12.4,"skyDarken":0,"time":6000,"rain":0,"thunder":0,
  "spawn":{"dimension":"minecraft:overworld","x":0,"y":123,"z":0}}
 ```
 
 `control` is whether this viewer has controls on; `controlAllowed` is whether the server allows them at all
-(`liveview_control`). `mspt` is the average tick time in milliseconds, -1 before the first sample. `spawn` is the
+(`liveview_control`), and `commandsAllowed` (2.35.0) whether those include console commands (`liveview_commands`); a mod that
+doesn't say takes them. `mspt` is the average tick time in milliseconds, -1 before the first sample. `spawn` is the
 world spawn: with nobody online, the page starts its camera above it.
 
 ## Controls
@@ -197,7 +198,8 @@ world spawn: with nobody online, the page starts its camera above it.
 Page → mod `{"type":"command","id":7,"command":"tp Steve 0 80 0"}` (a leading `/` is allowed; at most 1024
 characters, one line) runs the command as the server console, with every permission, and is answered with
 `{"type":"command_result","id":7,"ok":true,"lines":["…"]}`. `ok` is the command's own result; a parse error is
-`ok:false` with Minecraft's error lines. With controls off the answer is `"locked":true` and nothing runs. At
+`ok:false` with Minecraft's error lines. With controls off the answer is `"locked":true` and nothing runs. With
+`liveview_commands=false` (2.35.0) it's `ok:false` with a line saying so. At
 most 40 commands in 10 seconds per viewer. Every command is written to the server log with the account.
 
 Moving items in an open container is `container_move` (below), under the same rule.

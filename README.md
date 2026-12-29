@@ -140,7 +140,7 @@ what it does in each.
   was already keeping track, mcstats's own numbers are kept.
 - **Take your data anywhere**: download everything mcstats holds for your server, imported history included, as CSV,
   Excel or JSON.
-- **Updates**: the dashboard tells you when a new mod version is out. If you let it, the mod updates itself.
+- **Updates**: the dashboard tells you when a new mod version is out. If you let it, the mod updates itself, and only to releases signed by us.
 
 ### Check any server
 

@@ -101,10 +101,15 @@ public final class LiveviewRuntime implements KeyController {
 		return running && settings.get().enabled();
 	}
 
-	/** Whether the dashboard may run commands and move items at all (each viewer also needs the Liveview controls permission there). */
+	/** Whether the dashboard may use controls (move items, and run commands if commandsAllowed) at all (each viewer also needs the Liveview controls permission there). */
 	public boolean controlAllowed() {
 		LiveSettings current = settings.get();
 		return current.enabled() && current.control();
+	}
+
+	/** Whether those controls include console commands (liveview_commands, 2.35.0): only when the owner turned them on. */
+	public boolean commandsAllowed() {
+		return controlAllowed() && settings.get().commands();
 	}
 
 	public AdminCommands commands() {
@@ -198,6 +203,7 @@ public final class LiveviewRuntime implements KeyController {
 				current != null && current.atlasReady(),
 				control,
 				controlAllowed(),
+				commandsAllowed(),
 				nanos < 0 ? Double.NaN : nanos / 1_000_000.0,
 				sky,
 				spawn);

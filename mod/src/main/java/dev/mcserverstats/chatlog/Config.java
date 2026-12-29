@@ -26,6 +26,8 @@ import dev.mcserverstats.liveview.LiveSettings;
 // noticeFirstJoinOnly (2.24.0): true sends that one after joining only the first time a player joins, not every time.
 // Off unless the file says so. It's left out of TEMPLATE on purpose, so it's in no new config file or the dashboard's
 // config file builder, and out of the README and release notes: owners who need it are told to add the line.
+// liveview.commands (2.35.0, liveview_commands): console commands from the website are opt-in, off in a new file. A file made
+// before that has no such line: it's added with what the file had until then (liveview_control), so nothing changes there.
 record Config(String url, String token, boolean recordChat, boolean systemMessages, boolean webChat,
 		LiveSettings liveview, String resourcePack, boolean autoUpdate, boolean updateWithoutRestart, boolean autoRestart,
 		boolean afk, int afkAfterSeconds, String backend, boolean noticeEvery15Minutes, boolean noticeFirstJoinOnly) {
@@ -84,9 +86,15 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 			liveview=true
 
 			# Liveview controls: everyone with the Liveview controls tick there (owners and admins have it
-			# from the start) can run console commands and move items in chests from the website. Leave it
-			# ticked only for people you'd make an operator. true = on, false = off (watching still works).
+			# from the start) can move items in chests and players' inventories from the website, and run console
+			# commands if liveview_commands below is on too. Leave it ticked only for people you'd make an
+			# operator. true = on, false = off, commands included (watching still works).
 			liveview_control=true
+
+			# Liveview console commands (2.35.0): lets everyone with the Liveview controls tick run any command as this
+			# server's console from the website, and use its buttons for game mode, teleport, heal, kick and kill.
+			# true = on, false = off. Only this file can turn it on; the website can't.
+			liveview_commands=false
 
 			# How much of the world a viewer is sent: chunks around their camera (2-12), and how far from it mobs
 			# are sent, in blocks (0-128). Lower numbers are less work for the server while someone watches.
@@ -103,10 +111,11 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 			# on this server (a .zip or a folder), or several separated by commas, the first winning where they overlap.
 			resource_pack=
 
-			# Updates (2.14.0): when a newer mcstats is out, download it and put it in place of this jar (the old one is
-			# kept beside it as a .jar.old file until the next start). Turn it off if something else manages your mods
-			# folder, such as a panel or script that puts back the jars it knows. true = on, false = off. A file without
-			# this line has it on.
+			# Updates (2.14.0): once an owner or admin switches Updates on at the page's Admin > Mod and commands (it's off
+			# there from the start), download a newer mcstats when it's out and put it in place of this jar (the old one is
+			# kept beside it as a .jar.old file until the next start). Only jars signed by mcstats are installed (2.35.0).
+			# true = let the page decide, false = never, whatever the page says. Turn it off too if something else manages
+			# your mods folder, such as a panel or script that puts back the jars it knows.
 			auto_update=true
 
 			# Start a downloaded update at once, while the server runs (2.15.0). Players stay on; Liveview viewers and the
@@ -137,7 +146,7 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 		if (text.startsWith("\uFEFF")) text = text.substring(1);
 		Properties p = new Properties();
 		p.load(new StringReader(text));
-		if (!p.containsKey("afk_detection")) addAfkLines(file, text);
+		addMissingLines(file, text, p);
 		return new Config(
 				get(p, "url").isEmpty() ? DEFAULT_URL : get(p, "url"), get(p, "token"),
 				!get(p, "record_chat").equalsIgnoreCase("false"),
@@ -146,6 +155,7 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 				new LiveSettings(
 						!get(p, "liveview").equalsIgnoreCase("false"),
 						!get(p, "liveview_control").equalsIgnoreCase("false"),
+						commands(p),
 						LiveSettings.number(get(p, "liveview_camera_chunks")),
 						LiveSettings.number(get(p, "liveview_entity_blocks")),
 						-1,
@@ -174,20 +184,48 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 		return "";
 	}
 
-	// A file made before 2.17.0 has no AFK lines (AFK detection is on without them): they're added at its end once, on
-	// (2.21.0), so the setting is there to see and change. A file that can't be written stays as it is.
-	private static void addAfkLines(Path file, String text) {
-		int at = TEMPLATE.indexOf("# AFK detection");
-		int end = TEMPLATE.indexOf("\n\n", at);
-		String block = TEMPLATE.substring(at, end + 1);
-		// (a file with its own afk_after_minutes keeps it)
-		if (text.contains("afk_after_minutes")) block = block.replaceAll("(?m)^afk_after_minutes=.*\n", "");
-		try {
-			Files.writeString(file, (text.isEmpty() || text.endsWith("\n") ? text : text + "\n") + "\n" + block, StandardCharsets.UTF_8);
-			ChatLogMod.LOG.info("Added afk_detection=true to {}: AFK detection is on. Set it to false to turn it off.", file);
-		} catch (IOException e) {
-			// read-only, or a panel's copy: it's on all the same
+	// liveview_commands as written: on only when it says true. A file made before 2.35.0 has no such line and keeps what it
+	// had, commands on unless liveview_control=false.
+	private static boolean commands(Properties p) {
+		return p.containsKey("liveview_commands") ? get(p, "liveview_commands").equalsIgnoreCase("true")
+				: !get(p, "liveview_control").equalsIgnoreCase("false");
+	}
+
+	// Settings a file made by an older version doesn't have are added at its end once, with their explanation and the value
+	// the server has without them, so the line is there to see and change: AFK detection (2.21.0), Liveview console commands
+	// and updates (2.35.0). A file that can't be written stays as it is, and works the same.
+	private static void addMissingLines(Path file, String text, Properties p) {
+		StringBuilder add = new StringBuilder();
+		StringBuilder names = new StringBuilder();
+		if (!p.containsKey("afk_detection")) {
+			String block = block("# AFK detection");
+			// (a file with its own afk_after_minutes keeps it)
+			if (p.containsKey("afk_after_minutes")) block = block.replaceAll("(?m)^afk_after_minutes=.*\n", "");
+			add.append('\n').append(block);
+			names.append("afk_detection=true");
 		}
+		if (!p.containsKey("liveview_commands")) {
+			String line = "liveview_commands=" + commands(p);
+			add.append('\n').append(block("# Liveview console commands").replaceAll("(?m)^liveview_commands=.*$", line));
+			names.append(names.isEmpty() ? "" : ", ").append(line);
+		}
+		if (!p.containsKey("auto_update")) {
+			add.append('\n').append(block("# Updates"));
+			names.append(names.isEmpty() ? "" : ", ").append("auto_update=true");
+		}
+		if (add.isEmpty()) return;
+		try {
+			Files.writeString(file, (text.isEmpty() || text.endsWith("\n") ? text : text + "\n") + add, StandardCharsets.UTF_8);
+			ChatLogMod.LOG.info("Added {} to {}, as this server had it already. Change it there if you want.", names, file);
+		} catch (IOException e) {
+			// read-only, or a panel's copy: the settings are the same without the lines
+		}
+	}
+
+	// The part of TEMPLATE that starts with this comment, up to the blank line after it.
+	private static String block(String start) {
+		int at = TEMPLATE.indexOf(start);
+		return TEMPLATE.substring(at, TEMPLATE.indexOf("\n\n", at) + 1);
 	}
 
 	// afk_after_minutes as written: a whole number from 1 to 60, or 5 when it's missing or isn't one.

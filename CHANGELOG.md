@@ -24,7 +24,20 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-29 · automagicle
+## 2026-12-29 · automagicle · 2x commits
+
+### Mod 2.35.0: console commands from Liveview are opt-in on new servers, and releases are signed
+
+#### Website
+
+- Liveview: on a server that doesn’t take console commands, the console and the player buttons say so and how to turn them on. Moving items still works. (needs mod 2.35.0)
+- New server setup: the optional settings list the new line for console commands.
+
+#### Mod 2.35.0
+
+- Console commands from the website are off on new servers until the owner sets `liveview_commands=true` in the config file. Servers already set up keep what they have.
+- Config files missing the `liveview_commands` or `auto_update` line get it added, with the value they already had.
+- The mod only updates itself to jars signed with the mcstats release key, which isn’t on the website. [Details](mod/CHANGELOG.md#2350-2026-12-29)
 
 ### Performance: an allowance’s history also shows how much of it was used so far, as a line
 

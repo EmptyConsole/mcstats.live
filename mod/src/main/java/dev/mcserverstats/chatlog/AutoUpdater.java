@@ -30,8 +30,9 @@ import com.google.gson.JsonObject;
 
 // Updates the mod by itself (2.14.0). When the dashboard says a newer mcstats is out (WebChatLink's "update"
 // message, sent each time the web chat connection opens), it also names the jar for exactly this edition (Fabric,
-// Paper or Forge) and this Minecraft version, with its SHA-256 and size: { auto: { version, jar, sha256, size } }.
-// This downloads that jar from the host the mod uploads to, checks it against the SHA-256, renames the running jar
+// Paper or Forge) and this Minecraft version, with its SHA-256 and size, and the release's signature: { auto: { version, jar, sha256, size, sig } }.
+// This checks the signature (ReleaseKeys, 2.35.0), so nothing the website says can make it install a jar that mcstats's own
+// release key didn't sign, downloads that jar from the host the mod uploads to, checks it against the SHA-256, renames the running jar
 // to <name>.jar.old and moves the new one into the same folder under its own name. Nothing is reloaded: the server
 // goes on with the classes it has (on Linux and macOS a jar that's open stays readable after a rename) and the next
 // start loads the new jar, which removes the .jar.old. Loaders only load files ending in .jar, so neither the .old
@@ -85,6 +86,7 @@ final class AutoUpdater {
 
 	private final Supplier<Path> jar; // the mcstats jar in the mods folder now, or null when it can't be told (Shell.jar)
 	private final String version; // this mod's version
+	private final String edition; // "fabric", "paper" or "forge", as the jars are named
 	private final String agent;
 	private final Supplier<Config> config;
 	private final BiConsumer<String, Path> placed; // a newer jar is in place (Shell.staged)
@@ -100,6 +102,7 @@ final class AutoUpdater {
 
 	private volatile String staged; // the version put in place of this one, waiting for the restart
 	private volatile State stagedState; // what was said about it
+	private volatile String refused; // the last version whose jar wasn't signed, said once in the log
 	private volatile String trying; // the version being downloaded now
 	private volatile State last; // how the last try ended, while it waits to try again
 	private volatile long lastAt;
@@ -107,9 +110,10 @@ final class AutoUpdater {
 	// staged: a newer version already in place (Shell.staged), as when this core took over from one that put it there.
 	// tidy: whether to clear what earlier updates left in the jar's folder, which only the core the server started
 	// with does (one that took over later would remove the jar the shell is still reading).
-	AutoUpdater(String version, String agent, Supplier<Config> config, Supplier<Path> jar, String staged, boolean tidy,
+	AutoUpdater(String version, String edition, String agent, Supplier<Config> config, Supplier<Path> jar, String staged, boolean tidy,
 			BiConsumer<String, Path> placed, Consumer<State> report, Function<String, State> ready) {
 		this.version = version;
+		this.edition = edition;
 		this.agent = agent;
 		this.config = config;
 		this.jar = jar;
@@ -142,6 +146,14 @@ final class AutoUpdater {
 		if (v.equals(staged)) {
 			State st = stagedState;
 			report.accept(st != null ? st : new State("staged", v, null));
+			return;
+		}
+		// Signed by mcstats, and really this version for this edition: the name is part of what's signed, so an older
+		// jar can't be passed off as a newer one.
+		if (!file.group(1).startsWith("mcstats-" + edition + "-" + v + "+mc") || !ReleaseKeys.signed(file.group(1), size, sha, str(a, "sig"))) {
+			if (!v.equals(refused)) LOG.error("Didn't update mcstats to {}: the jar the website offered isn't signed by mcstats. Nothing was downloaded.", v);
+			refused = v;
+			report.accept(new State("failed", v, "the jar it was offered isn't signed by mcstats, so it wasn't installed"));
 			return;
 		}
 		if (jar.get() == null) {

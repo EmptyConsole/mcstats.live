@@ -27,6 +27,23 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+# 2026-12-29 · automagicle
+
+## 2.35.0 (2026-12-29)
+
+New servers have console commands from the website off until you turn them on, and the mod only updates itself to signed releases.
+
+### Config file
+
+- **`liveview_commands`: console commands from the website are your choice.** On a new server nobody can run commands from Liveview until you set `liveview_commands=true`. Moving items in chests still goes by `liveview_control`.
+- **Nothing changes on a server you already have.** The line is added to your config file with what you had: `liveview_commands=true`, unless you had `liveview_control=false`. Set it to `false` to turn commands off.
+- **`auto_update` is added too**, if your file is from before it existed, as `auto_update=true`, which is what you had without the line. The mod still only updates itself if you switched that on at Admin → Mod and commands; `auto_update=false` stops it whatever the website says.
+
+### Signed releases
+
+- **The mod only updates itself to jars signed by mcstats**, with a key that isn't on the website. If the website were ever broken into, it still couldn't put other code on your server.
+- **You can check a jar you download yourself**: each release on GitHub has a signed list of its jars' SHA-256s. [How to check](README.md#signed-releases-2350).
+
 # 2026-12-28 · automagicle
 
 ## 2.34.0 (2026-12-28)

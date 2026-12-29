@@ -1,6 +1,7 @@
 // Publishes the mod's releases on GitHub (github.com/EmptyConsole/mcstats.live/releases): one release per version, on its
 // tag `v<version>`, with that version's entry from mod/CHANGELOG.md as the notes and its jars from public/downloads/
-// attached. The site's /downloads/ stays where servers and the dashboard get the mod; this is for people who look
+// attached, and from 2.35.0 a signed list of their SHA-256s (mcstats-X.Y.Z-SHA256SUMS and .sig, made by
+// scripts/sign-release.mjs). The site's /downloads/ stays where servers and the dashboard get the mod; this is for people who look
 // for it on GitHub. Uses the GitHub CLI (`gh`), signed in with write access to the repository.
 //   node scripts/github-release.mjs              the version in mod/gradle.properties (after pushing its tag)
 //   node scripts/github-release.mjs 2.15.1 2.9.4 those versions
@@ -14,6 +15,8 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
+import { isSigned, signatureProblems, signatures, sums } from './sign-release.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const downloads = join(root, 'public/downloads');
@@ -60,9 +63,25 @@ function notesFor(version, jars) {
     lines.push(`**Which jar:** ${kinds.length > 1 ? 'pick your server\'s software' : kinds[0] + ' only'}` +
       (jars.some((j) => j.includes('+mc')) ? ', then the jar ending in your Minecraft version (`+mc1.21.11` is for 1.21.11).' : '.'));
     if (kinds.length > 1) lines.push('', `- \`${fabric}-…\` Fabric, in \`mods/\``, ...(kinds.includes('Paper') ? ['- `mcstats-paper-…` Paper (and its forks), in `plugins/`'] : []), ...(kinds.includes('Forge') ? ['- `mcstats-forge-…` Forge, in `mods/`'] : []));
+    if (isSigned(version)) lines.push('', `**Signed:** \`mcstats-${version}-SHA256SUMS\` lists every jar's SHA-256, signed with the mcstats release key. [How to check a jar](https://github.com/EmptyConsole/mcstats.live/blob/main/mod/README.md#signed-releases-2350).`);
     lines.push('', 'Setup is in [mod/README.md](https://github.com/EmptyConsole/mcstats.live/blob/main/mod/README.md). Your server\'s page on [mcstats.live](https://mcstats.live) has the same jars and its key.');
   }
   return lines.join('\n') + '\n';
+}
+
+// The signed list of a version's jars, written to `dir`: [names of the two files], or none for versions from before signing.
+function signedList(version, jars, dir) {
+  if (!isSigned(version) || !jars.length) return [];
+  const hashes = Object.fromEntries(jars.map((f) => {
+    const buf = readFileSync(join(downloads, f));
+    return [f, { sha256: createHash('sha256').update(buf).digest('hex'), size: buf.length }];
+  }));
+  const wrong = signatureProblems(version, hashes);
+  if (wrong.length) throw new Error(`${version} isn't signed (node scripts/sign-release.mjs):\n  ${wrong.join('\n  ')}`);
+  const name = `mcstats-${version}-SHA256SUMS`;
+  writeFileSync(join(dir, name), sums(hashes));
+  writeFileSync(join(dir, `${name}.sig`), Buffer.from(signatures(version).sums, 'base64'));
+  return [name, `${name}.sig`];
 }
 
 const tmp = mkdtempSync(join(tmpdir(), 'mcstats-release-'));
@@ -72,12 +91,14 @@ try {
     if (!entries.has(version)) { console.warn(`${version}: not in mod/CHANGELOG.md, skipped.`); continue; }
     if (!remoteTags.has(tag)) { console.warn(`${version}: tag ${tag} isn't on GitHub (git push origin ${tag}), skipped.`); continue; }
     const jars = jarsFor(version);
-    const paths = jars.map((j) => join(downloads, j));
+    const list = signedList(version, jars, tmp);
+    const files = [...jars, ...list];
+    const paths = [...jars.map((j) => join(downloads, j)), ...list.map((f) => join(tmp, f))];
     if (existing.has(tag)) {
       const have = new Set(gh(['release', 'view', tag, '--json', 'assets', '--jq', '.assets[].name']).split('\n').filter(Boolean));
-      const missing = paths.filter((_, i) => !have.has(jars[i]));
+      const missing = paths.filter((_, i) => !have.has(files[i]));
       if (missing.length && !dryRun) gh(['release', 'upload', tag, ...missing], { stdio: 'inherit' });
-      console.log(`${version}: already released${missing.length ? `, ${dryRun ? 'would add' : 'added'} ${missing.length} jar(s)` : ''}.`);
+      console.log(`${version}: already released${missing.length ? `, ${dryRun ? 'would add' : 'added'} ${missing.length} file(s)` : ''}.`);
       const notes = notesFor(version, jars);
       const now = gh(['release', 'view', tag, '--json', 'body', '--jq', '.body']).replace(/\r\n/g, '\n');
       if (!args.includes('--all') && now.trim() !== notes.trim()) {

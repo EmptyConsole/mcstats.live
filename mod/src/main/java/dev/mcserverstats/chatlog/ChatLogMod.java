@@ -148,7 +148,7 @@ public final class ChatLogMod {
 		// a newer version, downloaded and put in place of this jar when the dashboard offers it (2.14.0)
 		// only a core starting with the server clears the jar's folder: after an update was put in place, the .jar.old
 		// there is the one the shell is still running from
-		updater = new AutoUpdater(version, agent, uploader::config, Shell::jar, Shell.staged(), Shell.bundled() && Shell.staged() == null, Shell::staged,
+		updater = new AutoUpdater(version, dev.mcserverstats.compat.Platform.name().toLowerCase(java.util.Locale.ROOT), agent, uploader::config, Shell::jar, Shell.staged(), Shell.bundled() && Shell.staged() == null, Shell::staged,
 				st -> link.tell(st.json()), this::updateReady);
 
 		// Liveview (dev.mcserverstats.liveview): the dashboard's admins watching the world. It has its own

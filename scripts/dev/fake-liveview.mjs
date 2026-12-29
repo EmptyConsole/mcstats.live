@@ -14,7 +14,8 @@
 // client jar for MC_VERSION, downloaded once into node_modules/.cache), the terrain a section at a time around the
 // page's camera (lit, greedy-meshed), the players (the simulator's, walking about on the server they're on), animals,
 // the time of day, the action feed, inventories, and console commands for those with controls (time, weather, tp,
-// say, list, summon, kill, setblock: they change the made-up world).
+// say, list, summon, kill, setblock: they change the made-up world). FAKE_NO_COMMANDS=1 refuses those commands, as a server
+// with liveview_commands=false does.
 //
 // The entity models file the mod pulls out of the game's code is written out by hand below (MODELS), for players and
 // the five animals these worlds have. The atlas is drawn with sharp, which comes with wrangler (miniflare).
@@ -29,6 +30,7 @@ export const MC_VERSION = '26.2';
 const CACHE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'node_modules', '.cache', 'mcstats-fake');
 const DIM = 'minecraft:overworld';
 const CAMERA_CHUNKS = 8;
+const NO_COMMANDS = process.env.FAKE_NO_COMMANDS === '1';
 
 /* ---------------- the game's textures ---------------- */
 
@@ -1000,7 +1002,7 @@ class Server {
   status(v) {
     const day = skyDarken(this.time, this.rain);
     const s = this.world.spawn;
-    return { type: 'status', viewers: this.viewers.size, droppedDeltas: 0, atlasReady: true, control: !!v.armed, controlAllowed: true, mspt: Math.round((6 + Math.random() * 5) * 10) / 10,
+    return { type: 'status', viewers: this.viewers.size, droppedDeltas: 0, atlasReady: true, control: !!v.armed, controlAllowed: true, commandsAllowed: !NO_COMMANDS, mspt: Math.round((6 + Math.random() * 5) * 10) / 10,
       skyDarken: day, time: Math.floor(this.time), rain: this.rain, thunder: 0, spawn: { dimension: DIM, x: Math.floor(s.x), y: Math.floor(s.y), z: Math.floor(s.z) } };
   }
   send(v, msg) { v.pending.push(frame(0, json(msg))); }
@@ -1081,6 +1083,7 @@ class Server {
     } else if (m.type === 'unsubscribe_inventory') {
       v.inv = null;
     } else if (m.type === 'command') {
+      if (v.armed && NO_COMMANDS) { this.send(v, { type: 'command_result', id: m.id, ok: false, lines: ['Console commands are off on this server. To allow them, set liveview_commands=true in mcstats-chat.properties.'] }); return; }
       const out = v.armed ? this.command(String(m.command || ''), v) : null;
       this.send(v, out ? { type: 'command_result', id: m.id, ok: out.ok, lines: out.lines } : { type: 'command_result', id: m.id, ok: false, locked: true, lines: [] });
     } else if (m.type === 'open_container') {

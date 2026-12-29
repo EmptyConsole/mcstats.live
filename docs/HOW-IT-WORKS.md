@@ -904,7 +904,9 @@ the Worker and the mod both refuse.
 - `/liveview who` (operators) lists the accounts watching and which have controls on. Every command and item move
   from the dashboard is written to the server log with the account that made it.
 - On the server, `liveview=false` in `config/mcstats-chat.properties` turns it all off, and
-  `liveview_control=false` turns off only the controls. See [mod/README.md](../mod/README.md).
+  `liveview_control=false` turns off only the controls. Console commands also need `liveview_commands=true` there (mod
+  2.35.0; off on a new server, kept on for one from before): without it the page keeps item moves and shows a note
+  where the console and the player buttons would be. See [mod/README.md](../mod/README.md).
 
 **How the view gets here.** The mod can't be reached from the internet, so, as with web chat, it dials out: one
 WebSocket to `/api/ingest/liveview` (same token as chat), opened only while someone watches; the Worker asks for it
@@ -1373,8 +1375,8 @@ for each software. From mod 2.14.0 the mod can update itself, on a server whose 
 (**Admin → Mod and commands → Updates**, the `MOD_AUTO_UPDATE` setting; off unless switched on, since it puts new code on
 their server, and switching it either way re-sends the update message to a connected mod at once, `tellSelfUpdate` in
 `src/live/link.js`). Only then does the update message it's sent on connecting name the jar for exactly its Minecraft
-version and edition, with its SHA-256 (`autoJar` in `src/mod/modupdate.js`, hashes from
-`scripts/mod-info.mjs`), the mod downloads it and puts it in place of its own jar to start at the next restart, and
+version and edition, with its SHA-256 and the release's signature (`autoJar` in `src/mod/modupdate.js`, hashes from
+`scripts/mod-info.mjs`, signatures from `scripts/sign-release.mjs`: mod/README.md → Signed releases), the mod downloads it and puts it in place of its own jar to start at the next restart, and
 says how that went (`update_state`, kept by the link object), which the Admin page and the notice show instead of the
 download steps (mod/README.md → Updating itself). From mod 2.15.0 it starts the new version at once, without a
 restart, unless the release changes the mod's shell; then it waits for a restart, which `auto_restart=when_empty` lets

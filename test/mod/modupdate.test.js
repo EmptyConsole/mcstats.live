@@ -125,6 +125,21 @@ describe('the mod updating itself (mod 2.14.0)', () => {
     for (const d of now) expect(MOD.hashes[d.file]).toMatchObject({ sha256: expect.stringMatching(/^[0-9a-f]{64}$/), size: expect.any(Number) });
   });
 
+  // A mod from 2.35.0 installs nothing without this (its ReleaseKeys, which checks the same text with the same key).
+  it('offers each jar with the release key’s signature of its name, size and SHA-256', async () => {
+    const der = Uint8Array.from(atob('MCowBQYDK2VwAyEAtLTQyMKkS3A0b1jvYklpsmlM9lYDg/xYeYPh7aU4/+c='), (c) => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey('spki', der, 'Ed25519', false, ['verify']);
+    const good = (sig, file, size, sha256) => crypto.subtle.verify('Ed25519', key, Uint8Array.from(atob(sig), (c) => c.charCodeAt(0)),
+      new TextEncoder().encode(`mcstats-jar-v1\n${file}\n${size}\n${sha256}\n`));
+    for (const edition of ['fabric', 'paper', 'forge']) {
+      const { auto } = modUpdateMessage('2.14.0', 8, MOD.minecraft_built, edition, true);
+      const file = auto.jar.replace('/downloads/', '');
+      expect(await good(auto.sig, file, auto.size, auto.sha256)).toBe(true);
+      expect(await good(auto.sig, file, auto.size, 'a'.repeat(64))).toBe(false);
+      expect(await good(auto.sig, file.replace(MOD.version, '99.0.0'), auto.size, auto.sha256)).toBe(false);
+    }
+  });
+
   // The mod asks for the jar exactly as `auto.jar` names it ("+" and all) and doesn't follow redirects.
   it('serves the offered jar straight away, with no redirect, as the mod asks for it', async () => {
     const auto = autoJar(MOD.minecraft_built, 'fabric');

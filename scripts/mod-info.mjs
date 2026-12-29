@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { parseChangelog } from '../src/mod/changelog.js';
 import { zipEntry } from './zip.mjs';
+import { signatureProblems, signatures } from './sign-release.mjs';
 import { compareGame, gameLabel, rangeLow } from '../src/mod/modupdate.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -48,13 +49,14 @@ export function downloads(dir = join(root, 'public/downloads')) {
   return out.sort((a, b) => cmp(b.version, a.version) || compareGame(rangeLow(b.minecraft), rangeLow(a.minecraft)) || a.edition.localeCompare(b.edition));
 }
 
-// The SHA-256 and size of each jar of `version`, by file name: the mod checks a jar it downloads to update itself
+// The SHA-256, size and signature (sig, from 2.35.0: scripts/sign-release.mjs) of each jar of `version`, by file name: the mod checks a jar it downloads to update itself
 // against these before putting it in place (src/mod/modupdate.js modUpdateMessage, the mod's AutoUpdater). Only the
 // newest version's, as that's the only one a mod is ever sent to.
 export function hashes(version, list = downloads(), dir = join(root, 'public/downloads')) {
+  const sigs = signatures(version).jars;
   return Object.fromEntries(list.filter((d) => d.version === version).map((d) => {
     const buf = readFileSync(join(dir, d.file));
-    return [d.file, { sha256: createHash('sha256').update(buf).digest('hex'), size: buf.length }];
+    return [d.file, { sha256: createHash('sha256').update(buf).digest('hex'), size: buf.length, ...(sigs[d.file] && { sig: sigs[d.file] }) }];
   }));
 }
 
@@ -190,6 +192,12 @@ else if (process.argv.includes('--accept-shell')) {
 else if (process.argv.includes('--check')) {
   if (readFileSync(join(root, 'src/mod/modinfo.gen.js'), 'utf8') !== text) {
     console.error('src/mod/modinfo.gen.js is out of date: run node scripts/mod-info.mjs');
+    process.exit(1);
+  }
+  const { version, hashes: jars } = modInfo();
+  const unsigned = signatureProblems(version, jars);
+  if (unsigned.length) {
+    console.error(`mcstats ${version} isn't signed, so servers would refuse to update to it. Run node scripts/sign-release.mjs, then node scripts/mod-info.mjs, on the computer with the release key:\n  ${unsigned.join('\n  ')}`);
     process.exit(1);
   }
   const reach = shellReachesCore();

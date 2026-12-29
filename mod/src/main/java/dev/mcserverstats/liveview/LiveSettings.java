@@ -4,7 +4,8 @@ package dev.mcserverstats.liveview;
  * Liveview's settings, from {@code config/mcstats-chat.properties}.
  *
  * @param enabled            whether the dashboard may watch at all ({@code liveview})
- * @param control            whether the dashboard may run commands and move items ({@code liveview_control})
+ * @param control            whether the dashboard may use controls at all: move items, and run commands if {@code commands} is on too ({@code liveview_control})
+ * @param commands           whether those controls include console commands ({@code liveview_commands}, 2.35.0; opt-in)
  * @param cameraChunkRadius  chunks of terrain sent around a viewer's camera, at most 12
  * @param entityRadiusBlocks how far from a viewer's camera mobs are sent
  * @param entityHz           mob updates a second, at most 10
@@ -15,13 +16,14 @@ package dev.mcserverstats.liveview;
 public record LiveSettings(
 		boolean enabled,
 		boolean control,
+		boolean commands,
 		int cameraChunkRadius,
 		int entityRadiusBlocks,
 		int entityHz,
 		String clientJar,
 		boolean chat) {
 
-	public static final LiveSettings DEFAULT = new LiveSettings(true, true, 8, 64, 10, "", true);
+	public static final LiveSettings DEFAULT = new LiveSettings(true, true, false, 8, 64, 10, "", true);
 
 	public LiveSettings {
 		cameraChunkRadius = clamp(cameraChunkRadius, 8, 2, 12);
@@ -32,7 +34,7 @@ public record LiveSettings(
 
 	/** The same settings with Liveview switched off. */
 	public LiveSettings off() {
-		return new LiveSettings(false, false, cameraChunkRadius, entityRadiusBlocks, entityHz, clientJar, chat);
+		return new LiveSettings(false, false, false, cameraChunkRadius, entityRadiusBlocks, entityHz, clientJar, chat);
 	}
 
 	/** Reads a whole number setting; blank or not a number gives -1, which the constructor turns into the default. */

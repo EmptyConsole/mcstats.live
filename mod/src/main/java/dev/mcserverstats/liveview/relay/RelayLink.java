@@ -627,12 +627,17 @@ public final class RelayLink {
 	/**
 	 * {"type":"command","id","command"}: runs as the server console and answers {"type":"command_result","id","ok",
 	 * "lines"}, or "locked":true when this viewer hasn't switched controls on (which needs the dashboard's Liveview controls permission).
+	 * Refused too, without "locked", unless the owner turned commands on in the config file (liveview_commands, 2.35.0).
 	 */
 	private void command(Viewer viewer, Json.Obj obj) {
 		Double rawId = obj.number("id");
 		long id = rawId == null ? 0 : rawId.longValue();
 		if (!viewer.control || !runtime.controlAllowed()) {
 			viewer.queue.enqueue("{\"type\":\"command_result\",\"id\":" + id + ",\"ok\":false,\"locked\":true,\"lines\":[\"Controls are locked.\"]}", false);
+			return;
+		}
+		if (!runtime.commandsAllowed()) {
+			viewer.queue.enqueue(commandResult(id, false, List.of("Console commands are off on this server. To allow them, set liveview_commands=true in mcstats-chat.properties.")), false);
 			return;
 		}
 		String command = obj.string("command");

@@ -147,12 +147,13 @@ can't start that way waits for the next restart, which the mod can do itself onc
 **Downloading** (2.14.0):
 
 1. Each time the web chat connection opens, a dashboard with a newer release sends `{"type":"update", …}` (2.1.0, the
-   in-game notice). From the 2.14.0 dashboard it also has `auto: { version, jar, sha256, size }`: the jar for exactly
+   in-game notice). From the 2.14.0 dashboard it also has `auto: { version, jar, sha256, size, sig }` (`sig` from 2.35.0): the jar for exactly
    this edition (Fabric, Paper or Forge) and this Minecraft version, by the User-Agent. There's no `auto` when the
    server hasn't switched updating itself on (it's opt-in), or when no jar of the newest version is built for that
    Minecraft version; the notice then asks for the update by hand as before. Switching it on or off on the dashboard
    sends the message again, with or without `auto`, to a mod that's connected.
-2. The mod (`AutoUpdater`) downloads `/downloads/<jar>` from the host it uploads to, without following redirects, into
+2. From 2.35.0 the mod checks `sig`, the release's signature ([Signed releases](#signed-releases-2350)), and downloads nothing
+   without a good one. Then it (`AutoUpdater`) downloads `/downloads/<jar>` from the host it uploads to, without following redirects, into
    `.mcstats-update-<version>.part` beside its jar, and checks the size and SHA-256.
 3. It renames its own jar to `<name>.jar.old`, then moves the download in as `<name of the new jar>.jar`. The old one
    goes aside first: if the server died between the two steps it would start without mcstats, rather than with two
@@ -160,7 +161,34 @@ can't start that way waits for the next restart, which the mod can do itself onc
    `.part` are never loaded. On Linux and macOS the running server keeps reading the renamed jar it has open.
 4. The next start removes the `.jar.old`, and warns in the log if another mcstats jar is in the same folder.
 
-**Starting it without a restart** (2.15.0). The mod is two parts:
+### Signed releases (2.35.0)
+
+Every jar from 2.35.0 is signed with mcstats's release key (Ed25519). The private key is only on the computer releases are
+made on, not on the website or GitHub; the public one is built into the mod (`ReleaseKeys`) and in
+[release-key.pub.pem](release-key.pub.pem). What's signed is the jar's name, size and SHA-256, so an older jar, or one for
+other software, can't be passed off as the new version. The mod won't update itself to a jar that isn't signed: it says so in
+the log and on the dashboard, and goes on running as it is.
+
+To check a jar you downloaded yourself, get `mcstats-<version>-SHA256SUMS` and its `.sig` from the
+[release on GitHub](https://github.com/EmptyConsole/mcstats.live/releases), and `release-key.pub.pem`, into the same folder
+(needs OpenSSL 3 or newer):
+
+```bash
+openssl pkeyutl -verify -pubin -inkey release-key.pub.pem -rawin -in mcstats-2.35.0-SHA256SUMS -sigfile mcstats-2.35.0-SHA256SUMS.sig
+shasum -a 256 --ignore-missing -c mcstats-2.35.0-SHA256SUMS
+```
+
+The first should say `Signature Verified Successfully`, the second `OK` beside your jar.
+
+**For whoever releases the mod:** `npm run build:mod` signs the jars (`scripts/sign-release.mjs`) with
+`~/.config/mcstats/release-key.pem`, or the file `MCSTATS_RELEASE_KEY` names, and writes `mod/signatures/<version>.json`, which is
+committed with them. Without the key a version can't be released: `npm test` fails. Keep a backup of the key. If it's lost,
+servers from 2.35.0 can't update themselves until their owners put in a jar with a new key by hand. To change the
+key on purpose, add the new one to `ReleaseKeys` in a release signed with the old one.
+
+### Starting it without a restart (2.15.0)
+
+The mod is two parts:
 
 - **The shell** stays as the server started it: `dev.mcserverstats.shell` (`Shell`, the `Core` interface,
   `CoreLoader`, `WhisperSuggestions`), the entry points and event code (`src/fabric`, `src/paper`, `src/forge`) and
@@ -291,7 +319,7 @@ off is kept in `config/mcstats-commands-off.txt`, so it holds from the start of 
 
 Dashboard admins can watch the world from the dashboard's Liveview tab: the terrain around their camera, every
 online player, nearby mobs, inventories and chests, and a feed of what happens. Watching never changes the world.
-Those allowed controls can also run commands as the server console and move items in containers. The dashboard's
+Those allowed controls can also move items in containers and, if you switch that on (`liveview_commands`), run commands as the server console. The dashboard's
 [README](../README.md#liveview-for-admins) describes the page; this is the server's side of it. What travels between the
 mod and the page, message by message, is in [PROTOCOL.md](PROTOCOL.md).
 
@@ -299,7 +327,8 @@ mod and the page, message by message, is in [PROTOCOL.md](PROTOCOL.md).
 watch, and everyone with **Liveview controls** may use the controls. Owners and admins have both from the start.
 There's no key to enter. Taking a tick away ends an open view within
 seconds. On the server you can still turn it off for everyone: `liveview=false` turns off all of Liveview and
-`liveview_control=false` only the controls (saved changes are picked up within a few seconds).
+`liveview_control=false` only the controls (saved changes are picked up within a few seconds). Console commands are off on a new
+server until you set `liveview_commands=true` (2.35.0). A server from before that keeps them on, and gets the line added to its file.
 
 `/liveview who` (operators) lists the dashboard accounts watching right now, and which have controls on.
 
@@ -307,7 +336,7 @@ Visitors can look around too (2.23.0), once you switch that on under Admin, then
 without commands or item moves, which the mod never takes from them. There's nothing to set on the server; `liveview=false` turns it off with the rest.
 See [PROTOCOL.md](PROTOCOL.md#the-home-pages-demo-2230).
 
-Leave Liveview controls ticked only for people you'd make an operator: it runs anything the console can. Watching
+Leave Liveview controls ticked only for people you'd make an operator: with `liveview_commands=true` it runs anything the console can. Watching
 alone can never change the world.
 
 **Before 2.22.0** the server also kept its own list of accounts it let in, and an account needed both the tick and a
@@ -563,28 +592,33 @@ PlaceholderAPI has the `wysternclasses` expansion registered. The dashboard's Wy
 
 ## Limiting what the website can do
 
-By default, two things on the website can act on your Minecraft server: mcstats can update itself, once you switch that on
-under Admin → Mod and commands, and people with **Liveview controls** (owners and admins to start with) can run console
-commands and move items. So someone who got into an admin's account, or into mcstats.live itself, could use them too.
+Three things on the website can act on your Minecraft server: mcstats can update itself, once you switch that on
+under Admin → Mod and commands; people with **Liveview controls** (owners and admins to start with) can move items; and they
+can run console commands, if `liveview_commands=true` is in your config file. It's `false` on a new server, and `true` on one set
+up before 2.35.0. So someone who got into an admin's account, or into mcstats.live itself, could use what's on too.
 
-If you'd rather the website couldn't do either, set both of these to `false` in `config/mcstats-chat.properties`
+If you'd rather the website couldn't do any of it, set these to `false` in `config/mcstats-chat.properties`
 (`plugins/mcstats/mcstats-chat.properties` on Paper):
 
 ```properties
 auto_update=false
 liveview_control=false
+liveview_commands=false
 ```
 
 They're picked up within a few seconds, with no restart, and nothing on the website can switch them back on. On a network,
-set them on every server. If a line isn't in your file, add it: without it, the setting is on.
+set them on every server. The mod adds any of these lines your file is missing (from 2.35.0), except `liveview_control`, which is
+on without its line.
 
 - `auto_update=false`: the mod never downloads or installs a newer version of itself. You're still told when one is out,
   and put its jar in yourself.
 - `liveview_control=false`: nobody can run commands or move items from the website, whatever their role. Watching
   through Liveview still works.
+- `liveview_commands=false`: nobody can run commands from the website; those with Liveview controls can still move items.
 
-Stats, the chat log and web chat work as before. The mod checks that an update downloaded completely, but its jars aren't
-signed, so that check doesn't protect you if the website itself is broken into. `auto_update=false` does.
+Stats, the chat log and web chat work as before. From 2.35.0 the mod only updates itself to jars
+[signed](#signed-releases-2350) with a key the website doesn't have, so someone who broke into the website couldn't install
+their own code that way.
 
 ## Troubleshooting
 
@@ -631,16 +665,18 @@ In `config/mcstats-chat.properties` (`plugins/mcstats/mcstats-chat.properties` o
 | `notice_first_join_only` | `true` to send the message after joining only on a player's first join (2.24.0; default `false`; not in the file until you add it) |
 | `liveview` | `false` to turn Liveview off (default `true`; who may watch is set on the website, Admin → Roles) |
 | `liveview_control` | `false` to refuse commands and item moves from the dashboard, whoever they're from (default `true`) |
+| `liveview_commands` | `true` to let people with Liveview controls run console commands from the dashboard (2.35.0; `false` in a new file; an older file gets the line added with what it had, `true` unless `liveview_control=false`) |
 | `liveview_camera_chunks` | Chunks of terrain sent around a viewer's camera, 2 to 12 (default `8`) |
 | `liveview_entity_blocks` | How far from a viewer's camera mobs are sent, in blocks, 0 to 128 (default `64`) |
 | `liveview_client_jar` | A Minecraft client jar to read textures and mobs' shapes from; blank downloads the official one |
 | `resource_pack` | Where custom items' looks come from (2.5.0): pack addresses (`https://…`) or paths on the server (a .zip or a folder), separated by commas, the first winning; blank uses server.properties' `resource-pack` plus Nexo's, Oraxen's or ItemsAdder's pack |
-| `auto_update` | `false` to stop the mod downloading newer versions of itself ([Updating itself](#updating-itself-2140-without-a-restart-from-2150); 2.14.0; default `true`) |
+| `auto_update` | `false` to stop the mod downloading newer versions of itself ([Updating itself](#updating-itself-2140-without-a-restart-from-2150); 2.14.0; default `true`, but nothing is downloaded until Updates is switched on at Admin → Mod and commands) |
 | `update_without_restart` | `false` to keep a downloaded update for the next restart (2.15.0; default `true`) |
 | `auto_restart` | `when_empty` to restart the server for an update that needs it, once nobody has been on for 5 minutes; only if something starts it again (default `off`) |
 | `url` | Not in the file, and not needed: uploads go to `https://mcstats.live/api/ingest/chat`. Only add `url=` to send them to another copy of the site (a test one on your own computer, say), ending in `/api/ingest/chat` |
 
-A properties file made by an older version has none of the `liveview` keys (or `resource_pack`); add the ones you want to change.
+A properties file made by an older version doesn't have every key; add the ones you want to change. From 2.35.0 the mod adds
+`liveview_commands` and `auto_update` to a file without them, with the value they already had.
 The on/off switches are picked up within a few seconds, like the rest; the two sizes and the client jar
 are read when the server starts. `liveview_player_chunks`, in files made before 2.25.0, does nothing any more: terrain is
 only sent around cameras.

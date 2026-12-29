@@ -74,7 +74,8 @@ export function modJar(minecraft, version = null, mod = MOD, edition = 'fabric')
 }
 
 // The jar a mod may put in place of itself (mod 2.14.0, its AutoUpdater): the newest version of its own edition,
-// built for exactly the Minecraft version it runs, with the SHA-256 and size the mod checks the download against.
+// built for exactly the Minecraft version it runs, with the SHA-256 and size the mod checks the download against, and the
+// release's signature of them, which a mod from 2.35.0 won't install it without (scripts/sign-release.mjs).
 // Never a guess, unlike modJar: null when the Minecraft version or edition isn't known, nothing newest is built for
 // that version, or the jar's hash isn't known. A jar for the wrong game or software would leave the server without it.
 export function autoJar(minecraft, edition, mod = MOD) {
@@ -82,7 +83,7 @@ export function autoJar(minecraft, edition, mod = MOD) {
   const d = (mod.downloads || []).find((x) => x.version === mod.version && editionOf(x) === edition && inRange(minecraft, x.minecraft));
   const h = d && mod.hashes?.[d.file];
   if (!h || !/^[0-9a-f]{64}$/.test(h.sha256) || !(h.size > 0)) return null;
-  return { jar: `/downloads/${d.file}`, sha256: h.sha256, size: h.size };
+  return { jar: `/downloads/${d.file}`, sha256: h.sha256, size: h.size, ...(h.sig && { sig: h.sig }) };
 }
 
 // The newest jar of each edition for `minecraft`: { fabric: { file, url }, paper, forge }, for asking which one

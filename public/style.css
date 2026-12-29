@@ -2981,6 +2981,11 @@ div:not(:has(.screen-keys)) > .screen-bar > label { margin-left: auto; min-width
 #view-live.lv-controls-on .lv-unlocked { display: block; }
 #view-live.lv-controls-on .lv-actions.lv-unlocked { display: grid; }
 #view-live.lv-controls-on .lv-locked { display: none; }
+/* and all of it for another, when the server doesn't take console commands (liveview_commands in the mod's config) */
+.lv-cmds-off { display: none; margin: 0; font-size: 14px; color: var(--ink-2); }
+.lv-cmds-off code { font-family: inherit; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+#view-live.lv-commands-off .lv-cmds-off { display: block; }
+#view-live.lv-commands-off .lv-locked, #view-live.lv-commands-off .lv-unlocked, #view-live.lv-commands-off .lv-actions.lv-unlocked { display: none; }
 .lv-locked { display: grid; gap: 10px; justify-items: start; font-size: 14px; color: var(--ink-2); }
 .lv-locked p { margin: 0; }
 .lv-actions { gap: 12px; }

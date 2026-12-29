@@ -41,7 +41,7 @@ for (const line of raw.split(/\r?\n/)) {
 const mask = (v) => (!v ? '(blank)' : v.length <= 8 ? `(${v.length} chars)` : `${v.slice(0, 4)}…${v.slice(-4)} (${v.length} chars)`);
 // The keys the mod reads (2.6.2). access_client_id / access_client_secret were for the old dashboard behind
 // Cloudflare Access; the mod ignores them now, so they're only pointed out.
-const known = ['url', 'token', 'system_messages', 'web_chat', 'liveview', 'liveview_control', 'liveview_camera_chunks',
+const known = ['url', 'token', 'system_messages', 'web_chat', 'liveview', 'liveview_control', 'liveview_commands', 'liveview_camera_chunks',
   'liveview_player_chunks', 'liveview_entity_blocks', 'liveview_client_jar', 'resource_pack'];
 for (const k of Object.keys(props)) {
   if (k === 'access_client_id' || k === 'access_client_secret') problems.push(`${k} isn't used any more; it can go`);

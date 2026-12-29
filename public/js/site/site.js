@@ -1458,14 +1458,15 @@
       : W.edition === 'fabric' || W.edition === 'forge' ? [code(MOD_FILE)]
       : [code(PAPER_FILE), ' (Paper) or ', code(MOD_FILE), ' (Fabric and Forge)'];
     const live = h('div', {},
-      h('p', { class: 'site-sub' }, 'Both are on from the start. To turn one off, open ', ...file,
-        ' on the Minecraft server, change its line from ', code('true'), ' to ', code('false'),
+      h('p', { class: 'site-sub' }, 'Web chat and Liveview are on from the start; console commands from the website are off. To change one, open ', ...file,
+        ' on the Minecraft server, change its line to ', code('true'), ' or ', code('false'),
         ' and save. The mod notices within a few seconds, with no restart, and updating the mod keeps what you set.'),
       h('ul', { class: 'wiz-list' },
         h('li', {}, h('strong', { text: 'Web chat ' }), code('web_chat'), ': people on your server’s page can send messages into the game, where they show as ',
           code('[Web] Name: message'), '. Who may send is on the Admin page, under Roles.'),
         h('li', {}, h('strong', { text: 'Liveview ' }), code('liveview'), ': owners and admins can watch the world in 3D from the Liveview tab. Who may is on the Admin page, under Roles.'),
-        h('li', {}, h('strong', { text: 'Liveview controls ' }), code('liveview_control'), ': owners and admins can run console commands and move items in chests from the website. Under Roles, leave Liveview controls ticked only for people you’d make an operator.')));
+        h('li', {}, h('strong', { text: 'Liveview controls ' }), code('liveview_control'), ': owners and admins can move items in chests from the website. Under Roles, leave Liveview controls ticked only for people you’d make an operator.'),
+        h('li', {}, h('strong', { text: 'Liveview console commands ' }), code('liveview_commands'), ': off until you set it to ', code('true'), '. Then everyone with Liveview controls can run any command as the server console from the website.')));
 
     const head = shareParts();
     frame(`${s.name} is set up`, s.info.first_upload_at ? 'Its stats fill in as things happen on the server.' : 'Its stats fill in once the mod’s first upload arrives (the Connect the mod step).',
