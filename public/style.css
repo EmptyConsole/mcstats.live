@@ -4181,10 +4181,11 @@ body.site-quiet { position: relative; isolation: isolate; display: flex; flex-di
 .sec-head { padding: 40px 0 26px; text-align: center; }
 .sec-head h1 { margin: 0 0 12px; font: 400 50px/1 var(--px-50); text-shadow: 3px 3px 0 var(--title-shadow); }
 .sec-head p { max-width: 48ch; margin: 0 auto; font-size: 17px; line-height: 1.45; color: color-mix(in srgb, var(--ink) 62%, var(--ink-2)); text-wrap: balance; }
+.sec-code { display: inline-flex; align-items: center; gap: 8px; margin-top: 18px; }
 .sec-card { padding: 22px 24px 24px; font-size: 14.5px; line-height: 1.55; color: var(--ink-2); scroll-margin-top: 64px; }
 .sec-card h2 { margin: 0 0 8px; font: 400 30px/1.05 var(--px-30); letter-spacing: 0.01em; color: var(--ink); }
 .sec-card h3 { margin: 0 0 3px; font-size: 15px; font-weight: 700; color: var(--ink); }
-.sec-card > p { max-width: 74ch; margin: 14px 0 0; }
+.sec-card > p { max-width: 74ch; text-wrap: pretty; margin: 14px 0 0; }
 .sec-card > .sec-lede { margin: 0 0 18px; }
 .sec-card a { color: var(--series-1); text-underline-offset: 2px; }
 .sec-card > .sec-h3 { margin-top: 26px; }
@@ -4192,6 +4193,7 @@ body.site-quiet { position: relative; isolation: isolate; display: flex; flex-di
 /* a thing the website can do: how it starts out, what it is, and the line that changes it */
 .sec-switches { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; background: var(--grid); border: solid var(--grid); border-width: 1px 0; }
 .sec-switches > li { display: grid; grid-template-columns: 82px minmax(0, 1fr) 232px; gap: 6px 18px; align-items: start; padding: 16px 0; background: var(--surface); }
+.sec-switch-head { display: grid; grid-template-columns: 82px minmax(0, 1fr) 232px; gap: 0 18px; padding-bottom: 8px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
 .sec-switches p { margin: 0; }
 .sec-state { display: inline-flex; align-items: center; gap: 9px; font: 400 20px/1 var(--px-20); color: var(--ink-2); padding: 2px 0 0 2px; }
 .sec-state i { position: relative; width: 34px; height: 18px; --pc: var(--surface-2); background: var(--surface-2); box-shadow: var(--pixel); }
@@ -4199,8 +4201,10 @@ body.site-quiet { position: relative; isolation: isolate; display: flex; flex-di
 .sec-state[data-on="true"] { color: var(--ink); }
 .sec-state[data-on="true"] i { --pc: var(--good); background: var(--good); }
 .sec-state[data-on="true"] i::before { left: 18px; background: #fff; }
+.sec-by { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* read out here; written out on a phone, which has no header row */
+.sec-line code + code { margin-top: 5px; }
 .sec-line span { display: block; margin-bottom: 3px; font-size: 12.5px; color: var(--ink-2); }
-.sec-line code { display: inline-block; padding: 3px 7px; font-size: 12.5px; color: var(--ink); }
+.sec-line code { display: block; width: fit-content; padding: 3px 7px; font-size: 12.5px; color: var(--ink); }
 .sec-config { position: relative; margin-top: 12px; background: var(--surface-2); box-shadow: var(--frame); }
 .sec-config pre { margin: 0; padding: 14px 84px 14px 16px; overflow-x: auto; font: 13px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
 .sec-config .btn { position: absolute; top: 10px; right: 10px; }
@@ -4225,7 +4229,8 @@ body.site-quiet { position: relative; isolation: isolate; display: flex; flex-di
 .sec-card dd { margin: 1px 0 0; }
 .sec-tips { display: grid; gap: 6px; margin: 0; padding-left: 20px; }
 @media (max-width: 800px) {
-  .sec-switches > li { grid-template-columns: 82px minmax(0, 1fr); }
+  .sec-switch-head, .sec-switches > li { grid-template-columns: 82px minmax(0, 1fr); }
+  .sec-switch-head span:last-child { display: none; }
   .sec-switches .sec-line { grid-column: 2; margin-top: 4px; }
   .sec-pair, .sec-steps { grid-template-columns: minmax(0, 1fr); }
   .sec-steps li { display: grid; grid-template-columns: 34px minmax(0, 1fr); }
@@ -4237,6 +4242,8 @@ body.site-quiet { position: relative; isolation: isolate; display: flex; flex-di
   .sec-card { padding: 18px 16px 20px; }
   .sec-switches > li { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .sec-switches .sec-line { grid-column: 1; }
+  .sec-switch-head { display: none; }
+  .sec-by { position: static; width: auto; height: auto; clip-path: none; }
   /* every role stays in view: tighter columns, the names of things wrapping */
   .sec-table { min-width: 0; font-size: 13px; }
   .sec-table th, .sec-table td { padding: 8px 4px; }

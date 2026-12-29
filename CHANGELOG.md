@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-29 · automagicle
+## 2026-12-29 · automagicle · 2x commits
+
+### Security page: everything the website can do to your server is off by default, and a link to the code
+
+#### Website
+
+- Security page: a header row says the switches show each setting’s default, and all three are now off.
+- Security page: a link to the code on GitHub, under the title.
 
 ### Mod 2.36.0: moving items from Liveview is opt-in on new servers
 

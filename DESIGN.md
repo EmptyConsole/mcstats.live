@@ -456,7 +456,8 @@ For a server owner deciding whether to trust the site, so the answer to "what ca
 title (`400 50px/1 var(--px-50)`) and one sentence on the sky, then a `.sec-card` per question, headed `400 30px/1.05 var(--px-30)`.
 
 - **Switches** (`.sec-switches`): a row per thing the website can do. On the left a 34×18 pixel switch and **Off** or **On** in the
-  pixel face, for how it starts out: a picture, not a control. On the right, the config line that changes it.
+  pixel face, for how it starts out: a picture, not a control, so a header row above says **Default**; on a phone each says "Off by default" instead.
+  On the right, the config lines that change it.
 - **Config block** (`.sec-config`): the lines to paste, on `--surface-2` with a frame, and a Copy button.
 - **Steps** (`.sec-steps`): three in a row, numbered in `--px-40`; one under another below 800px.
 - **Roles** (`.sec-table`): Yes in bold `--good`, No in `--muted`, always as words. All four roles fit on a phone.

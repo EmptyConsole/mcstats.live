@@ -79,49 +79,53 @@
     <header class="sec-head">
       <h1>Security</h1>
       <p>What the website can do to your Minecraft server, who gets to do it, and how your account and data are kept safe.</p>
+      <a class="btn sec-code" href="https://github.com/EmptyConsole/mcstats.live">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        See our code on GitHub</a>
     </header>
 
     <!-- what the website can do to a Minecraft server: each line as Config.java's TEMPLATE has it, and how it starts out -->
     <section class="card sec-card" id="server">
       <h2>You control what the website can do</h2>
-      <p class="sec-lede">Most of mcstats only reads from your server. Three things can change it. The two most powerful, console commands and
-        mod updates, are off by default.</p>
+      <p class="sec-lede">Most of mcstats only reads from your server. Three things can change it, and all three are off by default.</p>
+      <!-- the switches are pictures of how each starts out, so the row above them says so -->
+      <div class="sec-switch-head" aria-hidden="true"><span>Default</span><span>What the website can do</span><span>Config file line</span></div>
       <ul class="sec-switches">
         <li>
-          <span class="sec-state" data-on="false"><i aria-hidden="true"></i>Off</span>
+          <span class="sec-state" data-on="false"><i aria-hidden="true"></i>Off<span class="sec-by"> by default</span></span>
           <div>
-            <h3>Run console commands</h3>
-            <p>Nobody can run a command from the website until you allow it in the config file on your server. After that, only people with the
-              Liveview controls permission can.</p>
+            <h3>Move items in chests and inventories</h3>
+            <p>Nobody can until you allow it in the config file on your server. After that, only people with the Liveview controls
+              permission can, and they turn controls on each time they open the page.</p>
           </div>
-          <p class="sec-line"><span>To allow it</span><code>liveview_commands=true</code></p>
+          <p class="sec-line"><span>To allow it</span><code>liveview_control=true</code></p>
         </li>
         <li>
-          <span class="sec-state" data-on="false"><i aria-hidden="true"></i>Off</span>
+          <span class="sec-state" data-on="false"><i aria-hidden="true"></i>Off<span class="sec-by"> by default</span></span>
+          <div>
+            <h3>Run console commands</h3>
+            <p>This needs its own line in the config file as well. After that, the same people can run any command your server’s console can.</p>
+          </div>
+          <p class="sec-line"><span>To allow it, set both</span><code>liveview_control=true</code><code>liveview_commands=true</code></p>
+        </li>
+        <li>
+          <span class="sec-state" data-on="false"><i aria-hidden="true"></i>Off<span class="sec-by"> by default</span></span>
           <div>
             <h3>Update the mod</h3>
             <p>The mod doesn’t download new versions until an owner or admin turns on Updates, under Admin, then Mod and commands.</p>
           </div>
           <p class="sec-line"><span>To block it for good</span><code>auto_update=false</code></p>
         </li>
-        <li>
-          <span class="sec-state" data-on="true"><i aria-hidden="true"></i>On</span>
-          <div>
-            <h3>Move items in chests and inventories</h3>
-            <p>Owners and admins can, from Liveview. They have to turn controls on each time they open the page.</p>
-          </div>
-          <p class="sec-line"><span>To block it, and commands</span><code>liveview_control=false</code></p>
-        </li>
       </ul>
-      <p class="sec-note">Set up before mod 2.35.0? Console commands were on then, and your server keeps that setting. Check for
-        <code>liveview_commands</code> in your config file.</p>
+      <p class="sec-note">Is your server older? Moving items was on by default before mod 2.36.0, and console commands before 2.35.0. Updating the mod
+        keeps what your server had, so check these lines in your config file.</p>
 
-      <h3 class="sec-h3">Turn everything off</h3>
+      <h3 class="sec-h3">Keep everything off</h3>
       <p>Put these in <code>config/mcstats-chat.properties</code>, or <code>plugins/mcstats/mcstats-chat.properties</code> on Paper. They take effect
         within a few seconds, with no restart, and nothing on the website can undo them. Stats, chat and watching in Liveview keep working.</p>
       <div class="sec-config">
-        <pre id="sec-config">liveview_commands=false
-liveview_control=false
+        <pre id="sec-config">liveview_control=false
+liveview_commands=false
 auto_update=false</pre>
         <button type="button" class="btn" id="sec-copy">Copy</button>
       </div>

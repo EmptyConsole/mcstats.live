@@ -27,7 +27,10 @@ describe('the Terms of Service, Privacy Policy and Security page', () => {
       expect(html).toContain(`${key}=false`);
       expect(MOD.config_template).toMatch(new RegExp(`^${key}=`, 'm'));
     }
+    // the page says all three are off to start with (auto_update=true only lets the site's own switch, off at first, decide)
     expect(MOD.config_template).toMatch(/^liveview_commands=false$/m);
+    expect(MOD.config_template).toMatch(/^liveview_control=false$/m);
+    expect([...html.matchAll(/class="sec-state" data-on="(\w+)"/g)].map((m) => m[1])).toEqual(['false', 'false', 'false']);
   });
 
   it('every footer links to all three', async () => {
