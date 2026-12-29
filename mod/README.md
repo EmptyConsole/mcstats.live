@@ -1,231 +1,31 @@
 # mcstats (server mod)
 
-A server-side mod, as a Fabric mod, a Paper plugin (see [Paper](#paper)) and a Forge mod (see [Forge](#forge)), that sends the server's public chat to the dashboard's **Chat log** page, every death
-to its **Combat** page, what each player wears and carries to the **3D model** on their player page, shows chat
-sent from the dashboard in game, and (from 2.0.0) lets the dashboard's admins watch the world live in its
-**Liveview** tab.
-It's one jar with no other dependencies (the bits of Fabric API it uses are bundled inside), with a jar for every
-Minecraft release from **1.20.1** to **26.4.1** on Fabric Loader 0.15 or newer (one jar per group of versions:
-1.20.1, 1.20.2, 1.20.3–1.20.4, 1.20.5–1.20.6, 1.21–1.21.1, 1.21.2–1.21.3, 1.21.4, 1.21.5, 1.21.6–1.21.8,
-1.21.9–1.21.10, 1.21.11, 26.1–26.1.2, 26.2, 26.3, 26.4 and 26.4.1). Java 17 or newer up to 1.20.4, 21 up to 1.21.11, 25 for 26.x.
-Players don't install anything.
+The part of mcstats that runs on your Minecraft server. It sends what happens there (chat, joins, deaths, gear and more) to your
+server's page on [mcstats.live](https://mcstats.live), shows messages from the website in game, and lets your admins watch the
+world in 3D. Players don't install anything.
 
-What each version added is in [CHANGELOG.md](CHANGELOG.md). Everything below is true of every edition unless the
-[Paper](#paper) or [Forge](#forge) section says otherwise; on Paper, read `plugins/mcstats/` wherever it says `config/`
-and `plugins/` wherever it says `mods/`.
+It comes as a Fabric mod, a [Paper](#paper) plugin and a [Forge](#forge) mod, each a single jar.
 
-**Recorded:** public chat, `/say`, `/me`, joins, leaves, deaths, advancements, and server start/stop.
-Names are sent as chat shows them (team prefix and colors), so the dashboard can match. Deaths and
-advancements are sent styled as a whole, so a killer's name, a named weapon or an advancement title keeps its color
-(needs 1.1.0 or newer; older versions still work, with plainer death messages).
-**Deaths** (1.4.0 or newer): each death message also says how it happened, for the Combat page: the game's own name for
-the cause (`death.attack.player.item`, `death.fell.accident.generic`, …), who the game credits with it (a player's name
-and UUID, or a creature's type like `zombie`) and the named item it was done with. All of it is read off the death
-message the game already broadcasts, so nothing extra is tracked. Older versions' deaths still count: the dashboard
-works out the killer from the message.
-**Advancements** (1.6.0 or newer): the advancement tree as the game lays it out on its advancements screen (every
-advancement's title, description, icon, frame, parent and position, data packs' included), sent when the server starts
-and after a data pack reload; and each online player's progress in it (which they have and when they got each, and for
-the ones they're partway through, how far and which criteria are done), checked every 15 seconds (a few players at a time)
-and sent only when it changed, at most twice a minute per player. Both go to `/api/ingest/advancements` next to the chat url (same token, no
-extra setup). The dashboard draws them as the tree at the bottom of each player's page.
-**Who's online** (1.7.0 or newer): everyone in the server's tab list (UUID and name), sent to `/api/ingest/online` next
-to the chat url (same token, no extra setup) whenever it changes and every 20 seconds regardless, plus an empty list when
-the server shuts down. The dashboard adds these players to the ones the server-list ping names, which can leave some
-out (it lists at most a sample, and players who turned off "Allow Server Listings" appear as "Anonymous Player").
-**Who's AFK** (2.17.0 or newer): with that list, which players are away from their keyboard and for how long, so the
-dashboard can show who's AFK now and tell AFK time from time played. A player is AFK after `afk_after_minutes` (5 by
-default) with no input of their own: turning the camera, pressing or letting go of a movement key, jump, sneak or
-sprint, switching hotbar slot, moving items in an inventory, chatting or running a command. Being moved (water,
-pistons, minecarts), a held-down key and clicking in place don't count. On Minecraft 1.21.1 and older the server
-isn't told which keys are down, so it goes by the camera, hotbar, inventory, sneaking, chat and commands. Nobody is
-kicked or told anything in game. `afk_detection=false` turns it off.
-**Who's vanished** (2.33.0 or newer; Paper and its forks): players hidden by EssentialsX's `/vanish`, or by another plugin that sets
-the usual "vanished" mark, are marked in that list. The dashboard shows them only to the server's admins and counts
-none of that time.
-**Game stats, performance and join addresses** (2.19.0 or newer), with that list too: `stats`, each player's totals
-from the game's own statistics (`mined`, every block's "Mined" added up; `placed`, every block item's "Used"; and
-`mob_kills`), every 5 minutes for the players whose numbers changed and once more for a player who just left; `perf`,
-how the server is running, measured every 15 seconds (`tps`, counted by the mod; `mspt`, the game's average tick
-time; `ram` and `ram_max` in MB; `entities`; `chunks`); and each player's `host`, the address they typed to connect
-(Paper keeps it; on Fabric and Forge a mixin reads it from the handshake). A player kill's death details also gain
-`item`, the id of what the killer held (`mace`, `air` for a bare hand).
-**Weapon tooltips** (1.5.0 or newer): the item named in a death message (the weapon) is sent with the tooltip the game
-shows for it (name, enchantments, attributes, lore), so the dashboard can show it on hover.
+| | |
+| --- | --- |
+| **Minecraft** | 1.20.1 to 26.4.1, with a jar for each group of versions |
+| **Java** | 17 or newer up to 1.20.4, 21 up to 1.21.11, 25 for 26.x |
+| **Fabric** | Fabric Loader 0.15 or newer. Fabric API isn't needed: the parts the mod uses are in its jar |
+| **Paper** | Paper, and usually its forks such as Purpur. Not Spigot, Bukkit or Folia |
+| **Forge** | Any Forge for that Minecraft version. Not NeoForge |
 
-**Egg** (1.4.0 or newer): with the gear report, each player's Egg SMP egg type, level and energy, read from the egg
-mod's scoreboard scores (`egg.type`, `egg.tier`, `egg.energy`); nothing is sent if those don't exist.
-**Gear** (1.2.0 or newer): each online player's armor (with trims and dye), both hands, and the weapons, tools and Egg SMP
-eggs in their inventory (nothing else from it). Checked every 10 seconds, a few players at a time so that a full server
-isn't held up by it (2.25.0), and sent only when it changed, at most once a minute per player, to `/api/ingest/gear` next to the chat url (same token, no extra setup).
-From 2.5.0 each item also says its MMOItems type, id and tier (from its `MMOITEMS_ITEM_TYPE`, `MMOITEMS_ITEM_ID` and
-`MMOITEMS_TIER` tags) and a player head its skin; bows, crossbows, hoes, fishing rods, sticks, blaze and breeze rods and
-MMOItems weapons count as weapons; and worn armor and anything named, with lore or from MMOItems comes with its tooltip.
-**Custom item looks** (2.5.0 or newer): an item or armor piece the server's resource pack draws differently (its own
-`item_model`, `custom_model_data` picking a pack model, its own equipment asset, or the pack replacing the game's
-picture) is sent with how the pack draws it: its pictures and how it's held, or its 3D model, and armor's equipment
-pictures. The pack is the `resource_pack` setting's, or else server.properties' `resource-pack`, plus Nexo's, Oraxen's
-or ItemsAdder's generated pack when there is one (`plugins/Nexo/pack/pack.zip`, `plugins/Oraxen/pack/pack.zip`,
-`plugins/ItemsAdder/output/generated.zip`). It's downloaded (at most 512 MB) into `config/mcstats-pack-cache` and
-checked again every 6 hours; all the reading happens on a background thread, and an item is sent without its look until
-that's done. Pictures and models go by their SHA-1, and only the ones the dashboard says it lacks are uploaded, to
-`/api/ingest/pack` next to the chat url (same token).
-**RPG stats** (2.5.0 or newer, Paper only): see [RPG stats](#rpg-stats-paper) below.
-**Web chat** (1.3.0 or newer): people signed in to the dashboard who may chat there (Admin → Roles) can type in the
-Chat log, as the player their account is linked to. The mod
-keeps one WebSocket open to `/api/ingest/link` next to the chat url (same token, no extra setup) and
-shows each message to everyone as `[Web] <name> message`, the name in its team's colors. It's logged like other chat,
-with a "web" tag on the dashboard. Accounts set to chat as Admin show as `[Web] [Admin] message`, the tag in yellow. If the server isn't connected, the dashboard says so and nothing is queued.
-**Messages sent to everyone one by one** (1.8.0 or newer): some mods announce things by sending each player the message
-themselves (where a combat logger logged out, say) rather than as a broadcast, so the log never saw them. A system
-message that reaches every player on in the same tick is now logged as a server message, like a broadcast. With one
-player on, it's logged unless it answers something they did (a command, or anything else of theirs but a player
-leaving). Action-bar messages and this mod's own whisper lines are never logged. Uses a second mixin, on the player's
-system-message method; it only watches.
-**Web chat names** (1.8.0 or newer): a name sent from the dashboard gets its team's colors whatever capitals it's
-written in (the dashboard also sends the game's own spelling, which fixes this for older versions).
-**Whispers** (1.8.0 or newer): `/w Name text` (or `/msg`, `/tell`) typed on the dashboard comes down the same WebSocket and
-is shown only to Name, the way the game shows a whisper, as `[Web] Sender whispers to you: text`. And a whisper typed in
-game to someone who isn't on the server but has the dashboard open goes up to their page instead of failing with "No
-player was found" (the dashboard sends the mod who's on it whenever that changes); the sender sees `[Web] You whisper to
-Name: text`. In game, Tab after `/w`, `/msg` or `/tell` suggests those players too, marked `<web>`, along with everyone in
-game (the server answers that argument's suggestions instead of the game's own tab list). This uses the mod's first mixin, on the game's command handler: it only steps in for a whisper to someone who's
-on the dashboard and not in game, and if it ever can't apply, that's all that stops working. Whispers between players in
-game are left alone, and only sent to the dashboard if its admins switched on seeing them (2.29.0, below).
-From 1.6.1 the mod's answers can no longer get lost behind a ping, and a message the server was too busy to show within
-4 seconds is dropped rather than shown after the sender was told it failed. If no answer comes in time, the dashboard keeps
-the message as "sending…" and watches the log for it before saying it failed.
-It's on from the start. To turn it off, set `web_chat=false` in the config file and save; the mod notices within a few
-seconds, and the dashboard tells people web chat was turned off on the server.
-**Liveview** (2.0.0 or newer): see [Liveview](#liveview) below.
-**/mcstats menus** (2.2.0 or newer): see [In-game menus](#in-game-menus-mcstats) below.
-**Private messages** (`/msg`, `/tell`, `/w`) aren't recorded, unless the server's admins switch on **Admins can see all whispers** on the dashboard (2.29.0, Admin → Chat and deaths → Web chat; off
-to start with). Then the ones between players in game go to the Chat log of the server's admins, with plugins' names for them (`/pm`, `/r` and so on). They're read from the command as it's typed, so one a
-plugin then stops (a muted player's) is there too. The dashboard tells the mod whether it's on (`{"type":"whispers","log":…}`), and never with `record_chat=false`.
-**Never recorded:** `/teammsg` and every other command. Let players know chat is logged.
-**Not recording chat** (2.16.0): `record_chat=false` in the config file keeps what players say (chat, `/say`, `/me`) on
-the server: it isn't sent to the chat log or shown in Liveview. Web chat is off with it, since messages from the
-website and Discord are logged as chat. Joins, leaves, deaths and advancements are still logged unless
-`system_messages=false`, and so is the "tracked by mcstats.live" notice.
+The Fabric jars are for 1.20.1, 1.20.2, 1.20.3–1.20.4, 1.20.5–1.20.6, 1.21–1.21.1, 1.21.2–1.21.3, 1.21.4, 1.21.5, 1.21.6–1.21.8,
+1.21.9–1.21.10, 1.21.11, 26.1–26.1.2, 26.2, 26.3, 26.4 and 26.4.1. [Paper](#paper) and [Forge](#forge) list theirs.
 
-## How it gets to the dashboard
+Everything below is true of every edition unless it says otherwise. On Paper, read `plugins/mcstats/` wherever it says `config/`,
+and `plugins/` wherever it says `mods/`. A number like (2.17.0) is the version that added something;
+[CHANGELOG.md](CHANGELOG.md) has them all.
 
-```
-Minecraft server ── mod queues each message ──► every few seconds, one HTTPS POST
-                                                 to /api/ingest/chat on the Worker
-                    Worker ─────────────────────► the key (token=) says which server it's from; that
-                                                  server's own Durable Object checks it and stores the rows
-Dashboard ◄────────── /<server>/api/chat ◄─────── read by that server's Chat log page
+**Setting up:** [Setup](#setup-once) · [Settings](#settings) · [Limiting what the website can do](#limiting-what-the-website-can-do) · [Troubleshooting](#troubleshooting)
 
-Dashboard ── POST /<server>/api/chat/send ────► Worker checks the signed-in account may chat here
-                                     ──► that server's link object ──► the mod's WebSocket (/api/ingest/link)
-                                     ──► mod shows "[Web] <name> …" in game, answers ok, logs it as chat
-```
+**What it does:** [What it records](#what-it-records) · [How each part works](#how-each-part-works) · [Extensions](#extensions) · [In-game menus](#in-game-menus-mcstats) · [Liveview](#liveview) · [Moderation](#moderation-2260)
 
-The upload runs on a background thread, so the game never waits on it. If the dashboard can't be
-reached, messages wait and are retried with backoff. Anything still unsent at shutdown is saved to
-`config/mcstats-chat-pending.json` and sent after the next start. Each message has a unique id, so a
-retried batch is never stored twice.
-
-**Telling players** (2.5.0 or newer): once the server is connected, everyone on hears "[mcstats.live] This server's stats
-are tracked by mcstats.live. See them at <its page>" every 15 minutes, and each player 5 seconds after joining (a minute
-from 2.20.0 to 2.25.0). From 2.20.0, `notice_every_15_minutes=false` stops the one every 15 minutes; the one after joining
-is always sent;
-from 2.9.1 it has a second line inviting players to link a server of their own; from 2.9.3 that reads "Link your own server at
-mcstats.live", the name clickable.
-The one every 15 minutes goes in the chat log as a server message (2.9.1; before that neither did), since everyone on
-saw it (even with `system_messages=false`, from 2.9.2); the one after joining doesn't, since only that player did. The link comes from the dashboard: the web chat connection's greeting says it, and from
-2.7.1 every upload does too (the `X-MCS-Page` response header), so it shows with `web_chat=false` as well.
-
-## Updating itself (2.14.0, without a restart from 2.15.0)
-
-When a newer mcstats is out, and the server's owners have switched it on in the dashboard (Admin → Mod and commands →
-Updates; it's off unless they do), the mod downloads it, puts it in place of its own jar and, from 2.15.0, starts it
-at once while the server runs. Players stay on; the website's connection and any Liveview viewers reconnect. An update that
-can't start that way waits for the next restart, which the mod can do itself once nobody's on.
-
-**Downloading** (2.14.0):
-
-1. Each time the web chat connection opens, a dashboard with a newer release sends `{"type":"update", …}` (2.1.0, the
-   in-game notice). From the 2.14.0 dashboard it also has `auto: { version, jar, sha256, size, sig }` (`sig` from 2.35.0): the jar for exactly
-   this edition (Fabric, Paper or Forge) and this Minecraft version, by the User-Agent. There's no `auto` when the
-   server hasn't switched updating itself on (it's opt-in), or when no jar of the newest version is built for that
-   Minecraft version; the notice then asks for the update by hand as before. Switching it on or off on the dashboard
-   sends the message again, with or without `auto`, to a mod that's connected.
-2. From 2.35.0 the mod checks `sig`, the release's signature ([Signed releases](#signed-releases-2350)), and downloads nothing
-   without a good one. Then it (`AutoUpdater`) downloads `/downloads/<jar>` from the host it uploads to, without following redirects, into
-   `.mcstats-update-<version>.part` beside its jar, and checks the size and SHA-256.
-3. It renames its own jar to `<name>.jar.old`, then moves the download in as `<name of the new jar>.jar`. The old one
-   goes aside first: if the server died between the two steps it would start without mcstats, rather than with two
-   copies, which stops Fabric and Forge from starting at all. Loaders only load `.jar` files, so the `.old` and the
-   `.part` are never loaded. On Linux and macOS the running server keeps reading the renamed jar it has open.
-4. The next start removes the `.jar.old`, and warns in the log if another mcstats jar is in the same folder.
-
-### Signed releases (2.35.0)
-
-Every jar from 2.35.0 is signed with mcstats's release key (Ed25519). The private key is only on the computer releases are
-made on, not on the website or GitHub; the public one is built into the mod (`ReleaseKeys`) and in
-[release-key.pub.pem](release-key.pub.pem). What's signed is the jar's name, size and SHA-256, so an older jar, or one for
-other software, can't be passed off as the new version. The mod won't update itself to a jar that isn't signed: it says so in
-the log and on the dashboard, and goes on running as it is.
-
-To check a jar you downloaded yourself, get `mcstats-<version>-SHA256SUMS` and its `.sig` from the
-[release on GitHub](https://github.com/EmptyConsole/mcstats.live/releases), and `release-key.pub.pem`, into the same folder
-(needs OpenSSL 3 or newer):
-
-```bash
-openssl pkeyutl -verify -pubin -inkey release-key.pub.pem -rawin -in mcstats-2.35.0-SHA256SUMS -sigfile mcstats-2.35.0-SHA256SUMS.sig
-shasum -a 256 --ignore-missing -c mcstats-2.35.0-SHA256SUMS
-```
-
-The first should say `Signature Verified Successfully`, the second `OK` beside your jar.
-
-**For whoever releases the mod:** `npm run build:mod` signs the jars (`scripts/sign-release.mjs`) with
-`~/.config/mcstats/release-key.pem`, or the file `MCSTATS_RELEASE_KEY` names, and writes `mod/signatures/<version>.json`, which is
-committed with them. Without the key a version can't be released: `npm test` fails. Keep a backup of the key. If it's lost,
-servers from 2.35.0 can't update themselves until their owners put in a jar with a new key by hand. To change the
-key on purpose, add the new one to `ReleaseKeys` in a release signed with the old one.
-
-### Starting it without a restart (2.15.0)
-
-The mod is two parts:
-
-- **The shell** stays as the server started it: `dev.mcserverstats.shell` (`Shell`, the `Core` interface,
-  `CoreLoader`, `WhisperSuggestions`), the entry points and event code (`src/fabric`, `src/paper`, `src/forge`) and
-  the mixins (`src/mixin`, `forge.mixin`). It hands every event to `Shell.core()` when it comes and never names one of
-  the core's classes (`node scripts/mod-info.mjs --check`, run by `npm test`, fails if it does).
-- **The core** is everything else (the chat log, Liveview, the uploads, the updater), started through `CoreMain`.
-
-Once the new jar is in place, `Shell.live` loads that jar's core in a class loader of its own (`CoreLoader`: the core's
-classes from the new jar, everything else, the game's and the shell's included, from the loader the server gave the
-mod). If its `CoreMain.SHELL_API` equals the running `Shell.API`, then on the server thread the running core detaches
-(threads and connections stop, what's waiting to be sent is saved for the next one, mcstats menus close, its
-`/mcstats` and `/liveview` come out of the command tree), the new one attaches (as at a start, but without logging the
-server as started, and with players' sessions going on) and adds its commands, and players are sent the new command
-tree. Operators online are told "Now running X". If the new core fails to start, a fresh copy of the running one takes
-over again, and the new version waits for the restart.
-
-A release that changes the shell package bumps `Shell.API` (`mod-info --check` fails until it's bumped or the change is
-recorded with `node scripts/mod-info.mjs --accept-shell`, in `mod/shell-api.txt`); its jar then waits for a restart.
-Changes to the mixins or the loader code don't need a new API, but they only take effect at the restart.
-
-**Restarting for it**: with `auto_restart=when_empty`, an update waiting for a restart restarts the server once nobody
-has been on for 5 minutes (Fabric and Forge stop the server, as `/stop` does; Paper uses its own restart, which runs
-`restart-script` from spigot.yml when there is one). Only for servers that something starts again after they stop.
-The check runs every 20 seconds from a clock of its own rather than from server ticks, because an empty server stops
-ticking once `pause-when-empty-seconds` (1.21.2+) has passed.
-
-The mod tells the dashboard how it went (`{"type":"update_state","state","version","error"?,"note"?,"restart"?}`,
-states `off`, `downloading`, `staged`, `live`, `failed`, `manual`), shown under Admin → Mod and commands and in the
-update notice; operators in game are told "Update ready" when it waits for a restart.
-
-A failed download (no connection, a wrong hash) is tried again at the next reconnect after an hour. **Windows** won't
-rename a jar that's in use, so there the download is left beside the old jar as `<new jar>.pending` and the owner is
-told to swap them with the server stopped. Updating needs the web chat connection, which is open while web chat or
-Liveview is on. The config file's `auto_update=false` turns it all off, `update_without_restart=false` keeps updates
-for the next restart, and `auto_restart=when_empty` lets the mod do that restart; a file without those lines has
-`true`, `true` and `off`. Mods before 2.14.0 can't update themselves, and 2.14.0 can't start an update without a
-restart: going to 2.15.0 takes one more restart.
+**Underneath:** [How it gets to the dashboard](#how-it-gets-to-the-dashboard) · [Updating itself](#updating-itself-2140-without-a-restart-from-2150) · [Paper](#paper) · [Forge](#forge) · [Building](#building)
 
 ## Setup (once)
 
@@ -272,6 +72,389 @@ Admin → Network: that key says which server it is, so the `backend=` line does
 
 A message from the website goes to every server of the network; all but one are told `log: false`, so it's shown on
 each but logged once.
+
+## Settings
+
+In `config/mcstats-chat.properties` (`plugins/mcstats/mcstats-chat.properties` on Paper), which says what each one does too.
+
+| Key | |
+| --- | --- |
+| `token` | Your server's key from the dashboard's setup page (`mcs_…`) |
+| `backend` | On a network, this server's name on it ([Networks](#networks-2180)); blank on a single server (2.18.0) |
+| `record_chat` | `false` to keep players' chat, `/say` and `/me` out of the chat log and Liveview; web chat is then off too (2.16.0; default `true`) |
+| `afk_detection` | `false` to stop reporting who's AFK; the dashboard then shows no AFK time (2.17.0; default `true`; from 2.21.0 a file without it gets `afk_detection=true` added) |
+| `afk_after_minutes` | Minutes without input before a player is AFK, 1 to 60 (2.17.0; default `5`) |
+| `system_messages` | `false` to send only chat, without joins, leaves, deaths and advancements (default `true`) |
+| `web_chat` | `false` to stop showing chat sent from the dashboard (default `true`) |
+| `notice_every_15_minutes` | `false` to stop telling everyone on, every 15 minutes, that the server's stats are on mcstats.live; each player is still told once, 5 seconds after joining (2.20.0; default `true`) |
+| `notice_first_join_only` | `true` to send the message after joining only on a player's first join (2.24.0; default `false`; not in the file until you add it) |
+| `liveview` | `false` to turn Liveview off (default `true`; who may watch is set on the website, Admin → Roles) |
+| `liveview_control` | `false` to refuse commands and item moves from the dashboard, whoever they're from (default `true`) |
+| `liveview_commands` | `true` to let people with Liveview controls run console commands from the dashboard (2.35.0; `false` in a new file; an older file gets the line added with what it had, `true` unless `liveview_control=false`) |
+| `liveview_camera_chunks` | Chunks of terrain sent around a viewer's camera, 2 to 12 (default `8`) |
+| `liveview_entity_blocks` | How far from a viewer's camera mobs are sent, in blocks, 0 to 128 (default `64`) |
+| `liveview_client_jar` | A Minecraft client jar to read textures and mobs' shapes from; blank downloads the official one |
+| `resource_pack` | Where custom items' looks come from (2.5.0): pack addresses (`https://…`) or paths on the server (a .zip or a folder), separated by commas, the first winning; blank uses server.properties' `resource-pack` plus Nexo's, Oraxen's or ItemsAdder's pack |
+| `auto_update` | `false` to stop the mod downloading newer versions of itself ([Updating itself](#updating-itself-2140-without-a-restart-from-2150); 2.14.0; default `true`, but nothing is downloaded until Updates is switched on at Admin → Mod and commands) |
+| `update_without_restart` | `false` to keep a downloaded update for the next restart (2.15.0; default `true`) |
+| `auto_restart` | `when_empty` to restart the server for an update that needs it, once nobody has been on for 5 minutes; only if something starts it again (default `off`) |
+| `url` | Not in the file, and not needed: uploads go to `https://mcstats.live/api/ingest/chat`. Only add `url=` to send them to another copy of the site (a test one on your own computer, say), ending in `/api/ingest/chat` |
+
+A properties file made by an older version doesn't have every key; add the ones you want to change. From 2.35.0 the mod adds
+`liveview_commands` and `auto_update` to a file without them, with the value they already had.
+The on/off switches are picked up within a few seconds, like the rest; the two sizes and the client jar
+are read when the server starts. `liveview_player_chunks`, in files made before 2.25.0, does nothing any more: terrain is
+only sent around cameras.
+
+## Limiting what the website can do
+
+Three things on the website can act on your Minecraft server: mcstats can update itself, once you switch that on
+under Admin → Mod and commands; people with **Liveview controls** (owners and admins to start with) can move items; and they
+can run console commands, if `liveview_commands=true` is in your config file. It's `false` on a new server, and `true` on one set
+up before 2.35.0. So someone who got into an admin's account, or into mcstats.live itself, could use what's on too.
+
+If you'd rather the website couldn't do any of it, set these to `false` in `config/mcstats-chat.properties`
+(`plugins/mcstats/mcstats-chat.properties` on Paper):
+
+```properties
+auto_update=false
+liveview_control=false
+liveview_commands=false
+```
+
+They're picked up within a few seconds, with no restart, and nothing on the website can switch them back on. On a network,
+set them on every server. The mod adds any of these lines your file is missing (from 2.35.0), except `liveview_control`, which is
+on without its line.
+
+- `auto_update=false`: the mod never downloads or installs a newer version of itself. You're still told when one is out,
+  and put its jar in yourself.
+- `liveview_control=false`: nobody can run commands or move items from the website, whatever their role. Watching
+  through Liveview still works.
+- `liveview_commands=false`: nobody can run commands from the website; those with Liveview controls can still move items.
+
+Stats, the chat log and web chat work as before. From 2.35.0 the mod only updates itself to jars
+[signed](#signed-releases-2350) with a key the website doesn't have, so someone who broke into the website couldn't install
+their own code that way.
+
+## Troubleshooting
+
+Search the server console (latest.log) for `mcstats-chat`:
+
+| Console says | Meaning |
+| --- | --- |
+| nothing at all | The mod didn't load. Fabric: check that the jar is in `mods/`, that the server runs Fabric, and look for a Fabric error naming `mcstats_chat` near the top of the log. Forge: the same, with the Forge jar (`mcstats-forge-…`); a Forge error naming `mcstats_chat` says which Minecraft or Forge version it wants. Paper: check that the Paper jar (`mcstats-paper-…`) is in `plugins/`, and look for `mcstats` near the top of the log. |
+| `This mcstats jar is for Paper …, but this server runs …` | Paper: the jar is for another Minecraft version. Download the one for the server's version; if there isn't one, update Paper to a version there is. |
+| `Unsupported API version …` (naming `mcstats-paper-…`) | Paper: the jar is for a newer Minecraft than the server runs. Download the one for the server's version. |
+| `Created …/mcstats-chat.properties` on every start | The filled-in file isn't where the mod looks, or has a different name. It must be exactly `config/mcstats-chat.properties`. |
+| no `Sending chat to …` after the server starts | The file was found but `token=` is empty or misspelled. |
+| `Sending chat to …` then `Chat log connected` | Working. |
+| `Web chat connected` | Messages typed on the dashboard will show in game. |
+| `The dashboard lost the web chat connection; reconnecting` | 1.7.1 or newer: the dashboard said for 40 seconds that it no longer has the connection (usually just after a deploy); it reconnects by itself. |
+| `Web chat isn't connected: …` | Same reasons as below; the dashboard shows the message box as offline meanwhile. |
+| `Connected to the dashboard for Liveview (web chat is off, …)` | 2.8.0 or newer with `web_chat=false`: the connection is open for Liveview only. |
+| no `Web chat connected` at all | `web_chat=false` (and, from 2.8.0, `liveview=false`) in the config. From 2.7.0 the dashboard says web chat was turned off on the server, instead of that it isn't connected. |
+| `Liveview is on. Who may watch …` | Liveview is ready (2.22.0). Before that, `Liveview is ready but has no viewer key yet` meant it was waiting for `/liveview key viewer` in game. |
+| `Liveview connected to the dashboard`, `… is watching` | An admin opened the Liveview tab. |
+| `Liveview terrain is disabled: …` | The game's textures couldn't be fetched or packed; the rest of the line says why. Players, mobs and the feed still show. |
+| `Liveview's old keys file couldn't be read: …` | The keys file is damaged. From 2.22.0 Liveview works without it. |
+| `Couldn't send chat: …` | The rest of the line says which part is wrong. |
+
+To test a config file from your own computer, put a copy named `mcstats-chat.properties` in the repo root
+(it's gitignored) and run `node scripts/dev/test-chat-ingest.mjs`. It sends one test message the same way the
+mod does and says what's wrong, without printing the secrets. Add `--check` to test without storing anything,
+or pass another file's path.
+
+## What it records
+
+- **Chat**: public chat, `/say` and `/me`.
+- **Joins and leaves**, and the server starting and stopping.
+- **Deaths**: who died, how, who or what did it, and the weapon with its tooltip.
+- **Advancements**: the whole tree, and each online player's progress in it.
+- **Who's online**, with who's AFK (2.17.0) and who's vanished (2.33.0, Paper).
+- **Game stats** (2.19.0): blocks mined and placed, and mobs killed.
+- **Server performance** (2.19.0): TPS, MSPT, memory, entities and chunks.
+- **Join addresses** (2.19.0): the address each player typed to connect. Not their IP address.
+- **Gear**: armor, both hands, and the weapons and tools in a player's inventory, with how custom items look (2.5.0).
+- **Other plugins' stats**, when you have those plugins: see [Extensions](#extensions).
+- **Rewinds** (2.26.0): a short 3D recording when a player is flagged for cheating. See [Moderation](#moderation-2260).
+
+Let your players know chat is logged.
+
+### Not recorded
+
+- **Private messages** (`/msg`, `/tell`, `/w`) between players in game, unless your server's admins switch on
+  **Admins can see all whispers** (2.29.0; off to start with). See [Whispers](#whispers).
+- **`/teammsg` and every other command.**
+- **The rest of a player's inventory.** Admins can look at it live in [Liveview](#liveview), and only a rewind keeps it.
+
+### Turning parts off
+
+Each of these is a line in `config/mcstats-chat.properties`. [Settings](#settings) has them all.
+
+| Line | What stops |
+| --- | --- |
+| `record_chat=false` | What players say (chat, `/say`, `/me`) stays on the server: not in the chat log or Liveview. Web chat is off with it, since messages from the website and Discord are logged as chat (2.16.0) |
+| `system_messages=false` | Joins, leaves, deaths and advancements aren't logged. The "tracked by mcstats.live" notice still is |
+| `afk_detection=false` | Working out who's AFK |
+| `web_chat=false` | Messages from the website in game |
+| `liveview=false` | Liveview, and rewinds with it |
+
+## How each part works
+
+Everything here uses the same `token`, with nothing extra to set up. The addresses, like `/api/ingest/gear`, are next to the chat one.
+
+### Chat and server messages
+
+Names are sent as chat shows them, with the team's prefix and colors, so the dashboard can match. Deaths and advancements are sent
+styled as a whole, so a killer's name, a named weapon or an advancement's title keeps its color (1.1.0).
+
+**Messages sent to everyone one by one** (1.8.0). Some mods announce things by sending each player the message themselves (where a
+combat logger logged out, say) instead of broadcasting it. A system message that reaches every player on in the same tick is logged as a server
+message too.
+
+- With one player on, it's logged unless it answers something they did (a command, or anything else of theirs but a player leaving).
+- Action-bar messages and the mod's own whisper lines are never logged.
+- It uses a mixin on the player's system-message method, which only watches.
+
+### Deaths
+
+Each death also says how it happened, for the Combat page (1.4.0):
+
+- the game's own name for the cause (`death.attack.player.item`, `death.fell.accident.generic`, …);
+- who the game credits with it: a player's name and UUID, or a creature's type like `zombie`;
+- the named item it was done with, and the tooltip the game shows for it (1.5.0);
+- for a player's kill, the id of what the killer held, `air` for a bare hand (2.19.0).
+
+It's all read as the death message is broadcast. Deaths from older versions still count: the dashboard works
+out the killer from the message.
+
+### Advancements
+
+Sent to `/api/ingest/advancements` (1.6.0). The dashboard draws them as the tree at the bottom of each player's page.
+
+- **The tree**, as the game lays it out: every advancement's title, description, icon, frame, parent and position, data packs'
+  included. Sent when the server starts and after a data pack reload.
+- **Each online player's progress**: which they have and when they got each, and how far they are in the ones they're partway
+  through. Checked every 15 seconds, a few players at a time, and sent only when it changed, at most twice a minute per player.
+
+### Who's online
+
+Everyone in the server's tab list (UUID and name), sent to `/api/ingest/online` whenever it changes and every 20 seconds
+regardless, with an empty list when the server shuts down (1.7.0). The dashboard adds them to the players the server-list ping names,
+which can leave some out: it lists a sample at most, and players who turned off "Allow Server Listings" appear as "Anonymous Player".
+
+### Who's AFK
+
+A player is AFK after `afk_after_minutes` (5 by default) with no input of their own (2.17.0). Nobody is kicked or told anything in game.
+
+- **Counts as being there**: turning the camera, pressing or letting go of a movement key, jump, sneak or sprint, switching hotbar slot, moving items
+  in an inventory, chatting or running a command.
+- **Doesn't count**: being moved (water, pistons, minecarts), a held-down key, and clicking in place.
+- **On Minecraft 1.21.1 and older** the server isn't told which keys are down, so it goes by the camera, hotbar, inventory,
+  sneaking, chat and commands.
+
+### Game stats, performance and join addresses
+
+These go with the online list (2.19.0):
+
+| Field | What it is |
+| --- | --- |
+| `stats` | Each player's totals from the game's own statistics: `mined` (every block's "Mined"), `placed` (every block item's "Used") and `mob_kills`. Sent every 5 minutes for players whose numbers changed, and once more when a player leaves |
+| `perf` | How the server is running, every 15 seconds: `tps` (counted by the mod), `mspt` (the game's average tick time), `ram` and `ram_max` in MB, `entities`, `chunks` |
+| `host` | The address each player typed to connect. Paper keeps it; on Fabric and Forge a mixin reads it from the handshake |
+
+### Gear
+
+Each online player's armor (with trims and dye), both hands, and the weapons and tools in their inventory,
+sent to `/api/ingest/gear` (1.2.0). It's checked every 10 seconds, a few players at a time, and sent only when it
+changed, at most once a minute per player.
+
+From 2.5.0:
+
+- bows, crossbows, hoes, fishing rods, sticks, blaze and breeze rods and MMOItems weapons count as weapons;
+- each item says its MMOItems type, id and tier, and a player head its skin;
+- worn armor, and anything named, with lore or from MMOItems, comes with its tooltip.
+
+### Custom item looks
+
+An item or armor piece the server's resource pack draws differently is sent with how the pack draws it (2.5.0): its pictures and how
+it's held, or its 3D model, and armor's equipment pictures.
+
+- **What counts**: its own `item_model`, `custom_model_data` picking a pack model, its own equipment asset, or the pack replacing the
+  game's picture.
+- **Which pack**: the `resource_pack` setting's, or else server.properties' `resource-pack` plus Nexo's, Oraxen's or ItemsAdder's
+  generated pack (`plugins/Nexo/pack/pack.zip`, `plugins/Oraxen/pack/pack.zip`, `plugins/ItemsAdder/output/generated.zip`).
+- **How it's read**: downloaded (at most 512 MB) into `config/mcstats-pack-cache` and checked again every 6 hours, on a background
+  thread. Until that's done, items are sent without their look.
+- **What's uploaded**: only the pictures and models the dashboard says it lacks, by their SHA-1, to `/api/ingest/pack`.
+
+### Web chat
+
+People signed in to the dashboard who may chat there (Admin → Roles) can type in the Chat log, as the player their account is linked
+to (1.3.0). It's on from the start; `web_chat=false` turns it off within a few seconds, and the dashboard says so.
+
+- The mod keeps one WebSocket open to `/api/ingest/link` and shows each message to everyone as `[Web] <name> message`, the name in its
+  team's colors. Accounts set to chat as Admin show as `[Web] [Admin] message`.
+- It's logged like other chat, with a "web" tag on the dashboard.
+- If the server isn't connected, the dashboard says so and nothing is queued.
+- A message the server was too busy to show within 4 seconds is dropped, rather than shown after the sender was told it failed (1.6.1).
+  If no answer comes in time, the dashboard keeps the message as "sending…" and watches the log for it before saying it failed.
+
+### Whispers
+
+**From the website** (1.8.0): `/w Name text` (or `/msg`, `/tell`) typed on the dashboard is shown only to Name, as
+`[Web] Sender whispers to you: text`.
+
+**To someone on the website** (1.8.0): a whisper typed in game to someone who isn't on the server but has the dashboard open goes to their
+page, and the sender sees `[Web] You whisper to Name: text`. Tab after `/w`, `/msg` or `/tell` suggests those players too, marked
+`<web>`. This uses a mixin on the game's command handler, which only steps in for those whispers; if it can't apply, only that stops
+working.
+
+**Between players in game**: left alone and not recorded, unless your server's admins switch on **Admins can see all whispers** (2.29.0; Admin →
+Chat and deaths → Web chat).
+
+- Those whispers then go to the Chat log for the server's admins only, with plugins' names for them (`/pm`, `/r` and so on).
+- They're read from the command as it's typed, so one a plugin then stops (a muted player's) is there too.
+- The dashboard tells the mod whether it's on (`{"type":"whispers","log":…}`), and it's never on with `record_chat=false`.
+
+### Telling players
+
+Once the server is connected, players hear "[mcstats.live] This server's stats are tracked by mcstats.live. See them at <its page>",
+with a second line inviting them to link a server of their own (2.5.0).
+
+- **5 seconds after joining**, to that player. This one is always sent, and isn't logged.
+- **Every 15 minutes**, to everyone on. It goes in the chat log as a server message, even with `system_messages=false`.
+  `notice_every_15_minutes=false` stops it (2.20.0).
+
+The link comes from the dashboard, in the web chat connection's greeting and with every upload (the `X-MCS-Page` response header), so it shows with
+`web_chat=false` too.
+
+## Extensions
+
+What the mod reads from other plugins, mods and datapacks. Each part is sent only when that plugin is on your server, and most show on
+the dashboard through an extension you can switch on or off at Admin → Extensions.
+
+| Works with | What you get | Editions |
+| --- | --- | --- |
+| [LuckPerms](#luckperms) | Players' groups | All |
+| [Nueva Eggs](#nueva-eggs-egg-smp) | Each player's egg | All |
+| [EssentialsX and other vanish plugins](#vanish-essentialsx-and-others) | Vanished players stay hidden | Paper |
+| [MMOCore](#mmocore-and-other-rpg-stats) | Level, class, professions, skills and more | Paper |
+| [Vault and Sky Banker](#money-vault-and-sky-banker) | Players' money | Paper |
+| [Wystern Collections](#wystern-collections) | Collections | Paper |
+| [WysternKills](#wysternkills) | Bounties and PvP stats | Paper |
+| [WysternFishing](#wysternfishing) | Catches and top fishers | Paper |
+| [WysternClasses](#wysternclasses) | Each player's class | Paper |
+
+Everything from MMOCore down is read through [PlaceholderAPI](https://modrinth.com/plugin/placeholderapi), so it needs that too. Its settings are
+in one file: [RPG settings](#rpg-settings).
+
+**Whatever you set there is shown to everyone who can see the dashboard.** Never add `%player_ip%` or anything else private.
+
+### LuckPerms
+
+Each player in the online report has `group`, their primary group's name in lower case (2.9.0). The report also has `groups: [{ id, name?, weight?, color?,
+prefix? }]`: each group's display name, weight, the first color in its prefix as `#rrggbb`, and the prefix without colors, read at most
+once a minute. It's read through LuckPerms' API by reflection, so the mod needs nothing to build or run without it.
+
+### Nueva Eggs (Egg SMP)
+
+Each player's egg type, level and energy go with their gear (1.4.0), read from the egg mod's scoreboard scores (`egg.type`, `egg.tier`,
+`egg.energy`), and so do the eggs in their inventory. Nothing is sent if those scores don't exist.
+
+### Vanish (EssentialsX and others)
+
+Players hidden by EssentialsX's `/vanish`, or by another plugin that sets the usual "vanished" mark, are marked in the online list
+(2.33.0; Paper and its forks). The dashboard shows them only to the server's admins and counts none of that time.
+
+### MMOCore and other RPG stats
+
+With MMOCore and PlaceholderAPI's MMOCore placeholders, each player's gear report has an `rpg` part for their page (2.5.0). It's read on the
+server thread with the rest of the report: one PlaceholderAPI call per player, or two when skills or stats need a second look.
+
+| Shown | Placeholders |
+| --- | --- |
+| Level, experience, experience for the next level, % of the way | `%mmocore_level%`, `%mmocore_experience%`, `%mmocore_next_level%`, `%mmocore_level_percent%` |
+| Class (name, colour, icon and max level from `classes/<id>.yml`) | `%mmocore_class_id%`, `%mmocore_class%` |
+| Mana's name | `%mmocore_mana_name%` |
+| Most health, mana, stamina, stellium (never the current amounts) | `%mmocore_stat_max_health%` and so on |
+| Points to spend | `%mmocore_skill_points%`, `%mmocore_class_points%`, `%mmocore_attribute_points%`, `%mmocore_attribute_reallocation_points%`, `%mmocore_skill_tree_points_global%` |
+| Each attribute in `attributes.yml` | `%mmocore_attribute_<id>%`, `%mmocore_attribute_points_spent_<id>%` |
+| Each profession in `professions/` | `%mmocore_profession_<id>%`, `%mmocore_profession_percent_<id>%`, `%mmocore_profession_experience_<id>%`, `%mmocore_profession_next_level_<id>%` |
+| Stats (the `stats` setting) | `%mmocore_stat_<id>%`, else `%mythiclib_stat_<id>%` |
+| Bound skills | `%mmocore_bound_<n>%`, `%mmocore_id_bound_<n>%`, `%mmocore_skill_level_<id>%` |
+| Guild, party, quest | `%mmocore_guild_name%`, `%mmocore_guild_tag%`, `%mmocore_party_member_<n>%`, `%mmocore_quest%`, `%mmocore_quest_progress%`, `%mmocore_quest_objective%` |
+
+Which attributes, professions and classes there are is read from MMOCore's files every 5 minutes. Without MMOCore, only your own
+placeholders are sent.
+
+### Money (Vault and Sky Banker)
+
+Goes with the RPG stats as `money: [{ id, name, v, t, total?, bank? }]` (2.9.0):
+
+| Currency | Placeholders |
+| --- | --- |
+| Balance (`balance`), with Vault | `%vault_eco_balance%` (PlaceholderAPI's Vault expansion), else Sky Banker's `%skybanker_purse%` |
+| Bank (`bank`), with Sky Banker (`Sky_Banker`) | `%skybanker_balance%`, and for its account `%skybanker_account%`, `_level%`, `_limit%`, `_space_left%`, `_progress%`, `_interest_timer%`, `_next_upgrade_cost%` |
+| Your own (`c1` … `c6`) | `money_1` … `money_6` |
+
+- Numbers are read as the plugins write them: "1,234,567" (Sky Banker), "1234.5" (Vault), "1.2k", "$1,234" and "1.000.000" all work.
+- Sky Banker answers only for players who are online, which is when the mod reads anyway.
+- The dashboard works out a player's total. PlaceholderAPI Math can't add Sky Banker's numbers (they have thousands separators), so a
+  Math currency of your own should use `{vault_eco_balance}` and the like, marked `nototal`.
+
+### Wystern Collections
+
+List the ids from its `collections.yml` under their categories in the `collections_<category>` lines (2.9.0). They're read once a minute per player,
+since there can be a hundred of them.
+
+- **Sent as** `collections: { cats: [{ id, items: [{ id, name, l, a, n, p, m }] }], tiers, started, maxed, total, rank }`.
+- **Read from** `%<prefix>_<id>_level%`, `_amount%`, `_next%`, `_levelpercent%`, `_maxlevel%`, `_name%`, and `%<prefix>_tiers%`,
+  `_started%`, `_maxed%`, `_total%`, `_global_rank%`.
+
+### WysternKills
+
+Shown by the WysternCraft Combat extension (2.10.0). Asked for only while PlaceholderAPI has the `wysternkills` expansion.
+
+- **Sent as** `pvp: { bounty, bounty_text, bounty_short, rank, streak, kills, deaths, kdr }`.
+- **Read from** `%wysternkills_bounty%`, `_bounty_formatted%`, `_bounty_short%`, `_rank%` (left out when it's `-`, no bounty),
+  `_streak%`, `_kills%`, `_deaths%` and `_kdr%`.
+
+### WysternFishing
+
+Shown by the WysternCraft Fishing extension (2.11.0). Asked for only while PlaceholderAPI has the `wysternfishing` expansion.
+
+- **Sent as** `fishing: { catches, unique, creatures, rank: { catches?, unique?, creatures? }, top? }`.
+- **Read from** `%wysternfishing_catches%`, `_unique%`, `_creatures%` and `_rank_<kind>%` (left out when it's `-`, unranked).
+- **`top`** is the plugin's top ten of each kind, `{ kind: [[name, value]] }` from `%wysternfishing_top_<kind>_<n>_name%` and
+  `_value%`, read at most once a minute. It's the same for everyone, so it goes only with the report of the online player whose UUID sorts first.
+
+### WysternClasses
+
+Shown by the WysternCraft Classes extension (2.12.0). Asked for only while PlaceholderAPI has the `wysternclasses` expansion.
+
+- **Sent as** `wysternclass`: the player's class without its colors, or `""` when they have none, so the dashboard can tell a player
+  without a class from a server without the plugin.
+- **Read from** `%wysternclasses_class%`.
+
+### RPG settings
+
+In `plugins/mcstats/mcstats-rpg.properties`, made the first time PlaceholderAPI is found. Saved changes are picked up within a few seconds.
+
+| Key | |
+| --- | --- |
+| `enabled` | `false` to send no RPG stats (default `true`) |
+| `mmocore_folder` | Where MMOCore's files are; blank is `plugins/MMOCore` |
+| `stats` | The stat ids to show, separated by commas; blank is the usual ones (health, mana, stamina and stellium with their regeneration, damage of each kind, attack speed, armor, defense, crits, dodge, parry, block, cooldown reduction, speed, luck) |
+| `skill_slots` | How many bound skill slots to show, 0 to 12 (default `8`) |
+| `extra_1` … `extra_16` | Your own placeholders, from any plugin, as `Label\|%placeholder%` (e.g. `Coins\|%vault_eco_balance_formatted%`) |
+| `money` | `auto` (the default, and what a file from before 2.9.0 gets): the balance and Sky Banker's bank; `off`: no money |
+| `money_1` … `money_6` | Currencies of your own (2.9.0), as `Label\|%placeholder%`, the placeholder giving a number; add `\|nototal` to leave one out of the total |
+| `collections_prefix` | The collections plugin's placeholder prefix (2.9.0; default `wysterncollections`) |
+| `collections_<category>` | Its collections in that category, by id, separated by commas (2.9.0), e.g. `collections_mining=cobblestone,coal,diamond` |
+| `wysternkills` | `auto` (the default, and what a file from before 2.10.0 gets): WysternKills' bounties and PvP stats whenever its placeholders are there; `off`: never |
+| `wysternfishing` | `auto` (the default, and what a file from before 2.11.0 gets): WysternFishing's catches whenever its placeholders are there; `off`: never |
+| `wysternclasses` | `auto` (the default, and what a file from before 2.12.0 gets): WysternClasses' class whenever its placeholders are there; `off`: never |
 
 ## In-game menus (/mcstats)
 
@@ -437,6 +620,115 @@ written from their published APIs, so if yours is named but its alerts make no r
 
 A 10-second rewind is one to three megabytes.
 
+## How it gets to the dashboard
+
+```
+Minecraft server ── mod queues each message ──► every few seconds, one HTTPS POST
+                                                 to /api/ingest/chat on the Worker
+                    Worker ─────────────────────► the key (token=) says which server it's from; that
+                                                  server's own Durable Object checks it and stores the rows
+Dashboard ◄────────── /<server>/api/chat ◄─────── read by that server's Chat log page
+
+Dashboard ── POST /<server>/api/chat/send ────► Worker checks the signed-in account may chat here
+                                     ──► that server's link object ──► the mod's WebSocket (/api/ingest/link)
+                                     ──► mod shows "[Web] <name> …" in game, answers ok, logs it as chat
+```
+
+The upload runs on a background thread, so the game never waits on it. If the dashboard can't be
+reached, messages wait and are retried with backoff. Anything still unsent at shutdown is saved to
+`config/mcstats-chat-pending.json` and sent after the next start. Each message has a unique id, so a
+retried batch is never stored twice.
+
+## Updating itself (2.14.0, without a restart from 2.15.0)
+
+When a newer mcstats is out, and the server's owners have switched it on in the dashboard (Admin → Mod and commands →
+Updates; it's off unless they do), the mod downloads it, puts it in place of its own jar and, from 2.15.0, starts it
+at once while the server runs. Players stay on; the website's connection and any Liveview viewers reconnect. An update that
+can't start that way waits for the next restart, which the mod can do itself once nobody's on.
+
+**Downloading** (2.14.0):
+
+1. Each time the web chat connection opens, a dashboard with a newer release sends `{"type":"update", …}` (2.1.0, the
+   in-game notice). From the 2.14.0 dashboard it also has `auto: { version, jar, sha256, size, sig }` (`sig` from 2.35.0): the jar for exactly
+   this edition (Fabric, Paper or Forge) and this Minecraft version, by the User-Agent. There's no `auto` when the
+   server hasn't switched updating itself on (it's opt-in), or when no jar of the newest version is built for that
+   Minecraft version; the notice then asks for the update by hand as before. Switching it on or off on the dashboard
+   sends the message again, with or without `auto`, to a mod that's connected.
+2. From 2.35.0 the mod checks `sig`, the release's signature ([Signed releases](#signed-releases-2350)), and downloads nothing
+   without a good one. Then it (`AutoUpdater`) downloads `/downloads/<jar>` from the host it uploads to, without following redirects, into
+   `.mcstats-update-<version>.part` beside its jar, and checks the size and SHA-256.
+3. It renames its own jar to `<name>.jar.old`, then moves the download in as `<name of the new jar>.jar`. The old one
+   goes aside first: if the server died between the two steps it would start without mcstats, rather than with two
+   copies, which stops Fabric and Forge from starting at all. Loaders only load `.jar` files, so the `.old` and the
+   `.part` are never loaded. On Linux and macOS the running server keeps reading the renamed jar it has open.
+4. The next start removes the `.jar.old`, and warns in the log if another mcstats jar is in the same folder.
+
+### Signed releases (2.35.0)
+
+Every jar from 2.35.0 is signed with mcstats's release key (Ed25519). The private key is only on the computer releases are
+made on, not on the website or GitHub; the public one is built into the mod (`ReleaseKeys`) and in
+[release-key.pub.pem](release-key.pub.pem). What's signed is the jar's name, size and SHA-256, so an older jar, or one for
+other software, can't be passed off as the new version. The mod won't update itself to a jar that isn't signed: it says so in
+the log and on the dashboard, and goes on running as it is.
+
+To check a jar you downloaded yourself, get `mcstats-<version>-SHA256SUMS` and its `.sig` from the
+[release on GitHub](https://github.com/EmptyConsole/mcstats.live/releases), and `release-key.pub.pem`, into the same folder
+(needs OpenSSL 3 or newer):
+
+```bash
+openssl pkeyutl -verify -pubin -inkey release-key.pub.pem -rawin -in mcstats-2.35.0-SHA256SUMS -sigfile mcstats-2.35.0-SHA256SUMS.sig
+shasum -a 256 --ignore-missing -c mcstats-2.35.0-SHA256SUMS
+```
+
+The first should say `Signature Verified Successfully`, the second `OK` beside your jar.
+
+**For whoever releases the mod:** `npm run build:mod` signs the jars (`scripts/sign-release.mjs`) with
+`~/.config/mcstats/release-key.pem`, or the file `MCSTATS_RELEASE_KEY` names, and writes `mod/signatures/<version>.json`, which is
+committed with them. Without the key a version can't be released: `npm test` fails. Keep a backup of the key. If it's lost,
+servers from 2.35.0 can't update themselves until their owners put in a jar with a new key by hand. To change the
+key on purpose, add the new one to `ReleaseKeys` in a release signed with the old one.
+
+### Starting it without a restart (2.15.0)
+
+The mod is two parts:
+
+- **The shell** stays as the server started it: `dev.mcserverstats.shell` (`Shell`, the `Core` interface,
+  `CoreLoader`, `WhisperSuggestions`), the entry points and event code (`src/fabric`, `src/paper`, `src/forge`) and
+  the mixins (`src/mixin`, `forge.mixin`). It hands every event to `Shell.core()` when it comes and never names one of
+  the core's classes (`node scripts/mod-info.mjs --check`, run by `npm test`, fails if it does).
+- **The core** is everything else (the chat log, Liveview, the uploads, the updater), started through `CoreMain`.
+
+Once the new jar is in place, `Shell.live` loads that jar's core in a class loader of its own (`CoreLoader`: the core's
+classes from the new jar, everything else, the game's and the shell's included, from the loader the server gave the
+mod). If its `CoreMain.SHELL_API` equals the running `Shell.API`, then on the server thread the running core detaches
+(threads and connections stop, what's waiting to be sent is saved for the next one, mcstats menus close, its
+`/mcstats` and `/liveview` come out of the command tree), the new one attaches (as at a start, but without logging the
+server as started, and with players' sessions going on) and adds its commands, and players are sent the new command
+tree. Operators online are told "Now running X". If the new core fails to start, a fresh copy of the running one takes
+over again, and the new version waits for the restart.
+
+A release that changes the shell package bumps `Shell.API` (`mod-info --check` fails until it's bumped or the change is
+recorded with `node scripts/mod-info.mjs --accept-shell`, in `mod/shell-api.txt`); its jar then waits for a restart.
+Changes to the mixins or the loader code don't need a new API, but they only take effect at the restart.
+
+**Restarting for it**: with `auto_restart=when_empty`, an update waiting for a restart restarts the server once nobody
+has been on for 5 minutes (Fabric and Forge stop the server, as `/stop` does; Paper uses its own restart, which runs
+`restart-script` from spigot.yml when there is one). Only for servers that something starts again after they stop.
+The check runs every 20 seconds from a clock of its own rather than from server ticks, because an empty server stops
+ticking once `pause-when-empty-seconds` (1.21.2+) has passed.
+
+The mod tells the dashboard how it went (`{"type":"update_state","state","version","error"?,"note"?,"restart"?}`,
+states `off`, `downloading`, `staged`, `live`, `failed`, `manual`), shown under Admin → Mod and commands and in the
+update notice; operators in game are told "Update ready" when it waits for a restart.
+
+A failed download (no connection, a wrong hash) is tried again at the next reconnect after an hour. **Windows** won't
+rename a jar that's in use, so there the download is left beside the old jar as `<new jar>.pending` and the owner is
+told to swap them with the server stopped. Updating needs the web chat connection, which is open while web chat or
+Liveview is on. The config file's `auto_update=false` turns it all off, `update_without_restart=false` keeps updates
+for the next restart, and `auto_restart=when_empty` lets the mod do that restart; a file without those lines has
+`true`, `true` and `off`. Mods before 2.14.0 can't update themselves, and 2.14.0 can't start an update without a
+restart: going to 2.15.0 takes one more restart.
+
 ## Paper
 
 The same mod as a Paper plugin, `mcstats-paper-<version>+mc<minecraft>.jar`, built from the same source (from 2.4.0).
@@ -506,180 +798,6 @@ there, and refuse whoever may not use them.
 
 The mod's User-Agent ends in `Forge` (`mcstats-chat/2.6.0 (Minecraft 1.20.1) Forge`), so the dashboard offers Forge jars
 in its update notices and on Admin → Mod and commands.
-
-## RPG stats (Paper)
-
-With [PlaceholderAPI](https://modrinth.com/plugin/placeholderapi) installed (2.5.0 or newer), each player's gear report
-carries an `rpg` part for their dashboard page, read through PlaceholderAPI on the server thread with the rest of the
-report (one PlaceholderAPI call per player, two when skills or stats need a second look). With MMOCore (and
-PlaceholderAPI's MMOCore placeholders) it has:
-
-| Shown | Placeholders |
-| --- | --- |
-| Level, experience, experience for the next level, % of the way | `%mmocore_level%`, `%mmocore_experience%`, `%mmocore_next_level%`, `%mmocore_level_percent%` |
-| Class (name, colour, icon and max level from `classes/<id>.yml`) | `%mmocore_class_id%`, `%mmocore_class%` |
-| Mana's name | `%mmocore_mana_name%` |
-| Most health, mana, stamina, stellium (never the current amounts) | `%mmocore_stat_max_health%` and so on |
-| Points to spend | `%mmocore_skill_points%`, `%mmocore_class_points%`, `%mmocore_attribute_points%`, `%mmocore_attribute_reallocation_points%`, `%mmocore_skill_tree_points_global%` |
-| Each attribute in `attributes.yml` | `%mmocore_attribute_<id>%`, `%mmocore_attribute_points_spent_<id>%` |
-| Each profession in `professions/` | `%mmocore_profession_<id>%`, `%mmocore_profession_percent_<id>%`, `%mmocore_profession_experience_<id>%`, `%mmocore_profession_next_level_<id>%` |
-| Stats (the `stats` setting) | `%mmocore_stat_<id>%`, else `%mythiclib_stat_<id>%` |
-| Bound skills | `%mmocore_bound_<n>%`, `%mmocore_id_bound_<n>%`, `%mmocore_skill_level_<id>%` |
-| Guild, party, quest | `%mmocore_guild_name%`, `%mmocore_guild_tag%`, `%mmocore_party_member_<n>%`, `%mmocore_quest%`, `%mmocore_quest_progress%`, `%mmocore_quest_objective%` |
-
-Which attributes, professions and classes there are is read from MMOCore's files every 5 minutes. Without MMOCore,
-only your own placeholders are sent. The settings are in `plugins/mcstats/mcstats-rpg.properties`, made the first time
-PlaceholderAPI is found; saved changes are picked up within a few seconds:
-
-| Key | |
-| --- | --- |
-| `enabled` | `false` to send no RPG stats (default `true`) |
-| `mmocore_folder` | Where MMOCore's files are; blank is `plugins/MMOCore` |
-| `stats` | The stat ids to show, separated by commas; blank is the usual ones (health, mana, stamina and stellium with their regeneration, damage of each kind, attack speed, armor, defense, crits, dodge, parry, block, cooldown reduction, speed, luck) |
-| `skill_slots` | How many bound skill slots to show, 0 to 12 (default `8`) |
-| `extra_1` … `extra_16` | Your own placeholders, from any plugin, as `Label\|%placeholder%` (e.g. `Coins\|%vault_eco_balance_formatted%`) |
-| `money` | `auto` (the default, and what a file from before 2.9.0 gets): the balance and Sky Banker's bank; `off`: no money |
-| `money_1` … `money_6` | Currencies of your own (2.9.0), as `Label\|%placeholder%`, the placeholder giving a number; add `\|nototal` to leave one out of the total |
-| `collections_prefix` | The collections plugin's placeholder prefix (2.9.0; default `wysterncollections`) |
-| `collections_<category>` | Its collections in that category, by id, separated by commas (2.9.0), e.g. `collections_mining=cobblestone,coal,diamond` |
-| `wysternkills` | `auto` (the default, and what a file from before 2.10.0 gets): WysternKills' bounties and PvP stats whenever its placeholders are there; `off`: never |
-| `wysternfishing` | `auto` (the default, and what a file from before 2.11.0 gets): WysternFishing's catches whenever its placeholders are there; `off`: never |
-| `wysternclasses` | `auto` (the default, and what a file from before 2.12.0 gets): WysternClasses' class whenever its placeholders are there; `off`: never |
-
-**Whatever you set there is shown to everyone who can see the dashboard.** Never add `%player_ip%` or anything else
-private.
-
-**LuckPerms groups** (2.9.0, every edition, not only Paper): with LuckPerms installed, each player in the online report
-has `group` (their primary group's name, lower case), and the report has `groups: [{ id, name?, weight?, color?, prefix? }]`
-(display name, weight, the first colour in the group's prefix as `#rrggbb`, the prefix without colours), read at most once
-a minute. Read through LuckPerms' API by reflection, so the mod needs nothing to build or run without it.
-
-**Money** (2.9.0) goes with the RPG stats as `money: [{ id, name, v, t, total?, bank? }]`:
-
-| Currency | Placeholders |
-| --- | --- |
-| Balance (`balance`), with Vault | `%vault_eco_balance%` (PlaceholderAPI's Vault expansion), else Sky Banker's `%skybanker_purse%` |
-| Bank (`bank`), with Sky Banker (`Sky_Banker`) | `%skybanker_balance%`, and for its account `%skybanker_account%`, `_level%`, `_limit%`, `_space_left%`, `_progress%`, `_interest_timer%`, `_next_upgrade_cost%` |
-| Your own (`c1` … `c6`) | `money_1` … `money_6` |
-
-Numbers are read as the plugins write them: "1,234,567" (Sky Banker), "1234.5" (Vault), "1.2k", "$1,234" and
-"1.000.000" all work. Sky Banker answers only for players who are online, which is when the mod reads anyway.
-A player's total is worked out by the dashboard; PlaceholderAPI Math can't add Sky Banker's numbers (they have
-thousands separators), so a Math currency of your own should use `{vault_eco_balance}` and the like, marked `nototal`.
-
-**Collections** (2.9.0) are read once a minute per player (there can be a hundred of them), for the ids in the
-`collections_<category>` lines, as `collections: { cats: [{ id, items: [{ id, name, l, a, n, p, m }] }], tiers,
-started, maxed, total, rank }` from `%<prefix>_<id>_level%`, `_amount%`, `_next%`, `_levelpercent%`, `_maxlevel%`,
-`_name%` and `%<prefix>_tiers%`, `_started%`, `_maxed%`, `_total%`, `_global_rank%`. For Wystern Collections, list
-the ids from its collections.yml under their categories.
-
-**WysternKills** (2.10.0) goes with the RPG stats as `pvp: { bounty, bounty_text, bounty_short, rank, streak, kills,
-deaths, kdr }`, from `%wysternkills_bounty%`, `_bounty_formatted%`, `_bounty_short%`, `_rank%` (left out when it's `-`,
-no bounty), `_streak%`, `_kills%`, `_deaths%` and `_kdr%`. It's asked for only while PlaceholderAPI has the
-`wysternkills` expansion registered. The dashboard's WysternCraft Combat extension shows it.
-
-**WysternFishing** (2.11.0) goes with the RPG stats as `fishing: { catches, unique, creatures, rank: { catches?, unique?,
-creatures? }, top? }`, from `%wysternfishing_catches%`, `_unique%`, `_creatures%` and `_rank_<kind>%` (left out when
-it's `-`, unranked). `top` is the plugin's top ten of each kind, `{ kind: [[name, value]] }` from
-`%wysternfishing_top_<kind>_<n>_name%` and `_value%`, read at most once a minute; since it's the same for everyone, it
-goes only with the report of the online player whose UUID sorts first. It's asked for only while PlaceholderAPI has the
-`wysternfishing` expansion registered. The dashboard's WysternCraft Fishing extension shows it.
-
-**WysternClasses** (2.12.0) goes with the RPG stats as `wysternclass`: the player's class from
-`%wysternclasses_class%` without its colours, or `""` when they have none (the placeholder is empty or says `None`),
-so the dashboard can tell a player without a class from a server without the plugin. It's asked for only while
-PlaceholderAPI has the `wysternclasses` expansion registered. The dashboard's WysternCraft Classes extension shows it.
-
-## Limiting what the website can do
-
-Three things on the website can act on your Minecraft server: mcstats can update itself, once you switch that on
-under Admin → Mod and commands; people with **Liveview controls** (owners and admins to start with) can move items; and they
-can run console commands, if `liveview_commands=true` is in your config file. It's `false` on a new server, and `true` on one set
-up before 2.35.0. So someone who got into an admin's account, or into mcstats.live itself, could use what's on too.
-
-If you'd rather the website couldn't do any of it, set these to `false` in `config/mcstats-chat.properties`
-(`plugins/mcstats/mcstats-chat.properties` on Paper):
-
-```properties
-auto_update=false
-liveview_control=false
-liveview_commands=false
-```
-
-They're picked up within a few seconds, with no restart, and nothing on the website can switch them back on. On a network,
-set them on every server. The mod adds any of these lines your file is missing (from 2.35.0), except `liveview_control`, which is
-on without its line.
-
-- `auto_update=false`: the mod never downloads or installs a newer version of itself. You're still told when one is out,
-  and put its jar in yourself.
-- `liveview_control=false`: nobody can run commands or move items from the website, whatever their role. Watching
-  through Liveview still works.
-- `liveview_commands=false`: nobody can run commands from the website; those with Liveview controls can still move items.
-
-Stats, the chat log and web chat work as before. From 2.35.0 the mod only updates itself to jars
-[signed](#signed-releases-2350) with a key the website doesn't have, so someone who broke into the website couldn't install
-their own code that way.
-
-## Troubleshooting
-
-Search the server console (latest.log) for `mcstats-chat`:
-
-| Console says | Meaning |
-| --- | --- |
-| nothing at all | The mod didn't load. Fabric: check that the jar is in `mods/`, that the server runs Fabric, and look for a Fabric error naming `mcstats_chat` near the top of the log. Forge: the same, with the Forge jar (`mcstats-forge-…`); a Forge error naming `mcstats_chat` says which Minecraft or Forge version it wants. Paper: check that the Paper jar (`mcstats-paper-…`) is in `plugins/`, and look for `mcstats` near the top of the log. |
-| `This mcstats jar is for Paper …, but this server runs …` | Paper: the jar is for another Minecraft version. Download the one for the server's version; if there isn't one, update Paper to a version there is. |
-| `Unsupported API version …` (naming `mcstats-paper-…`) | Paper: the jar is for a newer Minecraft than the server runs. Download the one for the server's version. |
-| `Created …/mcstats-chat.properties` on every start | The filled-in file isn't where the mod looks, or has a different name. It must be exactly `config/mcstats-chat.properties`. |
-| no `Sending chat to …` after the server starts | The file was found but `token=` is empty or misspelled. |
-| `Sending chat to …` then `Chat log connected` | Working. |
-| `Web chat connected` | Messages typed on the dashboard will show in game. |
-| `The dashboard lost the web chat connection; reconnecting` | 1.7.1 or newer: the dashboard said for 40 seconds that it no longer has the connection (usually just after a deploy); it reconnects by itself. |
-| `Web chat isn't connected: …` | Same reasons as below; the dashboard shows the message box as offline meanwhile. |
-| `Connected to the dashboard for Liveview (web chat is off, …)` | 2.8.0 or newer with `web_chat=false`: the connection is open for Liveview only. |
-| no `Web chat connected` at all | `web_chat=false` (and, from 2.8.0, `liveview=false`) in the config. From 2.7.0 the dashboard says web chat was turned off on the server, instead of that it isn't connected. |
-| `Liveview is on. Who may watch …` | Liveview is ready (2.22.0). Before that, `Liveview is ready but has no viewer key yet` meant it was waiting for `/liveview key viewer` in game. |
-| `Liveview connected to the dashboard`, `… is watching` | An admin opened the Liveview tab. |
-| `Liveview terrain is disabled: …` | The game's textures couldn't be fetched or packed; the rest of the line says why. Players, mobs and the feed still show. |
-| `Liveview's old keys file couldn't be read: …` | The keys file is damaged. From 2.22.0 Liveview works without it. |
-| `Couldn't send chat: …` | The rest of the line says which part is wrong. |
-
-To test a config file from your own computer, put a copy named `mcstats-chat.properties` in the repo root
-(it's gitignored) and run `node scripts/dev/test-chat-ingest.mjs`. It sends one test message the same way the
-mod does and says what's wrong, without printing the secrets. Add `--check` to test without storing anything,
-or pass another file's path.
-
-## Settings
-
-In `config/mcstats-chat.properties` (`plugins/mcstats/mcstats-chat.properties` on Paper), which says what each one does too.
-
-| Key | |
-| --- | --- |
-| `token` | Your server's key from the dashboard's setup page (`mcs_…`) |
-| `backend` | On a network, this server's name on it ([Networks](#networks-2180)); blank on a single server (2.18.0) |
-| `record_chat` | `false` to keep players' chat, `/say` and `/me` out of the chat log and Liveview; web chat is then off too (2.16.0; default `true`) |
-| `afk_detection` | `false` to stop reporting who's AFK; the dashboard then shows no AFK time (2.17.0; default `true`; from 2.21.0 a file without it gets `afk_detection=true` added) |
-| `afk_after_minutes` | Minutes without input before a player is AFK, 1 to 60 (2.17.0; default `5`) |
-| `system_messages` | `false` to send only chat, without joins, leaves, deaths and advancements (default `true`) |
-| `web_chat` | `false` to stop showing chat sent from the dashboard (default `true`) |
-| `notice_every_15_minutes` | `false` to stop telling everyone on, every 15 minutes, that the server's stats are on mcstats.live; each player is still told once, 5 seconds after joining (2.20.0; default `true`) |
-| `notice_first_join_only` | `true` to send the message after joining only on a player's first join (2.24.0; default `false`; not in the file until you add it) |
-| `liveview` | `false` to turn Liveview off (default `true`; who may watch is set on the website, Admin → Roles) |
-| `liveview_control` | `false` to refuse commands and item moves from the dashboard, whoever they're from (default `true`) |
-| `liveview_commands` | `true` to let people with Liveview controls run console commands from the dashboard (2.35.0; `false` in a new file; an older file gets the line added with what it had, `true` unless `liveview_control=false`) |
-| `liveview_camera_chunks` | Chunks of terrain sent around a viewer's camera, 2 to 12 (default `8`) |
-| `liveview_entity_blocks` | How far from a viewer's camera mobs are sent, in blocks, 0 to 128 (default `64`) |
-| `liveview_client_jar` | A Minecraft client jar to read textures and mobs' shapes from; blank downloads the official one |
-| `resource_pack` | Where custom items' looks come from (2.5.0): pack addresses (`https://…`) or paths on the server (a .zip or a folder), separated by commas, the first winning; blank uses server.properties' `resource-pack` plus Nexo's, Oraxen's or ItemsAdder's pack |
-| `auto_update` | `false` to stop the mod downloading newer versions of itself ([Updating itself](#updating-itself-2140-without-a-restart-from-2150); 2.14.0; default `true`, but nothing is downloaded until Updates is switched on at Admin → Mod and commands) |
-| `update_without_restart` | `false` to keep a downloaded update for the next restart (2.15.0; default `true`) |
-| `auto_restart` | `when_empty` to restart the server for an update that needs it, once nobody has been on for 5 minutes; only if something starts it again (default `off`) |
-| `url` | Not in the file, and not needed: uploads go to `https://mcstats.live/api/ingest/chat`. Only add `url=` to send them to another copy of the site (a test one on your own computer, say), ending in `/api/ingest/chat` |
-
-A properties file made by an older version doesn't have every key; add the ones you want to change. From 2.35.0 the mod adds
-`liveview_commands` and `auto_update` to a file without them, with the value they already had.
-The on/off switches are picked up within a few seconds, like the rest; the two sizes and the client jar
-are read when the server starts. `liveview_player_chunks`, in files made before 2.25.0, does nothing any more: terrain is
-only sent around cameras.
 
 ## Building
 

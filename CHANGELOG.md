@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-29 · automagicle · 2x commits
+## 2026-12-29 · automagicle · 3x commits
+
+### Mod setup guide: what the mod records as a list, and a section for each plugin it works with
+
+#### Website
+
+- The mod’s guide on GitHub starts with setting up and settings. What’s recorded, and what isn’t, are short lists.
+- **Extensions** has a heading for each plugin: LuckPerms, Nueva Eggs, EssentialsX, MMOCore, Vault and Sky Banker, and the Wystern plugins.
 
 ### Mod 2.35.0: console commands from Liveview are opt-in on new servers, and releases are signed
 
