@@ -153,7 +153,10 @@ what it does in each.
 Your server's data is kept apart from every other server's. A private server's pages open only with its password or
 join link. Chatting from the site and the admin pages need an mcstats account that's a member of your server. Only people
 you've ticked for Liveview on your Roles page can fly around your whole world (owners and admins to start with); visitors see only the
-locations you make public, if any. The mod's config file can turn Liveview off altogether. See the
+locations you make public, if any. The mod's config file can turn Liveview off altogether.
+
+You can also stop the website from updating the mod or running commands on your server, with two lines in the mod's config
+file: [how to do it](mod/README.md#limiting-what-the-website-can-do). We suggest it if you want to be extra careful. See the
 [Privacy Policy](https://mcstats.live/privacy) and [Terms of Service](https://mcstats.live/terms).
 
 ## Is there a limit?

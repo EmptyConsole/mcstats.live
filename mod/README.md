@@ -561,6 +561,31 @@ goes only with the report of the online player whose UUID sorts first. It's aske
 so the dashboard can tell a player without a class from a server without the plugin. It's asked for only while
 PlaceholderAPI has the `wysternclasses` expansion registered. The dashboard's WysternCraft Classes extension shows it.
 
+## Limiting what the website can do
+
+By default, two things on the website can act on your Minecraft server: mcstats can update itself, once you switch that on
+under Admin → Mod and commands, and people with **Liveview controls** (owners and admins to start with) can run console
+commands and move items. So someone who got into an admin's account, or into mcstats.live itself, could use them too.
+
+If you'd rather the website couldn't do either, set both of these to `false` in `config/mcstats-chat.properties`
+(`plugins/mcstats/mcstats-chat.properties` on Paper):
+
+```properties
+auto_update=false
+liveview_control=false
+```
+
+They're picked up within a few seconds, with no restart, and nothing on the website can switch them back on. On a network,
+set them on every server. If a line isn't in your file, add it: without it, the setting is on.
+
+- `auto_update=false`: the mod never downloads or installs a newer version of itself. You're still told when one is out,
+  and put its jar in yourself.
+- `liveview_control=false`: nobody can run commands or move items from the website, whatever their role. Watching
+  through Liveview still works.
+
+Stats, the chat log and web chat work as before. The mod checks that an update downloaded completely, but its jars aren't
+signed, so that check doesn't protect you if the website itself is broken into. `auto_update=false` does.
+
 ## Troubleshooting
 
 Search the server console (latest.log) for `mcstats-chat`:
