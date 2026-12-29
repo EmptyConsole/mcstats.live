@@ -1,7 +1,7 @@
 // /internal/performance (src/site/performance.js): who sees it, how a month's use is added up and projected, and what counts as slow.
 import { env } from 'cloudflare:test';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { costOf, forgetPerformance, group, health, meter, METER_IDS, monthOf, pageViewWeeks, performance, spells, storedByDay } from '../../src/site/performance.js';
+import { changePerformance, costOf, forgetPerformance, frameOf, group, health, meter, METER_IDS, monthOf, pageViewWeeks, performance, spells, storedByDay } from '../../src/site/performance.js';
 import { accountCookie, call, makeServer } from '../helpers.js';
 
 const DAY = 86400, at = (s) => Date.parse(s) / 1000;
@@ -25,11 +25,11 @@ describe('who sees it', () => {
     expect((await call('/js/site/internal.js', { cookie: helper })).status).toBe(403);
   });
 
-  it('says what to do when there’s no token, and only answers a GET', async () => {
+  it('says what to do when there’s no token, and doesn’t take just any change', async () => {
     const res = await call(PATH, { cookie: op });
     expect(res.status).toBe(503);
     expect((await res.json()).error).toContain('CF_STATS_TOKEN');
-    expect((await call(PATH, { method: 'POST', cookie: op, body: {} })).status).toBe(405);
+    expect((await call(PATH, { method: 'POST', cookie: op, body: {} })).status).toBe(400);
   });
 });
 
@@ -119,6 +119,80 @@ describe('an allowance', () => {
   });
 });
 
+describe('the timeframe a rate goes by', () => {
+  const HOUR = 3600, month = { from: at('2026-12-01T00:00:00Z'), to: at('2026-12-31T00:00:00Z') };
+  const now = at('2026-12-11T12:00:00Z'), end = now, from = at('2026-11-10T00:00:00Z');
+  const n = (end - from) / HOUR + 1;
+  // 10 an hour, but 100 an hour on December 9th; what's kept grows by 0.01 an hour
+  const hours = { from, end, series: { requests: Array.from({ length: n }, (_, i) => { const t = from + i * HOUR; return t >= at('2026-12-09T00:00:00Z') && t < at('2026-12-10T00:00:00Z') ? 100 : 10; }), do_storage: Array.from({ length: n }, (_, i) => i / 100) } };
+
+  it('is the last seven full days until one is picked', () => {
+    expect(frameOf('requests', undefined, hours, now)).toEqual({ from: at('2026-12-04T00:00:00Z'), to: at('2026-12-11T00:00:00Z'), live: false, set: false, rate: null });
+  });
+  it('gives what was used a day in it, up to now when it has no end', () => {
+    expect(frameOf('requests', { from: at('2026-12-09T00:00:00Z'), to: at('2026-12-10T00:00:00Z') }, hours, now)).toMatchObject({ set: true, live: false, rate: 2400 });
+    expect(frameOf('requests', { from: at('2026-12-10T00:00:00Z') }, hours, now)).toEqual({ from: at('2026-12-10T00:00:00Z'), to: end, live: true, set: true, rate: 240 });
+    expect(frameOf('do_storage', { from: at('2026-12-10T00:00:00Z') }, hours, now).rate).toBeCloseTo(0.24);
+  });
+  it('counts for what’s left of it, and not at all once that’s next to nothing', () => {
+    expect(frameOf('requests', { from: from - 5 * DAY, to: from + DAY }, hours, now)).toMatchObject({ from, to: from + DAY, set: true });
+    expect(frameOf('requests', { from: from - 5 * DAY, to: from + 2 * HOUR }, hours, now)).toMatchObject({ set: false, rate: null });
+  });
+  it('is what the projection goes by, and the last day alone no longer counts', () => {
+    const days = [...Array(21).fill(0), ...Array(10).fill(100_000), 600_000];
+    const m = meter('requests', days, month, now, 50_000);
+    expect(m).toMatchObject({ pace: 50_000, state: 'ok' });
+    expect(m.projected).toBeCloseTo(1.6e6 + 50_000 * 19.5);
+    expect(m.fast).toBe(m.projected);
+  });
+  it('has what’s kept grow, or shrink to nothing at most', () => {
+    const kept = [...Array(21).fill(0), ...Array(11).fill(4)], used = (4 * 10.5) / 30;
+    expect(meter('do_storage', kept, month, now, 0).projected).toBeCloseTo(4);
+    const m = meter('do_storage', kept, month, now, 1);
+    expect(m.projected).toBeCloseTo(used + (4 * 19.5 + 19.5 ** 2 / 2) / 30);
+    expect(m.state).toBe('will');
+    const t = (m.runs_out - now) / DAY;
+    expect(used + (4 * t + t ** 2 / 2) / 30).toBeCloseTo(5, 3);
+    expect(meter('do_storage', kept, month, now, -1).projected).toBeCloseTo(used + 8 / 30);
+  });
+
+  it('is saved by whoever sees the page, one allowance at a time, and refused to anyone else', async () => {
+    const hour = Math.floor(Date.now() / 1000 / HOUR) * HOUR;
+    const post = (body, cookie = op) => call(PATH, { method: 'POST', cookie, body });
+    const saved = async () => JSON.parse(await env.DIRECTORY.prepare("SELECT value FROM site_settings WHERE key = 'performance_frames'").first('value'));
+    const good = { meter: 'requests', from: hour - DAY, to: hour };
+    const other = await accountCookie('pf-other@example.org');
+    for (const cookie of ['', other]) expect((await post(good, cookie)).status).toBe(403);
+    for (const bad of [{ meter: 'nope' }, { from: hour - DAY + 1 }, { to: undefined }, { from: hour - 40 * DAY }, { to: hour + DAY }, { from: hour - HOUR }, { from: 'x' }]) expect((await post({ ...good, ...bad })).status, JSON.stringify(bad)).toBe(400);
+    expect(await env.DIRECTORY.prepare("SELECT 1 FROM site_settings WHERE key = 'performance_frames'").first()).toBeNull();
+    expect((await post({ ...good, to: null })).status).toBe(200);
+    expect(await saved()).toEqual({ requests: { from: hour - DAY } });
+    await post(good);
+    await post({ ...good, meter: 'cpu', to: null });
+    expect(await saved()).toEqual({ requests: { from: hour - DAY, to: hour }, cpu: { from: hour - DAY } });
+    await post({ ...good, to: null });
+    await post({ meter: 'cpu', reset: true });
+    expect(await saved()).toEqual({ requests: { from: hour - DAY } });
+    await post({ meter: 'requests', reset: true });
+    expect(await saved()).toEqual({});
+  });
+
+  it('can’t be changed by someone who only has a temporary link, but still by someone given the page who opened one', async () => {
+    const hour = Math.floor(Date.now() / 1000 / HOUR) * HOUR, body = { meter: 'requests', from: hour - DAY, to: null };
+    const { url: link } = await (await call('/api/internal/links', { method: 'POST', cookie: op, body: { minutes: 60 } })).json();
+    const by = (await call(new URL(link).pathname)).headers.get('Set-Cookie').split(';')[0];
+    const cookie = await accountCookie('pf-linked@example.org');
+    const give = (pages) => call('/api/internal/roles', { method: 'POST', cookie: op, body: { email: 'pf-linked@example.org', pages } });
+    const post = (c) => call(PATH, { method: 'POST', cookie: c, body }).then((r) => r.status);
+    expect((await call('/internal/performance', { cookie: by })).status).toBe(200);
+    expect(await post(by)).toBe(403);
+    await give(['github']);
+    expect(await post(`${cookie}; ${by}`)).toBe(403);
+    await give(['performance']);
+    expect(await post(`${cookie}; ${by}`)).toBe(200);
+  });
+});
+
 describe('slow spells', () => {
   const point = (i, more) => ({ t: i * 900, requests: 1000, p50: 200, p95: 350, cpu99: 20, d1: 1, failed: 0, memory: 0, pages: 0, parts: { Tenant: 80 }, ...more });
   const day = (odd = {}) => Array.from({ length: 40 }, (_, i) => point(i, odd[i]));
@@ -145,6 +219,7 @@ describe('slow spells', () => {
 });
 
 describe('the answer', () => {
+  const boss = { email: 'operator@example.org', super: true };
   const secret = 'person@example.org';
   const ours = { ...env, CF_STATS_TOKEN: 'test-stats-token', CF_ACCOUNT_ID: 'acc', CF_ZONE_ID: 'zone' };
   const url = new URL(`https://mcstats.test${PATH}?range=24h`);
@@ -165,7 +240,7 @@ describe('the answer', () => {
   it('has everything the page shows, and no object’s name', async () => {
     await env.DIRECTORY.prepare("INSERT INTO servers (id, slug, name, created_at) VALUES ('a1b2c3d4e5f60718', 'pf-named', 'Named', 1)").run().catch(() => {});
     cloudflare();
-    const res = await performance(ours, url), text = await res.clone().text(), out = await res.json();
+    const res = await performance(ours, url, boss), text = await res.clone().text(), out = await res.json();
     expect(res.status, text).toBe(200);
     expect(out.meters.map((m) => m.id)).toEqual(METER_IDS);
     expect(out.timeline.points.length).toBeGreaterThan(94);
@@ -177,8 +252,23 @@ describe('the answer', () => {
     expect(text).not.toContain('test-stats-token');
     expect(asked.every((a) => a.to.startsWith('https://api.cloudflare.com/client/v4/') && a.token === 'Bearer test-stats-token')).toBe(true);
     const n = asked.length;
-    await performance(ours, url);
+    await performance(ours, url, boss);
     expect(asked).toHaveLength(n); // (kept for a minute)
+  });
+
+  it('has every allowance by the hour, and goes by a picked timeframe at once and from then on', async () => {
+    cloudflare();
+    const hour = Math.floor(Date.now() / 1000 / 3600) * 3600, frame = { meter: 'requests', from: hour - 2 * DAY, to: hour - DAY };
+    const out = await (await changePerformance(ours, boss, frame)).json();
+    const of = (list) => list.find((m) => m.id === 'requests').frame;
+    expect(of(out.meters)).toEqual({ from: frame.from, to: frame.to, live: false, set: true });
+    expect(out.month.cost).toBe(5);
+    const page = await (await performance(ours, url, boss)).json();
+    expect(of(page.meters)).toEqual(of(out.meters));
+    expect(Object.keys(page.hours.series).sort()).toEqual([...METER_IDS].sort());
+    for (const list of Object.values(page.hours.series)) expect(list.length).toBeGreaterThan(31 * 24);
+    await changePerformance(ours, boss, { meter: 'requests', reset: true });
+    expect(of((await (await performance(ours, url, boss)).json()).meters).set).toBe(false);
   });
 
   it('has the last 24 hours’ limits, whichever range is shown', async () => {
@@ -200,13 +290,13 @@ describe('the answer', () => {
       }] } } });
     });
     const from = Date.now() / 1000 - DAY;
-    const out = await (await performance(ours, new URL(`https://mcstats.test${PATH}?range=30d`))).json();
+    const out = await (await performance(ours, new URL(`https://mcstats.test${PATH}?range=30d`), boss)).json();
     expect(out.range).toBe('30d');
     expect(out.limits).toEqual({ cpu: 2500, memory: { part: 'Other', bytes: 9e7, server: 'Server pf-highest' }, worker_memory: 12, object_memory: 1, out_of_cpu: 5 });
     expect(queries).toHaveLength(1);
     for (const [, t] of queries[0].matchAll(/datetime_geq: "([^"]+)"/g)) expect(Math.abs(at(t) - from)).toBeLessThan(60);
 
-    const again = async () => { forgetPerformance(); const res = await performance(ours, url); expect(res.status).toBe(200); return res.text(); };
+    const again = async () => { forgetPerformance(); const res = await performance(ours, url, boss); expect(res.status).toBe(200); return res.text(); };
     list = [reading(`code:${secret}`, 'new', 9e7)];
     const text = await again();
     expect(JSON.parse(text).limits.memory).toEqual({ part: 'Other', bytes: 9e7, server: null });
@@ -217,10 +307,10 @@ describe('the answer', () => {
 
   it('goes without the zone when only that can’t be read, and says so when Cloudflare doesn’t answer', async () => {
     cloudflare((to, init) => (init.body?.includes('zoneTag') ? Response.json({ data: null, errors: [{ message: 'not authorized for that zone' }] }) : null));
-    expect((await (await performance(ours, url)).json()).timeline.paths).toBeNull();
+    expect((await (await performance(ours, url, boss)).json()).timeline.paths).toBeNull();
     forgetPerformance();
     cloudflare(() => Response.json({ errors: [{ message: 'Authentication error' }] }, { status: 403 }));
-    const res = await performance(ours, url);
+    const res = await performance(ours, url, boss);
     expect(res.status).toBe(502);
     expect((await res.json()).error).toContain('Authentication error');
   });

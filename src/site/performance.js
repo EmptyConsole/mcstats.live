@@ -2,12 +2,13 @@
 // How fast it answers and what fails, when it was slow and what stood out then, how much of the month's allowance is used and where
 // that's heading, and what uses it. The page is public/js/site/performance.js.
 //
-//   GET /api/internal/performance?range=24h|7d|30d     (src/site/internal.js lets in only those who were given the page)
+//   GET  /api/internal/performance?range=24h|7d|30d     (src/site/internal.js lets in only those who were given the page)
+//   POST /api/internal/performance { meter, from, to } | { meter, reset: true }     the timeframe an allowance's rate is worked out from
 //
 // Every number is Cloudflare's, asked for with CF_STATS_TOKEN, a token that can only read (docs/HOW-IT-WORKS.md, "Performance"): the
 // GraphQL Analytics API for what was used and how long it took, and the account's subscription for when its billing month starts. They're
-// Cloudflare's estimates, from samples once there's a lot, so a bill can differ a little. Nothing is stored here: answers are kept in
-// memory for a minute or a few, so opening the page again doesn't ask again (Cloudflare allows 300 questions in five minutes).
+// Cloudflare's estimates, from samples once there's a lot, so a bill can differ a little. None of them is stored here: answers are
+// kept in memory for a minute or a few, so opening the page again doesn't ask again (Cloudflare allows 300 questions in five minutes).
 //
 // Object names never leave this file: some hold an address or an email (the Limiter's). Only a server's id is read out of them,
 // and what's sent is that server's name, as Servers and limits lists it.
@@ -147,9 +148,10 @@ const month = (env, now) => keep('month', HOUR, async () => {
 /* ---------- what's used, day by day ---------- */
 
 // What's kept is measured by namespace or database, and a quiet one can be missing for a day: it's then what it last was.
-export function storedByDay(rows, key, value, days) {
+// (`days` can be hours too: `by` is the dimension they are.)
+export function storedByDay(rows, key, value, days, by = 'date') {
   const at = new Map();
-  for (const r of rows) at.set(`${r.dimensions[key]}|${r.dimensions.date}`, r.max[value]);
+  for (const r of rows) at.set(`${r.dimensions[key]}|${r.dimensions[by]}`, r.max[value]);
   const last = new Map(), ids = [...new Set(rows.map((r) => r.dimensions[key]))];
   return days.map((d) => ids.reduce((sum, id) => { if (at.has(`${id}|${d}`)) last.set(id, at.get(`${id}|${d}`)); return sum + (last.get(id) || 0); }, 0) / 1e9);
 }
@@ -192,6 +194,66 @@ const byDay = (env, now) => keep('days', 300, async () => {
   };
 });
 
+// The same figures hour by hour, for the chart behind each allowance and for a rate worked out from a timeframe someone picked.
+// Cloudflare answers for at most 32 days at a time. -> { from, end, series }: `end` is when the last hour that's over ended (its
+// numbers come in a few minutes late); the hour after it, still filling, is the last in `series`.
+const byHour = (env, now) => keep('hours', 300, async () => {
+  const from = dayStart(now) - 31 * DAY, n = Math.floor((now - from) / HOUR) + 1;
+  const hours = Array.from({ length: n }, (_, i) => iso(from + i * HOUR));
+  const f = `limit: 10000, filter: { datetime_geq: "${hours[0]}" }`;
+  const r = await account(env, `
+    w: workersInvocationsAdaptive(${f}) { dimensions { datetimeHour } sum { requests cpuTimeUs } }
+    i: durableObjectsInvocationsAdaptiveGroups(${f}) { dimensions { datetimeHour type } sum { requests } }
+    p: durableObjectsPeriodicGroups(${f}) { dimensions { datetimeHour } sum { duration rowsRead rowsWritten inboundWebsocketMsgCount } }
+    s: durableObjectsSqlStorageGroups(${f}) { dimensions { datetimeHour namespaceId } max { storedBytes } }
+    d: d1AnalyticsAdaptiveGroups(${f}) { dimensions { datetimeHour } sum { rowsRead rowsWritten } }
+    ds: d1StorageAdaptiveGroups(${f}) { dimensions { datetimeHour databaseId } max { databaseSizeBytes } }
+    b: workersBuildsBuildMinutesAdaptiveGroups(${f}) { dimensions { datetimeHour } sum { buildMinutes } }`);
+  const tidy = (list) => list.map((v) => Number(v.toPrecision(6))); // (it's sent to the page: a long tail of digits is only weight)
+  const sums = (rows, get) => { const out = Array(n).fill(0); for (const x of rows) { const i = (unix(x.dimensions.datetimeHour) - from) / HOUR; if (i >= 0 && i < n) out[i] += get(x); } return out; };
+  const stored = (rows, key, value) => tidy(storedByDay(rows, key, value, hours, 'datetimeHour'));
+  const messages = sums(r.p, (x) => x.sum.inboundWebsocketMsgCount / 20);
+  return {
+    from, end: Math.floor((now - 180) / HOUR) * HOUR,
+    series: {
+      requests: tidy(sums(r.w, (x) => x.sum.requests)),
+      cpu: tidy(sums(r.w, (x) => x.sum.cpuTimeUs / 1000)),
+      do_requests: tidy(sums(r.i, (x) => billable(x.dimensions.type, x.sum.requests)).map((v, i) => v + messages[i])),
+      do_duration: tidy(sums(r.p, (x) => x.sum.duration)),
+      do_reads: tidy(sums(r.p, (x) => x.sum.rowsRead)),
+      do_writes: tidy(sums(r.p, (x) => x.sum.rowsWritten)),
+      do_storage: stored(r.s, 'namespaceId', 'storedBytes'),
+      d1_reads: tidy(sums(r.d, (x) => x.sum.rowsRead)),
+      d1_writes: tidy(sums(r.d, (x) => x.sum.rowsWritten)),
+      d1_storage: stored(r.ds, 'databaseId', 'databaseSizeBytes'),
+      builds: tidy(sums(r.b, (x) => x.sum.buildMinutes)),
+    },
+  };
+});
+
+/* ---------- the timeframe a rate is worked out from ---------- */
+
+// Unless someone picked another, an allowance is expected to go on as in the last seven full days. After a fix, or a day that won't come
+// again, that's the wrong guess, so the page lets them pick the timeframe: kept in the DIRECTORY's site_settings, for everyone who sees
+// the page, as { meter: { from, to } } in unix seconds on the hour. One without a `to` goes on until now.
+const FRAMES = 'performance_frames';
+export const MIN_FRAME = 3 * HOUR;
+async function framesOf(env) {
+  const text = await env.DIRECTORY.prepare('SELECT value FROM site_settings WHERE key = ?').bind(FRAMES).first('value');
+  try { return JSON.parse(text) || {}; } catch { return {}; }
+}
+
+// What an allowance's rate is worked out from: { from, to, live, set, rate }. A picked timeframe counts for the part of it Cloudflare still
+// has; once too little is left, it's as if none was picked. `rate` is only there for a picked one: used a day, or for what's kept, how
+// much a day it grew.
+export function frameOf(id, saved, { from: first, end, series }, now) {
+  const from = Math.max(saved?.from ?? 0, first), to = Math.min(saved?.to ?? end, end);
+  if (!saved || to - from < MIN_FRAME) return { from: Math.max(first, dayStart(now) - 7 * DAY), to: dayStart(now), live: false, set: false, rate: null };
+  const part = series[id].slice((from - first) / HOUR, (to - first) / HOUR);
+  const rate = METERS[id].stored ? (part.at(-1) - part[0]) / ((part.length - 1) / 24) : part.reduce((a, b) => a + b, 0) / (part.length / 24);
+  return { from, to, live: saved.to == null, set: true, rate };
+}
+
 // What more than the included costs, by the whole unit.
 export const costOf = (id, n) => { const m = METERS[id]; return n > m.included ? Math.ceil((n - m.included) / m.unit) * m.price : 0; };
 
@@ -199,30 +261,36 @@ export const costOf = (id, n) => { const m = METERS[id]; return n > m.included ?
 //   used       so far this month                  pace      a day, on average over the last seven full days
 //   projected  by the end of the month, at that pace        latest    the last 24 hours, about
 //   fast       the same at the last 24 hours' pace          runs_out  when what's included is gone, at the seven days' pace
+// `rate` is from a timeframe someone picked (frameOf). It then takes the place of the seven days' pace, and the last 24 hours no longer count:
+// whoever picked it said what to go by. For what's kept it's how much a day it grows, where otherwise it's expected to stay as it is.
 //   state      over (it's gone), will (it will be), tight (80% of it, or gone at the last 24 hours' pace) or ok
-export function meter(id, values, { from, to }, now) {
+export function meter(id, values, { from, to }, now, rate = null) {
   const { included, stored } = METERS[id];
   const today = values.length - 1, part = (now % DAY) / DAY;
   const start = Math.max(0, today - Math.round((dayStart(now) - from) / DAY)); // the month's first day
   const month = values.slice(start), left = Math.max(0, (to - now) / DAY), length = (to - from) / DAY;
   let used, pace, latest, projected, fast;
+  const growth = stored && rate ? rate : 0;
   if (stored) {
     latest = pace = values[today];
     used = (month.slice(0, -1).reduce((a, b) => a + b, 0) + values[today] * part) / length;
-    projected = fast = used + (values[today] * left) / length;
+    const until = growth < 0 ? Math.min(left, -latest / growth) : left; // (it can't shrink to less than nothing)
+    projected = fast = used + (latest * until + (growth * until ** 2) / 2) / length;
   } else {
     const week = values.slice(Math.max(0, today - 7), today);
     used = month.reduce((a, b) => a + b, 0);
     latest = values[today] + (values[today - 1] || 0) * (1 - part);
-    pace = week.length ? week.reduce((a, b) => a + b, 0) / week.length : latest;
+    pace = rate ?? (week.length ? week.reduce((a, b) => a + b, 0) / week.length : latest);
     projected = used + pace * left;
-    fast = used + latest * left;
+    fast = rate == null ? used + latest * left : projected;
   }
   const state = used >= included ? 'over' : projected > included ? 'will' : projected > included * TIGHT || fast > included ? 'tight' : 'ok';
-  const perDay = stored ? values[today] / length : pace;
+  const perDay = stored ? latest / length : pace, short = included - used;
+  // days until it's gone; when what's kept grows, each day adds more than the last
+  const days = growth ? (Math.sqrt(Math.max(0, latest ** 2 + 2 * growth * short * length)) - latest) / growth : short / perDay;
   return {
     id, included, stored: !!stored, used, pace, latest, projected, fast, state,
-    runs_out: state === 'will' && perDay > 0 ? Math.round(now + ((included - used) / perDay) * DAY) : null,
+    runs_out: state === 'will' && Number.isFinite(days) ? Math.round(now + days * DAY) : null,
     cost: costOf(id, projected), cost_now: costOf(id, used), cost_fast: costOf(id, fast),
   };
 }
@@ -412,17 +480,55 @@ export function health(hour, usual) {
 
 /* ---------- the page's answer ---------- */
 
-export async function performance(env, url) {
+// Every allowance, where it's heading and what that costs.
+async function standings(env, now) {
+  const [m, d, hours, frames] = await Promise.all([month(env, now), byDay(env, now), byHour(env, now), framesOf(env)]);
+  const meters = METER_IDS.map((id) => {
+    const { rate, ...frame } = frameOf(id, frames[id], hours, now);
+    return { ...meter(id, d.series[id], m, now, rate), frame, growth: METERS[id].stored ? rate : null };
+  });
+  const total = (k) => m.price + meters.reduce((n, x) => n + x[k], 0);
+  return { d, hours, meters, month: { ...m, cost: total('cost'), cost_now: total('cost_now'), cost_fast: total('cost_fast') } };
+}
+
+// Picks the timeframe an allowance's rate is worked out from, or goes back to the last seven days. Whoever was given the page may: it
+// changes what the page expects, and nothing else. Someone who only sees it by a temporary link may not (src/site/insiders.js). -> { ok, meters, month }, worked out again
+const mayPick = (me) => !me.until || me.own.includes('performance');
+export async function changePerformance(env, me, b) {
+  if (!mayPick(me)) return json({ error: 'You can look at the allowances, but not change their timeframes.' }, 403);
+  if (!METER_IDS.includes(b.meter)) return json({ error: 'There’s no such allowance.' }, 400);
+  const now = Math.floor(Date.now() / 1000);
+  let frame = null;
+  if (b.reset !== true) {
+    const hour = (t) => Number.isInteger(t) && t % HOUR === 0;
+    if (!hour(b.from) || !(b.to === null || hour(b.to))) return json({ error: 'A timeframe starts and ends on the hour.' }, 400);
+    if (b.from < now - 32 * DAY || (b.to ?? now) > now) return json({ error: 'Pick a timeframe in the last 31 days.' }, 400);
+    if ((b.to ?? now) - b.from < MIN_FRAME) return json({ error: `Pick at least ${MIN_FRAME / HOUR} hours.` }, 400);
+    frame = { from: b.from, to: b.to };
+  }
+  // (merged by the database, so two people changing two allowances at once don't undo each other; a null takes one out)
+  await env.DIRECTORY.prepare(`INSERT INTO site_settings (key, value, set_by, set_at) VALUES (?1, json_patch('{}', ?2), ?3, ?4)
+    ON CONFLICT (key) DO UPDATE SET value = json_patch(site_settings.value, ?2), set_by = excluded.set_by, set_at = excluded.set_at`)
+    .bind(FRAMES, JSON.stringify({ [b.meter]: frame }), me.email, now).run();
+  console.log(`performance: ${me.email} set the timeframe of ${b.meter} to ${frame ? `${iso(frame.from)} – ${frame.to ? iso(frame.to) : 'now'}` : 'the last seven days'}`);
+  if (!env.CF_STATS_TOKEN) return json({ ok: true });
+  try {
+    const { meters, month: m } = await standings(env, now);
+    return json({ ok: true, meters, month: m });
+  } catch (err) {
+    console.error('performance:', err.message);
+    return json({ error: `It’s saved, but Cloudflare didn’t give its numbers: ${err.message}. Reload the page in a minute.` }, 502);
+  }
+}
+
+export async function performance(env, url, me) {
   if (!env.CF_STATS_TOKEN) return json({ error: 'There’s no Cloudflare token yet. Make one that can read the account’s analytics and billing, and save it as the CF_STATS_TOKEN secret (docs/HOW-IT-WORKS.md, “Performance”).' }, 503);
   const range = Object.hasOwn(RANGES, url.searchParams.get('range') || '') ? url.searchParams.get('range') : '24h';
   const now = Math.floor(Date.now() / 1000);
   try {
-    const [m, d, u, t, h, l] = await Promise.all([month(env, now), byDay(env, now), users(env, now), timeline(env, range, now), lastHour(env, now), lastDay(env, now)]);
-    const meters = METER_IDS.map((id) => meter(id, d.series[id], m, now));
-    const total = (k) => m.price + meters.reduce((n, x) => n + x[k], 0);
+    const [{ d, hours, meters, month: m }, u, t, h, l] = await Promise.all([standings(env, now), users(env, now), timeline(env, range, now), lastHour(env, now), lastDay(env, now)]);
     return json({
-      at: now, range, month: { ...m, cost: total('cost'), cost_now: total('cost_now'), cost_fast: total('cost_fast') },
-      now: h, meters, days: d.days, daily: d.series, users: u, timeline: t, limits: l, database: d.database,
+      at: now, me: { pick: mayPick(me) }, range, month: m, now: h, meters, hours, days: d.days, daily: d.series, users: u, timeline: t, limits: l, database: d.database,
     });
   } catch (err) {
     console.error('performance:', err.message);

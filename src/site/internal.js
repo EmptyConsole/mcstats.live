@@ -14,6 +14,7 @@
 //   Performance by public/js/site/performance.js and the others by public/js/site/internal.js. Those files are only for whoever may see a page of theirs.
 //
 //   GET  /api/internal/performance ?range=24h|7d|30d: see src/site/performance.js
+//   POST /api/internal/performance { meter, from, to } | { meter, reset: true }   the timeframe its rate is worked out from
 //   GET  /api/internal/servers     { me, week, tiers, servers: [{ id, slug, name, public, created_at, tier, limits, featured, used, updated_at, heard_at }] }
 //   POST /api/internal/servers     { id, tier?, limits?: { metric: number | null }, featured? }   null: back to its tier's own
 //   GET  /api/internal/partners    { me, max, custom, home: [{ id, slug, name, public }], join: [the same], servers: every public one }
@@ -34,7 +35,7 @@ import { GTAG } from '../pages/gtag.js';
 import { cleanLimits, hasLimit, MAX_LIMIT, METRIC_IDS, METRICS, TIERS, WEEK, weekOf, weekStart } from '../usage/limits.js';
 import { cleanPages, GRANTS, insider, LINK_MINUTES, linkCookie, newLink, postBody } from './insiders.js';
 import { chosenPartners, forgetPartners, ON_JOIN } from './partners.js';
-import { performance } from './performance.js';
+import { changePerformance, performance } from './performance.js';
 
 const ROOT = '/internal';
 const TABS = { analytics: 'Site analytics', performance: 'Performance', github: 'GitHub stats', servers: 'Servers and limits', changelog: 'Changelog', roles: 'Roles' };
@@ -267,12 +268,12 @@ export async function handleInternal(request, env, url) {
   // (Partners is a part of Servers and limits: whoever sees that sees it; the links are made on Roles)
   if (!me || (known && !me.pages.includes({ partners: 'servers', links: 'roles' }[what] ?? what))) return json({ error: 'not authorized' }, 403);
   if (!known) return json({ error: 'not found' }, 404);
-  if (what === 'performance') return request.method === 'GET' ? performance(env, url) : json({ error: 'method not allowed' }, 405);
+  if (what === 'performance' && request.method === 'GET') return performance(env, url, me);
   if (request.method === 'GET' && what === 'links') return json({ error: 'method not allowed' }, 405);
   if (request.method === 'GET') return json(await { servers, partners: partnerLists, roles: people }[what](env, me));
   const r = await postBody(request, url);
   if (r instanceof Response) return r;
   const few = await limit(env, [[`internal:${me.email}`, 120, 600]]);
   if (!few.ok) return tooMany(few.retry);
-  return { servers: changeServer, partners: changePartners, roles: changeRole, links: makeLink }[what](env, me, r.b, url);
+  return { performance: changePerformance, servers: changeServer, partners: changePartners, roles: changeRole, links: makeLink }[what](env, me, r.b, url);
 }

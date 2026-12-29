@@ -2,7 +2,8 @@
 // else). Everything it shows comes from one answer, /api/internal/performance (src/site/performance.js, which says what each figure is).
 //
 // From the top: how it is right now and what this month will cost; what one request or object may use, and whether that ran out in the
-// last 24 hours; each of Workers Paid's monthly allowances, how much is used and where that's heading; how fast the site answered and
+// last 24 hours; each of Workers Paid's monthly allowances, how much is used and where that's heading (open one for its history, and to pick the
+// timeframe its rate is worked out from); how fast the site answered and
 // what failed; when it was slow and what stood out then; and which part of the site, or which server, uses the most of an allowance.
 (() => {
   const $ = (s, root = document) => root.querySelector(s);
@@ -88,7 +89,8 @@
 
   // ---------- charts ----------
   // spec: { n, kind: 'line' | 'bar', series: [{ label, color, values }], x(i) → its label, every (points between labels), y(v) → text,
-  //         tip(i) → nodes, bands: [[i, i]], ticks: [i], even: a value to draw a dashed line at, label (for screen readers) }
+  //         after(box, { L, w, T, ht, Y }): called once it's drawn, to put something over it,
+//         tip(i) → nodes, bands: [[i, i]], ticks: [i], even: a value to draw a dashed line at, label (for screen readers) }
   const charts = new Set();
   function chart(spec) {
     const box = h('div', { class: `sa-chart${spec.short ? ' short' : ''}` });
@@ -97,7 +99,7 @@
     new ResizeObserver(c.draw).observe(box);
     return box;
   }
-  function draw(box, { n, kind, series, x, every, y: say, tip: tipOf, bands = [], ticks = [], even = null, label }) {
+  function draw(box, { n, kind, series, x, every, y: say, tip: tipOf, bands = [], ticks = [], even = null, label, after }) {
     const W = box.clientWidth, H = box.clientHeight;
     if (!W || !H) return;
     const L = 52, R = 6, T = 10, B = 22, w = Math.max(10, W - L - R), ht = Math.max(10, H - T - B);
@@ -140,6 +142,7 @@
     hit.addEventListener('pointerleave', () => { hideTip(); for (const e of [guide, ...dots]) e.setAttribute('visibility', 'hidden'); });
     svg.append(guide, ...dots, hit);
     box.replaceChildren(svg);
+    after?.(box, { L, w, T, ht, Y });
   }
   const legend = (...items) => h('div', { class: 'sa-legend' }, items.filter(Boolean).map(([kind, text, color]) => h('span', {}, h('i', { class: kind, style: color ? `background:${color}` : null }), text)));
 
@@ -173,7 +176,7 @@
     const length = m.to - m.from, done = Math.min(1, (at - m.from) / length), day = Math.min(Math.round(length / 86400), Math.floor((at - m.from) / 86400) + 1);
     const past = meters.filter((x) => x.state === 'will' || x.state === 'over'), extra = m.cost - m.price;
     const list = past.map((x) => nameOf(x.id)), names = list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0];
-    return h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', { text: 'This month’s bill' }), h('span', { class: 'card-sub', text: 'an estimate, before tax' })),
+    return h('section', { class: 'card pf-bill' }, h('div', { class: 'card-head' }, h('h2', { text: 'This month’s bill' }), h('span', { class: 'card-sub', text: 'an estimate, before tax' })),
       h('div', { class: 'pf-big' }, dot(past.length ? 'will' : meters.some((x) => x.state === 'tight') ? 'tight' : 'ok'), money(Math.round(m.cost * 100) / 100)),
       h('p', { class: 'pf-say' }, past.length ? [`${money(m.price)} for the plan and `, h('b', { text: money(Math.round(extra * 100) / 100) }), ` for going past what’s included. ${names} ${past.length === 1 ? 'goes' : 'go'} over.`] : `Just the plan: everything is heading to stay within what’s included.`,
         m.cost_fast > m.cost * 1.1 ? ` At the last 24 hours’ pace it would be ${money(Math.round(m.cost_fast * 100) / 100)}.` : null),
@@ -207,29 +210,149 @@
     const heading = m.projected / m.included, more = m.fast / m.included;
     const has = m.stored ? m.latest : m.used; // what's kept doesn't add up over the month: there's only what there is now
     return h('div', { class: 'pf-limit', 'data-s': m.state },
-      h('div', { class: 'name' }, METERS[m.id][0], h('small', { text: METERS[m.id][1] })),
+      h('button', { type: 'button', class: 'name pf-open', 'aria-expanded': String(view.open.has(m.id)), 'aria-controls': `pf-history-${m.id}`, 'aria-label': `${nameOf(m.id)}, history`, onclick: () => toggleHistory(m.id) },
+        h('span', {}, METERS[m.id][0], h('small', { text: METERS[m.id][1] })), sv('svg', { viewBox: '0 0 12 12', width: 12, height: 12, 'aria-hidden': 'true' }, sv('path', { d: 'M1 3h2v2h2v2h2V5h2V3h2v2H9v2H7v2H5V7H3V5H1z', fill: 'currentColor' }))),
       h('div', { class: 'pf-bar', 'aria-hidden': 'true' }, h('i', { class: 'goes', style: `width:${full(m.projected)}%` }), h('i', { class: 'used', style: `width:${full(has)}%` }), m.stored ? null : h('i', { class: 'even', style: `left:${done * 100}%` })),
       h('div', { class: 'of' }, h('b', { text: amount(m.id, has) }), ` of ${amount(m.id, m.included)}`),
       h('div', { class: 'pf-verdict' }, dot(m.state), verdict),
       h('div', { class: 'goes-to' }, m.stored ? 'Kept now. Heading for an average of ' : 'Heading for ', h('b', { text: amount(m.id, m.projected) }), ` (${heading >= 2 ? `${times(heading)} what’s included` : percent(heading)})`,
-        m.stored ? ' over the month' : ` · ${amount(m.id, m.pace)} a day`,
+        m.stored ? ' over the month' : ` · ${amount(m.id, m.pace)} a day`, m.frame.set ? `, going by ${frameText(m.frame)}` : null,
         !m.stored && m.state !== 'ok' && m.fast > m.projected * 1.1 ? ` · ${more >= 2 ? times(more) : percent(more)} at the last 24 hours’ pace` : null,
         m.cost ? [' · ', h('b', { text: `+${money(Math.round(m.cost * 100) / 100)}` })] : null));
   }
+  // ---------- an allowance's history, and the timeframe its rate is worked out from ----------
+  const HOUR = 3600, BAR = 6; // hours to a bar: by the hour, a month of them would be too thin to see
+  const moment = (ts) => `${date(ts)}, ${clock(ts).replace(':00', '')}`;
+  const frameText = (f) => `${moment(f.from)} to ${f.live ? 'now' : moment(f.to)}`;
+  const signed = (id, n) => `${n < 0 ? '−' : '+'}${amount(id, Math.abs(n))}`;
+  let busy = false; // someone's picking a timeframe, or it's being saved: the page isn't drawn again meanwhile
+  function toggleHistory(id) {
+    const item = $(`[data-meter="${id}"]`), open = !view.open.has(id);
+    if (open) view.open.add(id); else view.open.delete(id);
+    $('.pf-open', item).setAttribute('aria-expanded', String(open));
+    $('.pf-history', item)?.remove();
+    if (open) item.append(history(D.meters.find((m) => m.id === id)));
+  }
+  const limitItem = (m, done) => h('div', { class: 'pf-item', 'data-meter': m.id }, limitRow(m, done), view.open.has(m.id) ? history(m) : null);
+
+  function history(m) {
+    const { id, stored } = m, { from: first, end, series } = D.hours, all = series[id], min = 3 * HOUR;
+    const n = Math.ceil(all.length / BAR), last = first + all.length * HOUR;
+    const bars = Array.from({ length: n }, (_, i) => { const part = all.slice(i * BAR, (i + 1) * BAR); return stored ? part.at(-1) : part.reduce((a, b) => a + b, 0); });
+    let f = { ...m.frame }, saved = m.frame, wait = 0;
+    const color = 'var(--series-1)';
+    const say = h('p', { class: 'pf-rate' }), wrong = h('p', { class: 'sa-err', role: 'alert', hidden: true });
+    const reset = h('button', { type: 'button', class: 'btn', text: 'Reset', title: stored ? 'Back to staying as it is now' : 'Back to the last 7 full days', onclick: () => save({ reset: true }) });
+    // the rate of what's between the edges, while they're moved; where it's heading comes back from the server
+    const rate = () => { const part = all.slice((f.from - first) / HOUR, (f.to - first) / HOUR); return stored ? (part.at(-1) - part[0]) / ((part.length - 1) / 24) : part.reduce((a, b) => a + b, 0) / (part.length / 24); };
+    const handles = ['from', 'to'].map((side) => h('button', {
+      type: 'button', class: 'pf-edge', role: 'slider', 'aria-label': side === 'from' ? 'Start of the timeframe' : 'End of the timeframe', 'aria-orientation': 'horizontal',
+      onkeydown: (ev) => {
+        const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -24, PageUp: 24, Home: -1e6, End: 1e6 }[ev.key];
+        if (!by) return;
+        ev.preventDefault();
+        hold();
+        move(side, f[side] + by * (ev.shiftKey && Math.abs(by) === 1 ? 24 : 1) * HOUR);
+        clearTimeout(wait);
+        wait = setTimeout(commit, 700);
+      },
+      onpointerdown: (ev) => {
+        if (ev.button) return;
+        ev.preventDefault();
+        const grip = ev.currentTarget;
+        clearTimeout(wait);
+        hold(); hideTip(); grip.focus({ preventScroll: true }); grip.setPointerCapture(ev.pointerId);
+        const drag = (e) => { const r = $('svg', box).getBoundingClientRect(); move(side, first + ((e.clientX - r.left - at.L) / at.w) * n * BAR * HOUR); };
+        const drop = () => { grip.removeEventListener('pointermove', drag); commit(); };
+        grip.addEventListener('pointermove', drag);
+        grip.addEventListener('lostpointercapture', drop, { once: true });
+      },
+    }, h('i', {})));
+    for (const e of handles) e.hidden = !D.me.pick; // (someone here by a temporary link only looks)
+    const hint = (text) => (D.me.pick ? text : '');
+    const dim = [h('div', { class: 'pf-out' }), h('div', { class: 'pf-out' })], mean = h('div', { class: 'pf-mean' });
+    let at = null;
+    const hold = () => { busy = true; asked++; main.removeAttribute('aria-busy'); }; // (an answer on its way would draw over this)
+    function move(side, t) {
+      const [lo, hi] = side === 'from' ? [first, f.to - min] : [f.from + min, end];
+      f = { ...f, set: true, [side]: Math.max(lo, Math.min(hi, Math.round(t / HOUR) * HOUR)) };
+      f.live = f.to === end;
+      place();
+    }
+    function place() {
+      if (at) {
+        const X = (t) => at.L + ((t - first) / (n * BAR * HOUR)) * at.w, a = X(f.from), b = X(f.to), on = f.set || !stored;
+        const box_ = (e, x, w) => { e.style.left = `${x}px`; e.style.width = `${Math.max(0, w)}px`; e.style.top = `${at.T}px`; e.style.height = `${at.ht}px`; };
+        box_(dim[0], at.L, a - at.L); box_(dim[1], b, at.L + at.w - b);
+        for (const e of dim) e.hidden = !on;
+        handles.forEach((e, i) => { e.style.left = `${i ? b : a}px`; e.style.top = `${at.T}px`; e.style.height = `${at.ht}px`; });
+        mean.hidden = stored;
+        if (!stored) { mean.style.left = `${a}px`; mean.style.width = `${b - a}px`; mean.style.top = `${at.Y((rate() / 24) * BAR)}px`; }
+      }
+      handles.forEach((e, i) => { const t = i ? f.to : f.from; for (const [k, v] of Object.entries({ min: first, max: end, now: t, text: i && f.live ? 'Now' : moment(t) })) e.setAttribute(`aria-value${k}`, v); });
+      say.replaceChildren(...(stored && !f.set ? ['Expected to stay at ', h('b', { text: amount(id, m.latest) }), '. ', hint('Drag the edges to expect it to grow as it did in a timeframe.')]
+        : [h('b', { text: stored ? `${signed(id, rate())} a day` : `${amount(id, rate())} a day` }), ` ${f.set ? `from ${frameText(f)}` : 'over the last 7 full days'}. `, f.set ? '' : hint('Drag the edges to go by another timeframe.')]));
+      reset.hidden = !f.set || !D.me.pick;
+    }
+    function commit() {
+      clearTimeout(wait);
+      if (f.from === saved.from && f.to === saved.to && f.live === saved.live) { f = { ...saved }; place(); busy = false; return; }
+      save({ from: f.from, to: f.live ? null : f.to });
+    }
+    async function save(what) {
+      hold();
+      clearTimeout(wait);
+      wrong.hidden = true;
+      const mine = asked, focused = document.activeElement === reset;
+      try {
+        const res = await fetch('/api/internal/performance', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ meter: id, ...what }) });
+        const out = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(out.error || `It wasn’t saved (HTTP ${res.status}).`);
+        if (mine !== asked) return; // (an edge was moved again meanwhile: that one's answer counts)
+        D.meters = out.meters; D.month = out.month;
+        m = D.meters.find((x) => x.id === id);
+        saved = m.frame; f = { ...saved };
+        place();
+        // only what the numbers are in is drawn again, so the edge that was moved stays in hand
+        $('.pf-bill').replaceWith(billCard(D));
+        $('.pf-limit', $(`[data-meter="${id}"]`)).replaceWith(limitRow(m, monthDone(D)));
+        if (focused) handles[0].focus({ preventScroll: true });
+      } catch (e) {
+        if (mine !== asked) return;
+        f = { ...saved };
+        place();
+        wrong.textContent = e.message;
+        wrong.hidden = false;
+      }
+      busy = false;
+      if (view.range !== D.range) load(); // (another range was asked for just before)
+    }
+    const box = chart({
+      n, kind: 'bar', every: 20, x: (i) => date(first + i * BAR * HOUR), y: (v) => amount(id, v), label: `${nameOf(id)} over the last 31 days`, series: [{ color, values: bars }],
+      tip: (i) => { const a = first + i * BAR * HOUR, b = Math.min(a + BAR * HOUR, last); return [h('div', { class: 'sa-tip-day', text: `${date(a)}, ${clock(a)} – ${i === n - 1 ? 'now' : clock(b)}` }), tipRow(stored ? 'Kept' : 'Used', amount(id, bars[i]))]; },
+      after: (b, where) => { const held = handles.find((e) => e === document.activeElement); at = where; b.append(...dim, mean, ...handles); place(); held?.focus({ preventScroll: true }); },
+    });
+    place();
+    return h('div', { class: 'pf-history', id: `pf-history-${id}` },
+      legend(['sa-key', stored ? 'Kept' : `Used, every ${BAR} hours`, color], stored ? null : ['sa-key dash', 'Average in the timeframe']),
+      box, h('div', { class: 'pf-pick' }, say, reset), wrong);
+  }
+
+  const monthDone = ({ month: m, at }) => Math.min(1, (at - m.from) / (m.to - m.from));
   function limitsCard({ meters, month: m, at }) {
-    const done = Math.min(1, (at - m.from) / (m.to - m.from)), all = [...meters].sort(byWorst);
+    const done = monthDone({ month: m, at }), all = [...meters].sort(byWorst);
     const small = all.filter((x) => x.state === 'ok' && x.projected < x.included * 0.1), main = all.filter((x) => !small.includes(x));
-    return card('Monthly allowances', 'what Workers Paid includes, the costliest first',
-      legend(['pf-key', 'Used'], ['pf-key goes', `By ${utcDate(m.to)}, at the last 7 days’ pace`], ['pf-key even', 'How far the month is']),
-      h('div', { class: 'pf-limits' }, main.map((x) => limitRow(x, done))),
-      small.length ? h('details', { class: 'sa-jars', open: view.small, ontoggle: (ev) => { view.small = ev.target.open; } }, h('summary', { text: `${small.length} more, heading for under 10%` }), h('div', { class: 'pf-limits' }, small.map((x) => limitRow(x, done)))) : null,
+    return card('Monthly allowances', 'what Workers Paid includes, the costliest first; open one for its history',
+      legend(['pf-key', 'Used'], ['pf-key goes', `By ${utcDate(m.to)}, at the last 7 days’ pace or a timeframe you pick`], ['pf-key even', 'How far the month is']),
+      h('div', { class: 'pf-limits' }, main.map((x) => limitItem(x, done))),
+      small.length ? h('details', { class: 'sa-jars', open: view.small, ontoggle: (ev) => { view.small = ev.target.open; } }, h('summary', { text: `${small.length} more, heading for under 10%` }), h('div', { class: 'pf-limits' }, small.map((x) => limitItem(x, done)))) : null,
       h('p', { class: 'sa-note' }, 'Past an allowance nothing stops: the extra is billed. Data kept is billed by its average over the month. Logs have an allowance too (50 GB), but Cloudflare only shows it in ',
         h('a', { href: 'https://dash.cloudflare.com/?to=/:account/billing/billable-usage', target: '_blank', rel: 'noopener', text: 'its own dashboard' }), '.'));
   }
 
   // ---------- speed and errors ----------
   const RANGES = [['24h', '24 hours'], ['7d', '7 days'], ['30d', '30 days']];
-  const view = { range: RANGES.some(([v]) => v === store.get('range')) ? store.get('range') : '24h', meter: METERS[store.get('meter')] ? store.get('meter') : null, small: false };
+  const view = { range: RANGES.some(([v]) => v === store.get('range')) ? store.get('range') : '24h', meter: METERS[store.get('meter')] ? store.get('meter') : null, small: false, open: new Set() };
   const spellTime = (s) => { const same = new Date(s.from * 1000).toDateString() === new Date(s.to * 1000).toDateString(); return `${date(s.from)}, ${clock(s.from)} – ${same ? '' : `${date(s.to)}, `}${clock(s.to)}`; };
   const WHY = {
     memory: (w) => `The Worker ran out of memory (${count(w.n, 'request')})`, deploy: (w) => (w.n === 1 ? 'A new version went live' : `${w.n} new versions went live`),
@@ -330,5 +453,5 @@
   }
   load();
   // kept fresh while someone's looking, but not while they're pointing at a chart
-  setInterval(() => { if (D && !document.hidden && tip.hidden) load(); }, 120_000);
+  setInterval(() => { if (D && !document.hidden && tip.hidden && !busy) load(); }, 120_000);
 })();

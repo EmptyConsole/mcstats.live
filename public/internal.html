@@ -248,6 +248,25 @@
     .pf-verdict { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; white-space: nowrap; }
     .pf-limit .goes-to { grid-column: 2 / -1; font-size: 12.5px; line-height: 1.45; color: var(--muted); font-variant-numeric: tabular-nums; }
     .pf-limit .goes-to b { color: var(--ink-2); font-weight: 600; }
+    /* an allowance's history: its bars, and two edges to drag around the timeframe its rate goes by */
+    .pf-item { border-top: 1px solid var(--grid); }
+    .pf-item:first-child, .pf-item .pf-limit { border-top: 0; }
+    .pf-open { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0; border: 0; background: none; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
+    .pf-open svg { flex: none; color: var(--muted); }
+    .pf-open:hover svg { color: var(--ink); }
+    .pf-open[aria-expanded="true"] svg { transform: scaleY(-1); }
+    .pf-open:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+    .pf-history { padding: 4px 0 16px; }
+    .pf-out { position: absolute; background: var(--surface); opacity: .7; pointer-events: none; }
+    .pf-mean { position: absolute; height: 0; border-top: 2px dashed var(--ink-2); pointer-events: none; }
+    .pf-edge { position: absolute; width: 24px; margin-left: -12px; padding: 0; border: 0; background: none; cursor: ew-resize; touch-action: none; }
+    .pf-edge::before { content: ""; position: absolute; inset: 0 11px; background: var(--ink); }
+    .pf-edge i { position: absolute; left: 7px; top: calc(50% - 11px); width: 10px; height: 22px; background: var(--ink); }
+    .pf-edge:focus-visible { outline: none; }
+    .pf-edge:focus-visible i { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--series-1); }
+    .pf-pick { display: flex; align-items: center; justify-content: space-between; gap: 6px 14px; min-height: 34px; margin-top: 6px; }
+    .pf-rate { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+    .pf-rate b { color: var(--ink); font-weight: 650; }
     .pf-key { width: 14px; height: 10px; flex: none; background: var(--series-1); }
     .pf-key.goes { background: repeating-linear-gradient(135deg, var(--series-1) 0 2px, transparent 2px 5px); }
     .pf-key.even { width: 2px; height: 14px; margin: 0 6px; background: var(--ink); }

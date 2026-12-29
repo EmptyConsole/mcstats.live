@@ -43,14 +43,14 @@ export async function linkCookie(env, token) {
   return until && cookie(LINK_COOKIE, token, { path: '/', maxAge: Math.max(1, until - now()) });
 }
 
-// Who's asking, if they may see any of it: { email, super, pages, edit, until }. Null for everyone else. email is null for someone who
+// Who's asking, if they may see any of it: { email, super, pages, edit, own, until }. `own` is the pages their account was given, without a link. Null for everyone else. email is null for someone who
 // isn't signed in and came by a temporary link; until is when that link ends, if it's what shows them some of the pages.
 export async function insider(request, env, url) {
   const own = await byAccount(request, env, url);
   if (own?.super) return own;
   const until = await linkUntil(env, parseCookies(request)[LINK_COOKIE]);
   if (!until || own?.pages.length === GRANTS.length) return own;
-  return { email: own?.email ?? null, super: false, pages: [...GRANTS], edit: !!own?.edit, until };
+  return { email: own?.email ?? null, super: false, pages: [...GRANTS], edit: !!own?.edit, own: own?.pages ?? [], until };
 }
 
 async function byAccount(request, env, url) {

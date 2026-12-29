@@ -1577,7 +1577,7 @@ engines are kept out (`X-Robots-Tag`, a robots tag, and `/robots.txt`). `/site-a
 (`src/core/directory.js`). With `DEV_NO_AUTH=1` on localhost, `DEV_EMAIL` counts as signed in, as everywhere else.
 
 **Temporary links** (Roles → **Get a temporary link**; `/internal/link/<token>`) let anyone who opens one see every page but Roles, signed in or not, for 15 minutes to 48 hours from when it was made. They can't change
-servers, limits or partners. The link is a signed token that says when it ends (`src/site/insiders.js`), kept in the `__Host-mcs-internal` cookie once opened, and checked on every request. An open page reloads itself when its link runs
+servers, limits, partners or the timeframes on Performance. The link is a signed token that says when it ends (`src/site/insiders.js`), kept in the `__Host-mcs-internal` cookie once opened, and checked on every request. An open page reloads itself when its link runs
 out and gets **Not authorized**, as does anyone who opens the link after that. Nothing is stored, so one link can't be ended early: they stop when their time is up, or when whoever made them is no longer a super admin.
 
 **Private servers** are listed too, but by name, address and what they've used of their limits, which is all their objects send. Nothing else about them is there.
@@ -1592,7 +1592,7 @@ chosen. Any other chosen server gets one made from its own name, icon, descripti
 ## Performance
 
 `/internal/performance` ([Internal pages](#internal-pages); `src/site/performance.js`, `public/js/site/performance.js`) has what would otherwise take many pages of Cloudflare's dashboard. Every number is
-Cloudflare's, from its GraphQL Analytics API. Nothing is stored: answers are kept in memory for 1 to 10 minutes (the billing month for an hour), and an open page asks again every 2 minutes.
+Cloudflare's, from its GraphQL Analytics API. None of them is stored: answers are kept in memory for 1 to 10 minutes (the billing month for an hour), and an open page asks again every 2 minutes.
 
 **The token**: the secret `CF_STATS_TOKEN`, a Cloudflare API token that can only read: **Account Analytics: Read** and **Billing: Read** on the account, and **Analytics: Read** on the mcstats.live zone. The account
 and zone it asks about are `CF_ACCOUNT_ID` and `CF_ZONE_ID` in `wrangler.jsonc`. Set it with `npx wrangler secret put CF_STATS_TOKEN`, and in `.dev.vars` to see the page on a dev server (with the live
@@ -1604,7 +1604,11 @@ site's numbers, but no server names). Without the token the page says so. Withou
 - **Monthly allowances** (`METERS`) are what Workers Paid includes and what more costs, copied from Cloudflare's pricing pages: when Cloudflare changes them, change them there. A Durable Object request is a call, an RPC or an
   alarm, or 20 incoming WebSocket messages. Worked out this way, the month to 2026-12-27 came to its invoice exactly ($5.15). Workers Logs' allowance isn't there, since the API doesn't say what's used.
 - **Heading for** is what's used so far, and then the average of the last 7 full days for each day left. **Close** is 80% of the allowance by the end, or past it at the last 24 hours' pace. What's kept (storage) is billed by
-  its average over the month.
+  its average over the month, and is expected to stay as it is now.
+- **An allowance's history** opens under its row: the last 31 days, 6 hours to a bar (Cloudflare gives them by the hour, at most 32 days at a time). Its two edges pick the timeframe the rate is worked out from (`frameOf`),
+  to the hour and at least 3 hours. One dragged up to now keeps going until now. What's used then goes on at that timeframe's average, and the last 24 hours no longer make it **Close**; what's kept grows as much a day as it did
+  in it. It's saved for everyone who sees the page (`performance_frames` in `site_settings`), and anyone given the page can change it or **Reset** it (not those who only have a temporary link). As the timeframe gets older than what Cloudflare gives, the part that's left
+  counts; under 3 hours of it, it's the last 7 full days again.
 - **Slow** is when the slowest 5% of requests took 1.5 times as long as the range's median, and at least 150 ms longer. **Failing** is 5 requests and 1% of them. What stood out happened at the same time, which doesn't prove it's the cause.
 - **Failed** requests are those the Worker couldn't finish, or that got a 5xx. Only what visitors and mods asked for counts (`requestSource: "eyeball"`): Cloudflare logs a miss in the Worker's own cache as a 504, thousands a day.
 - **By part and by server** goes by Durable Object. Cloudflare only gives a class's namespace id, so `PARTS` names them: a new class is "Other" until its id is added. An object's name can hold an address or an email, so
