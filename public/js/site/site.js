@@ -1199,6 +1199,7 @@
   // server that isn't on it yet; what the mod doesn't need (Fabric API, other mods) isn't listed at all. /mod has the
   // longer version for anyone reading up on it. The third item is only for networks, and its title says so, so an owner
   // of one server can pass over it; naming each server comes with the key, on the next step (networkNote).
+  // The last is one line: where to read about security.
   function wizardInstall(m, edition) {
     const code = (t) => h('code', { text: t });
     const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener', text });
@@ -1222,7 +1223,9 @@
         h('p', { class: 'site-hint' }, ...notYet)),
       item('Only if you run a network: do the same on every server',
         h('p', {}, h('strong', { text: 'Just one server? Skip this. ' }), 'A network is several Minecraft servers joined by a proxy, like Velocity or BungeeCord.'),
-        h('p', {}, 'Put the mod on each server, including the lobby, but not on the proxy. If a server runs different software or another Minecraft version, download the jar that matches it.')));
+        h('p', {}, 'Put the mod on each server, including the lobby, but not on the proxy. If a server runs different software or another Minecraft version, download the jar that matches it.')),
+      h('li', { class: 'wiz-check' }, h('div', { class: 'wiz-check-head mod-head' },
+        h('span', {}, 'If you have questions about security, visit ', link('/security', 'https://mcstats.live/security')))));
   }
 
   // The Connect step's part for networks: the same file on every server, with a different backend= name in each
