@@ -185,11 +185,13 @@
   // ---------- the last 24 hours' allowances: what one request or object may use, whatever is left of the month's ----------
   function dayCard({ limits: peaks, database }) {
     const mb = (n) => `${short(n / 1e6)} MB`;
+    // `wrong`: it ran out, so its bar is full. Cloudflare doesn't say how much memory the Worker used (`used` is null), only when that failed.
     const row = (name, what, used, of, usedText, ofText, wrong) => { const s = wrong || (used != null && used >= of) ? 'bad' : used >= of * 0.8 ? 'warn' : 'ok';
       return h('div', { class: 'pf-limit', 'data-s': { bad: 'over', warn: 'tight', ok: 'ok' }[s] }, h('div', { class: 'name' }, name, h('small', { text: what })),
-        used == null ? h('div', { class: 'goes-to', style: 'grid-column:auto', text: usedText }) : h('div', { class: 'pf-bar', 'aria-hidden': 'true' }, h('i', { class: 'used', style: `width:${Math.min(100, (used / of) * 100)}%` })),
+        used == null && !wrong ? h('div', { class: 'goes-to', style: 'grid-column:auto', text: usedText }) : h('div', { class: 'pf-bar', 'aria-hidden': 'true' }, h('i', { class: 'used', style: `width:${wrong ? 100 : Math.min(100, (used / of) * 100)}%` })),
         h('div', { class: 'of' }, used == null ? null : h('b', { text: usedText }), used == null ? ofText : ` of ${ofText}`),
-        h('div', { class: 'pf-verdict' }, dot(s), wrong || { bad: 'At the limit', warn: 'Close', ok: 'Fine' }[s])); };
+        h('div', { class: 'pf-verdict' }, dot(s), wrong || { bad: 'At the limit', warn: 'Close', ok: 'Fine' }[s]),
+        used == null && wrong ? h('div', { class: 'goes-to', text: usedText }) : null); };
     return card('24h allowances', 'the most reached in the last 24 hours; past these, requests fail', h('div', { class: 'pf-limits' },
       row('Memory', 'the Worker', null, 128e6, peaks.worker_memory ? `${count(peaks.worker_memory, 'request')} failed because it was full. Many share one Worker’s memory at a time.` : 'No request failed because it was full.', '128 MB', peaks.worker_memory ? 'Ran out' : null),
       row('Memory', peaks.memory ? `a Durable Object: ${PARTS[peaks.memory.part]}` : 'a Durable Object', peaks.memory?.bytes || 0, 128e6, mb(peaks.memory?.bytes || 0), '128 MB', peaks.object_memory ? 'Ran out' : null),

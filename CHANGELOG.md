@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-29 · automagicle
+## 2026-12-29 · automagicle · 2x commits
+
+### Performance: an allowance that ran out has a full red bar
+
+#### Website
+
+- Performance: under **24h allowances**, one that ran out has a full red bar. For the Worker's memory, how many requests failed is written under it.
 
 ### Performance: the limits that make requests fail are near the top, as 24h allowances
 
