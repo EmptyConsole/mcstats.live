@@ -119,7 +119,8 @@
 
   // ---------- charts ----------
   // spec: { days: [labels], series: [{ label, color, values, kind: 'bar' | 'line' | 'step', dash }], tip(i) → nodes,
-  //         height, short, xLabel(day) }. Bars stack in the order given; lines are drawn over them.
+  //         height, short, xLabel(day), cap }. Bars stack in the order given; lines are drawn over them.
+  // With a `cap` the axis never goes past it: a taller bar stops there, and the top label gets a “+”.
   const charts = new Set();
   const css = (name) => getComputedStyle(document.body).getPropertyValue(name).trim();
   // The axis for counts: whole steps of 1, 2 or 5 × 10ⁿ, three to five of them, the top at or above the data.
@@ -164,7 +165,9 @@
       top = Math.max(top, bars.reduce((a, x) => a + (x.values[i] || 0), 0));
       for (const l of lines) top = Math.max(top, l.values[i] ?? 0);
     }
-    const { max: yMax, step } = scaleFor(top);
+    let { max: yMax, step } = scaleFor(top);
+    if (spec.cap && yMax > spec.cap) { yMax = spec.cap; step = spec.cap / 5; }
+    const over = top > yMax; // only when it's capped
     const y = (v) => padT + ph - (v / yMax) * ph;
     const band = pw / Math.max(1, n);
     const cx = (i) => padL + band * i + band / 2;
@@ -175,7 +178,7 @@
       const yy = Math.round(y(v)) + 0.5;
       svg.append(s('line', { x1: padL, x2: W - padR, y1: yy, y2: yy, stroke: v === 0 ? css('--axis') : css('--grid'), 'stroke-width': 1 }));
       const t = s('text', { x: padL - 6, y: yy + 3.5, 'text-anchor': 'end' });
-      t.textContent = v >= 10000 ? `${Math.round(v / 1000)}k` : v.toLocaleString('en-US');
+      t.textContent = (v >= 10000 ? `${Math.round(v / 1000)}k` : v.toLocaleString('en-US')) + (over && v === yMax ? '+' : '');
       svg.append(t);
     }
     // x labels: about one per 70px, on whole steps
@@ -191,7 +194,7 @@
     for (let i = 0; i < n; i++) {
       let base = 0;
       for (const b of bars) {
-        const v = b.values[i] || 0;
+        const v = Math.min(b.values[i] || 0, yMax - base); // what fits under the cap
         if (v <= 0) continue;
         const y1 = y(base + v), y0 = y(base);
         svg.append(s('rect', { x: padL + band * i + gap / 2, y: y1, width: bw, height: Math.max(1, y0 - y1 - (base > 0 ? 2 : 0)), fill: b.color }));
@@ -700,12 +703,12 @@
     const empty = mine.length ? null : 'No commits in this range.';
 
     // a stacked chart: each person's commits under each of `points`, where `of` says which one a commit falls under
-    const stacked = (label, points, of, xLabel, when, short = false) => {
+    const stacked = (label, points, of, xLabel, when, { short = false, cap = 0 } = {}) => {
       const at = new Map(points.map((p, i) => [p, i]));
       const series = people.map((p) => ({ label: p.label, color: p.color, kind: 'bar', values: points.map(() => 0) }));
       for (const c of mine) series[people.findIndex((p) => p.has(c))].values[at.get(of(c))] += 1;
       return chart({
-        label, days: points, series, xLabel, empty, short,
+        label, days: points, series, xLabel, empty, short, cap,
         tip: (i) => [
           h('div', { class: 'sa-tip-day', text: when(points[i]) }),
           ...series.map((x) => tipRow(x.label, fmt(x.values[i]), x.color)),
@@ -728,7 +731,8 @@
     const kind = view.commits;
     const bucket = { d: (d) => d, w: weekStart, m: monthStart }[kind] || ((d) => d);
     const name = (d) => (kind === 'w' ? `Week of ${dayLabel(d)}` : kind === 'm' ? monthLabel(d) : dayLabel(d, true));
-    const over = card('Commits over time', 'By who wrote them', stacked('Commits over time', [...new Set(days.map(bucket))], (c) => bucket(c.day), kind === 'm' ? monthLabel : dayLabel, name));
+    const over = card('Commits over time', 'By who wrote them', stacked('Commits over time', [...new Set(days.map(bucket))], (c) => bucket(c.day), kind === 'm' ? monthLabel : dayLabel, name,
+      { cap: kind === 'd' ? 50 : 0 })); // so one very busy day doesn't flatten all the others
     $('.card-head', over).append(seg([['d', 'Days'], ['w', 'Weeks'], ['m', 'Months']], kind, (v) => { view.commits = v; store.set('commits', v); render(); }, 'Commits by'));
     out.push(over);
 
@@ -751,8 +755,8 @@
         label: 'Total commits', days, series: totals,
         tip: (i) => [h('div', { class: 'sa-tip-day', text: dayLabel(days[i], true) }), ...totals.map((x) => tipRow(x.label, fmt(x.values[i]), x.color, 'line'))],
       })),
-      card('Day of the week', `Commits in ${rangeName()}`, stacked('Commits by day of the week', WEEK.map((_, i) => i), (c) => c.weekday, (i) => WEEK[i].slice(0, 3), (i) => WEEK[i], true)),
-      card('Time of day', `When commits were made, in ${D.tz || 'UTC'} time`, stacked('Commits by hour', Array.from({ length: 24 }, (_, i) => i), (c) => c.hour, hour, (i) => `${hour(i)} to ${hour((i + 1) % 24)}`, true))));
+      card('Day of the week', `Commits in ${rangeName()}`, stacked('Commits by day of the week', WEEK.map((_, i) => i), (c) => c.weekday, (i) => WEEK[i].slice(0, 3), (i) => WEEK[i], { short: true })),
+      card('Time of day', `When commits were made, in ${D.tz || 'UTC'} time`, stacked('Commits by hour', Array.from({ length: 24 }, (_, i) => i), (c) => c.hour, hour, (i) => `${hour(i)} to ${hour((i + 1) % 24)}`, { short: true }))));
 
     const agents = every.length - all.length;
     out.push(h('p', { class: 'sa-note' },

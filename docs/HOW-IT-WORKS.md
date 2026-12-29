@@ -1625,7 +1625,8 @@ because they live behind sign-in or inside each server's own objects. Nothing on
 in that time. Weeks run Monday to Sunday and months are calendar months, in UTC, everywhere on the page.
 
 **GitHub**: the switch above the range goes from the site's numbers to the repository's: commits by person (a pie, by
-day, week or month, added up over time, by weekday and by hour in the analytics' time zone), with stars and forks. The
+day, week or month, added up over time, by weekday and by hour in the analytics' time zone), with stars and forks. By
+day, the chart stops at 50+, and hovering over a day gives its real number. The
 repository is public, so the page asks GitHub's API from the viewer's own browser, with no token and nothing going
 through the Worker: 60 requests an hour from one address, 100 commits each. What it read is kept in that browser
 (`sa-github` in localStorage), so opening it again only asks for the newest commits; it reads them all again once a week.
