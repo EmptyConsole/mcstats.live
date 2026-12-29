@@ -24,6 +24,18 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2026-12-29 · ShyGuyGameDev
+
+### Mod 2.37.0: updates from the website are off in the config file on new servers
+
+#### Website
+
+- Mod and commands: Updates says that the server’s config file has to allow them too.
+
+#### Mod 2.37.0
+
+- On a new server the mod can’t update itself until you set `auto_update=true` in its config file, as well as switching on Updates on the website. Servers you already have keep what they had. [Details](mod/CHANGELOG.md#2370-2026-12-29)
+
 ## 2026-12-28 · ShyGuyGameDev
 
 ### New server setup: the install step links to the security page

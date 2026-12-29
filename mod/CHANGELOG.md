@@ -27,6 +27,23 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+# 2026-12-29 · ShyGuyGameDev
+
+## 2.37.0 (2026-12-29)
+
+New servers don't let the mod update itself until you allow it in the config file, so the website alone can't switch updates on.
+
+### Config file
+
+- **`auto_update` is `false` in a new config file.** For the mod to update itself on a new server, set it to `true` and switch on Updates at Admin → Mod and commands. Until now the file allowed it from the start, and only the website's switch, off by default, decided.
+- **Nothing changes on a server you already have.** Your file keeps its `auto_update` line, and if it has none, `auto_update=true` is added. Set it to `false` if you'd rather the website couldn't switch updates on.
+- **An `auto_update=` line with nothing after it now means off.** Before, it meant on.
+
+### Checking a jar
+
+- **How to check that a jar was built from the public code** is in the mod's README, and the terms now allow building and decompiling the mod for that.
+- **The Paper jars for Minecraft 1.20.1 to 1.20.4 can be checked too.** Before, each build of them had its own time in it, so no two were the same.
+
 # 2026-12-29 · automagicle
 
 ## 2.36.0 (2026-12-29)

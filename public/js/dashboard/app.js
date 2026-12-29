@@ -12661,7 +12661,7 @@ async function modAutoSave(on) {
     admin.data = await api('/api/admin');
     admin.loadedAt = Date.now();
     const pending = !!admin.data.mod_update;
-    toast(on ? (!pending ? LA('The mod updates itself from now on') : r.mod_told ? LA('The mod updates itself from now on, starting now') : LA('The mod updates itself from now on · the mod isn’t connected, so once it is'))
+    toast(on ? (!pending ? LA('Updates are on here. The server’s config file has to allow them too.') : r.mod_told ? LA('The mod updates itself from now on, starting now') : LA('The mod updates itself from now on · the mod isn’t connected, so once it is'))
       : LA('The mod no longer updates itself'), { ms: on && pending ? 5000 : 3000 });
   } catch (err) {
     toast(LA('Not saved: {why}', { why: err.message }), { error: true, ms: 5000 });
@@ -13552,8 +13552,8 @@ function renderAdmin() {
       field(LA('New versions'), el('label', { class: 'adm-check adm-check-lg' }, box, el('span', { text: LA('Let the mod update itself') })),
         LA('Off by default. When it’s on and a new version is out, the mod downloads the jar for this server’s software and Minecraft version from mcstats.live, checks it, and puts it in place of the old one. Most updates start at once, without a restart; the rest start with the next one. When it’s off, operators are told in game and this page says what to download.')),
       el('p', { class: 'adm-note muted' }, (runs && !modUpdatesItself(runs) ? LA('Needs mod {version} or newer (the server runs {runs}, so update it by hand once more).', { version: MOD_AUTO_FROM.join('.'), runs })
-        : LA('Needs mod {version} or newer.', { version: MOD_AUTO_FROM.join('.') })) + ' ' + LA('The server can still refuse it with') + ' ',
-        el('code', { text: 'auto_update=false' }), ' ' + LA('in mcstats-chat.properties.')),
+        : LA('Needs mod {version} or newer.', { version: MOD_AUTO_FROM.join('.') })) + ' ' + LA('The server’s config file has to allow it too (off on new servers from mod {version}), with', { version: '2.37.0' }) + ' ',
+        el('code', { text: 'auto_update=true' }), ' ' + LA('in mcstats-chat.properties.')),
       owner ? null : el('p', { class: 'adm-note', text: LA('Only the server’s owners and admins can change this.') }));
   };
 

@@ -30,11 +30,13 @@ import dev.mcserverstats.liveview.LiveSettings;
 // before that has no such line: it's added with what the file had until then (liveview_control), so nothing changes there.
 // liveview.control (opt-in since 2.36.0, liveview_control): the same for Liveview's controls as a whole. A file with no such line keeps
 // them on, and gets the line added.
+// autoUpdate (opt-in since 2.37.0, auto_update): the same again. The website has a switch of its own for updates, and both have to be on, so
+// nobody who gets into the website can switch updates on for a server whose owner never allowed them in this file.
 record Config(String url, String token, boolean recordChat, boolean systemMessages, boolean webChat,
 		LiveSettings liveview, String resourcePack, boolean autoUpdate, boolean updateWithoutRestart, boolean autoRestart,
 		boolean afk, int afkAfterSeconds, String backend, boolean noticeEvery15Minutes, boolean noticeFirstJoinOnly) {
 	static final int AFK_AFTER_MINUTES = 5;
-	static final Config EMPTY = new Config("", "", true, true, true, LiveSettings.DEFAULT, "", true, true, false, true, AFK_AFTER_MINUTES * 60, "", true, false);
+	static final Config EMPTY = new Config("", "", true, true, true, LiveSettings.DEFAULT, "", false, true, false, true, AFK_AFTER_MINUTES * 60, "", true, false);
 	// what backend= may be: lowercase letters, digits, _ and -, as the dashboard takes it
 	private static final java.util.regex.Pattern BACKEND = java.util.regex.Pattern.compile("[a-z0-9_-]{1,24}");
 	// Where uploads go when the file has no url= line (or a blank one).
@@ -114,14 +116,14 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 			# on this server (a .zip or a folder), or several separated by commas, the first winning where they overlap.
 			resource_pack=
 
-			# Updates (2.14.0): once an owner or admin switches Updates on at the page's Admin > Mod and commands (it's off
-			# there from the start), download a newer mcstats when it's out and put it in place of this jar (the old one is
-			# kept beside it as a .jar.old file until the next start). Only jars signed by mcstats are installed (2.35.0).
-			# true = let the page decide, false = never, whatever the page says. Turn it off too if something else manages
-			# your mods folder, such as a panel or script that puts back the jars it knows.
-			auto_update=true
+			# Updates (2.14.0): lets mcstats download a newer version of itself when it's out and put it in place of this jar
+			# (the old one is kept beside it as a .jar.old file until the next start). It also has to be switched on at the
+			# page's Admin > Mod and commands, under Updates. Only jars signed by mcstats are installed (2.35.0).
+			# true = let the page decide, false = never, whatever the page says. Only this file can allow it; the website can't.
+			# Leave it off if something else manages your mods folder, such as a panel or script that puts back the jars it knows.
+			auto_update=false
 
-			# Start a downloaded update at once, while the server runs (2.15.0). Players stay on; Liveview viewers and the
+			# With updates allowed above: start a downloaded one at once, while the server runs (2.15.0). Players stay on; Liveview viewers and the
 			# website's connection reconnect. An update that changes how mcstats hooks into the game itself still needs a
 			# restart. true = on, false = wait for the next restart. A file without this line has it on.
 			update_without_restart=true
@@ -166,7 +168,7 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 						get(p, "liveview_client_jar"),
 						recordChat),
 				get(p, "resource_pack"),
-				on(p, "auto_update", true, false),
+				autoUpdate(p),
 				on(p, "update_without_restart", true, true),
 				get(p, "auto_restart").equalsIgnoreCase("when_empty"),
 				on(p, "afk_detection", true, true),
@@ -240,6 +242,11 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 		return p.containsKey("liveview_commands") ? on(p, "liveview_commands", false, false) : control;
 	}
 
+	// auto_update as written: on only when it says so. A file with no such line has left it to the website's switch all along, and still does.
+	private static boolean autoUpdate(Properties p) {
+		return !p.containsKey("auto_update") || on(p, "auto_update", false, false);
+	}
+
 	// Settings a file made by an older version doesn't have are added at its end once, with their explanation and the value
 	// the server has without them, so the line is there to see and change: AFK detection (2.21.0), Liveview console commands
 	// and updates (2.35.0), Liveview controls (2.36.0). A file that can't be written stays as it is, and works the same.
@@ -263,7 +270,7 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 			names.append(names.isEmpty() ? "" : ", ").append(line);
 		}
 		if (!p.containsKey("auto_update")) {
-			add.append('\n').append(block("# Updates"));
+			add.append('\n').append(block("# Updates").replaceAll("(?m)^auto_update=.*$", "auto_update=true"));
 			names.append(names.isEmpty() ? "" : ", ").append("auto_update=true");
 		}
 		if (add.isEmpty()) return;

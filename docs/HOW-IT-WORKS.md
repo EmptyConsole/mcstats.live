@@ -1378,7 +1378,8 @@ but nothing has come from the mod for 15 minutes (`modQuiet`), admins get a noti
 for each software. From mod 2.14.0 the mod can update itself, on a server whose owners or admins switched that on
 (**Admin → Mod and commands → Updates**, the `MOD_AUTO_UPDATE` setting; off unless switched on, since it puts new code on
 their server, and switching it either way re-sends the update message to a connected mod at once, `tellSelfUpdate` in
-`src/live/link.js`). Only then does the update message it's sent on connecting name the jar for exactly its Minecraft
+`src/live/link.js`) and whose config file allows it (`auto_update=true`; `false` in a new file from mod 2.37.0, so the website can't
+switch it on by itself). Only then does the update message it's sent on connecting name the jar for exactly its Minecraft
 version and edition, with its SHA-256 and the release's signature (`autoJar` in `src/mod/modupdate.js`, hashes from
 `scripts/mod-info.mjs`, signatures from `scripts/sign-release.mjs`: mod/README.md → Signed releases), the mod downloads it and puts it in place of its own jar to start at the next restart, and
 says how that went (`update_state`, kept by the link object), which the Admin page and the notice show instead of the

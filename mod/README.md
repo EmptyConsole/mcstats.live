@@ -95,7 +95,7 @@ In `config/mcstats-chat.properties` (`plugins/mcstats/mcstats-chat.properties` o
 | `liveview_entity_blocks` | How far from a viewer's camera mobs are sent, in blocks, 0 to 128 (default `64`) |
 | `liveview_client_jar` | A Minecraft client jar to read textures and mobs' shapes from; blank downloads the official one |
 | `resource_pack` | Where custom items' looks come from (2.5.0): pack addresses (`https://…`) or paths on the server (a .zip or a folder), separated by commas, the first winning; blank uses server.properties' `resource-pack` plus Nexo's, Oraxen's or ItemsAdder's pack |
-| `auto_update` | `false` to stop the mod downloading newer versions of itself ([Updating itself](#updating-itself-2140-without-a-restart-from-2150); 2.14.0; default `true`, but nothing is downloaded until Updates is switched on at Admin → Mod and commands) |
+| `auto_update` | Whether the mod may download newer versions of itself ([Updating itself](#updating-itself-2140-without-a-restart-from-2150); 2.14.0). `true` allows it, once Updates is also switched on at Admin → Mod and commands (`false` in a new file from 2.37.0; a file from before keeps what it had, and one without the line gets `true` added) |
 | `update_without_restart` | `false` to keep a downloaded update for the next restart (2.15.0; default `true`) |
 | `auto_restart` | `when_empty` to restart the server for an update that needs it, once nobody has been on for 5 minutes; only if something starts it again (default `off`) |
 | `url` | Not in the file, and not needed: uploads go to `https://mcstats.live/api/ingest/chat`. Only add `url=` to send them to another copy of the site (a test one on your own computer, say), ending in `/api/ingest/chat` |
@@ -112,10 +112,11 @@ From 2.35.1 an on/off setting can be written `true`, `on`, `yes` or `1`, and `fa
 
 ## Limiting what the website can do
 
-Three things on the website can act on your Minecraft server: mcstats can update itself, once you switch that on
-under Admin → Mod and commands; people with **Liveview controls** (owners and admins to start with) can move items, if
-`liveview_control=true` is in your config file; and they can run console commands, if `liveview_commands=true` is there too. Both are
-`false` on a new server. One set up before keeps what it had: item moves were on before 2.36.0, and commands before 2.35.0. So someone who got into an admin's account, or into mcstats.live itself, could use what's on too.
+Three things on the website can act on your Minecraft server: mcstats can update itself, if `auto_update=true` is in your
+config file and Updates is switched on under Admin → Mod and commands; people with **Liveview controls** (owners and admins to start with) can move items, if
+`liveview_control=true` is in your config file; and they can run console commands, if `liveview_commands=true` is there too. All three are
+`false` on a new server. One set up before keeps what it had: the file allowed updates before 2.37.0 (the website's switch was off), item moves were on
+before 2.36.0, and commands before 2.35.0. So someone who got into an admin's account, or into mcstats.live itself, could use what's on too.
 
 If you'd rather the website couldn't do any of it, set these to `false` in `config/mcstats-chat.properties`
 (`plugins/mcstats/mcstats-chat.properties` on Paper):
@@ -646,8 +647,8 @@ retried batch is never stored twice.
 
 ## Updating itself (2.14.0, without a restart from 2.15.0)
 
-When a newer mcstats is out, and the server's owners have switched it on in the dashboard (Admin → Mod and commands →
-Updates; it's off unless they do), the mod downloads it, puts it in place of its own jar and, from 2.15.0, starts it
+When a newer mcstats is out, the server's config file allows it (`auto_update=true`; off in a new file from 2.37.0) and its owners have
+switched it on in the dashboard (Admin → Mod and commands → Updates; it's off unless they do), the mod downloads it, puts it in place of its own jar and, from 2.15.0, starts it
 at once while the server runs. Players stay on; the website's connection and any Liveview viewers reconnect. An update that
 can't start that way waits for the next restart, which the mod can do itself once nobody's on.
 
@@ -686,6 +687,24 @@ shasum -a 256 --ignore-missing -c mcstats-2.35.0-SHA256SUMS
 ```
 
 The first should say `Signature Verified Successfully`, the second `OK` beside your jar.
+
+### Checking a jar against the source
+
+The signature says a jar came from us. To check that it was built from the code in this repository, build the same version and
+compare. The [Terms](https://mcstats.live/terms) allow building and decompiling the mod for this. You need Git and JDK 25
+(Eclipse Temurin is what releases are built with). For the Paper jar of 2.37.0 for Minecraft 1.21.4:
+
+```bash
+git clone --branch v2.37.0 --depth 1 https://github.com/EmptyConsole/mcstats.live.git
+cd mcstats.live/mod
+./gradlew :paper-1.21.4:build      # Fabric: ./gradlew :1.21.4:build   Forge: ./gradlew -p forge :1.21.4:build
+shasum -a 256 paper/1.21.4/build/libs/mcstats-paper-2.37.0+mc1.21.4.jar
+```
+
+The Fabric jar is in `versions/<mc>/build/libs/` and the Forge one in `forge/<mc>/build/libs/`. The SHA-256 should be the one for
+that jar in `mcstats-2.37.0-SHA256SUMS` on the [release](https://github.com/EmptyConsole/mcstats.live/releases), and the same as
+`shasum -a 256` gives for the jar on your server. If it isn't, first check the tag and the JDK, since another JDK can compile the same
+code to different bytes. If it still differs, tell us at consoleempty@gmail.com.
 
 **For whoever releases the mod:** `npm run build:mod` signs the jars (`scripts/sign-release.mjs`) with
 `~/.config/mcstats/release-key.pem`, or the file `MCSTATS_RELEASE_KEY` names, and writes `mod/signatures/<version>.json`, which is
@@ -731,7 +750,8 @@ rename a jar that's in use, so there the download is left beside the old jar as 
 told to swap them with the server stopped. Updating needs the web chat connection, which is open while web chat or
 Liveview is on. The config file's `auto_update=false` turns it all off, `update_without_restart=false` keeps updates
 for the next restart, and `auto_restart=when_empty` lets the mod do that restart; a file without those lines has
-`true`, `true` and `off`. Mods before 2.14.0 can't update themselves, and 2.14.0 can't start an update without a
+`true`, `true` and `off`. A new file has had
+`auto_update=false` since 2.37.0. Mods before 2.14.0 can't update themselves, and 2.14.0 can't start an update without a
 restart: going to 2.15.0 takes one more restart.
 
 ## Paper

@@ -53,6 +53,26 @@ def reobfs = reobf.getField('Companion').get(null)
 paperweight.reobfArtifactConfiguration = spigotNames ? reobfs.getREOBF_PRODUCTION() : reobfs.getMOJANG_PRODUCTION()
 // the jar Paper runs is the remapped one (the plain jar is kept as -dev)
 if (spigotNames) tasks.named('assemble') { dependsOn 'reobfJar' }
+// The remapper stamps every file in the jar with the time it ran. They get one fixed time instead, as Gradle gives the other jars, so that
+// anyone who builds the same version gets the same bytes and can check ours (README.md → Checking a jar against the source).
+if (spigotNames) tasks.named('reobfJar') {
+	doLast {
+		def jar = outputJar.get().asFile
+		def tmp = new File(jar.parentFile, jar.name + '.tmp')
+		new java.util.zip.ZipFile(jar).withCloseable { from ->
+			new java.util.zip.ZipOutputStream(tmp.newOutputStream()).withCloseable { to ->
+				from.entries().each { e ->
+					def entry = new java.util.zip.ZipEntry(e.name)
+					entry.setTimeLocal(java.time.LocalDateTime.of(1980, 2, 1, 0, 0))
+					to.putNextEntry(entry)
+					from.getInputStream(e).withCloseable { it.transferTo(to) }
+					to.closeEntry()
+				}
+			}
+		}
+		java.nio.file.Files.move(tmp.toPath(), jar.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+	}
+}
 
 ext.preprocessMc = mc
 ext.preprocessPlatform = 'paper'

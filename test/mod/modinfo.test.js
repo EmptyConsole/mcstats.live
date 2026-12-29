@@ -13,10 +13,10 @@ describe('mod info', () => {
     expect(MOD.config_template).not.toMatch(/^url=/m);
     expect(MOD.default_url).toBe('https://mcstats.live/api/ingest/chat');
     expect(MOD.config_template).toMatch(/^token=$/m);
-    // Liveview controls and console commands from the website are opt-in, and the lines are there to change
+    // Liveview controls, console commands from the website and updates are opt-in, and the lines are there to change
     expect(MOD.config_template).toMatch(/^liveview_control=false$/m);
     expect(MOD.config_template).toMatch(/^liveview_commands=false$/m);
-    expect(MOD.config_template).toMatch(/^auto_update=true$/m);
+    expect(MOD.config_template).toMatch(/^auto_update=false$/m);
     // left out on purpose: owners who need it are told to add the line (mod/…/chatlog/Config.java)
     expect(MOD.config_template).not.toContain('notice_first_join_only');
   });
