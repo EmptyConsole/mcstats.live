@@ -24,7 +24,15 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-29 · ShyGuyGameDev
+## 2026-12-29 · ShyGuyGameDev · 2x commits
+
+### Security page and terms: how to check a jar against the code, and that you may
+
+#### Website
+
+- Security page: updating the mod now has to be allowed in your server’s config file first, and the page says what older servers have.
+- Security page: a link to how to build a release yourself and compare it with the file we published.
+- Terms: you may decompile the mod, or build it from its public code, to check what it does or that a file matches the code.
 
 ### Mod 2.37.0: updates from the website are off in the config file on new servers
 

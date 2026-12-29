@@ -112,13 +112,15 @@
           <span class="sec-state" data-on="false"><i aria-hidden="true"></i>Off<span class="sec-by"> by default</span></span>
           <div>
             <h3>Update the mod</h3>
-            <p>The mod doesn’t download new versions until an owner or admin turns on Updates, under Admin, then Mod and commands.</p>
+            <p>Nobody can until you allow it in the config file on your server. After that, an owner or admin also has to turn on Updates, under
+              Admin, then Mod and commands.</p>
           </div>
-          <p class="sec-line"><span>To block it for good</span><code>auto_update=false</code></p>
+          <p class="sec-line"><span>To allow it</span><code>auto_update=true</code></p>
         </li>
       </ul>
-      <p class="sec-note">Is your server older? Moving items was on by default before mod 2.36.0, and console commands before 2.35.0. Updating the mod
-        keeps what your server had, so check these lines in your config file.</p>
+      <p class="sec-note">Is your server older? Before mod 2.37.0 the config file allowed updates, so only the switch on this website kept them off.
+        Moving items was on by default before 2.36.0, and console commands before 2.35.0. Updating the mod keeps what your server had, so
+        check these lines in your config file.</p>
 
       <h3 class="sec-h3">Keep everything off</h3>
       <p>Put these in <code>config/mcstats-chat.properties</code>, or <code>plugins/mcstats/mcstats-chat.properties</code> on Paper. They take effect
@@ -141,7 +143,10 @@ auto_update=false</pre>
         <li><h3>Your server checks it</h3><p>The mod has the matching public key built in, and checks the signature before it downloads anything.</p></li>
         <li><h3>No match, no update</h3><p>A file that isn’t signed, or was changed, is never installed. Your server keeps running the version it has.</p></li>
       </ol>
-      <p>Installing by hand? You can <a href="https://github.com/EmptyConsole/mcstats.live/blob/main/mod/README.md#signed-releases-2350">check a download yourself</a>.</p>
+      <p>Installing by hand? You can <a href="https://github.com/EmptyConsole/mcstats.live/blob/main/mod/README.md#signed-releases-2350">check a download’s signature yourself</a>.</p>
+      <h3 class="sec-h3">Check that a file matches the code</h3>
+      <p>The mod’s code is public. You can <a href="https://github.com/EmptyConsole/mcstats.live/blob/main/mod/README.md#checking-a-jar-against-the-source">build a release yourself</a>
+        and compare your file with the one we published. <a href="/terms">Our terms</a> allow that, and decompiling the mod to check what it does.</p>
     </section>
 
     <!-- the roles' starting permissions: src/accounts/roles.js, PRESETS -->
