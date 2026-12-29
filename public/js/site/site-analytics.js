@@ -807,15 +807,15 @@
     pick.addEventListener('change', () => { view.window = pick.value; store.set('people-window', pick.value); render(); });
     const out = [h('div', { class: 'sa-section-row' }, h('h2', { class: 'sa-section', text: 'Growth' }),
       h('label', { class: 'sa-window' }, h('span', { text: 'People and devices for' }), pick))];
-    out.push(h('div', { class: 'tiles sa-tiles two' },
+    out.push(h('p', { class: 'sa-note sa-lead' }, 'Each box compares this week so far, from Monday, with last week up to the same day and time. '
+      + 'Page views, accounts, people and devices are kept by the day, so for them last week’s share of today is worked out from the time of day.'),
+    h('div', { class: 'tiles sa-tiles two' },
       weekTile('Minecraft players seen', T.week.players, 'Players who were on a server in the week, added up across servers (someone on two servers counts twice).'),
       weekTile('Active servers', T.week.servers, 'Servers with at least one player on in the week.'),
       viewsTile(),
       accountsTile(),
       seenTile('People, est.', 'est', '≈', 'Accounts active in the week, plus devices never signed in, divided by how many devices a signed-in person uses.'),
-      seenTile('Devices', 'all', '', 'Browsers that opened any mcstats page in the week, each counted once. Browsers asking not to be tracked aren’t counted.')),
-    h('p', { class: 'sa-note' }, 'Each box compares this week so far, from Monday, with last week up to the same day and time. '
-      + 'Page views, accounts, people and devices are kept by the day, so for them last week’s share of today is worked out from the time of day.'));
+      seenTile('Devices', 'all', '', 'Browsers that opened any mcstats page in the week, each counted once. Browsers asking not to be tracked aren’t counted.')));
     const tiles = h('div', { class: 'tiles sa-tiles' });
     const p = peopleIn(view.window);
     const wName = windowName(view.window);

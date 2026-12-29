@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev
+## 2026-12-28 · ShyGuyGameDev · 2x commits
+
+### Site analytics: the note on how weeks are compared is above the boxes it’s about
+
+#### Website
+
+- Site analytics: under **Growth**, the note on how this week is compared with last week is above the six “vs last week” boxes instead of squeezed in under them.
 
 ### Performance: Durable Objects' memory names the server with the highest reading
 
