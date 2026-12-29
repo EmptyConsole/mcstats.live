@@ -24,6 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2026-12-28 · ShyGuyGameDev
+
+### GitHub stats: “Commits over time” stops at 30+ a day
+
+#### Website
+
+- GitHub stats: by day, **Commits over time** now goes up to 30+ instead of 50+, so ordinary days are easier to read. Hover over a day for its real number.
+
 ## 2026-12-29 · automagicle
 
 ### Liveview: a shulker box's preview stays open, so you can hover the items in it

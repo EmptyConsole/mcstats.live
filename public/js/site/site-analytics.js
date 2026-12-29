@@ -166,7 +166,7 @@
       for (const l of lines) top = Math.max(top, l.values[i] ?? 0);
     }
     let { max: yMax, step } = scaleFor(top);
-    if (spec.cap && yMax > spec.cap) { yMax = spec.cap; step = spec.cap / 5; }
+    if (spec.cap && yMax > spec.cap) { yMax = spec.cap; step = scaleFor(spec.cap).step; }
     const over = top > yMax; // only when it's capped
     const y = (v) => padT + ph - (v / yMax) * ph;
     const band = pw / Math.max(1, n);
@@ -732,7 +732,7 @@
     const bucket = { d: (d) => d, w: weekStart, m: monthStart }[kind] || ((d) => d);
     const name = (d) => (kind === 'w' ? `Week of ${dayLabel(d)}` : kind === 'm' ? monthLabel(d) : dayLabel(d, true));
     const over = card('Commits over time', 'By who wrote them', stacked('Commits over time', [...new Set(days.map(bucket))], (c) => bucket(c.day), kind === 'm' ? monthLabel : dayLabel, name,
-      { cap: kind === 'd' ? 50 : 0 })); // so one very busy day doesn't flatten all the others
+      { cap: kind === 'd' ? 30 : 0 })); // so one very busy day doesn't flatten all the others
     $('.card-head', over).append(seg([['d', 'Days'], ['w', 'Weeks'], ['m', 'Months']], kind, (v) => { view.commits = v; store.set('commits', v); render(); }, 'Commits by'));
     out.push(over);
 
