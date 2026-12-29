@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-29 · ShyGuyGameDev · 3x commits
+## 2026-12-29 · ShyGuyGameDev · 4x commits
+
+### Privacy policy: AFK time, join addresses and server performance are listed
+
+#### Website
+
+- Privacy policy: it now lists three things the mod already reported: when players are AFK, the server address they joined through (not their IP address), and how the server is running. What’s collected hasn’t changed.
 
 ### Security page: who has the key that signs mod updates, and where it’s kept
 
