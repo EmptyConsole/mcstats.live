@@ -363,14 +363,23 @@ export function spells(points, deploys, step) {
 // allowances. Always the last 24 hours, whichever range the charts show, so one bad day a week ago doesn't look like trouble now.
 const lastDay = (env, now) => keep('limits', 60, async () => {
   const f = `datetime_geq: "${iso(now - DAY)}"`;
+  // Which server's object had the highest reading. Asked for by itself, so the limits still show if only this can't be read.
+  const highest = account(env, `one: durableObjectsPeriodicGroups(limit: 9000, orderBy: [sum_rowsRead_DESC], filter: { ${f}, namespaceId_neq: "${LIMITER}" }) { dimensions { name namespaceId } max { memoryUsageBytes } }`)
+    .then((x) => x.one, (err) => { console.warn('performance: whose memory:', err.message); return []; });
   const r = await account(env, `
     top: workersInvocationsAdaptive(limit: 1, filter: { ${f} }) { max { cpuTime } }
     out: workersInvocationsAdaptive(limit: 10, filter: { ${f}, status_in: ["exceededMemory", "exceededResources"] }) { dimensions { status } sum { requests } }
     mem: durableObjectsPeriodicGroups(limit: 100, filter: { ${f} }) { dimensions { namespaceId } max { memoryUsageBytes } sum { exceededMemoryErrors exceededCpuErrors } }`);
+  // Cloudflare measures the memory of a whole isolate, which can hold several objects of one class: the server named is the one whose
+  // object the highest reading came from, not necessarily what filled it.
+  const top = r.mem.map((x) => ({ ns: x.dimensions.namespaceId, bytes: x.max.memoryUsageBytes })).sort((x, y) => y.bytes - x.bytes)[0];
+  const id = top && (await highest).filter((x) => x.dimensions.namespaceId === top.ns).sort((x, y) => y.max.memoryUsageBytes - x.max.memoryUsageBytes)
+    .map((x) => SERVER.exec(x.dimensions.name || '')?.[1])[0];
+  const server = id ? await env.DIRECTORY.prepare('SELECT name FROM servers WHERE id = ?').bind(id).first('name') : null;
   const ranOut = (status) => r.out.filter((x) => x.dimensions.status === status).reduce((n, x) => n + x.sum.requests, 0);
   return {
     cpu: ms(r.top[0]?.max.cpuTime ?? 0),
-    memory: r.mem.map((x) => ({ part: partOf(x.dimensions.namespaceId), bytes: x.max.memoryUsageBytes })).sort((x, y) => y.bytes - x.bytes)[0] || null,
+    memory: top ? { part: partOf(top.ns), bytes: top.bytes, server } : null,
     worker_memory: ranOut('exceededMemory'),
     object_memory: r.mem.reduce((n, x) => n + x.sum.exceededMemoryErrors, 0),
     out_of_cpu: r.mem.reduce((n, x) => n + x.sum.exceededCpuErrors, 0) + ranOut('exceededResources'),

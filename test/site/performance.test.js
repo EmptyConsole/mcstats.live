@@ -182,9 +182,15 @@ describe('the answer', () => {
   });
 
   it('has the last 24 hours’ limits, whichever range is shown', async () => {
+    const { id } = await makeServer('pf-highest');
     const queries = [];
+    const reading = (name, namespaceId, memoryUsageBytes) => ({ dimensions: { name, namespaceId }, max: { memoryUsageBytes } });
+    // (another class's object can't be whose it is, and an object that isn't a server's is never named)
+    let list = [reading('b1b2c3d4e5f60718', 'new', 5e7), reading(id, 'new', 9e7), reading('c1b2c3d4e5f60718', 'other', 9.5e7)];
+    let whose = () => Response.json({ data: { viewer: { accounts: [{ one: list }] } } });
     cloudflare((to, init) => {
       const q = init.body && JSON.parse(init.body).query;
+      if (q?.includes('one: ')) return whose();
       if (!q?.includes('mem: ')) return null;
       queries.push(q);
       const out = (status, requests) => ({ dimensions: { status }, sum: { requests } });
@@ -196,9 +202,17 @@ describe('the answer', () => {
     const from = Date.now() / 1000 - DAY;
     const out = await (await performance(ours, new URL(`https://mcstats.test${PATH}?range=30d`))).json();
     expect(out.range).toBe('30d');
-    expect(out.limits).toEqual({ cpu: 2500, memory: { part: 'Other', bytes: 9e7 }, worker_memory: 12, object_memory: 1, out_of_cpu: 5 });
+    expect(out.limits).toEqual({ cpu: 2500, memory: { part: 'Other', bytes: 9e7, server: 'Server pf-highest' }, worker_memory: 12, object_memory: 1, out_of_cpu: 5 });
     expect(queries).toHaveLength(1);
     for (const [, t] of queries[0].matchAll(/datetime_geq: "([^"]+)"/g)) expect(Math.abs(at(t) - from)).toBeLessThan(60);
+
+    const again = async () => { forgetPerformance(); const res = await performance(ours, url); expect(res.status).toBe(200); return res.text(); };
+    list = [reading(`code:${secret}`, 'new', 9e7)];
+    const text = await again();
+    expect(JSON.parse(text).limits.memory).toEqual({ part: 'Other', bytes: 9e7, server: null });
+    expect(text).not.toContain(secret);
+    whose = () => Response.json({ errors: [{ message: 'no such field' }] });
+    expect(JSON.parse(await again()).limits.memory).toEqual({ part: 'Other', bytes: 9e7, server: null });
   });
 
   it('goes without the zone when only that can’t be read, and says so when Cloudflare doesn’t answer', async () => {
