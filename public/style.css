@@ -2884,6 +2884,8 @@ html.lv-filled { overflow: hidden; }
 /* the game's item tooltip, drawn in its own font; it follows the mouse anywhere on the page */
 .mc-tip { position: fixed; z-index: 80; pointer-events: none; image-rendering: pixelated; }
 .mc-tip canvas { display: block; image-rendering: pixelated; }
+/* a shulker box's preview in Liveview stands still and can be hovered; an item's own tooltip goes over it */
+.mc-tip.mc-box { z-index: 79; pointer-events: auto; }
 /* above a screen: a strip saying whether clicks move things, whose inventory is underneath, and the keys */
 .lv-screen-wrap { container-type: size; }
 .lv-screen-wrap > div { display: grid; grid-template-columns: minmax(0, 352px); grid-template-areas: "bar" "screen" "keys"; justify-content: center; gap: 10px; padding: 16px 8px; }

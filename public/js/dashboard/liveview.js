@@ -2392,9 +2392,12 @@ function mcSlot(slot, x, y, { selected = false } = {}) {
     n.style.cssText = 'position:absolute;inset:auto;right:' + (-1 * GUI) + 'px;bottom:' + (-2 * GUI) + 'px;width:' + (n.width) + 'px;height:' + n.height + 'px';
     el.append(n);
   }
-  el.addEventListener('mouseenter', (e) => showTooltip(slot, e));
+  el.holds = slot;
+  el.addEventListener('mouseenter', (e) => enterSlot(slot, el, e));
   el.addEventListener('mousemove', moveTooltip);
-  el.addEventListener('mouseleave', hideTooltip);
+  el.addEventListener('mouseleave', () => { hideTip(); if (box && box.next && box.next.el === el) box.next = null; });
+  // With controls on, a click in a screen moves the item instead (slotDown).
+  if (hasContents(slot)) el.addEventListener('mousedown', (e) => { if (e.button === 0 && !(controlsOn && el.dataset.slot)) { e.preventDefault(); clickBox(slot, el); } });
   return el;
 }
 
@@ -2438,6 +2441,7 @@ function tooltipCanvas(slot) {
   });
   if (gridRows) {
     y += 2;
+    c.gridAt = y; // (where the box preview puts what can be hovered: drawBox)
     const total = Math.max(contents.length, gridRows * 9);
     for (let i = 0; i < total; i++) {
       const sx = 4 + (i % 9) * 18, sy = y + Math.floor(i / 9) * 18;
@@ -2475,7 +2479,108 @@ function moveTooltip(event) {
   tipEl.style.left = Math.max(4, x) + 'px';
   tipEl.style.top = Math.max(4, y) + 'px';
 }
-function hideTooltip() { tipFor = null; tipEl.hidden = true; }
+function hideTip() { tipFor = null; tipEl.hidden = true; }
+function hideTooltip() { hideTip(); closeBox(); }
+
+// A shulker box's or bundle's preview stands still beside the screen, so the mouse can go to it and hover what's inside.
+// It stays while the mouse is on its slot, on the preview or on its way there, and a click pins it until the next click
+// elsewhere or Esc. Slots crossed on the way wait (next): the one the mouse stops on is shown instead.
+const BOX_WAIT_MS = 180;
+const boxEl = document.createElement('div');
+boxEl.className = 'mc-tip mc-box';
+boxEl.hidden = true;
+document.body.append(boxEl);
+let box = null; // { slot, at: its slot's element, pinned, next: { slot, el } | null, timer, near }
+function hasContents(slot) { return !!slot && Array.isArray(slot.contents) && slot.contents.some((c) => c && c.count > 0); }
+function sameBox(el) { return !!box && (box.at === el || (!!el.dataset.slot && el.dataset.slot === box.at.dataset.slot)); }
+function enterSlot(slot, el, event) {
+  if (screen && screen.hold) return;
+  if (sameBox(el)) return;
+  if (box && !box.pinned) { box.next = { slot, el }; return; }
+  if (!box && hasContents(slot)) openBox(slot, el);
+  else showTooltip(slot, event);
+}
+function openBox(slot, el, pinned = false) {
+  hideTooltip();
+  box = { slot, at: el, pinned, next: null, timer: 0, near: 0 };
+  const host = document.fullscreenElement || document.body;
+  if (boxEl.parentNode !== host) host.append(boxEl);
+  drawBox();
+}
+function drawBox() {
+  const c = tooltipCanvas(box.slot);
+  const cells = box.slot.contents.map((item, i) => {
+    if (!item || !item.count) return null;
+    const cell = document.createElement('div');
+    cell.className = 'mc-slot';
+    cell.style.left = ((5 + (i % 9) * 18) * GUI) + 'px'; cell.style.top = ((c.gridAt + 1 + Math.floor(i / 9) * 18) * GUI) + 'px';
+    cell.style.width = cell.style.height = (16 * GUI) + 'px';
+    cell.addEventListener('mouseenter', (e) => showTooltip(item, e));
+    cell.addEventListener('mousemove', moveTooltip);
+    cell.addEventListener('mouseleave', hideTip);
+    return cell;
+  });
+  boxEl.replaceChildren(c, ...cells.filter(Boolean));
+  boxEl.hidden = false;
+  // Beside the whole screen, on the slot's side of it, so no other slot is covered; where there's no room, by the slot.
+  const at = box.at.getBoundingClientRect(), panel = (box.at.closest('.mc-screen') || box.at).getBoundingClientRect();
+  const fits = (x) => x >= 4 && x + c.width <= window.innerWidth - 4;
+  const sides = [panel.right + 6, panel.left - 6 - c.width];
+  if (at.left + at.right < panel.left + panel.right) sides.reverse();
+  let x = [...sides, at.right + 2, at.left - 2 - c.width].find(fits), y = at.top - 12;
+  if (x === undefined) {
+    x = Math.min(at.left, window.innerWidth - c.width - 4);
+    y = at.bottom + 2 + c.height <= window.innerHeight - 4 ? at.bottom + 2 : at.top - 2 - c.height;
+  }
+  boxEl.style.left = Math.max(4, x) + 'px';
+  boxEl.style.top = Math.max(4, Math.min(y, window.innerHeight - c.height - 4)) + 'px';
+}
+function closeBox() {
+  if (!box) return;
+  clearTimeout(box.timer);
+  box = null;
+  boxEl.hidden = true;
+  boxEl.replaceChildren();
+}
+function clickBox(slot, el) {
+  if (!sameBox(el)) openBox(slot, el, true);
+  else if (box.pinned) closeBox();
+  else box.pinned = true;
+}
+// The mouse went somewhere else than the preview: put it away and show what the mouse is on now.
+function leaveBox() {
+  const next = box && box.next;
+  hideTooltip();
+  if (next && next.el.isConnected) enterSlot(next.slot, next.el, { clientX: pointerAt.x, clientY: pointerAt.y });
+}
+// The screen was drawn again: its slots are new elements, and the box may have changed, moved or gone.
+function repaintBox() {
+  if (tipFor && !boxEl.querySelector('.mc-slot:hover')) hideTip();
+  if (!box) return;
+  const key = box.at.dataset.slot;
+  const el = key && !(screen && screen.hold) ? screenHost.querySelector('[data-slot="' + key + '"]') : null;
+  if (!el || !hasContents(el.holds) || el.holds.item !== box.slot.item) { hideTooltip(); return; }
+  const changed = JSON.stringify(el.holds) !== JSON.stringify(box.slot);
+  box.at = el; box.slot = el.holds; box.next = null;
+  if (changed) { hideTip(); drawBox(); }
+}
+document.addEventListener('mousemove', (event) => {
+  if (!box || box.pinned) return;
+  if (box.at.contains(event.target) || boxEl.contains(event.target)) { clearTimeout(box.timer); box.timer = 0; box.next = null; return; }
+  const r = boxEl.getBoundingClientRect(), { clientX: x, clientY: y } = event;
+  const far = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+  if (box.timer && far > box.near + 8) { leaveBox(); return; }
+  if (box.timer && far > box.near - 3) return; // (not getting nearer: the wait runs out)
+  clearTimeout(box.timer);
+  box.near = far;
+  box.timer = setTimeout(leaveBox, BOX_WAIT_MS);
+});
+boxEl.addEventListener('mousedown', (event) => { event.preventDefault(); if (box) box.pinned = true; });
+boxEl.addEventListener('contextmenu', (event) => event.preventDefault());
+document.addEventListener('mousedown', (event) => {
+  if (!box || !box.pinned || boxEl.contains(event.target) || event.target === screenWrap) return;
+  if (!sameBox(event.target.closest('.mc-slot') || boxEl)) closeBox();
+}, true);
 
 function screenBase(imgName, w, parts) {
   const el = document.createElement('div');
@@ -2611,7 +2716,11 @@ function containerScreen(view) {
   const parts = rows ? [[0, 17 + rows * 18], alone ? [215, 7] : [126, 96]] : alone ? [[0, invY - 12], [height - 7, 7]] : [[0, height]];
   const el = screenBase(img, 176, parts);
   const seen = HOME && new Map((view.slots || []).map((s) => [s.slot, s]));
-  like.slots.forEach(([x, y], i) => el.append(HOME ? mcSlot(seen.get(i), x, y) : editSlot('c', i, x, y)));
+  like.slots.forEach(([x, y], i) => {
+    const slot = HOME ? mcSlot(seen.get(i), x, y) : editSlot('c', i, x, y);
+    slot.dataset.slot = 'c' + i;
+    el.append(slot);
+  });
   screenLabel(el, title, like.centered ? Math.floor((176 - measureText(title)) / 2) : 8, 6);
   if (like.result && el.fallbackPanel) el.append(mcSlot(null, ...like.result));
   if (!alone) playerRows(el, invY);
@@ -2744,6 +2853,7 @@ function canEdit(side) {
 function slotDown(side, index, event) {
   if (!screen || (event.button !== 0 && event.button !== 2)) return;
   const button = event.button === 2 ? 'right' : 'left';
+  if (!controlsOn && button === 'left' && hasContents(realSlot(side, index))) return; // (the click pinned its preview: clickBox)
   if (!canEdit(side)) return;
   if (screen.hold && heldCount()) {
     // with a stack on the cursor the click happens on release, so a drag across slots can spread it instead
@@ -6512,6 +6622,7 @@ function closeScreen() {
 screenWrap.addEventListener('mousedown', (event) => {
   if (event.target !== screenWrap) return;
   event.preventDefault();
+  if (box && box.pinned) { closeBox(); return; }
   if (screen && screen.hold) { screen.hold = null; screen.drag = null; paintScreen(); return; }
   closeScreen();
 });
@@ -6683,7 +6794,7 @@ function paintScreen() {
   screenWrap.hidden = false;
   // Only now that there's something to show: right-clicking a block that isn't a chest doesn't stop anyone flying.
   if (document.pointerLockElement === canvas) { flyAgain = true; document.exitPointerLock(); }
-  if (tipFor) hideTooltip();
+  repaintBox();
   paintHeld();
 }
 function onContainer(msg) {
@@ -6807,6 +6918,7 @@ function screenKey(event) {
   event.preventDefault();
   event.stopPropagation();
   if (event.repeat) return;
+  if (event.key === 'Escape' && box && box.pinned) { hideTooltip(); return; }
   if (event.key === 'Escape' || isKey(event, 'inventory')) { closeScreen(); return; }
   if (/^Digit[1-9]$/.test(event.code)) { keySwap(Number(event.code.slice(5)) - 1); return; }
   if (event.key === 'f' || event.key === 'F') keySwap(40);

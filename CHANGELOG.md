@@ -24,6 +24,15 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2026-12-29 · automagicle
+
+### Liveview: a shulker box's preview stays open, so you can hover the items in it
+
+#### Website
+
+- Liveview: in a chest or inventory, a shulker box's or bundle's preview opens beside the screen and stays there while you move the mouse to it, so you can hover the items inside for their own tooltips.
+- Liveview: click a shulker box to keep its preview open until you click elsewhere or press Esc. With controls on, a click still picks the box up; click the preview itself to keep it open.
+
 ## 2026-12-28 · ShyGuyGameDev · 2x commits
 
 ### Site analytics: the note on how weeks are compared is above the boxes it’s about

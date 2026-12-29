@@ -865,6 +865,8 @@ It used to be a separate mod with its own web page and passwords, and is now par
   or ender chest, and switch between the two there. Clicking a player in the world opens their inventory too. Clicking a chest while flying
   looks inside, and right-clicking does for any container, flying or not: a click that starts flying never opens a chest. Each has its own screen (`SCREENS` in liveview.js; the pictures the mod
   doesn't send come from `/api/mc/textures/gui/container/`), and an ender chest asks whose to show. None of it needs controls on: what's under the crosshair while flying, or under the cursor otherwise. Closing it goes back to flying. Items show the game's own tooltips.
+  A shulker box's or bundle's preview stands still beside the screen (`openBox` in liveview.js): the mouse can go to it and hover
+  what's inside, and a click on the box (with controls off) or on the preview pins it.
 - A player's page there has their health, food, game mode and position as they change, and their inventory.
 - **Keys** can be changed: click an outlined one there and press another. They're kept on the mcstats account
   (`/api/account/keys`, `accounts.liveview_keys`: only what differs from the usual ones), with a copy in the browser for

@@ -1257,6 +1257,12 @@ function inventoryOf(backend, p) {
   }[backend];
   const slots = list.map(([item, count], i) => ({ slot: i < 9 ? i : 9 + (i - 9) * 2, item: `minecraft:${item}`, count: count > 1 ? Math.max(1, Math.round(count * (0.5 + r() / 2))) : 1 }));
   if (backend === 'survival') slots.push({ slot: 36, item: 'minecraft:iron_boots', count: 1 }, { slot: 37, item: 'minecraft:iron_leggings', count: 1 }, { slot: 38, item: 'minecraft:iron_chestplate', count: 1 });
+  // shulker boxes side by side, to try their preview with (Liveview's box preview, liveview.js)
+  for (const [slot, item, n] of [[26, 'firework_rocket', 24], [34, 'diamond', 5], [35, 'oak_log', 27]]) {
+    const at = slots.findIndex((x) => x.slot === slot);
+    if (at >= 0) slots.splice(at, 1);
+    slots.push({ slot, item: 'minecraft:purple_shulker_box', count: 1, contents: Array.from({ length: 27 }, (_, i) => (i < n ? { slot: i, item: `minecraft:${item}`, count: 64 } : { slot: i, item: 'minecraft:air', count: 0 })) });
+  }
   // their ender chest, in the slots from 100 on
   for (let i = 0; i < 27; i++) if (r() < 0.4) slots.push({ slot: 100 + i, item: `minecraft:${ITEMS[Math.floor(r() * ITEMS.length)]}`, count: 1 + Math.floor(r() * 16) });
   return slots;
