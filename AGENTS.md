@@ -6,7 +6,7 @@ mod and Liveview's wire format. This file is the map: where things are, how they
 
 ## Finished means shipped
 
-Four rules that are easy to forget at the end of a task (the steps are under Shipping, below):
+Five rules that are easy to forget at the end of a task (the steps are under Shipping, below):
 
 - **A push to `main` is the deploy; check it landed.** Cloudflare builds and deploys every push by itself (see
   "Deploying"). A change people would notice isn't done when it's committed, or even when it's pushed: it's done when
@@ -30,6 +30,10 @@ Four rules that are easy to forget at the end of a task (the steps are under Shi
   day, and the Action, every 6 hours, carries on by itself with whatever is newest then; say when it's expected to
   be done. If yours was overtaken by a newer version before it got up, that's expected: the newer one is the job now. Tell the user it's on
   Modrinth, or what's stopping it; never end a release without saying.
+
+- **Every mod release is signed, with no exceptions.** Never tag, publish, upload or hand anyone a mod jar that isn't signed with the
+  release key. Before pushing a tag, `node scripts/mod-info.mjs --check` must pass on the commit you're tagging: the tag starts the
+  Modrinth upload, which doesn't check signatures itself. The rules for the key are under Releasing the mod → Signing.
 
 ## What it is
 
@@ -497,6 +501,24 @@ A new mod version is seven steps, all of them every time. Fabric, Paper and Forg
    about the new version and servers that update themselves can't download it.
 7. **Check** that a new jar downloads from https://mcstats.live/downloads/, that the release is on GitHub, that the
    Modrinth run succeeded, and that both show the version's mod/CHANGELOG.md entry as it is now.
+
+#### Signing
+
+Servers from 2.35.0 install only jars signed with the release key, so that breaking into the website or GitHub isn't enough to put code
+on them. That only holds while the key stays private and every release is signed:
+
+- `npm run build:mod` signs the jars. Its output must say `Signed N jar(s) of X.Y.Z`, with N the number of jars it copied. If it says
+  `Not signed`, stop there: don't commit the jars, tag or publish.
+- Jars built again have to be signed again (`node scripts/sign-release.mjs`, then `node scripts/mod-info.mjs`). Commit them with their
+  `mod/signatures/X.Y.Z.json`, never one without the other.
+- After publishing, check the signature people get, not only the local one: download `mcstats-X.Y.Z-SHA256SUMS` and its `.sig` from the
+  GitHub release and verify them as in mod/README.md → Signed releases.
+- **The private key** is `~/.config/mcstats/release-key.pem`. Only the scripts read it: never open, print, copy, move or upload it, or put
+  it in the repository, a GitHub or Cloudflare secret, a log or a chat. If it's missing or isn't the key the mod trusts, tell the user and stop.
+- Never get around a signing failure: don't make a new key (`--new-key`), change `ReleaseKeys.java` or `mod/release-key.pub.pem`, lower
+  `SIGNED_FROM`, or weaken or skip the checks in `sign-release.mjs`, `mod-info.mjs`, `github-release.mjs` or `AutoUpdater`. Changing the key
+  is the user's decision.
+- If the key may have leaked (it's in a commit, a message or a log), tell the user at once: it has to be replaced.
 
 If a release was missed, publish it afterwards with `node scripts/github-release.mjs X.Y.Z` (its tag must be on
 GitHub). `--all` fills every missing one. Modrinth catches up by itself on the next run (every 6 hours); never
