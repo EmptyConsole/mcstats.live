@@ -1332,7 +1332,9 @@ season's player total and peak kept for 5 minutes in the `cache` table. A refres
 the season gets. New chat, asked for every 10 seconds, is read by row number too: left to choose, SQLite goes by the time or
 kind index and reads the whole log each time, so those columns are written `+ts_ms` and `+kind` there, which rules their indexes out.
 The [silences](#time-nothing-was-recorded) take every check ever made, so the ones found are kept in `cache` and only the checks since
-are read, all of them again once a day. `test/stats/rowsread.test.js` counts the rows; [Performance](#performance) shows them for the live site.
+are read, all of them again once a day. The two calculations that go through a year of sessions (`/api/insights` and Admin → Analytics,
+Server) read them 5,000 at a time by the `end_ts` index, the last to end first (`eachSession` in `src/stats/insights.js`): in the order they
+began, SQLite would sort them, and each row sorted counts as another row read. `test/stats/rowsread.test.js` counts the rows; [Performance](#performance) shows them for the live site.
 
 ## Hiding a player
 

@@ -1,10 +1,13 @@
 // What the reads that never stop cost in rows, which is what Cloudflare bills a server's database by: an open page asking for new chat
-// every 10 seconds (src/stats/chat.js), and the silences in /api/status (src/stats/silences.js). Neither may grow with the server's age.
+// every 10 seconds (src/stats/chat.js), and the silences in /api/status (src/stats/silences.js). Neither may grow with the server's age. And the two that
+// go through a year of sessions (src/stats/insights.js, src/admin/serveranalytics.js), which may read each of them once.
 import { env, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { handleApi } from '../../src/core/api.js';
 import { clearCache } from '../../src/core/cache.js';
 import { localDb } from '../../src/core/sql.js';
+import { compute as insights, eachSession } from '../../src/stats/insights.js';
+import { compute as analytics } from '../../src/admin/serveranalytics.js';
 import { silences } from '../../src/stats/silences.js';
 import { makeServer } from '../helpers.js';
 
@@ -95,6 +98,29 @@ describe('silences', () => {
       for (let i = 1; i <= 1441; i++) check(sql, now + i * 60);
       const daily = await rows(() => silences(db, 0, 1e11, now + 86400));
       expect(daily.out.unrecorded).toHaveLength(1);
+    });
+  });
+});
+
+describe('a year of sessions', () => {
+  it('is read once, in pieces, for the Activity page and for Admin → Analytics', async () => {
+    await inside('rows-sessions', async ({ sql, db, rows }) => {
+      const N = 12_000, P = 600, step = 2000, uuid = (i) => `printf('00000000-0000-4000-8000-%012d', ${i})`;
+      // (two end at each moment, so pieces also end between two that ended together)
+      sql.exec(`${upTo(P)} INSERT INTO players (uuid, name, first_seen) SELECT ${uuid('i')}, 'P' || i, ${now - N * step} + i * 40 FROM c`);
+      sql.exec(`${upTo(N)} INSERT INTO sessions (uuid, start_ts, end_ts) SELECT ${uuid(`i % ${P}`)}, ${now} - (i / 2) * ${step} - 1800, ${now} - (i / 2) * ${step} FROM c`);
+      const got = [];
+      await eachSession(db, 0, now, (id, s, e) => got.push(`${id} ${s} ${e}`));
+      expect(got).toHaveLength(N);
+      expect(new Set(got).size).toBe(N);
+      const a = await rows(() => insights(db, { tz: 'UTC', lo: 0, hi: 1e11, now }));
+      expect(a.out.week.now.sessions).toBe(2 * Math.floor((7 * 86400 - 1800) / step + 1));
+      expect(a.n).toBeLessThan(N * 1.2);
+      for (const days of [7, 365]) {
+        const b = await rows(() => analytics(db, { tz: 'UTC', days, now }));
+        expect(b.out.since).toBe(now - (N / 2 - 1) * step - 1800);
+        expect(b.n).toBeLessThan(N * 1.4);
+      }
     });
   });
 });

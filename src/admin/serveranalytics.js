@@ -24,7 +24,7 @@
 import { cached } from '../core/cache.js';
 import { cleanTz, json } from '../core/util.js';
 import { POLL_SECONDS } from '../stats/poll.js';
-import { dayIndex, daysIn, playerKeys, zone } from '../stats/insights.js';
+import { dayIndex, daysIn, eachSession, lastEnds, playerKeys, zone } from '../stats/insights.js';
 import { isAdmin } from './admin.js';
 import { CHANCE, flow, habits, newcomers, people, sessionsOf, shares, slots } from './engagement.js';
 
@@ -77,23 +77,22 @@ export async function compute(db, { tz, days: N, now }) {
   const last = all.length - 1;
   const { keyOf, info } = await playerKeys(db);
 
-  const sessions = await db.prepare('SELECT uuid, start_ts, end_ts, host FROM sessions WHERE end_ts >= ? AND start_ts < ? ORDER BY start_ts')
-    .bind(all[0].start - POLL_SECONDS, end).raw();
-
   const seen = all.map(() => new Set());
   const secs = all.map(() => 0);
   const begun = all.map(() => 0);
   const hourSecs = Array(24).fill(0);
   const lengths = Array(BANDS.length + 1).fill(0);
   const spans = [];
-  const events = [];
+  const events = []; // comings and goings, each one number: twice its time, and one more for a coming (as arrays, they'd take most of the memory)
   const kept = []; // [key, uuid, start, end, host], for src/admin/engagement.js
-  for (const [uuid, s, e0, host] of sessions) {
+  // (each row read has its own copy of the uuid and address: one of each is kept, not one a session)
+  const same = new Map(), one = (v) => (v == null ? v : same.get(v) ?? (same.set(v, v), v));
+  await eachSession(db, all[0].start - POLL_SECONDS, end, (uuid, s, e0, host) => {
     const k = keyOf.get(uuid);
-    if (!k) continue;
+    if (!k) return;
     const e = Math.min(end, e0 + POLL_SECONDS);
-    if (e <= s) continue;
-    kept.push([k, uuid, s, e, host]);
+    if (e <= s) return;
+    kept.push([k, one(uuid), s, e, one(host)]);
     const first = dayIndex(all, s);
     if (first >= 0) begun[first]++;
     for (let i = Math.max(0, first); i <= last && all[i].start < e; i++) {
@@ -117,16 +116,18 @@ export async function compute(db, { tz, days: N, now }) {
       lengths[band]++;
       spans.push(len);
     }
-    if (e > rangeStart) events.push([s, 1], [e, -1]);
-  }
+    if (e > rangeStart) events.push(s * 2 + 1, e * 2);
+  });
+  kept.sort((a, b) => a[2] - b[2]); // in the order they began, as engagement.js takes them
 
   // the most on at once each day: a sweep over everyone's comings and goings (a leaving before a joining at the
   // same moment, so back-to-back sessions aren't counted twice)
   const peak = all.map(() => 0);
-  events.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  events.sort((a, b) => a - b);
   let on = 0, di = 0;
-  for (const [t, d] of events) {
-    const at = Math.max(0, dayIndex(all, t));
+  for (const x of events) {
+    const d = x % 2 ? 1 : -1;
+    const at = Math.max(0, dayIndex(all, Math.floor(x / 2)));
     while (di < at) { di++; peak[di] = Math.max(peak[di], on); }
     on += d;
     if (on > peak[di]) peak[di] = on;
@@ -197,12 +198,11 @@ export async function compute(db, { tz, days: N, now }) {
   while (cohorts.length && !cohorts[0].n) cohorts = cohorts.slice(1);
 
   // the rest is about people (src/admin/engagement.js)
-  const lastBefore = new Map();
-  for (const [uuid, ts] of await db.prepare('SELECT uuid, MAX(end_ts) FROM sessions WHERE end_ts < ? GROUP BY uuid').bind(all[0].start - POLL_SECONDS).raw()) {
-    const k = keyOf.get(uuid);
-    if (k) lastBefore.set(k, Math.max(ts, lastBefore.get(k) || 0));
-  }
-  const since = await db.prepare('SELECT MIN(start_ts) AS ts FROM sessions').first();
+  // (when they were last on before what's read only matters for whoever has just come back: on in the last 7 days, and not before in it)
+  const justBack = new Set([...playedOn].filter(([, list]) => list[0] >= last - 6).map(([k]) => k));
+  const lastBefore = await lastEnds(db, keyOf, justBack, '+end_ts < ?', [all[0].start - POLL_SECONDS]);
+  // (each player's first by the uuid index, not every session there is)
+  const since = await db.prepare('SELECT MIN((SELECT s.start_ts FROM sessions s WHERE s.uuid = p.uuid ORDER BY s.start_ts LIMIT 1)) AS ts FROM players p').first();
   const ctx = { all, R, last, N, end, sessions: kept, of: sessionsOf(kept), seen, firstDay, playedOn, info, keyOf };
 
   return {

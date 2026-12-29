@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev
+## 2026-12-28 · ShyGuyGameDev · 2x commits
+
+### Activity and Analytics: working out the playerbase figures reads about a third as much
+
+#### Website
+
+- The Activity page's playerbase sections and Admin → Analytics → Server read about a third as much from the database to show the same figures, and need about 40% less memory on a server with a long history.
 
 ### GitHub stats: “Commits over time” stops at 30+ a day
 
