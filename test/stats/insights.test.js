@@ -199,7 +199,9 @@ describe('the Activity page’s weeks and newcomers', () => {
 
   it('a new season’s first weeks don’t count the last season’s days', async () => {
     const a = await makeServer('ins-new-season');
-    const now = Math.floor(Date.now() / 1000);
+    // Noon yesterday (UTC), not the time it is: Steve's ten minutes would run past midnight from 23:50 on, and count as
+    // coming back the next day.
+    const now = Math.floor(Date.now() / 86400000) * 86400 - 43200;
     const D = 86400;
     await rows(a, 'INSERT INTO players (uuid, name, first_seen) VALUES (?, ?, ?), (?, ?, ?)', ALEX, 'Alex', now - 5 * D, STEVE, 'Steve', now - 2 * D);
     await rows(a, 'INSERT INTO sessions (uuid, start_ts, end_ts) VALUES (?, ?, ?), (?, ?, ?), (?, ?, ?)',
