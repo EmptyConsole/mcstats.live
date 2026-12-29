@@ -239,13 +239,25 @@
     const { id, stored } = m, { from: first, end, series } = D.hours, all = series[id], min = 3 * HOUR;
     const n = Math.ceil(all.length / BAR), last = first + all.length * HOUR;
     const bars = Array.from({ length: n }, (_, i) => { const part = all.slice(i * BAR, (i + 1) * BAR); return stored ? part.at(-1) : part.reduce((a, b) => a + b, 0); });
+    // The share of what's included that was used, at the end of each hour: a running total that starts again with each billing month, a line
+    // for each. What's kept doesn't add up, so its share is of what was there at the time.
+    const shares = Array(n * BAR).fill(null), months = stored ? [first] : D.hours.starts;
+    const lines = months.map((start, k) => {
+      const values = Array(n * BAR).fill(null), until = Math.min(all.length, k + 1 < months.length ? (months[k + 1] - first) / HOUR : all.length);
+      let sum = start < first ? D.hours.before[id] : 0;
+      if (sum != null) for (let i = Math.max(0, Math.floor((start - first) / HOUR)); i < until; i++) { sum = stored ? all[i] : sum + all[i]; shares[i] = values[i] = (sum / m.included) * 100; }
+      return { color: 'var(--series-1)', values };
+    });
+    const near = Math.max(...shares) >= 25; // (far below it, the line for all of it would flatten the rest)
+    const portion = (v) => `${v.toLocaleString('en-US', v < 1 ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: v >= 10 ? 1 : 2 })}%`;
     let f = { ...m.frame }, saved = m.frame, wait = 0;
     const color = 'var(--series-1)';
     const say = h('p', { class: 'pf-rate' }), wrong = h('p', { class: 'sa-err', role: 'alert', hidden: true });
     const reset = h('button', { type: 'button', class: 'btn', text: 'Reset', title: stored ? 'Back to staying as it is now' : 'Back to the last 7 full days', onclick: () => save({ reset: true }) });
     // the rate of what's between the edges, while they're moved; where it's heading comes back from the server
     const rate = () => { const part = all.slice((f.from - first) / HOUR, (f.to - first) / HOUR); return stored ? (part.at(-1) - part[0]) / ((part.length - 1) / 24) : part.reduce((a, b) => a + b, 0) / (part.length / 24); };
-    const handles = ['from', 'to'].map((side) => h('button', {
+    // two edges and what's outside them, over each of the two charts: moving one moves its twin
+    const edges = (box) => ['from', 'to'].map((side) => h('button', {
       type: 'button', class: 'pf-edge', role: 'slider', 'aria-label': side === 'from' ? 'Start of the timeframe' : 'End of the timeframe', 'aria-orientation': 'horizontal',
       onkeydown: (ev) => {
         const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -24, PageUp: 24, Home: -1e6, End: 1e6 }[ev.key];
@@ -262,16 +274,18 @@
         const grip = ev.currentTarget;
         clearTimeout(wait);
         hold(); hideTip(); grip.focus({ preventScroll: true }); grip.setPointerCapture(ev.pointerId);
-        const drag = (e) => { const r = $('svg', box).getBoundingClientRect(); move(side, first + ((e.clientX - r.left - at.L) / at.w) * n * BAR * HOUR); };
+        const { at } = overs.find((o) => o.handles.includes(grip));
+        const drag = (e) => { const r = $('svg', box()).getBoundingClientRect(); move(side, first + ((e.clientX - r.left - at.L) / at.w) * n * BAR * HOUR); };
         const drop = () => { grip.removeEventListener('pointermove', drag); commit(); };
         grip.addEventListener('pointermove', drag);
         grip.addEventListener('lostpointercapture', drop, { once: true });
       },
     }, h('i', {})));
-    for (const e of handles) e.hidden = !D.me.pick; // (someone here by a temporary link only looks)
     const hint = (text) => (D.me.pick ? text : '');
-    const dim = [h('div', { class: 'pf-out' }), h('div', { class: 'pf-out' })], mean = h('div', { class: 'pf-mean' });
-    let at = null;
+    const mean = h('div', { class: 'pf-mean' });
+    const overs = [() => box, () => quota].map((of) => ({ handles: edges(of), dim: [h('div', { class: 'pf-out' }), h('div', { class: 'pf-out' })], at: null }));
+    for (const o of overs) for (const e of o.handles) e.hidden = !D.me.pick; // (someone here by a temporary link only looks)
+    const over = (o, ...more) => (b, where) => { const held = o.handles.find((e) => e === document.activeElement); o.at = where; b.append(...o.dim, ...more, ...o.handles); place(); held?.focus({ preventScroll: true }); };
     const hold = () => { busy = true; asked++; main.removeAttribute('aria-busy'); }; // (an answer on its way would draw over this)
     function move(side, t) {
       const [lo, hi] = side === 'from' ? [first, f.to - min] : [f.from + min, end];
@@ -280,16 +294,17 @@
       place();
     }
     function place() {
-      if (at) {
+      for (const { at, dim, handles } of overs) {
+        if (!at) continue;
         const X = (t) => at.L + ((t - first) / (n * BAR * HOUR)) * at.w, a = X(f.from), b = X(f.to), on = f.set || !stored;
         const box_ = (e, x, w) => { e.style.left = `${x}px`; e.style.width = `${Math.max(0, w)}px`; e.style.top = `${at.T}px`; e.style.height = `${at.ht}px`; };
         box_(dim[0], at.L, a - at.L); box_(dim[1], b, at.L + at.w - b);
         for (const e of dim) e.hidden = !on;
         handles.forEach((e, i) => { e.style.left = `${i ? b : a}px`; e.style.top = `${at.T}px`; e.style.height = `${at.ht}px`; });
         mean.hidden = stored;
-        if (!stored) { mean.style.left = `${a}px`; mean.style.width = `${b - a}px`; mean.style.top = `${at.Y((rate() / 24) * BAR)}px`; }
+        if (!stored && at === overs[0].at) { mean.style.left = `${a}px`; mean.style.width = `${b - a}px`; mean.style.top = `${at.Y((rate() / 24) * BAR)}px`; }
       }
-      handles.forEach((e, i) => { const t = i ? f.to : f.from; for (const [k, v] of Object.entries({ min: first, max: end, now: t, text: i && f.live ? 'Now' : moment(t) })) e.setAttribute(`aria-value${k}`, v); });
+      for (const { handles } of overs) handles.forEach((e, i) => { const t = i ? f.to : f.from; for (const [k, v] of Object.entries({ min: first, max: end, now: t, text: i && f.live ? 'Now' : moment(t) })) e.setAttribute(`aria-value${k}`, v); });
       say.replaceChildren(...(stored && !f.set ? ['Expected to stay at ', h('b', { text: amount(id, m.latest) }), '. ', hint('Drag the edges to expect it to grow as it did in a timeframe.')]
         : [h('b', { text: stored ? `${signed(id, rate())} a day` : `${amount(id, rate())} a day` }), ` ${f.set ? `from ${frameText(f)}` : 'over the last 7 full days'}. `, f.set ? '' : hint('Drag the edges to go by another timeframe.')]));
       reset.hidden = !f.set || !D.me.pick;
@@ -316,7 +331,7 @@
         // only what the numbers are in is drawn again, so the edge that was moved stays in hand
         $('.pf-bill').replaceWith(billCard(D));
         $('.pf-limit', $(`[data-meter="${id}"]`)).replaceWith(limitRow(m, monthDone(D)));
-        if (focused) handles[0].focus({ preventScroll: true });
+        if (focused) overs[0].handles[0].focus({ preventScroll: true });
       } catch (e) {
         if (mine !== asked) return;
         f = { ...saved };
@@ -330,12 +345,21 @@
     const box = chart({
       n, kind: 'bar', every: 20, x: (i) => date(first + i * BAR * HOUR), y: (v) => amount(id, v), label: `${nameOf(id)} over the last 31 days`, series: [{ color, values: bars }],
       tip: (i) => { const a = first + i * BAR * HOUR, b = Math.min(a + BAR * HOUR, last); return [h('div', { class: 'sa-tip-day', text: `${date(a)}, ${clock(a)} – ${i === n - 1 ? 'now' : clock(b)}` }), tipRow(stored ? 'Kept' : 'Used', amount(id, bars[i]))]; },
-      after: (b, where) => { const held = handles.find((e) => e === document.activeElement); at = where; b.append(...dim, mean, ...handles); place(); held?.focus({ preventScroll: true }); },
+      after: over(overs[0], mean),
+    });
+    const quota = chart({
+      n: n * BAR, kind: 'line', every: 20 * BAR, x: (i) => date(first + i * HOUR), y: portion, label: `How much of ${nameOf(id)} was used, in percent, over the last 31 days`, series: lines, even: near ? 100 : null,
+      ticks: months.filter((t) => t > first).map((t) => Math.floor((t - first) / HOUR)),
+      tip: (i) => { const k = Math.min(i, all.length - 1), v = shares[k]; return [h('div', { class: 'sa-tip-day', text: k === all.length - 1 ? 'Now' : moment(first + (k + 1) * HOUR) }),
+        v == null ? tipRow('Not known', '') : tipRow(stored ? 'Kept' : 'Used that month', portion(v), color, true), v == null ? null : tipRow('Of what’s included', `${amount(id, (v / 100) * m.included)} of ${amount(id, m.included)}`)]; },
+      after: over(overs[1]),
     });
     place();
     return h('div', { class: 'pf-history', id: `pf-history-${id}` },
       legend(['sa-key', stored ? 'Kept' : `Used, every ${BAR} hours`, color], stored ? null : ['sa-key dash', 'Average in the timeframe']),
-      box, h('div', { class: 'pf-pick' }, say, reset), wrong);
+      box,
+      legend(['sa-key line', stored ? 'Share of what’s included' : 'Share of what’s included, used so far each month', color], near ? ['sa-key dash', 'All of it'] : null, !stored && months.some((t) => t > first) ? ['pf-key ship', 'New month'] : null),
+      quota, h('div', { class: 'pf-pick' }, say, reset), wrong);
   }
 
   const monthDone = ({ month: m, at }) => Math.min(1, (at - m.from) / (m.to - m.from));

@@ -24,6 +24,16 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2026-12-29 · automagicle
+
+### Performance: an allowance’s history also shows how much of it was used so far, as a line
+
+#### Website
+
+- Internal → Performance: under an allowance’s chart, a line shows how much of it was used so far, in percent, starting again at 0 each month. For data kept, it’s the share kept at the time.
+- Both charts have the same timeframe: drag an edge on either and it moves on both.
+- Open charts now get narrower with the window.
+
 ## 2026-12-28 · ShyGuyGameDev
 
 ### Internal pages: temporary links are listed on Roles, with a Revoke button

@@ -231,6 +231,33 @@ const byHour = (env, now) => keep('hours', 300, async () => {
   };
 });
 
+// When each billing month in the hours above began, oldest first. The first began before them, or with them.
+export function monthStarts({ from }, first) {
+  const starts = [from];
+  for (let back = 1; starts[0] > first; back++) starts.unshift(addMonth(from, -back));
+  return starts;
+}
+
+// What that first month had used before the hours begin, so its running total starts from the right figure: { meter: amount }. Null when it
+// can't be known: Cloudflare gives most figures for 90 days, but build minutes only for 32. The page then leaves that month's line out.
+const before = (env, start, first) => keep(`before:${start}:${first}`, HOUR, async () => {
+  const added = METER_IDS.filter((id) => !METERS[id].stored); // (what's kept doesn't add up)
+  if (start >= first) return Object.fromEntries(added.map((id) => [id, 0]));
+  const f = `limit: 100, filter: { datetime_geq: "${iso(start)}", datetime_lt: "${iso(first)}" }`;
+  const r = await account(env, `
+    w: workersInvocationsAdaptive(${f}) { sum { requests cpuTimeUs } }
+    i: durableObjectsInvocationsAdaptiveGroups(${f}) { dimensions { type } sum { requests } }
+    p: durableObjectsPeriodicGroups(${f}) { sum { duration rowsRead rowsWritten inboundWebsocketMsgCount } }
+    d: d1AnalyticsAdaptiveGroups(${f}) { sum { rowsRead rowsWritten } }`);
+  const sum = (rows, get) => rows.reduce((n, x) => n + get(x), 0);
+  return {
+    requests: sum(r.w, (x) => x.sum.requests), cpu: sum(r.w, (x) => x.sum.cpuTimeUs / 1000),
+    do_requests: sum(r.i, (x) => billable(x.dimensions.type, x.sum.requests)) + sum(r.p, (x) => x.sum.inboundWebsocketMsgCount / 20),
+    do_duration: sum(r.p, (x) => x.sum.duration), do_reads: sum(r.p, (x) => x.sum.rowsRead), do_writes: sum(r.p, (x) => x.sum.rowsWritten),
+    d1_reads: sum(r.d, (x) => x.sum.rowsRead), d1_writes: sum(r.d, (x) => x.sum.rowsWritten), builds: null,
+  };
+}).catch((err) => { console.warn('performance: the month before:', err.message); return {}; });
+
 /* ---------- the timeframe a rate is worked out from ---------- */
 
 // Unless someone picked another, an allowance is expected to go on as in the last seven full days. After a fix, or a day that won't come
@@ -527,8 +554,9 @@ export async function performance(env, url, me) {
   const now = Math.floor(Date.now() / 1000);
   try {
     const [{ d, hours, meters, month: m }, u, t, h, l] = await Promise.all([standings(env, now), users(env, now), timeline(env, range, now), lastHour(env, now), lastDay(env, now)]);
+    const starts = monthStarts(m, hours.from);
     return json({
-      at: now, me: { pick: mayPick(me) }, range, month: m, now: h, meters, hours, days: d.days, daily: d.series, users: u, timeline: t, limits: l, database: d.database,
+      at: now, me: { pick: mayPick(me) }, range, month: m, now: h, meters, hours: { ...hours, starts, before: await before(env, starts[0], hours.from) }, days: d.days, daily: d.series, users: u, timeline: t, limits: l, database: d.database,
     });
   } catch (err) {
     console.error('performance:', err.message);

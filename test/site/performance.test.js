@@ -1,7 +1,7 @@
 // /internal/performance (src/site/performance.js): who sees it, how a month's use is added up and projected, and what counts as slow.
 import { env } from 'cloudflare:test';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { changePerformance, costOf, forgetPerformance, frameOf, group, health, meter, METER_IDS, monthOf, pageViewWeeks, performance, spells, storedByDay } from '../../src/site/performance.js';
+import { changePerformance, costOf, forgetPerformance, frameOf, group, health, meter, METER_IDS, monthOf, monthStarts, pageViewWeeks, performance, spells, storedByDay } from '../../src/site/performance.js';
 import { accountCookie, call, makeServer } from '../helpers.js';
 
 const DAY = 86400, at = (s) => Date.parse(s) / 1000;
@@ -77,6 +77,16 @@ describe('the billing month', () => {
   });
   it('is the calendar’s when it can’t be read', () => {
     for (const none of [null, [], [{ rate_plan: { id: 'workers_paid' } }]]) expect(monthOf(none, at('2026-12-28T04:00:00Z'))).toMatchObject({ from: at('2026-12-01T00:00:00Z'), to: at('2027-01-01T00:00:00Z'), billed: false, price: 5 });
+  });
+});
+
+describe('the months in the last 31 days', () => {
+  const from = at('2027-02-27T00:00:00Z');
+  it('go back to the one the first hour is in', () => {
+    expect(monthStarts({ from }, at('2027-03-01T00:00:00Z'))).toEqual([from]);
+    expect(monthStarts({ from }, from)).toEqual([from]);
+    expect(monthStarts({ from }, at('2027-02-10T00:00:00Z'))).toEqual([at('2027-01-27T00:00:00Z'), from]);
+    expect(monthStarts({ from: at('2027-03-01T00:00:00Z') }, at('2027-01-30T00:00:00Z'))).toEqual(['01-01', '02-01', '03-01'].map((d) => at(`2027-${d}T00:00:00Z`)));
   });
 });
 
@@ -267,8 +277,19 @@ describe('the answer', () => {
     expect(of(page.meters)).toEqual(of(out.meters));
     expect(Object.keys(page.hours.series).sort()).toEqual([...METER_IDS].sort());
     for (const list of Object.values(page.hours.series)) expect(list.length).toBeGreaterThan(31 * 24);
+    expect(page.hours.starts[0]).toBeLessThanOrEqual(page.hours.from);
+    expect(page.hours.starts.at(-1)).toBe(page.month.from);
+    expect(page.hours.before).toHaveProperty('requests', 0);
     await changePerformance(ours, boss, { meter: 'requests', reset: true });
     expect(of((await (await performance(ours, url, boss)).json()).meters).set).toBe(false);
+  });
+
+  it('still answers when what was used before the chart can’t be read', async () => {
+    cloudflare((to, init) => (init.body?.includes('datetime_lt') && init.body.includes('w: workers') ? Response.json({ errors: [{ message: 'too old' }] }) : null));
+    const res = await performance(ours, url, boss);
+    expect(res.status).toBe(200);
+    const { hours } = await res.json();
+    if (hours.starts[0] < hours.from) expect(hours.before).toEqual({});
   });
 
   it('has the last 24 hours’ limits, whichever range is shown', async () => {

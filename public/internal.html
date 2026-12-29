@@ -233,7 +233,7 @@
     .pf-month b { color: var(--ink-2); font-weight: 600; }
     .pf-track { position: relative; height: 8px; margin-top: 5px; background: var(--edge); overflow: hidden; }
     .pf-track i { position: absolute; inset: 0 auto 0 0; background: var(--series-1); min-width: 2px; }
-    .pf-limits { display: grid; }
+    .pf-limits { display: grid; grid-template-columns: minmax(0, 1fr); } /* (or an open chart would keep it from getting narrower) */
     .pf-limit { --use: var(--series-1); display: grid; grid-template-columns: minmax(150px, 210px) minmax(80px, 1fr) 176px 132px; gap: 2px 18px; align-items: center; padding: 10px 0; border-top: 1px solid var(--grid); }
     .pf-limit:first-child { border-top: 0; }
     .pf-limit[data-s="tight"] { --use: var(--warning); }
@@ -259,6 +259,7 @@
     .pf-open[aria-expanded="true"] svg { transform: scaleY(-1); }
     .pf-open:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
     .pf-history { padding: 4px 0 16px; }
+    .pf-history .sa-chart + .sa-legend { margin-top: 14px; }
     .pf-out { position: absolute; background: var(--surface); opacity: .7; pointer-events: none; }
     .pf-mean { position: absolute; height: 0; border-top: 2px dashed var(--ink-2); pointer-events: none; }
     .pf-edge { position: absolute; width: 24px; margin-left: -12px; padding: 0; border: 0; background: none; cursor: ew-resize; touch-action: none; }

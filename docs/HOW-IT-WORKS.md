@@ -1605,7 +1605,9 @@ site's numbers, but no server names). Without the token the page says so. Withou
   alarm, or 20 incoming WebSocket messages. Worked out this way, the month to 2026-12-27 came to its invoice exactly ($5.15). Workers Logs' allowance isn't there, since the API doesn't say what's used.
 - **Heading for** is what's used so far, and then the average of the last 7 full days for each day left. **Close** is 80% of the allowance by the end, or past it at the last 24 hours' pace. What's kept (storage) is billed by
   its average over the month, and is expected to stay as it is now.
-- **An allowance's history** opens under its row: the last 31 days, 6 hours to a bar (Cloudflare gives them by the hour, at most 32 days at a time). Its two edges pick the timeframe the rate is worked out from (`frameOf`),
+- **An allowance's history** opens under its row: the last 31 days, 6 hours to a bar (Cloudflare gives them by the hour, at most 32 days at a time). Under it, a line of the share of the allowance used
+  so far, by the hour, starts again at 0 with each billing month. What the oldest month had used before the chart begins is asked for apart (`before`); it isn't known for build minutes, so their line starts with the first month that begins in the chart.
+  For what's kept the line is the share kept at the time. The two edges, the same on both charts, pick the timeframe the rate is worked out from (`frameOf`),
   to the hour and at least 3 hours. One dragged up to now keeps going until now. What's used then goes on at that timeframe's average, and the last 24 hours no longer make it **Close**; what's kept grows as much a day as it did
   in it. It's saved for everyone who sees the page (`performance_frames` in `site_settings`), and anyone given the page can change it or **Reset** it (not those who only have a temporary link). As the timeframe gets older than what Cloudflare gives, the part that's left
   counts; under 3 hours of it, it's the last 7 full days again.
