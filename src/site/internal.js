@@ -21,7 +21,9 @@
 //   POST /api/internal/partners    { home: [ids, all of them] } | { join: [ids, at most max] | null }   null: the front page's first ones
 //   GET  /api/internal/roles       { supers, people: [{ email, pages, edit, added_by, added_at, has_account }] }
 //   POST /api/internal/roles       { email, pages: [], edit } | { email, remove: true }
-//   POST /api/internal/links       { minutes: one of LINK_MINUTES } -> { url, until }   a temporary link; super admins only
+//   GET  /api/internal/links       { links: [{ id, by, made_at, until }] }   the temporary links that work now; super admins only
+//   POST /api/internal/links       { minutes: one of LINK_MINUTES } -> { url, until, links } | { revoke: id } -> { links }
+//   GET  /api/internal/link        { until }   for a page someone has open by a temporary link: when it ends, null if it has
 //
 // A private server is in the list like any other, but by its name, when its mod was last heard from and what it has used of its limits only (server_usage, which its own
 // object sends: src/usage/meter.js). None of its stats are here, and there's no way from here to them.
@@ -33,7 +35,7 @@ import { tenantStub } from '../core/tenantenv.js';
 import { json } from '../core/util.js';
 import { GTAG } from '../pages/gtag.js';
 import { cleanLimits, hasLimit, MAX_LIMIT, METRIC_IDS, METRICS, TIERS, WEEK, weekOf, weekStart } from '../usage/limits.js';
-import { cleanPages, GRANTS, insider, LINK_MINUTES, linkCookie, newLink, postBody } from './insiders.js';
+import { cleanPages, GRANTS, insider, LINK_MINUTES, linkCookie, links, newLink, postBody, revokeLink } from './insiders.js';
 import { chosenPartners, forgetPartners, ON_JOIN } from './partners.js';
 import { changePerformance, performance } from './performance.js';
 
@@ -72,10 +74,20 @@ function notAuthorized(url, email) {
 const to = (location, status = 302) => new Response(null, { status, headers: { Location: location, ...PRIVATE } });
 
 // For whoever is here by a temporary link: when it runs out, the page asks for itself again, and gets what they may see then. It looks
-// every second rather than waiting once, since a computer that sleeps stops its timers.
+// every second rather than waiting once, since a computer that sleeps stops its timers. While it's in view it also asks every 15 seconds
+// whether the link was revoked.
 const untilScript = (left) => `<script>(() => {
   const end = Date.now() + ${left * 1000};
-  const look = () => { if (Date.now() < end) return; clearInterval(timer); location.reload(); };
+  let over = false, asked = Date.now();
+  const leave = () => { if (over) return; over = true; clearInterval(timer); location.reload(); };
+  const ask = async () => {
+    asked = Date.now();
+    try {
+      const res = await fetch('/api/internal/link', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      if (res.status === 403 || (res.ok && !(await res.json()).until)) leave();
+    } catch {}
+  };
+  const look = () => { if (Date.now() >= end) leave(); else if (!document.hidden && Date.now() - asked >= 15000) ask(); };
   const timer = setInterval(look, 1000);
   document.addEventListener('visibilitychange', look);
 })();</script>`;
@@ -255,10 +267,18 @@ async function changeRole(env, me, b) {
 }
 
 async function makeLink(env, me, b, url) {
+  if (b.revoke !== undefined) {
+    if (typeof b.revoke !== 'string' || !/^[0-9a-f]{64}$/.test(b.revoke)) return json({ error: 'expected revoke: a link’s id' }, 400);
+    await revokeLink(env, b.revoke);
+    console.log(`internal: ${me.email} revoked a link`);
+    return json({ ok: true, links: await links(env) });
+  }
   if (!LINK_MINUTES.includes(b.minutes)) return json({ error: 'Pick how long the link works.' }, 400);
-  const { token, until } = await newLink(env, me.email, b.minutes);
+  const made = await newLink(env, me.email, b.minutes);
+  if (!made) return json({ error: 'There are too many active links. Revoke one first.' }, 409);
+  const { token, until } = made;
   console.log(`internal: ${me.email} made a link for ${b.minutes} minutes`);
-  return json({ ok: true, url: `${url.origin}${LINK}${token}`, until });
+  return json({ ok: true, url: `${url.origin}${LINK}${token}`, until, links: await links(env) });
 }
 
 export async function handleInternal(request, env, url) {
@@ -267,9 +287,10 @@ export async function handleInternal(request, env, url) {
   const known = ['performance', 'servers', 'partners', 'roles', 'links'].includes(what);
   // (Partners is a part of Servers and limits: whoever sees that sees it; the links are made on Roles)
   if (!me || (known && !me.pages.includes({ partners: 'servers', links: 'roles' }[what] ?? what))) return json({ error: 'not authorized' }, 403);
+  if (what === 'link' && request.method === 'GET') return json({ until: me.until ?? null });
   if (!known) return json({ error: 'not found' }, 404);
   if (what === 'performance' && request.method === 'GET') return performance(env, url, me);
-  if (request.method === 'GET' && what === 'links') return json({ error: 'method not allowed' }, 405);
+  if (request.method === 'GET' && what === 'links') return json({ links: await links(env) });
   if (request.method === 'GET') return json(await { servers, partners: partnerLists, roles: people }[what](env, me));
   const r = await postBody(request, url);
   if (r instanceof Response) return r;

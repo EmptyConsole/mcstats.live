@@ -24,6 +24,15 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2026-12-28 · ShyGuyGameDev
+
+### Internal pages: temporary links are listed on Roles, with a Revoke button
+
+#### Website
+
+- Roles → **Get a temporary link** lists the **Active links**: when each was made, by whom, and how long it has left. **Revoke** ends one early, and any page open from it switches to **Not authorized** within seconds.
+- Links copied before this no longer work, since they can't be listed or revoked. Copy a new one.
+
 ## 2026-12-29 · automagicle
 
 ### Performance: open an allowance to see its history, and pick the timeframe its rate goes by

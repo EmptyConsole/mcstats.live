@@ -91,7 +91,6 @@ describe('temporary links', () => {
     for (const cookie of ['', helper]) expect((await post('links', { minutes: 60 }, cookie)).status).toBe(403);
     expect((await post('links', { minutes: 60 }, op, { Origin: 'https://evil.example' })).status).toBe(403);
     for (const minutes of [0, 61, '60', null, 100000]) expect((await post('links', { minutes })).status).toBe(400);
-    expect(await status('/api/internal/links', op)).toBe(405);
     for (const minutes of [15, 60, 180, 360, 720, 1440, 2880]) expect((await make(minutes)).until - Date.now() / 1000).toBeCloseTo(minutes * 60, -1);
     await post('roles', { email, remove: true });
   });
@@ -113,7 +112,7 @@ describe('temporary links', () => {
     expect((await (await call('/api/internal/servers', { cookie })).json()).me).toEqual({ email: null, edit: false });
     for (const p of ['/internal/roles', '/api/internal/roles', '/api/internal/links']) expect(await status(p, cookie), p).toBe(403);
     const s = await makeServer('in-link');
-    for (const [what, body] of [['servers', { id: s.id, tier: 'partner' }], ['partners', { join: null }], ['roles', { email: 'x@example.org', pages: ['github'] }], ['links', { minutes: 60 }]]) expect((await post(what, body, cookie)).status, what).toBe(403);
+    for (const [what, body] of [['servers', { id: s.id, tier: 'partner' }], ['partners', { join: null }], ['roles', { email: 'x@example.org', pages: ['github'] }], ['links', { minutes: 60 }], ['links', { revoke: 'a'.repeat(64) }]]) expect((await post(what, body, cookie)).status, what).toBe(403);
     expect((await call('/api/site-analytics/settings', { method: 'POST', cookie, body: { tz: 'UTC' } })).status).toBe(403);
   });
 
@@ -137,8 +136,28 @@ describe('temporary links', () => {
     for (const url of [`${link.url}x`, link.url.replace('/link/', '/link/e'), 'https://mcstats.test/internal/link/', 'https://mcstats.test/internal/link/a.b']) expect((await open({ url })).res.status, url).toBe(403);
     const gone = await newLink(env, 'was-super@example.org', 60);
     expect(await status(`/internal/link/${gone.token}`)).toBe(403);
-    // and whoever has the link can't read who made it
-    expect(atob(new URL(link.url).pathname.split('/').pop().split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))).not.toContain('@');
+  });
+
+  it('lists the ones that work, and revoking one ends it for whoever is in', async () => {
+    const active = async () => (await (await call('/api/internal/links', { cookie: op })).json()).links;
+    for (const l of await active()) await post('links', { revoke: l.id });
+    const a = await make(15), b = await make(60);
+    const [inA, inB] = [(await open(a)).cookie, (await open(b)).cookie];
+    const list = await active();
+    expect(list.map((l) => l.until).sort()).toEqual([a.until, b.until]);
+    expect(list.every((l) => l.by === OPERATOR)).toBe(true);
+    // (the list can't be used to get in)
+    expect(JSON.stringify(list)).not.toContain(a.url.split('/').pop());
+    for (const l of list) expect(await status(`/internal/link/${l.id}`)).toBe(403);
+    const until = async (cookie) => (await (await call('/api/internal/link', { cookie })).json()).until;
+    expect([await until(inA), await until(inB), await until(op)]).toEqual([a.until, b.until, null]);
+    for (const bad of [null, 5, 'x']) expect((await post('links', { revoke: bad })).status).toBe(400);
+    const after = await (await post('links', { revoke: list.find((l) => l.until === b.until).id })).json();
+    expect(after.links.map((l) => l.until)).toEqual([a.until]);
+    for (const p of ['/internal/github', '/api/internal/link', '/api/internal/servers']) expect([await status(p, inA), await status(p, inB)], p).toEqual([200, 403]);
+    expect((await open(b)).res.status).toBe(403);
+    later(16);
+    expect((await (await call('/api/internal/links', { cookie: await accountCookie(OPERATOR) })).json()).links).toEqual([]);
   });
 
   it('adds to what an account may see, and takes nothing from it', async () => {

@@ -503,6 +503,35 @@
     const said = h('p', { class: 'sa-note', role: 'status', hidden: true });
     const err = h('p', { class: 'sa-err', role: 'alert', hidden: true });
     const field = h('input', { class: 'adm-input', readonly: true, hidden: true, 'aria-label': 'The link', style: 'width:100%;margin-top:10px', onfocus: () => field.select() });
+    // the ones that work now, each with Revoke; one that runs out goes from the list by itself
+    const list = h('div', {});
+    let links = [];
+    const left = (until) => {
+      const m = Math.ceil((until - Date.now() / 1000) / 60);
+      return m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`;
+    };
+    const when = (ts) => new Date(ts * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    const drawLinks = () => {
+      links = links.filter((l) => l.until > Date.now() / 1000);
+      const at = list.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+      list.replaceChildren(h('h3', { class: 'in-links-title', text: 'Active links' }), links.length ? h('div', { class: 'sa-scroll' }, h('table', { class: 'sa-table in-links' },
+        h('thead', {}, h('tr', {}, ...['Made', 'By', 'Works until', 'Time left'].map((t) => h('th', { text: t })), h('th', { 'aria-label': 'Revoke' }))),
+        h('tbody', {}, ...links.map((l) => h('tr', {}, h('td', { text: when(l.made_at) }), h('td', { text: l.by }), h('td', { text: when(l.until) }), h('td', { text: left(l.until) }),
+          h('td', {}, h('button', { type: 'button', class: 'btn btn-quiet', text: 'Revoke', 'data-id': l.id, 'aria-label': `Revoke the link made ${when(l.made_at)}`, onclick: (ev) => revoke(l.id, ev.currentTarget) }))))))) : h('p', { class: 'sa-note', text: 'None right now.' }));
+      if (at) [...list.querySelectorAll('button')].find((x) => x.dataset.id === at)?.focus();
+    };
+    const revoke = async (id, button) => {
+      button.disabled = true;
+      said.hidden = err.hidden = field.hidden = true;
+      try {
+        links = (await api('/api/internal/links', { revoke: id })).links;
+        drawLinks();
+        said.textContent = 'Revoked. Pages open from it close within seconds.';
+        said.hidden = false;
+      } catch (e) { button.disabled = false; err.textContent = e.message; err.hidden = false; }
+    };
+    api('/api/internal/links').then((r) => { links = r.links; drawLinks(); }, (e) => { err.textContent = e.message; err.hidden = false; });
+    setInterval(() => { if (links.length) drawLinks(); }, 30_000);
     const b = h('button', { type: 'button', class: 'btn btn-primary', text: 'Copy link' });
     b.addEventListener('click', async () => {
       b.disabled = true;
@@ -515,15 +544,17 @@
       } catch { copied = Promise.resolve(false); }
       try {
         const r = await made;
+        links = r.links;
+        drawLinks();
         const ok = await copied || await Promise.resolve().then(() => navigator.clipboard.writeText(r.url)).then(() => true, () => false);
-        const until = new Date(r.until * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        const until = when(r.until);
         said.textContent = ok ? `Copied. It works until ${until}.` : `Your browser didn’t let it be copied, so copy it from here. It works until ${until}.`;
         said.hidden = false;
         if (!ok) { field.value = r.url; field.hidden = false; }
       } catch (e) { err.textContent = e.message; err.hidden = false; }
       b.disabled = false;
     });
-    return card('Get a temporary link', 'shows every page but Roles, with no account needed', h('div', { class: 'in-tools in-add' }, b, time), said, field, err);
+    return card('Get a temporary link', 'shows every page but Roles, with no account needed', h('div', { class: 'in-tools in-add' }, b, time), said, field, err, list);
   }
   let R = null;
   function renderRoles(said = '') {

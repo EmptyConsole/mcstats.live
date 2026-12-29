@@ -62,7 +62,7 @@ export async function deleteAccount(env, account, b) {
 
   const db = env.DIRECTORY;
   const byId = ['sessions', 'account_servers', 'account_players', 'player_links', 'account_logins', 'account_pictures'];
-  const byEmail = ['login_codes', 'internal_access', 'site_viewers'];
+  const byEmail = ['login_codes', 'internal_access', 'internal_links', 'site_viewers'];
   // all or nothing, and the account itself after everything that points to it
   await db.batch([
     ...byId.map((t) => db.prepare(`DELETE FROM ${t} WHERE account_id = ?`).bind(account.id)),

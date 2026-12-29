@@ -5,11 +5,11 @@
 // accounts in (internal_access in the DIRECTORY): to which pages, and whether they may change servers' tiers and limits.
 //
 // They can also make a temporary link (/internal/link/<token>), for 15 minutes to 48 hours. Whoever opens it while it works, signed in
-// or not, sees every page but Roles until it runs out, and changes nothing. The link is a signed token (src/accounts/session.js) that says when it
-// ends, and opening it keeps that token in a cookie, so nothing is stored here. It also stops if whoever made it is no longer a super admin.
+// or not, sees every page but Roles until it runs out or is revoked there, and changes nothing. The link is a random token, kept here only as its
+// hash (internal_links in the DIRECTORY), and opening it leaves the token in a cookie. It also stops if whoever made it is no longer a super admin.
 import { accountOf } from '../accounts/account.js';
 import { isSuper } from '../accounts/roles.js';
-import { cookie, emailTag, parseCookies, signToken, verifyToken } from '../accounts/session.js';
+import { b64url, cookie, parseCookies, sha256Hex } from '../accounts/session.js';
 import { json } from '../core/util.js';
 
 // The pages an account can be given, in the order of their tabs; Roles comes after them, for super admins.
@@ -21,20 +21,30 @@ export const local = (url) => url.hostname === 'localhost' || url.hostname === '
 export const LINK_MINUTES = [15, 60, 180, 360, 720, 1440, 2880];
 const LINK_COOKIE = '__Host-mcs-internal';
 const now = () => Math.floor(Date.now() / 1000);
-const supersOf = (env) => String(env.SUPER_ADMIN_EMAIL || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+const MAX_LINKS = 50;
 
-// A new link's token, and when it ends (unix seconds). Its maker is in it as a tag, since whoever has the link can read what's in it.
-export async function newLink(env, email, minutes) {
-  const until = now() + minutes * 60;
-  return { token: await signToken(env, { k: 'internal', s: 'link', x: until, by: await emailTag(env, email) }), until };
+// The links that work now, the newest first: { id, by, made_at, until }. The id is only good for revoking one; the link itself isn't kept.
+export async function links(env) {
+  const { results } = await env.DIRECTORY.prepare('SELECT id, email, made_at, until_at FROM internal_links WHERE until_at > ? ORDER BY made_at DESC, id').bind(now()).all();
+  return results.filter((r) => isSuper(env, r)).map((r) => ({ id: r.id, by: r.email, made_at: r.made_at, until: r.until_at }));
 }
+
+// A new link's token, and when it ends (unix seconds). Null when there are too many already.
+export async function newLink(env, email, minutes) {
+  const at = now(), until = at + minutes * 60, token = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  await env.DIRECTORY.prepare('DELETE FROM internal_links WHERE until_at <= ?').bind(at).run();
+  if ((await links(env)).length >= MAX_LINKS) return null;
+  await env.DIRECTORY.prepare('INSERT INTO internal_links (id, email, made_at, until_at) VALUES (?, ?, ?, ?)').bind(await sha256Hex(token), email, at, until).run();
+  return { token, until };
+}
+
+export const revokeLink = (env, id) => env.DIRECTORY.prepare('DELETE FROM internal_links WHERE id = ?').bind(id).run();
 
 // When a link's token ends, or null if it doesn't work (any more).
 async function linkUntil(env, token) {
-  const p = token ? await verifyToken(env, token, 'internal', 'link') : null;
-  if (!p) return null;
-  const tags = await Promise.all(supersOf(env).map((e) => emailTag(env, e)));
-  return tags.includes(p.by) ? p.x : null;
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token || '')) return null;
+  const r = await env.DIRECTORY.prepare('SELECT email, until_at FROM internal_links WHERE id = ? AND until_at > ?').bind(await sha256Hex(token), now()).first();
+  return r && isSuper(env, r) ? r.until_at : null;
 }
 
 // The cookie that opening a link leaves, gone when the link is; null for a link that doesn't work.
