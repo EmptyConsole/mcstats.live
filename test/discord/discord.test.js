@@ -72,7 +72,13 @@ function fakeDiscord() {
 }
 
 beforeEach(() => { discord = fakeDiscord(); });
-afterEach(() => vi.unstubAllGlobals());
+// The relay posts about a second after it's told something, by its alarm. One still waiting when a test ends would go off during the
+// next test and post into that one's Discord, so they're all cancelled.
+afterEach(async () => {
+  const { results } = await env.DIRECTORY.prepare('SELECT id FROM servers').all();
+  await Promise.all(results.map((s) => runInDurableObject(relay(s), (_o, st) => st.storage.deleteAlarm())));
+  vi.unstubAllGlobals();
+});
 
 // ---- signed interactions ----
 let signKey;
