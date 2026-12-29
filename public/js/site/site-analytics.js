@@ -903,7 +903,7 @@
   }
 
   // `now` is this week's count, up to the day `to`, and `before` last week's by the same point. The percentage is green above 5%, red
-  // below 0, and the ordinary ink from 0 to 5%.
+  // at 0 and below, and the ordinary ink in between.
   function changeTile(name, now, before, about, to, title) {
     const was = Math.round(before); // (as it's shown)
     if (!(was > 0)) return noCompare(name, title);
@@ -912,7 +912,7 @@
     const change = Math.round(((now - was) / was) * 1000) / 10;
     return tile(`${name}, vs last week`, `${change > 0 ? '+' : change < 0 ? '−' : ''}${Math.abs(change).toLocaleString('en-US')}%`,
       [h('b', { text: plus(now - was) }), ` · ${about}${fmt(was)} on ${span(addDays(monday, -7), addDays(to, -7))}, ${about}${fmt(now)} on ${span(monday, to)}`],
-      `${title} Last week is counted up to this same day and time.`, change > 5 ? 'sa-up' : change < 0 ? 'sa-down' : null);
+      `${title} Last week is counted up to this same day and time.`, change > 5 ? 'sa-up' : change <= 0 ? 'sa-down' : null);
   }
 
   function growthCard(metric, days) {
