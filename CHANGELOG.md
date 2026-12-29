@@ -24,6 +24,19 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2026-12-29 · automagicle
+
+### Mod 2.36.0: moving items from Liveview is opt-in on new servers
+
+#### Website
+
+- Liveview: when controls or console commands are off on a server, the message says which config lines turn them on.
+- New server setup: the optional settings say moving items is off until you turn it on.
+
+#### Mod 2.36.0
+
+- Moving items from the website is off on new servers until the owner sets `liveview_control=true` in the config file. Console commands need that line too. Servers already set up keep what they have. [Details](mod/CHANGELOG.md#2360-2026-12-29)
+
 ## 2026-12-28 · ShyGuyGameDev · 2x commits
 
 ### Mod 2.35.1: off, no and 0 turn settings off, refused updates aren’t offered, and Windows paths work

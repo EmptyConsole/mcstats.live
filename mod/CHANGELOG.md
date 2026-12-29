@@ -27,6 +27,19 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+# 2026-12-29 · automagicle
+
+## 2.36.0 (2026-12-29)
+
+New servers have Liveview controls off until you turn them on, so nobody can move items from the website unless you allow it.
+
+### Config file
+
+- **`liveview_control` is `false` in a new config file.** On a new server nobody can move items in chests or inventories from Liveview until you set it to `true`. Watching works as before.
+- **Console commands need both lines.** On a new server, set `liveview_control=true` and `liveview_commands=true` to allow them.
+- **Nothing changes on a server you already have.** Your file keeps its `liveview_control` line. If it has none, `liveview_control=true` is added, which is what you had without it. Set it to `false` to turn off item moves and commands.
+- **A `liveview_control=` line with nothing after it now means off.** Before, it meant on.
+
 # 2026-12-28 · ShyGuyGameDev
 
 ## 2.35.1 (2026-12-28)

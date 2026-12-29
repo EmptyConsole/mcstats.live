@@ -89,8 +89,8 @@ In `config/mcstats-chat.properties` (`plugins/mcstats/mcstats-chat.properties` o
 | `notice_every_15_minutes` | `false` to stop telling everyone on, every 15 minutes, that the server's stats are on mcstats.live; each player is still told once, 5 seconds after joining (2.20.0; default `true`) |
 | `notice_first_join_only` | `true` to send the message after joining only on a player's first join (2.24.0; default `false`; not in the file until you add it) |
 | `liveview` | `false` to turn Liveview off (default `true`; who may watch is set on the website, Admin → Roles) |
-| `liveview_control` | `false` to refuse commands and item moves from the dashboard, whoever they're from (default `true`) |
-| `liveview_commands` | `true` to let people with Liveview controls run console commands from the dashboard (2.35.0; `false` in a new file; an older file gets the line added with what it had, `true` unless `liveview_control=false`) |
+| `liveview_control` | `true` to let people with Liveview controls move items from the dashboard, and run commands if `liveview_commands` is on too (`false` in a new file from 2.36.0; a file from before keeps what it had, and one without the line gets `true` added) |
+| `liveview_commands` | `true` to let people with Liveview controls run console commands from the dashboard; needs `liveview_control=true` too (2.35.0; `false` in a new file; an older file gets the line added with what it had, `true` unless `liveview_control=false`) |
 | `liveview_camera_chunks` | Chunks of terrain sent around a viewer's camera, 2 to 12 (default `8`) |
 | `liveview_entity_blocks` | How far from a viewer's camera mobs are sent, in blocks, 0 to 128 (default `64`) |
 | `liveview_client_jar` | A Minecraft client jar to read textures and mobs' shapes from; blank downloads the official one |
@@ -113,9 +113,9 @@ From 2.35.1 an on/off setting can be written `true`, `on`, `yes` or `1`, and `fa
 ## Limiting what the website can do
 
 Three things on the website can act on your Minecraft server: mcstats can update itself, once you switch that on
-under Admin → Mod and commands; people with **Liveview controls** (owners and admins to start with) can move items; and they
-can run console commands, if `liveview_commands=true` is in your config file. It's `false` on a new server, and `true` on one set
-up before 2.35.0. So someone who got into an admin's account, or into mcstats.live itself, could use what's on too.
+under Admin → Mod and commands; people with **Liveview controls** (owners and admins to start with) can move items, if
+`liveview_control=true` is in your config file; and they can run console commands, if `liveview_commands=true` is there too. Both are
+`false` on a new server. One set up before keeps what it had: item moves were on before 2.36.0, and commands before 2.35.0. So someone who got into an admin's account, or into mcstats.live itself, could use what's on too.
 
 If you'd rather the website couldn't do any of it, set these to `false` in `config/mcstats-chat.properties`
 (`plugins/mcstats/mcstats-chat.properties` on Paper):
@@ -127,8 +127,8 @@ liveview_commands=false
 ```
 
 They're picked up within a few seconds, with no restart, and nothing on the website can switch them back on. On a network,
-set them on every server. The mod adds any of these lines your file is missing (from 2.35.0), except `liveview_control`, which is
-on without its line.
+set them on every server. The mod adds any of these lines your file is missing, with what the server had without it
+(`liveview_control` from 2.36.0, the others from 2.35.0).
 
 - `auto_update=false`: the mod never downloads or installs a newer version of itself. You're still told when one is out,
   and put its jar in yourself.
@@ -506,7 +506,7 @@ off is kept in `config/mcstats-commands-off.txt`, so it holds from the start of 
 
 Dashboard admins can watch the world from the dashboard's Liveview tab: the terrain around their camera, every
 online player, nearby mobs, inventories and chests, and a feed of what happens. Watching never changes the world.
-Those allowed controls can also move items in containers and, if you switch that on (`liveview_commands`), run commands as the server console. The dashboard's
+If you switch it on, those allowed controls can also move items in containers (`liveview_control`) and run commands as the server console (`liveview_commands`). The dashboard's
 [README](../README.md#liveview-for-admins) describes the page; this is the server's side of it. What travels between the
 mod and the page, message by message, is in [PROTOCOL.md](PROTOCOL.md).
 
@@ -514,8 +514,9 @@ mod and the page, message by message, is in [PROTOCOL.md](PROTOCOL.md).
 watch, and everyone with **Liveview controls** may use the controls. Owners and admins have both from the start.
 There's no key to enter. Taking a tick away ends an open view within
 seconds. On the server you can still turn it off for everyone: `liveview=false` turns off all of Liveview and
-`liveview_control=false` only the controls (saved changes are picked up within a few seconds). Console commands are off on a new
-server until you set `liveview_commands=true` (2.35.0). A server from before that keeps them on, and gets the line added to its file.
+`liveview_control=false` only the controls (saved changes are picked up within a few seconds). On a new server the controls are off
+until you set `liveview_control=true` (2.36.0), and console commands until you set `liveview_commands=true` as well (2.35.0). A server from
+before keeps what it had.
 
 `/liveview who` (operators) lists the dashboard accounts watching right now, and which have controls on.
 

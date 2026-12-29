@@ -908,9 +908,9 @@ the Worker and the mod both refuse.
 - `/liveview who` (operators) lists the accounts watching and which have controls on. Every command and item move
   from the dashboard is written to the server log with the account that made it.
 - On the server, `liveview=false` in `config/mcstats-chat.properties` turns it all off, and
-  `liveview_control=false` turns off only the controls. Console commands also need `liveview_commands=true` there (mod
-  2.35.0; off on a new server, kept on for one from before): without it the page keeps item moves and shows a note
-  where the console and the player buttons would be. See [mod/README.md](../mod/README.md).
+  `liveview_control=false` turns off only the controls, which are off on a new server (mod 2.36.0). Console commands also need
+  `liveview_commands=true` there (mod 2.35.0; off on a new server too). A server from before keeps what it had. Without
+  commands the page keeps item moves and shows a note where the console and the player buttons would be. See [mod/README.md](../mod/README.md).
 
 **How the view gets here.** The mod can't be reached from the internet, so, as with web chat, it dials out: one
 WebSocket to `/api/ingest/liveview` (same token as chat), opened only while someone watches; the Worker asks for it

@@ -28,6 +28,8 @@ import dev.mcserverstats.liveview.LiveSettings;
 // config file builder, and out of the README and release notes: owners who need it are told to add the line.
 // liveview.commands (2.35.0, liveview_commands): console commands from the website are opt-in, off in a new file. A file made
 // before that has no such line: it's added with what the file had until then (liveview_control), so nothing changes there.
+// liveview.control (opt-in since 2.36.0, liveview_control): the same for Liveview's controls as a whole. A file with no such line keeps
+// them on, and gets the line added.
 record Config(String url, String token, boolean recordChat, boolean systemMessages, boolean webChat,
 		LiveSettings liveview, String resourcePack, boolean autoUpdate, boolean updateWithoutRestart, boolean autoRestart,
 		boolean afk, int afkAfterSeconds, String backend, boolean noticeEvery15Minutes, boolean noticeFirstJoinOnly) {
@@ -85,15 +87,16 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 			# which owners and admins have from the start. true = on, false = off for everyone.
 			liveview=true
 
-			# Liveview controls: everyone with the Liveview controls tick there (owners and admins have it
-			# from the start) can move items in chests and players' inventories from the website, and run console
+			# Liveview controls: lets everyone with the Liveview controls tick there (owners and admins have it
+			# from the start) move items in chests and players' inventories from the website, and run console
 			# commands if liveview_commands below is on too. Leave it ticked only for people you'd make an
-			# operator. true = on, false = off, commands included (watching still works).
-			liveview_control=true
+			# operator. true = on, false = off, commands included (watching still works). Only this file can turn it
+			# on; the website can't.
+			liveview_control=false
 
 			# Liveview console commands (2.35.0): lets everyone with the Liveview controls tick run any command as this
 			# server's console from the website, and use its buttons for game mode, teleport, heal, kick and kill.
-			# true = on, false = off. Only this file can turn it on; the website can't.
+			# It needs liveview_control=true as well. true = on, false = off. Only this file can turn it on; the website can't.
 			liveview_commands=false
 
 			# How much of the world a viewer is sent: chunks around their camera (2-12), and how far from it mobs
@@ -146,7 +149,7 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 		if (text.startsWith("\uFEFF")) text = text.substring(1);
 		Properties p = new Properties();
 		p.load(new StringReader(pathsAsWritten(text)));
-		boolean recordChat = on(p, "record_chat", true, false), control = on(p, "liveview_control", true, false);
+		boolean recordChat = on(p, "record_chat", true, false), control = control(p);
 		addMissingLines(file, text, p, control);
 		return new Config(
 				get(p, "url").isEmpty() ? DEFAULT_URL : get(p, "url"), get(p, "token"),
@@ -226,6 +229,11 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 		return "";
 	}
 
+	// liveview_control as written: on only when it says so. A file with no such line has had the controls on all along, and keeps them.
+	private static boolean control(Properties p) {
+		return !p.containsKey("liveview_control") || on(p, "liveview_control", false, false);
+	}
+
 	// liveview_commands as written: on only when it says so. A file made before 2.35.0 has no such line and keeps what it
 	// had, commands on unless liveview_control is off.
 	private static boolean commands(Properties p, boolean control) {
@@ -234,7 +242,7 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 
 	// Settings a file made by an older version doesn't have are added at its end once, with their explanation and the value
 	// the server has without them, so the line is there to see and change: AFK detection (2.21.0), Liveview console commands
-	// and updates (2.35.0). A file that can't be written stays as it is, and works the same.
+	// and updates (2.35.0), Liveview controls (2.36.0). A file that can't be written stays as it is, and works the same.
 	private static void addMissingLines(Path file, String text, Properties p, boolean control) {
 		StringBuilder add = new StringBuilder();
 		StringBuilder names = new StringBuilder();
@@ -244,6 +252,10 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 			if (p.containsKey("afk_after_minutes")) block = block.replaceAll("(?m)^afk_after_minutes=.*\n", "");
 			add.append('\n').append(block);
 			names.append("afk_detection=true");
+		}
+		if (!p.containsKey("liveview_control")) {
+			add.append('\n').append(block("# Liveview controls").replaceAll("(?m)^liveview_control=.*$", "liveview_control=" + control));
+			names.append(names.isEmpty() ? "" : ", ").append("liveview_control=").append(control);
 		}
 		if (!p.containsKey("liveview_commands")) {
 			String line = "liveview_commands=" + commands(p, control);

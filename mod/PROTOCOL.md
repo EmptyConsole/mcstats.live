@@ -189,7 +189,7 @@ Sent to each viewer when it connects, every two seconds, and whenever its contro
 ```
 
 `control` is whether this viewer has controls on; `controlAllowed` is whether the server allows them at all
-(`liveview_control`), and `commandsAllowed` (2.35.0) whether those include console commands (`liveview_commands`); a mod that
+(`liveview_control`, off on a new server from 2.36.0), and `commandsAllowed` (2.35.0) whether those include console commands (`liveview_commands`); a mod that
 doesn't say takes them. `mspt` is the average tick time in milliseconds, -1 before the first sample. `spawn` is the
 world spawn: with nobody online, the page starts its camera above it.
 

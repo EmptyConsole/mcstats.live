@@ -5759,7 +5759,7 @@ let controlsWanted = false; // switched on in this visit, so a reconnect brings 
 // Whether the server takes console commands from here (liveview_commands in the mod's config, 2.35.0: off unless its owner
 // turned them on). A mod from before that doesn't say, and takes them with controls on. Moving items needs only controls.
 let commandsOff = false;
-const COMMANDS_OFF = 'Console commands are off on this server. To allow them, set liveview_commands=true in the mod’s config file.';
+const COMMANDS_OFF = 'Console commands are off on this server. To allow them, set liveview_control=true and liveview_commands=true in the mod’s config file.';
 function setCommandsOff(off) {
   if (commandsOff === off) return;
   commandsOff = off;
@@ -5824,7 +5824,7 @@ async function turnOnControls() {
     return false;
   }
   if (lastStatus && lastStatus.controlAllowed === false) {
-    toast('Controls are turned off on the server (liveview_control=false in the mod’s settings).', true);
+    toast('Controls are off on this server. To allow them, set liveview_control=true in the mod’s config file.', true);
     return false;
   }
   for (let attempt = 0; attempt < 2; attempt++) {
