@@ -24,6 +24,15 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2026-12-29 · automagicle
+
+### Performance: the limits that make requests fail are near the top, as 24h allowances
+
+#### Website
+
+- Performance: **Fixed limits** moved from the bottom of the page to above the monthly allowances, and is now called **24h allowances**. It always covers the last 24 hours, whichever range
+  the charts show, so it shows at a glance whether requests failed lately, such as when the Worker ran out of memory.
+
 ## 2026-12-28 · ShyGuyGameDev · 51x commits
 
 ### Site analytics: “vs last week” compares this week so far with the same days last week

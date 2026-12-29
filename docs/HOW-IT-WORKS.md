@@ -1590,7 +1590,9 @@ Cloudflare's, from its GraphQL Analytics API. Nothing is stored: answers are kep
 and zone it asks about are `CF_ACCOUNT_ID` and `CF_ZONE_ID` in `wrangler.jsonc`. Set it with `npx wrangler secret put CF_STATS_TOKEN`, and in `.dev.vars` to see the page on a dev server (with the live
 site's numbers, but no server names). Without the token the page says so. Without billing it goes by the calendar month, and without the zone it leaves out what failed.
 
-- **Allowances** (`METERS`) are what Workers Paid includes and what more costs, copied from Cloudflare's pricing pages: when Cloudflare changes them, change them there. A Durable Object request is a call, an RPC or an
+- **24h allowances** are the limits on one request, object or database: the most reached in the last 24 hours, whichever range the charts show (a D1 database's size is what it is now). They come
+  before the monthly ones because past them requests fail, however much of the month is left.
+- **Monthly allowances** (`METERS`) are what Workers Paid includes and what more costs, copied from Cloudflare's pricing pages: when Cloudflare changes them, change them there. A Durable Object request is a call, an RPC or an
   alarm, or 20 incoming WebSocket messages. Worked out this way, the month to 2026-12-27 came to its invoice exactly ($5.15). Workers Logs' allowance isn't there, since the API doesn't say what's used.
 - **Heading for** is what's used so far, and then the average of the last 7 full days for each day left. **Close** is 80% of the allowance by the end, or past it at the last 24 hours' pace. What's kept (storage) is billed by
   its average over the month.

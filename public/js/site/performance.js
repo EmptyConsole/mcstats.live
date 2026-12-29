@@ -1,9 +1,9 @@
 // /internal/performance: how the site is doing on Cloudflare, for those who run it (src/site/internal.js serves this file to nobody
 // else). Everything it shows comes from one answer, /api/internal/performance (src/site/performance.js, which says what each figure is).
 //
-// From the top: how it is right now and what this month will cost; each of Workers Paid's allowances, how much is used and where that's
-// heading; how fast the site answered and what failed; when it was slow and what stood out then; and which part of the site, or which
-// server, uses the most of an allowance.
+// From the top: how it is right now and what this month will cost; what one request or object may use, and whether that ran out in the
+// last 24 hours; each of Workers Paid's monthly allowances, how much is used and where that's heading; how fast the site answered and
+// what failed; when it was slow and what stood out then; and which part of the site, or which server, uses the most of an allowance.
 (() => {
   const $ = (s, root = document) => root.querySelector(s);
   const main = $('#sa-main');
@@ -182,6 +182,21 @@
       m.billed ? null : h('p', { class: 'sa-note', text: 'The billing month couldn’t be read, so this goes by the calendar month. The token needs to read the account’s billing.' }));
   }
 
+  // ---------- the last 24 hours' allowances: what one request or object may use, whatever is left of the month's ----------
+  function dayCard({ limits: peaks, database }) {
+    const mb = (n) => `${short(n / 1e6)} MB`;
+    const row = (name, what, used, of, usedText, ofText, wrong) => { const s = wrong || (used != null && used >= of) ? 'bad' : used >= of * 0.8 ? 'warn' : 'ok';
+      return h('div', { class: 'pf-limit', 'data-s': { bad: 'over', warn: 'tight', ok: 'ok' }[s] }, h('div', { class: 'name' }, name, h('small', { text: what })),
+        used == null ? h('div', { class: 'goes-to', style: 'grid-column:auto', text: usedText }) : h('div', { class: 'pf-bar', 'aria-hidden': 'true' }, h('i', { class: 'used', style: `width:${Math.min(100, (used / of) * 100)}%` })),
+        h('div', { class: 'of' }, used == null ? null : h('b', { text: usedText }), used == null ? ofText : ` of ${ofText}`),
+        h('div', { class: 'pf-verdict' }, dot(s), wrong || { bad: 'At the limit', warn: 'Close', ok: 'Fine' }[s])); };
+    return card('24h allowances', 'the most reached in the last 24 hours; past these, requests fail', h('div', { class: 'pf-limits' },
+      row('Memory', 'the Worker', null, 128e6, peaks.worker_memory ? `${count(peaks.worker_memory, 'request')} failed because it was full. Many share one Worker’s memory at a time.` : 'No request failed because it was full.', '128 MB', peaks.worker_memory ? 'Ran out' : null),
+      row('Memory', peaks.memory ? `a Durable Object: ${PARTS[peaks.memory.part]}` : 'a Durable Object', peaks.memory?.bytes || 0, 128e6, mb(peaks.memory?.bytes || 0), '128 MB', peaks.object_memory ? 'Ran out' : null),
+      row('CPU in one request', 'the longest', peaks.cpu, 300_000, time(peaks.cpu), '5 min', peaks.out_of_cpu ? 'Ran out' : null),
+      row('One D1 database', 'the biggest, now', database, 10e9, mb(database), '10 GB')));
+  }
+
   // ---------- the month's allowances ----------
   function limitRow(m, done) {
     const full = (n) => Math.min(100, (n / m.included) * 100);
@@ -283,21 +298,6 @@
     ];
   }
 
-  // ---------- limits that don't reset ----------
-  function fixedCard(d) {
-    const { peaks } = d.timeline, span = RANGES.find(([v]) => v === d.range)[1], mb = (n) => `${short(n / 1e6)} MB`;
-    const row = (name, what, used, of, usedText, ofText, wrong) => { const s = wrong || (used != null && used >= of) ? 'bad' : used >= of * 0.8 ? 'warn' : 'ok';
-      return h('div', { class: 'pf-limit', 'data-s': { bad: 'over', warn: 'tight', ok: 'ok' }[s] }, h('div', { class: 'name' }, name, h('small', { text: what })),
-        used == null ? h('div', { class: 'goes-to', style: 'grid-column:auto', text: usedText }) : h('div', { class: 'pf-bar', 'aria-hidden': 'true' }, h('i', { class: 'used', style: `width:${Math.min(100, (used / of) * 100)}%` })),
-        h('div', { class: 'of' }, used == null ? null : h('b', { text: usedText }), used == null ? ofText : ` of ${ofText}`),
-        h('div', { class: 'pf-verdict' }, dot(s), wrong || { bad: 'At the limit', warn: 'Close', ok: 'Fine' }[s])); };
-    return card('Fixed limits', `the most reached in the last ${span}; past these, a request fails`, h('div', { class: 'pf-limits' },
-      row('Memory', 'the Worker', null, 128e6, peaks.worker_memory ? `${count(peaks.worker_memory, 'request')} failed because it was full. Many share one Worker’s memory at a time.` : 'No request failed because it was full.', '128 MB', peaks.worker_memory ? 'Ran out' : null),
-      row('Memory', peaks.memory ? `a Durable Object: ${PARTS[peaks.memory.part]}` : 'a Durable Object', peaks.memory?.bytes || 0, 128e6, mb(peaks.memory?.bytes || 0), '128 MB', peaks.object_memory ? 'Ran out' : null),
-      row('CPU in one request', 'the longest', peaks.cpu, 300_000, time(peaks.cpu), '5 min', peaks.out_of_cpu ? 'Ran out' : null),
-      row('One D1 database', 'the biggest', d.database, 10e9, mb(d.database), '10 GB')));
-  }
-
   // ---------- the page ----------
   let D = null, asked = 0;
   function render() {
@@ -305,8 +305,7 @@
     hideTip();
     main.replaceChildren(...[
       h('div', { class: 'sa-head' }, h('div', {}, h('h1', { class: 'page-title', text: 'Performance' }), h('div', { class: 'sa-head-sub' }, h('span', { text: `Cloudflare’s own numbers for the site, from ${ago(D.at)}` }), h('button', { type: 'button', class: 'btn btn-quiet', text: 'Refresh', onclick: load })))),
-      h('div', { class: 'pf-top' }, nowCard(D), billCard(D)), limitsCard(D), speedSection(D), usesSection(D),
-      fixedCard(D),
+      h('div', { class: 'pf-top' }, nowCard(D), billCard(D)), dayCard(D), limitsCard(D), speedSection(D), usesSection(D),
       h('p', { class: 'sa-note', text: 'Cloudflare estimates these from samples, a few minutes behind, so its bill can differ a little. Days are in UTC, as it bills; times of day are in your own time zone.' }),
     ].flat().filter(Boolean));
   }

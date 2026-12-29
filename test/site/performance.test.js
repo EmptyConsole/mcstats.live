@@ -181,6 +181,26 @@ describe('the answer', () => {
     expect(asked).toHaveLength(n); // (kept for a minute)
   });
 
+  it('has the last 24 hours’ limits, whichever range is shown', async () => {
+    const queries = [];
+    cloudflare((to, init) => {
+      const q = init.body && JSON.parse(init.body).query;
+      if (!q?.includes('mem: ')) return null;
+      queries.push(q);
+      const out = (status, requests) => ({ dimensions: { status }, sum: { requests } });
+      return Response.json({ data: { viewer: { accounts: [{
+        top: [{ max: { cpuTime: 2_500_000 } }], out: [out('exceededMemory', 12), out('exceededResources', 3)],
+        mem: [{ dimensions: { namespaceId: 'new' }, max: { memoryUsageBytes: 9e7 }, sum: { exceededMemoryErrors: 1, exceededCpuErrors: 2 } }],
+      }] } } });
+    });
+    const from = Date.now() / 1000 - DAY;
+    const out = await (await performance(ours, new URL(`https://mcstats.test${PATH}?range=30d`))).json();
+    expect(out.range).toBe('30d');
+    expect(out.limits).toEqual({ cpu: 2500, memory: { part: 'Other', bytes: 9e7 }, worker_memory: 12, object_memory: 1, out_of_cpu: 5 });
+    expect(queries).toHaveLength(1);
+    for (const [, t] of queries[0].matchAll(/datetime_geq: "([^"]+)"/g)) expect(Math.abs(at(t) - from)).toBeLessThan(60);
+  });
+
   it('goes without the zone when only that can’t be read, and says so when Cloudflare doesn’t answer', async () => {
     cloudflare((to, init) => (init.body?.includes('zoneTag') ? Response.json({ data: null, errors: [{ message: 'not authorized for that zone' }] }) : null));
     expect((await (await performance(ours, url)).json()).timeline.paths).toBeNull();

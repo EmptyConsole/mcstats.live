@@ -277,9 +277,7 @@ const timeline = (env, id, now) => keep(`range:${id}`, 60, async () => {
       bad: workersInvocationsAdaptive(limit: 3000, filter: { ${f}, ${FAILED} }) { dimensions { ${dim} status } sum { requests } }
       v: workersInvocationsAdaptive(limit: 9000, orderBy: [${dim}_ASC], filter: { ${f}, eventType: "fetch" }) { dimensions { ${dim} scriptVersion } sum { requests } }
       p: durableObjectsInvocationsAdaptiveGroups(limit: 5000, filter: { ${f}, type_in: ["http", "jsrpc"] }) { dimensions { ${dim} namespaceId } sum { requests } quantiles { wallTimeP75 } }
-      d: d1AnalyticsAdaptiveGroups(limit: 1000, filter: { ${f} }) { dimensions { ${dim} } quantiles { queryBatchTimeMsP95 } }
-      top: workersInvocationsAdaptive(limit: 1, filter: { ${f} }) { max { cpuTime } }
-      mem: durableObjectsPeriodicGroups(limit: 100, filter: { ${f} }) { dimensions { namespaceId } max { memoryUsageBytes } sum { exceededMemoryErrors exceededCpuErrors } }`),
+      d: d1AnalyticsAdaptiveGroups(limit: 1000, filter: { ${f} }) { dimensions { ${dim} } quantiles { queryBatchTimeMsP95 } }`),
     zone(env, `
       bad: httpRequestsAdaptiveGroups(limit: 5000, filter: { ${f}, ${pages}, edgeResponseStatus_geq: 500 }) { count dimensions { ${zdim} } }
       paths: httpRequestsAdaptiveGroups(limit: 300, orderBy: [count_DESC], filter: { ${f}, ${pages}, edgeResponseStatus_geq: 500 }) { count dimensions { edgeResponseStatus clientRequestPath } }`)
@@ -308,13 +306,6 @@ const timeline = (env, id, now) => keep(`range:${id}`, 60, async () => {
     from, step, deploys: live, spells: spells(points, live, step),
     points: points.map(({ parts, cpu99, d1, ...rest }) => rest),
     paths: z ? group(z.paths) : null,
-    peaks: {
-      cpu: ms(a.top[0]?.max.cpuTime ?? 0),
-      memory: a.mem.map((x) => ({ part: partOf(x.dimensions.namespaceId), bytes: x.max.memoryUsageBytes })).sort((x, y) => y.bytes - x.bytes)[0] || null,
-      worker_memory: points.reduce((n, p) => n + p.memory, 0),
-      object_memory: a.mem.reduce((n, x) => n + x.sum.exceededMemoryErrors, 0),
-      out_of_cpu: a.mem.reduce((n, x) => n + x.sum.exceededCpuErrors, 0) + a.bad.filter((x) => x.dimensions.status === 'exceededResources').reduce((n, x) => n + x.sum.requests, 0),
-    },
   };
 });
 
@@ -366,6 +357,26 @@ export function spells(points, deploys, step) {
   }).reverse().slice(0, 20);
 }
 
+/* ---------- the limits on one request or object, over the last 24 hours ---------- */
+
+// The most that was reached, and how often a limit was passed. Past one of these a request fails, whatever is left of the month's
+// allowances. Always the last 24 hours, whichever range the charts show, so one bad day a week ago doesn't look like trouble now.
+const lastDay = (env, now) => keep('limits', 60, async () => {
+  const f = `datetime_geq: "${iso(now - DAY)}"`;
+  const r = await account(env, `
+    top: workersInvocationsAdaptive(limit: 1, filter: { ${f} }) { max { cpuTime } }
+    out: workersInvocationsAdaptive(limit: 10, filter: { ${f}, status_in: ["exceededMemory", "exceededResources"] }) { dimensions { status } sum { requests } }
+    mem: durableObjectsPeriodicGroups(limit: 100, filter: { ${f} }) { dimensions { namespaceId } max { memoryUsageBytes } sum { exceededMemoryErrors exceededCpuErrors } }`);
+  const ranOut = (status) => r.out.filter((x) => x.dimensions.status === status).reduce((n, x) => n + x.sum.requests, 0);
+  return {
+    cpu: ms(r.top[0]?.max.cpuTime ?? 0),
+    memory: r.mem.map((x) => ({ part: partOf(x.dimensions.namespaceId), bytes: x.max.memoryUsageBytes })).sort((x, y) => y.bytes - x.bytes)[0] || null,
+    worker_memory: ranOut('exceededMemory'),
+    object_memory: r.mem.reduce((n, x) => n + x.sum.exceededMemoryErrors, 0),
+    out_of_cpu: r.mem.reduce((n, x) => n + x.sum.exceededCpuErrors, 0) + ranOut('exceededResources'),
+  };
+});
+
 /* ---------- right now ---------- */
 
 const lastHour = (env, now) => keep('now', 60, async () => {
@@ -397,12 +408,12 @@ export async function performance(env, url) {
   const range = Object.hasOwn(RANGES, url.searchParams.get('range') || '') ? url.searchParams.get('range') : '24h';
   const now = Math.floor(Date.now() / 1000);
   try {
-    const [m, d, u, t, h] = await Promise.all([month(env, now), byDay(env, now), users(env, now), timeline(env, range, now), lastHour(env, now)]);
+    const [m, d, u, t, h, l] = await Promise.all([month(env, now), byDay(env, now), users(env, now), timeline(env, range, now), lastHour(env, now), lastDay(env, now)]);
     const meters = METER_IDS.map((id) => meter(id, d.series[id], m, now));
     const total = (k) => m.price + meters.reduce((n, x) => n + x[k], 0);
     return json({
       at: now, range, month: { ...m, cost: total('cost'), cost_now: total('cost_now'), cost_fast: total('cost_fast') },
-      now: h, meters, days: d.days, daily: d.series, users: u, timeline: t, database: d.database,
+      now: h, meters, days: d.days, daily: d.series, users: u, timeline: t, limits: l, database: d.database,
     });
   } catch (err) {
     console.error('performance:', err.message);

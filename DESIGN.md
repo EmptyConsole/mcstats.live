@@ -480,7 +480,7 @@ uppercase section labels (12px/700, `--muted`). It wears the site's green, like 
 - Bars have a 2px gap between neighbours and between stacked parts, square ends. The hover marker on a line is the
   usual round one, with a 2px `--surface` ring.
 
-**Performance** (`/internal/performance`, `.pf-…`) starts with two cards that each lead with one answer in `--px-40` after a 16px status square: how it is now, and the month's bill. An allowance is a row (`.pf-limit`): its name, a 12px
+**Performance** (`/internal/performance`, `.pf-…`) starts with two cards that each lead with one answer in `--px-40` after a 16px status square: how it is now, and the month's bill. The 24h allowances come next, then the monthly ones. An allowance is a row (`.pf-limit`): its name, a 12px
 bar, what's used, and a verdict in words after a square (`--good`, `--warning`, `--critical`), so colour is never the only sign. The bar is solid for what's used, 135° stripes of the same colour for where it's heading, and a 2px
 `--ink` line for how far the month is; it's the accent, `--warning` when close and `--critical` when it will run out. Charts use the accent and `--sa-2`; failures are `--critical`. Slow spells are bands of 16% `--warning` behind the line, and a new version
 going live is a 2px `--ink-2` tick on the axis.
