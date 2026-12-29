@@ -24,6 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2026-12-28 · ShyGuyGameDev
+
+### Internal pages: a temporary link can last just 5 minutes
+
+#### Website
+
+- Internal pages: **Get a temporary link** on Roles has a 5 minute option.
+
 ## 2026-12-29 · automagicle · 4x commits
 
 ### Security page: what the website can do to your server, signed updates, permissions and accounts

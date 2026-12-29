@@ -91,7 +91,7 @@ describe('temporary links', () => {
     for (const cookie of ['', helper]) expect((await post('links', { minutes: 60 }, cookie)).status).toBe(403);
     expect((await post('links', { minutes: 60 }, op, { Origin: 'https://evil.example' })).status).toBe(403);
     for (const minutes of [0, 61, '60', null, 100000]) expect((await post('links', { minutes })).status).toBe(400);
-    for (const minutes of [15, 60, 180, 360, 720, 1440, 2880]) expect((await make(minutes)).until - Date.now() / 1000).toBeCloseTo(minutes * 60, -1);
+    for (const minutes of [5, 15, 60, 180, 360, 720, 1440, 2880]) expect((await make(minutes)).until - Date.now() / 1000).toBeCloseTo(minutes * 60, -1);
     await post('roles', { email, remove: true });
   });
 

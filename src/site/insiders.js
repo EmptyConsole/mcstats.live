@@ -4,7 +4,7 @@
 // Super admins (the SUPER_ADMIN_EMAIL secret) see and change everything, and are the only ones who see Roles. There they let other
 // accounts in (internal_access in the DIRECTORY): to which pages, and whether they may change servers' tiers and limits.
 //
-// They can also make a temporary link (/internal/link/<token>), for 15 minutes to 48 hours. Whoever opens it while it works, signed in
+// They can also make a temporary link (/internal/link/<token>), for 5 minutes to 48 hours. Whoever opens it while it works, signed in
 // or not, sees every page but Roles until it runs out or is revoked there, and changes nothing. The link is a random token, kept here only as its
 // hash (internal_links in the DIRECTORY), and opening it leaves the token in a cookie. It also stops if whoever made it is no longer a super admin.
 import { accountOf } from '../accounts/account.js';
@@ -18,7 +18,7 @@ export const cleanPages = (v) => GRANTS.filter((p) => (Array.isArray(v) ? v : St
 
 export const local = (url) => url.hostname === 'localhost' || url.hostname === '127.0.0.1';
 
-export const LINK_MINUTES = [15, 60, 180, 360, 720, 1440, 2880];
+export const LINK_MINUTES = [5, 15, 60, 180, 360, 720, 1440, 2880];
 const LINK_COOKIE = '__Host-mcs-internal';
 const now = () => Math.floor(Date.now() / 1000);
 const MAX_LINKS = 50;

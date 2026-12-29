@@ -496,7 +496,7 @@
   // a cell for each page, in order, with the one for changing servers right after the page it's about
   const cells = (page, edit) => GRANTS.flatMap((g) => (g[0] === 'servers' ? [page(g), edit()] : [page(g)]));
   // A temporary link: made when the button is clicked, and copied. Made once, so it keeps the time picked while the rest of the page is drawn again.
-  const TIMES = [[15, '15 min'], [60, '1 hr'], [180, '3 hr'], [360, '6 hr'], [720, '12 hr'], [1440, '24 hr'], [2880, '48 hr']];
+  const TIMES = [[5, '5 min'], [15, '15 min'], [60, '1 hr'], [180, '3 hr'], [360, '6 hr'], [720, '12 hr'], [1440, '24 hr'], [2880, '48 hr']];
   let linkCard = null;
   function linkMaker() {
     const time = h('select', { class: 'adm-input', 'aria-label': 'How long the link works' }, ...TIMES.map(([m, name]) => h('option', { value: m, text: name })));
