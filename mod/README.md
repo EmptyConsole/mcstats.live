@@ -671,8 +671,9 @@ can't start that way waits for the next restart, which the mod can do itself onc
 
 ### Signed releases (2.35.0)
 
-Every jar from 2.35.0 is signed with mcstats's release key (Ed25519). The private key is only on the computer releases are
-made on, not on the website or GitHub; the public one is built into the mod (`ReleaseKeys`) and in
+Every jar from 2.35.0 is signed with mcstats's release key (Ed25519). The private key is held only by the people
+who release mcstats, as a file on three computers. It isn't on the website, on GitHub or with any hosting company, so breaking into
+those doesn't give someone the key; the public one is built into the mod (`ReleaseKeys`) and in
 [release-key.pub.pem](release-key.pub.pem). What's signed is the jar's name, size and SHA-256, so an older jar, or one for
 other software, can't be passed off as the new version. The mod won't update itself to a jar that isn't signed: it says so in
 the log and on the dashboard, and goes on running as it is. From 2.35.1 operators in game are warned about it too, without a download link.

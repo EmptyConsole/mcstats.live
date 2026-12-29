@@ -1,7 +1,7 @@
 // Signs the mod's released jars, so a server only ever updates itself to a jar that whoever holds the release key put out
 // (mod/README.md → Signed releases). The mod has the public key built in (ReleaseKeys.java) and, from 2.35.0, refuses an
 // update without a good signature, whatever the website tells it. The private key is never in the repository, on
-// GitHub or on Cloudflare: it's a file on the computer releases are made on, ~/.config/mcstats/release-key.pem
+// GitHub or on Cloudflare: it's a file on the three computers releases are made on, ~/.config/mcstats/release-key.pem
 // (or wherever MCSTATS_RELEASE_KEY says).
 //   node scripts/sign-release.mjs            sign the jars of the version in mod/gradle.properties
 //                                            (npm run build:mod does this after copying them)

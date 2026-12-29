@@ -139,10 +139,14 @@ auto_update=false</pre>
       <p class="sec-lede">From version 2.35.0, the mod only updates itself to files we signed. Someone who broke into this website still couldn’t
         use an update to put their own code on your server.</p>
       <ol class="sec-steps">
-        <li><h3>We sign each release</h3><p>The signing key is kept off this website and off GitHub.</p></li>
+        <li><h3>We sign each release</h3><p>The signing key is on three computers we make releases with, and nowhere else.</p></li>
         <li><h3>Your server checks it</h3><p>The mod has the matching public key built in, and checks the signature before it downloads anything.</p></li>
         <li><h3>No match, no update</h3><p>A file that isn’t signed, or was changed, is never installed. Your server keeps running the version it has.</p></li>
       </ol>
+      <h3 class="sec-h3">Who has the signing key</h3>
+      <p>Only the people who release mcstats. The key is a file on three of our computers. It isn’t on this website, on GitHub or with the
+        companies that host us, so breaking into any of those doesn’t give someone the key. And a signed update still can’t install
+        itself on your server unless your config file allows updates and an owner or admin has turned them on.</p>
       <p>Installing by hand? You can <a href="https://github.com/EmptyConsole/mcstats.live/blob/main/mod/README.md#signed-releases-2350">check a download’s signature yourself</a>.</p>
       <h3 class="sec-h3">Check that a file matches the code</h3>
       <p>The mod’s code is public. You can <a href="https://github.com/EmptyConsole/mcstats.live/blob/main/mod/README.md#checking-a-jar-against-the-source">build a release yourself</a>
