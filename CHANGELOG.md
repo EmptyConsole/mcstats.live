@@ -24,6 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2026-12-29 · automagicle
+
+### Logo: square again, on the site, in the browser tab and in link previews
+
+#### Website
+
+- The grass block logo has square corners again, like the rest of the site: on the pages, in the browser tab and in the picture shown when a link to mcstats is shared.
+
 ## 2026-12-28 · ShyGuyGameDev · 2x commits
 
 ### Site analytics: “vs last week” is red at 0%

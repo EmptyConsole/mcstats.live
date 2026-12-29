@@ -288,6 +288,8 @@ old single-server database, which nothing reads any more.
   `teamViews()` in app.js.
 - Follow DESIGN.md for colours (tokens on `:root`, light and dark), the 2px shape system, type and motion.
   Respect `prefers-reduced-motion`.
+- The logo is always square, never with rounded corners, to fit the rest of the design: on the pages (`.logo` in style.css), the favicons
+  (`public/favicon.ico`, `public/icons/`), `public/og.png` and `brand/mcstats-logo.png`. Change them together.
 - The landing page (`/`) shows one real public server (`HOME_SERVER` in wrangler.jsonc), with its owner's agreement:
   every number, chart, chat line and fight comes from one summary of it (src/stats/homesummary.js) holding only what a
   signed-out visitor sees on its own pages. It reuses app.js's classes and builds pieces the way app.js does, but never sets `window.MCS`
