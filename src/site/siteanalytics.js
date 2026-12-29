@@ -103,7 +103,7 @@ export async function handleSiteAnalytics(request, env, url) {
   const b = r.b;
 
   if (path === '/census') {
-    const lim = await limit(env, [[`site-census:${me.email}`, 120, 600]]);
+    const lim = await limit(env, [[`site-census:${me.email ?? 'link'}`, 120, 600]]);
     if (!lim.ok) return tooMany(lim.retry);
     const t = now();
     // census taken before this moment gets taken again; never further back than a week, never in the future

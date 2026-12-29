@@ -6,7 +6,7 @@
 // its tier, limits of its own in place of the tier's, and whether its banner is on the home page.
 // Its other part, Partners (/internal/servers/partners): the order of the servers on the front page, and which two are on /join.
 // Changelog: every commit to the repository, read from GitHub by this browser, with filters. A commit's lines in CHANGELOG.md open under it.
-// Roles: which accounts may see which of the internal pages, and who may change servers. Super admins only.
+// Roles: which accounts may see which of the internal pages, and who may change servers, and temporary links to the rest. Super admins only.
 (() => {
   const $ = (s, root = document) => root.querySelector(s);
   const main = $('#sa-main');
@@ -494,6 +494,37 @@
   const EDIT = 'Edit Servers and limits';
   // a cell for each page, in order, with the one for changing servers right after the page it's about
   const cells = (page, edit) => GRANTS.flatMap((g) => (g[0] === 'servers' ? [page(g), edit()] : [page(g)]));
+  // A temporary link: made when the button is clicked, and copied. Made once, so it keeps the time picked while the rest of the page is drawn again.
+  const TIMES = [[15, '15 min'], [60, '1 hr'], [180, '3 hr'], [360, '6 hr'], [720, '12 hr'], [1440, '24 hr'], [2880, '48 hr']];
+  let linkCard = null;
+  function linkMaker() {
+    const time = h('select', { class: 'adm-input', 'aria-label': 'How long the link works' }, ...TIMES.map(([m, name]) => h('option', { value: m, text: name })));
+    time.value = '60';
+    const said = h('p', { class: 'sa-note', role: 'status', hidden: true });
+    const err = h('p', { class: 'sa-err', role: 'alert', hidden: true });
+    const field = h('input', { class: 'adm-input', readonly: true, hidden: true, 'aria-label': 'The link', style: 'width:100%;margin-top:10px', onfocus: () => field.select() });
+    const b = h('button', { type: 'button', class: 'btn btn-primary', text: 'Copy link' });
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      said.hidden = err.hidden = field.hidden = true;
+      const made = api('/api/internal/links', { minutes: Number(time.value) });
+      // the clipboard is asked straight away, with the link to come: Safari only allows it while the click still counts
+      let copied;
+      try {
+        copied = navigator.clipboard.write([new ClipboardItem({ 'text/plain': made.then((r) => new Blob([r.url], { type: 'text/plain' })) })]).then(() => true, () => false);
+      } catch { copied = Promise.resolve(false); }
+      try {
+        const r = await made;
+        const ok = await copied || await Promise.resolve().then(() => navigator.clipboard.writeText(r.url)).then(() => true, () => false);
+        const until = new Date(r.until * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        said.textContent = ok ? `Copied. It works until ${until}.` : `Your browser didn’t let it be copied, so copy it from here. It works until ${until}.`;
+        said.hidden = false;
+        if (!ok) { field.value = r.url; field.hidden = false; }
+      } catch (e) { err.textContent = e.message; err.hidden = false; }
+      b.disabled = false;
+    });
+    return card('Get a temporary link', 'shows every page but Roles, with no account needed', h('div', { class: 'in-tools in-add' }, b, time), said, field, err);
+  }
   let R = null;
   function renderRoles(said = '') {
     const err = h('p', { class: 'sa-err', role: 'alert', text: said, hidden: !said });
@@ -532,7 +563,7 @@
       card('Accounts', 'saved as you click', h('div', { class: 'sa-scroll' }, h('table', { class: 'sa-table in-roles' },
         h('thead', {}, h('tr', {}, h('th', { text: 'Account' }), ...cells(([, n]) => h('th', { text: n }), () => h('th', { text: EDIT })), h('th', { 'aria-label': 'Remove' }))),
         h('tbody', {}, ...supers, ...people))), err),
-      card('Add an account', 'they sign in to mcstats.live with this email', form));
+      card('Add an account', 'they sign in to mcstats.live with this email', form), (linkCard ??= linkMaker()));
   }
   async function loadRoles() {
     try { R = await api('/api/internal/roles'); renderRoles(); } catch (e) { main.replaceChildren(card('Roles', null, h('p', { class: 'sa-err', text: e.message }))); }

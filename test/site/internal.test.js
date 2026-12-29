@@ -1,9 +1,10 @@
 // The site's internal pages (src/site/internal.js): who gets in, to what, and who may change servers' tiers and limits.
 import { env, runInDurableObject } from 'cloudflare:test';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import page from '../../public/index.html?raw';
 import robots from '../../public/robots.txt?raw';
 import { BY_HAND, forgetPartners } from '../../src/site/partners.js';
+import { newLink } from '../../src/site/insiders.js';
 import { accountCookie, call, makeServer } from '../helpers.js';
 
 const OPERATOR = 'operator@example.org';
@@ -71,6 +72,87 @@ describe('who gets in', () => {
     for (const bad of [{ email, pages: [] }, { email, pages: ['roles'] }, { email: 'nope', pages: ['github'] }, { email: OPERATOR, pages: ['github'] }]) expect((await post('roles', bad)).status).toBe(400);
     expect((await (await post('roles', { email, remove: true })).json()).people).toEqual([]);
     expect(await status('/internal/github', helper)).toBe(403);
+  });
+});
+
+describe('temporary links', () => {
+  afterEach(() => { vi.useRealTimers(); });
+  const make = async (minutes) => (await (await post('links', { minutes })).json());
+  const open = async (link, cookie) => {
+    const res = await call(new URL(link.url).pathname, { cookie });
+    return { res, cookie: (res.headers.get('Set-Cookie') || '').split(';')[0] };
+  };
+  // only the clock: the requests still need their timers
+  const later = (minutes) => vi.useFakeTimers({ now: Date.now() + minutes * 60_000, toFake: ['Date'] });
+
+  it('only super admins make them, for one of the times offered', async () => {
+    const email = 'linker@example.org', helper = await accountCookie(email);
+    await post('roles', { email, pages: ['analytics', 'performance', 'github', 'servers', 'changelog'], edit: true });
+    for (const cookie of ['', helper]) expect((await post('links', { minutes: 60 }, cookie)).status).toBe(403);
+    expect((await post('links', { minutes: 60 }, op, { Origin: 'https://evil.example' })).status).toBe(403);
+    for (const minutes of [0, 61, '60', null, 100000]) expect((await post('links', { minutes })).status).toBe(400);
+    expect(await status('/api/internal/links', op)).toBe(405);
+    for (const minutes of [15, 60, 180, 360, 720, 1440, 2880]) expect((await make(minutes)).until - Date.now() / 1000).toBeCloseTo(minutes * 60, -1);
+    await post('roles', { email, remove: true });
+  });
+
+  it('shows every page but Roles, and changes nothing', async () => {
+    const link = await make(60);
+    const { res, cookie } = await open(link);
+    expect([res.status, res.headers.get('Location')]).toEqual([302, '/internal']);
+    expect(res.headers.get('Set-Cookie')).toMatch(/Max-Age=3(600|59\d); HttpOnly; Secure/);
+    for (const p of PAGES.filter((x) => x !== 'roles')) {
+      const page = await call(`/internal/${p}`, { cookie });
+      expect(page.status, p).toBe(200);
+      const html = await page.text();
+      expect(html).not.toContain('/internal/roles');
+      expect(html).toContain('location.reload()');
+    }
+    expect(await (await call('/internal/github', { cookie: op })).text()).not.toContain('location.reload()');
+    for (const p of ['/api/internal/servers', '/api/internal/partners', '/api/site-analytics/days', '/js/site/internal.js']) expect(await status(p, cookie), p).toBe(200);
+    expect((await (await call('/api/internal/servers', { cookie })).json()).me).toEqual({ email: null, edit: false });
+    for (const p of ['/internal/roles', '/api/internal/roles', '/api/internal/links']) expect(await status(p, cookie), p).toBe(403);
+    const s = await makeServer('in-link');
+    for (const [what, body] of [['servers', { id: s.id, tier: 'partner' }], ['partners', { join: null }], ['roles', { email: 'x@example.org', pages: ['github'] }], ['links', { minutes: 60 }]]) expect((await post(what, body, cookie)).status, what).toBe(403);
+    expect((await call('/api/site-analytics/settings', { method: 'POST', cookie, body: { tz: 'UTC' } })).status).toBe(403);
+  });
+
+  it('stops when its time is up, for new visits and for whoever is in already', async () => {
+    const link = await make(15);
+    const { cookie } = await open(link);
+    later(14);
+    expect(await status('/internal/github', cookie)).toBe(200);
+    vi.useRealTimers();
+    later(16);
+    for (const p of ['/internal/github', '/internal', '/api/internal/servers', '/js/site/internal.js']) expect(await status(p, cookie), p).toBe(403);
+    const late = await open(link);
+    expect([late.res.status, late.cookie]).toEqual([403, '']);
+    const html = await late.res.text();
+    expect(html).toContain('Not authorized');
+    expect(html).toContain('next=%2Finternal"');
+  });
+
+  it('a changed or made-up link doesn’t work, nor does one from someone who’s no super admin now', async () => {
+    const link = await make(60);
+    for (const url of [`${link.url}x`, link.url.replace('/link/', '/link/e'), 'https://mcstats.test/internal/link/', 'https://mcstats.test/internal/link/a.b']) expect((await open({ url })).res.status, url).toBe(403);
+    const gone = await newLink(env, 'was-super@example.org', 60);
+    expect(await status(`/internal/link/${gone.token}`)).toBe(403);
+    // and whoever has the link can't read who made it
+    expect(atob(new URL(link.url).pathname.split('/').pop().split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))).not.toContain('@');
+  });
+
+  it('adds to what an account may see, and takes nothing from it', async () => {
+    const email = 'both@example.org', helper = await accountCookie(email);
+    await post('roles', { email, pages: ['servers'], edit: true });
+    const { cookie } = await open(await make(15), helper);
+    const both = `${helper}; ${cookie}`;
+    expect(await status('/internal/github', both)).toBe(200);
+    expect((await (await call('/api/internal/servers', { cookie: both })).json()).me).toEqual({ email, edit: true });
+    later(16);
+    expect(await status('/internal/github', both)).toBe(403);
+    expect(await status('/internal/servers', both)).toBe(200);
+    vi.useRealTimers();
+    await post('roles', { email, remove: true });
   });
 });
 

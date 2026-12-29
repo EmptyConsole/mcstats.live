@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-28 · ShyGuyGameDev · 2x commits
+## 2026-12-28 · ShyGuyGameDev · 3x commits
+
+### Internal pages: super admins can copy a temporary link to every page but Roles
+
+#### Website
+
+- Roles has **Get a temporary link**: pick 15 min, 1, 3, 6, 12, 24 or 48 hr, and **Copy link** copies a link that works for that long. Whoever opens it sees every internal page but Roles, with no account needed, and can't change servers, limits or partners.
+- When a link runs out, opening it shows **Not authorized**, and so does any page still open from it.
 
 ### Activity and Analytics: working out the playerbase figures reads about a third as much
 

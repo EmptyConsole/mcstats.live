@@ -9,6 +9,7 @@
 //   GET  /internal/servers/partners   its second part: which partners are on the front page and /join, and in what order
 //   GET  /internal/changelog       every commit to the repository (read from GitHub by the page itself)
 //   GET  /internal/roles           who may see these pages: super admins only
+//   GET  /internal/link/<token>    a temporary link, made on Roles: lets a browser see every page but Roles until it runs out
 //   All of them are public/internal.html, with its tabs put in here; Site analytics and GitHub stats are drawn by public/js/site/site-analytics.js,
 //   Performance by public/js/site/performance.js and the others by public/js/site/internal.js. Those files are only for whoever may see a page of theirs.
 //
@@ -19,6 +20,7 @@
 //   POST /api/internal/partners    { home: [ids, all of them] } | { join: [ids, at most max] | null }   null: the front page's first ones
 //   GET  /api/internal/roles       { supers, people: [{ email, pages, edit, added_by, added_at, has_account }] }
 //   POST /api/internal/roles       { email, pages: [], edit } | { email, remove: true }
+//   POST /api/internal/links       { minutes: one of LINK_MINUTES } -> { url, until }   a temporary link; super admins only
 //
 // A private server is in the list like any other, but by its name, when its mod was last heard from and what it has used of its limits only (server_usage, which its own
 // object sends: src/usage/meter.js). None of its stats are here, and there's no way from here to them.
@@ -30,7 +32,7 @@ import { tenantStub } from '../core/tenantenv.js';
 import { json } from '../core/util.js';
 import { GTAG } from '../pages/gtag.js';
 import { cleanLimits, hasLimit, MAX_LIMIT, METRIC_IDS, METRICS, TIERS, WEEK, weekOf, weekStart } from '../usage/limits.js';
-import { cleanPages, GRANTS, insider, postBody } from './insiders.js';
+import { cleanPages, GRANTS, insider, LINK_MINUTES, linkCookie, newLink, postBody } from './insiders.js';
 import { chosenPartners, forgetPartners, ON_JOIN } from './partners.js';
 import { performance } from './performance.js';
 
@@ -39,6 +41,7 @@ const TABS = { analytics: 'Site analytics', performance: 'Performance', github: 
 const PARTS = { servers: ['partners'] }; // a page's other parts, at /internal/<page>/<part>
 const SCRIPTS = { '/js/site/site-analytics.js': ['analytics', 'github'], '/js/site/performance.js': ['performance'], '/js/site/internal.js': ['servers', 'changelog', 'roles'] };
 const OLD = '/site-analytics';
+const LINK = `${ROOT}/link/`;
 const MAX_PEOPLE = 50;
 const now = () => Math.floor(Date.now() / 1000);
 const PRIVATE = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'same-origin' };
@@ -50,7 +53,7 @@ export const isInternalPage = (p) => [ROOT, OLD].some((r) => p === r || p.starts
 const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function notAuthorized(url, email) {
   if (url.pathname in SCRIPTS) return new Response('Not authorized', { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...PRIVATE } });
-  const next = `/account?${new URLSearchParams({ next: url.pathname })}`;
+  const next = `/account?${new URLSearchParams({ next: url.pathname.startsWith(LINK) ? ROOT : url.pathname })}`;
   const what = email
     ? `<p class="site-sub">You’re signed in as <b>${esc(email)}</b>, which can’t see this page. <a href="/">Back to mcstats.live</a></p>`
     : `<p class="site-sub">This page is only for some mcstats accounts. <a href="${esc(next)}">Sign in</a> if you have one of them.</p>`;
@@ -67,9 +70,25 @@ function notAuthorized(url, email) {
 
 const to = (location, status = 302) => new Response(null, { status, headers: { Location: location, ...PRIVATE } });
 
+// For whoever is here by a temporary link: when it runs out, the page asks for itself again, and gets what they may see then. It looks
+// every second rather than waiting once, since a computer that sleeps stops its timers.
+const untilScript = (left) => `<script>(() => {
+  const end = Date.now() + ${left * 1000};
+  const look = () => { if (Date.now() < end) return; clearInterval(timer); location.reload(); };
+  const timer = setInterval(look, 1000);
+  document.addEventListener('visibilitychange', look);
+})();</script>`;
+
 export async function internalPage(request, env, url) {
   const p = url.pathname;
   if (p.startsWith(OLD)) return to(`${ROOT}/analytics`, 301);
+  if (p.startsWith(LINK)) {
+    const set = await linkCookie(env, p.slice(LINK.length));
+    if (!set) return notAuthorized(url, (await accountOf(request, env))?.email ?? null);
+    const res = to(ROOT);
+    res.headers.append('Set-Cookie', set);
+    return res;
+  }
   const me = await insider(request, env, url);
   const refuse = async () => notAuthorized(url, me?.email ?? (await accountOf(request, env))?.email ?? null);
   if (!me) return refuse();
@@ -87,7 +106,7 @@ export async function internalPage(request, env, url) {
       .on('title', { element(e) { e.setInnerContent(`${TABS[tab]} · mcstats.live`); } })
       .on('body', { element(e) { e.setAttribute('data-tab', tab); if (part) e.setAttribute('data-part', part); } })
       .on('#internal-tabs', { element(e) { e.setInnerContent(tabs, { html: true }); } })
-      .on('head', { element(e) { e.append(`<script src="${script}" defer></script>`, { html: true }); } })
+      .on('head', { element(e) { e.append(`<script src="${script}" defer></script>${me.until ? untilScript(Math.max(1, me.until - now())) : ''}`, { html: true }); } })
       .transform(await env.ASSETS.fetch(new Request(new URL(ROOT, url))));
   }
   const out = new Response(res.body, res);
@@ -234,18 +253,26 @@ async function changeRole(env, me, b) {
   return json({ ok: true, ...(await people(env)) });
 }
 
+async function makeLink(env, me, b, url) {
+  if (!LINK_MINUTES.includes(b.minutes)) return json({ error: 'Pick how long the link works.' }, 400);
+  const { token, until } = await newLink(env, me.email, b.minutes);
+  console.log(`internal: ${me.email} made a link for ${b.minutes} minutes`);
+  return json({ ok: true, url: `${url.origin}${LINK}${token}`, until });
+}
+
 export async function handleInternal(request, env, url) {
   const me = await insider(request, env, url);
   const what = url.pathname.slice('/api/internal/'.length);
-  const known = ['performance', 'servers', 'partners', 'roles'].includes(what);
-  // (Partners is a part of Servers and limits: whoever sees that sees it)
-  if (!me || (known && !me.pages.includes(what === 'partners' ? 'servers' : what))) return json({ error: 'not authorized' }, 403);
+  const known = ['performance', 'servers', 'partners', 'roles', 'links'].includes(what);
+  // (Partners is a part of Servers and limits: whoever sees that sees it; the links are made on Roles)
+  if (!me || (known && !me.pages.includes({ partners: 'servers', links: 'roles' }[what] ?? what))) return json({ error: 'not authorized' }, 403);
   if (!known) return json({ error: 'not found' }, 404);
   if (what === 'performance') return request.method === 'GET' ? performance(env, url) : json({ error: 'method not allowed' }, 405);
+  if (request.method === 'GET' && what === 'links') return json({ error: 'method not allowed' }, 405);
   if (request.method === 'GET') return json(await { servers, partners: partnerLists, roles: people }[what](env, me));
   const r = await postBody(request, url);
   if (r instanceof Response) return r;
   const few = await limit(env, [[`internal:${me.email}`, 120, 600]]);
   if (!few.ok) return tooMany(few.retry);
-  return { servers: changeServer, partners: changePartners, roles: changeRole }[what](env, me, r.b);
+  return { servers: changeServer, partners: changePartners, roles: changeRole, links: makeLink }[what](env, me, r.b, url);
 }

@@ -1576,6 +1576,10 @@ engines are kept out (`X-Robots-Tag`, a robots tag, and `/robots.txt`). `/site-a
 (403, with a link to sign in when nobody is), the scripts aren't served and the API says `not authorized`. `internal`, `site-analytics` and `siteanalytics` can't be a server's address
 (`src/core/directory.js`). With `DEV_NO_AUTH=1` on localhost, `DEV_EMAIL` counts as signed in, as everywhere else.
 
+**Temporary links** (Roles → **Get a temporary link**; `/internal/link/<token>`) let anyone who opens one see every page but Roles, signed in or not, for 15 minutes to 48 hours from when it was made. They can't change
+servers, limits or partners. The link is a signed token that says when it ends (`src/site/insiders.js`), kept in the `__Host-mcs-internal` cookie once opened, and checked on every request. An open page reloads itself when its link runs
+out and gets **Not authorized**, as does anyone who opens the link after that. Nothing is stored, so one link can't be ended early: they stop when their time is up, or when whoever made them is no longer a super admin.
+
 **Private servers** are listed too, but by name, address and what they've used of their limits, which is all their objects send. Nothing else about them is there.
 
 **The changelog** (`public/js/site/internal.js`) has each commit on `main`, those in a row by one person on one day in one panel, read from GitHub by the browser as GitHub stats does (no token, 60 requests an hour, kept in the browser and
