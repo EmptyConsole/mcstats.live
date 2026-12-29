@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-29 · automagicle · 3x commits
+## 2026-12-29 · automagicle · 4x commits
+
+### Security page: what the website can do to your server, signed updates, permissions and accounts
+
+#### Website
+
+- New page, [mcstats.live/security](https://mcstats.live/security), linked beside Terms and Privacy. It says what the website can do to your Minecraft server and which config line allows or blocks each, how mod updates are signed, what each role can do, and how accounts and data are protected.
+- The mod’s page (/mod) has the front page’s top bar and the world along the bottom.
 
 ### Mod setup guide: what the mod records as a list, and a section for each plugin it works with
 

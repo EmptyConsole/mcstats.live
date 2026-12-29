@@ -140,7 +140,7 @@ src/discord/            the Discord bot (relay.js is the DiscordRelay DO; gatewa
 public/                 served as it is. At its top only the pages and what must be at the site's top:
   *.html                the pages; a file's name is its address (join.html is /join). stats.html is the dashboard
                         page (only served inside a server, by the Worker); index.html is the landing page; mod,
-                        privacy, terms, account, servers, join, new and internal are the site's own pages
+                        privacy, terms, security, account, servers, join, new and internal are the site's own pages
   style.css             every page's CSS (tokens and components: DESIGN.md)
   favicon.ico, robots.txt, og.png   where browsers, crawlers and link previews look for them
 

@@ -39,6 +39,7 @@ window.MCS_HOME_I18N = { lang: 'id', strings: {
   "Install the mod, paste in one key, and it’s live.": "Pasang mod-nya, tempel satu kunci, dan langsung aktif.",
   "Terms": "Ketentuan",
   "Privacy": "Privasi",
+  "Security": "Keamanan",
   "By": "Oleh",
   "All Rights Reserved.": "Hak cipta dilindungi.",
   "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.": "Bukan produk resmi Minecraft. Tidak disetujui oleh atau terkait dengan Mojang atau Microsoft.",

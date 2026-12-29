@@ -1262,6 +1262,12 @@
       h('div', { class: 'site-row' }, h('a', { class: 'btn', href: mine.length ? '/new?fresh=1' : '/new', text: 'Link a server' }))));
   }
 
+  // /security is written out in public/security.html; only its Copy button needs a hand.
+  function securityPage() {
+    const lines = document.getElementById('sec-config');
+    document.getElementById('sec-copy').replaceWith(copyButton(() => lines.textContent, 'Copy'));
+  }
+
   // Where the config file is: for the edition picked on the install step, or both when none was picked.
   function whereConfig(r) {
     const files = r.config_files || {};
@@ -1697,4 +1703,5 @@
   else if (page === 'new') newPage().catch(fail);
   else if (page === 'mod') modPage().catch(fail);
   else if (page === 'servers') serversPage().catch(fail);
+  else if (page === 'security') securityPage();
 })();

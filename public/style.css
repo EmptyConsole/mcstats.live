@@ -4169,6 +4169,80 @@ body.site-quiet { position: relative; isolation: isolate; display: flex; flex-di
 /* while its textures load, its room is kept empty, so it fades in with nothing swapped or moved */
 .site-quiet .home-foot-world:not(.foot-ready):not(.foot-off) { height: 320px; background: none; }
 .site-quiet .home-foot-in { justify-content: center; }
+/* /mod and /security, which people read rather than fill in, have the front page's whole top bar over that scenery */
+.site-front a.btn { text-decoration: none; }
+@media (min-width: 1001px) and (max-width: 1240px) { .site-front .home-top-join { display: none; } } /* room for Your servers and the account */
+@media (max-width: 480px) { .site-front .top:has(.acct-me:not([hidden])) .brand > span:last-child { display: none; } } /* signed in on a phone: the logo alone, not a cut-off name */
+
+/* ---------------- /security (public/security.html) ----------------
+   What the website can do to a Minecraft server comes first, each with a pixel switch showing how it starts out; then
+   signed updates, roles, the account and the data, a panel each. */
+.sec { max-width: 960px; }
+.sec-head { padding: 40px 0 26px; text-align: center; }
+.sec-head h1 { margin: 0 0 12px; font: 400 50px/1 var(--px-50); text-shadow: 3px 3px 0 var(--title-shadow); }
+.sec-head p { max-width: 48ch; margin: 0 auto; font-size: 17px; line-height: 1.45; color: color-mix(in srgb, var(--ink) 62%, var(--ink-2)); text-wrap: balance; }
+.sec-card { padding: 22px 24px 24px; font-size: 14.5px; line-height: 1.55; color: var(--ink-2); scroll-margin-top: 64px; }
+.sec-card h2 { margin: 0 0 8px; font: 400 30px/1.05 var(--px-30); letter-spacing: 0.01em; color: var(--ink); }
+.sec-card h3 { margin: 0 0 3px; font-size: 15px; font-weight: 700; color: var(--ink); }
+.sec-card > p { max-width: 74ch; margin: 14px 0 0; }
+.sec-card > .sec-lede { margin: 0 0 18px; }
+.sec-card a { color: var(--series-1); text-underline-offset: 2px; }
+.sec-card > .sec-h3 { margin-top: 26px; }
+.sec-card > .sec-h3 + p { margin-top: 0; }
+/* a thing the website can do: how it starts out, what it is, and the line that changes it */
+.sec-switches { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; background: var(--grid); border: solid var(--grid); border-width: 1px 0; }
+.sec-switches > li { display: grid; grid-template-columns: 82px minmax(0, 1fr) 232px; gap: 6px 18px; align-items: start; padding: 16px 0; background: var(--surface); }
+.sec-switches p { margin: 0; }
+.sec-state { display: inline-flex; align-items: center; gap: 9px; font: 400 20px/1 var(--px-20); color: var(--ink-2); padding: 2px 0 0 2px; }
+.sec-state i { position: relative; width: 34px; height: 18px; --pc: var(--surface-2); background: var(--surface-2); box-shadow: var(--pixel); }
+.sec-state i::before { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; background: var(--muted); }
+.sec-state[data-on="true"] { color: var(--ink); }
+.sec-state[data-on="true"] i { --pc: var(--good); background: var(--good); }
+.sec-state[data-on="true"] i::before { left: 18px; background: #fff; }
+.sec-line span { display: block; margin-bottom: 3px; font-size: 12.5px; color: var(--ink-2); }
+.sec-line code { display: inline-block; padding: 3px 7px; font-size: 12.5px; color: var(--ink); }
+.sec-config { position: relative; margin-top: 12px; background: var(--surface-2); box-shadow: var(--frame); }
+.sec-config pre { margin: 0; padding: 14px 84px 14px 16px; overflow-x: auto; font: 13px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+.sec-config .btn { position: absolute; top: 10px; right: 10px; }
+.sec-card > .sec-config + p { margin-top: 16px; }
+.sec-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 24px; margin: 0; padding: 0; list-style: none; counter-reset: sec; }
+.sec-steps li { counter-increment: sec; }
+.sec-steps li::before { content: counter(sec); display: block; margin-bottom: 6px; font: 400 40px/1 var(--px-40); color: var(--series-1); }
+.sec-steps p { margin: 0; }
+.sec-table-wrap { overflow-x: auto; scrollbar-width: thin; }
+.sec-table-wrap:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+.sec-table { width: 100%; min-width: 500px; border-collapse: collapse; font-size: 14px; }
+.sec-table th, .sec-table td { padding: 9px 8px; text-align: center; font-weight: 400; color: var(--muted); }
+.sec-table th:first-child { padding-left: 0; text-align: left; }
+.sec-table thead th { padding-top: 0; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.sec-table tbody th { font-size: 14px; color: var(--ink); }
+.sec-table tbody tr { border-top: 1px solid var(--grid); }
+.sec-table td[data-y] { font-weight: 700; color: var(--good); }
+.sec-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.sec-pair .sec-card { margin: 0; }
+.sec-card dl { margin: 0; }
+.sec-card dt { margin-top: 13px; font-weight: 700; color: var(--ink); }
+.sec-card dd { margin: 1px 0 0; }
+.sec-tips { display: grid; gap: 6px; margin: 0; padding-left: 20px; }
+@media (max-width: 800px) {
+  .sec-switches > li { grid-template-columns: 82px minmax(0, 1fr); }
+  .sec-switches .sec-line { grid-column: 2; margin-top: 4px; }
+  .sec-pair, .sec-steps { grid-template-columns: minmax(0, 1fr); }
+  .sec-steps li { display: grid; grid-template-columns: 34px minmax(0, 1fr); }
+  .sec-steps li::before { grid-row: span 2; margin: 0; }
+}
+@media (max-width: 600px) {
+  .sec-head { padding: 26px 0 18px; }
+  .sec-head p { font-size: 16px; }
+  .sec-card { padding: 18px 16px 20px; }
+  .sec-switches > li { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .sec-switches .sec-line { grid-column: 1; }
+  /* every role stays in view: tighter columns, the names of things wrapping */
+  .sec-table { min-width: 0; font-size: 13px; }
+  .sec-table th, .sec-table td { padding: 8px 4px; }
+  .sec-table thead th { font-size: 12px; }
+  .sec-table tbody th { font-size: 13px; line-height: 1.35; }
+}
 
 /* The dialog the first time setup is finished (public/js/site/site.js readyDialog): two big rows and a way out. The page
    stays readable behind it. */

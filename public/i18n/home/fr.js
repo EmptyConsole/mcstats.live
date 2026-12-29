@@ -39,6 +39,7 @@ window.MCS_HOME_I18N = { lang: 'fr', strings: {
   "Install the mod, paste in one key, and it’s live.": "Installez le mod, collez une clé, et c’est en ligne.",
   "Terms": "Conditions",
   "Privacy": "Confidentialité",
+  "Security": "Sécurité",
   "By": "Par",
   "All Rights Reserved.": "Tous droits réservés.",
   "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.": "Produit Minecraft non officiel. Non approuvé par Mojang ou Microsoft, ni associé à eux.",

@@ -39,6 +39,7 @@ window.MCS_HOME_I18N = { lang: 'hi', strings: {
   "Install the mod, paste in one key, and it’s live.": "मॉड इंस्टॉल करें, एक कुंजी पेस्ट करें, और पेज लाइव है।",
   "Terms": "शर्तें",
   "Privacy": "गोपनीयता",
+  "Security": "सुरक्षा",
   "By": "द्वारा",
   "All Rights Reserved.": "सर्वाधिकार सुरक्षित।",
   "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.": "यह Minecraft का आधिकारिक उत्पाद नहीं है। Mojang या Microsoft द्वारा स्वीकृत नहीं है और उनसे जुड़ा नहीं है।",

@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- Google tag, for GA4 (docs/HOW-IT-WORKS.md, "Analytics events"; the same lines are in src/pages/gtag.js). Never loaded on a
+       developer's machine (AGENTS.md): mcsDev also turns off track.js and visit.js there. -->
+  <script>
+    window.mcsDev = /^(localhost|127(\.\d+){3}|\[::1\]|0\.0\.0\.0|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2})$|\.(localhost|test|local)$/.test(location.hostname);
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    if (!mcsDev) {
+      gtag('js', new Date());
+      document.head.appendChild(Object.assign(document.createElement('script'), { async: true, src: 'https://www.googletagmanager.com/gtm.js?id=GTM-P48FXVKN' }));
+    }
+  </script>
+  <script src="/js/analytics/track.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Security: Accounts, Permissions and Signed Updates · mcstats.live</title>
+  <meta name="description" content="How mcstats.live keeps your Minecraft server and account safe: what the website can and can’t do to your server, who may do what, signed mod updates, passwords and data.">
+  <link rel="canonical" href="https://mcstats.live/security">
+  <!-- link previews (Discord, iMessage, Slack...): the worker makes og:image absolute, src/index.js -->
+  <meta property="og:site_name" content="mcstats.live">
+  <meta property="og:title" content="Security">
+  <meta property="og:description" content="How mcstats.live keeps your Minecraft server and account safe: what the website can and can’t do to your server, who may do what, signed mod updates, passwords and data.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://mcstats.live/security">
+  <meta property="og:image" content="/og.png">
+  <meta property="og:image:width" content="256">
+  <meta property="og:image:height" content="256">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#5fae4c">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/icons/favicon-48.png" sizes="48x48" type="image/png">
+  <link rel="icon" href="/icons/favicon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400..800;1,400..800&family=Jersey+10&family=Jersey+15&family=Jersey+20&family=Jersey+25&display=swap">
+  <link rel="stylesheet" href="/style.css">
+  <script>
+    // Dark by default; a theme picked with the switch is saved and wins. Set before first paint, so there's no flash.
+    document.documentElement.dataset.theme = 'dark';
+    try { const t = localStorage.getItem('theme'); if (t === 'light') document.documentElement.dataset.theme = t; } catch {}
+  </script>
+  <script src="/js/shared/ui.js" defer></script>
+  <script src="/js/site/site.js" defer></script>
+  <script src="/js/analytics/visit.js" defer></script>
+  <script type="module" src="/js/home/homefoot.js"></script>
+</head>
+<body class="site site-quiet site-front" data-page="security">
+  <!-- the sky's colour, fading out behind the top of the page (public/style.css) -->
+  <div class="quiet-sky" aria-hidden="true"></div>
+  <header class="top">
+    <div class="top-left">
+      <a class="brand" href="/">
+        <span class="logo" aria-hidden="true"></span>
+        <span>mcstats</span>
+      </a>
+      <!-- the front page's sections, as in its own top bar -->
+      <nav class="home-nav" aria-label="What mcstats does">
+        <a href="/#status">Server status</a>
+        <a href="/#players">Player pages</a>
+        <a href="/#chat">Chat log</a>
+        <a href="/#liveview">Liveview</a>
+      </nav>
+    </div>
+    <div class="top-right">
+      <a class="btn home-top-join" href="/join">View a linked server</a>
+      <a class="btn btn-primary" href="/new">Link a new server</a>
+      <button id="theme-toggle" class="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Dark mode" title="Dark mode">
+        <span class="theme-knob"></span>
+        <svg class="icon-sun" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9"/></svg>
+        <svg class="icon-moon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M13.2 10.1A5.6 5.6 0 0 1 5.9 2.8a5.6 5.6 0 1 0 7.3 7.3z"/></svg>
+      </button>
+    </div>
+  </header>
+  <main id="site-main" class="site-main sec">
+    <header class="sec-head">
+      <h1>Security</h1>
+      <p>What the website can do to your Minecraft server, who gets to do it, and how your account and data are kept safe.</p>
+    </header>
+
+    <!-- what the website can do to a Minecraft server: each line as Config.java's TEMPLATE has it, and how it starts out -->
+    <section class="card sec-card" id="server">
+      <h2>You control what the website can do</h2>
+      <p class="sec-lede">Most of mcstats only reads from your server. Three things can change it. The two most powerful, console commands and
+        mod updates, are off by default.</p>
+      <ul class="sec-switches">
+        <li>
+          <span class="sec-state" data-on="false"><i aria-hidden="true"></i>Off</span>
+          <div>
+            <h3>Run console commands</h3>
+            <p>Nobody can run a command from the website until you allow it in the config file on your server. After that, only people with the
+              Liveview controls permission can.</p>
+          </div>
+          <p class="sec-line"><span>To allow it</span><code>liveview_commands=true</code></p>
+        </li>
+        <li>
+          <span class="sec-state" data-on="false"><i aria-hidden="true"></i>Off</span>
+          <div>
+            <h3>Update the mod</h3>
+            <p>The mod doesn’t download new versions until an owner or admin turns on Updates, under Admin, then Mod and commands.</p>
+          </div>
+          <p class="sec-line"><span>To block it for good</span><code>auto_update=false</code></p>
+        </li>
+        <li>
+          <span class="sec-state" data-on="true"><i aria-hidden="true"></i>On</span>
+          <div>
+            <h3>Move items in chests and inventories</h3>
+            <p>Owners and admins can, from Liveview. They have to turn controls on each time they open the page.</p>
+          </div>
+          <p class="sec-line"><span>To block it, and commands</span><code>liveview_control=false</code></p>
+        </li>
+      </ul>
+      <p class="sec-note">Set up before mod 2.35.0? Console commands were on then, and your server keeps that setting. Check for
+        <code>liveview_commands</code> in your config file.</p>
+
+      <h3 class="sec-h3">Turn everything off</h3>
+      <p>Put these in <code>config/mcstats-chat.properties</code>, or <code>plugins/mcstats/mcstats-chat.properties</code> on Paper. They take effect
+        within a few seconds, with no restart, and nothing on the website can undo them. Stats, chat and watching in Liveview keep working.</p>
+      <div class="sec-config">
+        <pre id="sec-config">liveview_commands=false
+liveview_control=false
+auto_update=false</pre>
+        <button type="button" class="btn" id="sec-copy">Copy</button>
+      </div>
+      <p>Every command and item move from the website is written to your server’s log, with the account that made it.</p>
+    </section>
+
+    <section class="card sec-card" id="updates">
+      <h2>Mod updates are signed</h2>
+      <p class="sec-lede">From version 2.35.0, the mod only updates itself to files we signed. Someone who broke into this website still couldn’t
+        use an update to put their own code on your server.</p>
+      <ol class="sec-steps">
+        <li><h3>We sign each release</h3><p>The signing key is kept off this website and off GitHub.</p></li>
+        <li><h3>Your server checks it</h3><p>The mod has the matching public key built in, and checks the signature before it downloads anything.</p></li>
+        <li><h3>No match, no update</h3><p>A file that isn’t signed, or was changed, is never installed. Your server keeps running the version it has.</p></li>
+      </ol>
+      <p>Installing by hand? You can <a href="https://github.com/EmptyConsole/mcstats.live/blob/main/mod/README.md#signed-releases-2350">check a download yourself</a>.</p>
+    </section>
+
+    <!-- the roles' starting permissions: src/accounts/roles.js, PRESETS -->
+    <section class="card sec-card" id="permissions">
+      <h2>Each person gets only what you give them</h2>
+      <p class="sec-lede">Roles belong to one server. Being an admin on one gives you nothing on another. Owners and admins can change any single
+        permission, or remove someone, under Admin, then Roles.</p>
+      <div class="sec-table-wrap" tabindex="0" role="region" aria-label="What each role can do to start with">
+        <table class="sec-table">
+          <thead><tr><th scope="col">To start with</th><th scope="col">Member</th><th scope="col">Mod</th><th scope="col">Admin</th><th scope="col">Owner</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">See stats and chat</th><td data-y>Yes</td><td data-y>Yes</td><td data-y>Yes</td><td data-y>Yes</td></tr>
+            <tr><th scope="row">Review players flagged for cheating</th><td>No</td><td data-y>Yes</td><td data-y>Yes</td><td data-y>Yes</td></tr>
+            <tr><th scope="row">Watch the world in Liveview</th><td>No</td><td>No</td><td data-y>Yes</td><td data-y>Yes</td></tr>
+            <tr><th scope="row">Use Liveview controls</th><td>No</td><td>No</td><td data-y>Yes</td><td data-y>Yes</td></tr>
+            <tr><th scope="row">Change settings and roles</th><td>No</td><td>No</td><td data-y>Yes</td><td data-y>Yes</td></tr>
+            <tr><th scope="row">Make someone an owner</th><td>No</td><td>No</td><td>No</td><td data-y>Yes</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Making someone an owner asks for your password again, and nobody but an owner can change or remove one.</p>
+    </section>
+
+    <div class="sec-pair">
+      <section class="card sec-card" id="accounts">
+        <h2>Your account</h2>
+        <dl>
+          <dt>Passwords</dt>
+          <dd>We never store your password, only a salted one-way hash of it.</dd>
+          <dt>Proving it’s you</dt>
+          <dd>A new account needs a code we email you, or Google sign-in. Google never shares your password with us.</dd>
+          <dt>Staying signed in</dt>
+          <dd>You’re signed out 90 days after your last visit. Changing your password signs out your other browsers, and
+            <a href="/account">your account page</a> can sign you out everywhere.</dd>
+          <dt>Guessing</dt>
+          <dd>Sign-in attempts are limited, and a wrong password gets the same answer whether or not the account exists.</dd>
+          <dt>Warnings</dt>
+          <dd>We email you when your password is changed or Google sign-in is added.</dd>
+        </dl>
+      </section>
+
+      <section class="card sec-card" id="data">
+        <h2>Your server’s data</h2>
+        <dl>
+          <dt>No open ports</dt>
+          <dd>The mod connects out to mcstats.live over HTTPS. Nothing on your server has to accept connections from the internet.</dd>
+          <dt>Its own key</dt>
+          <dd>Your server’s key is shown once, and we keep only a hash of it. Make a new one and the old one stops working at once.</dd>
+          <dt>Kept apart</dt>
+          <dd>Each server has a database of its own, which other servers can’t reach.</dd>
+          <dt>Who can look</dt>
+          <dd>You choose: public, or private with a password. You can change it at any time.</dd>
+          <dt>Players’ privacy</dt>
+          <dd>The mod never sends players’ IP addresses. The <a href="/privacy">Privacy Policy</a> lists what we keep.</dd>
+        </dl>
+      </section>
+    </div>
+
+    <section class="card sec-card" id="tips">
+      <h2>What you can do</h2>
+      <ul class="sec-tips">
+        <li>Give Liveview controls only to people you’d make an operator on your server.</li>
+        <li>Use a password for mcstats that you don’t use anywhere else.</li>
+        <li>Never share your server’s key. If someone may have seen it, make a new one.</li>
+      </ul>
+      <h3 class="sec-h3" id="report">Found a security problem?</h3>
+      <p>Email <a href="mailto:consoleempty@gmail.com">consoleempty@gmail.com</a> with what you found and how to repeat it. Please don’t post it
+        publicly until we’ve fixed it.</p>
+    </section>
+  </main>
+
+  <footer class="home-foot">
+    <!-- the front page's slice of the world, overworld into the Nether, as a still picture (public/js/home/homefoot.js) -->
+    <div class="home-foot-world" data-still aria-hidden="true"><canvas></canvas></div>
+    <div class="home-foot-in">
+    <span><a class="home-foot-by" href="/terms">Terms</a> · <a class="home-foot-by" href="/privacy">Privacy</a> · <a class="home-foot-by" href="/security">Security</a></span>
+    <span>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</span>
+    </div>
+  </footer>
+</body>
+</html>

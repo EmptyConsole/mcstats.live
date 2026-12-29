@@ -39,6 +39,7 @@ window.MCS_HOME_I18N = { lang: 'zh-CN', strings: {
   "Install the mod, paste in one key, and it’s live.": "安装模组，粘贴一个密钥，页面就上线了。",
   "Terms": "条款",
   "Privacy": "隐私",
+  "Security": "安全",
   "By": "出品：",
   "All Rights Reserved.": "保留所有权利。",
   "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.": "非 Minecraft 官方产品。未经 Mojang 或 Microsoft 批准，也与其无关。",

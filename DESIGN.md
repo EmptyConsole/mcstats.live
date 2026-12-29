@@ -209,7 +209,7 @@ corners, like everything else.
 | Sign-in popover | `.acct-pop` | 300px, `padding: 14px`, 10px gap, `--surface`, frame + lift; under the top bar's Sign in button |
 | Site card | `.site-card` | a `.card`, max 640px, `padding: 20px 22px 22px`; title `400 30px/1.1 var(--px-30)`; fields 14px apart, labels 13px/600 `--ink-2`, hints 12.5px `--muted` |
 | Step list | `.wiz-steps` | 220px column beside the step; number square 22×22 with cut corners, `--surface-2`; current `--picked` with the green line under it; done `--good` with the pixel check (`--pixel-check`, a 9×7 two-pixel-thick tick); current row `--surface-2` with frame. Under 800px a row of squares above the step |
-| Quiet scenery | `.site-quiet` | `/new` and `/account` (signing in, making an account, its settings): `.quiet-sky`, the sky's colour alone (blue by day, night blue into purple by night, 60–70%) fading out over the top 440px, and the landing page's footer world as a still picture at 50%. Nothing moves, so it never competes with the steps or the forms |
+| Quiet scenery | `.site-quiet` | `/new` and `/account` (signing in, making an account, its settings): `.quiet-sky`, the sky's colour alone (blue by day, night blue into purple by night, 60–70%) fading out over the top 440px, and the landing page's footer world as a still picture at 50%. Nothing moves, so it never competes with the steps or the forms. `/mod` and `/security` (`.site-front`), which are read rather than filled in, have the same, under the landing page's whole top bar |
 | Ready dialog | `.ready-dialog` | the first time setup is finished: 440px, frame + lift, a light backdrop (black at 35%); title `400 30px/1.1 var(--px-30)` with a 30px X; two `.ready-row`s (`--raise`, frame, 14px padding, a 24px pixel picture in `--series-1`, 15px/700 title over a 13px `--ink-2` line, a pixel chevron); a quiet Not now. A click outside closes it |
 | Checklist box | `.wiz-check-head input` | the checkbox above, at 20×20; a ticked row takes a 10% `--good` wash |
 | Visibility choice | `.wiz-vis` | two raised options (Private, Public) side by side, one column under 520px; the picked one `--picked` with the green line under it |
@@ -449,6 +449,17 @@ instead of a panel's; its button runs the width of the card.
 - **Partners** (`.join-partners`): under the card, a small white label and two of the landing page's partner banners made
   small (`.join-partner`: 40px icon, name in the pixel font, the icon's art behind, a pixel `>` at the right). The whole
   banner is a link; its frame turns light and the `>` steps right on hover.
+
+## Security (/security)
+
+For a server owner deciding whether to trust the site, so the answer to "what can it do to my server?" comes first. 960px wide: a centred
+title (`400 50px/1 var(--px-50)`) and one sentence on the sky, then a `.sec-card` per question, headed `400 30px/1.05 var(--px-30)`.
+
+- **Switches** (`.sec-switches`): a row per thing the website can do. On the left a 34×18 pixel switch and **Off** or **On** in the
+  pixel face, for how it starts out: a picture, not a control. On the right, the config line that changes it.
+- **Config block** (`.sec-config`): the lines to paste, on `--surface-2` with a frame, and a Copy button.
+- **Steps** (`.sec-steps`): three in a row, numbered in `--px-40`; one under another below 800px.
+- **Roles** (`.sec-table`): Yes in bold `--good`, No in `--muted`, always as words. All four roles fit on a phone.
 
 ## Usage
 

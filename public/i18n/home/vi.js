@@ -39,6 +39,7 @@ window.MCS_HOME_I18N = { lang: 'vi', strings: {
   "Install the mod, paste in one key, and it’s live.": "Cài mod, dán một khóa, và trang đã hoạt động.",
   "Terms": "Điều khoản",
   "Privacy": "Quyền riêng tư",
+  "Security": "Bảo mật",
   "By": "Bởi",
   "All Rights Reserved.": "Bảo lưu mọi quyền.",
   "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.": "Không phải sản phẩm chính thức của Minecraft. Không được Mojang hay Microsoft phê duyệt và không liên kết với họ.",

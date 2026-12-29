@@ -37,6 +37,10 @@ It runs on Cloudflare (Workers, Durable Objects, D1), so nothing needs to stay o
 - **Terms and privacy**: the [Terms of Service](../public/terms.html) (`/terms`) and [Privacy Policy](../public/privacy.html)
   (`/privacy`) are linked from the homepage's footer and from the Discord app. The Privacy Policy lists what's collected,
   who it goes to and how long it's kept, so a change to any of those should change it too (and its date).
+- **Security page**: [`/security`](../public/security.html), linked beside those two, tells server owners in plain words what the
+  website can do to their server and the config lines that decide it, how updates are signed, what each role starts with, and how
+  accounts and data are kept. A change to any of those should change it too; test/site/legal.test.js checks its roles against
+  `PRESETS` and its lines against the mod's config file.
 
 The look of the dashboard (colors, type, the 2px pixel shapes, spacing, components) is written down in [DESIGN.md](../DESIGN.md).
 

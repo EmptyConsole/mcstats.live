@@ -231,6 +231,7 @@
     ['teams', 'Teams and seasons', /(admin → )?(teams?|seasons?)\b|by team|luckperms groups|guilds?\b|rosters?\b/i],
     ['networks', 'Networks', /(admin → )?networks?\b|`?backend=/i],
     ['accounts', 'Accounts and roles', /(admin → )?roles?\b|your servers|join(ing a server| links?| page| password)|sign(ed|ing)?[ -]in|accounts?\b|\bemails?\b/i],
+    ['security', 'Security', /(the )?security page|\/security\b|signed releases/i],
     ['setup', 'Setting up a server', /(setting up|linking|making) a server|the setup|\/new\b/i],
     ['players', 'Player pages', /player(['’]s)? (pages?|profiles?|model|card)|profiles?\b|character card|equipment|\bgear\b|\barmou?r\b|tooltips?\b|enchant\w*|advancements?|custom items|\bskins?\b/i],
     ['activity', 'Activity', /activity|players online|online now|who['’]s online|as online|online (list|bar)|leaderboards?|busiest times|retention|\bafk\b|charts?\b|graphs?\b|heatmap|players seen|total played|this week vs/i],

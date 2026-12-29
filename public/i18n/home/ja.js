@@ -39,6 +39,7 @@ window.MCS_HOME_I18N = { lang: 'ja', strings: {
   "Install the mod, paste in one key, and it’s live.": "Mod を入れて、キーを 1 つ貼り付ければ公開完了。",
   "Terms": "利用規約",
   "Privacy": "プライバシー",
+  "Security": "セキュリティ",
   "By": "制作：",
   "All Rights Reserved.": "All Rights Reserved.",
   "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.": "Minecraft 公式の製品ではありません。Mojang または Microsoft の承認を受けておらず、関係もありません。",

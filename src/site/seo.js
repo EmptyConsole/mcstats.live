@@ -4,7 +4,7 @@
 //
 //   GET /sitemap.xml   the site's pages, then every server that may be indexed
 
-const SITE = ['/', '/mod', '/new', '/join', '/privacy', '/terms'];
+const SITE = ['/', '/mod', '/new', '/join', '/privacy', '/terms', '/security'];
 
 export const indexable = (settings) => settings.PUBLIC === '1' && settings.INDEXABLE === '1';
 

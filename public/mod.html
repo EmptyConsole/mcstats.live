@@ -47,16 +47,28 @@
   <script src="/js/shared/ui.js" defer></script>
   <script src="/js/site/site.js" defer></script>
   <script src="/js/analytics/visit.js" defer></script>
+  <script type="module" src="/js/home/homefoot.js"></script>
 </head>
-<body class="site" data-page="mod">
+<body class="site site-quiet site-front" data-page="mod">
+  <!-- the sky's colour, fading out behind the top of the page (public/style.css) -->
+  <div class="quiet-sky" aria-hidden="true"></div>
   <header class="top">
     <div class="top-left">
       <a class="brand" href="/">
         <span class="logo" aria-hidden="true"></span>
         <span>mcstats</span>
       </a>
+      <!-- the front page's sections, as in its own top bar -->
+      <nav class="home-nav" aria-label="What mcstats does">
+        <a href="/#status">Server status</a>
+        <a href="/#players">Player pages</a>
+        <a href="/#chat">Chat log</a>
+        <a href="/#liveview">Liveview</a>
+      </nav>
     </div>
     <div class="top-right">
+      <a class="btn home-top-join" href="/join">View a linked server</a>
+      <a class="btn btn-primary" href="/new">Link a new server</a>
       <button id="theme-toggle" class="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Dark mode" title="Dark mode">
         <span class="theme-knob"></span>
         <svg class="icon-sun" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9"/></svg>
@@ -67,5 +79,14 @@
   <main id="site-main" class="site-main">
     <section class="card site-card"><p class="site-sub">Loading…</p></section>
   </main>
+
+  <footer class="home-foot">
+    <!-- the front page's slice of the world, overworld into the Nether, as a still picture (public/js/home/homefoot.js) -->
+    <div class="home-foot-world" data-still aria-hidden="true"><canvas></canvas></div>
+    <div class="home-foot-in">
+    <span><a class="home-foot-by" href="/terms">Terms</a> · <a class="home-foot-by" href="/privacy">Privacy</a> · <a class="home-foot-by" href="/security">Security</a></span>
+    <span>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</span>
+    </div>
+  </footer>
 </body>
 </html>

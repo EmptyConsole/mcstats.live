@@ -39,6 +39,7 @@ window.MCS_HOME_I18N = { lang: 'ko', strings: {
   "Install the mod, paste in one key, and it’s live.": "모드를 설치하고 키 하나만 붙여 넣으면 바로 공개됩니다.",
   "Terms": "이용약관",
   "Privacy": "개인정보 처리방침",
+  "Security": "보안",
   "By": "제작:",
   "All Rights Reserved.": "All Rights Reserved.",
   "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.": "마인크래프트 공식 제품이 아닙니다. Mojang 또는 Microsoft의 승인을 받지 않았으며 이들과 관련이 없습니다.",

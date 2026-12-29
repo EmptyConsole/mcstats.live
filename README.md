@@ -155,9 +155,10 @@ join link. Chatting from the site and the admin pages need an mcstats account th
 you've ticked for Liveview on your Roles page can fly around your whole world (owners and admins to start with); visitors see only the
 locations you make public, if any. The mod's config file can turn Liveview off altogether.
 
-You can also stop the website from updating the mod or running commands on your server, with two lines in the mod's config
-file: [how to do it](mod/README.md#limiting-what-the-website-can-do). We suggest it if you want to be extra careful. See the
-[Privacy Policy](https://mcstats.live/privacy) and [Terms of Service](https://mcstats.live/terms).
+Running commands on your server from the website and letting the mod update itself are both off until you turn them on. You can also
+block them for good in the mod's config file: [how to do it](mod/README.md#limiting-what-the-website-can-do).
+
+[Security](https://mcstats.live/security) says how it all works, in plain words. See also the [Privacy Policy](https://mcstats.live/privacy) and [Terms of Service](https://mcstats.live/terms).
 
 ## Is there a limit?
 
