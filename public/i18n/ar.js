@@ -531,7 +531,7 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   "of the last 7 days’ new players": "من لاعبي آخر 7 أيام الجدد",
   "of the last 30 days’ new players": "من لاعبي آخر 30 يومًا الجدد",
   "busiest: {n} on {date}": "الأكثر ازدحامًا: {n} في {date}",
-  "It takes a week or two after players join for this to show.": "يظهر هذا بعد أسبوع أو أسبوعين من انضمام اللاعبين.",
+  "It takes at least a week after players join for this to show.": "يظهر هذا بعد أسبوع على الأقل من انضمام اللاعبين.",
   "Share of new players still playing, by weeks since they joined": "نسبة اللاعبين الجدد الذين ما زالوا يلعبون، حسب الأسابيع منذ انضمامهم",
   "weeks since they joined": "أسابيع منذ الانضمام",
   "when they joined": "عند الانضمام",

@@ -530,7 +530,7 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "of the last 7 days’ new players": "최근 7일 신규 플레이어 중",
   "of the last 30 days’ new players": "최근 30일 신규 플레이어 중",
   "busiest: {n} on {date}": "가장 붐빈 날: {date}에 {n}명",
-  "It takes a week or two after players join for this to show.": "플레이어가 들어온 지 1~2주가 지나면 표시됩니다.",
+  "It takes at least a week after players join for this to show.": "플레이어가 들어온 지 1주 이상 지나면 표시됩니다.",
   "Share of new players still playing, by weeks since they joined": "아직 플레이 중인 신규 플레이어 비율(들어온 뒤 주 단위)",
   "weeks since they joined": "들어온 뒤 지난 주",
   "when they joined": "들어왔을 때",

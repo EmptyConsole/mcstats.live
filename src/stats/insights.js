@@ -7,7 +7,8 @@
 //   day        the same for the last 24 hours next to the 24 before, for that card's Day picker.
 //   retention  of the new players in the last 7 and 30 days, how many came back on a later day.
 //   cohorts    the players who joined in each of the last six months, and the share of them still playing after each
-//              week since they joined (anyone who played on or after that week), for the Retention chart.
+//              week since they joined (anyone who played on or after that week), for the Retention chart. Each week
+//              counts only those who joined at least that long ago: `weeks` is the share, `of` how many it's a share of.
 //   regulars   the regulars: how many there are, how many went quiet lately, and the ones who stopped, newest first.
 //              A regular played on REGULAR_DAYS or more of the 30 days up to their last time on; they've stopped once
 //              that was GONE_DAYS or more ago.
@@ -28,6 +29,7 @@ const REGULAR_DAYS = 8;
 const GONE_DAYS = 14;
 const COHORT_MONTHS = 6;
 const COHORT_WEEKS = 12;
+const COHORT_MIN = 10; // the fewest players a week may rest on while the rest of its month hasn't got that far
 
 // Local midnights in a time zone: dayStart(ts) is the moment that ts's day began, and dateOf(ts) its YYYY-MM-DD.
 // (zone, daysIn, dayIndex and playerKeys are used by Admin → Analytics' Server view too: src/admin/serveranalytics.js)
@@ -212,7 +214,9 @@ export async function compute(db, { tz, lo, hi, now }) {
   const retention = { d7: cameBack(7), d30: cameBack(30) };
 
   // the cohorts: joiners of each of the last six months, and the share still playing k weeks after they joined
-  // (a week is drawn once every one of them has been around that long, so the line only ever goes down)
+  // (of those who joined at least k weeks ago: later joiners haven't had the chance yet. So a month that's still filling
+  // up has a line at once, though one that can move as more of its players get that far. It ends where fewer than
+  // COHORT_MIN have, unless that's the whole month: a small server's months are drawn however few joined.)
   const cohorts = [];
   const month = (ts) => z.dateOf(ts).slice(0, 7);
   const byMonth = new Map();
@@ -227,12 +231,14 @@ export async function compute(db, { tz, lo, hi, now }) {
   const older = await lastEnds(db, keyOf, new Set(shown.flatMap((m) => byMonth.get(m).map(([, k]) => k)).filter((k) => !lastOf.has(k))), '+start_ts < ?', [end]);
   for (const m of shown) {
     const list = byMonth.get(m).map(([f, k]) => [f, lastOf.get(k) ?? (older.has(k) ? Math.min(end, older.get(k) + POLL_SECONDS) : f)]);
-    const weeks = [];
+    const weeks = [], of = [];
     for (let w = 1; w <= COHORT_WEEKS; w++) {
-      if (list.some(([f]) => f + w * 7 * DAY > end)) break;
-      weeks.push(Math.round((1000 * list.filter(([f, l]) => l >= f + w * 7 * DAY).length) / list.length) / 10);
+      const there = list.filter(([f]) => f + w * 7 * DAY <= end);
+      if (!there.length || (there.length < COHORT_MIN && there.length < list.length)) break;
+      weeks.push(Math.round((1000 * there.filter(([f, l]) => l >= f + w * 7 * DAY).length) / there.length) / 10);
+      of.push(there.length);
     }
-    cohorts.push({ month: m, n: list.length, weeks });
+    cohorts.push({ month: m, n: list.length, weeks, of });
   }
 
   // regulars: on REGULAR_DAYS or more of the 30 days up to their last time on
@@ -273,7 +279,7 @@ export async function insights(env, url, season, adminOnly = null) {
   const tz = cleanTz(url.searchParams.get('tz')) || cleanTz(env.TZ_NAME) || 'UTC';
   const now = Math.floor(Date.now() / 1000);
   // (kept five minutes, per zone and season)
-  const key = `insights2:${season.n ?? 'all'}:${tz}`;
+  const key = `insights3:${season.n ?? 'all'}:${tz}`;
   const data = { ...((await cached(env.DB, key, 300, () => compute(env.DB, { tz, lo: season.lo, hi: season.hi, now })))
     ?? { tz, days: [], week: null, day: null, retention: null, cohorts: [], regulars: null }) };
   for (const id of adminOnly || []) if (ADMIN_PARTS[id]) data[ADMIN_PARTS[id][0]] = ADMIN_PARTS[id][1];

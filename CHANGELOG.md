@@ -24,7 +24,16 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-30 · ShyGuyGameDev · 2x commits
+## 2026-12-30 · ShyGuyGameDev · 3x commits
+
+### Activity: Retention shows a new month’s players as soon as some have been around a week
+
+#### Website
+
+- Retention: a month’s line starts once 10 of its players joined a week or more ago, instead of waiting until everyone who
+  joined that month had. Each week counts only the players who joined at least that long ago, so a recent month’s line can
+  still move.
+- Point at the chart to see how many players each share is based on.
 
 ### Activity: the text under Regulars who stopped no longer fades out
 

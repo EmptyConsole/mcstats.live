@@ -187,6 +187,33 @@ describe('the Activity page’s weeks and newcomers', () => {
     expect((await call(`/${a.slug}/api/insights`)).status).not.toBe(200);
   });
 
+  it('Retention: each week counts only those who joined that long ago, and stops where they’re too few', async () => {
+    const a = await makeServer('ins-cohorts');
+    const D = 86400;
+    const now = Date.UTC(2026, 11, 30, 12) / 1000;
+    const add = async (n, at, stayed) => {
+      const uuid = `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+      await rows(a, 'INSERT INTO players (uuid, name, first_seen) VALUES (?, ?, ?)', uuid, `P${n}`, at);
+      await rows(a, 'INSERT INTO sessions (uuid, start_ts, end_ts) VALUES (?, ?, ?)', uuid, at, at + 600);
+      if (stayed) await rows(a, 'INSERT INTO sessions (uuid, start_ts, end_ts) VALUES (?, ?, ?)', uuid, now - 3600, now - 60);
+    };
+    // November: only two joined, long enough ago for four weeks. December: 3 joined 22 days ago, 9 more 15 days ago
+    // (6 of the 12 still play), and 8 yesterday, who can't have stayed a week yet.
+    let n = 1;
+    await add(n++, now - 32 * D, true);
+    await add(n++, now - 32 * D, false);
+    for (let i = 0; i < 3; i++) await add(n++, now - 22 * D, true);
+    for (let i = 0; i < 9; i++) await add(n++, now - 15 * D, i < 3);
+    for (let i = 0; i < 8; i++) await add(n++, now - D, false);
+    await runInDurableObject(tenant(a), async (o) => {
+      const r = await compute(o.serverEnv().DB, { tz: 'UTC', lo: 0, hi: 4e9, now });
+      expect(r.cohorts).toEqual([
+        { month: '2026-11', n: 2, weeks: [50, 50, 50, 50], of: [2, 2, 2, 2] }, // few, but all of them: still drawn
+        { month: '2026-12', n: 20, weeks: [50, 50], of: [12, 12] }, // (week 3 would rest on three players)
+      ]);
+    });
+  });
+
   it('a name two accounts have had links to the newest of them', async () => {
     const a = await makeServer('ins-same-name');
     const now = Math.floor(Date.now() / 1000);

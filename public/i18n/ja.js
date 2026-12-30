@@ -530,7 +530,7 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "of the last 7 days’ new players": "直近7日間の新規プレイヤーのうち",
   "of the last 30 days’ new players": "直近30日間の新規プレイヤーのうち",
   "busiest: {n} on {date}": "最多: {date}に{n}人",
-  "It takes a week or two after players join for this to show.": "プレイヤーが参加して1〜2週間たつと表示されます。",
+  "It takes at least a week after players join for this to show.": "プレイヤーが参加して1週間以上たつと表示されます。",
   "Share of new players still playing, by weeks since they joined": "まだプレイしている新規プレイヤーの割合(参加からの週数別)",
   "weeks since they joined": "参加からの週数",
   "when they joined": "参加時",

@@ -530,7 +530,7 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "of the last 7 days’ new players": "trong số người chơi mới 7 ngày qua",
   "of the last 30 days’ new players": "trong số người chơi mới 30 ngày qua",
   "busiest: {n} on {date}": "đông nhất: {n} vào {date}",
-  "It takes a week or two after players join for this to show.": "Mục này hiện ra một hai tuần sau khi người chơi vào.",
+  "It takes at least a week after players join for this to show.": "Mục này hiện ra ít nhất một tuần sau khi người chơi vào.",
   "Share of new players still playing, by weeks since they joined": "Tỉ lệ người chơi mới vẫn còn chơi, theo số tuần từ khi họ vào",
   "weeks since they joined": "số tuần từ khi vào",
   "when they joined": "lúc vào",

@@ -530,7 +530,7 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "of the last 7 days’ new players": "son 7 günün yeni oyuncularından",
   "of the last 30 days’ new players": "son 30 günün yeni oyuncularından",
   "busiest: {n} on {date}": "en yoğun: {date} günü {n}",
-  "It takes a week or two after players join for this to show.": "Bu, oyuncular katıldıktan bir iki hafta sonra görünür.",
+  "It takes at least a week after players join for this to show.": "Bu, oyuncular katıldıktan en az bir hafta sonra görünür.",
   "Share of new players still playing, by weeks since they joined": "Hâlâ oynayan yeni oyuncuların payı, katıldıklarından beri geçen haftaya göre",
   "weeks since they joined": "katıldıktan sonraki haftalar",
   "when they joined": "katıldıklarında",

@@ -530,7 +530,7 @@ window.MCS_I18N = { lang: 'es', strings: {
   "of the last 7 days’ new players": "de los jugadores nuevos de los últimos 7 días",
   "of the last 30 days’ new players": "de los jugadores nuevos de los últimos 30 días",
   "busiest: {n} on {date}": "día más activo: {n} el {date}",
-  "It takes a week or two after players join for this to show.": "Esto aparece una o dos semanas después de que se unan jugadores.",
+  "It takes at least a week after players join for this to show.": "Esto aparece al menos una semana después de que se unan jugadores.",
   "Share of new players still playing, by weeks since they joined": "Parte de los jugadores nuevos que siguen jugando, por semanas desde que se unieron",
   "weeks since they joined": "semanas desde que se unieron",
   "when they joined": "al unirse",

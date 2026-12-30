@@ -530,7 +530,7 @@ window.MCS_I18N = { lang: 'id', strings: {
   "of the last 7 days’ new players": "dari pemain baru 7 hari terakhir",
   "of the last 30 days’ new players": "dari pemain baru 30 hari terakhir",
   "busiest: {n} on {date}": "tersibuk: {n} pada {date}",
-  "It takes a week or two after players join for this to show.": "Ini baru terlihat satu atau dua minggu setelah pemain bergabung.",
+  "It takes at least a week after players join for this to show.": "Ini baru terlihat setidaknya seminggu setelah pemain bergabung.",
   "Share of new players still playing, by weeks since they joined": "Bagian pemain baru yang masih bermain, menurut minggu sejak mereka bergabung",
   "weeks since they joined": "minggu sejak bergabung",
   "when they joined": "saat bergabung",

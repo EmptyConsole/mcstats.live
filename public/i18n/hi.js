@@ -530,7 +530,7 @@ window.MCS_I18N = { lang: 'hi', strings: {
   "of the last 7 days’ new players": "पिछले 7 दिनों के नए खिलाड़ियों में से",
   "of the last 30 days’ new players": "पिछले 30 दिनों के नए खिलाड़ियों में से",
   "busiest: {n} on {date}": "सबसे व्यस्त: {date} को {n}",
-  "It takes a week or two after players join for this to show.": "खिलाड़ियों के जुड़ने के एक-दो हफ़्ते बाद यह दिखेगा।",
+  "It takes at least a week after players join for this to show.": "खिलाड़ियों के जुड़ने के कम से कम एक हफ़्ते बाद यह दिखेगा।",
   "Share of new players still playing, by weeks since they joined": "नए खिलाड़ियों का हिस्सा जो अब भी खेल रहे हैं, जुड़ने के बाद के हफ़्तों के हिसाब से",
   "weeks since they joined": "जुड़ने के बाद के हफ़्ते",
   "when they joined": "जुड़ते समय",

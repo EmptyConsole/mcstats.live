@@ -1819,8 +1819,9 @@ connections; the page reconnects by itself.
   before, or with Day picked, kept in the browser, the last 24 hours against the 24 before); **New and returning players** each day (a newcomer is someone on for the first time that day, merged
   accounts counted as one and hidden players left out), with how many of the last 7 and 30 days' newcomers came back
   another day; a **Calendar** of the past year's players a day; **Retention**: for each of the last six months'
-  newcomers, the share still playing 1, 2 … 12 weeks on (a week is drawn only once everyone in that month has reached
-  it, so a line never rises for want of time); and **Regulars who stopped**: players who were on 8 or more of their
+  newcomers, the share still playing 1, 2 … 12 weeks on (each week is a share of those who joined at least that
+  long ago, and pointing at it says how many they are; while a month still has newer players, a week needs at least 10
+  who've got that far, so a line can move, or rise a little, until the whole month has); and **Regulars who stopped**: players who were on 8 or more of their
   last 30 days on, but not in the last 14. Days are counted in the viewer's zone. **Join addresses** (admins only,
   `GET /api/joins`, `src/stats/joins.js`): each session keeps the address its player typed to connect (mod 2.19.0, kept
   lower case without a port), and the card counts players, newcomers and sessions by address.

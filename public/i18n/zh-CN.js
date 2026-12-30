@@ -530,7 +530,7 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "of the last 7 days’ new players": "最近 7 天的新玩家中",
   "of the last 30 days’ new players": "最近 30 天的新玩家中",
   "busiest: {n} on {date}": "最多：{date} 有 {n} 人",
-  "It takes a week or two after players join for this to show.": "玩家加入一两周后才会显示。",
+  "It takes at least a week after players join for this to show.": "玩家加入至少一周后才会显示。",
   "Share of new players still playing, by weeks since they joined": "仍在玩的新玩家比例，按加入后的周数",
   "weeks since they joined": "加入后的周数",
   "when they joined": "加入时",

@@ -4666,7 +4666,8 @@ function renderCalendar(d) {
 }
 
 // Each month's new players: the share still coming back one week, two weeks … twelve weeks after they joined. Drawn
-// here rather than as a time chart: its x is weeks since joining. The newest month is the strongest line.
+// here rather than as a time chart: its x is weeks since joining. The newest month is the strongest line. Each point is
+// a share of those who joined that long ago (src/stats/insights.js), and pointing at it says how many that is.
 // (Admin → Analytics draws it too, in a box of its own.)
 function renderRetention(d, root = $('#retention'), legend = $('#ret-legend')) {
   const list = (d?.cohorts || []).filter((c) => c.n > 0);
@@ -4685,7 +4686,7 @@ function renderRetention(d, root = $('#retention'), legend = $('#ret-legend')) {
   }));
   if (!list.some((c) => c.weeks.length)) {
     redraws.delete(root);
-    root.replaceChildren(el('div', { class: 'empty-chart', text: L('It takes a week or two after players join for this to show.') }));
+    root.replaceChildren(el('div', { class: 'empty-chart', text: L('It takes at least a week after players join for this to show.') }));
     return;
   }
   const draw = () => {
@@ -4736,7 +4737,9 @@ function renderRetention(d, root = $('#retention'), legend = $('#ret-legend')) {
         if (v == null) return;
         dots[i].setAttribute('cx', x(w));
         dots[i].setAttribute('cy', y(v));
-        rows.unshift({ value: `${num(Math.round(v))}%`, label: monthName(c.month), color: shade(i) });
+        // (how many it's a share of: only those who joined that long ago, so fewer than the month's own number at first)
+        const of = w ? c.of?.[w - 1] : c.n;
+        rows.unshift({ value: `${num(Math.round(v))}%`, label: monthName(c.month) + (of ? ` · ${Ln(of, '{n} player', '{n} players')}` : ''), color: shade(i) });
       });
       rows.push({ label: w ? Ln(w, '{n} week after joining', '{n} weeks after joining') : L('when they joined') });
       showTip(e.clientX, e.clientY, rows);
