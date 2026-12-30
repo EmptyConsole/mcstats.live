@@ -24,6 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2026-12-30 · automagicle
+
+### Discord bot: its status is offline from 08:00 to 14:00 UTC, to save on running costs
+
+#### Discord bot
+
+- The bot shows as offline for six hours a day, the quietest ones. Commands, posts and the status message work as usual then.
+
 ## 2026-12-29 · ShyGuyGameDev · 5x commits
 
 ### Privacy policy: blocks mined and placed, mob kills and permission groups are listed

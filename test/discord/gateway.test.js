@@ -2,14 +2,19 @@
 // and coming back after the connection is lost.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
-import { keepOnline, STATUS } from '../../src/discord/gateway.js';
+import { keepOnline, REST, restUntil, STATUS } from '../../src/discord/gateway.js';
 
 let sockets, n = 0;
 const stub = () => env.DISCORD_GATEWAY.get(env.DISCORD_GATEWAY.idFromName(`test-${n}`));
 const inside = (fn) => runInDurableObject(stub(), fn);
 const settle = () => new Promise((r) => setTimeout(r, 30));
 
+// (only the date is faked, so that the tests pass at any hour; timers run as they are)
+const at = (hour, minute = 0) => vi.setSystemTime(Date.UTC(2026, 11, 30, hour, minute));
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  at(REST.to + 1);
   n++;
   sockets = [];
   vi.stubGlobal('fetch', async (url) => {
@@ -26,6 +31,7 @@ beforeEach(() => {
 afterEach(async () => {
   await inside(async (o, state) => { o.drop(); await state.storage.deleteAlarm(); });
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 // Everything touching a socket runs inside the object, which owns both ends here.
@@ -90,6 +96,29 @@ describe('the bot’s status', () => {
     await hello(sockets[0]);
     expect(sockets[0].got).toEqual([]);
     expect(o.state().connected).toBe(false);
+  }));
+
+  it('is offline for six hours a day, then comes back with a new session', () => inside(async (o, state) => {
+    expect(REST.to - REST.from).toBe(6);
+    at(REST.from - 1, 59);
+    expect(restUntil()).toBe(0);
+    await start(o);
+    await hello(sockets[0]);
+    await ready(sockets[0]);
+    at(REST.from);
+    await o.alarm(); // the next heartbeat
+    await settle();
+    expect(sockets[0].code).toBe(1000);
+    expect(o.state()).toEqual({ connected: false, error: null });
+    expect(await state.storage.getAlarm()).toBe(Date.UTC(2026, 11, 30, REST.to));
+    at(REST.to - 1, 59);
+    await o.ensure(); // the hourly cron
+    expect(sockets).toHaveLength(1);
+    expect(await state.storage.getAlarm()).toBe(Date.UTC(2026, 11, 30, REST.to));
+    at(REST.to);
+    await o.alarm();
+    await hello(sockets[1]);
+    expect(sockets[1].got[0].op).toBe(2);
   }));
 
   it('does nothing without a bot token', async () => {

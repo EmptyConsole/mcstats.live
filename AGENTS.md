@@ -138,7 +138,7 @@ src/mod/                what the Worker knows about the mod (the mod itself is m
   changelog.js          mod/CHANGELOG.md as data, for mod-info.mjs and the dashboard
   commands.js           the mod's /mcstats commands (COMMANDS_OFF)
 
-src/discord/            the Discord bot (relay.js is the DiscordRelay DO; gateway.js is DiscordGateway, its online status);
+src/discord/            the Discord bot (relay.js is the DiscordRelay DO; gateway.js is DiscordGateway, its online status, off 6 hours a day);
                         DISCORD.md → Pieces says what each file does
 
 public/                 served as it is. At its top only the pages and what must be at the site's top:

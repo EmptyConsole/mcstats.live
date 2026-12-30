@@ -5,6 +5,9 @@
 //   ensure()   connect if it isn't connected: called by the hourly cron (src/index.js), which is what starts it
 //   state()    whether it's connected, and what last went wrong
 //
+// It's offline for six hours a day (REST, below): Cloudflare never lets an object sleep while it holds a connection it
+// opened itself, so all day would take most of the time awake the site's plan includes (DISCORD.md, "Cost").
+//
 // It asks for no intents, so Discord sends it no messages, members or anything else from the Discord servers.
 //
 // The alarm is the heartbeat. It's kept in storage, so when a deploy or a restart takes the socket away, the next
@@ -20,6 +23,8 @@ const QUERY = '/?v=10&encoding=json';
 const HELLO_WAIT = 20 * SECOND; // Discord speaks first; no word by then and it's tried again
 const MAX_WAIT = 10 * 60 * SECOND;
 const MAX_SESSIONS = 200; // new sessions a day, far below Discord's 1,000
+// When it's offline, in hours of the day in UTC: when the fewest people have a server's page open. Commands and posts go on as usual.
+export const REST = { from: 8, to: 14 };
 const FATAL = new Set([4004, 4010, 4011, 4012, 4013, 4014]); // a refused token or settings: trying again won't help
 const OP = { DISPATCH: 0, HEARTBEAT: 1, IDENTIFY: 2, PRESENCE: 3, RESUME: 6, RECONNECT: 7, INVALID: 9, HELLO: 10, ACK: 11 };
 
@@ -28,6 +33,12 @@ export const STATUS = {
   since: null, afk: false, status: 'online',
   activities: [{ name: 'Custom Status', type: 4, state: 'checking out stats' }],
 };
+
+// When this rest ends (ms), or 0 when it isn't resting.
+export function restUntil(now = Date.now()) {
+  const h = new Date(now).getUTCHours();
+  return h >= REST.from && h < REST.to ? new Date(now).setUTCHours(REST.to, 0, 0, 0) : 0;
+}
 
 export async function keepOnline(env) {
   if (!discordReady(env) || !env.DISCORD_GATEWAY) return;
@@ -57,7 +68,7 @@ export class DiscordGateway extends DurableObject {
   async alarm() {
     if (!discordReady(this.env)) return this.drop();
     if (this.connecting) return this.wake(HELLO_WAIT);
-    if (!this.ws) return this.connect();
+    if (!this.ws || restUntil()) return this.connect();
     // no Hello, or the last heartbeat was never answered: the connection is dead even if the socket looks open
     if (!this.every || !this.acked) return this.lost('Discord stopped answering.');
     this.beat();
@@ -68,7 +79,15 @@ export class DiscordGateway extends DurableObject {
     return this.ctx.storage.setAlarm(Date.now() + ms);
   }
 
+  // Connects; or, in the hours it's offline, lets go of any connection and comes back when they're over.
   async connect() {
+    const until = restUntil();
+    if (until) {
+      this.drop(1000); // ends the session, so Discord shows it offline at once
+      this.forget();
+      this.kv.delete('tries');
+      return this.ctx.storage.setAlarm(until);
+    }
     this.connecting = true;
     try {
       await this.wake(HELLO_WAIT);
@@ -176,9 +195,9 @@ export class DiscordGateway extends DurableObject {
   }
 
   // Lets the socket go. 4000 and not 1000, which would end the session, so it couldn't be resumed.
-  drop() {
+  drop(code = 4000) {
     const ws = this.ws;
     Object.assign(this, { ws: null, every: 0, ready: false });
-    try { ws?.close(4000); } catch { /* already closed */ }
+    try { ws?.close(code); } catch { /* already closed */ }
   }
 }

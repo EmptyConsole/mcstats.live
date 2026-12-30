@@ -182,7 +182,7 @@ All in `src/discord/` unless it says otherwise.
 | Install | `install.js` | Adding the bot, Discord's answer, and the page that links a player. |
 | Discord API | `api.js` | A small REST client: requests with the bot's token or a webhook's, permissions, errors in plain words. |
 | `DiscordRelay` | `relay.js` | A Durable Object per server. It holds the queue of posts, the status message, the daily summary, and which message each event went out in, for deletes. |
-| `DiscordGateway` | `gateway.js` | One Durable Object for the app, holding the Gateway WebSocket. It shows the bot as online with its status ("checking out stats"), asks for no intents, heartbeats on its alarm and resumes after a deploy. The hourly cron starts it, and it opens at most 200 new sessions a day. |
+| `DiscordGateway` | `gateway.js` | One Durable Object for the app, holding the Gateway WebSocket. It shows the bot as online with its status ("checking out stats"), asks for no intents, heartbeats on its alarm and resumes after a deploy. The hourly cron starts it, and it opens at most 200 new sessions a day. It's offline from 08:00 to 14:00 UTC (`REST`). |
 | Admin → Discord | `admin.js`, and `renderDiscordAdmin` in `public/js/dashboard/app.js` | The admin page's API and the page. |
 | Scripts | `scripts/discord/` | Registering commands, setting the app up, drawing its emojis. |
 
@@ -486,8 +486,9 @@ commands, but not what's shared, `/say`, the code or the link.
 - **Commands**: one Worker request each, plus a Tenant read that's usually cached.
 - **Feeds**: a `DiscordRelay` wakes only when there's something to post. The status message's 10-minute redraw is 144
   edits a day.
-- **Status**: `DiscordGateway` never sleeps, since outbound WebSockets don't hibernate. That's one object running all month
-  for the whole site.
+- **Status**: `DiscordGateway` can't sleep while it's connected, since outbound WebSockets don't hibernate. That's one object
+  for the whole site, however many servers use the bot: about 460 GB-s an hour of the 400,000 a month the plan includes. All
+  day it took 343,000, so it's offline from 08:00 to 14:00 UTC, the site's quietest hours, and takes about 257,000.
 
 ## Operator setup (once, for the site)
 
@@ -534,7 +535,7 @@ for admin ones, someone without Manage Server.
 
 - **A bridged channel**, where every ordinary message goes into the game without `/say`. Reading messages needs the
   Gateway's **Message Content** intent, which Discord only gives a bot in many guilds after a review. `DiscordGateway`
-  already holds the connection it would use.
+  already holds the connection it would use, except in the six hours a day it's offline.
 - **Linking a player from in game**, with a code to type in Discord. For now it goes through the mcstats account.
 - **Add to Discord while making a server** on `/new`. For now it's on Admin → Discord once the server is made.
 - **Joins and leaves without the mod**, from the minute check.
