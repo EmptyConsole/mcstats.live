@@ -259,6 +259,10 @@ const withDisplay = (rows) => rows.map((r) => ({
 const SAID = new Set(['chat', 'say', 'emote']);
 const TALK = "('chat', 'say', 'emote')"; // what counts as a message someone sent
 const BIG = Number.MAX_SAFE_INTEGER;
+// With the Chat log switched off on Admin → Chat and deaths, what players said is left out wherever the log is read; joins, deaths
+// and the rest still come, for Liveview's recent activity and the player pages. '' while it's on. (kind: '+kind' where SQLite
+// shouldn't go by that column's index.)
+export const unsaid = (env, kind = 'kind') => (env.CHAT_LOG_OFF === '1' ? ` AND ${kind} NOT IN ${TALK}` : '');
 
 // GET /api/chat — messages in time order, `limit` at a time:
 //   (nothing)         the latest
@@ -273,7 +277,7 @@ export async function readChat(env, url, season) {
   const db = env.DB;
   const lo = season.lo * 1000, hi = season.hi * 1000;
   const narrow = backendWhere(url, season);
-  const inSeason = (a, b) => `ts_ms >= ?${a} AND ts_ms < ?${b} AND hidden = 0${narrow}`;
+  const inSeason = (a, b) => `ts_ms >= ?${a} AND ts_ms < ?${b} AND hidden = 0${narrow}${unsaid(env)}`;
   const limit = Math.min(200, Math.max(1, Math.floor(Number(q.get('limit'))) || 100));
   const cursor = (v) => {
     const m = /^(\d+):(\d+)$/.exec(v || '');
@@ -297,7 +301,7 @@ export async function readChat(env, url, season) {
     // SQLite from going by that column's index: left to choose, it goes by time (or kind) and reads the whole log to find nothing new.
     // By id, it starts right after the last line the page has.
     const [rows, max] = await db.batch([
-      db.prepare(`SELECT ${COLS} FROM chat WHERE id > ?1 AND +ts_ms >= ?3 AND +ts_ms < ?4 AND hidden = 0${backendWhere(url, season, '+backend', '+ts_ms')} ORDER BY id LIMIT ?2`)
+      db.prepare(`SELECT ${COLS} FROM chat WHERE id > ?1 AND +ts_ms >= ?3 AND +ts_ms < ?4 AND hidden = 0${backendWhere(url, season, '+backend', '+ts_ms')}${unsaid(env, '+kind')} ORDER BY id LIMIT ?2`)
         .bind(since, limit + 1, lo, hi),
       maxId,
     ]);
@@ -310,7 +314,7 @@ export async function readChat(env, url, season) {
       const seen = Math.max(0, Math.floor(Number(q.get('unread_since'))) || 0);
       body.unread = (await db.prepare(
         `SELECT COUNT(*) AS n FROM (SELECT 1 FROM chat WHERE id > ? AND +kind IN ('chat', 'say', 'emote', 'death', 'advancement')
-         AND +ts_ms >= ? AND +ts_ms < ? AND hidden = 0 LIMIT 1000)`
+         AND +ts_ms >= ? AND +ts_ms < ? AND hidden = 0${unsaid(env, '+kind')} LIMIT 1000)`
       ).bind(seen, lo, hi).first()).n;
     }
     return json(body);
@@ -370,6 +374,7 @@ export async function searchChat(env, url, season) {
   const bounds = ['ts_ms >= ?', 'ts_ms < ?', 'hidden = 0'];
   const narrow = backendWhere(url, season);
   if (narrow) bounds.push(narrow.slice(5));
+  if (unsaid(env)) bounds.push(unsaid(env).slice(5));
   if (text) {
     const field = q.get('in');
     if (field === 'text') where.push("text LIKE ? ESCAPE '\\'");
@@ -437,7 +442,7 @@ export async function playerChat(env, url, season) {
   if (q.get('events') === '1') {
     stmts.push(db.prepare(
       `SELECT id, ts_ms, kind, substr(text, 1, 200) FROM chat
-       WHERE ${inIds} AND kind IN ('chat', 'say', 'emote', 'death', 'advancement') AND ts_ms >= ? AND ts_ms < ? AND hidden = 0${backendWhere(url, season)}
+       WHERE ${inIds} AND kind IN ('chat', 'say', 'emote', 'death', 'advancement') AND ts_ms >= ? AND ts_ms < ? AND hidden = 0${backendWhere(url, season)}${unsaid(env)}
        ORDER BY ts_ms DESC LIMIT 20000`
     ).bind(...ids, lo, hi));
   }

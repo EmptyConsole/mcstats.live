@@ -34,6 +34,10 @@
 //                           noteWebChat; read by src/live/link.js webChatOff). Not a setting anyone can change
 //   CHAT_UNRECORDED         the backends whose mod says record_chat=false, as a JSON list (src/core/tenant.js noteRecordChat).
 //                           Not a setting anyone can change, and not passed on
+//   CHAT_LOG_OFF, COMBAT_OFF, LIVEVIEW_OFF   '1' when its admins switched that page off, for everyone (Admin → Chat and deaths,
+//                           Admin → Liveview; src/core/tenant.js pagesOff). With the Chat log off, nothing players said is given out
+//   LIVEVIEW_MOD_OFF        the backends whose mod says Liveview is off, { backend: since when } as JSON (src/core/tenant.js
+//                           noteLiveviewMod). Not a setting anyone can change, and not passed on
 //   PING_SOFTWARE           the server software the status ping last named, { edition, name } as JSON (src/core/tenant.js
 //                           noteSoftware; read by src/admin/admin.js modEdition). Not a setting anyone can change
 //   PARTNER                 its tier: '1' a partner, '0' Basic, missing until it has been looked up (src/usage/limits.js). Only the
@@ -50,7 +54,7 @@
 //   TENANT                  { id, slug, name }
 import { remoteDb } from './sql.js';
 
-export const SETTING_RE = /^(MC_SERVER|TZ_NAME|MIN_PLAYTIME|TZ_VIEWER|TZ_PICK|LANG|CURRENT_SEASON|CHAT_RESETS|PUBLIC|INDEXABLE|ACCENT|TAB_STYLE|LAYOUT|ABOUT|ABOUT_SHORT|BANNER|BANNER_BG|EXTENSIONS|EXTENSION_OPTS|CHAT_LINK|WHISPERS|COMMANDS_OFF|COMMANDS_FOLD|MOD_AUTO_UPDATE|DATA_NOTE|AFK|AFK_LAST|TEAM_SOURCE|TEAM_USE|TEAM_WORD|SEASON\d{1,2}_(START|OPENS|BACKEND)|LOCKED_KEYS)$/;
+export const SETTING_RE = /^(MC_SERVER|TZ_NAME|MIN_PLAYTIME|TZ_VIEWER|TZ_PICK|LANG|CURRENT_SEASON|CHAT_RESETS|PUBLIC|INDEXABLE|ACCENT|TAB_STYLE|LAYOUT|ABOUT|ABOUT_SHORT|BANNER|BANNER_BG|EXTENSIONS|EXTENSION_OPTS|CHAT_LINK|WHISPERS|CHAT_LOG_OFF|COMBAT_OFF|LIVEVIEW_OFF|COMMANDS_OFF|COMMANDS_FOLD|MOD_AUTO_UPDATE|DATA_NOTE|AFK|AFK_LAST|TEAM_SOURCE|TEAM_USE|TEAM_WORD|SEASON\d{1,2}_(START|OPENS|BACKEND)|LOCKED_KEYS)$/;
 
 // The site-wide values every server shares.
 const SHARED = ['ASSETS', 'MC_VERSION', 'SUPER_ADMIN_EMAIL', 'SESSION_SECRET', 'RESEND_API_KEY', 'EMAIL_FROM', 'EMAIL_DEV_LOG', 'LIMITER', 'DEV_NO_AUTH', 'DEV_EMAIL'];

@@ -22,6 +22,7 @@ import { compareVersions } from '../mod/modupdate.js';
 import { linkStatus, recordPlayer, tellModeration } from '../live/link.js';
 import { GROUPS_MOD, groupOf, groupsAround, groupsNow, permissionsOf, tagger } from './groups.js';
 import { changeSettings, planOf, settingsOf } from './plan.js';
+import { unsaid } from '../stats/chat.js';
 import { dropRewinds, makeRoom } from './ingest.js';
 import { bodyOf, playerName } from './staff.js';
 import { ASSET_NAME, REWIND_ID, rewindStore } from './store.js';
@@ -85,7 +86,7 @@ async function one(env, who, id) {
     env.DB.prepare('SELECT first_seen FROM players WHERE uuid = ?').bind(r.uuid),
     env.DB.prepare('SELECT SUM(end_ts - start_ts + 60) AS secs, COUNT(*) AS n FROM sessions WHERE uuid = ?').bind(r.uuid),
     env.DB.prepare('SELECT id, at_ms AS at, source_name, check_name AS "check", kind, flags, verdict FROM rewinds WHERE uuid = ? AND id != ? ORDER BY at_ms DESC LIMIT 12').bind(r.uuid, id),
-    env.DB.prepare("SELECT ts_ms AS at, name, text FROM chat WHERE ts_ms BETWEEN ? AND ? AND hidden = 0 AND kind IN ('chat', 'say', 'emote') ORDER BY ts_ms LIMIT 60").bind(from, to),
+    env.DB.prepare(`SELECT ts_ms AS at, name, text FROM chat WHERE ts_ms BETWEEN ? AND ? AND hidden = 0 AND kind IN ('chat', 'say', 'emote')${unsaid(env)} ORDER BY ts_ms LIMIT 60`).bind(from, to),
   ]).then((all) => all.map((x) => x.results));
   let ctx = {};
   try { ctx = JSON.parse(r.ctx || '{}'); } catch { /* nothing known */ }

@@ -220,6 +220,7 @@ async function asset(request, env, url, ctx) {
 // Everything under /api/liveview, for a signed-in user with the "liveview" permission.
 export async function handleLiveview(request, env, url, who, ctx) {
   if (!who.perms?.liveview) return json({ error: 'forbidden' }, 403);
+  if (env.LIVEVIEW_OFF === '1') return json({ error: 'This server’s admins have turned Liveview off.', reason: 'off' }, 403);
   // which backend's world, on a network (?backend=; public/js/dashboard/liveview.js asks for the one picked)
   const b = backendParam(url);
   env = { ...env, BACKEND: b ?? '' };
@@ -318,12 +319,14 @@ export class LiveRelay extends DurableObject {
   async recheck() {
     if (Date.now() - this.checked < RECHECK_MS) return;
     this.checked = Date.now();
+    // or everyone does, when its admins switched the page off
+    const off = this.env.TENANT && this.pageSockets().size ? await tenantStub(this.env.RAW, this.env.TENANT.id).liveviewSwitchedOff() : false;
     for (const [v, ws] of [...this.pageSockets()]) {
       const { email } = ws.deserializeAttachment();
       forgetPerms(this.env, email); // this isolate's copy may be from before the change
       const perms = await loadPerms(this.env, { email });
       const a = ws.deserializeAttachment(); // as it is now: it may have changed meanwhile
-      if (!perms.liveview) {
+      if (off || !perms.liveview) {
         this.pageSockets().delete(v);
         try { this.mod()?.send(`g${v}`); } catch {}
         try { ws.close(CLOSE.DENIED, 'not allowed any more'); } catch {}

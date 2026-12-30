@@ -14,6 +14,9 @@
 //                                                                               account to chat (src/accounts/chatlink.js)
 //                            and { whispers: { on, send, receive, admins } }  admins: whispers to and from the website
 //                                                                               (src/stats/whisper.js)
+//                            and { pages: { chat_log, combat, liveview } }  admins: false switches that page off for everyone,
+//                                                                               admins too (src/core/tenant.js pagesOff);
+//                                                                               any of the three. Answered with pages_off
 //                            and { slug, public, password + confirm }           owners
 //                            and { indexable: bool }                            owners: let search engines index a
 //                                                                               public server's pages (src/site/seo.js)
@@ -71,6 +74,7 @@ import { BANNER_BGS, iconFromDataUrl, layoutOf } from '../pages/layout.js';
 import { cleanCommandsOff, commandsOf } from '../mod/commands.js';
 import { tellCommands, tellSelfUpdate, tellWhispers } from '../live/link.js';
 import { chatLinkOf, cleanChatLink } from '../accounts/chatlink.js';
+import { listBackends, liveName } from '../stats/backends.js';
 import { cleanWhispers, whisperRules } from '../stats/whisper.js';
 import { cleanTeamUse, syncTeams, TEAM_SOURCES, TEAM_WORDS, teamSourcesSeen, teamUseOf } from '../stats/teamsync.js';
 
@@ -79,6 +83,18 @@ import { cleanTeamUse, syncTeams, TEAM_SOURCES, TEAM_WORDS, teamSourcesSeen, tea
 const slugLock = (t) => (t.settings.LEGACY === '1' && (t.env.CHAT_INGEST_TOKEN || '').length >= 32
   ? 'This server still takes the old shared mod token, which finds it by this address. Give it its own key on /new and delete the CHAT_INGEST_TOKEN secret first.'
   : null);
+
+// The pages its admins can switch off, and the setting each is ('1': off).
+const PAGE_SETTINGS = { chat_log: 'CHAT_LOG_OFF', combat: 'COMBAT_OFF', liveview: 'LIVEVIEW_OFF' };
+
+// Liveview was switched on or off: its relays (one for each backend) look again at who may be there. Admins who are watching are
+// let go of within seconds, by the relay's own check (src/live/liveview.js recheck).
+async function tellRelays(env) {
+  if (!env.LIVEVIEW) return;
+  const ids = new Set(['', ...(await listBackends(env.DB)).map((b) => b.id)]);
+  await Promise.all([...ids].map((b) => env.LIVEVIEW.get(env.LIVEVIEW.idFromName(liveName(b))).fetch('https://relay/demo/changed', { method: 'POST' })
+    .catch((err) => console.error('liveview relays:', err.message))));
+}
 
 function state(t, row, perms, seen = { groups: false, guilds: false, classes: false }, afkAfter = null) {
   const look = lookOf(t.settings);
@@ -255,6 +271,11 @@ export async function handleServerAdmin(t, request, url, who) {
     patch.WHISPERS = cleanWhispers(b.whispers);
     if (patch.WHISPERS == null) return bad('That isn’t a setting for whispers.', 'whispers');
   }
+  if (has('pages')) {
+    const keys = typeof b.pages === 'object' && !Array.isArray(b.pages) ? Object.keys(b.pages) : [];
+    if (!keys.length || keys.some((k) => !Object.hasOwn(PAGE_SETTINGS, k) || typeof b.pages[k] !== 'boolean')) return bad('Say which of the Chat log, Combat and Liveview pages are on.', 'pages');
+    for (const k of keys) patch[PAGE_SETTINGS[k]] = b.pages[k] ? '' : '1';
+  }
   let selfUpdate;
   if (has('mod_auto_update')) {
     selfUpdate = b.mod_auto_update === true || b.mod_auto_update === '1';
@@ -345,6 +366,12 @@ export async function handleServerAdmin(t, request, url, who) {
     told = await tellCommands(env, commandsOff.split(',').filter(Boolean));
     console.log(`server: ${who.email} set the /mcstats commands switched off on ${row.slug} to [${commandsOff}]${told ? '' : ' (the mod isn’t connected)'}`);
   }
+  if (has('pages')) {
+    console.log(`server: ${who.email} set pages on ${row.slug}: ${JSON.stringify(b.pages)}`);
+    // the Chat log's also decides whether there are whispers, which the mod is told; and Liveview's visitors go at once
+    if ('CHAT_LOG_OFF' in patch) await tellWhispers(env);
+    if ('LIVEVIEW_OFF' in patch) t.ctx.waitUntil(tellRelays(env));
+  }
   if ('WHISPERS' in patch) {
     await tellWhispers(env);
     console.log(`server: ${who.email} set whispers on ${row.slug} to [${patch.WHISPERS}]`);
@@ -402,5 +429,5 @@ export async function handleServerAdmin(t, request, url, who) {
   for (const c of cookies) headers.append('Set-Cookie', c);
   // teams from groups or guilds: in step with them at once
   if ('TEAM_SOURCE' in patch && patch.TEAM_SOURCE) await syncTeams(t.serverEnv()).catch((err) => console.error('teams:', err.message));
-  return new Response(JSON.stringify({ ...state(t, row, perms, await teamSourcesSeen(env.DB), (await afkState(env)).after), ...(slug && { moved: serverPath(row.slug) }), ...(told !== undefined && { commands_told: told }), ...(selfTold !== undefined && { mod_told: selfTold }) }), { headers });
+  return new Response(JSON.stringify({ ...state(t, row, perms, await teamSourcesSeen(env.DB), (await afkState(env)).after), pages_off: await t.pagesOff(), ...(slug && { moved: serverPath(row.slug) }), ...(told !== undefined && { commands_told: told }), ...(selfTold !== undefined && { mod_told: selfTold }) }), { headers });
 }

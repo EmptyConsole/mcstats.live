@@ -44,11 +44,12 @@ export function cleanWhispers(v) {
   return PARTS.filter((k) => (k === 'admins' ? v.admins === true : !v[k === 'all' ? 'on' : k])).join(',');
 }
 export const isWhispers = (v) => v === '' || v.split(',').every((k) => PARTS.includes(k));
-// What people may do now. (Read from the database: the server's web chat connection has no settings in its env.)
+// What people may do now: nothing while the Chat log is switched off, since that's where they're read. (Read from the database: the server's web chat connection has no settings in its env.)
 export async function mayWhisper(db) {
-  const row = await db.prepare("SELECT value FROM settings WHERE key = 'WHISPERS'").first();
-  const r = whisperRules(row?.value);
-  return { send: r.on && r.send, receive: r.on && r.receive, on: r.on, admins: r.on && r.admins };
+  const { results } = await db.prepare("SELECT key, value FROM settings WHERE key IN ('WHISPERS', 'CHAT_LOG_OFF')").all();
+  const set = Object.fromEntries(results.map((x) => [x.key, x.value]));
+  const r = set.CHAT_LOG_OFF === '1' ? {} : whisperRules(set.WHISPERS);
+  return { send: !!(r.on && r.send), receive: !!(r.on && r.receive), on: !!r.on, admins: !!(r.on && r.admins) };
 }
 
 // A message typed on the website: null when it isn't a command (plain chat), { target, text } for a

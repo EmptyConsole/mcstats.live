@@ -780,9 +780,11 @@ const adminOnlyOf = (page, s) => !!LAYOUT_ALWAYS_ADMIN[page]?.includes(s.id) || 
 // /api/me answers: setMe), or anyone on the sample data, which shows everything the page can.
 const layoutWho = { known: false, admin: false };
 const seesAdminOnly = () => DUMMY || (layoutWho.known ? layoutWho.admin : !!MCS.admin);
-// Whether they get the Chat log page: a server that doesn't record chat (record_chat=false in the mod's config, from
-// 2.31.0) has next to nothing on it, so there it's for its admins only.
-const chatLogShown = () => !MCS.no_chat_log || seesAdminOnly();
+// The pages that are off here, for everyone, admins too: switched off on Admin → Chat and deaths or Admin → Liveview ('site'), or in the
+// mod's config with record_chat=false or liveview=false ('mod'). Those have no tab, no links to them, and their address lands on
+// Activity (src/core/tenant.js pagesOff). what: 'chat_log', 'combat' or 'liveview'.
+const pageOff = (what, why = null) => { const off = (!DUMMY && MCS.pages_off?.[what]) || []; return why ? off.includes(why) : off.length > 0; };
+const chatLogShown = () => !pageOff('chat_log');
 
 // Extensions' places in the layout (each one's `layout`, as src/pages/extensions.js has it for src/pages/layout.js): sections they
 // add to the site's pages, put in after one of the page's own, and pages of their own (the MMOCore extension's
@@ -9368,12 +9370,10 @@ if (!DUMMY) {
 // opened, like the 3D player model. Visitors have less of it, in public/js/dashboard/visit.js.
 const liveVisits = () => !DUMMY && SEASON === CURRENT_SEASON && !!MCS.live_visitors?.length;
 function syncLiveTab() {
-  $('#tab-live').hidden = !site.perms?.liveview && !liveVisits();
+  $('#tab-live').hidden = pageOff('liveview') || (!site.perms?.liveview && !liveVisits());
   $('#tab-chat').hidden = !chatLogShown();
-  // an admin who still gets the Chat log is told nobody else does, and why
-  $('#chat-only').hidden = !MCS.no_chat_log || !seesAdminOnly();
-  $('#chat-only').replaceChildren(el('span', { class: 'adm-only-tag', text: L('Only admins see this') }),
-    el('span', { text: LA('Chat isn’t recorded here (record_chat=false in the mod’s config file), so members and guests don’t get this page.') }));
+  $('#tab-combat').hidden = pageOff('combat');
+  $('#p-combat-card .card-link').hidden = pageOff('combat');
   $('#tab-admin').hidden = !(site.admin || site.moderate);
   // someone who only moderates has that one page of it, so the tab is called what the page is
   if (site.moderate && !site.admin) { $('#tab-admin').textContent = LA('Moderation'); $('#tab-admin').href = '#/admin/rewinds'; }
@@ -12644,6 +12644,37 @@ async function chatSettingSave(body, fk) {
   }
 }
 
+// A switch for one of the pages that can be off for everyone (pageOff), on Admin → Chat and deaths and Admin → Liveview. Saved at once,
+// and the top bar follows. modNote: said under it while the mod's config has the page off, whatever is picked here.
+function pageSwitch(what, title, hint, modNote = null) {
+  const box = el('input', { type: 'checkbox' });
+  box.checked = !pageOff(what, 'site');
+  box.addEventListener('change', async () => {
+    box.disabled = true;
+    try {
+      const res = await fetch('/api/admin/server', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ pages: { [what]: box.checked } }),
+      });
+      const r = await res.json().catch(() => null);
+      if (!res.ok || !r?.pages_off) throw new Error(r?.error || LA('The server answered {status}.', { status: res.status }));
+      MCS.pages_off = r.pages_off;
+      playerChatCache.clear(); // (it has what they said, or hasn't)
+      syncLiveTab();
+      toast(LA('Saved'));
+    } catch (err) {
+      box.checked = !box.checked;
+      toast(LA('Not saved: {why}', { why: err.message }), { error: true, ms: 5000 });
+    } finally {
+      box.disabled = false;
+      box.focus({ preventScroll: true });
+    }
+  });
+  return el('div', { class: 'page-switch' }, el('label', { class: 'dsc-check' }, box, el('span', {}, el('b', { text: title }), el('span', { class: 'site-hint', text: hint }))),
+    modNote && pageOff(what, 'mod') ? el('p', { class: 'adm-note adm-cmd-warn', text: modNote }) : null);
+}
+
 // Admin → Mod: whether the mod may update itself was switched. Saved at once (POST /api/admin/server, owners and
 // admins only); a connected mod is offered the newer jar, or no longer, straight away. The page is read again, since
 // how the update card reads follows it.
@@ -13694,10 +13725,16 @@ function renderAdmin() {
       body, more);
   };
 
+  /* ---- the Chat log and Combat pages, on or off for everyone ---- */
+  const pagesCard = () => card(LA('Pages'), null,
+    pageSwitch('chat_log', LA('Chat log page'), LA('When off, nobody sees this page, admins included. Chat is still recorded, but the website shows nothing players said, and whispers are off.'),
+      LA('Hidden now: the mod’s config file has record_chat=false. Set it to true to bring the page back.')),
+    pageSwitch('combat', LA('Combat page'), LA('When off, nobody sees this page, admins included. Deaths are still recorded, and players’ own pages still show their fights.')));
+
   const views = {
     players: playersView,
     teams: () => [sourceCard(), useCard(), wordCard(), teamsCard(), rosterCard()],
-    chatlog: () => [webChatCard(), rulesCard(), deletedCard(), uncountedCard()],
+    chatlog: () => [pagesCard(), webChatCard(), rulesCard(), deletedCard(), uncountedCard()],
     mod: () => [updateCard(), autoCard(), downloadCard(), commandsCard(), liveviewCard()],
     data: () => [linkCard(), gapsCard()],
   };
@@ -14655,7 +14692,10 @@ function renderLiveAdmin() {
   }
   // (as many of an account's own as public ones, which only those who run the server can add)
   const open = d.places.filter((p) => p.public).length, room = d.places.length - open < d.max || (v && open < d.max);
-  const cards = [card(LA('Locations'), num(d.places.length),
+  const cards = [card(LA('Liveview page'), null, pageSwitch('liveview', LA('Liveview page'),
+    LA('When off, nobody can use Liveview, admins and visitors included. Rewinds still work.'),
+    LA('Hidden now: the mod says Liveview is off. Set liveview=true in its config file to bring the page back.'))),
+  card(LA('Locations'), num(d.places.length),
     note(v?.on ? LA('Places to jump to from the Locations button in Liveview. Visitors get the public ones, and start at the first.')
       : LA('Places to jump to from the Locations button in Liveview.'), ' ', LA('Only you see the ones that aren’t public.')),
     rows.length ? el('div', { class: `live-rows${worlds ? ' has-world' : ''}${v ? ' has-state' : ''}${v?.on ? ' has-copy' : ''}`, role: 'table' }, head, ...rows) : null, form ?? (room ? el('div', { class: 'dsc-actions' }, btn(LA('Add a location'), () => { liveAdm.form = {}; liveAdm.panel = null; renderLiveAdmin(); $('#live-place-name').focus(); }, ' btn-primary')) : null))];
@@ -15222,6 +15262,8 @@ const AFIND_ITEMS = [
   ['rewinds', LA('What gets recorded'), LA('Hide coordinates'), 'coords hidden xyz location base'],
   ['rewinds', LA('What gets recorded'), LA('Who can use /mcstats flag'), 'flag command report player cooldown'],
   ['roles', LA('Staff by Minecraft name'), null, 'mods moderators admins username ign in game staff'],
+  ['chatlog', LA('Pages'), null, 'hide turn off disable chat log page combat page tab', { label: LA('Chat log page') }],
+  ['chatlog', LA('Pages'), null, 'hide turn off disable combat page tab pvp kills deaths', { label: LA('Combat page') }],
   ['chatlog', LA('Web chat'), null, 'chat from the website link account connect self linking players minecraft luckperms groups cracked who can chat'],
   ['chatlog', LA('Web chat'), LA('Whispers'), 'whisper whispers w msg tell private messages dm send receive'],
   ['chatlog', LA('Chat log rules'), null, 'filter hide messages spam moderation chat filter rules block words'],
@@ -15237,6 +15279,7 @@ const AFIND_ITEMS = [
   ['data', LA('Mod connection'), LA('Test connection'), 'check test ping', { find: (box) => afindText(afindCard(box, LA('Mod connection')), LA('Test connection')) }],
   ['data', LA('Missed checks'), null, 'gaps fill gaps missing data backfill'],
   ['network', LA('Servers'), null, 'network proxy velocity bungeecord backend backends lobby servers'],
+  ['liveview', LA('Liveview page'), null, 'hide turn off disable liveview page tab'],
   ['liveview', LA('Locations'), null, 'liveview locations places poi points of interest jump teleport spawn coordinates'],
   ['liveview', LA('Visitors'), null, 'liveview public demo home page visitors permissions distance radius chests inventories follow coordinates tab fly through blocks walls solid'],
   ['liveview', LA('World caching'), null, 'liveview copy of the world cache copy cloudflare chunks terrain load faster area locations'],
@@ -15710,8 +15753,8 @@ async function route() {
   if (location.hash === '#/admin/addons') history.replaceState(null, '', '#/admin/extensions');
   // Chat and deaths was at #/admin/moderation, before there was a Moderation page
   if (location.hash === '#/admin/moderation') history.replaceState(null, '', '#/admin/chatlog');
-  // no Chat log page here for them (chatLogShown): an old link to it lands on Activity
-  if (/^#\/chat(\/link)?$/.test(location.hash) && !chatLogShown()) history.replaceState(null, '', '#/');
+  // a page that's off here (pageOff): an old link to it lands on Activity
+  if ((/^#\/chat(\/link)?$/.test(location.hash) && !chatLogShown()) || (location.hash === '#/combat' && pageOff('combat')) || (onLive() && pageOff('liveview'))) history.replaceState(null, '', '#/');
   // from /account and the home page: the chat log, with how to link a player open
   if (location.hash === '#/chat/link') { history.replaceState(null, '', '#/chat'); compose.linkAsked = true; }
   if (location.hash !== '#/admin/layout') srvLeave(); // a look tried on Admin → Layout & UI but not saved

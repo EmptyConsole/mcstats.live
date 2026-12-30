@@ -56,6 +56,7 @@ export async function handleDemo(request, env, url, ctx) {
 
 // Which of a server's worlds its visitors can look at, for its page and for what that asks: backends' ids, '' for a single server's.
 export async function visitedWorlds(raw, tenant, settings) {
+  if (settings.LIVEVIEW_OFF === '1') return [];
   return (await homeDemo(raw))?.server === tenant.id ? [''] : visitedBackends(settings);
 }
 

@@ -666,9 +666,24 @@ was turned off on the server, rather than that the server isn't connected (`webC
 tracked by mcstats" notice and `/mcstats` menus, so those work with web chat off too.
 
 From 2.31.0 each upload also says whether the mod records chat (`X-MCS-Record-Chat`). With `record_chat=false` the
-Chat log page is only for the server's admins: everyone else gets no tab, no links to it, and Activity at its address
-(`noteRecordChat()` in src/core/tenant.js, `chatLogShown()` in app.js), and admins see a note over it that only they do. It stays that way while the server is down, and on
-a network it takes every backend having it off. The chat API still answers, since Liveview's recent activity reads it.
+Chat log page is off (`noteRecordChat()` in src/core/tenant.js; see [Pages that are off](#pages-that-are-off)). The chat API still answers, since Liveview's recent activity reads it.
+
+### Pages that are off
+
+The Chat log, Combat and Liveview pages can be off for everyone, admins included: no tab, no links to it, and Activity at its
+address (`pagesOff()` in src/core/tenant.js, sent to the page as `MCS.pages_off`; `pageOff()` in app.js). Either of two things does it:
+
+- **The website**: **Pages** on Admin → Chat and deaths (Chat log, Combat) and **Liveview page** on Admin → Liveview, for the server's
+  admins (`POST /api/admin/server` with `{ pages: { chat_log, combat, liveview } }`; the settings `CHAT_LOG_OFF`, `COMBAT_OFF`, `LIVEVIEW_OFF`).
+- **The mod's config**: `record_chat=false` and `liveview=false`. The Admin pages stay, and say so. It stays that way while the server is down, and
+  on a network it takes every backend that isn't hidden having it off. The mod says whether Liveview is on over its live link (`noteLiveviewMod()`); with web chat
+  off too it never opens that, so uploads that say web chat is off, with no link, count as Liveview off (`noteUnlinked()`). It counts
+  after a minute, since a mod that's starting says it's off until Liveview is ready.
+
+With the Chat log switched off on the website, chat is still recorded, but what players said is left out wherever the log is read (`unsaid()` in src/stats/chat.js:
+the log, search, player pages, Liveview for visitors, the home page, rewinds), and whispers are off. Discord channels that get the chat still do, and Liveview's own
+log, which comes straight from the mod, still has it. With Combat off, player pages keep their combat card. With Liveview switched off, its API refuses everyone, admins who
+are watching are let go within 15 seconds, and visitors have no worlds; rewinds go on.
 
 **Fill gaps now** looks for checks that were missed and fills in what can be known, as the hourly job does
 (see [Missed checks](#missed-checks-outages)).
@@ -852,7 +867,7 @@ It used to be a separate mod with its own web page and passwords, and is now par
 
 **Turning it on**:
 
-1. The dashboard needs nothing: Liveview is part of every server's page, shown to its admins.
+1. The dashboard needs nothing: Liveview is part of every server's page, shown to its admins, unless [it's off](#pages-that-are-off).
 2. The server runs the mod, 2.0.0 or newer ([Getting the mod](#getting-the-mod)). If the standalone Liveview mod
    from before was installed, remove it (see [mod/CHANGELOG.md](../mod/CHANGELOG.md)).
 3. Open the Liveview tab: everyone with the Liveview tick on Admin → Roles gets straight in (mod 2.22.0; an older one

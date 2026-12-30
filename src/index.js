@@ -356,8 +356,8 @@ async function server(request, env, url, ctx, slug, rest) {
     moderate: !!g.moderate,
     // slow: past the server's limit of page visits, so a visitor's page doesn't update by itself (src/usage/meter.js)
     ...(g.slow && { slow: true }),
-    // no_chat_log: the server doesn't record chat (record_chat=false), so only its admins get the Chat log page
-    ...(g.unrecorded && { no_chat_log: true }),
+    // the pages nobody gets here, admins included, and why: { chat_log, combat, liveview: ['site', 'mod'] } (src/core/tenant.js pagesOff)
+    pages_off: g.off,
     email: g.who.email, account: who.email, public: g.settings.PUBLIC === '1', accent: look.accent, tabs: look.tabs, lang, lang_menu: langMenu, extensions,
     // how its admins set its extensions' options ({ extension: { key: true|false } }), for the extensions' own scripts
     extension_options: extensionOptions(g.settings),
@@ -382,7 +382,7 @@ async function server(request, env, url, ctx, slug, rest) {
     // the /mcstats commands switched off, and whether the commands box on the Activity page starts closed (src/mod/commands.js)
     commands: commandsOf(g.settings),
     // which of its worlds visitors can look round in Liveview, '' for a single server's: [] unless its admins switched that on
-    live_visitors: await visitedWorlds(env, g.tenant, g.settings),
+    live_visitors: g.off.liveview ? [] : await visitedWorlds(env, g.tenant, g.settings),
     // a network's backends, { id, name, color }, [] for a single server; and the seasons that apply to one backend
     // only, { n: backend } (src/stats/backends.js, src/stats/seasons.js)
     backends: g.backends || [],

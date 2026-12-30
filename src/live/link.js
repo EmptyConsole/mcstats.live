@@ -884,6 +884,9 @@ export class ServerLink extends DurableObject {
       }
       this.access = access;
       await this.ctx.storage.put('liveview_access', access);
+      // and whether it's on, for the pages: with it off nobody has the Liveview tab (src/core/tenant.js pagesOff)
+      const { RAW, TENANT, BACKEND } = this.env;
+      if (TENANT?.id && RAW?.TENANT) await tenantStub(RAW, TENANT.id).noteLiveviewMod(m.enabled === true, BACKEND || '').catch((err) => console.error('link liveview:', err.message));
     }
     // Moderation (mod 2.26.0): the anticheats it listens to and who it's recording now for staff. Kept with the connection.
     if (m?.type === 'moderation_info') {

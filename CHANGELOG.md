@@ -24,6 +24,17 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2026-12-30 · ShyGuyGameDev
+
+### Chat log, Combat and Liveview pages: switch them off for everyone, admins included
+
+#### Website
+
+- Admin → Chat and deaths: new switches turn off the Chat log page and the Combat page. Admin → Liveview has one for the Liveview page. A page that’s off is gone for everyone, admins included.
+- With the Chat log off, chat is still recorded, but the website shows nothing players said, and whispers are off. Switch it back on and it’s all there again.
+- With `record_chat=false` in the mod’s config file, admins no longer get the Chat log page either.
+- With `liveview=false` in the mod’s config file, nobody gets the Liveview tab. On a network, a page goes once every server has it off.
+
 ## 2026-12-29 · ShyGuyGameDev
 
 ### Discord bot: its status says "Checking out mcstats.live"

@@ -94,14 +94,14 @@ export async function homeDemo(raw) {
 // server itself. Its locations that name no backend are the unnamed one's.
 export function visitorsFrom(settings, server, backend = '') {
   const c = parsed(settings?.LIVE_VISITORS);
-  if (c?.on !== true) return null;
+  if (c?.on !== true || settings.LIVEVIEW_OFF === '1') return null;
   const places = usable(parsed(settings.LIVE_PLACES)).filter((p) => (p.backend || '') === backend);
   return shape(c, places, places.filter((p) => p.public === true), { server, backend });
 }
 
 // Which of a server's worlds visitors can look at: backends' ids, '' for a single server's own. [] while they can't at all.
 export function visitedBackends(settings) {
-  if (parsed(settings?.LIVE_VISITORS)?.on !== true) return [];
+  if (parsed(settings?.LIVE_VISITORS)?.on !== true || settings.LIVEVIEW_OFF === '1') return [];
   return [...new Set(usable(parsed(settings.LIVE_PLACES)).filter((p) => p.public === true).map((p) => p.backend || ''))];
 }
 
@@ -111,6 +111,7 @@ export async function relayVisitors(env) {
   if (!TENANT?.id) return null;
   if (!RAW.TENANT) return null;
   const home = await homeDemo(RAW), settings = await tenantStub(RAW, TENANT.id).visitorSettings(BACKEND);
+  if (settings.LIVEVIEW_OFF === '1') return null; // the page is switched off, for the home page's visitors too
   const cfg = home?.server === TENANT.id ? (BACKEND ? null : home) : visitorsFrom(settings, TENANT.id, BACKEND);
   return cfg && { ...cfg, room: settings.room, spent: settings.spent };
 }

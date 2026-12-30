@@ -49,6 +49,7 @@ import { canModerate } from '../moderation/moderation.js';
 import { forMod } from '../moderation/plan.js';
 import { staffList } from '../moderation/staff.js';
 import { tellModeration } from '../live/link.js';
+import { compareVersions } from '../mod/modupdate.js';
 import { UsageMeter } from '../usage/meter.js';
 import { handleUsage } from '../usage/page.js';
 import { cleanLimits } from '../usage/limits.js';
@@ -58,6 +59,8 @@ const MINUTE = 60_000;
 
 // Settings anyone with access may see (the page and /new show them). The rest stay inside.
 const PUBLIC_SETTINGS = ['TZ_NAME', 'TZ_VIEWER', 'TZ_PICK', 'CURRENT_SEASON', 'CHAT_RESETS', 'PUBLIC', 'INDEXABLE', 'ACCENT', 'TAB_STYLE', 'DATA_NOTE', 'TEAM_SOURCE', 'TEAM_USE', 'TEAM_WORD'];
+
+const LIVEVIEW_OFF_AFTER = 60; // seconds (pagesOff)
 
 export class Tenant extends DurableObject {
   constructor(ctx, env) {
@@ -120,8 +123,8 @@ export class Tenant extends DurableObject {
   // For this server's relays: the locations visitors may be shown, and how (src/live/democonfig.js). Coordinates, so for them only.
   // room, spent: how many bytes of its world that relay (its backend's) may keep, and whether Liveview's hours are up (src/usage/).
   async visitorSettings(backend = '') {
-    const { LIVE_PLACES, LIVE_VISITORS } = this.settings;
-    return { LIVE_PLACES, LIVE_VISITORS, ...this.meter.forRelay(backend) };
+    const { LIVE_PLACES, LIVE_VISITORS, LIVEVIEW_OFF } = this.settings;
+    return { LIVE_PLACES, LIVE_VISITORS, LIVEVIEW_OFF, ...this.meter.forRelay(backend) };
   }
 
   // A relay says how long the mod has been connected for Liveview since it last did. -> whether that's all there is this week
@@ -521,12 +524,57 @@ export class Tenant extends DurableObject {
     try { return JSON.parse(this.settings.CHAT_UNRECORDED || '[]'); } catch { return []; }
   }
 
-  // Whether no chat is recorded here at all, so the Chat log page is for admins only: on a network, only when every
-  // backend that isn't hidden has it off.
-  async chatUnrecorded() {
-    const off = this.unrecordedList();
-    if (!off.length) return false;
-    return (await listBackends(this.db)).filter((b) => !b.hidden).every((b) => off.includes(b.id));
+  // Whether Liveview is on in the mod's config, as the mod says over its web chat connection (src/live/link.js) each time it
+  // connects and when it changes. LIVEVIEW_MOD_OFF is the backends that last said it's off, and since when: like
+  // CHAT_UNRECORDED it stays while the server is down.
+  noteLiveviewMod(on, backend = '') {
+    if (on) (this.liveOnAt ??= new Map()).set(backend, Date.now());
+    const off = this.liveviewModOff();
+    if (on === !(backend in off)) return;
+    if (on) delete off[backend]; else off[backend] = Math.floor(Date.now() / 1000);
+    this.put('LIVEVIEW_MOD_OFF', Object.keys(off).length ? JSON.stringify(off) : '');
+    this.load();
+  }
+
+  liveviewModOff() {
+    try { return JSON.parse(this.settings.LIVEVIEW_MOD_OFF || '{}'); } catch { return {}; }
+  }
+
+  // A mod with web chat and Liveview both off never opens that connection (mod 2.8.0), so it can't say so there. Its uploads
+  // still say web chat is off: with that, and no connection, Liveview is off too. Asked at most once a minute.
+  noteUnlinked(webChat, agent, backend = '') {
+    const version = /mcstats-chat\/(\d+\.\d+\.\d+)/.exec(agent || '')?.[1];
+    if (webChat !== 'off' || !version || compareVersions(version, '2.8.0') < 0 || backend in this.liveviewModOff()) return;
+    const now = Date.now();
+    this.unlinkedAsked ??= new Map();
+    if (now - (this.unlinkedAsked.get(backend) || 0) < 60_000) return;
+    this.unlinkedAsked.set(backend, now);
+    const env = this.serverEnv();
+    if (!env.LINK) return;
+    this.ctx.waitUntil((async () => {
+      const { linked } = await (await env.LINK.get(env.LINK.idFromName(linkName(backend))).fetch('https://link/status')).json();
+      // (it may have connected, and said it's on, while this was asked)
+      if (!linked && !((this.liveOnAt?.get(backend) || 0) >= now)) this.noteLiveviewMod(false, backend);
+    })().catch((err) => console.error('liveview off:', err.message)));
+  }
+
+  // The pages nobody gets, admins included, and why: { chat_log, combat, liveview }, each ['site'] (switched off by its admins on
+  // the website), ['mod'] (in the mod's config: record_chat=false, liveview=false) or both; a page that's on isn't there. On a
+  // network the mod's word counts only when every backend that isn't hidden has it off. Liveview has to have been off for a
+  // minute: a mod that's starting says so too, until its Liveview is ready.
+  async pagesOff() {
+    const chat = this.unrecordedList(), late = Date.now() / 1000 - LIVEVIEW_OFF_AFTER;
+    const live = Object.entries(this.liveviewModOff()).filter(([, since]) => since <= late).map(([b]) => b);
+    const shown = chat.length || live.length ? (await listBackends(this.db)).filter((b) => !b.hidden) : [];
+    const all = (off) => shown.length > 0 && shown.every((b) => off.includes(b.id));
+    const why = (key, mod) => [...(this.settings[key] === '1' ? ['site'] : []), ...(mod ? ['mod'] : [])];
+    const out = { chat_log: why('CHAT_LOG_OFF', all(chat)), combat: why('COMBAT_OFF', false), liveview: why('LIVEVIEW_OFF', all(live)) };
+    return Object.fromEntries(Object.entries(out).filter(([, v]) => v.length));
+  }
+
+  // For its relays, while someone watches (src/live/liveview.js recheck).
+  liveviewSwitchedOff() {
+    return this.settings.LIVEVIEW_OFF === '1';
   }
 
   // Changes from /new's settings step. Returns info(), or { error }.
@@ -544,6 +592,8 @@ export class Tenant extends DurableObject {
         clean[k] = v;
       } else if (k === 'PUBLIC' || k === 'INDEXABLE') {
         clean[k] = v === '1' || v === 'true' ? '1' : '';
+      } else if (k === 'CHAT_LOG_OFF' || k === 'COMBAT_OFF' || k === 'LIVEVIEW_OFF') {
+        clean[k] = v === '1' ? '1' : '';
       } else if (k === 'ACCENT') {
         const a = cleanAccent(v);
         if (v && !a) return { error: 'The accent is blue, green, or a color like #3d8a26.' };
@@ -770,13 +820,13 @@ export class Tenant extends DurableObject {
   // member: the signed-in account has a role here. admin: it may open the
   // admin pages here (so the page gets their dictionary too, src/index.js). moderate: it may open Admin → Moderation.
   // view: one of its pages is being opened, which is counted; slow: past its limit of those, so this page, unless it's a member's,
-  // isn't to update by itself (src/usage/meter.js). unrecorded: with view, whether the server records no chat (chatUnrecorded)
+  // isn't to update by itself (src/usage/meter.js). off: with view, the pages nobody gets (pagesOff)
   async gate(proof, { view = false } = {}) {
     const who = await this.access(proof);
     const perms = who?.email ? await loadPerms(this.serverEnv(), { email: who.email }) : null;
     if (view && who) this.meter.add('views');
     const slow = view && !perms?.role && this.meter.over('views');
-    return { who, slow, member: !!perms?.role, admin: !!perms?.admin, moderate: canModerate(perms), tenant: this.tenant, settings: { ...this.settings }, backends: await this.shownBackends(), unrecorded: view && await this.chatUnrecorded() };
+    return { who, slow, member: !!perms?.role, admin: !!perms?.admin, moderate: canModerate(perms), tenant: this.tenant, settings: { ...this.settings }, backends: await this.shownBackends(), off: view ? await this.pagesOff() : {} };
   }
 
   // One row of an account's "Your servers" list (src/accounts/myservers.js): what the account is here, and who's on now.
@@ -981,6 +1031,7 @@ export class Tenant extends DurableObject {
       this.noteWebChat(request.headers.get('X-MCS-Web-Chat'));
       this.noteRecordChat(request.headers.get('X-MCS-Record-Chat'), backend || '');
       this.noteAgent(request.headers.get('User-Agent'), backend);
+      this.noteUnlinked(request.headers.get('X-MCS-Web-Chat'), request.headers.get('User-Agent'), backend || '');
       // while the server's old data is being copied in, uploads wait (the mod keeps them and tries again)
       if (paused) return json({ error: 'paused' }, 503);
       // AUTO_EXTENSION: an upload that finds what an extension is for switches it on, once (src/pages/extensions.js `auto`)
