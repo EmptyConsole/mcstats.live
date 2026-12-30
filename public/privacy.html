@@ -67,7 +67,7 @@
   <main id="site-main" class="site-main">
     <article class="card site-card legal">
       <h1 class="site-title">Privacy Policy</h1>
-      <p class="legal-date">Effective December 29, 2026</p>
+      <p class="legal-date">Effective December 30, 2026</p>
 
       <p><a href="https://mcstats.live">mcstats.live</a> (“mcstats” for short) shows who plays on Minecraft servers and when. It is made up of
         this website, a server mod and plugin (“the mod”), and a Discord app (“the bot”). It is run by Empty Console
@@ -154,6 +154,12 @@
         players’ IP addresses. While a server is connected, the mod tells everyone in game that the server’s stats are
         tracked by mcstats, with a link to the server’s page.</p>
 
+      <p>To estimate how many different people play across all the servers on mcstats, each server’s player UUIDs are turned into
+        keyed hashes, and those into a short statistical summary of that server. We keep the summary, not the hashes. It has no
+        names or UUIDs in it and isn’t a list of players, or of which servers anyone plays on. It’s replaced about every hour, and
+        only we see the estimate. On a server with few players, a summary could hint at whether a particular player is among
+        them, so we keep the summaries private and don’t use them for anything else.</p>
+
       <h3 class="legal-h3">If you use the Discord bot</h3>
       <p>The bot is added with the <code>bot</code> and <code>applications.commands</code> permissions only. It does not
         request your Discord email address, and it does not read the messages in your channels. It collects:</p>
@@ -191,7 +197,8 @@
           when your password changes or Google sign-in is added to your account. If you own or run a server, we also email you
           when it’s close to a usage limit, which you can switch off on its Usage page. We don’t send anything else.</li>
         <li>To prevent abuse: rate limits, and blocking people who break the <a href="/terms">Terms of Service</a>.</li>
-        <li>To understand how mcstats is used (overall counts) and fix problems.</li>
+        <li>To understand how mcstats is used (overall counts, such as about how many different players there are across all
+          servers) and fix problems.</li>
       </ul>
       <p>If you’re in the European Economic Area or the UK, our legal bases are:</p>
       <ul>
@@ -255,6 +262,7 @@
           delete it.</li>
         <li><b>Discord</b>: a server’s Discord link, webhooks and queued posts are deleted when it’s unlinked. Posts
           waiting to go to Discord are kept for at most 7 days. Linking codes expire after 10 minutes.</li>
+        <li><b>Player-count summaries</b>: replaced about every hour, and deleted with the server.</li>
         <li><b>Rate-limit counters</b>: minutes to hours.</li>
         <li><b>Request logs</b> at Cloudflare: a few days.</li>
       </ul>

@@ -1,7 +1,7 @@
 // Site analytics (src/site/siteanalytics.js, src/site/census.js, src/site/sitecounts.js): who may see it (and what everyone else
 // sees instead), the census of the servers and what it keeps, counting devices without telling them apart,
 // active accounts, mod downloads, baselines and viewers.
-import { env, SELF } from 'cloudflare:test';
+import { env, runInDurableObject, SELF } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { accountCookie, call, makeServer, ORIGIN } from '../helpers.js';
 import { tenantStub } from '../../src/core/tenantenv.js';
@@ -81,6 +81,18 @@ describe('the census of the servers', () => {
     const op = await accountCookie(OPERATOR);
     expect((await census(op)).asked).toBe(2);
     expect((await data(op)).totals.week).toEqual({ players: { now: 3, was: 2 }, servers: { now: 2, was: 1 }, missing: 0 });
+    // and different players, someone on both servers once: this week p2 and whoever else, last week by now
+    const ids = async (stub, q, ...p) => runInDurableObject(stub, (_o, s) => s.storage.sql.exec(q, ...p).toArray().map((r) => r.uuid));
+    const both = [...await ids(a, 'SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ?', from), ...await ids(b, 'SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ?', from)];
+    const { totals } = await data(op);
+    expect(totals.different).toMatchObject({ now: new Set(both).size, was: 2, missing: 0 });
+    // the sketches stay in the directory, and hold no player's id
+    expect(JSON.stringify(totals)).not.toContain('sketch');
+    const kept = await env.DIRECTORY.prepare('SELECT data FROM server_census').all();
+    for (const r of kept.results) expect(JSON.parse(r.data).sketch.now).toMatch(/^s([A-Za-z0-9_-]{3})*$/);
+    // a server whose census is from before there were sketches is said to be missing, not counted as none
+    await env.DIRECTORY.prepare("UPDATE server_census SET data = json_remove(data, '$.sketch') WHERE server_id = (SELECT MIN(server_id) FROM server_census)").run();
+    expect((await data(op)).totals.different.missing).toBe(1);
   });
 
   it('starts weeks at midnight on Monday in the time zone, also when the clocks change', () => {

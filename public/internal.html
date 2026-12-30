@@ -55,6 +55,10 @@
     .sa-tiles .tile-sub b { color: var(--ink-2); font-weight: 600; }
     .sa-tiles.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .sa-tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* an odd tile out takes the whole last row, so there's no hole beside it; five go in one row where there's room */
+    .sa-tiles.two .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    @media (min-width: 1001px) { .sa-tiles.five { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+    @media (max-width: 1000px) { .sa-tiles.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sa-tiles.five .tile:last-child { grid-column: 1 / -1; } }
     .tile[title] { cursor: default; }
     .sa-tiles .sa-up .tile-value { color: var(--good); }
     .sa-tiles .sa-down .tile-value { color: var(--critical); }

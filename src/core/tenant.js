@@ -39,6 +39,7 @@ import { TEAM_SOURCES, TEAM_USES, TEAM_WORDS } from '../stats/teamsync.js';
 import { cleanBackend, handleNetwork, linkName, listBackends, shownBackends } from '../stats/backends.js';
 import { configFor, uploadOrigin } from '../site/site.js';
 import { cleanAddress } from '../site/status.js';
+import { sketcher } from '../site/playersketch.js';
 import { chatLinkOf, cleanChatLink, noteLink } from '../accounts/chatlink.js';
 import { notePlayer } from '../accounts/picture.js';
 import { connectedPlayer } from '../accounts/connect.js';
@@ -916,6 +917,15 @@ export class Tenant extends DurableObject {
     const discord = sql.exec('SELECT guild_id FROM discord_link WHERE id = 1').toArray()[0];
     let extensions = [];
     try { extensions = extensionList(this.settings); } catch { /* none */ }
+    // Minecraft players: everyone ever seen, everyone with a session ending in the last 1, 7 and 30 days, and how many
+    // different ones were on this week so far, and last week up to this same moment of it. With some of them a sketch,
+    // which the site's count of different players across servers is made from: it names nobody (src/site/playersketch.js)
+    const who = (q, ...p) => sql.exec(q, ...p).toArray().map((r) => r.uuid);
+    const all = who('SELECT uuid FROM players');
+    const d7 = who('SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ?', since(7));
+    const thisWeek = week && who('SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ?', week.from);
+    const lastWeek = week && who('SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ? AND start_ts <= ?', week.was_from, week.was_from + now - week.from);
+    const sketch = sketcher(this.env);
     return {
       created_at: Number(this.settings.CREATED_AT) || null,
       public: this.settings.PUBLIC === '1',
@@ -926,18 +936,17 @@ export class Tenant extends DurableObject {
       first_upload_at: Number(this.settings.FIRST_UPLOAD_AT) || null,
       last_upload_at: Number(this.settings.LAST_UPLOAD_AT) || null,
       members,
-      // Minecraft players: everyone ever seen, and everyone with a session ending in the last 1, 7 and 30 days
       players: {
-        total: count('SELECT COUNT(*) AS n FROM players'),
+        total: all.length,
         d1: count('SELECT COUNT(DISTINCT uuid) AS n FROM sessions WHERE end_ts >= ?', since(1)),
-        d7: count('SELECT COUNT(DISTINCT uuid) AS n FROM sessions WHERE end_ts >= ?', since(7)),
+        d7: d7.length,
         d30: count('SELECT COUNT(DISTINCT uuid) AS n FROM sessions WHERE end_ts >= ?', since(30)),
       },
-      // and how many different ones were on this week so far, and last week up to this same moment of it
-      seen: week && {
-        monday: week.monday,
-        now: count('SELECT COUNT(DISTINCT uuid) AS n FROM sessions WHERE end_ts >= ?', week.from),
-        was: count('SELECT COUNT(DISTINCT uuid) AS n FROM sessions WHERE end_ts >= ? AND start_ts <= ?', week.was_from, week.was_from + now - week.from),
+      seen: week && { monday: week.monday, now: thisWeek.length, was: lastWeek.length },
+      sketch: {
+        total: await sketch(all),
+        d7: await sketch(d7),
+        ...(week && { now: await sketch(thisWeek), was: await sketch(lastWeek) }),
       },
       online: online ? { status: online.status, n: online.online } : null,
       // chat lines the mod logged in the last 7 days (players talking, not joins or deaths)

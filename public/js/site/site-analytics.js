@@ -811,6 +811,7 @@
       + 'Page views, accounts, people and devices are kept by the day, so for them last week’s share of today is worked out from the time of day.'),
     h('div', { class: 'tiles sa-tiles two' },
       weekTile('Minecraft players seen', T.week.players, 'Players who were on a server in the week, added up across servers (someone on two servers counts twice).'),
+      differentTile(),
       weekTile('Active servers', T.week.servers, 'Servers with at least one player on in the week.'),
       viewsTile(),
       accountsTile(),
@@ -860,6 +861,16 @@
 
   // Players or servers seen: { now, was }, which each server counts to the same moment of both weeks.
   const weekTile = (name, week, title) => changeTile(name, week.now, week.was, '', D.today, title);
+
+  // About how many different players those are (src/site/playersketch.js), once every server has sent its part.
+  const DIFFERENT = 'someone on several servers counted once. An estimate, usually within 2%: servers send a summary that names nobody. Alt accounts count separately.';
+  const waiting = (n) => `${fmt(n)} server${n === 1 ? '' : 's'} not counted yet`;
+  function differentTile() {
+    const d = D.totals.different;
+    const title = `About how many different Minecraft players were on in the week, ${DIFFERENT}`;
+    if (d.missing) return noCompare('Different players, est.', title, waiting(d.missing));
+    return changeTile('Different players, est.', d.now, d.was, '≈', D.today, title);
+  }
 
   // Accounts used, from each day's snapshot (written over every hour, so it ends up as the count when that day ended).
   function accountsTile() {
@@ -1097,10 +1108,13 @@
   function serversSection() {
     const T = D.totals;
     const out = [h('h2', { class: 'sa-section', text: 'Servers' })];
-    out.push(h('div', { class: 'tiles sa-tiles' },
+    out.push(h('div', { class: 'tiles sa-tiles five' },
       tile('Active this week', fmt(T.servers_active_7d), `${pct(T.servers_active_7d, T.servers)} of servers`, 'The mod uploaded something, or a player was seen, in the last 7 days.'),
       tile('Players on now', fmt(T.online_now), `on ${fmt(T.servers_online_now)} server${T.servers_online_now === 1 ? '' : 's'}`),
       tile('Minecraft players', fmt(T.players.total), [h('b', { text: fmt(T.players.d7) }), ' played this week'], 'Players each server has seen, added up across servers (someone on two servers counts twice).'),
+      tile('Different players, est.', T.different.missing ? '–' : `≈${fmt(T.different.total)}`,
+        T.different.missing ? waiting(T.different.missing) : [h('b', { text: `≈${fmt(T.different.d7)}` }), ' played this week'],
+        `About how many different Minecraft players there are across every server, ${DIFFERENT}`),
       tile('Chat lines', fmt(T.chat_7d), 'logged in the last 7 days'),
     ));
     const funnel = [
@@ -1382,7 +1396,7 @@
     return [h('h2', { class: 'sa-section', text: 'How this is counted' }), h('section', { class: 'card sa-priv' },
       h('p', {}, h('b', { text: 'Devices' }), ': each browser keeps, in its own storage, the day, week and month it was last counted, and sends those back once a day. The site adds one to each period it is behind on. No id, cookie, address or browser details are stored, so devices can be counted but never told apart or followed. With it comes whether the page was light or dark and what the device is set to, counted the same way. Browsers with Do Not Track or Global Privacy Control are left out.'),
       h('p', {}, h('b', { text: 'Accounts' }), ': the last day each account used the site (a day, not a time). Roles across servers come from a census of each server’s members, which keeps keyed hashes of their emails, never the emails, matched against the accounts here and then forgotten.'),
-      h('p', {}, h('b', { text: 'Servers, the mod and Discord' }), ': counts and version numbers from each server’s own objects, asked once an hour (Refresh asks now). No server names, player names or chat leave them. Downloads are counted one per address and jar a day, with the address only ever as an unreadable rate-limit key.'),
+      h('p', {}, h('b', { text: 'Servers, the mod and Discord' }), ': counts and version numbers from each server’s own objects, asked once an hour (Refresh asks now). No server names, player names or chat leave them. For the estimate of different players, each server sends a summary that names nobody and lists no players; put together, they say about how many different ones there are. Downloads are counted one per address and jar a day, with the address only ever as an unreadable rate-limit key.'),
       h('p', {}, 'Everything is aggregate. This page shows nothing about a single person or server that its owner couldn’t see on their own pages.'))];
   }
 

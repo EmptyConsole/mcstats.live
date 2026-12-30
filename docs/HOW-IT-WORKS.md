@@ -1650,10 +1650,10 @@ because they live behind sign-in or inside each server's own objects. Nothing on
 
 | Section | What | Where it comes from |
 | --- | --- | --- |
-| Growth | This week so far (from Monday) against last week up to the same day and time, in percent: Minecraft players seen, active servers (a player was on), accounts used, page views, people (estimated) and devices. The last four are kept by the day, so last week's share of today goes by the time of day (`byNow` in `public/js/site/site-analytics.js`); accounts and servers, total and above your baseline, as charts with the baseline as a dashed line | players and active servers: each server's sessions, by the census (`week` in `aggregate`); accounts: `accounts_active` in `site_snapshots`; page views: Cloudflare's daily count for the zone, UTC days, bots included (`pageViewWeeks` in `src/site/performance.js`, with `CF_STATS_TOKEN`); people and devices: `gap:` counters in `site_counts`, and active accounts from each day's snapshot (`weekSeen`); `accounts.created_at`, `servers.created_at` (whole history); baselines in `site_baselines` |
+| Growth | This week so far (from Monday) against last week up to the same day and time, in percent: Minecraft players seen, about how many different ones, active servers (a player was on), accounts used, page views, people (estimated) and devices. Accounts, page views, people and devices are kept by the day, so last week's share of today goes by the time of day (`byNow` in `public/js/site/site-analytics.js`); accounts and servers, total and above your baseline, as charts with the baseline as a dashed line | players and active servers: each server's sessions, by the census (`week` in `aggregate`); different players: the census's sketches (`different`); accounts: `accounts_active` in `site_snapshots`; page views: Cloudflare's daily count for the zone, UTC days, bots included (`pageViewWeeks` in `src/site/performance.js`, with `CF_STATS_TOKEN`); people and devices: `gap:` counters in `site_counts`, and active accounts from each day's snapshot (`weekSeen`); `accounts.created_at`, `servers.created_at` (whole history); baselines in `site_baselines` |
 | People | Devices by day, week and month (signed in, never signed in, opened a dashboard, new), an estimate of people, and devices on light vs dark (the site's theme and the system setting) | `site_counts` from `public/js/analytics/visit.js`; active accounts from `accounts.seen_day` |
 | Accounts | Active today, this week, this month; what accounts are across servers (player only, admin only, owner only, mixed, in no server); servers per account; members invited by email with no account yet | the census, matched against `accounts` |
-| Servers | From created to active (finished setup, mod connected, active in 30 days, 7 days, 24 hours, players on now); public or private, address set, Discord linked; members and Minecraft players per server; players and chat lines across the site | the census and the directory |
+| Servers | From created to active (finished setup, mod connected, active in 30 days, 7 days, 24 hours, players on now); public or private, address set, Discord linked; members and Minecraft players per server; players (added up, and about how many different ones) and chat lines across the site | the census and the directory |
 | Mod | Servers with the mod connected now and this week; versions in use (and how many are on the latest); Minecraft versions; downloads by day and by jar | the census (each server's mod connection), `site_counts` |
 | Discord bot | Discord servers the bot is in (Discord's own count), how many are linked to a server, feeds switched on, Discord users linked to players | `GET /applications/@me`, `discord_guilds`, the census |
 | Trends | Active servers, players this week, accounts active this month, servers with the mod connected, one point a day | `site_snapshots` |
@@ -1718,6 +1718,14 @@ on the page asks every server now; the page asks the stale ones by itself when i
 - **The census** has no names (of servers, players or members) and no emails: members come as keyed hashes of their
   emails (`emailTag` in `src/accounts/session.js`, keyed with `SESSION_SECRET`), matched against the accounts' own when the
   page is drawn and then forgotten.
+- **Different players, estimated** (`src/site/playersketch.js`): someone on two servers counts twice in the players added
+  up, so each server's census also has a HyperLogLog sketch of its players (ever, the last 7 days, this week and last).
+  Their UUIDs are hashed with a key from `SESSION_SECRET` inside the server's own object, and only 4,096 small numbers
+  leave it: no names, UUIDs or hashes, and nothing saying who plays where. Put together, the sketches give the number of
+  different players, give or take about 1.6%. With the key, a small server's sketch could hint at whether one player is on
+  it, so sketches stay in `server_census` and only the totals reach the page. An alt counts as another player, even where
+  a server has merged them; on cracked servers the UUID comes from the name, so the same name on two of them is one
+  player, and someone on a cracked and a premium server is two. The privacy policy describes this: change them together.
 - **Downloads** of `/downloads/*.jar` count once per address and jar a day (browsers apart from curl, wget and the
   like); the address is only ever a hashed rate-limit key, never stored. Crawlers and resumed downloads aren't counted.
 
