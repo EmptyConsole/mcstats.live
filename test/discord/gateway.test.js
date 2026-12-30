@@ -9,8 +9,10 @@ const stub = () => env.DISCORD_GATEWAY.get(env.DISCORD_GATEWAY.idFromName(`test-
 const inside = (fn) => runInDurableObject(stub(), fn);
 const settle = () => new Promise((r) => setTimeout(r, 30));
 
-// (only the date is faked, so that the tests pass at any hour; timers run as they are)
-const at = (hour, minute = 0) => vi.setSystemTime(Date.UTC(2026, 11, 30, hour, minute));
+// (only the date is faked, so that the tests pass at any hour; timers run as they are. The day is far ahead because alarms go by the
+// real clock: one set for a day that's gone by goes off at once, in the middle of a test)
+const day = (hour, minute = 0) => Date.UTC(2100, 0, 1, hour, minute);
+const at = (hour, minute = 0) => vi.setSystemTime(day(hour, minute));
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -110,11 +112,11 @@ describe('the bot’s status', () => {
     await settle();
     expect(sockets[0].code).toBe(1000);
     expect(o.state()).toEqual({ connected: false, error: null });
-    expect(await state.storage.getAlarm()).toBe(Date.UTC(2026, 11, 30, REST.to));
+    expect(await state.storage.getAlarm()).toBe(day(REST.to));
     at(REST.to - 1, 59);
     await o.ensure(); // the hourly cron
     expect(sockets).toHaveLength(1);
-    expect(await state.storage.getAlarm()).toBe(Date.UTC(2026, 11, 30, REST.to));
+    expect(await state.storage.getAlarm()).toBe(day(REST.to));
     at(REST.to);
     await o.alarm();
     await hello(sockets[1]);
