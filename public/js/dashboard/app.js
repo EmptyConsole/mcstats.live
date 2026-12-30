@@ -4772,6 +4772,15 @@ function renderRegulars(d) {
     el('p', { class: 'reg-note', text: L('A regular played on {days} or more of their last 30 days on. These haven’t been on for {gone} days or more.', { days: r.min_days, gone: r.gone_days }) }));
 }
 
+// The fade at the bottom of the list is only for when there's more below: gone at its end, and when everything fits.
+{
+  const box = $('.reg-scroll'), fade = () => syncLeaderboardFade(box);
+  box.addEventListener('scroll', fade, { passive: true });
+  const seen = new ResizeObserver(fade); // names come, the window narrows, or the page is opened
+  seen.observe(box);
+  seen.observe($('#regulars'));
+}
+
 // Join addresses, for the server's admins: each address players connected with, how many came in through it (and how
 // many of them were new), and the sessions begun there.
 async function renderJoins() {

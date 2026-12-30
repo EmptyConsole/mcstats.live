@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-30 · ShyGuyGameDev
+## 2026-12-30 · ShyGuyGameDev · 2x commits
+
+### Activity: the text under Regulars who stopped no longer fades out
+
+#### Website
+
+- Regulars who stopped: the last lines are readable now. They only fade when there’s more to scroll to.
 
 ### Chat log, Combat and Liveview pages: switch them off for everyone, admins included
 
