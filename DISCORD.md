@@ -182,7 +182,7 @@ All in `src/discord/` unless it says otherwise.
 | Install | `install.js` | Adding the bot, Discord's answer, and the page that links a player. |
 | Discord API | `api.js` | A small REST client: requests with the bot's token or a webhook's, permissions, errors in plain words. |
 | `DiscordRelay` | `relay.js` | A Durable Object per server. It holds the queue of posts, the status message, the daily summary, and which message each event went out in, for deletes. |
-| `DiscordGateway` | `gateway.js` | One Durable Object for the app, holding the Gateway WebSocket. It shows the bot as online with its status ("checking out stats"), asks for no intents, heartbeats on its alarm and resumes after a deploy. The hourly cron starts it, and it opens at most 200 new sessions a day. It's offline from 08:00 to 14:00 UTC (`REST`). |
+| `DiscordGateway` | `gateway.js` | One Durable Object for the app, holding the Gateway WebSocket. It shows the bot as online with its status ("Checking out mcstats.live"), asks for no intents, heartbeats on its alarm and resumes after a deploy. The hourly cron starts it, and it opens at most 200 new sessions a day. It's offline from 08:00 to 14:00 UTC (`REST`). |
 | Admin → Discord | `admin.js`, and `renderDiscordAdmin` in `public/js/dashboard/app.js` | The admin page's API and the page. |
 | Scripts | `scripts/discord/` | Registering commands, setting the app up, drawing its emojis. |
 

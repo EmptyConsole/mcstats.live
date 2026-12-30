@@ -24,6 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2026-12-29 · ShyGuyGameDev
+
+### Discord bot: its status says "Checking out mcstats.live"
+
+#### Discord bot
+
+- The status under the bot's name is now “Checking out mcstats.live”.
+
 ## 2026-12-30 · automagicle · 2x commits
 
 ### Who's online: a page that has stopped responding is let go of after 100 seconds
