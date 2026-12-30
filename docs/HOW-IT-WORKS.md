@@ -1982,7 +1982,8 @@ connections; the page reconnects by itself.
   the mod's WebSocket, which sleeps between messages (it wakes for the mod's ping every 30 seconds, about
   2,900 short wake-ups a day, so a connection lost in a deploy is noticed and remade).
   The live online list uses a second one (`Presence`), woken by the mod's reports (about every 20 seconds while the
-  server's up) and holding the pages' WebSockets, which also sleep between updates. Liveview uses a third
+  server's up) and holding the pages' WebSockets, which also sleep between updates. A page that hasn't pinged for 100 seconds is let go of, because messages waiting for
+  one that stopped reading would keep the object awake. Liveview uses a third
   (`LiveRelay`), which only works while an admin or a visitor is watching (see [Liveview](#liveview) for what that costs).
   The Discord bot's posts (`DiscordRelay`), Moderation's recordings (`RewindStore`) and the copy of the world visitors see
   (`LiveCopy`) each have an object too, on the servers that use them.

@@ -24,6 +24,11 @@
 // storage so a wake-up doesn't need the database. Hidden players are left out and other accounts are
 // shown as the player they belong to, as everywhere else.
 //
+// That only holds while what's sent gets there. A page that stops reading but never says goodbye (a laptop asleep, a phone
+// that suspended the tab) leaves messages waiting for it, and an object with those can't sleep: each more list makes it
+// worse, and once it's stuck even closing the connection doesn't help. So a page that hasn't pinged for QUIET_MS is let go
+// before much has piled up (dropQuiet). One that wakes up later connects again by itself.
+//
 // The same connection carries the rest of what a page should hear about at once:
 //   - whispers (src/stats/whisper.js), to the pages of the two people in each;
 //   - who has the dashboard open (each page says who's signed in when it connects), which pages use to
@@ -42,6 +47,7 @@ const INFO_MS = 5 * 60_000; // hidden players and aliases are read again after t
 const JOIN_MEMORY_MS = 120_000; // a join line older than this doesn't give anyone's start time
 const SESSION_GAP = 210; // as in poll.js
 const MAX_VIEWERS = 200;
+const QUIET_MS = 100_000; // pages ping every 30 seconds, or once a minute in a background tab
 
 export const presence = (env) => env.PRESENCE.get(env.PRESENCE.idFromName('server'));
 
@@ -85,13 +91,13 @@ export class Presence extends DurableObject {
 
     if (path === '/watch') {
       if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return json({ error: 'expected a WebSocket' }, 426);
-      const viewers = this.ctx.getWebSockets();
+      const viewers = this.pages();
       if (viewers.length >= MAX_VIEWERS) viewers[0].close(4001, 'too many viewers');
       const [client, server] = Object.values(new WebSocketPair());
       // who's signed in on that page (set by src/core/api.js): { ign } for a roster player, { admin: true }, or {}
       let viewer = {};
       try { viewer = JSON.parse(request.headers.get('X-Viewer') || '{}') || {}; } catch {}
-      server.serializeAttachment({ ign: typeof viewer.ign === 'string' ? viewer.ign : null, admin: viewer.admin === true, staff: viewer.staff === true });
+      server.serializeAttachment({ ign: typeof viewer.ign === 'string' ? viewer.ign : null, admin: viewer.admin === true, staff: viewer.staff === true, at: Date.now() });
       this.ctx.acceptWebSocket(server);
       await this.syncWeb();
       server.send(JSON.stringify(await this.view(viewer.staff === true)));
@@ -115,6 +121,7 @@ export class Presence extends DurableObject {
     // a backend's list: { backend, players: [{ uuid, name, afk?, vanished? }], stopping }, already checked by src/stats/online.js
     if (path === '/report' && body && Array.isArray(body.players)) {
       const now = Date.now();
+      await this.dropQuiet(now);
       const before = this.key(), beforeVanished = this.key(this.st.vanished);
       const prev = new Set([...this.st.players, ...this.st.vanished].map((p) => p.uuid));
       const wasVanished = new Set(this.st.vanished.map((p) => p.uuid));
@@ -358,14 +365,31 @@ export class Presence extends DurableObject {
 
   // changed: whether what everyone sees changed; vanishedChanged: whether who's vanished did, which only admins' pages hear of.
   async broadcast(changed, vanishedChanged = false) {
-    if (!this.ctx.getWebSockets().length) return;
+    if (!this.pages().length) return;
     this.send(JSON.stringify({ ...(await this.view(true)), changed: changed || vanishedChanged }), (v) => !!v.staff);
     if (changed || !vanishedChanged) this.send(JSON.stringify({ ...(await this.view()), changed }), (v) => !v.staff);
   }
 
+  // The open pages' sockets. One let go of stays in getWebSockets() until its page answers, which it may never do.
+  pages() {
+    return this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN);
+  }
+
+  // Lets go of pages that have stopped pinging (see the top). Done with each list from the mod, which is what would pile up.
+  async dropQuiet(now) {
+    let dropped = false;
+    for (const ws of this.pages()) {
+      const heard = Math.max(this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0, ws.deserializeAttachment()?.at ?? 0);
+      if (!heard || now - heard <= QUIET_MS) continue;
+      try { ws.close(4002, 'went quiet'); } catch {}
+      dropped = true;
+    }
+    if (dropped) await this.syncWeb();
+  }
+
   // To every open page, or those whose viewer (who's signed in there) passes `to`.
   send(msg, to = null) {
-    for (const ws of this.ctx.getWebSockets()) {
+    for (const ws of this.pages()) {
       if (to && !to(ws.deserializeAttachment() || {})) continue;
       try { ws.send(msg); } catch {}
     }
@@ -374,7 +398,7 @@ export class Presence extends DurableObject {
   // The roster players with the dashboard open, one each (leaving out a page that's closing).
   webNames(closing = null) {
     const names = new Map();
-    for (const ws of this.ctx.getWebSockets()) {
+    for (const ws of this.pages()) {
       if (ws === closing) continue;
       const ign = ws.deserializeAttachment()?.ign;
       if (ign) names.set(ign.toLowerCase(), ign);

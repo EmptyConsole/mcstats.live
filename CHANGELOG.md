@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-30 · automagicle
+## 2026-12-30 · automagicle · 2x commits
+
+### Who's online: a page that has stopped responding is let go of after 100 seconds
+
+#### Website
+
+- A page left open on a sleeping computer or phone no longer counts as someone on the website, such as in the names suggested after `/w`. It connects again by itself when they come back.
 
 ### Discord bot: its status is offline from 08:00 to 14:00 UTC, to save on running costs
 
