@@ -24,7 +24,17 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · automagicle · 2x commits
+## 2026-12-31 · automagicle · 3x commits
+
+### Networks: the top bar keeps its brightness in a server's color, and clicks on the empty background give off pixels
+
+#### Website
+
+- On a network with one server picked, the top bar is about as dark (or as light) as it normally is, just in that server's hue, and
+  no longer has a colored line under it.
+- Clicking an empty part of a server's page gives off a few small pixels in the page's accent color. With one server of a network
+  picked they're in that server's color, and on **Online now** with all servers shown they're in every server's. There are none on text, on
+  anything the click does something to, or for people whose device asks for less motion.
 
 ### Networks: with one server picked, the Activity page's totals and weeks are that server's own
 

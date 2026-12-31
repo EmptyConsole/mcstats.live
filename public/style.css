@@ -4991,9 +4991,15 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .mc-select-count { flex: none; margin-left: 7px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted); }
 .bk-top .mc-select-count { color: var(--ink-2); }
 .net-one .bk-top .mc-select-count { color: inherit; }
-/* one server picked: the bar takes on a little of its colour, unless its admins switched that off (Admin → Network) */
+/* one server picked: the bar is about as dark (or light) as it always is, but of that server's hue, and with no line under it,
+   unless its admins switched that off (Admin → Network). A browser that can't has a little of the colour mixed in. */
 .top { --bar-now: var(--bar); }
-.top.net-tint { --bar-now: color-mix(in srgb, var(--bk) 18%, var(--bar)); border-bottom-color: color-mix(in srgb, var(--bk) 55%, var(--edge)); }
+.top.net-tint { --bar-now: color-mix(in srgb, var(--bk) 9%, var(--bar)); border-bottom-color: transparent; }
+@supports (color: oklch(from red l c h)) {
+  .top.net-tint { --bar-now: oklch(from var(--bk) 0.945 min(c, 0.03) h); }
+  :root[data-theme="dark"] .top.net-tint { --bar-now: oklch(from var(--bk) 0.195 min(c, 0.045) h); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .top.net-tint { --bar-now: oklch(from var(--bk) 0.195 min(c, 0.045) h); } }
+}
 
 /* which server of a network something happened on: its name in its colour (from Admin → Network), after a square of it */
 .bk-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--bk-ink, var(--ink-2)); white-space: nowrap; vertical-align: 1px; }

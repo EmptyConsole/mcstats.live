@@ -1512,9 +1512,13 @@ const fx = (() => {
     }
     ctx.globalAlpha = 1;
     raf = parts.length ? requestAnimationFrame(frame) : 0;
+    if (!raf) cv.style.zIndex = '';
   }
 
   const api = {
+    // Until they're gone, the particles are over the top bar rather than under it.
+    raise() { cv.style.zIndex = '51'; },
+    count: () => parts.length,
     // One particle at viewport coordinates (x, y). Ranges are [min, max].
     spark(x, y, { colors, vx = [-20, 20], vy = [-40, -10], g = 0, life = [500, 900], size = [2, 3] }) {
       if (reducedMotion()) return;
@@ -1541,6 +1545,77 @@ const fx = (() => {
 const burstUp = (node) => fx.burst(node.getBoundingClientRect(), {
   colors: FX.green, count: 18, vx: [-60, 60], vy: [-120, -30], g: 40, life: [600, 1100], size: [2, 4],
 });
+// A click on the page's empty background, one that does nothing, gives off a few pixels. They're shades of the accent; with one
+// server of a network picked, of that server's colour; and where the page says who's online on all of them, of every server's.
+{
+  const CLICKABLE = 'a, button, input, select, textarea, label, summary, option, img, canvas, video, iframe, [contenteditable], [role="button"], [role="option"], [role="slider"], .tooltip, .toast, .lv-stage, .rw-stage, .ld-stage';
+  const MOST = 160; // particles at once, however fast someone clicks
+  // any CSS colour -> [r, g, b], as the browser paints it
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  const rgbOf = (css) => {
+    ctx.fillStyle = '#808080'; // (what's left if it can't read the next one)
+    ctx.fillStyle = css;
+    ctx.fillRect(0, 0, 1, 1);
+    return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  };
+  // one shade of a colour: the same hue, more or less saturated, lighter or darker (more darker ones by day, lighter ones by night)
+  const shade = ([r, g, b], dark) => {
+    const [x, y, z] = [r / 255, g / 255, b / 255];
+    const hi = Math.max(x, y, z), lo = Math.min(x, y, z), d = hi - lo, l = (hi + lo) / 2;
+    const h = !d ? 0 : hi === x ? ((y - z) / d + 6) % 6 : hi === y ? (z - x) / d + 2 : (x - y) / d + 4;
+    const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+    const by = dark ? -0.08 + Math.random() * 0.26 : -0.16 + Math.random() * 0.24;
+    return `hsl(${Math.round(h * 60)} ${Math.round(100 * Math.min(1, s * (0.65 + Math.random() * 0.6)))}% ${Math.round(100 * Math.min(0.9, Math.max(0.15, l + by)))}%)`;
+  };
+  const colorsAt = (target) => {
+    const one = bkOf(BK.on)?.color;
+    if (BK.on != null && one) return [one];
+    if (BK.list.length > 1 && target.closest('#now-online, #view-home [data-tile="online"]')) return BK.list.map((b) => b.color);
+    return [cssVar('--series-1')];
+  };
+  // is there a word of this element's own right there?
+  const onText = (target, x, y) => target instanceof SVGTextContentElement || [...target.childNodes].some((n) => {
+    if (n.nodeType !== 3 || !n.data.trim()) return false;
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    return [...range.getClientRects()].some((r) => x >= r.left - 3 && x <= r.right + 3 && y >= r.top && y <= r.bottom);
+  });
+  // Whether a press changed the page (closed a menu, kept a tooltip, picked something), whoever it was that listened for it: what
+  // opens, closes, comes or goes from the moment it's pressed until the click is over. Setting something to what it is isn't a change.
+  let down = null, did = false;
+  const note = (list) => { did ||= list.some((r) => (r.type === 'childList' ? r.addedNodes.length + r.removedNodes.length > 0 : r.target.getAttribute(r.attributeName) !== r.oldValue)); };
+  const seen = new MutationObserver(note);
+  window.addEventListener('pointerdown', (e) => {
+    seen.disconnect();
+    did = false;
+    down = e.isPrimary && e.button === 0 && !e.target.closest(CLICKABLE) ? [e.clientX, e.clientY] : null;
+    if (down) seen.observe(document.body, { subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter: ['hidden', 'class', 'open', 'aria-expanded', 'aria-pressed', 'aria-selected'] });
+  }, true);
+  window.addEventListener('pointercancel', () => { seen.disconnect(); down = null; }, true);
+  // (on the window, so everything else on the page has had the click first)
+  window.addEventListener('click', (e) => {
+    note(seen.takeRecords());
+    seen.disconnect();
+    const from = down, t = e.target, x = e.clientX, y = e.clientY;
+    down = null;
+    if (!from || did || !e.detail || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || reducedMotion()) return;
+    if (Math.hypot(x - from[0], y - from[1]) > 4 || !(t instanceof Element) || t.closest(CLICKABLE)) return; // dragged, or let go elsewhere
+    if (!['auto', 'default'].includes(getComputedStyle(t).cursor) || onText(t, x, y) || !(getSelection()?.isCollapsed ?? true)) return;
+    if (fx.count() > MOST) return;
+    const dark = getComputedStyle(document.documentElement).colorScheme === 'dark';
+    const base = colorsAt(t).map(rgbOf);
+    if (t.closest('.top')) fx.raise();
+    const n = 14, turn = Math.random() * 6.28;
+    for (let i = 0; i < n; i++) {
+      // all the way round, unevenly, a little more up than down, then drifting down as they fade
+      const a = turn + ((i + Math.random() * 0.9) / n) * 6.28, v = 35 + Math.random() * 85;
+      const vx = Math.cos(a) * v, vy = Math.sin(a) * v - 18;
+      fx.spark(x - 1 + Math.cos(a) * 4, y - 1 + Math.sin(a) * 4, { colors: [shade(base[i % base.length], dark)], vx: [vx, vx], vy: [vy, vy], g: 90, life: [380, 850], size: [2, 4] });
+    }
+  });
+}
 const burstDown = (node) => fx.burst(node.getBoundingClientRect(), {
   colors: FX.red, count: 18, vx: [-60, 60], vy: [-30, 30], g: 160, life: [600, 1100], size: [2, 4],
 });

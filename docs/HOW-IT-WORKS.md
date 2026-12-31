@@ -1260,8 +1260,8 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   returning players, the calendar, retention, regulars), where a player is new the first time they're on that backend. Both are kept in
   the cache by the backend's name, so they take only one the pages show (`shownParam`), and any other name is no filter.
   The top bar's server menu, beside the network's name in place of the status (app.js `setupBackendPick`; `syncServerPick` says how
-  many are on each), sets it for the whole page, kept in the browser. With one picked the menu is in its colour and the bar has
-  a tint of it (`syncServerTint`; `NETWORK_TINT` is `'0'` when an admin switched that off on Admin → Network). The
+  many are on each), sets it for the whole page, kept in the browser. With one picked the menu is in its colour and the bar is
+  of its hue, about as dark or light as ever (`syncServerTint`; `NETWORK_TINT` is `'0'` when an admin switched that off on Admin → Network). The
   online list, chat log, death log and chips tag each thing with its backend, a player's page shows their time on
   each, and a leave on one backend followed within 15 seconds by a join on another is one "went from … to …" line.
   Online now as heads has a row for each server with anyone on (`syncOnlineList`). With all servers shown, Players online and Daily activity have a **By server** view: each backend stacked in its colour, from
