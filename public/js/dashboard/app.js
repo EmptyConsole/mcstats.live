@@ -7985,7 +7985,8 @@ function factionTotals(rows, shown) {
 
 // On a network showing all its servers, a card's switch of its own: Total, or only what happened on one server. pick is where
 // this viewer's choice is kept for next time ('*' is Total: the unnamed server's id is ''), redraw draws the card again.
-//   mode() -> '*' or the server's id    rows(deaths) -> those that count    sync() -> brings the buttons up to date
+//   mode() -> '*' or the server's id    rows(deaths) -> those that count    sync(shown) -> brings the buttons up to date,
+//   out of sight where what's on show can't be told apart by server (shown: false)
 function serverSwitch(sel, pick, redraw) {
   const box = $(sel);
   const servers = BK.on == null && BK.list.length > 1 && !DUMMY ? BK.list : [];
@@ -8004,14 +8005,15 @@ function serverSwitch(sel, pick, redraw) {
   return {
     mode,
     rows: (list) => (mode() === '*' ? list : list.filter((d) => (d.backend ?? '') === mode())),
-    sync: () => {
-      box.hidden = !servers.length;
+    sync: (shown = true) => {
+      box.hidden = !servers.length || !shown;
       for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.v === mode()));
     },
   };
 }
 const scoreServer = serverSwitch('#cb-score-server', 'scoreServer', () => renderFactionBar());
 const chartServer = serverSwitch('#cb-chart-server', 'combatChartServer', () => renderCombatChart());
+const boardServer = serverSwitch('#cb-lb-server', 'combatBoardServer', () => renderCombatLeaderboard());
 
 // One long bar of every death. With two teams it's a tug of war: left of the divider is every death
 // of the second team (the ones nobody on the other side caused, hatched; then its own team kills;
@@ -8571,9 +8573,10 @@ function renderCombatLeaderboard() {
   const root = $('#cb-leaderboard');
   const board = archived() ? null : extensions('combatBoard')[0] || null;
   const ext = combatSourceSwitch(board) === 'ext';
+  boardServer.sync(!ext); // (an extension's count is the whole network's)
   const cols = ext ? [COMBAT_COLS[0], ...board.cols] : COMBAT_COLS;
   if (!cols.some((c) => c.key === combat.sort.key)) combat.sort = { key: cols[1].key, dir: -1 };
-  const players = sortCombat(ext ? board.players.map((p) => ({ ...p, key: p.name.toLowerCase() })) : combatPlayers(v.rows));
+  const players = sortCombat(ext ? board.players.map((p) => ({ ...p, key: p.name.toLowerCase() })) : combatPlayers(boardServer.rows(v.rows)));
   const { key, dir } = combat.sort;
   const active = players.filter(combatActive).length;
   const sortedBy = (cols.find((c) => c.key === key) || cols[1]).label;

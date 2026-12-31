@@ -480,6 +480,7 @@ main {
 .seg-wrap { flex-wrap: wrap; } /* as many buttons as a network has servers */
 /* a second switch beneath the one in a card's head, kept to the same side */
 .seg-row { display: flex; justify-content: flex-end; margin: -4px 0 10px; }
+.seg-row-start { justify-content: flex-start; } /* or beneath its title */
 .seg-row:has(> [hidden]) { display: none; }
 .seg button:hover { color: var(--ink); }
 .seg button[aria-pressed="true"] {

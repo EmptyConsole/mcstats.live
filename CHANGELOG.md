@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · ShyGuyGameDev · 4x commits
+## 2026-12-31 · ShyGuyGameDev · 5x commits
+
+### Combat: on a network, the leaderboard can show one server
+
+#### Website
+
+- On a network, the Combat page's **Leaderboard** has buttons for **Total** and each server, beneath its title. Pick a server to rank
+  players by their kills, deaths and K/D there. They show while the page is on All servers.
 
 ### Combat: on a network, Kills and deaths over time can show one server
 

@@ -1260,8 +1260,8 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   online list, chat log, death log and chips tag each thing with its backend, a player's page shows their time on
   each, and a leave on one backend followed within 15 seconds by a join on another is one "went from … to …" line.
   With all servers shown, Players online and Daily activity have a **By server** view: each backend stacked in its colour, from
-  `/api/stints` (everyone's time on each backend that isn't hidden), and the Combat page's teams card and Kills and deaths over
-  time each have **Total** and a button for each backend, which counts only the deaths there (app.js `serverSwitch`).
+  `/api/stints` (everyone's time on each backend that isn't hidden), and the Combat page's teams card, Kills and deaths over
+  time and Leaderboard each have **Total** and a button for each backend, which counts only the deaths there (app.js `serverSwitch`).
 - **Web chat and Liveview.** Each backend has its own `ServerLink` (`link:<id>`) and `LiveRelay` (`live:<id>`); the
   unnamed backend keeps `server`, so a single server's objects are what they always were. A message from the website
   goes to every connected backend, with `log: false` to all but the first so the chat log has it once; `/to <backend>
