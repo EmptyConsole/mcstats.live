@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · ShyGuyGameDev · 11x commits
+## 2026-12-31 · ShyGuyGameDev · 12x commits
+
+### Combat: Over time shows mob kills on the first day they're counted
+
+#### Website
+
+- On the Combat page's **Over time** chart, a line with only one day (or hour) to show is a dot. Mob kills counted for the first time
+  today had a total but nothing on the chart.
 
 ### Combat: Top PvP weapons is above the leaderboard
 

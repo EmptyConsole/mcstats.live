@@ -9111,12 +9111,15 @@ function drawCombatTrend(root, { v, series, hourly, step, from, to }) {
   if (start && start > from) noDataBlock(svg, plot, `${root.id}-hatch`, m.l, Math.min(m.l + pw, x(start)), m.t, ph);
   hatchUnrecorded(svg, plot, `${root.id}-hatch`, x, from, to + step, m.t, ph, { minX: m.l, maxX: m.l + pw });
 
-  // the lines (player kills over the others), each broken where it has no figure
+  // the lines (player kills over the others), each broken where it has no figure. A figure on its own, with none either side
+  // (mob kills on the first day they're counted), is a dot: a line of one point can't be seen
+  const alone = [];
   for (const t of [...lines].sort((a, b) => (a.id === 'kills') - (b.id === 'kills'))) {
     const ly = yOf(t.sc);
     let line = '', area = '', run = [];
     const flush = () => {
-      if (run.length) {
+      if (run.length === 1) alone.push(sv('circle', { cx: x(v.buckets[run[0]].start), cy: ly(t.vals[run[0]]), r: 4, style: `fill:${t.color}` }));
+      else if (run.length) {
         line += run.map((i, j) => `${j ? 'L' : 'M'}${x(v.buckets[i].start)},${ly(t.vals[i])}`).join('');
         area += `M${x(v.buckets[run[0]].start)},${ly(0)}` + run.map((i) => `L${x(v.buckets[i].start)},${ly(t.vals[i])}`).join('') + `L${x(v.buckets[run.at(-1)].start)},${ly(0)}Z`;
       }
@@ -9126,6 +9129,7 @@ function drawCombatTrend(root, { v, series, hourly, step, from, to }) {
     flush();
     plot.append(sv('path', { d: area, class: `area-${t.cls}` }), sv('path', { d: line, class: `line-${t.cls}` }));
   }
+  plot.append(...alone);
 
   // the crosshair, and each line's figure at the day pointed at
   const cross = sv('line', { y1: m.t, y2: m.t + ph, class: 'crosshair', visibility: 'hidden' });
