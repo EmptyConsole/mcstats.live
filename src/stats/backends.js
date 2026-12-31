@@ -12,8 +12,8 @@
 //
 // This file: the backends table (names, colours, hidden), the locked keys, and Admin → Network's API:
 //   GET  /api/admin/network   the backends, each one's connection, keys and the network's settings (admins)
-//   POST /api/admin/network   { action, ... } (see handleNetwork): names, colours, hiding and forgetting for
-//                             admins; keys and "only locked keys" for owners, as the server's own key is
+//   POST /api/admin/network   { action, ... } (see handleNetwork): names, colours, hiding, forgetting and the top
+//                             bar's tint for admins; keys and "only locked keys" for owners, as the server's own key is
 import { json } from '../core/util.js';
 import { loadPerms } from '../accounts/roles.js';
 import { newApiKey, sha256Hex } from '../accounts/session.js';
@@ -123,6 +123,7 @@ export async function networkState(t, perms) {
     backends,
     network: backends.filter((b) => !b.hidden).length > 1,
     locked_only: t.settings.LOCKED_KEYS === '1',
+    tint: t.settings.NETWORK_TINT !== '0', // whether the top bar takes on the color of the server picked in it
     can_keys: !!perms?.owner,
     shared_in_use: shared,
     // two servers sending as one: their web chat connections keep replacing each other (src/live/link.js)
@@ -252,6 +253,11 @@ export async function handleNetwork(t, request, url, who, configFor) {
       sql.exec('DELETE FROM api_keys WHERE backend = ?', id);
       // with no key of its own it's back on the shared one, if only locked keys aren't required
       sql.exec("UPDATE backends SET keyed = 'shared' WHERE id = ?", id);
+      break;
+    }
+    case 'tint': {
+      t.put('NETWORK_TINT', b.on === false ? '0' : '');
+      t.load();
       break;
     }
     case 'locked_only': {

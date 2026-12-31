@@ -56,6 +56,9 @@
           <span>mcstats</span>
         </a>
         <div id="live" class="live" aria-live="polite"><span class="dot"></span><span id="live-text">Loading…</span></div>
+        <!-- on a network (several Minecraft servers on one page, src/stats/backends.js), in the status's place: show all of
+             them, or one, each with how many are on (app.js setupBackendPick and syncServerPick fill it in) -->
+        <label class="bk-pick-wrap bk-top"><span class="sr-only">Server</span><select id="bk-pick" class="bk-pick" hidden></select></label>
         <!-- cracked or premium: whether players need a paid Minecraft account to join (src/stats/cracked.js), with what that
              means a hover, a focus or a tap away (app.js "cracked or premium") -->
         <span class="auth-tag" id="auth-tag" hidden>
@@ -89,9 +92,6 @@
           <ul class="pfind-list" id="pfind-list" role="listbox" aria-label="Players"></ul>
         </div>
       </div>
-      <!-- on a network (several Minecraft servers on one page, src/stats/backends.js): show all of them, or one
-           (app.js setupBackendPick fills it in) -->
-      <label class="bk-pick-wrap"><span class="sr-only">Server</span><select id="bk-pick" class="bk-pick" hidden></select></label>
       <div class="seg name-toggle" id="name-toggle" role="group" aria-label="Show players by" hidden>
         <button type="button" data-v="ign" title="Show in-game names">IGN</button><button type="button" data-v="real" title="Show real names">Name</button>
       </div>
@@ -139,7 +139,7 @@
       <div class="now-online" id="now-online" hidden>
         <div class="now-online-head"><span class="now-online-k">Online now</span>
           <label class="adm-check now-heads"><input type="checkbox" id="heads-pick"><span>Heads</span></label></div>
-        <div class="now-online-scroll lb-scroll" id="online-scroll"><div id="online-list" class="chips"></div><div class="lb-fade" aria-hidden="true"></div></div>
+        <div class="now-online-scroll lb-scroll" id="online-scroll"><div id="online-list" class="chips"></div><div id="online-rows" class="head-rows"></div><div class="lb-fade" aria-hidden="true"></div></div>
       </div>
       </div>
 
@@ -175,10 +175,9 @@
           </div>
           <div class="range-ctl" id="daily-ctl"></div>
         </div>
-        <!-- what the two shades of a bar are, on a server whose mod tells AFK time apart -->
+        <!-- what the bars' colors are (app.js dailyLegend), and what they're split by, where there's a choice (dailyMode) -->
         <div id="daily-row" class="legend-row" hidden>
-          <div id="daily-legend" class="legend legend-afk" hidden><span><span class="key key-sq"></span>Active</span><span><span class="key key-sq key-afk"></span>AFK</span></div>
-          <!-- a network's own switch: its bars by team or by server (app.js dailyMode) -->
+          <div id="daily-legend" class="legend legend-afk" hidden></div>
           <div class="seg heat-team" id="daily-split" role="group" aria-label="Daily activity" hidden>
             <button type="button" data-v="all" title="Everyone together">All</button>
             <button type="button" data-v="teams" title="Red and Blue, stacked">By team</button>

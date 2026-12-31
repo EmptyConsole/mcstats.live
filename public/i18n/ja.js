@@ -508,6 +508,8 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "Total": "合計",
   "Which server": "どのサーバー",
   "By server": "サーバー別",
+  "Active vs AFK": "アクティブとAFK",
+  "Everyone together, active and AFK time in two shades": "全員まとめて、アクティブ時間とAFK時間を2つの濃さで",
   "Each server, stacked": "サーバーごとの積み上げ",
   "Season {n} is for {server} only.": "シーズン {n} は {server} のみです。",
   "The other servers carry on in the season before.": "ほかのサーバーは前のシーズンのまま続きます。",

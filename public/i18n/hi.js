@@ -508,6 +508,8 @@ window.MCS_I18N = { lang: 'hi', strings: {
   "Total": "कुल",
   "Which server": "कौन सा सर्वर",
   "By server": "सर्वर के अनुसार",
+  "Active vs AFK": "सक्रिय बनाम AFK",
+  "Everyone together, active and AFK time in two shades": "सभी एक साथ, सक्रिय और AFK समय दो शेड में",
   "Each server, stacked": "हर सर्वर, एक के ऊपर एक",
   "Season {n} is for {server} only.": "सीज़न {n} सिर्फ़ {server} के लिए है।",
   "The other servers carry on in the season before.": "बाकी सर्वर पिछले सीज़न में चलते रहते हैं।",

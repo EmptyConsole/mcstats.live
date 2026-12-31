@@ -687,6 +687,9 @@ export class Tenant extends DurableObject {
         clean[k] = String(n);
       } else if (k === 'LOCKED_KEYS') {
         return { error: 'Which keys work is set on Admin → Network.' };
+      } else if (k === 'NETWORK_TINT') {
+        // '0': a network's top bar stays plain with one server picked; '' (as it comes): it has a tint of its color
+        clean[k] = v === '0' ? '0' : '';
       } else if (/^SEASON\d{1,2}_BACKEND$/.test(k)) {
         // the one backend a season applies to on a network (src/stats/seasons.js); '' every backend
         const b = cleanBackend(v);

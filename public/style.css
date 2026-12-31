@@ -170,6 +170,15 @@
 :root[data-theme="dark"]:not([data-accent="blue"]) { --accent-ink: #0e1d08; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]):not([data-accent="blue"]) { --accent-ink: #0e1d08; } }
 
+/* A network's server colours (--bk) as words: an admin may have picked any colour, so where it's too light to read by day, or
+   too dark by night, it's brought just far enough. A browser that can't has the colour as it is, a little towards the ink. */
+.bk-tag, .top.net-one { --bk-ink: color-mix(in oklab, var(--bk) 80%, var(--ink)); }
+@supports (color: oklch(from red l c h)) {
+  .bk-tag, .top.net-one { --bk-ink: oklch(from var(--bk) min(l, 0.53) c h); }
+  :root[data-theme="dark"] :is(.bk-tag, .top.net-one) { --bk-ink: oklch(from var(--bk) max(l, 0.7) c h); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.bk-tag, .top.net-one) { --bk-ink: oklch(from var(--bk) max(l, 0.7) c h); } }
+}
+
 * { box-sizing: border-box; }
 
 body {
@@ -192,7 +201,7 @@ a { color: inherit; }
   gap: 16px;
   min-height: 48px;
   padding: 7px max(16px, calc((100% - 1120px) / 2));
-  background: var(--bar);
+  background: var(--bar-now, var(--bar));
   border-bottom: 1px solid var(--edge);
   position: sticky;
   top: 0;
@@ -431,6 +440,14 @@ main {
 .chips.heads .chip.collapsed { margin-right: -14px; }
 /* as just a head, an AFK player's is washed out towards the card behind it */
 .chips.heads .chip.afk img { filter: grayscale(0.9); opacity: 0.45; box-shadow: none; }
+/* on a network, a row of them for each server, its name in a column before them (app.js syncOnlineList) */
+.head-rows { display: grid; grid-template-columns: fit-content(130px) minmax(0, 1fr); gap: 12px 16px; }
+.head-rows:empty { display: none; }
+.head-row { display: contents; }
+.head-row > .bk-tag { height: 28px; min-width: 0; font-size: 12.5px; gap: 6px; }
+.head-row > .bk-tag::before { flex: none; }
+.head-row > .bk-tag > span { overflow: hidden; text-overflow: ellipsis; }
+.head-row .chip .bk-tag { display: none; }
 @media (prefers-reduced-motion: reduce) { .chips.heads .chip { transition: none; } }
 
 .card {
@@ -510,12 +527,11 @@ html.no-swipe, html.no-swipe body { overscroll-behavior-x: none; }
 .afk-pick:hover { color: var(--ink-2); }
 .afk-pick input[type="checkbox"] { width: 13px; height: 13px; margin: 0; }
 .afk-pick[hidden] { display: none; }
-/* the two shades of a bar on a chart that tells AFK time apart: the color itself, and the same paler */
+/* what the colors in a chart's bars are; on one that tells AFK time apart, the color itself and the same paler */
 .legend-afk { gap: 14px; font-size: 12px; color: var(--muted); margin: -6px 0 6px; }
 .legend-afk[hidden] { display: none; }
 .legend .key.key-sq { width: 9px; height: 9px; background: var(--series-1); margin-right: 5px; vertical-align: -1px; }
 .legend .key.key-afk { opacity: 0.46; }
-.legend-afk.teams .key.key-sq { background: var(--ink-2); }
 .afk-word { color: var(--afk); font-weight: 600; }
 
 .axis-text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -1006,7 +1022,7 @@ tr.link:hover td { background: var(--hover); }
 .top-left > .tabs.has-pins { padding-right: 0; }
 /* Admin stays in sight at the end, over the ones scrolled under it */
 .tabs #tab-admin { position: sticky; inset-inline-end: 0; z-index: 1; }
-.tabs #tab-admin:not([aria-current]) { background: var(--bar); box-shadow: 2px 0 0 var(--bar); } /* (the shadow covers a rounded-off pixel) */
+.tabs #tab-admin:not([aria-current]) { background: var(--bar-now, var(--bar)); box-shadow: 2px 0 0 var(--bar-now, var(--bar)); } /* (the shadow covers a rounded-off pixel) */
 .tabs #tab-admin:not([aria-current]):hover { background: var(--surface-2); }
 /* a hairline between the server and its pages */
 .top-left > .tabs { padding-left: 18px; border-left: 1px solid var(--edge); }
@@ -1054,6 +1070,8 @@ tr.link:hover td { background: var(--hover); }
   .top:has(.auth-tag:not([hidden])) .live { flex: 0 1 auto; }
   .top:has(.auth-tag:not([hidden])) .brand { margin-right: 0; }
   .top .auth-tag { margin-right: auto; }
+  .top.net .brand { margin-right: 0; }
+  .top.net:not(:has(.auth-tag:not([hidden]))) .bk-top { margin-right: auto; }
   .tabs { order: 2; width: 100%; }
   .tabs a { flex: none; text-align: center; }
   /* first row: name, then live status and theme; second row: pages and the IGN / Name switch */
@@ -1084,14 +1102,18 @@ tr.link:hover td { background: var(--hover); }
   .brand { font: 400 20px/1 var(--px-20); }
   .logo { width: 16px; height: 16px; }
   /* a network's server menu is in this row too, so the light/dark switch is only the one it's on, and the name has room */
-  .top:has(.bk-pick:not([hidden])) .theme-toggle { width: 28px; }
-  .top:has(.bk-pick:not([hidden])) .theme-knob { display: none; }
-  .top:has(.bk-pick:not([hidden])) .theme-toggle[aria-checked="false"] .icon-moon,
-  .top:has(.bk-pick:not([hidden])) .theme-toggle[aria-checked="true"] .icon-sun { display: none; }
-  .top:has(.bk-pick:not([hidden])) { column-gap: 6px; }
-  .top .bk-pick { max-width: 84px; padding: 3px 4px; font-size: 12px; }
-  /* (no colour square for All servers, so no space for one either) */
-  .bk-pick-wrap[style*="transparent"]::before { display: none; }
+  .top.net .theme-toggle { width: 28px; }
+  .top.net .theme-knob { display: none; }
+  .top.net .theme-toggle[aria-checked="false"] .icon-moon,
+  .top.net .theme-toggle[aria-checked="true"] .icon-sun { display: none; }
+  .top.net { column-gap: 6px; }
+  /* and the menu is short: how many are on, or the picked server's name */
+  .bk-top { flex: none; }
+  .bk-top .bk-pick { max-width: 104px; padding: 0 20px 0 21px; background-position: right 6px center; font-size: 12px; }
+  .bk-top::before { left: 8px; }
+  .top.net:not(.net-one) .bk-top .mc-select-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .top.net:not(.net-one) .bk-top .mc-select-count { margin-left: 0; }
+  .net-one .bk-top .mc-select-count { display: none; }
 }
 /* an iPhone zooms the whole page in when a box with text under 16px is tapped, and leaves it zoomed */
 @supports (-webkit-touch-callout: none) {
@@ -1835,6 +1857,14 @@ body.archived .chat-card .chat-scroll { padding-bottom: 0; }
 .pfind-pop mark { background: color-mix(in srgb, var(--warning) 45%, transparent); color: inherit; }
 /* where the bar is tight the box is its magnifier alone; on a phone the list spans the bar's width */
 @media (max-width: 1100px) { .pfind-label, .pfind-kbd { display: none; } .pfind-btn { padding: 0 8px; } }
+/* and wherever the tabs would otherwise not all fit (app.js fitTopBar) */
+.top.tight :is(.pfind-label, .pfind-kbd) { display: none; }
+.top.tight .pfind-btn { padding: 0 8px; }
+.top.tighter .save-btn { padding: 0; width: 28px; }
+.top.tighter .save-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.top.tighter .theme-toggle { width: 28px; }
+.top.tighter .theme-knob { display: none; }
+.top.tighter .theme-toggle[aria-checked="false"] .icon-moon, .top.tighter .theme-toggle[aria-checked="true"] .icon-sun { display: none; }
 @media (max-width: 600px) {
   .pfind { position: static; }
   .pfind-pop { top: 100%; left: 10px; right: 10px; width: auto; }
@@ -2630,6 +2660,7 @@ a.pcb-who:hover { text-decoration: underline; }
    the padding keeps the chips' pixel edges and shadows from being clipped */
 .now-online-scroll { max-height: 152px; padding: 2px 6px 4px 2px; margin: -2px -6px -4px -2px; }
 .now-online-scroll:has(.chips.heads) { max-height: 140px; }
+.now-online-scroll:has(.head-row .chips.heads) { max-height: 182px; } /* four servers and a bit */
 .now-online-scroll .chips { margin: 0; }
 .now-online-scroll > .lb-fade { display: none; }
 .now-online-scroll:not(.lb-end) { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); }
@@ -4774,6 +4805,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
   font-family: inherit; font-size: 13px; scrollbar-width: thin; }
 .mc-select-option { position: relative; padding: 7px 28px 7px 10px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mc-select-option.active { background: var(--surface-2); }
+.mc-select-option.has-color::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: var(--sw); }
 .mc-select-option[aria-selected="true"] { font-weight: 600; box-shadow: inset 3px 0 0 var(--series-1); }
 .mc-select-option[aria-selected="true"]::after { content: ''; position: absolute; right: 10px; top: 50%; width: 10px; height: 8px; margin-top: -4px;
   background: var(--series-1);
@@ -4939,16 +4971,32 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 #live-admin .live-tick { padding-left: 12px; box-shadow: inset 3px 0 0 var(--grid); }
 #live-admin .live-risk.on { box-shadow: inset 3px 0 0 var(--warning); }
 
-/* the top bar's server menu, on a network: All servers or one, with that one's colour beside it */
+/* a page's own server menu, on a network (Liveview's): the picked one's colour beside it */
 .bk-pick-wrap { display: inline-flex; align-items: center; gap: 6px; flex: none; }
 .bk-pick-wrap::before { content: ''; width: 8px; height: 8px; border-radius: 2px; background: var(--bk, transparent); }
 .bk-pick-wrap:has(.bk-pick[hidden]) { display: none; }
 .bk-pick { font: inherit; font-size: 12.5px; font-weight: 600; padding: 3px 6px; border: 1px solid var(--edge); background: var(--surface); color: var(--ink); cursor: pointer; max-width: 150px; }
 .bk-pick:hover { background: var(--surface-2); }
-.chip .bk-tag { margin-right: 6px; }
+/* The top bar's, beside the network's name, in place of a single server's status: All servers or one, and how many are on it.
+   Its square says whether they're up, or with one picked is that one's colour, as its words are. */
+.top.net .live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* (still read out) */
+.bk-top { position: relative; flex: 0 1 auto; min-width: 0; }
+.bk-top::before { position: absolute; left: 9px; z-index: 1; border-radius: 0; pointer-events: none; background: var(--muted); }
+.bk-top[data-state="up"]::before { background: var(--good); }
+.bk-top[data-state="down"]::before { background: var(--critical); }
+.bk-top .bk-pick { --pc: var(--surface-2); height: 28px; max-width: 190px; padding: 0 25px 0 23px; border: 0; background: var(--surface-2) var(--pixel-caret) right 9px center / 10px 6px no-repeat; font-size: 13px; }
+.bk-top .bk-pick:hover, .bk-top .bk-pick[aria-expanded="true"] { background-color: var(--grid); }
+.net-one .bk-top[data-state="up"]::before { background: var(--bk); }
+.net-one .bk-top .bk-pick { color: var(--bk-ink); }
+.mc-select-count { flex: none; margin-left: 7px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted); }
+.bk-top .mc-select-count { color: var(--ink-2); }
+.net-one .bk-top .mc-select-count { color: inherit; }
+/* one server picked: the bar takes on a little of its colour, unless its admins switched that off (Admin → Network) */
+.top { --bar-now: var(--bar); }
+.top.net-tint { --bar-now: color-mix(in srgb, var(--bk) 18%, var(--bar)); border-bottom-color: color-mix(in srgb, var(--bk) 55%, var(--edge)); }
 
-/* which server of a network something happened on: a small coloured tag (its colour from Admin → Network) */
-.bk-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--ink-2); white-space: nowrap; vertical-align: 1px; }
+/* which server of a network something happened on: its name in its colour (from Admin → Network), after a square of it */
+.bk-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--bk-ink, var(--ink-2)); white-space: nowrap; vertical-align: 1px; }
 .bk-tag::before { content: ''; width: 7px; height: 7px; border-radius: 2px; background: var(--bk, var(--muted)); }
 .bk-filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .bk-filter .seg a, .bk-filter .seg button { display: inline-flex; align-items: center; gap: 6px; }

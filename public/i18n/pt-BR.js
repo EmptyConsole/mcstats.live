@@ -508,6 +508,8 @@ window.MCS_I18N = { lang: 'pt-BR', strings: {
   "Total": "Total",
   "Which server": "Qual servidor",
   "By server": "Por servidor",
+  "Active vs AFK": "Ativo vs. AFK",
+  "Everyone together, active and AFK time in two shades": "Todos juntos, tempo ativo e AFK em dois tons",
   "Each server, stacked": "Cada servidor, empilhado",
   "Season {n} is for {server} only.": "A Temporada {n} é só para {server}.",
   "The other servers carry on in the season before.": "Os outros servidores continuam na temporada anterior.",

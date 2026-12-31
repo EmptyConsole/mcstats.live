@@ -6,6 +6,8 @@
 //              or changes a select needs nothing new. A select with data-native, multiple or size > 1 is left be.
 //              An option with data-short shows that on the button instead of its whole label ("EN" for English).
 //              An option with data-hint shows that under its label in the list: what picking it does.
+//              An option with data-color has a square of that color before its label in the list, and one with data-count
+//              that number after it, on the button too (how many are on each of a network's servers).
 //              A select with data-search has a search box at the top of its list, for long lists (time zones): what's
 //              typed narrows the list to the options whose label has every word typed, in any order.
 //   Language   mcstatsUI.setLang(code): keeps the visitor's own language (the menus in a server's footer and the
@@ -36,6 +38,11 @@
     if (!btn) return;
     const opt = sel.options[sel.selectedIndex];
     btn.firstChild.textContent = opt?.dataset.short || label(opt) || ' ';
+    let count = btn.querySelector('.mc-select-count');
+    if (opt?.dataset.count) {
+      if (!count) btn.append(count = Object.assign(document.createElement('span'), { className: 'mc-select-count' }));
+      count.textContent = opt.dataset.count;
+    } else count?.remove();
     btn.disabled = sel.disabled;
     btn.hidden = sel.hidden;
     btn.className = ['mc-select', ...[...sel.classList].filter((c) => c !== 'mc-select-native')].join(' ');
@@ -73,7 +80,7 @@
     sel.after(btn);
     sel.addEventListener('focus', () => btn.focus());
     sel.addEventListener('change', () => sync(sel));
-    new MutationObserver(() => sync(sel)).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'class', 'style', 'aria-label', 'title', 'label', 'selected'] });
+    new MutationObserver(() => sync(sel)).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'class', 'style', 'aria-label', 'title', 'label', 'selected', 'data-count', 'data-color'] });
     btn.addEventListener('click', () => (open && open.sel === sel ? close() : show(sel)));
     btn.addEventListener('keydown', (e) => onKey(e, sel));
     sync(sel);
@@ -161,6 +168,8 @@
       item.setAttribute('role', 'option');
       item.setAttribute('aria-selected', String(i === sel.selectedIndex));
       item.textContent = label(opt) || ' ';
+      if (opt.dataset.color) { item.classList.add('has-color'); item.style.setProperty('--sw', opt.dataset.color); }
+      if (opt.dataset.count) item.append(Object.assign(document.createElement('span'), { className: 'mc-select-count', textContent: opt.dataset.count }));
       if (opt.dataset.hint) item.append(Object.assign(document.createElement('div'), { className: 'mc-select-hint', textContent: opt.dataset.hint }));
       if (opt.disabled || (g && g.disabled)) item.setAttribute('aria-disabled', 'true');
       else {

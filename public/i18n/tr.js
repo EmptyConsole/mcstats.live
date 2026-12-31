@@ -508,6 +508,8 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "Total": "Toplam",
   "Which server": "Hangi sunucu",
   "By server": "Sunucuya göre",
+  "Active vs AFK": "Aktif ve AFK",
+  "Everyone together, active and AFK time in two shades": "Herkes birlikte, aktif ve AFK süre iki tonda",
   "Each server, stacked": "Her sunucu, üst üste",
   "Season {n} is for {server} only.": "Sezon {n} yalnızca {server} için.",
   "The other servers carry on in the season before.": "Diğer sunucular önceki sezonda devam eder.",

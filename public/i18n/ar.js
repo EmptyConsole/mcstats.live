@@ -509,6 +509,8 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   "Total": "الإجمالي",
   "Which server": "أي خادم",
   "By server": "حسب الخادم",
+  "Active vs AFK": "النشاط مقابل AFK",
+  "Everyone together, active and AFK time in two shades": "الجميع معًا، وقت النشاط ووقت AFK بدرجتين من اللون",
   "Each server, stacked": "كل خادم، مكدّسًا",
   "Season {n} is for {server} only.": "الموسم {n} مخصص لـ {server} فقط.",
   "The other servers carry on in the season before.": "تستمر الخوادم الأخرى في الموسم السابق.",

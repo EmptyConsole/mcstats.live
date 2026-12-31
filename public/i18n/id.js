@@ -508,6 +508,8 @@ window.MCS_I18N = { lang: 'id', strings: {
   "Total": "Total",
   "Which server": "Server mana",
   "By server": "Per server",
+  "Active vs AFK": "Aktif vs AFK",
+  "Everyone together, active and AFK time in two shades": "Semua orang bersama, waktu aktif dan AFK dalam dua rona",
   "Each server, stacked": "Setiap server, ditumpuk",
   "Season {n} is for {server} only.": "Season {n} hanya untuk {server}.",
   "The other servers carry on in the season before.": "Server lain tetap di season sebelumnya.",

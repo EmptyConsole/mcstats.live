@@ -386,6 +386,8 @@ async function server(request, env, url, ctx, slug, rest) {
     // a network's backends, { id, name, color }, [] for a single server; and the seasons that apply to one backend
     // only, { n: backend } (src/stats/backends.js, src/stats/seasons.js)
     backends: g.backends || [],
+    // whether the top bar takes on a picked one's color (Admin → Network)
+    network_tint: g.settings.NETWORK_TINT !== '0',
     season_backends: Object.fromEntries(Object.entries(g.settings).filter(([k, v]) => /^SEASON\d{1,2}_BACKEND$/.test(k) && v).map(([k, v]) => [k.match(/\d+/)[0], v])),
   };
   // Only this server's extensions are put on its page (src/pages/extensions.js), ahead of app.js so they're there when it starts.

@@ -315,16 +315,18 @@ function bkTag(id, { always = false } = {}) {
   if (!b || (BK.on != null && !always)) return null;
   return el('span', { class: 'bk-tag', style: `--bk:${b.color}`, text: b.name });
 }
-// The menu in the top bar: All servers, or one. Picking reloads the page, so every chart starts again from that
-// server's own data.
+// The menu in the top bar, beside the network's name: All servers, or one, with how many are on it in place of the
+// status a single server has there. Picking reloads the page, so every chart starts again from that server's own data.
 function setupBackendPick() {
   const pick = $('#bk-pick');
   if (!pick || BK.list.length < 2) return;
-  pick.replaceChildren(el('option', { value: '*', text: L('All servers') }),
-    ...BK.list.map((b) => el('option', { value: b.id, text: b.name })));
+  // (each with its colour in the list, the accent standing for the whole network: ui.js data-color)
+  pick.replaceChildren(el('option', { value: '*', text: L('All servers'), 'data-color': 'var(--series-1)' }),
+    ...BK.list.map((b) => el('option', { value: b.id, text: b.name, 'data-color': b.color })));
   pick.value = BK.on ?? '*';
   pick.hidden = false;
-  pick.parentElement.style.setProperty('--bk', bkOf(BK.on)?.color || 'transparent');
+  $('.top').classList.add('net');
+  syncServerTint();
   pick.addEventListener('change', () => {
     try {
       if (pick.value === '*') localStorage.removeItem(BK_KEY);
@@ -333,6 +335,34 @@ function setupBackendPick() {
     BK.on = pick.value === '*' ? null : pick.value;
     location.reload();
   });
+}
+// With one server picked, the menu is in its colour and the whole bar has a tint of it, so it's plain that the page shows
+// only that server. The tint can be switched off (Admin → Network → Top bar; NETWORK_TINT).
+function syncServerTint() {
+  const top = $('.top'), color = bkOf(BK.on)?.color;
+  top.classList.toggle('net-one', BK.on != null);
+  top.classList.toggle('net-tint', BK.on != null && MCS.network_tint !== false);
+  if (color) top.style.setProperty('--bk', color); else top.style.removeProperty('--bk');
+}
+// How many are on, beside each server in the menu and on its button (or that it's offline). state, title: what the
+// single server's status would say (renderLive).
+function syncServerPick(state, title) {
+  if (BK.list.length < 2) return;
+  const pick = $('#bk-pick');
+  const all = onlineAll();
+  const fresh = !archived() && all.last && nowSec() - all.last.ts <= 300;
+  const on = new Map();
+  for (const p of fresh ? all.online : []) on.set(p.backend ?? '', (on.get(p.backend ?? '') || 0) + 1);
+  for (const o of pick.options) {
+    const one = o.value !== '*';
+    const known = one && state.status?.backends?.find((b) => b.id === o.value);
+    const n = one ? on.get(o.value) || 0 : all.last?.online || 0;
+    const up = fresh && all.last.up && (!one || !known || known.up || n > 0);
+    const text = !fresh ? '' : up ? num(n) : L('Offline');
+    if (o.dataset.count !== text) o.dataset.count = text;
+  }
+  pick.parentElement.dataset.state = state;
+  if (pick.title !== title) pick.title = title;
 }
 
 // Every request is for this page's season (and, on a network with one server picked, that server).
@@ -2978,6 +3008,7 @@ function renderLive() {
   }
   // on a phone the status is cut short beside the server's name, so the whole of it is a hover away
   if (!live.title) live.title = text.textContent;
+  syncServerPick(live.dataset.state, live.title);
   renderAuthTag();
 
   // The footer is drawn again every minute; the season picker beside it is made once and left alone, so it
@@ -3253,6 +3284,35 @@ function moveAfkLast(list, glide) {
   }
 }
 
+// The chips of who's online now. As just heads, a network showing all its servers has a row of them for each server with anyone on,
+// in the network's order, headed by its name: a tag beside every head would be mostly tags.
+function syncOnlineList(players, opts) {
+  const flat = $('#online-list'), box = $('#online-rows');
+  if (!(headsOn() && BK.list.length > 1 && BK.on == null)) {
+    box.replaceChildren();
+    syncChips(flat, players, '--surface', opts);
+    return;
+  }
+  flat.replaceChildren();
+  const rows = new Map([...box.children].map((r) => [r.dataset.bk, r]));
+  // (someone on a server the pages don't list is in a last row of their own)
+  for (const b of [...BK.list, { id: '?', name: L('Other'), color: 'var(--muted)' }]) {
+    const here = players.filter((p) => (bkOf(p.backend)?.id ?? '?') === b.id);
+    let row = rows.get(b.id);
+    if (!row && !here.length) continue;
+    if (!row) {
+      row = el('div', { class: 'head-row', role: 'group', 'aria-label': b.name, 'data-bk': b.id },
+        el('span', { class: 'bk-tag', style: `--bk:${b.color}`, title: b.name, 'aria-hidden': 'true' }, el('span', { text: b.name })), el('div', { class: 'chips heads' }));
+    }
+    box.append(row);
+    const list = row.lastElementChild;
+    syncChips(list, here, '--surface', opts);
+    // the last one there left: the row goes once their head has
+    const drop = () => { if (!list.querySelector('.chip:not(.leaving)')) row.remove(); };
+    if (!here.length) { if (list.querySelector('.leaving')) setTimeout(drop, 1000); else drop(); }
+  }
+}
+
 // Who's online as name chips or just heads: each viewer's own pick (Heads, kept in this browser for every
 // server), else what the server's admins chose (Admin → Layout & UI → Right now → Names).
 const HEADS_KEY = 'mcs-heads';
@@ -3269,7 +3329,7 @@ function applyHeads() {
 }
 $('#heads-pick').addEventListener('change', (e) => {
   try { localStorage.setItem(HEADS_KEY, e.target.checked ? '1' : '0'); } catch { /* just this page, then */ }
-  applyHeads();
+  if (state.status) renderOnlineChips(); else applyHeads();
 });
 $('#online-scroll').addEventListener('scroll', (e) => syncLeaderboardFade(e.currentTarget), { passive: true });
 
@@ -3279,7 +3339,7 @@ function renderOnlineChips() {
   const afk = state.status?.afk; // (last: whether AFK players go at the end, Admin → Server)
   $('#now-online').hidden = !list.length;
   // (with AFK left out of this section in Admin → Layout & UI, everyone's chip is the same)
-  syncChips($('#online-list'), afkIn('now') ? list : list.map(({ afk: _, ...p }) => p), '--surface', { afkLast: afk?.last !== false });
+  syncOnlineList(afkIn('now') ? list : list.map(({ afk: _, ...p }) => p), { afkLast: afk?.last !== false });
   applyHeads();
   const warn = $('#sample-warning');
   const st = state.status;
@@ -3407,23 +3467,35 @@ function renderArchiveTiles() {
   $('#t-players-note').textContent = L('this season');
 }
 
-// Daily activity's bars split by team or, on a network, by server: this viewer's pick, kept for next time. Only a network has the
-// switch: By team and By server, or All in place of By team where there are no teams to split by.
-let dailySplit = recall('dailySplit') === 'servers' ? 'servers' : 'teams';
-const dailyMode = () => (dailySplit === 'servers' && netServers.length ? 'servers' : teamViews() ? 'teams' : 'all');
+// What Daily activity's bars are split by: one thing at a time, so a bar never has two shades of every color. By server on a
+// network, by team where there are teams, or active and AFK time ('all': the accent and a paler one; plain bars where AFK
+// time isn't known). The first of them this page has is where it starts; the viewer's own pick is kept for next time.
+let dailySplit = recall('dailySplit');
+const dailyModes = () => [...(netServers.length ? ['servers'] : []), ...(teamViews() ? ['teams'] : []), 'all'];
+const dailyMode = () => (dailyModes().includes(dailySplit) ? dailySplit : dailyModes()[0]);
 function syncDailySplit() {
   const t = $('#daily-split');
-  const mode = dailyMode();
-  t.hidden = !netServers.length;
+  const modes = dailyModes(), mode = dailyMode(), afk = afkIn('daily');
+  t.hidden = modes.length < 2;
   for (const b of t.children) {
-    b.hidden = b.dataset.v !== 'servers' && (b.dataset.v === 'teams') !== teamViews();
+    b.hidden = !modes.includes(b.dataset.v);
     b.setAttribute('aria-pressed', String(b.dataset.v === mode));
+    if (b.dataset.v !== 'all') continue;
+    b.textContent = afk ? L('Active vs AFK') : L('All');
+    b.title = afk ? L('Everyone together, active and AFK time in two shades') : L('Everyone together');
   }
+}
+// The key to the bars, whichever way they're split: only the colors that are in them. keys: [[name, color, class]]
+function dailyLegend(keys) {
+  const box = $('#daily-legend');
+  box.replaceChildren(...keys.map(([name, color, cls]) => el('span', {}, el('span', { class: `key key-sq${cls ? ` ${cls}` : ''}`, style: color ? `background:${color}` : null }), name)));
+  box.hidden = !keys.length;
+  $('#daily-row').hidden = !keys.length && $('#daily-split').hidden;
 }
 $('#daily-split').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.dataset.v === dailyMode()) return;
-  dailySplit = b.dataset.v === 'servers' ? 'servers' : 'teams';
+  dailySplit = b.dataset.v;
   remember('dailySplit', dailySplit);
   renderServerDaily().catch((err) => showError(err.message));
 });
@@ -3438,12 +3510,10 @@ async function renderServerDaily(animate = false, slide = 0) {
   const index = new Map(r.buckets.map((b, i) => [b.date, i]));
   const vals = r.buckets.map(() => 0);
   const peaks = r.buckets.map(() => 0);
-  // AFK (src/stats/afk.js): how much of each day's time was spent away from the keyboard, the paler top of its bar
+  // AFK (src/stats/afk.js): how much of each day's time was spent away from the keyboard
   const afkOk = afkIn('daily');
-  $('#daily-legend').hidden = !afkOk;
   syncDailySplit();
   const mode = dailyMode();
-  $('#daily-row').hidden = !afkOk && !netServers.length;
   const away = r.buckets.map(() => 0);
   for (const [ts, , , sum, pk, afk] of rows) {
     const i = index.get(hourInfo(ts).date);
@@ -3452,12 +3522,11 @@ async function renderServerDaily(animate = false, slide = 0) {
     peaks[i] = Math.max(peaks[i], pk);
     if (afkOk) away[i] += (afk || 0) / 60;
   }
-  const byServer = mode === 'servers' ? await serverHoursPerBucket(r.buckets, afkOk).catch(() => null) : null;
-  const hours = mode === 'servers' ? byServer?.hours : await teamHoursPerBucket(r.buckets).catch(() => null);
-  // each team's own AFK time, so its part of the bar has its paler end too
-  const teamAway = byServer ? byServer.away : hours && afkOk ? await teamHoursPerBucket(r.buckets, dailyAfk).catch(() => null) : null;
+  // (one server of a network's own hours say nothing of AFK time: it's worked out from who was on it)
+  if (afkOk && BK.on != null) (await awayShares(r.buckets).catch(() => null))?.forEach((part, i) => { away[i] = vals[i] * part; });
+  const byServer = mode === 'servers';
+  const hours = await (byServer ? serverHoursPerBucket(r.buckets) : mode === 'teams' ? teamHoursPerBucket(r.buckets) : Promise.resolve(null)).catch(() => null);
   if (dailyCtl.get() !== w || dailyMode() !== mode) return;
-  $('#daily-legend').classList.toggle('teams', !!hours); // the bars are in the teams' colors: the key is in neither
   const shown = !hours ? [] : byServer ? netServers : activityTeams();
   const cls = (t) => (byServer ? t.id : `team-${t.id}`);
   // each team's share of the bar. The bar's height is the server's player count, which can run a little past
@@ -3467,15 +3536,17 @@ async function renderServerDaily(animate = false, slide = 0) {
   const split = hours ? r.buckets.map((b, i) => {
     const whole = on(i).reduce((n, t) => n + hours[t.id][i], 0);
     if (!whole) return null; // nobody in any of them: a plain bar
-    return on(i).flatMap((t) => {
-      const afk = Math.min(hours[t.id][i], teamAway?.[t.id][i] || 0);
-      return [[cls(t), (hours[t.id][i] - afk) / whole], ...(afk > 0 ? [[`${cls(t)} afk`, afk / whole]] : [])];
-    });
-  }) : afkOk ? r.buckets.map((b, i) => {
+    return on(i).map((t) => [cls(t), hours[t.id][i] / whole]);
+  }) : mode === 'all' && afkOk ? r.buckets.map((b, i) => {
     const part = vals[i] > 0 ? Math.min(1, away[i] / vals[i]) : 0;
     return part > 0 ? [['', 1 - part], ['afk', part]] : null;
   }) : null;
-  const teamRow = (t, i) => ({ value: fmtHours(hours[t.id][i]), label: byServer ? t.short : t.name, color: byServer ? t.color : teamVar(t.id) });
+  const nameOf = (t) => (byServer ? t.short : t.name), colorOf = (t) => (byServer ? t.color : teamVar(t.id));
+  const teamRow = (t, i) => ({ value: fmtHours(hours[t.id][i]), label: nameOf(t), color: colorOf(t) });
+  // (a day with time but nobody in any of them, like the days before a server became a network, is a plain bar)
+  dailyLegend(hours ? [...shown.filter((t) => r.buckets.some((b, i) => vals[i] && on(i).includes(t))).map((t) => [nameOf(t), colorOf(t)]),
+    ...(split.some((s, i) => !s && vals[i] >= 0.05) ? [[L('Other')]] : [])]
+    : mode === 'all' && afkOk ? [[L('Active')], [L('AFK'), null, 'key-afk']] : []);
   // under a day's total, in the tooltip's greyer text: how much of it was active and how much AFK (a day with none says neither)
   const parts = (i) => (afkOk && away[i] >= 0.05 ? [
     { label: L('{n} active', { n: fmtPart(Math.max(0, vals[i] - away[i])) }) },
@@ -3494,18 +3565,17 @@ async function renderServerDaily(animate = false, slide = 0) {
   }, { animate, slide });
 }
 
-// Hours each team played in every bucket ({ start, end }, in order), from everyone's sessions (or, given
-// dailyAfk, the hours each was AFK, from everyone's AFK stretches).
+// Hours each team played in every bucket ({ start, end }, in order), from everyone's sessions.
 // { team id: [hours] } for the teams the Activity page shows (a team grouped with another counts in
 // that one's); null when there are none.
-async function teamHoursPerBucket(buckets, cache = dailySessions) {
+async function teamHoursPerBucket(buckets) {
   if (!teamViews() || !buckets.length) return null;
   const from = buckets[0].start, to = buckets[buckets.length - 1].end;
   // (kept between redraws, and as the chart is scrolled along; see timeCache)
-  await cache.ensure(from, to);
+  await dailySessions.ensure(from, to);
   const out = Object.fromEntries(activityTeams().map((t) => [t.id, buckets.map(() => 0)]));
   const stop = Math.min(to, nowSec());
-  for (const [, name, a0, b0] of cache.rows(from, to)) {
+  for (const [, name, a0, b0] of dailySessions.rows(from, to)) {
     // (cut where the player changed teams, if that change only counted from then on)
     for (const [id, a, b] of teamSpans(name, Math.max(from, a0), Math.min(stop, b0 + POLL))) {
       const team = out[activityTeam(id)];
@@ -3522,24 +3592,34 @@ function addHours(hours, buckets, a, b) {
     if (over > 0) hours[i] += over / 3600;
   }
 }
-// The same for a network's servers (netServers), from everyone's time on each: { hours, away }, both { id: [hours] }. away is
-// how much of it was AFK, null on a server without AFK time.
-async function serverHoursPerBucket(buckets, afkOk) {
+// The same for a network's servers (netServers), from everyone's time on each: { id: [hours] }.
+async function serverHoursPerBucket(buckets) {
   if (!buckets.length) return null;
   const from = buckets[0].start, to = buckets[buckets.length - 1].end;
-  await Promise.all([netStints.ensure(from, to), afkOk && dailyAfk.ensure(from, to)]);
+  await netStints.ensure(from, to);
   const stop = Math.min(to, nowSec());
   const serverOf = new Map(netServers.map((s) => [s.backend, s.id]));
-  const stints = netStints.rows(from, to).map(([, name, a, b, backend]) => [name, Math.max(from, a), Math.min(stop, b + POLL), serverOf.get(backend)]);
+  const out = Object.fromEntries(netServers.map((s) => [s.id, buckets.map(() => 0)]));
+  for (const [, , a, b, backend] of netStints.rows(from, to)) {
+    const id = serverOf.get(backend);
+    if (id) addHours(out[id], buckets, Math.max(from, a), Math.min(stop, b + POLL));
+  }
+  return out;
+}
+// How much of everyone's time in each bucket was AFK, 0 to 1, from who was on and who was AFK.
+async function awayShares(buckets) {
+  if (!buckets.length) return null;
+  const from = buckets[0].start, to = buckets[buckets.length - 1].end;
+  await Promise.all([dailySessions.ensure(from, to), dailyAfk.ensure(from, to)]);
+  const stop = Math.min(to, nowSec());
+  const sessions = dailySessions.rows(from, to).map(([, name, a, b]) => [name, Math.max(from, a), Math.min(stop, b + POLL)]);
   const add = (list) => {
-    const out = Object.fromEntries(netServers.map((s) => [s.id, buckets.map(() => 0)]));
-    for (const [, a, b, id] of list) if (out[id]) addHours(out[id], buckets, a, b);
+    const out = buckets.map(() => 0);
+    for (const [, a, b] of list) addHours(out, buckets, a, b);
     return out;
   };
-  const hours = add(stints);
-  if (!afkOk) return { hours, away: null };
-  const active = add(withoutAfk(stints, dailyAfk.rows(from, to).map(([, name, a, b]) => [name, a, b + POLL])));
-  return { hours, away: Object.fromEntries(netServers.map((s) => [s.id, hours[s.id].map((h, i) => Math.max(0, h - active[s.id][i]))])) };
+  const whole = add(sessions), active = add(withoutAfk(sessions, dailyAfk.rows(from, to).map(([, name, a, b]) => [name, a, b + POLL])));
+  return whole.map((h, i) => (h > 0 ? Math.max(0, 1 - active[i] / h) : 0));
 }
 
 // Busiest times for everyone, one team, or the teams blended (their colors mixed by their share).
@@ -4420,7 +4500,7 @@ const netStints = timeCache({
 });
 const dailySessions = sessionCache({ slack: 600 }); // Daily activity's (today's bar keeps up in ten-minute steps)
 const tlAfk = afkCache({ slack: 5 }); // who was AFK, for the Players online chart
-const dailyAfk = afkCache({ slack: 600 }); // and for each team's AFK time in Daily activity
+const dailyAfk = afkCache({ slack: 600 }); // and for one server of a network's AFK time in Daily activity
 
 // How far past each edge the Players online chart is drawn, when the data is already here.
 const timelinePad = (from, to) => Math.round((to - from) * (to - from > 2 * 86400 && to - from <= 8 * 86400 ? 0.25 : 0.5));
@@ -4436,7 +4516,8 @@ const preloadTimeline = () => {
 };
 const preloadDaily = () => {
   const mode = dailyMode();
-  if (mode !== 'all') preloadAround(resolveWindow(dailyCtl.get()), [mode === 'servers' ? netStints : dailySessions, ...(afkIn('daily') ? [dailyAfk] : [])]);
+  const oneAfk = BK.on != null && afkIn('daily');
+  preloadAround(resolveWindow(dailyCtl.get()), [...(mode === 'servers' ? [netStints] : mode === 'teams' || oneAfk ? [dailySessions] : []), ...(oneAfk ? [dailyAfk] : [])]);
 };
 
 // Hourly rows in [from, to): from the cache when it covers them, otherwise fetched.
@@ -9546,6 +9627,21 @@ function syncLiveTab() {
   applyPins();
 }
 syncLiveTab();
+
+// Tabs that don't fit scroll sideways, where one out of sight is easily missed. So when they wouldn't all fit, Find a player
+// gives up its words for its icon, and then, if that's not enough, so does Save, and the light/dark switch is only the one it's
+// on (style.css .top.tight and .tighter). A narrow window has some of it so already.
+function fitTopBar() {
+  const top = $('.top'), nav = $('#tab-admin').parentElement, at = nav.scrollLeft;
+  top.classList.remove('tight', 'tighter');
+  for (const step of ['tight', 'tighter']) if (nav.scrollWidth > nav.clientWidth + 1) top.classList.add(step);
+  nav.scrollLeft = at;
+}
+{
+  const ro = new ResizeObserver(fitTopBar);
+  for (const n of [$('.top'), $('.top-id'), $('.top-right')]) ro.observe(n);
+  new MutationObserver(fitTopBar).observe($('#tab-admin').parentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+}
 const onLive = () => location.hash === '#/live' || location.hash.startsWith('#/live/');
 let liveLoad = null;
 let liveMod = null;
@@ -14514,6 +14610,16 @@ function renderNetworkAdmin() {
     d.backends.some((b) => b.unnamed) && d.backends.length > 1 ? note(LA('“{name}” is the server that sends without a backend= line: your first server, or any on a mod older than 2.18.0. Rename it to what it is, or give it a backend= line too.', { name: d.backends.find((b) => b.unnamed).name })) : null,
     note(LA('Servers add themselves when they first send. Add one here to make its key before it’s set up.')),
     add));
+
+  /* ---- the top bar, once there's a menu of servers in it ---- */
+  if (d.network) {
+    const tint = el('input', { type: 'checkbox' });
+    tint.checked = d.tint;
+    tint.addEventListener('change', () => netPost({ action: 'tint', on: tint.checked }).then((r) => { if (r) { MCS.network_tint = r.tint; syncServerTint(); } }));
+    cards.push(card(LA('Top bar'), null,
+      el('label', { class: 'dsc-check' }, tint, el('span', {}, el('b', { text: LA('Tint the top bar with the server’s color') }), ' ',
+        el('span', { class: 'site-hint', text: LA('When someone picks one server in the menu beside your network’s name, the bar takes on a little of that server’s color, for them only.') })))));
+  }
 
   /* ---- keys ---- */
   const keyKids = [

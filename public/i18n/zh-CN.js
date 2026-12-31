@@ -508,6 +508,8 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "Total": "总计",
   "Which server": "哪个服务器",
   "By server": "按服务器",
+  "Active vs AFK": "活跃与 AFK",
+  "Everyone together, active and AFK time in two shades": "所有人合在一起，活跃和 AFK 时间用两种深浅表示",
   "Each server, stacked": "各服务器，堆叠显示",
   "Season {n} is for {server} only.": "第 {n} 赛季仅适用于 {server}。",
   "The other servers carry on in the season before.": "其他服务器继续留在上一个赛季。",

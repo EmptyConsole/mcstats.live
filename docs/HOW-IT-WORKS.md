@@ -1194,8 +1194,8 @@ keyboard, and shows who's AFK now (`src/stats/afk.js`; mod 2.17.0).
   "online" was. Leaderboard: **Hide AFK** (each viewer's own pick, kept in their browser, on at first) ranks by active
   time under "Played (active)"; off, each bar's paler end is the AFK part and each part says its length on hover.
   Players online: **Hide AFK** beside the key (off at first) draws active players only, and the tooltip always lists
-  the AFK players apart. Daily activity and a player's Activity chart: the paler top of each bar, with "active" and
-  "AFK" in the tooltip. A player's page: AFK stretches on the Online strip, the total split under the tile, and each
+  the AFK players apart. Daily activity as **Active vs AFK**, and a player's Activity chart: the paler top of each bar, with
+  "active" and "AFK" in the tooltip (split by team or server, only the tooltip says it, so a bar never has two shades of every color). A player's page: AFK stretches on the Online strip, the total split under the tile, and each
   recent session's AFK time. The landing page doesn't show it.
 
 ## Vanished players
@@ -1256,12 +1256,15 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   first and last heard from, and whether it used the shared or a locked key.
 - **Reading one backend.** `?backend=<id>` on `/api/leaderboard` (from `stints`), `/api/snapshots`, `/api/hourly`,
   `/api/sessions`, `/api/chat`, `/api/chat/search`, `/api/combat` and `/api/combat/log` gives that backend's figures.
-  The top bar's server menu (app.js `setupBackendPick`) sets it for the whole page, kept in the browser; the
+  The top bar's server menu, beside the network's name in place of the status (app.js `setupBackendPick`; `syncServerPick` says how
+  many are on each), sets it for the whole page, kept in the browser. With one picked the menu is in its colour and the bar has
+  a tint of it (`syncServerTint`; `NETWORK_TINT` is `'0'` when an admin switched that off on Admin → Network). The
   online list, chat log, death log and chips tag each thing with its backend, a player's page shows their time on
   each, and a leave on one backend followed within 15 seconds by a join on another is one "went from … to …" line.
-  With all servers shown, Players online and Daily activity have a **By server** view: each backend stacked in its colour, from
+  Online now as heads has a row for each server with anyone on (`syncOnlineList`). With all servers shown, Players online and Daily activity have a **By server** view: each backend stacked in its colour, from
   `/api/stints` (everyone's time on each backend that isn't hidden), and the Combat page's teams card, Kills and deaths over
   time, Leaderboard, Over time and Top PvP weapons each have **Total** and a button for each backend, which counts only what happened there (app.js `serverSwitch`).
+  Daily activity starts on By server on a network, else on By team where there are teams, else on Active vs AFK (`dailyMode`).
   A card offers only the backends with something to show on it this season, in the range picked or not.
 - **Web chat and Liveview.** Each backend has its own `ServerLink` (`link:<id>`) and `LiveRelay` (`live:<id>`); the
   unnamed backend keeps `server`, so a single server's objects are what they always were. A message from the website
@@ -1274,7 +1277,7 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   (`scopeSql`/`scopeBounds` in `src/stats/seasons.js` bound each backend's rows by its own season).
 - **Discord.** On a network, relayed chat and event lines say which server they came from.
 - **Admin → Network** (`#/admin/network`, `GET/POST /api/admin/network`): every backend with whether it's up, how
-  many are on, its mod version and key; rename, colour, hide (still counted, not listed), forget (its data stays, and
+  many are on, its mod version and key; the top bar's tint; rename, colour, hide (still counted, not listed), forget (its data stays, and
   it comes back if it sends again) and add (to make its key before it's set up) for admins; keys and "only own keys"
   for owners.
 

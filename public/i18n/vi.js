@@ -508,6 +508,8 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "Total": "Tổng",
   "Which server": "Máy chủ nào",
   "By server": "Theo máy chủ",
+  "Active vs AFK": "Hoạt động và AFK",
+  "Everyone together, active and AFK time in two shades": "Tất cả cùng nhau, thời gian hoạt động và AFK bằng hai sắc độ",
   "Each server, stacked": "Từng máy chủ, xếp chồng",
   "Season {n} is for {server} only.": "Mùa {n} chỉ dành cho {server}.",
   "The other servers carry on in the season before.": "Các máy chủ khác tiếp tục ở mùa trước.",

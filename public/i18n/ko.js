@@ -508,6 +508,8 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "Total": "전체",
   "Which server": "어느 서버",
   "By server": "서버별",
+  "Active vs AFK": "활동 대 AFK",
+  "Everyone together, active and AFK time in two shades": "모두 함께, 활동 시간과 AFK 시간을 두 가지 음영으로",
   "Each server, stacked": "서버별 누적",
   "Season {n} is for {server} only.": "시즌 {n}은(는) {server} 전용입니다.",
   "The other servers carry on in the season before.": "다른 서버는 이전 시즌에서 계속됩니다.",

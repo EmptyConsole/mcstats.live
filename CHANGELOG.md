@@ -24,6 +24,26 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2026-12-31 · automagicle
+
+### Networks: the server menu is beside the name, heads are in a row for each server, and Daily activity splits by one thing at a time
+
+#### Website
+
+- On a network, the menu of servers in the top bar is now beside the network's name, in place of "36 online", and says how many
+  players are on. Its list says how many are on each server.
+- With one server picked, the menu is in that server's color and the top bar has a tint of it, so it's plain that the page shows
+  only that server. Admins can switch the tint off on **Admin → Network → Top bar**.
+- When the tabs in the top bar don't all fit, **Find a player** shrinks to its icon (and then **Save** and the light/dark switch get
+  smaller too), so **Liveview** and **Admin** stay in sight more often. This is on every server, not only networks.
+- **Online now** as heads, on a network, has a row for each server instead of a server's name beside every head.
+- A server's name on a network is in its color everywhere it's a tag: on players, in the counts under **Online now**, in chat and in
+  the death log. In light and dark mode it's adjusted just enough to be easy to read.
+- **Daily activity** splits its bars by one thing at a time, **By server**, **By team** (or group) or **Active vs AFK**, and the key
+  beside it says what each color is. It starts on By server on a network, else By team where there are teams, else Active vs
+  AFK. AFK time is a paler shade only on Active vs AFK; the other two still say it when you point at a bar.
+- **Daily activity** with one server of a network picked now shows that server's AFK time.
+
 ## 2026-12-31 · ShyGuyGameDev · 16x commits
 
 ### Site analytics: a chart of different Minecraft players without imported history

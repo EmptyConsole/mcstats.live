@@ -508,6 +508,8 @@ window.MCS_I18N = { lang: 'uk', strings: {
   "Total": "Усього",
   "Which server": "Який сервер",
   "By server": "За серверами",
+  "Active vs AFK": "Активно й AFK",
+  "Everyone together, active and AFK time in two shades": "Усі разом, активний час і AFK двома відтінками",
   "Each server, stacked": "Кожен сервер, з накопиченням",
   "Season {n} is for {server} only.": "Сезон {n} лише для {server}.",
   "The other servers carry on in the season before.": "Інші сервери продовжують у попередньому сезоні.",

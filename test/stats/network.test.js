@@ -135,6 +135,29 @@ describe('backends', () => {
     expect(n.backends.some((b) => b.id === 'skyblock')).toBe(false);
   });
 
+  it('an admin switches the top bar’s tint off and on, and the page is told', async () => {
+    const s = await makeServer('net-tint');
+    const key = await newKey(s);
+    await online(key, [STEVE], 'lobby');
+    await online(key, [ALEX], 'survival');
+    const page = async () => JSON.parse((await (await call(`/${s.slug}`, { cookie: s.cookie })).text()).match(/window\.MCS=(\{.*?\});?<\/script>/s)[1]);
+    expect((await (await network(s)).json()).tint).toBe(true);
+    expect((await page()).network_tint).toBe(true);
+    // a member can't
+    expect((await addMember(s, 'tint-member@example.org', 'member')).status).toBe(200);
+    expect((await act(s, { action: 'tint', on: false }, await accountCookie('tint-member@example.org'))).status).toBe(403);
+    expect((await page()).network_tint).toBe(true);
+
+    expect((await addMember(s, 'tint-admin@example.org', 'admin')).status).toBe(200);
+    const admin = await accountCookie('tint-admin@example.org');
+    const off = await act(s, { action: 'tint', on: false }, admin);
+    expect(off.status).toBe(200);
+    expect((await off.json()).tint).toBe(false);
+    expect((await page()).network_tint).toBe(false);
+    expect((await act(s, { action: 'tint', on: true }, admin)).status).toBe(200);
+    expect((await page()).network_tint).toBe(true);
+  });
+
   it('one backend’s hours in a finished season stop where the season did', async () => {
     const s = await makeServer('net-hours');
     const end = Math.floor(Date.now() / 3600e3) * 3600 - 10 * 3600;
