@@ -3865,9 +3865,9 @@ async function loadTimeline(slide = 0, { scaleApart = false } = {}) {
     return { on: all.filter((n) => playing.has(n)), afk: all.filter((n) => !playing.has(n)) };
   };
 
-  // (a server nobody was on in the range on show isn't in the key, nor stacked)
+  // (a server nobody has been on this season isn't in the key, nor stacked)
   if (servers) {
-    const on = new Set(netStints.rows(from, to).map((r) => r[4]));
+    const on = new Set([...netUsed, ...netStints.rows(from, to).map((r) => r[4])]);
     servers = servers.filter((s) => on.has(s.backend));
   }
   const shownTeams = servers || activityTeams();
@@ -4413,8 +4413,9 @@ const sessionCache = (opts) => timeCache({
 const tlSnaps = snapshotCache(); // the Players online chart's minute rows
 const tlSessions = sessionCache({ slack: 5 }); // and who was on
 // time on each of a network's servers, for By server on the Players online chart and Daily activity: [uuid, name, start, end, backend]
+let netUsed = []; // the servers anyone has been on this season
 const netStints = timeCache({
-  load: (a, b) => api(`/api/stints?from=${a}&to=${b}`).then((x) => x.rows),
+  load: (a, b) => api(`/api/stints?from=${a}&to=${b}`).then((x) => { netUsed = x.backends || []; return x.rows; }),
   key: (r) => `${r[0]}|${r[4]}|${r[2]}`, start: (r) => r[2], end: (r) => r[3] + POLL, tail: 300, slack: 5,
 });
 const dailySessions = sessionCache({ slack: 600 }); // Daily activity's (today's bar keeps up in ten-minute steps)
@@ -7991,8 +7992,8 @@ function factionTotals(rows, shown) {
 // On a network showing all its servers, a card's switch of its own: Total, or only what happened on one server. pick is where
 // this viewer's choice is kept for next time ('*' is Total: the unnamed server's id is ''), redraw draws the card again.
 //   mode() -> '*' or the server's id    rows(deaths) -> those that count    sync(having) -> brings the buttons up to date.
-// having: the ids of the servers with something to show in the range on show. Only those have a button, and with none of them
-// there's no switch. A server picked before that isn't one of them now shows as Total, and comes back when it has something.
+// having: the ids of the servers with something to show this season, whether or not it's in the range on show. Only those
+// have a button, and with none of them there's no switch.
 function serverSwitch(sel, pick, redraw) {
   const box = typeof sel === 'string' ? $(sel) : sel;
   const servers = BK.on == null && BK.list.length > 1 && !DUMMY ? BK.list : [];
@@ -8023,8 +8024,12 @@ function serverSwitch(sel, pick, redraw) {
     },
   };
 }
-// the servers these deaths happened on
-const serversOf = (deaths) => new Set(deaths.map((d) => d.backend ?? ''));
+// the servers any of the season's deaths happened on (of those that count, given counts)
+function deathServers(counts = null) {
+  const out = new Set();
+  for (const d of combat.rows) if (!out.has(d.backend ?? '') && (!counts || counts(d))) out.add(d.backend ?? '');
+  return out;
+}
 const scoreServer = serverSwitch('#cb-score-server', 'scoreServer', () => renderFactionBar());
 const chartServer = serverSwitch('#cb-chart-server', 'combatChartServer', () => renderCombatChart());
 const boardServer = serverSwitch('#cb-lb-server', 'combatBoardServer', () => renderCombatLeaderboard());
@@ -8049,7 +8054,7 @@ function renderFactionBar() {
   const mids = tug ? shown.filter((t) => t.middle) : [];
   card.querySelector('h2').textContent = tug ? L('{a} vs {b}', { a: sides[0].short, b: sides[1].short }) : shown.length === 1 ? shown[0].name : groupWords() ? L('Groups') : L('Teams');
   const root = $('#cb-score');
-  scoreServer.sync(serversOf(combat.view.rows.filter((d) => shown.some((x) => x.id === teamAt(d.victim, d.ts))))); // (only their deaths are in the bar)
+  scoreServer.sync(deathServers((d) => shown.some((x) => x.id === teamAt(d.victim, d.ts)))); // (only their deaths are in the bar)
   const t = factionTotals(scoreServer.rows(combat.view.rows), shown);
   const total = shown.reduce((n, x) => n + t[x.id].deaths, 0);
   const seg = (cls, n, tipRows) => {
@@ -8154,7 +8159,7 @@ function renderCombatChart() {
   const v = combat.view;
   if (!v) return;
   const root = $('#cb-chart');
-  chartServer.sync(serversOf(v.rows));
+  chartServer.sync(deathServers());
   const rows = chartServer.rows(v.rows);
   const series = combatSeries().map((s) => ({ ...s, vals: v.buckets.map(() => 0) }));
   let i = 0;
@@ -8590,7 +8595,7 @@ function renderCombatLeaderboard() {
   const root = $('#cb-leaderboard');
   const board = archived() ? null : extensions('combatBoard')[0] || null;
   const ext = combatSourceSwitch(board) === 'ext';
-  boardServer.sync(ext ? new Set() : serversOf(v.rows)); // (an extension's count is the whole network's)
+  boardServer.sync(ext ? new Set() : deathServers()); // (an extension's count is the whole network's)
   const cols = ext ? [COMBAT_COLS[0], ...board.cols] : COMBAT_COLS;
   if (!cols.some((c) => c.key === combat.sort.key)) combat.sort = { key: cols[1].key, dir: -1 };
   const players = sortCombat(ext ? board.players.map((p) => ({ ...p, key: p.name.toLowerCase() })) : combatPlayers(boardServer.rows(v.rows)));
@@ -8904,7 +8909,7 @@ async function loadMobKills(from, to) {
   if (m && m.key === key && Date.now() - m.at < 120_000) return m;
   const r = await api(`/api/mobkills?from=${from}&to=${Math.min(to, nowSec() + 3600)}${on === '*' ? '' : `&backend=${encodeURIComponent(on)}`}`);
   const mob = { key, at: Date.now(), rows: r.rows, since: r.since };
-  combat.mobServers = { range: `${from}|${to}`, ids: r.backends || [] };
+  combat.mobServers = r.backends || [];
   if (key === mobKey(from, to)) combat.mob = mob; // (unless another server was picked meanwhile)
   return mob;
 }
@@ -8969,10 +8974,8 @@ function renderCombatTrend() {
   const root = $('#cb-trend');
   const redraw = () => renderCombatTrend();
   if (!root.querySelector('#cbt-chart')) trendKeys(root, redraw);
-  const range = `${v.buckets[0].start}|${v.buckets.at(-1).end}`;
-  // which servers have mob kills in this range comes with them; until it's here, the one picked keeps its place
-  const mobsOn = () => (combat.mobServers?.range === range ? combat.mobServers.ids : [trendServer.picked()]);
-  const having = () => new Set([...serversOf(v.rows), ...mobsOn()]);
+  // which servers have had mob kills comes with the first of them; until it's here, the one picked keeps its place
+  const having = () => new Set([...deathServers(), ...(combat.mobServers || [trendServer.picked()])]);
   const offered = [...having()].sort().join();
   trendServer.sync(having());
   $('#cb-trend-label').textContent = eachUnit(v.unit);

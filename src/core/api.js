@@ -414,7 +414,10 @@ export async function handleApi(request, env, url, ctx) {
       `SELECT ${canonUuid('p.name', 'p.uuid')}, ${canonName('p.name')}, MAX(s.start_ts, ?4), MIN(s.end_ts, ?5 - ?3), s.backend FROM stints s JOIN players p ON p.uuid = s.uuid
        WHERE s.end_ts > ?1 - ?3 AND s.start_ts < ?2 AND ${notHidden('p.name')} ORDER BY s.start_ts`
     ).bind(from, to, POLL_SECONDS, lo, hi).raw() : [];
-    return json({ from, to, poll_seconds: POLL_SECONDS, cols: ['uuid', 'name', 'start_ts', 'end_ts', 'backend'], rows: rows.filter((r) => shown.has(r[4])) });
+    // the ones anyone was on at all this season (it reads every stretch, so it's kept for an hour)
+    const used = shown.size ? await cached(db, `backends_used:${season.n ?? ''}`, 3600, async () => (await db.prepare(
+      'SELECT DISTINCT backend FROM stints WHERE end_ts >= ? AND start_ts < ?').bind(lo, hi).raw()).map((r) => r[0])) : [];
+    return json({ from, to, poll_seconds: POLL_SECONDS, cols: ['uuid', 'name', 'start_ts', 'end_ts', 'backend'], rows: rows.filter((r) => shown.has(r[4])), backends: used.filter((b) => shown.has(b)) });
   }
 
   if (path === '/api/snapshots') {
@@ -491,7 +494,7 @@ export async function handleApi(request, env, url, ctx) {
   // Everyone's mob kills in each hour, from the game's own counts (mod 2.19.0, src/stats/gamestats.js), or one backend's.
   if (path === '/api/mobkills') {
     const [from, to] = clampRange(season, ...range(url, 30, 3660));
-    return json({ from, to, cols: ['hour_ts', 'mob_kills'], ...(await mobKillHours(db, Math.floor(from / 3600) * 3600, to, backendParam(url))) });
+    return json({ from, to, cols: ['hour_ts', 'mob_kills'], ...(await mobKillHours(db, Math.floor(from / 3600) * 3600, to, backendParam(url), [lo, hi])) });
   }
   // The addresses players joined with (mod 2.19.0, src/stats/joins.js): admins only, since a server may have ones it doesn't advertise.
   if (path === '/api/joins') return isAdmin(env, who) ? readJoins(env, url, season) : json({ error: 'forbidden' }, 403);

@@ -823,6 +823,20 @@ export const MIGRATIONS = [
       ) WITHOUT ROWID`);
     },
   },
+  {
+    // One network's hourly counts from before the tables above, when moving between its servers was counted as play
+    // (src/stats/gamestats.js): asked for by the site's operator, for the network with exactly these servers and no other. They're
+    // set aside in stat_hours_v28, not deleted. The mobs counted on each server since are right, so those are kept.
+    v: 29,
+    up(sql) {
+      const ids = sql.exec('SELECT id FROM backends ORDER BY id').toArray().map((r) => r.id).filter(Boolean).join();
+      if (ids !== 'creative,genblock,lifesteal,lobby,practice,survival') return;
+      sql.exec('CREATE TABLE IF NOT EXISTS stat_hours_v28 AS SELECT * FROM stat_hours');
+      sql.exec('DELETE FROM stat_hours');
+      sql.exec(`INSERT INTO stat_hours (hour_ts, uuid, mob_kills)
+        SELECT hour_ts, uuid, SUM(mob_kills) FROM backend_mob_hours GROUP BY hour_ts, uuid`);
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the

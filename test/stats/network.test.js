@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { env, runInDurableObject, SELF } from 'cloudflare:test';
 import { accountCookie, call, chatEvent, makeServer, newKey, ORIGIN, viewerCookie } from '../helpers.js';
+import { migrate } from '../../src/core/schema.js';
 import { parseCommand } from '../../src/stats/whisper.js';
 import { backendConfig, cleanBackend } from '../../src/stats/backends.js';
 
@@ -164,6 +165,9 @@ describe('backends', () => {
     });
     expect((await (await read()).json()).rows.map((r) => r.slice(1))).toEqual([
       ['Steve', now - 3600, now - 1800, 'lobby'], ['Steve', now - 1800, now - 600, 'survival']]);
+    // the servers anyone has been on this season come along, whatever the time asked for
+    const early = await (await call(`/${s.slug}/api/stints?from=${now - 7200}&to=${now - 7000}`, { cookie: s.cookie })).json();
+    expect([early.rows, early.backends.sort()]).toEqual([[], ['lobby', 'survival']]);
     expect((await read(null)).status).toBe(401);
     expect((await read(await accountCookie('stranger@example.org'))).status).toBe(401);
   });
@@ -192,8 +196,27 @@ describe('backends', () => {
     const having = async (q = '') => (await (await call(`/${s.slug}/api/mobkills${q}`, { cookie: s.cookie })).json()).backends.sort();
     expect(await having()).toEqual(['lobby', 'survival']);
     expect(await having('?backend=lobby')).toEqual(['lobby', 'survival']);
-    expect(await having(`?from=1000&to=${Math.floor(Date.now() / 1000) - 86400}`)).toEqual([]);
+    expect(await having(`?from=1000&to=${Math.floor(Date.now() / 1000) - 86400}`)).toEqual(['lobby', 'survival']); // (this season, not only then)
     expect((await call(`/${s.slug}/api/mobkills?backend=survival`)).status).toBe(401);
+  });
+
+  it('sets one network’s miscounted hours aside, and nobody else’s', async () => {
+    const after = async (slug, ids) => {
+      const s = await makeServer(slug);
+      return runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), (o, st) => {
+        const sql = st.storage.sql;
+        for (const id of ids) sql.exec('INSERT INTO backends (id, first_seen) VALUES (?, 1)', id);
+        sql.exec("INSERT INTO stat_hours (hour_ts, uuid, mined, mob_kills) VALUES (3600, 'a', 9, 900), (7200, 'a', 9, 800)");
+        sql.exec("INSERT INTO backend_mob_hours (backend, hour_ts, uuid, mob_kills) VALUES ('lobby', 7200, 'a', 2), ('survival', 7200, 'a', 3)");
+        sql.exec("UPDATE _meta SET value = '28' WHERE key = 'schema_version'");
+        migrate(st.storage);
+        const kept = sql.exec("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'stat_hours_v28'").one().n ? sql.exec('SELECT COUNT(*) AS n FROM stat_hours_v28').one().n : null;
+        return [sql.exec('SELECT hour_ts, mined, mob_kills FROM stat_hours ORDER BY hour_ts').toArray().map((r) => Object.values(r)), kept];
+      });
+    };
+    const six = ['lobby', 'practice', 'lifesteal', 'genblock', 'survival', 'creative'];
+    expect(await after('net-aside', six)).toEqual([[[7200, 0, 5]], 2]);
+    expect(await after('net-other', ['lobby', 'survival'])).toEqual([[[3600, 9, 900], [7200, 9, 800]], null]);
   });
 
   it('is for the server’s admins, and keys for its owners', async () => {

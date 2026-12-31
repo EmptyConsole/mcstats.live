@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · ShyGuyGameDev · 7x commits
+## 2026-12-31 · ShyGuyGameDev · 8x commits
+
+### Charts by server: a server keeps its button when it has nothing in the time picked
+
+#### Website
+
+- On a network, the Combat page's cards and Players online offer every server with something to show this season, not only in the
+  time picked, so buttons don't come and go as you change it.
 
 ### Charts by server: only the servers with something to show are offered
 
