@@ -1255,7 +1255,10 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   column on each). The table `backends` has each one's name and colour on the page, whether it's hidden, when it was
   first and last heard from, and whether it used the shared or a locked key.
 - **Reading one backend.** `?backend=<id>` on `/api/leaderboard` (from `stints`), `/api/snapshots`, `/api/hourly`,
-  `/api/sessions`, `/api/chat`, `/api/chat/search`, `/api/combat` and `/api/combat/log` gives that backend's figures.
+  `/api/sessions`, `/api/chat`, `/api/chat/search`, `/api/combat` and `/api/combat/log` gives that backend's figures. On `/api/status`
+  it does for the season's totals (players seen, time played; `backendTotals`), and on `/api/insights` for all of it (this week vs last week, new and
+  returning players, the calendar, retention, regulars), where a player is new the first time they're on that backend. Both are kept in
+  the cache by the backend's name, so they take only one the pages show (`shownParam`), and any other name is no filter.
   The top bar's server menu, beside the network's name in place of the status (app.js `setupBackendPick`; `syncServerPick` says how
   many are on each), sets it for the whole page, kept in the browser. With one picked the menu is in its colour and the bar has
   a tint of it (`syncServerTint`; `NETWORK_TINT` is `'0'` when an admin switched that off on Admin → Network). The

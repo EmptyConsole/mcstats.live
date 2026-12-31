@@ -172,6 +172,80 @@ describe('backends', () => {
     expect(await hours(2)).toEqual([end]);
   });
 
+  it('counts one server’s own players, time, weeks and newcomers when it’s the one picked', async () => {
+    const s = await makeServer('net-one');
+    const now = Math.floor(Date.now() / 1000), D = 86400, M = 60;
+    const u = (n) => `00000000-0000-4000-8000-0000000000f${n}`;
+    const tenant = env.TENANT.get(env.TENANT.idFromName(s.id));
+    await runInDurableObject(tenant, (_o, st) => {
+      const sql = st.storage.sql;
+      for (const b of ['lobby', 'survival']) sql.exec('INSERT INTO backends (id, first_seen, last_seen) VALUES (?, ?, ?)', b, now - 500 * D, now);
+      // [player, server, ended this long ago, minutes]
+      const on = [
+        ['Old', 'survival', 450 * D, 60], ['Old', 'survival', 2 * D, 30], // on survival long before this year
+        ['Mover', 'lobby', 40 * D, 60], ['Mover', 'survival', 3 * D, 20], // on the network for weeks, new to survival
+        ['Lobbyist', 'lobby', 1 * D, 120], // never on survival
+        ['Hidden', 'survival', 2 * D, 600],
+        ['Before', 'survival', 10 * D, 10], // the week before
+      ];
+      const ids = [...new Set(on.map(([n]) => n))];
+      ids.forEach((n, i) => sql.exec('INSERT INTO players (uuid, name, first_seen) VALUES (?, ?, ?)', u(i), n,
+        Math.min(...on.filter(([x]) => x === n).map(([, , ago, m]) => now - ago - m * M))));
+      for (const [n, b, ago, m] of on) {
+        for (const [t, col] of [['sessions', ''], ['stints', 'backend, ']]) {
+          sql.exec(`INSERT INTO ${t} (${col}uuid, start_ts, end_ts) VALUES (${col ? `'${b}', ` : ''}?, ?, ?)`, u(ids.indexOf(n)), now - ago - m * M, now - ago - M);
+        }
+      }
+      sql.exec("INSERT INTO hidden_players (name) VALUES ('Hidden')");
+      for (const [i, b] of ['lobby', 'survival', 'survival'].entries()) {
+        sql.exec("INSERT INTO deaths (id, ts_ms, victim, killer, cause, backend) VALUES (?, ?, 'Old', 'Mover', 'melee', ?)", 900 + i, (now - D) * 1000, b);
+      }
+      const hour = Math.floor((now - D) / 3600) * 3600;
+      sql.exec("INSERT INTO backend_mob_hours (backend, hour_ts, uuid, mob_kills) VALUES ('lobby', ?1, ?2, 5), ('survival', ?1, ?2, 7)", hour, u(0));
+      sql.exec('INSERT INTO stat_hours (hour_ts, uuid, mob_kills) VALUES (?, ?, 12)', hour, u(0));
+    });
+    const get = async (path) => (await (await call(`/${s.slug}/api/${path}`, { cookie: s.cookie })).json());
+
+    const all = await get('status'), one = await get('status?backend=survival');
+    expect(all.players_total).toBe(4);
+    expect(one).toMatchObject({ players_total: 3, players_recent: { '30d': 3, '7d': 2, '1d': 0 }, played_minutes: 60 + 30 + 20 + 10 });
+    expect(one.backends).toEqual(all.backends); // (the rest is still the whole network's)
+    expect((await get('status?backend=lobby')).played_minutes).toBe(60 + 120);
+    // one it doesn't have is no filter, and nothing is kept for it
+    expect((await get('status?backend=nowhere')).players_total).toBe(4);
+
+    expect((await get('insights')).week.now).toMatchObject({ players: 3, new: 1, kills: 3, deaths: 3, mob_kills: 12 });
+    const ins = await get('insights?backend=survival');
+    expect(ins.week.now).toEqual({ players: 2, new: 1, sessions: 2, secs: 50 * M, kills: 2, deaths: 2, mob_kills: 7 });
+    expect(ins.week.before).toMatchObject({ players: 1, new: 1, sessions: 1, secs: 10 * M, kills: 0, mob_kills: null });
+    expect(ins.days.reduce((n, d) => n + d.new, 0)).toBe(2); // Mover and Before: Old was on it before the year read
+    expect(ins.days.reduce((n, d) => n + d.players, 0)).toBeGreaterThanOrEqual(3);
+    expect((await get('insights?backend=nowhere')).week.now.players).toBe(3);
+    const kept = await runInDurableObject(tenant, (_o, st) => st.storage.sql.exec("SELECT key FROM cache WHERE key LIKE '%nowhere%'").toArray());
+    expect(kept).toEqual([]);
+  });
+
+  it('one server’s totals keep to its own season', async () => {
+    const s = await makeServer('net-one-season');
+    const now = Math.floor(Date.now() / 1000), D = 86400;
+    await runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), (o, st) => {
+      const sql = st.storage.sql;
+      // season 2 is survival's only: the lobby carries on in season 1
+      o.put('SEASON2_START', new Date((now - 5 * D) * 1000).toISOString());
+      o.put('SEASON2_BACKEND', 'survival');
+      o.put('CURRENT_SEASON', '2');
+      o.load();
+      for (const b of ['lobby', 'survival']) sql.exec('INSERT INTO backends (id, first_seen, last_seen) VALUES (?, ?, ?)', b, now - 20 * D, now);
+      sql.exec("INSERT INTO players (uuid, name, first_seen) VALUES (?, 'Steve', ?)", STEVE.uuid, now - 10 * D);
+      for (const b of ['lobby', 'survival']) for (const ago of [10 * D, 2 * D]) sql.exec('INSERT INTO stints (uuid, backend, start_ts, end_ts) VALUES (?, ?, ?, ?)', STEVE.uuid, b, now - ago, now - ago + 540);
+      sql.exec("INSERT INTO snapshot_backends (backend, ts, online) VALUES ('survival', ?, 3), ('survival', ?, 9)", now - 10 * D, now - 2 * D);
+    });
+    const st = async (n, b) => (await (await call(`/${s.slug}/api/status?season=${n}&backend=${b}`, { cookie: s.cookie })).json());
+    expect(await st(2, 'survival')).toMatchObject({ played_minutes: 10, players_total: 1 });
+    expect(await st(2, 'lobby')).toMatchObject({ played_minutes: 20 });
+    expect(await st(1, 'survival')).toMatchObject({ played_minutes: 10, players_recent: null, peak_ever: 3 });
+  });
+
   it('gives everyone’s time on each server that isn’t hidden, for the chart by server', async () => {
     const s = await makeServer('net-stints');
     const now = Math.floor(Date.now() / 1000);

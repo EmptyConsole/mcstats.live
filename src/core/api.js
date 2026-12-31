@@ -2,8 +2,8 @@ import { signedIn } from '../accounts/auth.js';
 import { POLL_SECONDS } from '../stats/poll.js';
 import { chatPlayers, ingestChat, playerChat, readChat, searchChat } from '../stats/chat.js';
 import { combatData, combatLog } from '../stats/combat.js';
-import { chatSeason, clampRange, currentSeason, readSpan, scopeBounds, seasonFor } from '../stats/seasons.js';
-import { backendParam, shownBackends, sqlBackend } from '../stats/backends.js';
+import { backendSpan, chatSeason, clampRange, currentSeason, readSpan, scopeBounds, seasonFor } from '../stats/seasons.js';
+import { backendParam, shownBackends, shownParam, sqlBackend } from '../stats/backends.js';
 import { modOnline } from '../stats/online.js';
 import { gearFor, gearStyles, ingestGear } from '../stats/gear.js';
 import { advancementsFor, advancementsSummary, ingestAdvancements } from '../stats/advancements.js';
@@ -292,6 +292,9 @@ export async function handleApi(request, env, url, ctx) {
       // online_sum is player-minutes: everyone's time on the server, added up
       return { players: totals?.players ?? 0, recent, peak: done.reduce((n, r) => Math.max(n, r[4]), 0), minutes: done.reduce((n, r) => n + r[3], 0) };
     });
+    // one backend of a network (?backend=): the season's totals below are its own; the rest is the whole network's
+    const only = await shownParam(db, url);
+    const own = only != null ? await backendTotals(env, season, only) : null;
     const totals = { players: slow.players };
     const first = await db.prepare('SELECT MIN(ts) AS ts FROM snapshots WHERE ts >= ? AND ts < ?').bind(lo, hi).first();
     const nowRows = hi > hourNow ? await hourlyWithoutHidden(db, await db.prepare(
@@ -308,12 +311,12 @@ export async function handleApi(request, env, url, ctx) {
       now: Math.floor(Date.now() / 1000),
       last: last ?? null,
       online,
-      players_total: totals?.players ?? 0,
+      players_total: own ? own.players : totals?.players ?? 0,
       // players seen in the last 30 days, 7 days and 24 hours ({ '30d', '7d', '1d' }), null once the season is over
-      players_recent: slow.recent ?? null,
+      players_recent: (own ?? slow).recent ?? null,
       data_start: first?.ts ?? null,
-      peak_ever: peak?.n ?? 0,
-      played_minutes: nowRows.reduce((n, r) => n + r[3], slow.minutes ?? 0), // the whole season so far
+      peak_ever: own ? own.peak : peak?.n ?? 0,
+      played_minutes: own ? own.minutes : nowRows.reduce((n, r) => n + r[3], slow.minutes ?? 0), // the whole season so far
       server_event: serverEvent ?? null,
       season: season.info,
       afk,
@@ -597,6 +600,32 @@ async function stintBoard(env, url, season, only) {
   ).bind(from, to, POLL_SECONDS).all();
   for (const p of results) p.afk = 0;
   return json({ from, to, players: await withoutShort(env, results), ...(only != null && { backend: only }) });
+}
+
+// One backend of a network's season in totals, as /api/status has the whole server's: { players, recent, peak, minutes }, from
+// time on it (stints). Kept for a few minutes, like those. peak is only worked out once the season is over, which is the only
+// time the page shows it: it reads every check there was.
+async function backendTotals(env, season, backend) {
+  const db = env.DB;
+  const [lo, hi] = backendSpan(season, backend);
+  const nowTs = Math.floor(Date.now() / 1000);
+  return cached(db, `status_backend:${season.n ?? 'all'}:${backend}:${minPlaytime(env)}`, 300, async () => {
+    const rows = await db.prepare(
+      `SELECT lower(${canonName('p.name')}) AS n, MAX(s.end_ts) AS last, SUM(MAX(0, MIN(s.end_ts + ?1, ?3) - MAX(s.start_ts, ?2))) AS secs
+       FROM stints s JOIN players p ON p.uuid = s.uuid
+       WHERE s.backend = ?4 AND s.end_ts >= ?2 AND s.start_ts < ?3 AND ${notHidden('p.name')} GROUP BY 1`
+    ).bind(POLL_SECONDS, lo, hi, backend).raw();
+    const short = await shortPlayers(env, POLL_SECONDS);
+    const counted = rows.filter(([n]) => !short.has(n));
+    const over = hi <= nowTs;
+    const peak = over ? await db.prepare('SELECT MAX(online) AS n FROM snapshot_backends WHERE backend = ? AND ts >= ? AND ts < ?').bind(backend, lo, hi).first() : null;
+    return {
+      players: counted.length,
+      recent: over ? null : Object.fromEntries(Object.entries(RECENT_DAYS).map(([k, d]) => [k, counted.filter(([, last]) => last >= nowTs - d * DAY).length])),
+      peak: peak?.n ?? 0,
+      minutes: Math.round(rows.reduce((n, r) => n + r[2], 0) / 60),
+    };
+  });
 }
 
 // A leaderboard's rows without the players who have too little playtime to be listed, when the server's

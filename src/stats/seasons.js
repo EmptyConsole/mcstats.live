@@ -114,6 +114,9 @@ export function seasonFor(env, url) {
 // The bounds to read rows that say their backend by: the span every backend's bounds fit in, or the season's own.
 export const readSpan = (s) => (s.by ? { lo: s.span[0], hi: s.span[1] } : { lo: s.lo, hi: s.hi });
 
+// One backend's own [lo, hi) in the season: what scopeBounds picks for its rows.
+export const backendSpan = (s, backend) => (s.by ? s.by.of[backend] ?? s.by.def : [s.lo, s.hi]);
+
 // Chat resets: at each time in CHAT_RESETS (ISO times or unix seconds, separated by commas or
 // spaces) the chat log starts over. Nothing is deleted: messages from before the latest reset that
 // has passed are simply no longer shown or counted, and removing the time brings them back.

@@ -84,6 +84,13 @@ export function backendParam(url) {
   return cleanBackend(url.searchParams.get('backend'));
 }
 
+// The same, only when it's one the pages show (null otherwise), for figures that are kept for a while: they're kept by its
+// name, so a made-up one mustn't get that far.
+export async function shownParam(db, url) {
+  const b = backendParam(url);
+  return b != null && (await shownBackends(db)).some((x) => x.id === b) ? b : null;
+}
+
 // What narrows what's read per backend (chat, deaths) on a network: one backend's lines (?backend=), and each backend's own bounds where a
 // season applies to one backend only (src/stats/seasons.js). '' on a single server; otherwise starts with AND.
 export function backendWhere(url, season, col = 'backend', ts = 'ts_ms') {

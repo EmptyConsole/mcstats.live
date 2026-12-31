@@ -24,7 +24,16 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · automagicle
+## 2026-12-31 · automagicle · 2x commits
+
+### Networks: with one server picked, the Activity page's totals and weeks are that server's own
+
+#### Website
+
+- On a network with one server picked in the top bar, **Total played**, **Players seen** and **This week vs last week** count only that
+  server. They used to count the whole network.
+- So do **New and returning players**, **Calendar**, **Retention** and **Regulars who stopped**. A player is new to a server the first
+  time they're on it, even if they've played on the network before.
 
 ### Networks: the server menu is beside the name, heads are in a row for each server, and Daily activity splits by one thing at a time
 

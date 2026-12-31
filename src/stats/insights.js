@@ -15,13 +15,16 @@
 //
 // Days are the viewer's (?tz=, the zone the page shows times in; the server's own otherwise). Everything is read from
 // sessions and the players table, with other accounts merged into the player they belong to (src/stats/aliases.js) and
-// hidden players left out (src/stats/hidden.js). It reads every session of the year, so it's kept for a few minutes
+// hidden players left out (src/stats/hidden.js). With ?backend=, one backend of a network (src/stats/backends.js): the same
+// from time on it (stints), where a player is new the first time they're on it. It reads every session of the year, so it's kept for a few minutes
 // (src/core/cache.js).
 
 import { cached } from '../core/cache.js';
 import { selectIn } from '../core/sql.js';
 import { cleanTz, json } from '../core/util.js';
+import { shownParam, sqlBackend } from './backends.js';
 import { POLL_SECONDS } from './poll.js';
+import { backendSpan } from './seasons.js';
 
 const DAY = 86400;
 const YEAR_DAYS = 371; // 53 weeks, so the Calendar's first column is whole
@@ -98,11 +101,13 @@ export async function playerKeys(db) {
 // Every session that ended at `from` or later and began before `to`, the last to end first: each(uuid, start_ts, end_ts, host).
 // They're read a piece at a time, so a server with years of them never has them all in memory at once, and by the end_ts index:
 // asked for in the order they began, SQLite sorts them first, and every row sorted is billed as another row read.
+// Given a backend, its stints instead (with no host).
 const PIECE = 5000;
-export async function eachSession(db, from, to, each) {
+export async function eachSession(db, from, to, each, backend = null) {
+  const source = backend == null ? ['host', 'sessions', ''] : ['NULL AS host', 'stints', `backend = ${sqlBackend(backend)} AND `];
   for (let at = [Number.MAX_SAFE_INTEGER, 0]; at;) {
     const rows = await db.prepare(
-      `SELECT uuid, start_ts, end_ts, host, id FROM sessions WHERE end_ts >= ? AND +start_ts < ? AND (end_ts, id) < (?, ?)
+      `SELECT uuid, start_ts, end_ts, ${source[0]}, id FROM ${source[1]} WHERE ${source[2]}end_ts >= ? AND +start_ts < ? AND (end_ts, id) < (?, ?)
        ORDER BY end_ts DESC, id DESC LIMIT ${PIECE}`
     ).bind(from, to, ...at).raw();
     for (const [uuid, s, e, host] of rows) each(uuid, s, e, host);
@@ -123,17 +128,19 @@ export async function lastEnds(db, keyOf, keys, where, args) {
   return out;
 }
 
-// The PvP kills, deaths and mob kills in [a, b) (deaths counted as the Combat page counts them, src/stats/combat.js).
-async function fights(db, a, b) {
+// The PvP kills, deaths and mob kills in [a, b) (deaths counted as the Combat page counts them, src/stats/combat.js), or one
+// backend's.
+async function fights(db, a, b, backend = null) {
   const row = await db.prepare(
     `SELECT COUNT(*) AS deaths, SUM(killer IS NOT NULL AND NOT EXISTS (SELECT 1 FROM hidden_players hp WHERE hp.name = d.killer)) AS kills
      FROM deaths d WHERE ts_ms >= ? AND ts_ms < ? AND uncounted = 0 AND (cause IS NOT 'border' OR killer IS NOT NULL)
-       AND NOT EXISTS (SELECT 1 FROM hidden_players hp WHERE hp.name = d.victim)`
+       AND NOT EXISTS (SELECT 1 FROM hidden_players hp WHERE hp.name = d.victim)${backend != null ? ` AND d.backend = ${sqlBackend(backend)}` : ''}`
   ).bind(a * 1000, b * 1000).first();
   let mob = null;
   try {
     const m = await db.prepare(
-      `SELECT SUM(n) AS n, COUNT(*) AS rows FROM (SELECT mob_kills AS n FROM stat_hours WHERE hour_ts >= ?1 AND hour_ts < ?2
+      backend != null ? `SELECT SUM(mob_kills) AS n, COUNT(*) AS rows FROM backend_mob_hours WHERE backend = ${sqlBackend(backend)} AND hour_ts >= ?1 AND hour_ts < ?2`
+        : `SELECT SUM(n) AS n, COUNT(*) AS rows FROM (SELECT mob_kills AS n FROM stat_hours WHERE hour_ts >= ?1 AND hour_ts < ?2
          UNION ALL SELECT n FROM import_mob_kills WHERE hour_ts >= ?1 AND hour_ts < ?2)`
     ).bind(a, b).first();
     mob = m?.rows ? m.n : null;
@@ -141,13 +148,13 @@ async function fights(db, a, b) {
   return { kills: row?.kills ?? 0, deaths: row?.deaths ?? 0, mob_kills: mob };
 }
 
-export async function compute(db, { tz, lo, hi, now }) {
+export async function compute(db, { tz, lo, hi, now, backend = null }) {
   const z = zone(tz);
   const end = Math.min(now, hi);
   const from = Math.max(lo, z.dayStart(end) - (YEAR_DAYS - 1) * DAY);
   const days = daysIn(z, from, end);
   if (!days.length) return null;
-  const { keyOf, info } = await playerKeys(db);
+  let { keyOf, info } = await playerKeys(db);
 
   // One pass over every session that touches the year, the last to end first: who played each day, and for the regulars, when each
   // player was last on (their first session here) and their time in the 30 days up to then.
@@ -155,6 +162,7 @@ export async function compute(db, { tz, lo, hi, now }) {
   const dayOf = new Map(); // key -> Set of day indexes they played on (for regulars)
   const lastOf = new Map(); // key -> last moment on (before the season's end)
   const lateSecs = new Map();
+  const firstOf = new Map(); // key -> when their first time on began
   const lately = []; // the last two weeks' sessions, for the weeks and days next to each other: [key, start, end]
   await eachSession(db, days[0].start - POLL_SECONDS, end, (uuid, s, e0) => {
     const k = keyOf.get(uuid);
@@ -162,6 +170,7 @@ export async function compute(db, { tz, lo, hi, now }) {
     const e = Math.min(end, e0 + POLL_SECONDS);
     if (e0 + POLL_SECONDS > end - 14 * DAY) lately.push([k, s, e0 + POLL_SECONDS]);
     if (!lastOf.has(k)) lastOf.set(k, e);
+    firstOf.set(k, Math.min(s, firstOf.get(k) ?? s));
     const late = lastOf.get(k) - 30 * DAY;
     if (e > late) lateSecs.set(k, (lateSecs.get(k) || 0) + e - Math.max(s, late));
     for (let i = Math.max(0, dayIndex(days, s)); i < days.length && days[i].start < e; i++) {
@@ -169,7 +178,17 @@ export async function compute(db, { tz, lo, hi, now }) {
       if (!dayOf.has(k)) dayOf.set(k, new Set());
       dayOf.get(k).add(i);
     }
-  });
+  }, backend);
+  // one backend: its players only, each new when they were first on it. Someone the network knew before the time read may have
+  // been on it before then too, so theirs is looked up.
+  if (backend != null) {
+    const uuids = [...keyOf].filter(([, k]) => firstOf.has(k) && info.get(k).first_seen < days[0].start).map(([uuid]) => uuid);
+    for (const r of await selectIn(db, uuids, (marks) => `SELECT uuid, MIN(start_ts) AS ts FROM stints WHERE +backend = ${sqlBackend(backend)} AND uuid IN (${marks}) GROUP BY uuid`, [])) {
+      const k = keyOf.get(r.uuid);
+      firstOf.set(k, Math.min(r.ts, firstOf.get(k)));
+    }
+    info = new Map([...firstOf].map(([k, ts]) => [k, { ...info.get(k), first_seen: ts }]));
+  }
   const out = days.map((d, i) => {
     let fresh = 0;
     const next = days[i + 1]?.start ?? end;
@@ -194,7 +213,7 @@ export async function compute(db, { tz, lo, hi, now }) {
       if (s >= a) count++;
     }
     for (const p of info.values()) if (p.first_seen >= a && p.first_seen < b) fresh++;
-    return { players: who.size, new: fresh, sessions: count, secs, ...(await fights(db, a, b)) };
+    return { players: who.size, new: fresh, sessions: count, secs, ...(await fights(db, a, b, backend)) };
   };
   const week = { now: await weekOf(end - 7 * DAY, end), before: await weekOf(end - 14 * DAY, end - 7 * DAY) };
   const day = { now: await weekOf(end - DAY, end), before: await weekOf(end - 2 * DAY, end - DAY) };
@@ -273,14 +292,16 @@ export async function compute(db, { tz, lo, hi, now }) {
 // bars are the days, which the Calendar draws too); Retention the cohorts; Regulars who stopped the regulars.
 const ADMIN_PARTS = { growth: ['retention', null], retention: ['cohorts', []], regulars: ['regulars', null] };
 
-// GET /api/insights[?tz=Zone] for the season asked for (src/stats/seasons.js). adminOnly: the ids of the sections only
+// GET /api/insights[?tz=Zone][&backend=name] for the season asked for (src/stats/seasons.js). adminOnly: the ids of the sections only
 // the server's admins see, when the viewer isn't one (their parts are left out); null for an admin.
 export async function insights(env, url, season, adminOnly = null) {
   const tz = cleanTz(url.searchParams.get('tz')) || cleanTz(env.TZ_NAME) || 'UTC';
   const now = Math.floor(Date.now() / 1000);
-  // (kept five minutes, per zone and season)
-  const key = `insights3:${season.n ?? 'all'}:${tz}`;
-  const data = { ...((await cached(env.DB, key, 300, () => compute(env.DB, { tz, lo: season.lo, hi: season.hi, now })))
+  const backend = await shownParam(env.DB, url);
+  const [lo, hi] = backend != null ? backendSpan(season, backend) : [season.lo, season.hi];
+  // (kept five minutes, per zone and season, and backend)
+  const key = `insights3:${season.n ?? 'all'}:${tz}${backend != null ? `:b:${backend}` : ''}`;
+  const data = { ...((await cached(env.DB, key, 300, () => compute(env.DB, { tz, lo, hi, now, backend })))
     ?? { tz, days: [], week: null, day: null, retention: null, cohorts: [], regulars: null }) };
   for (const id of adminOnly || []) if (ADMIN_PARTS[id]) data[ADMIN_PARTS[id][0]] = ADMIN_PARTS[id][1];
   return json(data);

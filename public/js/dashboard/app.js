@@ -297,7 +297,7 @@ function dbLimitMessage(resetsAt) {
 /* ---------- networks: several Minecraft servers on one page (src/stats/backends.js) ---------- */
 
 // A network's servers ("backends"), as the Worker put them on the page: [{ id, name, color }], [] for a single
-// server, which then shows nothing of this. A visitor can pick one (the menu in the top bar): the charts, the
+// server, which then shows nothing of this. A visitor can pick one (the menu in the top bar): the numbers, the charts, the
 // leaderboard, the chat log and the deaths then show only that server, until they pick All servers again.
 const BK = { list: MCS.backends || [], on: null };
 const BK_KEY = `mcs-backend:${MCS.slug || ''}`;
@@ -307,7 +307,7 @@ try {
 } catch { /* private browsing: All servers */ }
 const bkOf = (id) => BK.list.find((b) => b.id === (id ?? ''));
 // what's read per backend: these answer ?backend= with one server's figures
-const BK_PATHS = /^\/api\/(leaderboard|snapshots|hourly|sessions|mobkills|combat|combat\/log|chat|chat\/search)(\?|$)/;
+const BK_PATHS = /^\/api\/(status|insights|leaderboard|snapshots|hourly|sessions|mobkills|combat|combat\/log|chat|chat\/search)(\?|$)/;
 // a small coloured tag saying which server something happened on, on a network (null otherwise, or for one
 // server's own page when that's the one picked)
 function bkTag(id, { always = false } = {}) {
