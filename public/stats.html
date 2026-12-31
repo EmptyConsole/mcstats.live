@@ -458,7 +458,7 @@
           <section class="card" id="cb-score-card" data-sec="score">
             <div class="card-head">
               <div class="card-title"><h2>Teams</h2><span class="card-sub">each team's kills and deaths</span></div>
-              <!-- on a network: everything, or one server's (app.js syncScoreServers) -->
+              <!-- on a network: everything, or one server's (app.js serverSwitch) -->
               <div class="seg seg-wrap" id="cb-score-server" role="group" aria-label="Which server" hidden></div>
             </div>
             <div id="cb-score"></div>
@@ -471,6 +471,8 @@
                 <button type="button" data-v="each" id="cb-mode-each">Per day</button><button type="button" data-v="total">Running total</button>
               </div>
             </div>
+            <!-- on a network, beneath the switch above: everything, or one server's (app.js serverSwitch) -->
+            <div class="seg-row"><div class="seg seg-wrap" id="cb-chart-server" role="group" aria-label="Which server" hidden></div></div>
             <div id="cb-legend" class="legend cb-legend"></div>
             <div id="cb-chart" class="chart chart-bars"></div>
           </section>

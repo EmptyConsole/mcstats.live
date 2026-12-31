@@ -7983,28 +7983,35 @@ function factionTotals(rows, shown) {
   return t;
 }
 
-// On a network showing all its servers, the card's switch: Total, or only what happened on one server. This viewer's pick,
-// kept for next time ('*' is Total: the unnamed server's id is '').
-let scoreServer = recall('scoreServer') ?? '*';
-const scoreServers = () => (BK.on == null && BK.list.length > 1 && !DUMMY ? BK.list : []);
-const scoreMode = () => (scoreServers().some((b) => b.id === scoreServer) ? scoreServer : '*');
-function syncScoreServers() {
-  const t = $('#cb-score-server');
-  const list = scoreServers();
-  t.hidden = !list.length;
-  // (made once, so a redraw doesn't take the keyboard's place in it)
-  if (list.length && !t.children.length) {
-    t.append(...[{ id: '*', name: L('Total') }, ...list].map((b) => el('button', { type: 'button', 'data-v': b.id, text: b.name })));
+// On a network showing all its servers, a card's switch of its own: Total, or only what happened on one server. pick is where
+// this viewer's choice is kept for next time ('*' is Total: the unnamed server's id is ''), redraw draws the card again.
+//   mode() -> '*' or the server's id    rows(deaths) -> those that count    sync() -> brings the buttons up to date
+function serverSwitch(sel, pick, redraw) {
+  const box = $(sel);
+  const servers = BK.on == null && BK.list.length > 1 && !DUMMY ? BK.list : [];
+  let on = recall(pick) ?? '*';
+  const mode = () => (servers.some((b) => b.id === on) ? on : '*');
+  if (servers.length) {
+    box.append(...[{ id: '*', name: L('Total') }, ...servers].map((b) => el('button', { type: 'button', 'data-v': b.id, text: b.name })));
   }
-  for (const b of t.children) b.setAttribute('aria-pressed', String(b.dataset.v === scoreMode()));
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.dataset.v === mode()) return;
+    on = b.dataset.v;
+    remember(pick, on);
+    redraw();
+  });
+  return {
+    mode,
+    rows: (list) => (mode() === '*' ? list : list.filter((d) => (d.backend ?? '') === mode())),
+    sync: () => {
+      box.hidden = !servers.length;
+      for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.v === mode()));
+    },
+  };
 }
-$('#cb-score-server').addEventListener('click', (e) => {
-  const b = e.target.closest('button');
-  if (!b || b.dataset.v === scoreMode()) return;
-  scoreServer = b.dataset.v;
-  remember('scoreServer', scoreServer);
-  renderFactionBar();
-});
+const scoreServer = serverSwitch('#cb-score-server', 'scoreServer', () => renderFactionBar());
+const chartServer = serverSwitch('#cb-chart-server', 'combatChartServer', () => renderCombatChart());
 
 // One long bar of every death. With two teams it's a tug of war: left of the divider is every death
 // of the second team (the ones nobody on the other side caused, hatched; then its own team kills;
@@ -8023,9 +8030,8 @@ function renderFactionBar() {
   const mids = tug ? shown.filter((t) => t.middle) : [];
   card.querySelector('h2').textContent = tug ? L('{a} vs {b}', { a: sides[0].short, b: sides[1].short }) : shown.length === 1 ? shown[0].name : groupWords() ? L('Groups') : L('Teams');
   const root = $('#cb-score');
-  syncScoreServers();
-  const on = scoreMode();
-  const t = factionTotals(on === '*' ? combat.view.rows : combat.view.rows.filter((d) => (d.backend ?? '') === on), shown);
+  scoreServer.sync();
+  const t = factionTotals(scoreServer.rows(combat.view.rows), shown);
   const total = shown.reduce((n, x) => n + t[x.id].deaths, 0);
   const seg = (cls, n, tipRows) => {
     if (!n) return null;
@@ -8129,9 +8135,11 @@ function renderCombatChart() {
   const v = combat.view;
   if (!v) return;
   const root = $('#cb-chart');
+  chartServer.sync();
+  const rows = chartServer.rows(v.rows);
   const series = combatSeries().map((s) => ({ ...s, vals: v.buckets.map(() => 0) }));
   let i = 0;
-  for (const d of v.rows) {
+  for (const d of rows) {
     while (i < v.buckets.length - 1 && d.ts >= v.buckets[i].end) i++;
     if (d.ts < v.buckets[i].start) continue;
     series.find((s) => s.is(d)).vals[i]++;
@@ -8143,18 +8151,18 @@ function renderCombatChart() {
     : eachUnit(v.unit);
   $('#cb-legend').replaceChildren(...series.map((s) => el('span', {},
     el('i', { class: `cb-key${total ? ' line' : ''}${s.key === 'other' ? ' other' : ''}`, style: `--c:${s.color}` }), s.label)));
-  if (!v.rows.length) {
+  if (!rows.length) {
     redraws.delete(root);
     root.replaceChildren(el('div', { class: 'empty-chart', text: combat.rows.length ? L('No kills or deaths in this range.') : L('No kills or deaths yet this season.') }));
     return;
   }
   if (total) {
-    // the running total has a point for every kill and death, and its own zoom (kept while the range stays)
+    // the running total has a point for every kill and death, and its own zoom (kept while the range and the server stay)
     const from = v.buckets[0].start, to = v.buckets.at(-1).end;
     const events = combatSeries().map((sr) => ({ ...sr, times: [] }));
-    for (const d of v.rows) if (d.ts >= from && d.ts < to) events.find((sr) => sr.is(d)).times.push(d.ts);
+    for (const d of rows) if (d.ts >= from && d.ts < to) events.find((sr) => sr.is(d)).times.push(d.ts);
     for (const sr of events) sr.times.sort((a, b) => a - b);
-    const key = `${from}|${to}`;
+    const key = `${from}|${to}|${chartServer.mode()}`;
     if (combat.zoom?.key !== key) combat.zoom = { key, x0: from, x1: to, ymax: null };
     const tspec = { series: events, from, to, start: chartStart() };
     combat.totalSpec = tspec;
