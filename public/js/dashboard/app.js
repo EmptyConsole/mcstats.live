@@ -737,7 +737,7 @@ const LAYOUT_PAGES = {
     name: LA('Combat'), href: '#/combat',
     sections: [['score', LA('Teams'), 'score', true], ['chart', LA('Kills and deaths over time'), 'bars', true],
       ['trend', LA('Over time'), 'line', true, LA('Player kills, mob kills and deaths each day. Mob kills need mod 2.19.0.')],
-      ['leaderboard', LA('Leaderboard'), 'rows', true], ['weapons', LA('Top PvP weapons'), 'rows', true]],
+      ['weapons', LA('Top PvP weapons'), 'rows', true], ['leaderboard', LA('Leaderboard'), 'rows', true]],
     tiles: null,
     // whether Over time's mob kills line is on until whoever's looking clicks its key (trendIsOff)
     toggles: { trend: [['mobs', LA('Mob kills by default'), true, LA('Mob kills')]] },
@@ -749,7 +749,7 @@ const LAYOUT_DEFAULT_W = {
     growth: 'full', calendar: 'full', retention: 'wide', regulars: 'narrow', joins: 'full', commands: 'full',
   },
   player: { extension: 'narrow', combat: 'wide', extensionwide: 'full', activity: 'full', when: 'narrow', recent: 'wide', advancements: 'full' },
-  combat: { score: 'full', chart: 'full', trend: 'full', leaderboard: 'full', weapons: 'full' },
+  combat: { score: 'full', chart: 'full', trend: 'full', weapons: 'full', leaderboard: 'full' },
 };
 const LAYOUT_SPAN = { full: 6, wide: 4, half: 3, narrow: 2 };
 // A section's ways of showing something (src/pages/layout.js VIEWS; the row's v), as Admin → Layout & UI names them; the

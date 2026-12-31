@@ -486,6 +486,15 @@
             <div class="cb-trend" id="cb-trend"></div>
           </section>
 
+          <section class="card" data-sec="weapons">
+            <div class="card-head">
+              <div class="card-title"><h2>Top PvP weapons</h2><span id="cb-wp-sub" class="card-sub"></span></div>
+            </div>
+            <!-- on a network, beneath the title: everything, or one server's (app.js serverSwitch) -->
+            <div class="seg-row seg-row-start"><div class="seg seg-wrap" id="cb-wp-server" role="group" aria-label="Which server" hidden></div></div>
+            <div id="cb-weapons" class="cb-weapons"></div>
+          </section>
+
           <section class="card" data-sec="leaderboard">
             <div class="card-head">
               <div class="card-title"><h2>Leaderboard</h2><span id="cb-lb-note" class="card-sub"></span></div>
@@ -496,14 +505,6 @@
           </section>
 
           <!-- what players' kills of other players were made with (app.js renderWeapons) -->
-          <section class="card" data-sec="weapons">
-            <div class="card-head">
-              <div class="card-title"><h2>Top PvP weapons</h2><span id="cb-wp-sub" class="card-sub"></span></div>
-            </div>
-            <!-- on a network, beneath the title: everything, or one server's (app.js serverSwitch) -->
-            <div class="seg-row seg-row-start"><div class="seg seg-wrap" id="cb-wp-server" role="group" aria-label="Which server" hidden></div></div>
-            <div id="cb-weapons" class="cb-weapons"></div>
-          </section>
           </div>
         </div>
 

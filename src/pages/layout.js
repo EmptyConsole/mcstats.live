@@ -46,7 +46,7 @@ const BASE_SECTIONS = {
   home: [['about', 'full'], ['now', 'full'], ['timeline', 'full'], ['daily', 'full'], ['weekly', 'full'], ['leaderboard', 'wide'], ['busiest', 'narrow'],
     ['growth', 'full'], ['calendar', 'full'], ['retention', 'wide'], ['regulars', 'narrow'], ['joins', 'full'], ['commands', 'full']],
   player: [['extension', 'narrow'], ['combat', 'wide'], ['extensionwide', 'full'], ['activity', 'full'], ['when', 'narrow'], ['recent', 'wide'], ['advancements', 'full']],
-  combat: [['score', 'full'], ['chart', 'full'], ['trend', 'full'], ['leaderboard', 'full'], ['weapons', 'full']],
+  combat: [['score', 'full'], ['chart', 'full'], ['trend', 'full'], ['weapons', 'full'], ['leaderboard', 'full']],
 };
 // The sections that can be shown to the server's admins only, and whether they are until an admin says otherwise: what
 // the playerbase is doing over time is the server's own business unless its admins choose to show it. Join addresses

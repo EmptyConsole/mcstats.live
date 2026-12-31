@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · ShyGuyGameDev · 10x commits
+## 2026-12-31 · ShyGuyGameDev · 11x commits
+
+### Combat: Top PvP weapons is above the leaderboard
+
+#### Website
+
+- On the Combat page, **Top PvP weapons** comes before the **Leaderboard** unless the server's admins have arranged the page
+  themselves in Admin → Layout & UI.
 
 ### Combat: on a network, Top PvP weapons can show one server
 
