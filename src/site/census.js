@@ -15,7 +15,7 @@ import { emailTag } from '../accounts/session.js';
 import { setPublicFlag } from '../core/directory.js';
 import { tenantStub } from '../core/tenantenv.js';
 import { discord, discordReady } from '../discord/api.js';
-import { union } from './playersketch.js';
+import { overDays, union } from './playersketch.js';
 import { periodsOf, setCount, siteDay } from './sitecounts.js';
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -136,8 +136,8 @@ export async function aggregate(env) {
     // the server's census. `missing` is how many servers haven't said yet
     week: { players: { now: 0, was: 0 }, servers: { now: 0, was: 0 }, missing: 0 },
     // about how many different players those are, someone on several servers counted once: ever, in the last 7 days
-    // and in the 7 before those (`p7`). `missing` is how many servers haven't sent a sketch yet
-    different: { total: 0, d7: 0, p7: 0, missing: 0 },
+    // and in the 7 before those (`p7`), and `days`, how many there had been by each day somebody new was seen. `missing` is how many servers haven't sent a sketch yet
+    different: { total: 0, d7: 0, p7: 0, days: [], missing: 0 },
     online_now: 0,
     chat_7d: 0,
     mod_versions: {}, mc_versions: {},
@@ -165,6 +165,7 @@ export async function aggregate(env) {
   const known = new Set(servers.results.map((s) => s.id));
   const seenServers = new Set();
   const unions = { total: union(), d7: union(), p7: union() };
+  const sketchDays = [];
   for (const row of census.results) {
     if (!known.has(row.server_id)) continue;
     let c;
@@ -199,10 +200,11 @@ export async function aggregate(env) {
       out.week.players[k] += n;
       if (n) out.week.servers[k] += 1;
     }
-    if (c.sketch?.p7 != null) {
+    if (c.sketch?.days) {
       unions.total.add(c.sketch.total, c.players.total);
       unions.d7.add(c.sketch.d7, c.players.d7);
       unions.p7.add(c.sketch.p7, c.players.p7);
+      sketchDays.push(c.sketch.days);
     } else if (!c.failed) out.different.missing += 1; // (one that can't answer isn't waited for)
     out.chat_7d += c.chat_7d || 0;
     tally(out.players_per_server, bucket(c.players?.total || 0, PLAYER_BUCKETS));
@@ -225,6 +227,7 @@ export async function aggregate(env) {
     if (memberCount) tally(out.members_per_server, bucket(memberCount, MEMBER_BUCKETS));
   }
   for (const k in unions) out.different[k] = unions[k].about();
+  out.different.days = overDays(sketchDays);
   out.census.missing = servers.results.filter((s) => !seenServers.has(s.id)).length;
 
   // Each account's roles across servers. Tags are worked out from the accounts' emails here and forgotten after.

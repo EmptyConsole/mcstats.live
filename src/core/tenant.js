@@ -920,7 +920,8 @@ export class Tenant extends DurableObject {
     // who was on in the 7 days before the last 7 (p7). With some of them a sketch,
     // which the site's count of different players across servers is made from: it names nobody (src/site/playersketch.js)
     const who = (q, ...p) => sql.exec(q, ...p).toArray().map((r) => r.uuid);
-    const all = who('SELECT uuid FROM players');
+    const seen = sql.exec("SELECT uuid, date(first_seen, 'unixepoch') AS day FROM players ORDER BY first_seen").toArray().map((r) => [r.uuid, r.day]);
+    const all = seen.map(([uuid]) => uuid);
     const d7 = who('SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ?', since(7));
     const p7 = who('SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ? AND start_ts < ?', since(14), since(7));
     const sketch = sketcher(this.env);
@@ -943,6 +944,7 @@ export class Tenant extends DurableObject {
       },
       sketch: {
         total: await sketch(all),
+        days: await sketch.byDay(seen), // (by the UTC day each was first seen, as the site's other growth charts count)
         d7: await sketch(d7),
         p7: await sketch(p7),
       },

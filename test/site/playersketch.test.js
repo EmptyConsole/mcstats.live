@@ -2,7 +2,7 @@
 // someone on several servers counts once, and that a sketch says nothing without the site's key.
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { sketcher, union } from '../../src/site/playersketch.js';
+import { overDays, sketcher, union } from '../../src/site/playersketch.js';
 
 const uuids = (from, n) => Array.from({ length: n }, (_, i) => `00000000-0000-4000-8000-${String(from + i).padStart(12, '0')}`);
 const about = async (...servers) => {
@@ -30,6 +30,23 @@ describe('about how many different players', () => {
     const same = uuids(0, 5000);
     expect(await about(same, same)).toBeGreaterThanOrEqual(5000);
     expect(await about(uuids(0, 5000))).toBe(5000);
+  });
+
+  it('says how many there had been by each day, ending at the total', async () => {
+    const days = (list) => list.flatMap(([day, ids]) => ids.map((u) => [u, day]));
+    const byDay = (list) => sketcher(env).byDay(days(list));
+    const a = await byDay([['2026-12-01', uuids(0, 20)], ['2026-12-03', uuids(20, 5)]]);
+    const b = await byDay([['2026-12-02', uuids(10, 20)], ['2026-12-03', uuids(100, 1)]]);
+    expect(a.map(([day, n]) => [day, n])).toEqual([['2026-12-01', 20], ['2026-12-03', 5]]);
+    // the ten on both count on the day the first server saw them; the five new to one had been on the other
+    expect(overDays([a, b])).toEqual([['2026-12-01', 20], ['2026-12-02', 30], ['2026-12-03', 31]]);
+    expect(overDays([])).toEqual([]);
+    // thousands, over many days: never falls, and ends where the whole sketches do
+    const many = (from) => Array.from({ length: 30 }, (_, i) => [`2026-11-${String(i + 1).padStart(2, '0')}`, uuids(from + i * 100, 100)]);
+    const got = overDays([await byDay(many(0)), await byDay(many(1500))]);
+    expect(got).toHaveLength(30);
+    got.forEach(([, n], i) => expect(n).toBeGreaterThanOrEqual(got[i - 1]?.[1] ?? 0));
+    expect(got.at(-1)[1]).toBe(await about(uuids(0, 3000), uuids(1500, 3000)));
   });
 
   it('a sketch is the same however a UUID is written, is another with another key, and stays small', async () => {

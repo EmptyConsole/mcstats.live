@@ -494,8 +494,8 @@
       const c = D.totals.census;
       // servers never asked, or the oldest answer more than 6 hours old: ask those now
       if (!census.running && (c.missing > 0 || (c.oldest && D.now - c.oldest > 6 * 3600))) runCensus(D.now - 6 * 3600, false);
-      // or some that answered before they said who was on in the 7 days before the last 7: ask everyone, once (one may not be able to answer)
-      else if (!census.running && D.totals.week.missing > 0 && !askedWeeks) { askedWeeks = true; runCensus(D.now, false); }
+      // or some that answered before they said everything the Growth section shows: ask everyone, once (one may not be able to answer)
+      else if (!census.running && (D.totals.week.missing > 0 || D.totals.different.missing > 0) && !askedWeeks) { askedWeeks = true; runCensus(D.now, false); }
     } catch (err) {
       main.replaceChildren(card(view.tab === 'github' ? 'GitHub stats' : 'Site analytics', null, h('p', { class: 'sa-err', text: err.message })));
     }
@@ -838,7 +838,7 @@
     out.push(tiles);
     const grid = h('div', { class: 'grid2' });
     for (const metric of ['accounts', 'servers']) grid.append(growthCard(metric, days));
-    out.push(grid);
+    out.push(grid, differentCard(days));
     return out;
   }
 
@@ -928,6 +928,26 @@
     const el = card(name, mode === 'net' && hasBase ? 'Above the baseline you set' : hasBase ? 'Total, with your baseline dashed' : 'Total; set a baseline under Settings', c);
     if (control) $('.card-head', el).append(control);
     return el;
+  }
+
+  // About how many different players there had been by each day, going by the day a server first saw them.
+  function differentCard(days) {
+    const name = 'Different Minecraft players, est.';
+    const d = D.totals.different;
+    if (d.missing) return card(name, null, h('p', { class: 'sa-note', text: `${waiting(d.missing)}.` }));
+    let i = 0, sofar = 0;
+    const values = days.map((day) => {
+      while (i < d.days.length && d.days[i][0] <= day) sofar = d.days[i++][1];
+      return sofar;
+    });
+    return card(name, 'Everyone servers have seen by each day, someone on several counted once', chart({
+      label: `${name}, over time`, days,
+      series: [{ label: 'Total', color: css('--series-1'), values, kind: 'line' }],
+      tip: (k) => [
+        h('div', { class: 'sa-tip-day', text: dayLabel(days[k], true) }),
+        tipRow('Total', `≈${fmt(values[k])}`, css('--series-1'), 'line'),
+      ],
+    }));
   }
 
   // ----- people and devices -----

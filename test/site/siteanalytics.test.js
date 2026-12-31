@@ -86,6 +86,8 @@ describe('the census of the servers', () => {
     const both = [...await ids(a, 'SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ?', from), ...await ids(b, 'SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ?', from)];
     const { totals } = await data(op);
     expect(totals.different).toMatchObject({ d7: new Set(both).size, p7: 2, missing: 0 });
+    // how many there had been by each day ends at the total
+    expect(totals.different.days.at(-1)?.[1] ?? 0).toBe(totals.different.total);
     // the sketches stay in the directory, and hold no player's id
     expect(JSON.stringify(totals)).not.toContain('sketch');
     const kept = await env.DIRECTORY.prepare('SELECT data FROM server_census').all();
