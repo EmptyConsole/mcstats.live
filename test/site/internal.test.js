@@ -255,6 +255,29 @@ describe('servers and limits', () => {
     expect(await shown()).toEqual(BY_HAND);
   });
 
+  it('gives a banner made by hand its server’s own description, and keeps the rest of it', async () => {
+    const [id] = BY_HAND;
+    const shown = async () => { forgetPartners(); return (await (await call('/')).text()).match(new RegExp(`<article class="home-partner" data-server="${id}"[\\s\\S]*?</article>`))[0]; };
+    const words = (html) => html.match(/class="home-partner-about"[^>]*>([^<]*)</)[1];
+    const written = await shown();
+    await env.DIRECTORY.prepare(`INSERT INTO servers (id, slug, name, join_salt, join_hash, join_iter, owner_email, created_at, public)
+      VALUES (?, 'by-hand', 'By hand', 'x', 'x', 1, 'by-hand@example.org', 1, 1)`).bind(id).run();
+    const set = (about) => runInDurableObject(env.TENANT.get(env.TENANT.idFromName(id)), (t) => { t.put('PUBLIC', '1'); t.put('ABOUT', about); t.load(); });
+    try {
+      await set('');
+      expect(await shown()).toBe(written); // none of its own: the page's
+      await set('New <b>words</b> for $& $1');
+      const now = await shown();
+      expect(words(now)).toBe('New &#60;b&#62;words&#60;/b&#62; for $&#38; $1');
+      expect(now.replace(words(now), () => words(written))).toBe(written); // its addresses, tag and links too
+      await set('Newer');
+      expect(words(await shown())).toBe('Newer');
+    } finally {
+      await env.DIRECTORY.prepare('DELETE FROM servers WHERE id = ?').bind(id).run();
+      forgetPartners();
+    }
+  });
+
   it('puts the partners on the home page in the order chosen, and any two public servers on /join', async () => {
     const on = async (path, what) => { forgetPartners(); return [...(await (await call(path)).text()).matchAll(new RegExp(`<(?:article|a) class="${what}" data-server="([^"]+)"`, 'g'))].map((m) => m[1]); };
     const home = () => on('/', 'home-partner'), join = () => on('/join', 'join-partner');

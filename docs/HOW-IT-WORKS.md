@@ -1613,7 +1613,7 @@ asked for again after 5 minutes). **Changelog notes** under a commit are the bul
 one its message mentions (`AREAS`), and dates are in the reader's own time zone. A mod release links to its notes on GitHub. The filters are in the page's address, so a view can be linked to.
 
 **Our partners** on the landing page (`src/site/partners.js`): two banners were made by hand in `public/index.html`, marked with their server's id, and the Worker takes one out when it isn't
-chosen. Any other chosen server gets one made from its own name, icon, description and address. Only a public server's shows. Their order is `server_limits.position`. `/join` has two under its form, as small links to their pages: the landing page's first two, until others are picked (any public servers; `site_settings` `join_partners`). A change shows within a minute.
+chosen. Their descriptions are the servers' own (Admin → Server), over the words in the page, which show only when a server has none; their addresses, icons, tags and links are the page's. Any other chosen server gets one made from its own name, icon, description and address. Only a public server's shows. Their order is `server_limits.position`. `/join` has two under its form, as small links to their pages: the landing page's first two, until others are picked (any public servers; `site_settings` `join_partners`). A change shows within a minute.
 
 ## Performance
 

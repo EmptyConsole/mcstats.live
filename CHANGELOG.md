@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · ShyGuyGameDev · 8x commits
+## 2026-12-31 · ShyGuyGameDev · 9x commits
+
+### Landing page: WysternCraft's and PLEX SMP's banners show their own descriptions
+
+#### Website
+
+- Under **Our partners**, WysternCraft's and PLEX SMP's descriptions follow the ones their admins set in Admin → Server, within about a
+  minute, as other partners' already did. Their addresses stay as they are.
 
 ### Charts by server: a server keeps its button when it has nothing in the time picked
 

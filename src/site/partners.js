@@ -3,7 +3,8 @@
 // position, and site_settings join_partners, in the DIRECTORY.
 //
 // Two were made by hand and are in public/index.html, each marked with its server's id (data-server): the Worker puts them in their
-// place, or leaves one out when it isn't chosen any more. Any other server's is made here, in the same shape, from what its admins have set as its name, icon,
+// place, or leaves one out when it isn't chosen any more. Their descriptions are the servers' own (Admin → Server), put in over the
+// words in the page, which stay only where a server has none; their addresses, tags, art and links are the page's. Any other server's is made here, in the same shape, from what its admins have set as its name, icon,
 // description and address (Admin → Server). Only a public server's, since anyone can read it.
 import { tenantStub } from '../core/tenantenv.js';
 
@@ -53,7 +54,7 @@ function joinRow(s) {
 // The row an id stands for: { id, slug, name, public, closed_at }. One made by hand is known even where there's no such server (a
 // developer's machine); its banner and icon are the ones made for it.
 const handOf = (id) => HAND.find((s) => s.id === id);
-const whole = (r) => (r.slug ? r : { ...r, ...handOf(r.id), public: 1, closed_at: null });
+const whole = (r) => (r.slug ? r : { ...r, ...handOf(r.id), public: 1, closed_at: null, unknown: true });
 const shows = (r) => !!(r.slug && r.public && !r.closed_at);
 
 // What's chosen, whether or not it can show: { home: rows in order, join: rows in order, custom }. /join has the first two of the
@@ -71,7 +72,7 @@ export async function chosenPartners(env) {
   return { home: all, custom, join: custom ? known(picked) : all.filter(shows).slice(0, ON_JOIN) };
 }
 
-// { home: [{ id, html }] in order (html is null for one made by hand: the page has it), join: the rows on /join }. Null when it
+// { home: [{ id, html, about }] in order (html is null for one made by hand: the page has it, and about goes in it), join: the rows on /join }. Null when it
 // can't be looked up: the pages are then as they come.
 async function partners(env) {
   if (kept.value && Date.now() - kept.at < KEEP_MS) return kept.value;
@@ -80,18 +81,20 @@ async function partners(env) {
     const on = [...new Map([...home, ...join].filter(shows).map((r) => [r.id, r])).values()];
     // what its admins have set as its icon, description and address, from its own object
     const own = new Map(await Promise.all(on.map(async (r) => {
-      if (handOf(r.id)) return [r.id, { ...handOf(r.id), slug: r.slug }];
+      const hand = handOf(r.id);
+      let its = null;
       try {
-        const its = await tenantStub(env, r.id).banner();
-        return [r.id, its && { ...r, ...its }];
+        if (!r.unknown) its = await tenantStub(env, r.id).banner();
       } catch (err) {
         console.error(`partners: ${r.slug}:`, err.message);
-        return [r.id, null];
       }
+      // (one made by hand shows even when its server can't be asked, with the words it has in the page)
+      if (hand) return [r.id, { ...hand, slug: r.slug, about: its?.about || '' }];
+      return [r.id, its && { ...r, ...its }];
     })));
     const ready = (list) => list.map((r) => own.get(r.id)).filter(Boolean);
     kept = { at: Date.now(), value: {
-      home: ready(home).map((s) => ({ id: s.id, html: handOf(s.id) ? null : banner(s) })),
+      home: ready(home).map((s) => ({ id: s.id, html: handOf(s.id) ? null : banner(s), about: s.about })),
       join: ready(join).map(joinRow).join(''),
     } };
   } catch (err) {
@@ -101,6 +104,9 @@ async function partners(env) {
   return kept.value;
 }
 
+// A banner made by hand, with its server's own description in place of the one in the page.
+const withAbout = (html, about) => (about ? html.replace(/(<p class="home-partner-about"[^>]*>)[\s\S]*?(<\/p>)/, (_, open, close) => open + esc(about) + close) : html);
+
 // The landing page's html with its banners in the chosen order (src/index.js homePage): the ones made by hand are lifted out of the
 // page and put back in their places among the others.
 export async function withPartners(html, env) {
@@ -108,7 +114,7 @@ export async function withPartners(html, env) {
   if (!chosen) return html;
   const made = new Map();
   const rest = html.replace(/<article class="home-partner" data-server="([^"]+)"[\s\S]*?<\/article>\s*/g, (all, id) => { made.set(id, all); return ''; });
-  return rest.replace('<div class="home-partner-open">', (open) => chosen.home.map((s) => s.html ?? made.get(s.id) ?? '').join('') + open);
+  return rest.replace('<div class="home-partner-open">', (open) => chosen.home.map((s) => s.html ?? withAbout(made.get(s.id) ?? '', s.about)).join('') + open);
 }
 
 // The ones on /join (src/index.js joinHtml); public/js/site/site.js keeps them under the form it draws.
