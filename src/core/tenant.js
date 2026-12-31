@@ -900,8 +900,7 @@ export class Tenant extends DurableObject {
   // For the site analytics (src/site/census.js): what this server amounts to, in counts. Its members' emails go out
   // as tags (session.js emailTag), so the census can tell how many servers an account belongs to, and in what
   // role, without any address leaving this object. No names: not the server's, not its players'.
-  // `week` is when this week and last began, in the site analytics' time zone: { monday: 'YYYY-MM-DD', from, was_from } (unix seconds).
-  async census(week = null) {
+  async census() {
     // (a server that isn't checking itself, being paused or having nothing to check, says what it has used here)
     await this.meter.check().catch((err) => console.error('usage:', err.message));
     const sql = this.ctx.storage.sql;
@@ -917,14 +916,13 @@ export class Tenant extends DurableObject {
     const discord = sql.exec('SELECT guild_id FROM discord_link WHERE id = 1').toArray()[0];
     let extensions = [];
     try { extensions = extensionList(this.settings); } catch { /* none */ }
-    // Minecraft players: everyone ever seen, everyone with a session ending in the last 1, 7 and 30 days, and how many
-    // different ones were on this week so far, and last week up to this same moment of it. With some of them a sketch,
+    // Minecraft players: everyone ever seen, everyone with a session ending in the last 1, 7 and 30 days, and everyone
+    // who was on in the 7 days before the last 7 (p7). With some of them a sketch,
     // which the site's count of different players across servers is made from: it names nobody (src/site/playersketch.js)
     const who = (q, ...p) => sql.exec(q, ...p).toArray().map((r) => r.uuid);
     const all = who('SELECT uuid FROM players');
     const d7 = who('SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ?', since(7));
-    const thisWeek = week && who('SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ?', week.from);
-    const lastWeek = week && who('SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ? AND start_ts <= ?', week.was_from, week.was_from + now - week.from);
+    const p7 = who('SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ? AND start_ts < ?', since(14), since(7));
     const sketch = sketcher(this.env);
     return {
       created_at: Number(this.settings.CREATED_AT) || null,
@@ -940,13 +938,13 @@ export class Tenant extends DurableObject {
         total: all.length,
         d1: count('SELECT COUNT(DISTINCT uuid) AS n FROM sessions WHERE end_ts >= ?', since(1)),
         d7: d7.length,
+        p7: p7.length,
         d30: count('SELECT COUNT(DISTINCT uuid) AS n FROM sessions WHERE end_ts >= ?', since(30)),
       },
-      seen: week && { monday: week.monday, now: thisWeek.length, was: lastWeek.length },
       sketch: {
         total: await sketch(all),
         d7: await sketch(d7),
-        ...(week && { now: await sketch(thisWeek), was: await sketch(lastWeek) }),
+        p7: await sketch(p7),
       },
       online: online ? { status: online.status, n: online.online } : null,
       // chat lines the mod logged in the last 7 days (players talking, not joins or deaths)

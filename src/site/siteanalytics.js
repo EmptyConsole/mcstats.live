@@ -76,7 +76,7 @@ async function data(env, me) {
     counts: counts.results.map((r) => [r.day, r.metric, r.n]),
     downloads: dl.results.map((r) => [r.day, r.metric, r.n]),
     baselines: base,
-    page_views: views, // each day's, last week and this one, or null when Cloudflare didn't say
+    page_views: views, // each of the last 14 finished days', or null when Cloudflare didn't say
     discord_ready: discordReady(env),
     census_batch: BATCH,
     mod: { latest: MOD.version, files: (MOD.downloads || []).map((d) => ({ file: d.file, version: d.version, label: d.label, edition: editionOf(d) })) },

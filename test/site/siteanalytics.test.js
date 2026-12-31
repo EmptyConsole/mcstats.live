@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { accountCookie, call, makeServer, ORIGIN } from '../helpers.js';
 import { tenantStub } from '../../src/core/tenantenv.js';
 import { MOD } from '../../src/mod/modinfo.gen.js';
-import { hourlyCensus, weekStarts } from '../../src/site/census.js';
+import { hourlyCensus } from '../../src/site/census.js';
 import { RESERVED } from '../../src/core/directory.js';
 
 const OPERATOR = 'operator@example.org'; // SUPER_ADMIN_EMAIL in vitest.config.mjs
@@ -65,42 +65,34 @@ describe('the census of the servers', () => {
     expect(d.snapshots.at(-1)[1]).toMatchObject({ servers: 2, accounts: 4 });
   });
 
-  it('counts the players seen and the servers with one on, this week and last week up to the same moment', async () => {
-    const { from, was_from: was } = weekStarts('UTC');
-    const later = was + Math.floor(Date.now() / 1000) - from + 600; // last week, ten minutes further on than now
+  it('counts the players seen and the servers with one on, in the last 7 days and the 7 before', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const from = now - 7 * 86400 + 600; // (ten minutes inside, so a slow run can't move one over the edge)
+    const was = now - 14 * 86400 + 600;
     const [a, b] = (await env.DIRECTORY.prepare('SELECT id FROM servers ORDER BY slug').all()).results.map((r) => tenantStub(env, r.id));
     const cols = ['uuid', 'start_ts', 'end_ts'];
     await a.importRows('sessions', cols, [
-      ['p1', was - 60, was + 60], ['p1', was, was + 1], // on over midnight, and again: once
+      ['p1', was - 1200, was + 60], ['p1', was + 90, was + 91], // on as the 14 days began, and again: once
       ['p2', was, was + 1], ['p2', from, from + 1],
-      ['p3', was - 900, was - 600], // the week before last: not at all
-      ['p4', later, later + 60], // last week, but not by now
+      ['p3', was - 1800, was - 1200], // before both: not at all
     ]);
-    await b.importRows('sessions', cols, [['p1', later, later + 60], ['p1', from, from + 1], ['p5', from, from + 1]]);
+    await b.importRows('sessions', cols, [['p1', from, from + 1], ['p5', from, from + 1]]);
     await env.DIRECTORY.prepare('UPDATE server_census SET taken_at = taken_at - 60').run(); // (one asked this very second isn't asked again)
     const op = await accountCookie(OPERATOR);
     expect((await census(op)).asked).toBe(2);
     expect((await data(op)).totals.week).toEqual({ players: { now: 3, was: 2 }, servers: { now: 2, was: 1 }, missing: 0 });
-    // and different players, someone on both servers once: this week p2 and whoever else, last week by now
+    // and different players, someone on both servers once: in the last 7 days p2 and whoever else, and two before
     const ids = async (stub, q, ...p) => runInDurableObject(stub, (_o, s) => s.storage.sql.exec(q, ...p).toArray().map((r) => r.uuid));
     const both = [...await ids(a, 'SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ?', from), ...await ids(b, 'SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ?', from)];
     const { totals } = await data(op);
-    expect(totals.different).toMatchObject({ now: new Set(both).size, was: 2, missing: 0 });
+    expect(totals.different).toMatchObject({ d7: new Set(both).size, p7: 2, missing: 0 });
     // the sketches stay in the directory, and hold no player's id
     expect(JSON.stringify(totals)).not.toContain('sketch');
     const kept = await env.DIRECTORY.prepare('SELECT data FROM server_census').all();
-    for (const r of kept.results) expect(JSON.parse(r.data).sketch.now).toMatch(/^s([A-Za-z0-9_-]{3})*$/);
+    for (const r of kept.results) expect(JSON.parse(r.data).sketch.p7).toMatch(/^s([A-Za-z0-9_-]{3})*$/);
     // a server whose census is from before there were sketches is said to be missing, not counted as none
     await env.DIRECTORY.prepare("UPDATE server_census SET data = json_remove(data, '$.sketch') WHERE server_id = (SELECT MIN(server_id) FROM server_census)").run();
     expect((await data(op)).totals.different.missing).toBe(1);
-  });
-
-  it('starts weeks at midnight on Monday in the time zone, also when the clocks change', () => {
-    // Los Angeles went back an hour on Sunday 2026-11-01
-    const at = (s) => Date.parse(s) / 1000;
-    const want = { monday: '2026-11-02', from: at('2026-11-02T08:00:00Z'), was_from: at('2026-10-26T07:00:00Z') };
-    expect(weekStarts('America/Los_Angeles', at('2026-11-04T20:00:00Z'))).toEqual(want);
-    expect(weekStarts('America/Los_Angeles', at('2026-11-02T08:00:00Z'))).toEqual(want);
   });
 
   it('the hourly run asks the servers, reads the bot’s Discord count and keeps today’s numbers', async () => {

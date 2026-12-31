@@ -97,26 +97,23 @@ function keep(key, ttl, make) {
 
 /* ---------- page views, for the site analytics ---------- */
 
-// Pages the whole site served on each day of last week and of this one so far, for the Growth tiles on /internal/analytics
-// (src/site/siteanalytics.js), which compare this week so far with last week. Weeks start on Monday; days are UTC, as Cloudflare counts them.
-// -> { week: this week's Monday, days: from last week's Monday on, at: when it was asked }, or null when Cloudflare can't be asked or
-// a day that's over is missing. Today is the last of `days` once Cloudflare has something for it.
+// Pages the whole site served on each of the last 14 days that are over, for the Growth tiles on /internal/analytics
+// (src/site/siteanalytics.js), which compare the last 7 with the 7 before those. Days are UTC, as Cloudflare counts them.
+// -> { to: the last of them, days: oldest first }, or null when Cloudflare can't be asked or a day is missing.
 export async function pageViewWeeks(env, now = Math.floor(Date.now() / 1000)) {
   if (!env.CF_STATS_TOKEN) return null;
-  const today = dayOf(now);
+  const to = dayOf(now - DAY);
   try {
-    return await keep(`views:${today}`, HOUR, async () => {
-      const into = (new Date(now * 1000).getUTCDay() + 6) % 7; // days of this week that are over
-      const from = dayOf(now - (into + 7) * DAY);
-      const z = await zone(env, `httpRequests1dGroups(limit: 14, orderBy: [date_ASC], filter: { date_geq: "${from}", date_leq: "${today}" }) { dimensions { date } sum { pageViews } }`, 5000);
+    return await keep(`views:${to}`, HOUR, async () => {
+      const z = await zone(env, `httpRequests1dGroups(limit: 14, orderBy: [date_ASC], filter: { date_geq: "${dayOf(now - 14 * DAY)}", date_leq: "${to}" }) { dimensions { date } sum { pageViews } }`, 5000);
       const by = new Map(z.httpRequests1dGroups.map((r) => [r.dimensions.date, r.sum.pageViews]));
       const days = [];
-      for (let back = into + 7; back >= 0; back--) {
-        const n = by.get(dayOf(now - back * DAY));
-        if (n != null) days.push(n);
-        else if (back > 0) throw new Error(`nothing for ${dayOf(now - back * DAY)}`);
+      for (let back = 14; back >= 1; back--) {
+        const day = dayOf(now - back * DAY);
+        if (by.get(day) == null) throw new Error(`nothing for ${day}`);
+        days.push(by.get(day));
       }
-      return { week: dayOf(now - into * DAY), days, at: now };
+      return { to, days };
     });
   } catch (err) {
     console.warn('page views:', err.message);

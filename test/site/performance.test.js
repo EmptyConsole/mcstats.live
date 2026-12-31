@@ -33,33 +33,25 @@ describe('who sees it', () => {
   });
 });
 
-describe('page views, week against week', () => {
-  const now = at('2026-12-30T15:00:00Z'); // a Wednesday
+describe('page views, the last 7 days against the 7 before', () => {
+  const now = at('2026-12-30T15:00:00Z');
   const token = { ...env, CF_STATS_TOKEN: 'cf-test' };
-  // from last week's Monday on: 100 a day last week, 150 this week
-  const rows = (n) => Array.from({ length: n }, (_, i) => ({ dimensions: { date: new Date((at('2026-12-21T00:00:00Z') + i * DAY) * 1000).toISOString().slice(0, 10) }, sum: { pageViews: i < 7 ? 100 : 150 } }));
+  // from 14 days ago on: 100 a day for a week, then 150
+  const rows = (n) => Array.from({ length: n }, (_, i) => ({ dimensions: { date: new Date((at('2026-12-16T00:00:00Z') + i * DAY) * 1000).toISOString().slice(0, 10) }, sum: { pageViews: i < 7 ? 100 : 150 } }));
   const answer = (body) => vi.stubGlobal('fetch', vi.fn(async () => Response.json(body)));
   const zones = (n) => ({ data: { viewer: { zones: [{ httpRequests1dGroups: rows(n) }] } } });
   beforeEach(() => forgetPerformance());
   afterEach(() => { vi.unstubAllGlobals(); forgetPerformance(); });
 
-  it('gives each day of last week and this one, Monday first, and asks once', async () => {
-    answer(zones(10));
-    const want = { week: '2026-12-28', days: [100, 100, 100, 100, 100, 100, 100, 150, 150, 150], at: now };
+  it('gives each of the last 14 days that are over, oldest first, and asks once', async () => {
+    answer(zones(14));
+    const want = { to: '2026-12-29', days: [100, 100, 100, 100, 100, 100, 100, 150, 150, 150, 150, 150, 150, 150] };
     expect(await pageViewWeeks(token, now)).toEqual(want);
     expect(await pageViewWeeks(token, now)).toEqual(want);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
-  it('does without today until Cloudflare has it, and a Sunday is still the week before', async () => {
-    answer(zones(9));
-    expect((await pageViewWeeks(token, now)).days).toHaveLength(9);
-    forgetPerformance();
-    answer(zones(14));
-    const sunday = await pageViewWeeks(token, at('2027-01-03T23:00:00Z'));
-    expect([sunday.week, sunday.days.length]).toEqual(['2026-12-28', 14]);
-  });
   it('is nothing without a token, every day that’s over or an answer', async () => {
-    answer(zones(8));
+    answer(zones(13));
     expect(await pageViewWeeks({ ...env, CF_STATS_TOKEN: '' }, now)).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
     expect(await pageViewWeeks(token, now)).toBeNull();

@@ -24,7 +24,16 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · ShyGuyGameDev · 13x commits
+## 2026-12-31 · ShyGuyGameDev · 14x commits
+
+### Site analytics: Growth compares the last 7 days with the 7 before, in six boxes
+
+#### Website
+
+- On the operators' analytics page, the boxes at the top of **Growth** compare the last 7 days with the 7 days before those, a full
+  week each, instead of this week so far with last week. The note above them says so. Page views, accounts and people are kept by the
+  day, so theirs are the last 7 finished days.
+- The **Devices, vs last week** box is gone, so there are six. Devices for the period you pick are still in the row below.
 
 ### Combat: Top PvP weapons is above the leaderboard on servers that only arranged other pages too
 

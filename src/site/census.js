@@ -15,9 +15,8 @@ import { emailTag } from '../accounts/session.js';
 import { setPublicFlag } from '../core/directory.js';
 import { tenantStub } from '../core/tenantenv.js';
 import { discord, discordReady } from '../discord/api.js';
-import { dayStart } from '../discord/text.js';
 import { union } from './playersketch.js';
-import { dayIn, periodsOf, setCount, siteDay, siteTz, weekStart } from './sitecounts.js';
+import { periodsOf, setCount, siteDay } from './sitecounts.js';
 
 const now = () => Math.floor(Date.now() / 1000);
 const DAY = 86400;
@@ -25,7 +24,7 @@ const DAY = 86400;
 const AT_ONCE = 6;
 export const BATCH = 30;
 // how old a census the hourly run lets be
-// (under an hour, so each run asks again and this week's players and active servers are never far behind)
+// (under an hour, so each run asks again and the last 7 days' players and active servers are never far behind)
 export const STALE_SECONDS = 50 * 60;
 
 // What the server's mod connection says: { linked, version, minecraft }, or null when that couldn't be asked.
@@ -41,20 +40,8 @@ async function linkOf(env, serverId) {
   }
 }
 
-// When this week and last began, in the site analytics' time zone: { monday: 'YYYY-MM-DD', from, was_from } (unix seconds).
-export function weekStarts(tz, ts = now()) {
-  const begins = (t) => {
-    const monday = weekStart(dayIn(tz, t));
-    let start = dayStart(tz, t);
-    while (dayIn(tz, start) > monday) start = dayStart(tz, start - 6 * 3600); // (a moment of the day before, whatever the clocks did)
-    return [monday, start];
-  };
-  const [monday, from] = begins(ts);
-  return { monday, from, was_from: begins(from - 6 * 3600)[1] };
-}
-
-async function censusOf(env, serverId, week) {
-  const [c, mod] = await Promise.all([tenantStub(env, serverId).census(week), linkOf(env, serverId)]);
+async function censusOf(env, serverId) {
+  const [c, mod] = await Promise.all([tenantStub(env, serverId).census(), linkOf(env, serverId)]);
   return { ...c, mod };
 }
 
@@ -78,12 +65,11 @@ export async function refreshCensus(env, { before = now() - STALE_SECONDS, max =
     `SELECT s.id FROM servers s LEFT JOIN server_census c ON c.server_id = s.id
      WHERE s.closed_at IS NULL AND (c.taken_at IS NULL OR c.taken_at < ?1) ORDER BY COALESCE(c.taken_at, 0), s.id LIMIT ?2`
   ).bind(before, max).all();
-  const week = weekStarts(await siteTz(env));
   let failed = 0;
   const writes = [];
   for (let i = 0; i < results.length; i += AT_ONCE) {
     const part = results.slice(i, i + AT_ONCE);
-    const answers = await Promise.all(part.map(({ id }) => censusOf(env, id, week).then((data) => ({ id, data }), (err) => ({ id, err }))));
+    const answers = await Promise.all(part.map(({ id }) => censusOf(env, id).then((data) => ({ id, data }), (err) => ({ id, err }))));
     for (const a of answers) {
       if (a.err) {
         failed += 1;
@@ -146,12 +132,12 @@ export async function aggregate(env) {
     members_per_server: Object.fromEntries(MEMBER_BUCKETS.map(([l]) => [l, 0])),
     players_per_server: Object.fromEntries(PLAYER_BUCKETS.map(([l]) => [l, 0])),
     players: { total: 0, d1: 0, d7: 0, d30: 0 },
-    // players seen, and servers with a player on: this week so far (`now`), and last week up to the same moment of it (`was`), each as of
+    // players seen, and servers with a player on: in the last 7 days (`now`), and in the 7 before those (`was`), each as of
     // the server's census. `missing` is how many servers haven't said yet
     week: { players: { now: 0, was: 0 }, servers: { now: 0, was: 0 }, missing: 0 },
-    // about how many different players those are, someone on several servers counted once: ever, in the last 7 days, this
-    // week and last. `missing` is how many servers haven't sent a sketch yet
-    different: { total: 0, d7: 0, now: 0, was: 0, missing: 0 },
+    // about how many different players those are, someone on several servers counted once: ever, in the last 7 days
+    // and in the 7 before those (`p7`). `missing` is how many servers haven't sent a sketch yet
+    different: { total: 0, d7: 0, p7: 0, missing: 0 },
     online_now: 0,
     chat_7d: 0,
     mod_versions: {}, mc_versions: {},
@@ -178,7 +164,7 @@ export async function aggregate(env) {
   const rolesOf = new Map();
   const known = new Set(servers.results.map((s) => s.id));
   const seenServers = new Set();
-  const unions = { total: union(), d7: union(), now: union(), was: union() };
+  const unions = { total: union(), d7: union(), p7: union() };
   for (const row of census.results) {
     if (!known.has(row.server_id)) continue;
     let c;
@@ -208,17 +194,15 @@ export async function aggregate(env) {
     for (const f of c.discord?.feeds || []) tally(out.discord.feeds, f);
     out.discord.players += c.discord?.players || 0;
     for (const k of ['total', 'd1', 'd7', 'd30']) out.players[k] += c.players?.[k] || 0;
-    if (!c.seen) out.week.missing += 1;
-    else if (c.seen.monday === p.w) { // (one from before this week began has nothing of it)
-      for (const k of ['now', 'was']) {
-        out.week.players[k] += c.seen[k];
-        if (c.seen[k]) out.week.servers[k] += 1;
-      }
+    if (c.players?.p7 == null) out.week.missing += 1; // (a census from before it was asked)
+    else for (const [k, n] of [['now', c.players.d7], ['was', c.players.p7]]) {
+      out.week.players[k] += n;
+      if (n) out.week.servers[k] += 1;
     }
-    if (c.sketch) {
+    if (c.sketch?.p7 != null) {
       unions.total.add(c.sketch.total, c.players.total);
       unions.d7.add(c.sketch.d7, c.players.d7);
-      if (c.seen?.monday === p.w) for (const k of ['now', 'was']) unions[k].add(c.sketch[k], c.seen[k]);
+      unions.p7.add(c.sketch.p7, c.players.p7);
     } else if (!c.failed) out.different.missing += 1; // (one that can't answer isn't waited for)
     out.chat_7d += c.chat_7d || 0;
     tally(out.players_per_server, bucket(c.players?.total || 0, PLAYER_BUCKETS));
