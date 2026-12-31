@@ -8033,6 +8033,7 @@ function deathServers(counts = null) {
 const scoreServer = serverSwitch('#cb-score-server', 'scoreServer', () => renderFactionBar());
 const chartServer = serverSwitch('#cb-chart-server', 'combatChartServer', () => renderCombatChart());
 const boardServer = serverSwitch('#cb-lb-server', 'combatBoardServer', () => renderCombatLeaderboard());
+const weaponServer = serverSwitch('#cb-wp-server', 'combatWeaponServer', () => renderWeapons());
 // (Over time's keys are made with its chart, and this goes among them: trendKeys)
 const trendServerBox = el('div', { class: 'seg seg-wrap cbt-server', role: 'group', 'aria-label': L('Which server'), hidden: '' });
 const trendServer = serverSwitch(trendServerBox, 'combatTrendServer', () => renderCombatTrend());
@@ -9167,7 +9168,8 @@ function renderWeapons() {
   const v = combat.view;
   if (!v) return;
   const root = $('#cb-weapons');
-  const kills = v.rows.filter((d) => d.killer);
+  weaponServer.sync(deathServers((d) => !!d.killer));
+  const kills = weaponServer.rows(v.rows).filter((d) => d.killer);
   const groups = new Map();
   let unknown = 0;
   for (const d of kills) {

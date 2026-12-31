@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · ShyGuyGameDev · 9x commits
+## 2026-12-31 · ShyGuyGameDev · 10x commits
+
+### Combat: on a network, Top PvP weapons can show one server
+
+#### Website
+
+- On a network, **Top PvP weapons** has buttons for **Total** and each server that has had player kills this season, beneath its title.
+  They show while the page is on All servers.
 
 ### Landing page: WysternCraft's and PLEX SMP's banners show their own descriptions
 
