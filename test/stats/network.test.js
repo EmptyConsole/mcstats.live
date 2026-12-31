@@ -148,6 +148,26 @@ describe('backends', () => {
     expect(await hours(2)).toEqual([end]);
   });
 
+  it('gives everyone’s time on each server that isn’t hidden, for the chart by server', async () => {
+    const s = await makeServer('net-stints');
+    const now = Math.floor(Date.now() / 1000);
+    const read = async (cookie = s.cookie) => call(`/${s.slug}/api/stints?from=${now - 7200}&to=${now}`, { cookie });
+    await runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), (o, st) => {
+      const sql = st.storage.sql;
+      sql.exec("INSERT INTO players (uuid, name, first_seen) VALUES (?, 'Steve', ?)", STEVE.uuid, now - 7200);
+      sql.exec("INSERT INTO backends (id, first_seen) VALUES ('lobby', 1)");
+      sql.exec("INSERT INTO stints (uuid, backend, start_ts, end_ts) VALUES (?1, 'lobby', ?2, ?3), (?1, 'survival', ?3, ?4), (?1, 'old', ?4, ?4)", STEVE.uuid, now - 3600, now - 1800, now - 600);
+    });
+    expect((await (await read()).json()).rows).toEqual([]); // one server: not a network
+    await runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), (o, st) => {
+      st.storage.sql.exec("INSERT INTO backends (id, first_seen, hidden) VALUES ('survival', 2, 0), ('old', 3, 1)");
+    });
+    expect((await (await read()).json()).rows.map((r) => r.slice(1))).toEqual([
+      ['Steve', now - 3600, now - 1800, 'lobby'], ['Steve', now - 1800, now - 600, 'survival']]);
+    expect((await read(null)).status).toBe(401);
+    expect((await read(await accountCookie('stranger@example.org'))).status).toBe(401);
+  });
+
   it('is for the server’s admins, and keys for its owners', async () => {
     const s = await makeServer('net-who');
     const key = await newKey(s);

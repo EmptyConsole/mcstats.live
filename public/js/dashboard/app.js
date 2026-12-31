@@ -397,6 +397,7 @@ if (groupWords()) {
   set('#tl-team [data-v="teams"]', null, L('By group'));
   set('#tl-team [data-v="share"]', 'title', L('Each group\'s share of who\'s on, out of 100%'));
   set('#heat-team', 'aria-label', L('Which group'));
+  set('#daily-split [data-v="teams"]', null, L('By group'));
   set('#cb-score-card h2', null, L('Groups'));
   set('#cb-score-card .card-sub', null, L('each group\'s kills and deaths'));
 }
@@ -2910,7 +2911,7 @@ function afkHint() {
     ? L('AFK: on the server with no mouse or keyboard input for {time}', { time: Ln(Math.round(after / 60), '{n} minute', '{n} minutes') })
     : L('AFK: on the server but away from the keyboard');
 }
-// Sessions ([name, start, end]) with the stretches their player was AFK for ([name, start, end], in order of start)
+// Sessions ([name, start, end], and anything after that kept as it is) with the stretches their player was AFK for ([name, start, end], in order of start)
 // cut out: what's left is when each was really playing.
 function withoutAfk(sessions, away) {
   if (!away.length) return sessions;
@@ -2923,10 +2924,10 @@ function withoutAfk(sessions, away) {
     let from = s[1];
     for (const [a, b] of cuts) {
       if (b <= from || a >= s[2]) continue;
-      if (a > from) out.push([s[0], from, a]);
+      if (a > from) out.push([s[0], from, a, ...s.slice(3)]);
       from = Math.max(from, b);
     }
-    if (from < s[2]) out.push([s[0], from, s[2]]);
+    if (from < s[2]) out.push([s[0], from, s[2], ...s.slice(3)]);
   }
   return out;
 }
@@ -3406,6 +3407,27 @@ function renderArchiveTiles() {
   $('#t-players-note').textContent = L('this season');
 }
 
+// Daily activity's bars split by team or, on a network, by server: this viewer's pick, kept for next time. Only a network has the
+// switch: By team and By server, or All in place of By team where there are no teams to split by.
+let dailySplit = recall('dailySplit') === 'servers' ? 'servers' : 'teams';
+const dailyMode = () => (dailySplit === 'servers' && netServers.length ? 'servers' : teamViews() ? 'teams' : 'all');
+function syncDailySplit() {
+  const t = $('#daily-split');
+  const mode = dailyMode();
+  t.hidden = !netServers.length;
+  for (const b of t.children) {
+    b.hidden = b.dataset.v !== 'servers' && (b.dataset.v === 'teams') !== teamViews();
+    b.setAttribute('aria-pressed', String(b.dataset.v === mode));
+  }
+}
+$('#daily-split').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || b.dataset.v === dailyMode()) return;
+  dailySplit = b.dataset.v === 'servers' ? 'servers' : 'teams';
+  remember('dailySplit', dailySplit);
+  renderServerDaily().catch((err) => showError(err.message));
+});
+
 async function renderServerDaily(animate = false, slide = 0) {
   const w = dailyCtl.get();
   const r = resolveWindow(w);
@@ -3419,6 +3441,9 @@ async function renderServerDaily(animate = false, slide = 0) {
   // AFK (src/stats/afk.js): how much of each day's time was spent away from the keyboard, the paler top of its bar
   const afkOk = afkIn('daily');
   $('#daily-legend').hidden = !afkOk;
+  syncDailySplit();
+  const mode = dailyMode();
+  $('#daily-row').hidden = !afkOk && !netServers.length;
   const away = r.buckets.map(() => 0);
   for (const [ts, , , sum, pk, afk] of rows) {
     const i = index.get(hourInfo(ts).date);
@@ -3427,27 +3452,30 @@ async function renderServerDaily(animate = false, slide = 0) {
     peaks[i] = Math.max(peaks[i], pk);
     if (afkOk) away[i] += (afk || 0) / 60;
   }
-  const hours = await teamHoursPerBucket(r.buckets).catch(() => null);
+  const byServer = mode === 'servers' ? await serverHoursPerBucket(r.buckets, afkOk).catch(() => null) : null;
+  const hours = mode === 'servers' ? byServer?.hours : await teamHoursPerBucket(r.buckets).catch(() => null);
   // each team's own AFK time, so its part of the bar has its paler end too
-  const teamAway = hours && afkOk ? await teamHoursPerBucket(r.buckets, dailyAfk).catch(() => null) : null;
-  if (dailyCtl.get() !== w) return;
+  const teamAway = byServer ? byServer.away : hours && afkOk ? await teamHoursPerBucket(r.buckets, dailyAfk).catch(() => null) : null;
+  if (dailyCtl.get() !== w || dailyMode() !== mode) return;
   $('#daily-legend').classList.toggle('teams', !!hours); // the bars are in the teams' colors: the key is in neither
-  const shown = hours ? activityTeams() : [];
+  const shown = !hours ? [] : byServer ? netServers : activityTeams();
+  const cls = (t) => (byServer ? t.id : `team-${t.id}`);
   // each team's share of the bar. The bar's height is the server's player count, which can run a little past
   // the time of the players it names (it doesn't always list everyone), so the teams fill it in proportion.
   // A team with no time to speak of that day (what would read as 0.0 hours) isn't in the bar or its tooltip at all.
   const on = (i) => shown.filter((t) => hours[t.id][i] >= 0.05);
   const split = hours ? r.buckets.map((b, i) => {
     const whole = on(i).reduce((n, t) => n + hours[t.id][i], 0);
+    if (!whole) return null; // nobody in any of them: a plain bar
     return on(i).flatMap((t) => {
       const afk = Math.min(hours[t.id][i], teamAway?.[t.id][i] || 0);
-      return [[`team-${t.id}`, (hours[t.id][i] - afk) / whole], ...(afk > 0 ? [[`team-${t.id} afk`, afk / whole]] : [])];
+      return [[cls(t), (hours[t.id][i] - afk) / whole], ...(afk > 0 ? [[`${cls(t)} afk`, afk / whole]] : [])];
     });
   }) : afkOk ? r.buckets.map((b, i) => {
     const part = vals[i] > 0 ? Math.min(1, away[i] / vals[i]) : 0;
     return part > 0 ? [['', 1 - part], ['afk', part]] : null;
   }) : null;
-  const teamRow = (t, i) => ({ value: fmtHours(hours[t.id][i]), label: t.name, color: teamVar(t.id) });
+  const teamRow = (t, i) => ({ value: fmtHours(hours[t.id][i]), label: byServer ? t.short : t.name, color: byServer ? t.color : teamVar(t.id) });
   // under a day's total, in the tooltip's greyer text: how much of it was active and how much AFK (a day with none says neither)
   const parts = (i) => (afkOk && away[i] >= 0.05 ? [
     { label: L('{n} active', { n: fmtPart(Math.max(0, vals[i] - away[i])) }) },
@@ -3482,13 +3510,36 @@ async function teamHoursPerBucket(buckets, cache = dailySessions) {
     for (const [id, a, b] of teamSpans(name, Math.max(from, a0), Math.min(stop, b0 + POLL))) {
       const team = out[activityTeam(id)];
       if (!team) continue;
-      for (let i = 0; i < buckets.length && buckets[i].start < b; i++) {
-        const over = Math.min(b, buckets[i].end) - Math.max(a, buckets[i].start);
-        if (over > 0) team[i] += over / 3600;
-      }
+      addHours(team, buckets, a, b);
     }
   }
   return out;
+}
+// Adds the stretch a..b to each bucket's hours, as much of it as is in that bucket.
+function addHours(hours, buckets, a, b) {
+  for (let i = 0; i < buckets.length && buckets[i].start < b; i++) {
+    const over = Math.min(b, buckets[i].end) - Math.max(a, buckets[i].start);
+    if (over > 0) hours[i] += over / 3600;
+  }
+}
+// The same for a network's servers (netServers), from everyone's time on each: { hours, away }, both { id: [hours] }. away is
+// how much of it was AFK, null on a server without AFK time.
+async function serverHoursPerBucket(buckets, afkOk) {
+  if (!buckets.length) return null;
+  const from = buckets[0].start, to = buckets[buckets.length - 1].end;
+  await Promise.all([netStints.ensure(from, to), afkOk && dailyAfk.ensure(from, to)]);
+  const stop = Math.min(to, nowSec());
+  const serverOf = new Map(netServers.map((s) => [s.backend, s.id]));
+  const stints = netStints.rows(from, to).map(([, name, a, b, backend]) => [name, Math.max(from, a), Math.min(stop, b + POLL), serverOf.get(backend)]);
+  const add = (list) => {
+    const out = Object.fromEntries(netServers.map((s) => [s.id, buckets.map(() => 0)]));
+    for (const [, a, b, id] of list) if (out[id]) addHours(out[id], buckets, a, b);
+    return out;
+  };
+  const hours = add(stints);
+  if (!afkOk) return { hours, away: null };
+  const active = add(withoutAfk(stints, dailyAfk.rows(from, to).map(([, name, a, b]) => [name, a, b + POLL])));
+  return { hours, away: Object.fromEntries(netServers.map((s) => [s.id, hours[s.id].map((h, i) => Math.max(0, h - active[s.id][i]))])) };
 }
 
 // Busiest times for everyone, one team, or the teams blended (their colors mixed by their share).
@@ -3657,17 +3708,32 @@ function rollingAverage(pts, window) {
   return out;
 }
 
-// Players online, or the average line, as everyone together or split into Red and Blue stacked.
-const TL_MODES = ['all', 'teams', 'share'];
+// Players online, or the average line, as everyone together, split into Red and Blue stacked, or on a network split
+// by the server each player was on.
+const TL_MODES = ['all', 'teams', 'share', 'servers'];
 let tlTeams = TL_MODES.includes(recall('tlTeams')) ? recall('tlTeams') : 'all';
+// A network's servers as this chart and Daily activity stack them, shaped as teams are; none while the page shows only one of them. An underscore
+// keeps their ids apart from any team's (TEAM_ID).
+const netServers = BK.on == null && BK.list.length > 1 && !DUMMY
+  ? BK.list.map((b, i) => ({ id: `server_${i}`, backend: b.id, short: b.name, color: b.color })) : [];
+if (netServers.length) {
+  document.head.append(el('style', { text: netServers.map(({ id, color }) => `.line-${id}{fill:none;stroke:${color};stroke-width:1.25;stroke-linejoin:round;stroke-linecap:round}`
+    + `.area-${id}{fill:${color};opacity:.3}.dbar.${id}{fill:${color}}`).join('\n') }));
+}
+// the view on show: the one picked, or everyone together where this page can't split that way
+const tlMode = () => ((tlTeams === 'servers' ? netServers.length > 0 : teamViews()) ? tlTeams : 'all');
 function syncTlTeamToggle() {
   const t = $('#tl-team');
-  t.hidden = !teamViews();
-  for (const b of t.children) b.setAttribute('aria-pressed', String(b.dataset.v === tlTeams));
+  const mode = tlMode();
+  t.hidden = !teamViews() && !netServers.length;
+  for (const b of t.children) {
+    b.hidden = b.dataset.v === 'servers' ? !netServers.length : b.dataset.v !== 'all' && !teamViews();
+    b.setAttribute('aria-pressed', String(b.dataset.v === mode));
+  }
 }
 $('#tl-team').addEventListener('click', (e) => {
   const b = e.target.closest('button');
-  if (!b || b.dataset.v === tlTeams) return;
+  if (!b || b.dataset.v === tlMode()) return;
   tlTeams = b.dataset.v;
   remember('tlTeams', tlTeams);
   syncTlTeamToggle();
@@ -3685,9 +3751,10 @@ rosterLoad.then(() => {
 });
 
 // How many of each team were on at each point (minute data), or on average through the hour starting
-// at each point (hourly data), from everyone's sessions ([name, start, end]).
-function teamCounts(pts, sessions, minuteData) {
-  const out = Object.fromEntries(activityTeams().map((t) => [t.id, pts.map(() => 0)]));
+// at each point (hourly data), from everyone's sessions ([name, start, end]). With groups (netServers), how many
+// of each of those instead, from time on each ([name, start, end, group's id]).
+function teamCounts(pts, sessions, minuteData, groups = null) {
+  const out = Object.fromEntries((groups || activityTeams()).map((t) => [t.id, pts.map(() => 0)]));
   if (!pts.length) return out;
   const firstAt = (t) => {
     let lo = 0, hi = pts.length;
@@ -3698,9 +3765,9 @@ function teamCounts(pts, sessions, minuteData) {
     return lo;
   };
   const now = nowSec();
-  for (const [name, a0, b0] of sessions) {
-    for (const [id, a, b] of teamSpans(name, a0, b0)) { // their team at the time (or the one it's grouped with)
-      const team = out[activityTeam(id)];
+  for (const [name, a0, b0, group] of sessions) {
+    for (const [id, a, b] of groups ? [[group, a0, b0]] : teamSpans(name, a0, b0)) { // their team at the time (or the one it's grouped with)
+      const team = out[groups ? id : activityTeam(id)];
       if (!team) continue;
       if (minuteData) {
         for (let i = firstAt(a); i < pts.length && pts[i].t < b; i++) team[i] += 1;
@@ -3717,13 +3784,13 @@ function teamCounts(pts, sessions, minuteData) {
 }
 
 // The teams stacked in their order, the first at the bottom, each shaded down to the line below.
-// first: where the first of them will sit among the chart's series.
-function teamSeries(pts, counts, word, first) {
+// first: where the first of them will sit among the chart's series. groups: netServers, to stack those instead.
+function teamSeries(pts, counts, word, first, groups = null) {
   let sum = pts.map(() => 0);
-  return activityTeams().map((t, k) => {
+  return (groups || activityTeams()).map((t, k) => {
     sum = sum.map((v, i) => v + counts[t.id][i]);
     const stacked = pts.map((p, i) => ({ t: p.t, v: sum[i] }));
-    return { name: `${t.short} ${word}`, cls: t.id, color: teamVar(t.id), pts: stacked, raw: counts[t.id], ...(k ? { band: first + k - 1 } : { area: true }) };
+    return { name: `${t.short} ${word}`, cls: t.id, color: groups ? t.color : teamVar(t.id), pts: stacked, raw: counts[t.id], ...(k ? { band: first + k - 1 } : { area: true }) };
   });
 }
 
@@ -3770,17 +3837,19 @@ async function loadTimeline(slide = 0, { scaleApart = false } = {}) {
   $('#tl-afk-pick').hidden = !afkOk;
   $('#tl-afk-pick').title = afkOk ? afkHint() : '';
   $('#tl-afk').checked = hide;
-  await Promise.all([minuteData && tlSnaps.ensure(from, to), tlSessions.ensure(from, to), afkOk && tlAfk.ensure(from, to)]);
-  if (tlCtl.get() !== w) return; // another range was picked meanwhile
+  const mode = tlMode();
+  const servers = mode === 'servers' ? netServers : null;
+  await Promise.all([minuteData && tlSnaps.ensure(from, to), tlSessions.ensure(from, to), servers && netStints.ensure(from, to), afkOk && tlAfk.ensure(from, to)]);
+  if (tlCtl.get() !== w || tlMode() !== mode) return; // another range or view was picked meanwhile
   // Whatever is already here past each edge is drawn too, out of sight, so scrolling the chart along
   // shows it at once (pinchZoom); lo..hi is that wider stretch.
   const pad = timelinePad(from, to);
   const local = !minuteData && state.hourly.length > 0 && from >= state.hourlyFrom; // the hours come from the page's own copy
-  const got = [tlSessions.span(), ...(afkOk ? [tlAfk.span()] : []), minuteData ? tlSnaps.span() : local ? { from: state.hourlyFrom, to: Infinity } : { from, to }];
+  const got = [tlSessions.span(), ...(servers ? [netStints.span()] : []), ...(afkOk ? [tlAfk.span()] : []), minuteData ? tlSnaps.span() : local ? { from: state.hourlyFrom, to: Infinity } : { from, to }];
   const lo = Math.min(from, Math.max(from - pad, ...got.map((c) => c?.from ?? from)));
   const hi = Math.max(to, Math.min(to + pad, ...got.map((c) => c?.to ?? to)));
   const rows = minuteData ? tlSnaps.rows(lo, hi) : await getHourlyRange(local ? lo : from, local ? hi : to);
-  if (tlCtl.get() !== w) return;
+  if (tlCtl.get() !== w || tlMode() !== mode) return;
   const sessions = tlSessions.rows(lo, hi).map(([, name, a, b]) => [name, a, b + POLL]);
   // the same sessions with the AFK stretches cut out: when each player was really playing
   const away = afkOk ? tlAfk.rows(lo, hi).map(([, name, a, b]) => [name, a, b + POLL]) : [];
@@ -3796,9 +3865,14 @@ async function loadTimeline(slide = 0, { scaleApart = false } = {}) {
     return { on: all.filter((n) => playing.has(n)), afk: all.filter((n) => !playing.has(n)) };
   };
 
-  const shownTeams = activityTeams();
-  const teams = tlTeams === 'teams' && teamViews();
-  const share = tlTeams === 'share' && teamViews();
+  const shownTeams = servers || activityTeams();
+  const teams = mode === 'teams' || !!servers; // stacked, by team or by server
+  const share = mode === 'share';
+  const colorOf = (t) => (servers ? t.color : teamVar(t.id));
+  // what's counted for each: by server, everyone's time on each one (AFK time cut out of it the same way)
+  const serverOf = new Map((servers || []).map((s) => [s.backend, s.id]));
+  const stints = servers ? netStints.rows(lo, hi).map(([, name, a, b, backend]) => [name, a, b + POLL, serverOf.get(backend)]) : null;
+  const counted = stints ? (hide ? withoutAfk(stints, away) : stints) : hide ? active : sessions;
   const cm = 'var(--muted)';
   const band = (color, text) => el('span', {}, el('span', { class: 'key key-band', style: `background:${color}` }), text);
   if (minuteData) {
@@ -3810,13 +3884,13 @@ async function loadTimeline(slide = 0, { scaleApart = false } = {}) {
       ? { name: word, cls: 'muted', color: cm, pts }
       : { name: word, cls: '1', color: c1, area: true, pts }];
     if (teams || share) {
-      const counts = teamCounts(pts, hide ? active : sessions, true);
+      const counts = teamCounts(pts, counted, true, servers);
       if (trend) {
         const avg = (vs) => rollingAverage(pts.map((p, i) => ({ t: p.t, v: vs[i] })), 3600).map((p) => p.v);
         for (const id of Object.keys(counts)) counts[id] = avg(counts[id]);
       }
       if (share) series.splice(0, 1, ...shareSeries(pts, counts));
-      else series.push(...teamSeries(pts, counts, trend ? L('avg (1 hour)') : L(word), 1));
+      else series.push(...teamSeries(pts, counts, trend ? L('avg (1 hour)') : L(word), 1, servers));
     } else if (trend) series.push({ name: 'avg (1 hour)', cls: '2', color: c2, pts: rollingAverage(pts, 3600) });
     opts = {
       from, to, step: POLL, series, whoAt,
@@ -3828,19 +3902,19 @@ async function loadTimeline(slide = 0, { scaleApart = false } = {}) {
     // (with Hide AFK under it, the key is there even for a single line, to say which of the two it is)
     legend.replaceChildren(...(!pts.length ? []
       : share ? shownTeams.map((t, k) => band(teamVar(t.id), `${t.short} ${L('share')}${trend && !k ? ` ${L('(1-hour average)')}` : ''}`))
-      : teams ? [key(cm, players), ...shownTeams.map((t) => band(teamVar(t.id), `${t.short} ${what}`))]
+      : teams ? [key(cm, players), ...shownTeams.map((t) => band(colorOf(t), `${t.short} ${what}`))]
         : trend ? [key(c1, players), key(c2, hide ? L('Average active (1 hour)') : L('Average online (1 hour)'))]
           : afkOk ? [key(c1, players)] : []));
   } else {
     // (hidden AFK: the hour's player-minutes less its AFK ones, and the most who were on and not AFK at once)
     const avgPts = rows.map(([t, n, , s, , afk]) => ({ t, v: n ? Math.max(0, s - (hide ? afk || 0 : 0)) / n : 0 }));
     const peak = { name: 'peak', cls: '3', color: c3, pts: rows.map(([t, , , , pk, , activePk]) => ({ t, v: hide ? activePk ?? pk : pk })) };
-    const teamAt = () => teamCounts(avgPts, hide ? active : sessions, false);
+    const teamAt = () => teamCounts(avgPts, counted, false, servers);
     opts = {
       from, to, step: 3600,
       series: share ? shareSeries(avgPts, teamAt())
         : teams
-        ? [{ name: 'average', cls: 'muted', color: cm, pts: avgPts }, ...teamSeries(avgPts, teamAt(), L('average'), 1), peak]
+        ? [{ name: 'average', cls: 'muted', color: cm, pts: avgPts }, ...teamSeries(avgPts, teamAt(), L('average'), 1, servers), peak]
         : [{ name: 'average', cls: '1', color: c1, area: true, pts: avgPts }, peak],
       whoAt,
       fmtValue: (v) => (Number.isInteger(v) ? num(v) : num(Number(v.toFixed(1)))),
@@ -3849,10 +3923,10 @@ async function loadTimeline(slide = 0, { scaleApart = false } = {}) {
     legend.replaceChildren(...(share
       ? shownTeams.map((t) => band(teamVar(t.id), `${t.short} ${L('share')}`))
       : teams
-      ? [key(cm, hide ? L('Average active') : L('Average online')), ...shownTeams.map((t) => band(teamVar(t.id), `${t.short} ${L('average')}`)), key(c3, hide ? L('Peak active') : L('Peak online'))]
+      ? [key(cm, hide ? L('Average active') : L('Average online')), ...shownTeams.map((t) => band(colorOf(t), `${t.short} ${L('average')}`)), key(c3, hide ? L('Peak active') : L('Peak online'))]
       : [key(c1, hide ? L('Average active') : L('Average online')), key(c3, hide ? L('Peak active') : L('Peak online'))]));
   }
-  opts.key = `${windowKey(w)}|${share ? 'share' : teams ? 'teams' : 'all'}`;
+  opts.key = `${windowKey(w)}|${mode}`;
   opts.dataStart = chartStart();
   if (share) {
     opts.yScale = () => ({ ymax: 100, ystep: 25 });
@@ -4333,6 +4407,11 @@ const sessionCache = (opts) => timeCache({
 });
 const tlSnaps = snapshotCache(); // the Players online chart's minute rows
 const tlSessions = sessionCache({ slack: 5 }); // and who was on
+// time on each of a network's servers, for By server on the Players online chart and Daily activity: [uuid, name, start, end, backend]
+const netStints = timeCache({
+  load: (a, b) => api(`/api/stints?from=${a}&to=${b}`).then((x) => x.rows),
+  key: (r) => `${r[0]}|${r[4]}|${r[2]}`, start: (r) => r[2], end: (r) => r[3] + POLL, tail: 300, slack: 5,
+});
 const dailySessions = sessionCache({ slack: 600 }); // Daily activity's (today's bar keeps up in ten-minute steps)
 const tlAfk = afkCache({ slack: 5 }); // who was AFK, for the Players online chart
 const dailyAfk = afkCache({ slack: 600 }); // and for each team's AFK time in Daily activity
@@ -4347,10 +4426,11 @@ function preloadAround(r, caches) {
 }
 const preloadTimeline = () => {
   const r = resolveWindow(tlCtl.get());
-  preloadAround(r, [...(r.to - r.from <= 8 * 86400 ? [tlSnaps] : []), tlSessions, ...(afkIn('timeline') ? [tlAfk] : [])]);
+  preloadAround(r, [...(r.to - r.from <= 8 * 86400 ? [tlSnaps] : []), tlSessions, ...(tlMode() === 'servers' ? [netStints] : []), ...(afkIn('timeline') ? [tlAfk] : [])]);
 };
 const preloadDaily = () => {
-  if (teamViews()) preloadAround(resolveWindow(dailyCtl.get()), [dailySessions, ...(afkIn('daily') ? [dailyAfk] : [])]);
+  const mode = dailyMode();
+  if (mode !== 'all') preloadAround(resolveWindow(dailyCtl.get()), [mode === 'servers' ? netStints : dailySessions, ...(afkIn('daily') ? [dailyAfk] : [])]);
 };
 
 // Hourly rows in [from, to): from the cache when it covers them, otherwise fetched.

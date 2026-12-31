@@ -505,6 +505,8 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "The sample data has no Discord.": "샘플 데이터에는 Discord가 없습니다.",
   // networks: several servers on one page (src/stats/backends.js)
   "All servers": "모든 서버",
+  "By server": "서버별",
+  "Each server, stacked": "서버별 누적",
   "Season {n} is for {server} only.": "시즌 {n}은(는) {server} 전용입니다.",
   "The other servers carry on in the season before.": "다른 서버는 이전 시즌에서 계속됩니다.",
   "Time on each server": "서버별 시간",

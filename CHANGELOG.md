@@ -24,6 +24,18 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2026-12-31 · ShyGuyGameDev
+
+### Activity: networks can split Players online and Daily activity by server
+
+#### Website
+
+- On a network, **Players online** has a **By server** view: how many players were on each server, stacked in the servers' colors. It
+  works with Hide AFK too.
+- **Daily activity** on a network has a switch under the time period: **By group** (or By team) or **By server**. Without teams or
+  groups it's All or By server.
+- Both show while the page is on All servers, and your picks are kept for next time.
+
 ## 2026-12-30 · ShyGuyGameDev · 5x commits
 
 ### Discord bot: the top of its messages just says mcstats.live

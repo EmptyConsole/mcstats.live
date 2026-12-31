@@ -161,6 +161,7 @@
             <button type="button" data-v="all" title="Everyone together">All</button>
             <button type="button" data-v="teams" title="Red and Blue, stacked">By team</button>
             <button type="button" data-v="share" title="Each team's share of who's on, out of 100%">Share</button>
+            <button type="button" data-v="servers" title="Each server, stacked" hidden>By server</button>
           </div>
         </div>
         <div id="timeline" class="chart"></div>
@@ -175,7 +176,15 @@
           <div class="range-ctl" id="daily-ctl"></div>
         </div>
         <!-- what the two shades of a bar are, on a server whose mod tells AFK time apart -->
-        <div id="daily-legend" class="legend legend-afk" hidden><span><span class="key key-sq"></span>Active</span><span><span class="key key-sq key-afk"></span>AFK</span></div>
+        <div id="daily-row" class="legend-row" hidden>
+          <div id="daily-legend" class="legend legend-afk" hidden><span><span class="key key-sq"></span>Active</span><span><span class="key key-sq key-afk"></span>AFK</span></div>
+          <!-- a network's own switch: its bars by team or by server (app.js dailyMode) -->
+          <div class="seg heat-team" id="daily-split" role="group" aria-label="Daily activity" hidden>
+            <button type="button" data-v="all" title="Everyone together">All</button>
+            <button type="button" data-v="teams" title="Red and Blue, stacked">By team</button>
+            <button type="button" data-v="servers" title="Each server, stacked">By server</button>
+          </div>
+        </div>
         <div id="heatmap" class="chart chart-bars"></div>
       </section>
 

@@ -505,6 +505,8 @@ window.MCS_I18N = { lang: 'pt-BR', strings: {
   "The sample data has no Discord.": "Os dados de exemplo não têm Discord.",
   // networks: several servers on one page (src/stats/backends.js)
   "All servers": "Todos os servidores",
+  "By server": "Por servidor",
+  "Each server, stacked": "Cada servidor, empilhado",
   "Season {n} is for {server} only.": "A Temporada {n} é só para {server}.",
   "The other servers carry on in the season before.": "Os outros servidores continuam na temporada anterior.",
   "Time on each server": "Tempo em cada servidor",

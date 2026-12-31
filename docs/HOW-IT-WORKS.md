@@ -1259,6 +1259,8 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   The top bar's server menu (app.js `setupBackendPick`) sets it for the whole page, kept in the browser; the
   online list, chat log, death log and chips tag each thing with its backend, a player's page shows their time on
   each, and a leave on one backend followed within 15 seconds by a join on another is one "went from … to …" line.
+  With all servers shown, Players online and Daily activity have a **By server** view: each backend stacked in its colour, from
+  `/api/stints` (everyone's time on each backend that isn't hidden).
 - **Web chat and Liveview.** Each backend has its own `ServerLink` (`link:<id>`) and `LiveRelay` (`live:<id>`); the
   unnamed backend keeps `server`, so a single server's objects are what they always were. A message from the website
   goes to every connected backend, with `log: false` to all but the first so the chat log has it once; `/to <backend>

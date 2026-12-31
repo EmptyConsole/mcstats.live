@@ -505,6 +505,8 @@ window.MCS_I18N = { lang: 'id', strings: {
   "The sample data has no Discord.": "Data contoh tidak punya Discord.",
   // networks: several servers on one page (src/stats/backends.js)
   "All servers": "Semua server",
+  "By server": "Per server",
+  "Each server, stacked": "Setiap server, ditumpuk",
   "Season {n} is for {server} only.": "Season {n} hanya untuk {server}.",
   "The other servers carry on in the season before.": "Server lain tetap di season sebelumnya.",
   "Time on each server": "Waktu di setiap server",

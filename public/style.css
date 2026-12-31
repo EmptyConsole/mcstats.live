@@ -493,6 +493,7 @@ html.no-swipe, html.no-swipe body { overscroll-behavior-x: none; }
 .legend { display: flex; gap: 16px; font-size: 13px; color: var(--ink-2); margin: -4px 0 8px; }
 .legend:empty { display: none; }
 .legend-row { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin: -4px 0 8px; }
+.legend-row[hidden] { display: none; }
 .legend-row .legend { margin: 0; flex-wrap: wrap; gap: 4px 16px; }
 .legend-row .legend:empty { display: block; }
 .legend-row .seg { margin-left: auto; }

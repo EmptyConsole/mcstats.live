@@ -506,6 +506,8 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   "The sample data has no Discord.": "البيانات التجريبية لا تحتوي على Discord.",
   // networks: several servers on one page (src/stats/backends.js)
   "All servers": "كل الخوادم",
+  "By server": "حسب الخادم",
+  "Each server, stacked": "كل خادم، مكدّسًا",
   "Season {n} is for {server} only.": "الموسم {n} مخصص لـ {server} فقط.",
   "The other servers carry on in the season before.": "تستمر الخوادم الأخرى في الموسم السابق.",
   "Time on each server": "الوقت على كل خادم",

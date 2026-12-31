@@ -505,6 +505,8 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "The sample data has no Discord.": "示例数据没有 Discord。",
   // networks: several servers on one page (src/stats/backends.js)
   "All servers": "所有服务器",
+  "By server": "按服务器",
+  "Each server, stacked": "各服务器，堆叠显示",
   "Season {n} is for {server} only.": "第 {n} 赛季仅适用于 {server}。",
   "The other servers carry on in the season before.": "其他服务器继续留在上一个赛季。",
   "Time on each server": "在每个服务器上的时间",

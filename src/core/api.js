@@ -405,6 +405,18 @@ export async function handleApi(request, env, url, ctx) {
     return json({ from, to, poll_seconds: POLL_SECONDS, cols: ['uuid', 'name', 'start_ts', 'end_ts'], rows });
   }
 
+  if (path === '/api/stints') {
+    // everyone's time on each backend of a network (src/stats/backends.js), shaped as sessions are with the backend at the
+    // end, for the Players online chart's By server view; a single server has none to tell apart
+    const [from, to] = clampRange(season, ...range(url, 1, 120));
+    const shown = new Set((await shownBackends(db)).map((b) => b.id));
+    const rows = shown.size ? await db.prepare(
+      `SELECT ${canonUuid('p.name', 'p.uuid')}, ${canonName('p.name')}, MAX(s.start_ts, ?4), MIN(s.end_ts, ?5 - ?3), s.backend FROM stints s JOIN players p ON p.uuid = s.uuid
+       WHERE s.end_ts > ?1 - ?3 AND s.start_ts < ?2 AND ${notHidden('p.name')} ORDER BY s.start_ts`
+    ).bind(from, to, POLL_SECONDS, lo, hi).raw() : [];
+    return json({ from, to, poll_seconds: POLL_SECONDS, cols: ['uuid', 'name', 'start_ts', 'end_ts', 'backend'], rows: rows.filter((r) => shown.has(r[4])) });
+  }
+
   if (path === '/api/snapshots') {
     // Minute-level data is only offered for short ranges to keep database reads low.
     const [from, to] = clampRange(season, ...range(url, 1, 8));
