@@ -922,6 +922,14 @@ export class Tenant extends DurableObject {
     const who = (q, ...p) => sql.exec(q, ...p).toArray().map((r) => r.uuid);
     const seen = sql.exec("SELECT uuid, date(first_seen, 'unixepoch') AS day FROM players ORDER BY first_seen").toArray().map((r) => [r.uuid, r.day]);
     const all = seen.map(([uuid]) => uuid);
+    // The same without what was imported (src/admin/imports/plan.js), by the day mcstats itself first saw each: a player an import
+    // brought in counts from their first session here, if there is one, and one it only moved back from when they'd been first seen
+    const imported = count('SELECT COUNT(*) AS n FROM import_players') > 0;
+    const own = imported && sql.exec(`SELECT uuid, date(at, 'unixepoch') AS day FROM (
+        SELECT p.uuid, CASE WHEN i.uuid IS NULL THEN p.first_seen WHEN i.added = 0 THEN i.first_seen
+          ELSE (SELECT MIN(s.start_ts) FROM sessions s WHERE s.uuid = p.uuid AND s.source IS NULL) END AS at
+        FROM players p LEFT JOIN import_players i ON i.uuid = p.uuid)
+      WHERE at IS NOT NULL ORDER BY at`).toArray().map((r) => [r.uuid, r.day]);
     const d7 = who('SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ?', since(7));
     const p7 = who('SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ? AND start_ts < ?', since(14), since(7));
     const sketch = sketcher(this.env);
@@ -945,6 +953,7 @@ export class Tenant extends DurableObject {
       sketch: {
         total: await sketch(all),
         days: await sketch.byDay(seen), // (by the UTC day each was first seen, as the site's other growth charts count)
+        own_days: own ? await sketch.byDay(own) : null, // (null: nothing imported, so the same as days)
         d7: await sketch(d7),
         p7: await sketch(p7),
       },

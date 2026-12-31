@@ -838,7 +838,9 @@
     out.push(tiles);
     const grid = h('div', { class: 'grid2' });
     for (const metric of ['accounts', 'servers']) grid.append(growthCard(metric, days));
-    out.push(grid, differentCard(days));
+    out.push(grid,
+      differentCard('Different Minecraft players, est.', 'Everyone servers have seen by each day, someone on several counted once', T.different.days, days),
+      differentCard('Different Minecraft players, only mcstats.live, est.', 'The same without imported history (like Plan’s): only players mcstats saw itself, from the day it first did', T.different.own_days, days));
     return out;
   }
 
@@ -930,17 +932,17 @@
     return el;
   }
 
-  // About how many different players there had been by each day, going by the day a server first saw them.
-  function differentCard(days) {
-    const name = 'Different Minecraft players, est.';
-    const d = D.totals.different;
-    if (d.missing) return card(name, null, h('p', { class: 'sa-note', text: `${waiting(d.missing)}.` }));
+  // About how many different players there had been by each day, going by the day a server first saw them: `list` is
+  // [[day, how many so far], …], a day for each that somebody new was seen on.
+  function differentCard(name, sub, list, days) {
+    const { missing } = D.totals.different;
+    if (missing) return card(name, null, h('p', { class: 'sa-note', text: `${waiting(missing)}.` }));
     let i = 0, sofar = 0;
     const values = days.map((day) => {
-      while (i < d.days.length && d.days[i][0] <= day) sofar = d.days[i++][1];
+      while (i < list.length && list[i][0] <= day) sofar = list[i++][1];
       return sofar;
     });
-    return card(name, 'Everyone servers have seen by each day, someone on several counted once', chart({
+    return card(name, sub, chart({
       label: `${name}, over time`, days,
       series: [{ label: 'Total', color: css('--series-1'), values, kind: 'line' }],
       tip: (k) => [

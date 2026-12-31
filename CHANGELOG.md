@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · ShyGuyGameDev · 15x commits
+## 2026-12-31 · ShyGuyGameDev · 16x commits
+
+### Site analytics: a chart of different Minecraft players without imported history
+
+#### Website
+
+- On the operators' analytics page, under **Different Minecraft players, est.**, a second chart counts **only mcstats.live**: players
+  who are only in imported history (like Plan's) are left out, and the rest count from the day mcstats itself first saw them.
 
 ### Site analytics: Growth has a chart of different Minecraft players over time
 

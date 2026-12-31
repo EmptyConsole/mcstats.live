@@ -88,6 +88,7 @@ describe('the census of the servers', () => {
     expect(totals.different).toMatchObject({ d7: new Set(both).size, p7: 2, missing: 0 });
     // how many there had been by each day ends at the total
     expect(totals.different.days.at(-1)?.[1] ?? 0).toBe(totals.different.total);
+    expect(totals.different.own_days).toEqual(totals.different.days); // (nothing was imported)
     // the sketches stay in the directory, and hold no player's id
     expect(JSON.stringify(totals)).not.toContain('sketch');
     const kept = await env.DIRECTORY.prepare('SELECT data FROM server_census').all();

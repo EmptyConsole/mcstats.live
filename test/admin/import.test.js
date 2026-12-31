@@ -144,6 +144,28 @@ describe('Import data', () => {
     expect((await post(a, 'remove')).status).toBe(409);
   });
 
+  it('leaves imported players out of the site’s count of those mcstats saw itself', async () => {
+    const server = await makeServer('plan-census');
+    await tracked(server);
+    const days = async () => (await tenant(server).census()).sketch;
+    const list = (d) => d.map(([day, n]) => [day, n]);
+    const utc = (ts) => new Date(ts * 1000).toISOString().slice(0, 10);
+    expect((await days()).own_days).toBeNull();
+    await stagePlan(server);
+    expect((await post(server, 'commit')).status).toBe(200);
+    // Alex, whom Plan saw first, still counts from when mcstats did; Steve and Gone are only Plan's
+    let s = await days();
+    expect(s.days.reduce((n, d) => n + d[1], 0)).toBe(3);
+    expect(list(s.own_days)).toEqual([[utc(T + 3600), 1]]);
+    // until mcstats sees Steve itself
+    await runInDurableObject(tenant(server), (_o, st) => {
+      st.storage.sql.exec('UPDATE players SET source = NULL WHERE uuid = ?', STEVE);
+      st.storage.sql.exec('INSERT INTO sessions (uuid, start_ts, end_ts) VALUES (?, ?, ?)', STEVE, T + 5 * 86400, T + 5 * 86400 + 60);
+    });
+    s = await days();
+    expect(list(s.own_days)).toEqual([[utc(T + 3600), 1], [utc(T + 5 * 86400), 1]]);
+  });
+
   it('adds up a network’s backends a minute at a time, across pages, and prefers the proxy’s own count', async () => {
     const a = await makeServer('imp-net');
     await runInDurableObject(tenant(a), (_o, s) => {
