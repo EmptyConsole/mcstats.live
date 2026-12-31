@@ -24,7 +24,16 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · ShyGuyGameDev · 5x commits
+## 2026-12-31 · ShyGuyGameDev · 6x commits
+
+### Combat: on a network, Over time can show one server, and mob kills are counted right
+
+#### Website
+
+- On a network, the Combat page's **Over time** has buttons for **Total** and each server, beneath Deaths. They show while the page is
+  on All servers. Mob kills on each server are counted from today on.
+- On a network, a player moving between servers no longer adds mob kills and blocks they never did. Each Minecraft server
+  keeps its own totals, and the difference between two servers' was counted as play. What was counted before today stays as it is.
 
 ### Combat: on a network, the leaderboard can show one server
 

@@ -551,6 +551,7 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "Player kills": "플레이어 킬",
   "{n} total": "총 {n}",
   "Counted once the server runs mod 2.19.0": "서버가 모드 2.19.0을 쓰면 집계됩니다",
+  "None counted on this server yet": "이 서버에서 아직 집계된 것이 없습니다",
   "These kills don’t say what they were made with. The mod records it from version 2.19.0.": "이 킬들은 무엇으로 잡았는지 기록되지 않았습니다. 모드 2.19.0부터 기록됩니다.",
   "No PvP kills in this range.": "이 기간에 PvP 킬이 없습니다.",
   "Fists": "맨손",

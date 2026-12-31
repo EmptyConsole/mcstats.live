@@ -168,6 +168,29 @@ describe('backends', () => {
     expect((await read(await accountCookie('stranger@example.org'))).status).toBe(401);
   });
 
+  it('counts mob kills on each server by its own totals, so moving between them adds none', async () => {
+    const s = await makeServer('net-mobs');
+    const key = await newKey(s);
+    const says = async (backend, mob_kills) => expect((await send(key, '/api/ingest/online', { players: [STEVE], stats: [{ uuid: STEVE.uuid, mined: 0, placed: 0, mob_kills }] }, backend)).status).toBe(200);
+    const kills = async (q = '', cookie = s.cookie) => (await (await call(`/${s.slug}/api/mobkills${q}`, { cookie })).json()).rows.reduce((n, [, k]) => n + k, 0);
+    await online(key, [], 'lobby');
+    await online(key, [], 'survival');
+    await says('survival', 1000); // where they start on each
+    await says('lobby', 5);
+    await says('survival', 1003); // three more there, not 998
+    await says('lobby', 5);
+    await says('survival', 1003);
+    await says('lobby', 7);
+    expect([await kills(), await kills('?backend=survival'), await kills('?backend=lobby'), await kills('?backend=creative')]).toEqual([5, 3, 2, 0]);
+    // statistics shared between the servers: what was counted on one isn't counted again on the other
+    await says('survival', 1010);
+    await says('lobby', 1010);
+    await says('survival', 1020);
+    await says('lobby', 1021);
+    expect([await kills('?backend=survival'), await kills('?backend=lobby')]).toEqual([20, 3]);
+    expect((await call(`/${s.slug}/api/mobkills?backend=survival`)).status).toBe(401);
+  });
+
   it('is for the server’s admins, and keys for its owners', async () => {
     const s = await makeServer('net-who');
     const key = await newKey(s);

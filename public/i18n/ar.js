@@ -552,6 +552,7 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   "Player kills": "قتل اللاعبين",
   "{n} total": "{n} إجمالًا",
   "Counted once the server runs mod 2.19.0": "يُحسب حين يشغّل الخادم المود 2.19.0",
+  "None counted on this server yet": "لم يُحسب شيء على هذا الخادم بعد",
   "These kills don’t say what they were made with. The mod records it from version 2.19.0.": "لا تذكر هذه القتلات بماذا تمت. يسجل المود ذلك منذ الإصدار 2.19.0.",
   "No PvP kills in this range.": "لا قتلات PvP في هذه الفترة.",
   "Fists": "القبضة",

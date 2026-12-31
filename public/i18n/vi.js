@@ -551,6 +551,7 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "Player kills": "Hạ gục người chơi",
   "{n} total": "tổng {n}",
   "Counted once the server runs mod 2.19.0": "Được đếm khi máy chủ dùng mod 2.19.0",
+  "None counted on this server yet": "Chưa đếm được gì trên máy chủ này",
   "These kills don’t say what they were made with. The mod records it from version 2.19.0.": "Những lần hạ gục này không cho biết dùng gì. Mod ghi lại từ phiên bản 2.19.0.",
   "No PvP kills in this range.": "Không có hạ gục PvP trong khoảng này.",
   "Fists": "Tay không",

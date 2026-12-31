@@ -109,7 +109,7 @@ export async function ingestOnline(request, env) {
   ).bind(now, JSON.stringify(stopping ? [] : players), stopping ? 1 : 0, afkAfter, backend, perf && JSON.stringify(perf)).run();
   // the game's own counts (mod 2.19.0): blocks mined and placed and mobs killed, for whoever's changed (src/stats/gamestats.js);
   // and how the server is running (src/stats/perf.js). Neither is worth refusing the list over.
-  if (stats.length) await ingestStats(env.DB, hides ? stats : stats.map((s) => ({ ...s, vanished: false })), now).catch((err) => console.error('stats:', err.message));
+  if (stats.length) await ingestStats(env.DB, hides ? stats : stats.map((s) => ({ ...s, vanished: false })), now, backend).catch((err) => console.error('stats:', err.message));
   if (!stopping && body.perf) await ingestPerf(env.DB, body.perf, backend, now).catch((err) => console.error('perf:', err.message));
   // the live badges (src/live/presence.js), for this backend's list
   await tellPresence(env, '/report', { backend, players: players.map(({ uuid, name, afk, vanished }) => ({ uuid, name, ...(afk != null && { afk }), ...(vanished && { vanished }) })), stopping });

@@ -1261,7 +1261,7 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   each, and a leave on one backend followed within 15 seconds by a join on another is one "went from … to …" line.
   With all servers shown, Players online and Daily activity have a **By server** view: each backend stacked in its colour, from
   `/api/stints` (everyone's time on each backend that isn't hidden), and the Combat page's teams card, Kills and deaths over
-  time and Leaderboard each have **Total** and a button for each backend, which counts only the deaths there (app.js `serverSwitch`).
+  time, Leaderboard and Over time each have **Total** and a button for each backend, which counts only what happened there (app.js `serverSwitch`).
 - **Web chat and Liveview.** Each backend has its own `ServerLink` (`link:<id>`) and `LiveRelay` (`live:<id>`); the
   unnamed backend keeps `server`, so a single server's objects are what they always were. A message from the website
   goes to every connected backend, with `log: false` to all but the first so the chat log has it once; `/to <backend>
@@ -1863,7 +1863,8 @@ connections; the page reconnects by itself.
     on the left, mob kills' figures over player kills', and deaths' on the right, all counting in as many steps so they share their gridlines. Each line's key
     (Mob kills over Player kills at the left, Deaths at the right) switches it off and on, remembered in the browser;
     the last line on stays. Whether mob kills start on is **Mob kills by default** on Admin → Layout & UI (on unless it's unticked). Mob kills come from the game's statistics (mod 2.19.0, `GET /api/mobkills`, from
-    `stat_hours`), so their line starts when the server first runs that version; on a server whose mod doesn't count
+    `stat_hours`, or `backend_mob_hours` for one backend of a network, counted from that backend's last totals in `backend_stats`),
+    so their line starts when the server first runs that version; on a server whose mod doesn't count
     them its key stays unticked and says why when pointed at.
   - **Top PvP weapons**: kills grouped by the item the killer held (`deaths.weapon_item`, mod 2.19.0: the item a
     death message names, else the killer's main hand, `air` for none, shown as Fists), with a weapon's custom names

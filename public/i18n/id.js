@@ -551,6 +551,7 @@ window.MCS_I18N = { lang: 'id', strings: {
   "Player kills": "Kill pemain",
   "{n} total": "{n} total",
   "Counted once the server runs mod 2.19.0": "Dihitung setelah server memakai mod 2.19.0",
+  "None counted on this server yet": "Belum ada yang dihitung di server ini",
   "These kills don’t say what they were made with. The mod records it from version 2.19.0.": "Kill ini tidak mencatat senjatanya. Mod mencatatnya sejak versi 2.19.0.",
   "No PvP kills in this range.": "Tidak ada kill PvP dalam rentang ini.",
   "Fists": "Tangan kosong",

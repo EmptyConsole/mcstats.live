@@ -12,9 +12,14 @@
 // Someone who was vanished for any of the time since their last numbers (mod 2.33.0: "vanished" on their entry) starts over
 // too: their total moves on, and what they did isn't counted in any hour.
 //
+// On a network (src/stats/backends.js) every Minecraft server has totals of its own, so what a player's grew by is worked out
+// against their last ones from that same server (backend_stats): against another's, going back and forth would count the
+// difference between the two as play each time. The mobs killed on each are also kept by the hour (backend_mob_hours).
+//
 // Read for a player's tiles (today and total, src/core/api.js) and for the Combat page's mob kills each day.
 
 import { marks } from './aliases.js';
+import { sqlBackend } from './backends.js';
 import { notHidden } from './hidden.js';
 import { UUID_RE } from '../core/util.js';
 
@@ -36,29 +41,58 @@ export function cleanStats(list) {
   return [...out.values()];
 }
 
-// Records a report's stats at time `now` (unix seconds): what each player's totals grew by goes to that hour.
-export async function ingestStats(db, list, now) {
+// How much a player's totals (r) grew, for each of KEYS; null where they only start from here. last: their last totals from
+// anywhere; own: on a network, their last from the server these came from. Some networks share the game's statistics
+// between their servers, so what was already counted on another one isn't counted again: the smaller growth is the real one.
+function growth(r, last, own, network) {
+  const from = network ? own : last;
+  if (!from) return null;
+  const shared = network && last && KEYS.every((k) => r[k] >= last[k]);
+  return KEYS.map((k) => Math.min(r[k] - from[k], shared ? r[k] - last[k] : Infinity));
+}
+
+// Records a report's stats at time `now` (unix seconds), from one server of a network or the only one ('' or its name): what
+// each player's totals grew by goes to that hour.
+export async function ingestStats(db, list, now, backend = '') {
   const rows = cleanStats(list);
   if (!rows.length) return 0;
+  const network = !!(await db.prepare('SELECT 1 FROM backends WHERE id != ? LIMIT 1').bind(backend).first());
   const have = new Map();
+  const own = new Map();
   for (let i = 0; i < rows.length; i += PER_QUERY) {
     const part = rows.slice(i, i + PER_QUERY).map((r) => r.uuid);
     const { results } = await db.prepare(`SELECT uuid, mined, placed, mob_kills FROM player_stats WHERE uuid IN (${marks(part)})`).bind(...part).all();
     for (const r of results) have.set(r.uuid, r);
+    if (!network) continue;
+    const here = await db.prepare(`SELECT uuid, mined, placed, mob_kills FROM backend_stats WHERE backend = ? AND uuid IN (${marks(part)})`).bind(backend, ...part).all();
+    for (const r of here.results) own.set(r.uuid, r);
   }
   const hour = Math.floor(now / 3600) * 3600;
   const stmts = [];
   for (const r of rows) {
-    const old = have.get(r.uuid);
-    const step = old ? KEYS.map((k) => r[k] - old[k]) : null;
-    if (step && step.every((d) => d === 0)) continue;
+    const same = (old) => !!old && KEYS.every((k) => r[k] === old[k]);
+    if (same(have.get(r.uuid)) && (!network || same(own.get(r.uuid)))) continue;
+    const step = growth(r, have.get(r.uuid), own.get(r.uuid), network);
     // (a total that went down, or jumped impossibly far, is a new starting point rather than play)
     const counted = step && !r.vanished && step.every((d) => d >= 0 && d <= MAX_STEP);
     stmts.push(db.prepare(
       `INSERT INTO player_stats (uuid, mined, placed, mob_kills, ts) VALUES (?, ?, ?, ?, ?)
        ON CONFLICT(uuid) DO UPDATE SET mined = excluded.mined, placed = excluded.placed, mob_kills = excluded.mob_kills, ts = excluded.ts`
     ).bind(r.uuid, r.mined, r.placed, r.mob_kills, now));
-    if (counted) {
+    if (network) {
+      stmts.push(db.prepare(
+        `INSERT INTO backend_stats (backend, uuid, mined, placed, mob_kills) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(backend, uuid) DO UPDATE SET mined = excluded.mined, placed = excluded.placed, mob_kills = excluded.mob_kills`
+      ).bind(backend, r.uuid, r.mined, r.placed, r.mob_kills));
+      const mobs = counted ? step[KEYS.indexOf('mob_kills')] : 0;
+      if (mobs) {
+        stmts.push(db.prepare(
+          `INSERT INTO backend_mob_hours (backend, hour_ts, uuid, mob_kills) VALUES (?, ?, ?, ?)
+           ON CONFLICT(backend, hour_ts, uuid) DO UPDATE SET mob_kills = mob_kills + excluded.mob_kills`
+        ).bind(backend, hour, r.uuid, mobs));
+      }
+    }
+    if (counted && step.some((d) => d > 0)) {
       stmts.push(db.prepare(
         `INSERT INTO stat_hours (hour_ts, uuid, mined, placed, mob_kills) VALUES (?, ?, ?, ?, ?)
          ON CONFLICT(hour_ts, uuid) DO UPDATE SET mined = mined + excluded.mined, placed = placed + excluded.placed,
@@ -93,8 +127,18 @@ export async function playerBlocks(db, uuids, today) {
 
 // Everyone's mob kills in each hour of [from, to): [[hour_ts, kills]], hidden players left out. Also when the
 // numbers begin (the first hour anything was counted), so a chart can hatch what came before. An import's mob kills
-// (src/admin/imports/plan.js), only known per session, count at the hour in the middle of the part of the session kept.
-export async function mobKillHours(db, from, to) {
+// (src/admin/imports/plan.js), only known per session, count at the hour in the middle of the part of the session kept. backend: only the ones killed on that
+// server of a network, which an import's aren't known by.
+export async function mobKillHours(db, from, to, backend = null) {
+  if (backend != null) {
+    const b = sqlBackend(backend);
+    const rows = await db.prepare(
+      `SELECT m.hour_ts, SUM(m.mob_kills) FROM backend_mob_hours m LEFT JOIN players p ON p.uuid = m.uuid
+       WHERE m.backend = ${b} AND m.hour_ts >= ?1 AND m.hour_ts < ?2 AND (p.name IS NULL OR ${notHidden('p.name')}) GROUP BY m.hour_ts ORDER BY m.hour_ts`
+    ).bind(from, to).raw();
+    const first = await db.prepare(`SELECT MIN(hour_ts) AS ts FROM backend_mob_hours WHERE backend = ${b}`).first();
+    return { rows, since: first?.ts ?? null };
+  }
   const rows = await db.prepare(
     `SELECT hour_ts, SUM(n) FROM (
        SELECT s.hour_ts, s.mob_kills AS n, p.name FROM stat_hours s LEFT JOIN players p ON p.uuid = s.uuid WHERE s.hour_ts >= ?1 AND s.hour_ts < ?2

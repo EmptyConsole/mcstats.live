@@ -551,6 +551,7 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "Player kills": "Oyuncu öldürmeleri",
   "{n} total": "toplam {n}",
   "Counted once the server runs mod 2.19.0": "Sunucu mod 2.19.0 kullanınca sayılır",
+  "None counted on this server yet": "Bu sunucuda henüz sayılan yok",
   "These kills don’t say what they were made with. The mod records it from version 2.19.0.": "Bu öldürmelerin neyle yapıldığı bilinmiyor. Mod bunu 2.19.0 sürümünden itibaren kaydeder.",
   "No PvP kills in this range.": "Bu aralıkta PvP öldürmesi yok.",
   "Fists": "Yumruk",

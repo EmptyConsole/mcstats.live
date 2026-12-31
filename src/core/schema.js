@@ -801,6 +801,28 @@ export const MIGRATIONS = [
       sql.exec('CREATE TABLE IF NOT EXISTS vanished (uuid TEXT PRIMARY KEY, ts INTEGER NOT NULL) WITHOUT ROWID');
     },
   },
+  {
+    // On a network each Minecraft server has the game's own counts to itself (src/stats/gamestats.js): what each player's
+    // totals were on each of them, and the mobs killed on each in every hour. A single server has nothing in either.
+    v: 28,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS backend_stats (
+        backend    TEXT NOT NULL,
+        uuid       TEXT NOT NULL,
+        mined      INTEGER NOT NULL,
+        placed     INTEGER NOT NULL,
+        mob_kills  INTEGER NOT NULL,
+        PRIMARY KEY (backend, uuid)
+      ) WITHOUT ROWID`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS backend_mob_hours (
+        backend    TEXT NOT NULL,
+        hour_ts    INTEGER NOT NULL,
+        uuid       TEXT NOT NULL,
+        mob_kills  INTEGER NOT NULL,
+        PRIMARY KEY (backend, hour_ts, uuid)
+      ) WITHOUT ROWID`);
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the

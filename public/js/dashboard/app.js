@@ -307,7 +307,7 @@ try {
 } catch { /* private browsing: All servers */ }
 const bkOf = (id) => BK.list.find((b) => b.id === (id ?? ''));
 // what's read per backend: these answer ?backend= with one server's figures
-const BK_PATHS = /^\/api\/(leaderboard|snapshots|hourly|sessions|combat|combat\/log|chat|chat\/search)(\?|$)/;
+const BK_PATHS = /^\/api\/(leaderboard|snapshots|hourly|sessions|mobkills|combat|combat\/log|chat|chat\/search)(\?|$)/;
 // a small coloured tag saying which server something happened on, on a network (null otherwise, or for one
 // server's own page when that's the one picked)
 function bkTag(id, { always = false } = {}) {
@@ -7988,7 +7988,7 @@ function factionTotals(rows, shown) {
 //   mode() -> '*' or the server's id    rows(deaths) -> those that count    sync(shown) -> brings the buttons up to date,
 //   out of sight where what's on show can't be told apart by server (shown: false)
 function serverSwitch(sel, pick, redraw) {
-  const box = $(sel);
+  const box = typeof sel === 'string' ? $(sel) : sel;
   const servers = BK.on == null && BK.list.length > 1 && !DUMMY ? BK.list : [];
   let on = recall(pick) ?? '*';
   const mode = () => (servers.some((b) => b.id === on) ? on : '*');
@@ -8014,6 +8014,9 @@ function serverSwitch(sel, pick, redraw) {
 const scoreServer = serverSwitch('#cb-score-server', 'scoreServer', () => renderFactionBar());
 const chartServer = serverSwitch('#cb-chart-server', 'combatChartServer', () => renderCombatChart());
 const boardServer = serverSwitch('#cb-lb-server', 'combatBoardServer', () => renderCombatLeaderboard());
+// (Over time's keys are made with its chart, and this goes among them: trendKeys)
+const trendServerBox = el('div', { class: 'seg seg-wrap cbt-server', role: 'group', 'aria-label': L('Which server'), hidden: '' });
+const trendServer = serverSwitch(trendServerBox, 'combatTrendServer', () => renderCombatTrend());
 
 // One long bar of every death. With two teams it's a tug of war: left of the divider is every death
 // of the second team (the ones nobody on the other side caused, hatched; then its own team kills;
@@ -8878,14 +8881,17 @@ function renderCombat() {
 /* Over time: player kills, mob kills and deaths over the range's days (or hours), on one chart, each on a scale of its own */
 
 // Everyone's mob kills each hour, from the game's own counts (mod 2.19.0, src/stats/gamestats.js), for the range on show:
-// fetched again when the range changes, or after two minutes.
+// fetched again when the range or the server picked changes, or after two minutes.
+const mobKey = (from, to) => `${from}|${to}|${trendServer.mode()}`;
 async function loadMobKills(from, to) {
-  const key = `${from}|${to}`;
+  const key = mobKey(from, to);
+  const on = trendServer.mode();
   const m = combat.mob;
   if (m && m.key === key && Date.now() - m.at < 120_000) return m;
-  const r = await api(`/api/mobkills?from=${from}&to=${Math.min(to, nowSec() + 3600)}`);
-  combat.mob = { key, at: Date.now(), rows: r.rows, since: r.since };
-  return combat.mob;
+  const r = await api(`/api/mobkills?from=${from}&to=${Math.min(to, nowSec() + 3600)}${on === '*' ? '' : `&backend=${encodeURIComponent(on)}`}`);
+  const mob = { key, at: Date.now(), rows: r.rows, since: r.since };
+  if (key === mobKey(from, to)) combat.mob = mob; // (unless another server was picked meanwhile)
+  return mob;
 }
 
 // The lines, and which side each one's scale is on: both kinds of kills on the left, deaths on the right. Every line has a
@@ -8927,7 +8933,7 @@ function trendKeys(root, redraw) {
     b.addEventListener('pointerenter', (e) => {
       if (b.getAttribute('aria-disabled') !== 'true') return;
       const r = b.getBoundingClientRect();
-      showTip(r.left + 8, r.top + 4, [{ value: t.label(), color: t.color }, { label: L('Counted once the server runs mod 2.19.0') }]);
+      showTip(r.left + 8, r.top + 4, [{ value: t.label(), color: t.color }, { label: trendServer.mode() === '*' && BK.on == null ? L('Counted once the server runs mod 2.19.0') : L('None counted on this server yet') }]);
     });
     b.addEventListener('pointerleave', () => { if (b.getAttribute('aria-disabled') === 'true') hideTip(); });
     return b;
@@ -8935,7 +8941,8 @@ function trendKeys(root, redraw) {
   root.replaceChildren(
     el('div', { class: 'cbt-keys' },
       el('div', { class: 'cbt-side' }, ...TREND.filter((t) => t.side === 'l').map(key)),
-      el('div', { class: 'cbt-side cbt-side-r' }, ...TREND.filter((t) => t.side === 'r').map(key))),
+      el('div', { class: 'cbt-side cbt-side-r' }, ...TREND.filter((t) => t.side === 'r').map(key)),
+      trendServerBox),
     el('div', { class: 'chart cbt-chart', id: 'cbt-chart' }));
 }
 // Whether a line has anything to show: mob kills only once the mod has counted some (null while that's being asked).
@@ -8947,6 +8954,7 @@ function renderCombatTrend() {
   const root = $('#cb-trend');
   const redraw = () => renderCombatTrend();
   if (!root.querySelector('#cbt-chart')) trendKeys(root, redraw);
+  trendServer.sync();
   $('#cb-trend-label').textContent = eachUnit(v.unit);
   const n = v.buckets.length;
   const at = (ts) => {
@@ -8956,7 +8964,7 @@ function renderCombatTrend() {
     return lo;
   };
   const kills = Array(n).fill(0), deaths = Array(n).fill(0);
-  for (const d of v.rows) {
+  for (const d of trendServer.rows(v.rows)) {
     const i = at(d.ts);
     if (i < 0) continue;
     deaths[i]++;
@@ -8972,7 +8980,7 @@ function renderCombatTrend() {
     for (const [h, k] of mob.rows) { const i = at(h); if (i >= 0) vals[i] += k; }
     return { vals, since: mob.since };
   };
-  const m = combat.mob?.key === `${from}|${end}` ? combat.mob : null;
+  const m = combat.mob?.key === mobKey(from, end) ? combat.mob : null;
   const draw = (mob) => {
     combat.trendMob = mob === false ? false : mob ? true : null;
     // (lines switched off before, with the one left on now unavailable: they all come back)

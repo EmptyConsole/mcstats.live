@@ -551,6 +551,7 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "Player kills": "玩家击杀",
   "{n} total": "共 {n}",
   "Counted once the server runs mod 2.19.0": "服务器用上模组 2.19.0 后开始统计",
+  "None counted on this server yet": "此服务器尚无统计",
   "These kills don’t say what they were made with. The mod records it from version 2.19.0.": "这些击杀没有记录用的是什么。模组从 2.19.0 版开始记录。",
   "No PvP kills in this range.": "这段时间没有 PvP 击杀。",
   "Fists": "空手",

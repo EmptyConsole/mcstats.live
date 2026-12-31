@@ -551,6 +551,7 @@ window.MCS_I18N = { lang: 'hi', strings: {
   "Player kills": "खिलाड़ी किल",
   "{n} total": "कुल {n}",
   "Counted once the server runs mod 2.19.0": "सर्वर के मॉड 2.19.0 चलाने पर गिना जाएगा",
+  "None counted on this server yet": "इस सर्वर पर अभी तक कुछ नहीं गिना गया",
   "These kills don’t say what they were made with. The mod records it from version 2.19.0.": "इन किल में यह नहीं है कि किस चीज़ से किए गए। मॉड इसे संस्करण 2.19.0 से दर्ज करता है।",
   "No PvP kills in this range.": "इस अवधि में कोई PvP किल नहीं।",
   "Fists": "मुक्के",

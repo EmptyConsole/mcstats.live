@@ -488,10 +488,10 @@ export async function handleApi(request, env, url, ctx) {
   // Activity page's admin-only sections show (Admin → Layout & UI, src/pages/layout.js ADMIN_ONLY) is left out for
   // everyone but the server's admins.
   if (path === '/api/insights') return insights(env, url, season, isAdmin(env, who) ? null : adminOnlySections(env, 'home'));
-  // Everyone's mob kills in each hour, from the game's own counts (mod 2.19.0, src/stats/gamestats.js).
+  // Everyone's mob kills in each hour, from the game's own counts (mod 2.19.0, src/stats/gamestats.js), or one backend's.
   if (path === '/api/mobkills') {
     const [from, to] = clampRange(season, ...range(url, 30, 3660));
-    return json({ from, to, cols: ['hour_ts', 'mob_kills'], ...(await mobKillHours(db, Math.floor(from / 3600) * 3600, to)) });
+    return json({ from, to, cols: ['hour_ts', 'mob_kills'], ...(await mobKillHours(db, Math.floor(from / 3600) * 3600, to, backendParam(url))) });
   }
   // The addresses players joined with (mod 2.19.0, src/stats/joins.js): admins only, since a server may have ones it doesn't advertise.
   if (path === '/api/joins') return isAdmin(env, who) ? readJoins(env, url, season) : json({ error: 'forbidden' }, 403);

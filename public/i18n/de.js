@@ -551,6 +551,7 @@ window.MCS_I18N = { lang: 'de', strings: {
   "Player kills": "Spieler-Kills",
   "{n} total": "{n} insgesamt",
   "Counted once the server runs mod 2.19.0": "Wird gezählt, sobald der Server Mod 2.19.0 nutzt",
+  "None counted on this server yet": "Auf diesem Server noch nichts gezählt",
   "These kills don’t say what they were made with. The mod records it from version 2.19.0.": "Bei diesen Kills ist nicht bekannt, womit sie gemacht wurden. Der Mod erfasst das ab Version 2.19.0.",
   "No PvP kills in this range.": "Keine PvP-Kills in diesem Zeitraum.",
   "Fists": "Fäuste",

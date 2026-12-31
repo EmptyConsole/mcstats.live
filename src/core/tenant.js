@@ -13,7 +13,7 @@ import { localDb } from './sql.js';
 import { DATA_TABLES, migrate } from './schema.js';
 const NETWORK_TABLES = ['backends', 'backend_online', 'stints', 'snapshot_backends'];
 // the game's own counts and the server's performance (mod 2.19.0: src/stats/gamestats.js, src/stats/perf.js)
-const STATS_TABLES = ['player_stats', 'stat_hours', 'perf'];
+const STATS_TABLES = ['player_stats', 'stat_hours', 'perf', 'backend_stats', 'backend_mob_hours'];
 import { SETTING_RE, tenantEnv } from './tenantenv.js';
 import { handleApi } from './api.js';
 import { poll, softwareFrom } from '../stats/poll.js';

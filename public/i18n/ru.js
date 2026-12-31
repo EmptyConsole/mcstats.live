@@ -551,6 +551,7 @@ window.MCS_I18N = { lang: 'ru', strings: {
   "Player kills": "Убийства игроков",
   "{n} total": "всего {n}",
   "Counted once the server runs mod 2.19.0": "Будет считаться, когда на сервере появится мод 2.19.0",
+  "None counted on this server yet": "На этом сервере пока ничего не посчитано",
   "These kills don’t say what they were made with. The mod records it from version 2.19.0.": "Для этих убийств неизвестно, чем они сделаны. Мод записывает это с версии 2.19.0.",
   "No PvP kills in this range.": "За этот период PvP-убийств нет.",
   "Fists": "Кулаки",
