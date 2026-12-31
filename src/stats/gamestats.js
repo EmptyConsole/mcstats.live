@@ -128,8 +128,11 @@ export async function playerBlocks(db, uuids, today) {
 // Everyone's mob kills in each hour of [from, to): [[hour_ts, kills]], hidden players left out. Also when the
 // numbers begin (the first hour anything was counted), so a chart can hatch what came before. An import's mob kills
 // (src/admin/imports/plan.js), only known per session, count at the hour in the middle of the part of the session kept. backend: only the ones killed on that
-// server of a network, which an import's aren't known by.
+// server of a network, which an import's aren't known by. backends: which of a network's servers have any in that time.
 export async function mobKillHours(db, from, to, backend = null) {
+  const backends = (await db.prepare(
+    'SELECT b.id FROM backends b WHERE EXISTS (SELECT 1 FROM backend_mob_hours m WHERE m.backend = b.id AND m.hour_ts >= ?1 AND m.hour_ts < ?2)'
+  ).bind(from, to).all()).results.map((r) => r.id);
   if (backend != null) {
     const b = sqlBackend(backend);
     const rows = await db.prepare(
@@ -137,7 +140,7 @@ export async function mobKillHours(db, from, to, backend = null) {
        WHERE m.backend = ${b} AND m.hour_ts >= ?1 AND m.hour_ts < ?2 AND (p.name IS NULL OR ${notHidden('p.name')}) GROUP BY m.hour_ts ORDER BY m.hour_ts`
     ).bind(from, to).raw();
     const first = await db.prepare(`SELECT MIN(hour_ts) AS ts FROM backend_mob_hours WHERE backend = ${b}`).first();
-    return { rows, since: first?.ts ?? null };
+    return { rows, since: first?.ts ?? null, backends };
   }
   const rows = await db.prepare(
     `SELECT hour_ts, SUM(n) FROM (
@@ -148,5 +151,5 @@ export async function mobKillHours(db, from, to, backend = null) {
      GROUP BY hour_ts ORDER BY hour_ts`
   ).bind(from, to).raw();
   const first = await db.prepare('SELECT MIN(ts) AS ts FROM (SELECT MIN(hour_ts) AS ts FROM stat_hours UNION ALL SELECT MIN(hour_ts) FROM import_mob_kills)').first();
-  return { rows, since: first?.ts ?? null };
+  return { rows, since: first?.ts ?? null, backends };
 }

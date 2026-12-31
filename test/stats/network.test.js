@@ -188,6 +188,11 @@ describe('backends', () => {
     await says('survival', 1020);
     await says('lobby', 1021);
     expect([await kills('?backend=survival'), await kills('?backend=lobby')]).toEqual([20, 3]);
+    // which servers have any in the time asked for
+    const having = async (q = '') => (await (await call(`/${s.slug}/api/mobkills${q}`, { cookie: s.cookie })).json()).backends.sort();
+    expect(await having()).toEqual(['lobby', 'survival']);
+    expect(await having('?backend=lobby')).toEqual(['lobby', 'survival']);
+    expect(await having(`?from=1000&to=${Math.floor(Date.now() / 1000) - 86400}`)).toEqual([]);
     expect((await call(`/${s.slug}/api/mobkills?backend=survival`)).status).toBe(401);
   });
 

@@ -24,7 +24,15 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · ShyGuyGameDev · 6x commits
+## 2026-12-31 · ShyGuyGameDev · 7x commits
+
+### Charts by server: only the servers with something to show are offered
+
+#### Website
+
+- On a network, each card on the Combat page has buttons only for the servers with something to show on it in the time picked: no kills or
+  deaths there, no button. If the server you picked has nothing in another range, the card shows Total until it does.
+- Players online's **By server** view leaves out servers nobody was on in that time.
 
 ### Combat: on a network, Over time can show one server, and mob kills are counted right
 

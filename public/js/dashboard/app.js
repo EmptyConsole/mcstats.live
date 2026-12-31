@@ -3838,7 +3838,7 @@ async function loadTimeline(slide = 0, { scaleApart = false } = {}) {
   $('#tl-afk-pick').title = afkOk ? afkHint() : '';
   $('#tl-afk').checked = hide;
   const mode = tlMode();
-  const servers = mode === 'servers' ? netServers : null;
+  let servers = mode === 'servers' ? netServers : null;
   await Promise.all([minuteData && tlSnaps.ensure(from, to), tlSessions.ensure(from, to), servers && netStints.ensure(from, to), afkOk && tlAfk.ensure(from, to)]);
   if (tlCtl.get() !== w || tlMode() !== mode) return; // another range or view was picked meanwhile
   // Whatever is already here past each edge is drawn too, out of sight, so scrolling the chart along
@@ -3865,6 +3865,11 @@ async function loadTimeline(slide = 0, { scaleApart = false } = {}) {
     return { on: all.filter((n) => playing.has(n)), afk: all.filter((n) => !playing.has(n)) };
   };
 
+  // (a server nobody was on in the range on show isn't in the key, nor stacked)
+  if (servers) {
+    const on = new Set(netStints.rows(from, to).map((r) => r[4]));
+    servers = servers.filter((s) => on.has(s.backend));
+  }
   const shownTeams = servers || activityTeams();
   const teams = mode === 'teams' || !!servers; // stacked, by team or by server
   const share = mode === 'share';
@@ -3926,7 +3931,7 @@ async function loadTimeline(slide = 0, { scaleApart = false } = {}) {
       ? [key(cm, hide ? L('Average active') : L('Average online')), ...shownTeams.map((t) => band(colorOf(t), `${t.short} ${L('average')}`)), key(c3, hide ? L('Peak active') : L('Peak online'))]
       : [key(c1, hide ? L('Average active') : L('Average online')), key(c3, hide ? L('Peak active') : L('Peak online'))]));
   }
-  opts.key = `${windowKey(w)}|${mode}`;
+  opts.key = `${windowKey(w)}|${mode}${servers ? `|${servers.map((s) => s.id).join()}` : ''}`;
   opts.dataStart = chartStart();
   if (share) {
     opts.yScale = () => ({ ymax: 100, ystep: 25 });
@@ -7985,13 +7990,15 @@ function factionTotals(rows, shown) {
 
 // On a network showing all its servers, a card's switch of its own: Total, or only what happened on one server. pick is where
 // this viewer's choice is kept for next time ('*' is Total: the unnamed server's id is ''), redraw draws the card again.
-//   mode() -> '*' or the server's id    rows(deaths) -> those that count    sync(shown) -> brings the buttons up to date,
-//   out of sight where what's on show can't be told apart by server (shown: false)
+//   mode() -> '*' or the server's id    rows(deaths) -> those that count    sync(having) -> brings the buttons up to date.
+// having: the ids of the servers with something to show in the range on show. Only those have a button, and with none of them
+// there's no switch. A server picked before that isn't one of them now shows as Total, and comes back when it has something.
 function serverSwitch(sel, pick, redraw) {
   const box = typeof sel === 'string' ? $(sel) : sel;
   const servers = BK.on == null && BK.list.length > 1 && !DUMMY ? BK.list : [];
   let on = recall(pick) ?? '*';
-  const mode = () => (servers.some((b) => b.id === on) ? on : '*');
+  let offered = [];
+  const mode = () => (offered.includes(on) ? on : '*');
   if (servers.length) {
     box.append(...[{ id: '*', name: L('Total') }, ...servers].map((b) => el('button', { type: 'button', 'data-v': b.id, text: b.name })));
   }
@@ -8005,12 +8012,19 @@ function serverSwitch(sel, pick, redraw) {
   return {
     mode,
     rows: (list) => (mode() === '*' ? list : list.filter((d) => (d.backend ?? '') === mode())),
-    sync: (shown = true) => {
-      box.hidden = !servers.length || !shown;
-      for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.v === mode()));
+    picked: () => on,
+    sync: (having) => {
+      offered = servers.map((b) => b.id).filter((id) => having.has(id));
+      box.hidden = !offered.length;
+      for (const b of box.children) {
+        b.hidden = b.dataset.v !== '*' && !offered.includes(b.dataset.v);
+        b.setAttribute('aria-pressed', String(b.dataset.v === mode()));
+      }
     },
   };
 }
+// the servers these deaths happened on
+const serversOf = (deaths) => new Set(deaths.map((d) => d.backend ?? ''));
 const scoreServer = serverSwitch('#cb-score-server', 'scoreServer', () => renderFactionBar());
 const chartServer = serverSwitch('#cb-chart-server', 'combatChartServer', () => renderCombatChart());
 const boardServer = serverSwitch('#cb-lb-server', 'combatBoardServer', () => renderCombatLeaderboard());
@@ -8035,7 +8049,7 @@ function renderFactionBar() {
   const mids = tug ? shown.filter((t) => t.middle) : [];
   card.querySelector('h2').textContent = tug ? L('{a} vs {b}', { a: sides[0].short, b: sides[1].short }) : shown.length === 1 ? shown[0].name : groupWords() ? L('Groups') : L('Teams');
   const root = $('#cb-score');
-  scoreServer.sync();
+  scoreServer.sync(serversOf(combat.view.rows.filter((d) => shown.some((x) => x.id === teamAt(d.victim, d.ts))))); // (only their deaths are in the bar)
   const t = factionTotals(scoreServer.rows(combat.view.rows), shown);
   const total = shown.reduce((n, x) => n + t[x.id].deaths, 0);
   const seg = (cls, n, tipRows) => {
@@ -8140,7 +8154,7 @@ function renderCombatChart() {
   const v = combat.view;
   if (!v) return;
   const root = $('#cb-chart');
-  chartServer.sync();
+  chartServer.sync(serversOf(v.rows));
   const rows = chartServer.rows(v.rows);
   const series = combatSeries().map((s) => ({ ...s, vals: v.buckets.map(() => 0) }));
   let i = 0;
@@ -8576,7 +8590,7 @@ function renderCombatLeaderboard() {
   const root = $('#cb-leaderboard');
   const board = archived() ? null : extensions('combatBoard')[0] || null;
   const ext = combatSourceSwitch(board) === 'ext';
-  boardServer.sync(!ext); // (an extension's count is the whole network's)
+  boardServer.sync(ext ? new Set() : serversOf(v.rows)); // (an extension's count is the whole network's)
   const cols = ext ? [COMBAT_COLS[0], ...board.cols] : COMBAT_COLS;
   if (!cols.some((c) => c.key === combat.sort.key)) combat.sort = { key: cols[1].key, dir: -1 };
   const players = sortCombat(ext ? board.players.map((p) => ({ ...p, key: p.name.toLowerCase() })) : combatPlayers(boardServer.rows(v.rows)));
@@ -8890,6 +8904,7 @@ async function loadMobKills(from, to) {
   if (m && m.key === key && Date.now() - m.at < 120_000) return m;
   const r = await api(`/api/mobkills?from=${from}&to=${Math.min(to, nowSec() + 3600)}${on === '*' ? '' : `&backend=${encodeURIComponent(on)}`}`);
   const mob = { key, at: Date.now(), rows: r.rows, since: r.since };
+  combat.mobServers = { range: `${from}|${to}`, ids: r.backends || [] };
   if (key === mobKey(from, to)) combat.mob = mob; // (unless another server was picked meanwhile)
   return mob;
 }
@@ -8954,7 +8969,12 @@ function renderCombatTrend() {
   const root = $('#cb-trend');
   const redraw = () => renderCombatTrend();
   if (!root.querySelector('#cbt-chart')) trendKeys(root, redraw);
-  trendServer.sync();
+  const range = `${v.buckets[0].start}|${v.buckets.at(-1).end}`;
+  // which servers have mob kills in this range comes with them; until it's here, the one picked keeps its place
+  const mobsOn = () => (combat.mobServers?.range === range ? combat.mobServers.ids : [trendServer.picked()]);
+  const having = () => new Set([...serversOf(v.rows), ...mobsOn()]);
+  const offered = [...having()].sort().join();
+  trendServer.sync(having());
   $('#cb-trend-label').textContent = eachUnit(v.unit);
   const n = v.buckets.length;
   const at = (ts) => {
@@ -9004,7 +9024,12 @@ function renderCombatTrend() {
   draw(mobFor(m));
   // (fetched again once what's kept is two minutes old)
   const mine = (combat.trendReq = (combat.trendReq || 0) + 1);
-  loadMobKills(from, end).then((mob) => { if (mine === combat.trendReq && mob !== m) draw(mobFor(mob)); }).catch((err) => {
+  loadMobKills(from, end).then((mob) => {
+    if (mine !== combat.trendReq || mob === m) return;
+    // (it turns out other servers have something to show: the switch, and maybe what's picked, changes)
+    if ([...having()].sort().join() !== offered) return renderCombatTrend();
+    draw(mobFor(mob));
+  }).catch((err) => {
     console.error('mob kills:', err);
     if (mine === combat.trendReq && !m) draw(false); // (none to show: the key says so rather than waiting for ever)
   });
