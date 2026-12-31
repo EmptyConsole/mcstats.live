@@ -477,6 +477,7 @@ main {
   padding: 0 10px;
   cursor: pointer;
 }
+.seg-wrap { flex-wrap: wrap; } /* as many buttons as a network has servers */
 .seg button:hover { color: var(--ink); }
 .seg button[aria-pressed="true"] {
   background: var(--raise);

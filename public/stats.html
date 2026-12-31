@@ -458,6 +458,8 @@
           <section class="card" id="cb-score-card" data-sec="score">
             <div class="card-head">
               <div class="card-title"><h2>Teams</h2><span class="card-sub">each team's kills and deaths</span></div>
+              <!-- on a network: everything, or one server's (app.js syncScoreServers) -->
+              <div class="seg seg-wrap" id="cb-score-server" role="group" aria-label="Which server" hidden></div>
             </div>
             <div id="cb-score"></div>
           </section>

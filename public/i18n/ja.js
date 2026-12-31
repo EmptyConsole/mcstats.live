@@ -505,6 +505,8 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "The sample data has no Discord.": "サンプルデータには Discord がありません。",
   // networks: several servers on one page (src/stats/backends.js)
   "All servers": "すべてのサーバー",
+  "Total": "合計",
+  "Which server": "どのサーバー",
   "By server": "サーバー別",
   "Each server, stacked": "サーバーごとの積み上げ",
   "Season {n} is for {server} only.": "シーズン {n} は {server} のみです。",

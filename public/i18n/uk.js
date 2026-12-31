@@ -505,6 +505,8 @@ window.MCS_I18N = { lang: 'uk', strings: {
   "The sample data has no Discord.": "У прикладових даних немає Discord.",
   // networks: several servers on one page (src/stats/backends.js)
   "All servers": "Усі сервери",
+  "Total": "Усього",
+  "Which server": "Який сервер",
   "By server": "За серверами",
   "Each server, stacked": "Кожен сервер, з накопиченням",
   "Season {n} is for {server} only.": "Сезон {n} лише для {server}.",

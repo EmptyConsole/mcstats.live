@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · ShyGuyGameDev
+## 2026-12-31 · ShyGuyGameDev · 2x commits
+
+### Combat: on a network, the teams card can show one server's kills and deaths
+
+#### Website
+
+- On a network, the **Teams** (or Groups) card has buttons for **Total** and each server. Pick a server to see only the kills and
+  deaths that happened there. They show while the page is on All servers.
 
 ### Activity: networks can split Players online and Daily activity by server
 

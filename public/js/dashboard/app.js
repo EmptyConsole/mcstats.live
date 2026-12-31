@@ -7841,7 +7841,7 @@ const SWORD_ICON = ['M13.5 2.5 10.6 3 4.9 8.7', 'M13.5 2.5 13 5.4 7.3 11.1', 'M3
 const teamOf = (name) => rosterOf(name)?.team ?? null;
 
 const combat = {
-  rows: [], // every death this season, oldest first: { id, ts (seconds), victim, killer, cause, mob, weapon, item }
+  rows: [], // every death this season, oldest first: { id, ts (seconds), victim, killer, cause, mob, backend, weapon, item }
   mob: null, // everyone's mob kills each hour for the range on show (loadMobKills)
   uuids: new Map(), // lowercased name -> uuid, for the players named in them
   maxId: 0,
@@ -7875,7 +7875,7 @@ function loadCombat() {
     }
     const have = new Set(combat.rows.map((d) => d.id));
     // (imported: [source, span from, span to] for a death an import only knows the session of, src/admin/imports/plan.js)
-    const fresh = res.rows.filter((r) => !have.has(r[0])).map(([id, ts, victim, killer, cause, mob, , weapon, item, imported]) => ({ id, ts, victim, killer, cause, mob, weapon, item, imported }));
+    const fresh = res.rows.filter((r) => !have.has(r[0])).map(([id, ts, victim, killer, cause, mob, backend, weapon, item, imported]) => ({ id, ts, victim, killer, cause, mob, backend, weapon, item, imported }));
     for (const d of fresh) {
       for (const n of [d.victim, d.killer]) {
         const uuid = n && combat.uuids.get(n.toLowerCase());
@@ -7983,6 +7983,29 @@ function factionTotals(rows, shown) {
   return t;
 }
 
+// On a network showing all its servers, the card's switch: Total, or only what happened on one server. This viewer's pick,
+// kept for next time ('*' is Total: the unnamed server's id is '').
+let scoreServer = recall('scoreServer') ?? '*';
+const scoreServers = () => (BK.on == null && BK.list.length > 1 && !DUMMY ? BK.list : []);
+const scoreMode = () => (scoreServers().some((b) => b.id === scoreServer) ? scoreServer : '*');
+function syncScoreServers() {
+  const t = $('#cb-score-server');
+  const list = scoreServers();
+  t.hidden = !list.length;
+  // (made once, so a redraw doesn't take the keyboard's place in it)
+  if (list.length && !t.children.length) {
+    t.append(...[{ id: '*', name: L('Total') }, ...list].map((b) => el('button', { type: 'button', 'data-v': b.id, text: b.name })));
+  }
+  for (const b of t.children) b.setAttribute('aria-pressed', String(b.dataset.v === scoreMode()));
+}
+$('#cb-score-server').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || b.dataset.v === scoreMode()) return;
+  scoreServer = b.dataset.v;
+  remember('scoreServer', scoreServer);
+  renderFactionBar();
+});
+
 // One long bar of every death. With two teams it's a tug of war: left of the divider is every death
 // of the second team (the ones nobody on the other side caused, hatched; then its own team kills;
 // then the first team's kills, ending at the divider), and right of it, mirrored, every death of the
@@ -8000,7 +8023,9 @@ function renderFactionBar() {
   const mids = tug ? shown.filter((t) => t.middle) : [];
   card.querySelector('h2').textContent = tug ? L('{a} vs {b}', { a: sides[0].short, b: sides[1].short }) : shown.length === 1 ? shown[0].name : groupWords() ? L('Groups') : L('Teams');
   const root = $('#cb-score');
-  const t = factionTotals(combat.view.rows, shown);
+  syncScoreServers();
+  const on = scoreMode();
+  const t = factionTotals(on === '*' ? combat.view.rows : combat.view.rows.filter((d) => (d.backend ?? '') === on), shown);
   const total = shown.reduce((n, x) => n + t[x.id].deaths, 0);
   const seg = (cls, n, tipRows) => {
     if (!n) return null;
