@@ -31,8 +31,10 @@ const headOf = (srv, uuid, name) => faceUrl(srv, uuid, name) || spriteUrl(srv, '
 const chartName = (n) => String(n ?? '').replace(/[^A-Za-z0-9_.]/g, '').slice(0, 16) || 'Player';
 const safeName = (n) => nameMd(n).replace(/\\_/g, '_');
 
-function brand(srv, em) {
-  return { name: `${em.mcstats} mcstats.live`.slice(0, 256), icon_url: spriteUrl(srv, 'mcstats') };
+// The line at the top of every embed. Discord shows an author's name as plain text, so a custom emoji in it
+// would come out as its code (<:mcstats:…>): the logo is the icon instead.
+function brand(srv) {
+  return { name: 'mcstats.live', icon_url: spriteUrl(srv, 'mcstats') };
 }
 
 const STATE = {
@@ -72,7 +74,7 @@ export function onlineEmbed(srv, online, { today = null, teams = new Map(), live
   const desc = [lines.join('\n')];
   if (online.status === 'down' && online.status_api?.last?.ts) desc.push(`Last checked ${stamp(online.status_api.last.ts)}`);
   const embed = {
-    author: brand(srv, em),
+    author: brand(srv),
     title: clip(title, 256),
     description: clip(desc.filter(Boolean).join('\n\n'), 4000) || ' ',
     color: embedColor(srv),
@@ -115,7 +117,7 @@ export function serverEmbed(srv, { online, today, week, stats = false, em = EM }
     fields.push({ name: `${em.clock} Played`, value: `**${hours(week.secs)}**`, inline: true });
   }
   const embed = {
-    author: brand(srv, em),
+    author: brand(srv),
     title: clip(`${srv.name}${srv.season > 1 ? ` · Season ${srv.season}` : ''}`, 256),
     url: srv.page,
     description: bits.join('\n'),
@@ -205,7 +207,7 @@ export function playerEmbed(srv, c, tab = 'playtime', em = EM) {
     }
   }
   return {
-    author: brand(srv, em),
+    author: brand(srv),
     title: clip(safeName(c.name), 256),
     url: playerUrl(srv, c.uuid),
     description: clip(head.filter((x) => x != null).join('\n'), 4000),
@@ -264,7 +266,7 @@ export function topEmbed(srv, by, periodWords, rows, page = 0, em = EM) {
   const icon = em[TOP_ICON[by]] || em.trophy;
   const names = shown.map((r) => chartName(r.name));
   const embed = {
-    author: brand(srv, em),
+    author: brand(srv),
     title: clip(`${icon} ${TOP_WORDS[by]} · ${periodWords} · ${srv.name}`, 256),
     url: srv.page,
     color: embedColor(srv),
@@ -298,7 +300,7 @@ export function seenEmbed(srv, { name, uuid, online, since, last }, em = EM) {
     ? `${em.emerald} **${nameMd(name)}** is on **${esc(srv.name)}** now${since ? `, for ${dur(Date.now() / 1000 - since)}` : ''}.`
     : `**${nameMd(name)}** was last on **${esc(srv.name)}** ${stamp(last)} (${stamp(last, 'f')}).`;
   return {
-    author: brand(srv, em),
+    author: brand(srv),
     title: clip(who, 256),
     url: playerUrl(srv, uuid),
     description,
@@ -319,7 +321,7 @@ export function deathsEmbed(srv, name, list, em = EM) {
   }
   const causes = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
   return {
-    author: brand(srv, em),
+    author: brand(srv),
     title: clip(`${em.skull} Latest deaths${name ? ` · ${name}` : ''} · ${srv.name}`, 256),
     url: `${srv.page}#/combat`,
     color: embedColor(srv),
@@ -367,7 +369,7 @@ export function digestEmbed(srv, d, em = EM) {
   if (d.new_players.length) fresh.push(`${plural(d.new_players.length, 'new player')}: ${d.new_players.slice(0, 8).map(nameMd).join(', ')}`);
   if (fresh.length) lines.push(fresh.join(' · '));
   const embed = {
-    author: brand(srv, em),
+    author: brand(srv),
     title: clip(`Yesterday on ${srv.name}`, 256),
     url: srv.page,
     description: clip(lines.join('\n\n'), 4000) || 'A quiet day.',
@@ -411,7 +413,7 @@ export function helpEmbed(srv, em = EM) {
     '`/mcstats status` `/mcstats setup` for people with Manage Server',
   ];
   return {
-    author: brand(srv, em),
+    author: brand(srv),
     title: 'mcstats.live',
     description: clip(lines.join('\n'), 4000),
     color: embedColor(srv),
