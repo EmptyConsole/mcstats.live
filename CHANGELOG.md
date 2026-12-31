@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · ShyGuyGameDev · 2x commits
+## 2026-12-31 · ShyGuyGameDev · 3x commits
+
+### Combat: the teams card goes straight to its bar, without the row of big numbers
+
+#### Website
+
+- With one team or group shown, or three or more, the **Teams** (or Groups) card no longer lists each one's kills and deaths in
+  big numbers above the bar. The colors are named under the bar, and hovering a part of it gives its count.
 
 ### Combat: on a network, the teams card can show one server's kills and deaths
 

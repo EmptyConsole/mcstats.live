@@ -1945,11 +1945,7 @@ body.archived .chat-card .chat-scroll { padding-bottom: 0; }
 .fb-count strong { font: 400 50px/0.76 var(--px-50); }
 .fb-count.fb-left { padding-right: 10px; flex-direction: row-reverse; }
 .fb-count.fb-right { padding-left: 10px; }
-/* one team, or three or more: a line of each team's kills and deaths over a bar with a block per team */
-.fb-teams { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-bottom: 12px; font-size: 13px; color: var(--ink-2); }
-.fb-team { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
-.fb-team strong { font: 400 40px/0.8 var(--px-40); }
-.fb-team .team-dot { align-self: center; }
+/* one team, or three or more: a block of the bar per team, a little apart */
 .fb-seg.fb-block:not(:first-child) { margin-left: 6px; }
 .fb-bar { position: relative; display: flex; gap: 2px; height: 36px; }
 .fb-bar.empty { background: var(--surface-2); align-items: center; justify-content: center; }

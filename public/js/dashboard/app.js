@@ -8102,12 +8102,7 @@ function renderFactionBar() {
       return segs;
     });
     const bar = el('div', { class: `fb-bar${total ? '' : ' empty'}` }, ...ends(blocks.flat()), ...(total ? [] : [none]));
-    const stats = el('div', { class: 'fb-teams' }, ...shown.map((x) => el('div', { class: `fb-team fb-count-n fb-${x.id}` },
-      el('span', { class: `team-dot team-${x.id}` }),
-      el('strong', { class: `team-${x.id}`, text: num(t[x.id].kills) }),
-      el('span', { text: Ln(t[x.id].kills, '{team} kill', '{team} kills', { team: x.short }) }),
-      el('span', { class: 'muted', text: `· ${Ln(t[x.id].deaths, '{n} death', '{n} deaths')}` }))));
-    root.replaceChildren(stats, bar, legend);
+    root.replaceChildren(bar, legend);
     attachCellTips(bar, '.fb-seg', (s) => s.tipRows);
   }
   redraws.set(root, renderFactionBar);
