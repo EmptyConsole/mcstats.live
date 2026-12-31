@@ -837,6 +837,22 @@ export const MIGRATIONS = [
         SELECT hour_ts, uuid, SUM(mob_kills) FROM backend_mob_hours GROUP BY hour_ts, uuid`);
     },
   },
+  {
+    // Top PvP weapons goes above the Leaderboard by default (src/pages/layout.js). A saved layout has every page in it, so a
+    // server that only arranged another one has the Combat page as it used to come: that gets the new order. One whose admins
+    // arranged the Combat page keeps theirs.
+    v: 30,
+    up(sql) {
+      const row = sql.exec("SELECT value FROM settings WHERE key = 'LAYOUT'").toArray()[0];
+      let layout = null;
+      try { layout = JSON.parse(row?.value || 'null'); } catch { /* not one we can read: left as it is */ }
+      const was = 'score:full,pvpnow:full,bounties:wide,streaks:narrow,bountyfeed:half,hunters:half,chart:full,trend:full,leaderboard:full,weapons:full';
+      const list = Array.isArray(layout?.combat) ? layout.combat : [];
+      if (list.some((s) => !s || Object.keys(s).length !== 2) || list.map((s) => `${s.id}:${s.w}`).join() !== was) return;
+      list.push(list.splice(list.length - 2, 1)[0]);
+      sql.exec("UPDATE settings SET value = ? WHERE key = 'LAYOUT'", JSON.stringify(layout));
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the

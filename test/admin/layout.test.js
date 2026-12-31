@@ -1,6 +1,8 @@
 // Admin → Layout and Server's icon and description (src/pages/layout.js), and Admin → Players' per-player edits
 // (real names, sign-in emails: src/admin/admin.js config.save).
 import { describe, expect, it } from 'vitest';
+import { env, runInDurableObject } from 'cloudflare:test';
+import { migrate } from '../../src/core/schema.js';
 import { cleanLayout, defaultLayout, iconFromDataUrl, layoutSetting } from '../../src/pages/layout.js';
 import { call, idCookie, makeServer, viewerCookie } from '../helpers.js';
 
@@ -64,6 +66,25 @@ describe('layouts', () => {
     expect(layoutSetting(cleanLayout({}))).toBe('');
     // a row of tiles is never left empty
     expect(cleanLayout({ tiles: { player: ['total', 'sessions', 'longest', 'chat', 'mined', 'placed'].map((id) => ({ id, hide: true })) } }).tiles.player[0].hide).toBeUndefined();
+  });
+
+  it('a saved layout gets the new Combat order only where its admins never arranged that page', async () => {
+    const a = await makeServer('lay-weapons');
+    const after = (combat) => runInDurableObject(env.TENANT.get(env.TENANT.idFromName(a.id)), (o, st) => {
+      o.put('LAYOUT', JSON.stringify({ ...defaultLayout(), combat }));
+      st.storage.sql.exec("UPDATE _meta SET value = '29' WHERE key = 'schema_version'");
+      migrate(st.storage);
+      return JSON.parse(st.storage.sql.exec("SELECT value FROM settings WHERE key = 'LAYOUT'").one().value).combat;
+    });
+    const now = defaultLayout().combat;
+    const was = [...now.slice(0, -2), now.at(-1), now.at(-2)];
+    expect(was.slice(-2).map((s) => s.id)).toEqual(['leaderboard', 'weapons']);
+    expect(await after(was)).toEqual(now);
+    const wide = was.map((s) => (s.id === 'leaderboard' ? { ...s, w: 'wide' } : s));
+    expect(await after(wide)).toEqual(wide);
+    const titled = was.map((s) => (s.id === 'weapons' ? { ...s, title: 'Swords' } : s));
+    expect(await after(titled)).toEqual(titled);
+    expect(await after([...was].reverse())).toEqual([...was].reverse());
   });
 
   it('an admin saves one, and the page gets it', async () => {
