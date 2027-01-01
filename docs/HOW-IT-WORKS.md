@@ -1267,6 +1267,8 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   Online now as heads has a row for each server with anyone on (`syncOnlineList`). With all servers shown, Players online and Daily activity have a **By server** view: each backend stacked in its colour, from
   `/api/stints` (everyone's time on each backend that isn't hidden), and the Combat page's teams card, Kills and deaths over
   time, Leaderboard, Over time and Top PvP weapons each have **Total** and a button for each backend, which counts only what happened there (app.js `serverSwitch`).
+  Players online also has **Server share**: each one's share of who's on, out of 100%, beside the teams' own (**Group share** or **Team share** there, plain
+  **Share** off a network). Split like that, its key and tooltip give only the names; that they're 1-hour averages is said once, beside the range.
   Daily activity starts on By server on a network, else on By team where there are teams, else on Active vs AFK (`dailyMode`).
   A card offers only the backends with something to show on it this season, in the range picked or not.
 - **Web chat and Liveview.** Each backend has its own `ServerLink` (`link:<id>`) and `LiveRelay` (`live:<id>`); the

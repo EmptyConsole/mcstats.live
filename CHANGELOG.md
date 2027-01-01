@@ -24,7 +24,15 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · automagicle · 4x commits
+## 2026-12-31 · automagicle · 5x commits
+
+### Players online: a Server share view on networks, and shorter names in its key and tooltip
+
+#### Website
+
+- On a network, **Players online** has **Server share**: each server's share of who's on, out of 100%. The teams' or groups' own is now
+  called **Team share** or **Group share** there.
+- Split by server, team or group, its key and tooltip give just the names. That they're 1-hour averages is said once, beside the range.
 
 ### Clicks on the empty background: quick clicks each give off pixels, and they spread a little further
 
