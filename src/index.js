@@ -210,11 +210,13 @@ const OLD_FILES = new Map(Object.entries({
   '/icons/': ['favicon.svg', 'favicon-48.png', 'favicon-192.png', 'apple-touch-icon.png'],
 }).flatMap(([folder, names]) => names.map((name) => [`/${name}`, folder + name])));
 
-// The site's own domain, when this request came to its old workers.dev address instead (SITE_ORIGIN says
+// The site's own domain, when this request came to its old workers.dev address or to www. instead (SITE_ORIGIN says
 // which domain). Null anywhere else: the domain itself, a developer's machine, a test.
 function mainOrigin(env, url) {
-  if (!url.hostname.endsWith('.workers.dev') || !/^https:\/\/[a-z0-9.-]+$/.test(env.SITE_ORIGIN || '')) return null;
-  return new URL(env.SITE_ORIGIN).hostname === url.hostname ? null : env.SITE_ORIGIN;
+  if (!/^https:\/\/[a-z0-9.-]+$/.test(env.SITE_ORIGIN || '')) return null;
+  const main = new URL(env.SITE_ORIGIN).hostname;
+  if (url.hostname !== `www.${main}` && !url.hostname.endsWith('.workers.dev')) return null;
+  return main === url.hostname ? null : env.SITE_ORIGIN;
 }
 
 // /s/<slug>/... is where servers were before they moved to /<slug>/...: every old link, bookmark and open page
@@ -472,7 +474,7 @@ async function route(request, env, ctx) {
   const p = url.pathname;
 
   const ing = INGEST.exec(p);
-  // The old workers.dev address: everything goes to the same place on the site's domain. Not the mod's own
+  // The old workers.dev address, and www.: everything goes to the same place on the site's domain. Not the mod's own
   // requests, though: a server set up before the domain still uploads here (and fetches its updates from
   // /downloads/), and the mod doesn't follow redirects.
   const home = mainOrigin(env, url);

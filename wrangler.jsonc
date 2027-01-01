@@ -7,6 +7,12 @@
   // Many Minecraft servers, one Worker. Each server's data lives only in its own Durable Object (Tenant);
   // the DIRECTORY database only says which servers exist and holds the mcstats accounts. See docs/HOW-IT-WORKS.md, "How servers are kept apart".
   "workers_dev": true,
+  // The site's domains, each with its DNS record and certificate made by Cloudflare. A deploy replaces the Worker's whole set
+  // with this list, so never take mcstats.live out of it. www only sends people on to mcstats.live (src/index.js, mainOrigin).
+  "routes": [
+    { "pattern": "mcstats.live", "custom_domain": true },
+    { "pattern": "www.mcstats.live", "custom_domain": true }
+  ],
   "preview_urls": false,
 
   // Static pages from ./public: the landing page (/), joining (/join), making a server (/new), the account (/account) and the mod (/mod).

@@ -24,7 +24,15 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · ShyGuyGameDev · 5x commits
+## 2026-12-31 · ShyGuyGameDev · 6x commits
+
+### www.mcstats.live: it goes to mcstats.live, instead of nowhere
+
+#### Website
+
+- Links to `www.mcstats.live` didn't open at all. Now they go to the same page on mcstats.live.
+
+
 
 ### Search engines: they can read the mod page, and know a server's page is about a Minecraft server
 

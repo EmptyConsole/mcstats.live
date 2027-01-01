@@ -236,6 +236,14 @@ describe('the old workers.dev address', () => {
     expect((await old('/downloads/README.txt')).status).not.toBe(301);
   });
 
+  it('www. goes to the domain too', async () => {
+    for (const path of ['/', '/mod', '/eggsmp?range=7d']) {
+      const res = await SELF.fetch(`https://www.mcstats.live${path}`, { redirect: 'manual' });
+      expect([res.status, where(res)], path).toEqual([301, `https://mcstats.live${path}`]);
+    }
+    expect((await SELF.fetch('https://mcstats.live/join', { redirect: 'manual' })).status).toBe(200);
+  });
+
   it('and the domain itself goes nowhere', async () => {
     expect((await call('/join')).status).toBe(200);
   });

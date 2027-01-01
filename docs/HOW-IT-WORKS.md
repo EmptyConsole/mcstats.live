@@ -151,7 +151,7 @@ without stopping the mod like this:
 - **Addresses**: servers sit at the top of the site (`/<server>`), beside its own pages (`/join`, `/new`, …:
   `SITE_PATHS` in `src/core/directory.js`, which always win). They used to be at `/s/<server>/`: those addresses redirect
   for good (301, or 308 for a request with a body), keeping the rest of the address, and a viewer cookie made at the
-  old address is moved to the new one on the way. The site's old `mcstats.<account>.workers.dev` address redirects to
+  old address is moved to the new one on the way. `www.mcstats.live` and the site's old `mcstats.<account>.workers.dev` address redirect to
   `SITE_ORIGIN` the same way, except `/api/ingest/*` and `/downloads/*`: mods set up before the domain still upload
   there, and the mod doesn't follow redirects.
 - **The site's own files**: pages are at the top (`/join` is `public/join.html`), with `style.css`, `favicon.ico`,
