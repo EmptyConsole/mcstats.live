@@ -95,6 +95,16 @@ describe('pages from before there were reminders', () => {
     expect((await state(s)).expiry.deletes_at).toBe(T + 36 * DAY);
   });
 
+  it('released together: one made hours before is emailed too, and still gets its 7 days', async () => {
+    const old = await fresh('ex-held-old', T - 40 * DAY), young = await fresh('ex-held-young', T - 5 * HOUR), next = await fresh('ex-held-next', T + 60);
+    await since(T);
+    await env.DIRECTORY.prepare("INSERT INTO site_settings (key, value, set_by, set_at) VALUES ('expiry_old', 'unlinked', 'test', 1)").run();
+    await sweepExpiring(env, T + HOUR);
+    expect([old, young, next].map((s) => about(s).length)).toEqual([1, 1, 0]); // (one made after waits for its 48 hours)
+    expect((await state(old)).expiry.deletes_at).toBe(T + HOUR + 5 * DAY);
+    expect((await state(young)).expiry.deletes_at).toBe(T - 5 * HOUR + 7 * DAY);
+  });
+
   it('the same for servers whose mod had been quiet for long', async () => {
     await since(T);
     const s = await makeServer('ex-old-quiet');

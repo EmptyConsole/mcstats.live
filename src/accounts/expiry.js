@@ -10,8 +10,8 @@
 // deleted until both emails have been sent: one that couldn't be is tried again the next hour, and the date moves with it.
 //
 // Servers that were due a reminder before there were any (site_settings expiry_from, set when this was added) are left alone, and
-// say nothing of a deletion on their pages, until expiry_old lists their kind. Then they're emailed on the next hourly run, and an
-// unlinked one is deleted 5 days after that. How: docs/HOW-IT-WORKS.md, Pages nobody uses.
+// say nothing of a deletion on their pages, until expiry_old lists their kind. Then they're all emailed on the next hourly run, and
+// an unlinked one is deleted 5 days after that, or 7 after it was made if that's later. How: docs/HOW-IT-WORKS.md, Pages nobody uses.
 //
 // The hourly cron (src/index.js scheduled) runs sweepExpiring. What the pages say of it comes from expiryOf: /new and /servers
 // (src/site/site.js, src/accounts/myservers.js), and the line at the top of an inactive server's own pages, for its admins.
@@ -67,16 +67,27 @@ export function expiryOf(facts, createdAt, policy, t = now()) {
   const since = facts.first ? facts.last : createdAt;
   if (kind === 'inactive' && t - since < SHOWN_AFTER) return null;
   const [all, notice, until] = kind === 'inactive' ? [INACTIVE_FOR, INACTIVE_NOTICE, INACTIVE_FOR - INACTIVE_NOTICE] : [UNLINKED_FOR, UNLINKED_NOTICE, REMIND_AFTER];
-  const due = since + until;
+  let due = since + until;
   // an unlinked page from before is one made before; an inactive one is one whose first email would have gone before
   const before = (kind === 'inactive' ? due : since) < policy.from;
   const e = facts.expiry?.kind === kind ? facts.expiry : null;
   if (!e && before && !policy.old.includes(kind)) return { kind, since, due: null, deletes_at: null, warned: false, last_call: false };
+  if (before && kind === 'unlinked') due = since; // (one made in the 48 hours before is emailed with the rest)
   return { kind, since, due, deletes_at: e ? e.delete_at : Math.max(since + all, Math.max(t, due) + notice), warned: !!e, last_call: !!e?.final_at };
 }
 
 // What a page is told about it (never more than its admins may know).
 export const expiryShown = (x) => x && { kind: x.kind, since: x.since, deletes_at: x.deletes_at, last_call: x.last_call };
+
+// What the people who run the site are told (/internal/servers): that, and when each email went or goes. held: left alone until
+// expiry_old says otherwise. kept: it's never deleted, however long it's quiet.
+export function expiryReport(facts, createdAt, policy, t = now()) {
+  if (facts.legacy || facts.paused) return { kept: true };
+  const x = expiryOf(facts, createdAt, policy, t);
+  if (!x) return null;
+  const e = x.warned ? facts.expiry : null;
+  return { kind: x.kind, since: x.since, held: x.deletes_at == null, due: x.due, deletes_at: x.deletes_at, first_email: e?.warned_at ?? null, last_email: e?.final_at ?? null };
+}
 
 const pause = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
@@ -87,7 +98,7 @@ export async function sweepExpiring(env, t = now()) {
   const { results } = await env.DIRECTORY.prepare(
     `SELECT s.id, s.slug, s.name, s.owner_email, s.created_at, s.linked_at FROM servers s LEFT JOIN server_census c ON c.server_id = s.id
      WHERE s.closed_at IS NULL AND (
-       (s.linked_at IS NULL AND s.created_at <= ?1 AND (s.created_at >= ?3 OR ?4))
+       (s.linked_at IS NULL AND CASE WHEN s.created_at < ?3 THEN ?4 ELSE s.created_at <= ?1 END)
        OR (s.linked_at IS NOT NULL AND MAX(s.linked_at, COALESCE(json_extract(c.data, '$.last_upload_at'), 0)) <= ?2))
      ORDER BY s.created_at LIMIT ?5`
   ).bind(t - REMIND_AFTER, t - (INACTIVE_FOR - INACTIVE_NOTICE), Number.isFinite(policy.from) ? policy.from : 2 ** 52, policy.old.includes('unlinked') ? 1 : 0, MAX_RUN).all();

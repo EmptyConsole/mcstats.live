@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · automagicle · 2x commits
+## 2027-01-01 · automagicle · 3x commits
+
+### Servers and limits: see which servers are queued for deletion, and why
+
+#### Website
+
+- Internal → Servers and limits says under each server's name if it's queued for deletion, when, whether that's because it was **never linked** or is **inactive**, and when its owners were emailed. You can filter by each, and sort by the ones deleted soonest.
+- Pages made before the reminders started are emailed now too. Never linked ones are deleted 5 days after the email, or 7 days after they were made if that's later.
 
 ### Servers and limits: email a server's owners, without seeing their addresses
 

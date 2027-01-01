@@ -5,7 +5,8 @@ import page from '../../public/index.html?raw';
 import robots from '../../public/robots.txt?raw';
 import { BY_HAND, forgetPartners } from '../../src/site/partners.js';
 import { newLink } from '../../src/site/insiders.js';
-import { accountCookie, call, makeServer } from '../helpers.js';
+import { forgetPolicy } from '../../src/accounts/expiry.js';
+import { accountCookie, call, link, makeServer } from '../helpers.js';
 
 const OPERATOR = 'operator@example.org';
 const PAGES = ['analytics', 'performance', 'github', 'servers', 'changelog', 'roles'];
@@ -184,7 +185,7 @@ describe('servers and limits', () => {
     await runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), (t) => t.meter.check());
     const row = await find();
     expect(row).toMatchObject({ slug: 'in-limits', public: false, tier: 'basic', limits: {}, featured: false });
-    expect(Object.keys(row).sort()).toEqual(['created_at', 'featured', 'heard_at', 'id', 'limits', 'name', 'public', 'slug', 'tier', 'updated_at', 'used']);
+    expect(Object.keys(row).sort()).toEqual(['created_at', 'expiry', 'featured', 'heard_at', 'id', 'limits', 'name', 'public', 'slug', 'tier', 'updated_at', 'used']);
     expect(Object.keys(row.used).sort()).toEqual(['cache', 'chat', 'liveview', 'players', 'rewinds', 'views']);
   });
 
@@ -209,6 +210,27 @@ describe('servers and limits', () => {
     await env.DIRECTORY.prepare("UPDATE server_usage SET week = '2020-01-06' WHERE server_id = ?").bind(s.id).run();
     expect(await find()).toMatchObject({ heard_at: then + 3600, used: null });
     await runInDurableObject(stub, (t) => t.meter.check());
+  });
+
+  it('says whether a server is queued for deletion, and why', async () => {
+    const t = Math.floor(Date.now() / 1000), DAY = 86400;
+    const q = await makeServer('in-queue', { linked: false }), stub = env.TENANT.get(env.TENANT.idFromName(q.id));
+    const see = async () => (await (await call('/api/internal/servers', { cookie: op })).json()).servers.find((x) => x.id === q.id).expiry;
+    const policy = async (key, value) => { await env.DIRECTORY.prepare("INSERT OR REPLACE INTO site_settings (key, value, set_by, set_at) VALUES (?, ?, 'test', 1)").bind(key, String(value)).run(); forgetPolicy(); };
+    await policy('expiry_from', t + 60);
+    expect(await see()).toMatchObject({ kind: 'unlinked', held: true, deletes_at: null, first_email: null });
+    await policy('expiry_from', t - 100 * DAY);
+    expect(await see()).toMatchObject({ kind: 'unlinked', held: false, first_email: null, last_email: null });
+    await stub.setExpiry({ kind: 'unlinked', last: null, warned_at: t, delete_at: t + 5 * DAY });
+    expect(await see()).toMatchObject({ kind: 'unlinked', first_email: t, last_email: null, deletes_at: t + 5 * DAY });
+    // linked and running: nothing to say. Quiet for 24 days: inactive
+    await link(q.id);
+    expect(await see()).toBe(null);
+    await link(q.id, t - 24 * DAY);
+    await stub.setExpiry({ kind: 'inactive', last: t - 24 * DAY, warned_at: t - DAY, delete_at: t + 6 * DAY });
+    expect(await see()).toMatchObject({ kind: 'inactive', since: t - 24 * DAY, first_email: t - DAY, deletes_at: t + 6 * DAY });
+    await runInDurableObject(stub, (o) => { o.put('LEGACY', '1'); o.load(); });
+    expect(await see()).toEqual({ kept: true });
   });
 
   it('changes a tier and single limits, which the server goes by at once', async () => {

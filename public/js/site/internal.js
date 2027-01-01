@@ -116,18 +116,36 @@
     return h('tr', { class: 'in-edit' }, h('td', { colspan: cols }, form));
   }
 
-  const SHOW = { all: () => true, partner: (s) => s.tier === 'partner', basic: (s) => s.tier === 'basic', near: (s) => most(s) >= 0.9 };
+  const SHOW = { all: () => true, partner: (s) => s.tier === 'partner', basic: (s) => s.tier === 'basic', near: (s) => most(s) >= 0.9,
+    queued: (s) => queued(s), unlinked: (s) => s.expiry?.kind === 'unlinked', inactive: (s) => s.expiry?.kind === 'inactive' };
   const WHO = { all: () => true, public: (s) => s.public, private: (s) => !s.public };
   // whether its mod has ever sent anything, and when it last did (nothing until the server has said)
   const heard = (s) => (s.heard_at == null ? '' : s.heard_at ? ` · mod last heard ${ago(s.heard_at)}` : ' · never linked');
+  // Whether it's on the way to being deleted, and why (src/accounts/expiry.js). Queued once its owners have had the first email.
+  const queued = (s) => !!s.expiry?.first_email;
+  const WHY = { unlinked: 'never linked', inactive: 'inactive' };
+  function deletion(s) {
+    const x = s.expiry;
+    if (!x) return null;
+    const line = (text, full) => h('span', { class: 'in-expiry', 'data-queued': queued(s) ? '' : null, title: full, text });
+    if (x.failed) return line('Couldn’t check whether it’s queued for deletion');
+    if (x.kept) return line('Never deleted: it’s exempt');
+    if (x.held) return line(`On hold, ${WHY[x.kind]}: no emails or deletion`);
+    const at = (ts) => new Date(ts * 1000).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+    const full = [`${x.kind === 'unlinked' ? 'Made' : 'Mod last heard'} ${at(x.since)}`, x.first_email ? `First email ${at(x.first_email)}` : `First email due ${at(x.due)}`,
+      x.last_email ? `Last email ${at(x.last_email)}` : `Last email due ${at(x.deletes_at - 86400)}`, `Deleted ${at(x.deletes_at)}`].join('\n');
+    return line(queued(s) ? `Queued for deletion ${day(x.deletes_at)}, ${WHY[x.kind]}: ${x.last_email ? `last email sent ${day(x.last_email)}` : `emailed ${day(x.first_email)}`}`
+      : `Not queued yet, ${WHY[x.kind]}: first email ${x.due * 1000 <= Date.now() ? 'within the hour' : day(x.due)}`, full);
+  }
   function rows() {
     const q = view.q.trim().toLowerCase();
     const list = D.servers.filter((s) => SHOW[view.show](s) && WHO[view.who](s) && (!q || `${s.name} ${s.slug}`.toLowerCase().includes(q)));
-    list.sort(view.sort === 'use' ? (a, b) => most(b) - most(a) || a.name.localeCompare(b.name) : view.sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => b.created_at - a.created_at);
+    const end = (s) => (queued(s) ? s.expiry.deletes_at : s.expiry?.deletes_at ? s.expiry.deletes_at + 1e9 : Infinity);
+    list.sort(view.sort === 'end' ? (a, b) => (end(a) === end(b) ? 0 : end(a) - end(b)) || a.name.localeCompare(b.name) : view.sort === 'use' ? (a, b) => most(b) - most(a) || a.name.localeCompare(b.name) : view.sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => b.created_at - a.created_at);
     const cols = D.metrics.length + 3;
     if (!list.length) return [h('tr', {}, h('td', { colspan: cols, class: 'sa-note', text: 'No servers match.' }))];
     return list.flatMap((s) => [h('tr', {},
-      h('td', { class: 'in-name' }, h('a', { href: `/${encodeURIComponent(s.slug)}` }, h('b', { text: s.name })), h('span', { class: 'meta' }, h('a', { href: `/${encodeURIComponent(s.slug)}`, tabindex: '-1', 'aria-hidden': 'true', text: `/${s.slug}` }), ` · ${s.public ? 'public' : 'private'}${heard(s)}`)),
+      h('td', { class: 'in-name' }, h('a', { href: `/${encodeURIComponent(s.slug)}` }, h('b', { text: s.name })), h('span', { class: 'meta' }, h('a', { href: `/${encodeURIComponent(s.slug)}`, tabindex: '-1', 'aria-hidden': 'true', text: `/${s.slug}` }), ` · ${s.public ? 'public' : 'private'}${heard(s)}`), deletion(s)),
       h('td', {}, h('span', { class: `sa-tag${s.tier === 'partner' ? ' ok' : ''}`, text: TIER[s.tier] }), s.featured ? h('span', { class: 'sa-tag', style: 'margin-left:4px', title: 'Shown under “Our partners” on the home page', text: 'Home page' }) : null),
       ...D.metrics.map((m) => use(s, m)),
       h('td', {}, D.me.edit ? h('button', { type: 'button', class: 'btn btn-quiet', text: 'Edit', 'aria-label': `Edit ${s.name}`, 'aria-expanded': String(view.open === s.id), onclick: () => { view.open = view.open === s.id ? null : s.id; renderServers(); } }) : null)),
@@ -145,17 +163,19 @@
       return e;
     };
     const near = D.servers.filter((s) => most(s) >= 0.9).length;
+    const going = D.servers.filter(queued), never = going.filter((s) => s.expiry.kind === 'unlinked').length;
     main.replaceChildren(
       head('Servers and limits', h('span', { text: `${D.servers.length} servers · ${((n) => `${n} partner${n === 1 ? '' : 's'}`)(D.servers.filter((s) => s.tier === 'partner').length)} · ${near ? `${near} at 90% or more` : 'none near a limit'}` }),
+        h('span', { text: going.length ? `${going.length} queued for deletion: ${never} never linked, ${going.length - never} inactive` : 'None queued for deletion' }),
         h('span', { text: `Week of ${day(D.week.from)}, resets ${day(D.week.resets)} at 00:00 UTC` }), h('button', { type: 'button', class: 'btn btn-quiet', text: 'Refresh', onclick: loadServers })),
       parts(''),
       h('section', { class: 'card' },
-        h('div', { class: 'in-tools' }, search, pick('Which servers', [['all', 'All servers'], ['partner', 'Partners'], ['basic', 'Basic'], ['near', '90% or more']], 'show'),
+        h('div', { class: 'in-tools' }, search, pick('Which servers', [['all', 'All servers'], ['partner', 'Partners'], ['basic', 'Basic'], ['near', '90% or more'], ['queued', 'Queued for deletion'], ['unlinked', 'Never linked'], ['inactive', 'Inactive']], 'show'),
           pick('Public or private', [['all', 'Public and private'], ['public', 'Public'], ['private', 'Private']], 'who'),
-          pick('Sorted by', [['use', 'Closest to a limit'], ['name', 'Name'], ['new', 'Newest']], 'sort')),
+          pick('Sorted by', [['use', 'Closest to a limit'], ['name', 'Name'], ['new', 'Newest'], ['end', 'Deleted soonest']], 'sort')),
         h('div', { class: 'sa-scroll' }, h('table', { class: 'sa-table in-table' },
           h('thead', {}, h('tr', {}, h('th', { text: 'Server' }), h('th', { text: 'Tier' }), ...D.metrics.map((m) => h('th', { text: `${NAMES[m.id][0]}${NAMES[m.id][1] ? ` (${NAMES[m.id][1]})` : ''}` })), h('th', { 'aria-label': 'Edit' }))), body)),
-        h('p', { class: 'sa-note' }, 'Servers send what they’ve used every ten minutes, and a quiet one within six hours. “Never linked” means its mod has never sent anything. A limit in bold is the server’s own. Private servers are listed too, but this is all there is of them here.')));
+        h('p', { class: 'sa-note' }, 'Servers send what they’ve used every ten minutes, and a quiet one within six hours. “Never linked” means its mod has never sent anything. A limit in bold is the server’s own. A server is queued for deletion once its owners have had the first of two emails: 2 days after it was made if it was never linked, or 23 days after its mod was last heard from. It’s off the queue as soon as its mod connects. Hover over its line for the times. Private servers are listed too, but this is all there is of them here.')));
   }
   async function loadServers() {
     try { D = await api('/api/internal/servers'); renderServers(); } catch (e) { main.replaceChildren(card('Servers and limits', null, h('p', { class: 'sa-err', text: e.message }))); }

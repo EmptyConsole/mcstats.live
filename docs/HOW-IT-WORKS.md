@@ -1458,14 +1458,14 @@ To try the steps without signing in, run `wizard-preview` (`scripts/dev/wizard-p
 
 **Servers from before this** aren't emailed or deleted, and no date is shown for them, until someone who runs the site says so.
 Those are the ones made before `expiry_from` (in the directory's `site_settings`) and never linked, and the ones whose mod had
-already been quiet for 23 days then. To start with the first kind, which are emailed on the next hourly run and deleted 5 days
-later at the earliest:
+already been quiet for 23 days then. To start with the first kind, which are all emailed on the next hourly run and deleted 5 days
+later, or 7 after they were made if that's later:
 
 ```bash
 npx wrangler d1 execute mcstats-directory --remote --command "INSERT INTO site_settings (key, value, set_by, set_at) VALUES ('expiry_old', 'unlinked', 'operator', unixepoch()) ON CONFLICT (key) DO UPDATE SET value = excluded.value, set_at = excluded.set_at"
 ```
 
-`'unlinked,inactive'` starts both. Taking a kind out again stops new emails, but not servers already emailed.
+`'unlinked,inactive'` starts both (an inactive one is deleted 7 days after its first email, as if it were on day 23). Both were started on 2027-01-01. Taking a kind out again stops new emails, but not servers already emailed.
 
 ## Getting the mod
 
@@ -1680,7 +1680,7 @@ engines are kept out (`X-Robots-Tag`, a robots tag, and `/robots.txt`). `/site-a
 | `/internal/analytics` | the site's own numbers ([Site analytics](#site-analytics)) |
 | `/internal/performance` | how the site is doing on Cloudflare, and how much of the month's allowances is used ([Performance](#performance)) |
 | `/internal/github` | who has been committing |
-| `/internal/servers` | **Servers and limits**: every server with its tier, when its mod was last heard from (or **never linked**) and what it has used of its [limits](#usage-limits). Tier, single limits, and whether it's under **Our partners** on the landing page are changed here |
+| `/internal/servers` | **Servers and limits**: every server with its tier, when its mod was last heard from (or **never linked**), whether it's queued for deletion and why ([Pages nobody uses](#pages-nobody-uses); asked of each server that could be, `withExpiry`), and what it has used of its [limits](#usage-limits). Tier, single limits, and whether it's under **Our partners** on the landing page are changed here |
 | `/internal/servers/partners` | its second part, **Partners**: the order of the servers on the landing page, and which two are on `/join`. Seen and changed by the same accounts |
 | `/internal/servers/messages` | its third, **Messages**: an email to a server's owners from mcstats.live (`src/site/messages.js`). Whoever writes it never sees their addresses, only how many it went to; replies go to consoleempty@gmail.com. Sending takes the right to change servers |
 | `/internal/changelog` | **Changelog**: every commit, with its tags, and filters for time, website or mod, tag, and who. Whoever was given the page can change a commit's tags |

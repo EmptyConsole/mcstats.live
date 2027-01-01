@@ -16,7 +16,8 @@
 //
 //   GET  /api/internal/performance ?range=24h|7d|30d: see src/site/performance.js
 //   POST /api/internal/performance { meter, from, to } | { meter, reset: true }   the timeframe its rate is worked out from
-//   GET  /api/internal/servers     { me, week, tiers, servers: [{ id, slug, name, public, created_at, tier, limits, featured, used, updated_at, heard_at }] }
+//   GET  /api/internal/servers     { me, week, tiers, servers: [{ id, slug, name, public, created_at, tier, limits, featured, used, updated_at, heard_at, expiry }] }
+//                                  expiry: where it is on the way to being deleted, null when it isn't (src/accounts/expiry.js expiryReport)
 //   POST /api/internal/servers     { id, tier?, limits?: { metric: number | null }, featured? }   null: back to its tier's own
 //   GET  /api/internal/partners    { me, max, custom, home: [{ id, slug, name, public }], join: [the same], servers: every public one }
 //   POST /api/internal/partners    { home: [ids, all of them] } | { join: [ids, at most max] | null }   null: the front page's first ones
@@ -31,6 +32,7 @@
 // A private server is in the list like any other, but by its name, when its mod was last heard from and what it has used of its limits only (server_usage, which its own
 // object sends: src/usage/meter.js). None of its stats are here, and there's no way from here to them.
 import { accountOf } from '../accounts/account.js';
+import { expiryPolicy, expiryReport } from '../accounts/expiry.js';
 import { isSuper } from '../accounts/roles.js';
 import { cleanEmail, EMAIL_RE } from '../accounts/session.js';
 import { limit, tooMany } from '../core/limiter.js';
@@ -136,7 +138,7 @@ export async function internalPage(request, env, url) {
 /* ---------- servers and limits ---------- */
 
 const parsed = (text) => { try { return JSON.parse(text); } catch { return null; } };
-const COLS = `s.id, s.slug, s.name, s.public, s.created_at, l.tier, l.limits, l.featured, u.data, u.updated_at, c.data AS census,
+const COLS = `s.id, s.slug, s.name, s.public, s.created_at, s.linked_at, l.tier, l.limits, l.featured, u.data, u.updated_at, c.data AS census,
   (SELECT MAX(json_extract(h.data, '$.heard')) FROM server_usage h WHERE h.server_id = s.id) AS heard
   FROM servers s LEFT JOIN server_limits l ON l.server_id = s.id LEFT JOIN server_usage u ON u.server_id = s.id AND u.week = ?1
   LEFT JOIN server_census c ON c.server_id = s.id`;
@@ -153,6 +155,23 @@ const row = (r) => ({
   used: usedOf(parsed(r.data)), updated_at: r.updated_at ?? null, heard_at: heardAt(r.heard, parsed(r.census)),
 });
 
+// Rows with whether each is queued for deletion. Only a server's own object knows, so the ones that could be are asked: those never
+// linked, and those not heard from for a week. One that doesn't answer says { failed: true }.
+async function withExpiry(env, results) {
+  const policy = await expiryPolicy(env), t = now();
+  return Promise.all(results.map(async (r) => {
+    const out = { ...row(r), expiry: null };
+    if (r.linked_at != null && (out.heard_at || r.linked_at) > t - 7 * 86400) return out;
+    try {
+      out.expiry = expiryReport(await tenantStub(env, r.id).expiryFacts(), r.created_at, policy, t);
+    } catch (err) {
+      console.error(`internal: asking ${r.slug}:`, err.message);
+      out.expiry = { failed: true };
+    }
+    return out;
+  }));
+}
+
 async function servers(env, me) {
   const week = weekOf(now());
   const { results } = await env.DIRECTORY.prepare(`SELECT ${COLS} WHERE s.closed_at IS NULL ORDER BY s.created_at`).bind(week).all();
@@ -160,7 +179,7 @@ async function servers(env, me) {
     me: { email: me.email, edit: me.edit }, week: { from: weekStart(week), resets: weekStart(week) + WEEK },
     metrics: METRIC_IDS.map((id) => ({ id, stored: !!METRICS[id].stored })),
     tiers: Object.fromEntries(TIERS.map((t) => [t, Object.fromEntries(METRIC_IDS.map((k) => [k, METRICS[k][t]]))])),
-    servers: results.map(row),
+    servers: await withExpiry(env, results),
   };
 }
 
@@ -200,7 +219,7 @@ async function changeServer(env, me, b) {
   if (tier !== was.tier || JSON.stringify(limits) !== JSON.stringify(was.limits)) {
     await tenantStub(env, was.id).setPlan({ tier, limits }).catch((err) => console.error(`internal: telling ${was.slug}:`, err.message));
   }
-  return json({ ok: true, server: row(await find()) });
+  return json({ ok: true, server: (await withExpiry(env, [await find()]))[0] });
 }
 
 /* ---------- partners: which are on the front page and /join, and in what order (src/site/partners.js) ---------- */
