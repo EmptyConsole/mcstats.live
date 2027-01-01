@@ -477,6 +477,15 @@ function setTeams(list, players) {
   writeTeamStyles();
 }
 
+// On a light page a color too pale to read there (the game's white, gray, yellow and aqua, which LuckPerms groups often
+// have) is darkened, keeping its hue, until it stands out from the cards about as well as the site's own red and blue.
+function lightOf(t) {
+  if (!HEX.test(t.color || '')) return t.color;
+  let rgb = [1, 3, 5].map((i) => parseInt(t.color.slice(i, i + 2), 16));
+  const lum = (c) => c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  while ((0.9 + 0.05) / (lum(rgb) + 0.05) < 4) rgb = rgb.map((v) => v * 0.96);
+  return `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+}
 // On a dark page a team's color is its own dark one, or the light one lifted toward white.
 const darkOf = (t) => (HEX.test(t.color_dark || '') ? t.color_dark : `color-mix(in oklab, ${t.color} 62%, white)`);
 function writeTeamStyles() {
@@ -495,7 +504,7 @@ function writeTeamStyles() {
       + `.adm-team-${id} .adm-ign{color:${c}}`
       + `.heat-${id}{--lv1:color-mix(in oklab,${c} 30%,var(--lv0));--lv2:color-mix(in oklab,${c} 55%,var(--lv0));--lv3:color-mix(in oklab,${c} 78%,var(--lv0));--lv4:${c}}`;
   }).join('\n');
-  sheet.textContent = `:root{${vars((t) => t.color)}}\n`
+  sheet.textContent = `:root{${vars(lightOf)}}\n`
     + `@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){${vars(darkOf)}}}\n`
     + `:root[data-theme="dark"]{${vars(darkOf)}}\n${rules}`;
 }
@@ -12252,7 +12261,7 @@ function anFindings(d) {
   const f = d.flow.list.filter((x) => !x.now).at(-1);
   if (f && f.lost + f.new + f.back >= 5) {
     const up = f.new + f.back, vars = { a: num(up), b: num(f.lost) };
-    out.push([up >= f.lost ? 'good' : 'bad', d.flow.unit === 'week' ? LA('Last week the server gained {a} players and lost {b}.', vars) : LA('Last month the server gained {a} players and lost {b}.', vars), LA('Players gained and lost')]);
+    out.push([up >= f.lost ? 'good' : 'bad', d.flow.unit === 'week' ? LA('Last week the server gained {a} and lost {b} players.', vars) : LA('Last month the server gained {a} and lost {b} players.', vars), LA('Players gained and lost')]);
   }
   const best = d.slots.list[0];
   if (best && best.players >= 4) out.push(['', LA('Most players are on {when}: a good time for an event.', { when: anSlot(best) }), LA('When players are on')]);

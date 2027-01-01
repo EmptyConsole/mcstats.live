@@ -2731,7 +2731,7 @@ a.pcb-who:hover { text-decoration: underline; }
 .lv-gate-form .adm-input, .lv-dialog .adm-input { flex: 1 1 200px; padding: 6px 8px; font-size: 14px; }
 .lv-gate-error { font-size: 13px; line-height: 1.45; color: var(--critical); }
 .lv-gate-error:empty { display: none; }
-.lv-commands { max-width: 720px; margin: 16px auto 0; padding: 12px 18px; font-size: 13.5px; }
+.lv-commands { margin: 14px 0; padding: 12px 18px; font-size: 13.5px; }
 .lv-commands summary { cursor: pointer; font-weight: 600; color: var(--ink); }
 .lv-commands-note { margin: 10px 0 4px; color: var(--ink-2); }
 .lv-commands h3 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-2); }

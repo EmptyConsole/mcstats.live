@@ -24,7 +24,16 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · ShyGuyGameDev · 9x commits
+## 2026-12-31 · ShyGuyGameDev · 10x commits
+
+### Light mode: names in a pale team or group color can be read
+
+#### Website
+
+- In light mode, a team or group color too pale to read on the page, like the game's white, gray, yellow and aqua, is shown darker, in names and in charts.
+  Dark mode is as it was.
+- Liveview: the **In-game commands** box lines up with the cards around it.
+- Admin → Analytics: "gained 1 players" reads properly.
 
 ### Players' heads load only as they come into view, and the RPG page no longer loads everyone on the server at once
 
