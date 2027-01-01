@@ -2,19 +2,15 @@
 // and tells its owner by email when it gets close (src/usage/page.js has the page, Admin → Usage).
 //
 // Kept in the server's own database: usage_days, a number for each metric and UTC day, so a week is the sum of its days. Two
-// aren't counted there, since what they come to is known already, and one is a count of its own:
+// aren't counted there, since what they come to is known already:
 //   players  the player-minutes its checks add up (hourly.online_sum, src/stats/poll.js)
 //   cache    what the copies of its world take up now, as its relays last said (LIVE_CACHE: { backend: bytes }, src/live/liveview.js)
-//   log      what players said that's in the chat log (usage_stored). Counting the log reads all of it, so the count is kept, moved
-//            as lines come and go, and made again once a day
 //
 // What happens at a limit, until the week is over or the limit is raised:
 //   cache     nothing is added to the world kept for visitors; what's there is kept up to date (democopy.js over())
 //   liveview  Liveview pauses: visitors have the kept world, admins are told why (src/live/liveview.js)
 //   views     visitors' pages stop updating by themselves; members' go on (src/index.js, `slow`)
 //   chat      what players say isn't added to the chat log; joins, deaths and the rest are (src/stats/chat.js)
-//   log       nothing stops: the oldest of what players said is deleted to make room (rollLog). Joins, deaths and the
-//             rest are never deleted. Where its admins switched that off (CHAT_ROLL_OFF), it's as for chat
 //   players   it has none: playtime is always recorded, and only counted
 //   rewinds   new flags aren't recorded (src/moderation/ingest.js)
 //
@@ -23,12 +19,9 @@
 import { sendEmail, usageEmail } from '../accounts/email.js';
 import { liveName } from '../stats/backends.js';
 import { visitedBackends } from '../live/democonfig.js';
-import { cleanLimits, dayOf, levelOf, limitsOf, MB, METRIC_IDS, METRICS, NEAR, ROLL_AT, tierOf, WEEK, weekOf, weekStart } from './limits.js';
+import { cleanLimits, dayOf, levelOf, limitsOf, MB, METRIC_IDS, METRICS, NEAR, tierOf, WEEK, weekOf, weekStart } from './limits.js';
 
 const KEEP_WEEKS = 12;
-const TALK = ['chat', 'say', 'emote']; // what players said (src/stats/chat.js)
-const ROLL_MAX = 1000; // how many lines one upload deletes at the most
-const RECOUNT = 86400;
 export const ALERT_TO = ['owner', 'admins'];
 const nowSec = () => Math.floor(Date.now() / 1000);
 const parsed = (text) => { try { return JSON.parse(text) || {}; } catch { return {}; } };
@@ -65,7 +58,6 @@ export class UsageMeter {
     for (const r of this.sql.exec('SELECT metric, SUM(n) AS n FROM usage_days WHERE day >= ? AND day < ? GROUP BY metric', week, dayOf(from + WEEK)).toArray()) if (r.metric in out) out[r.metric] = r.n;
     out.players = (this.sql.exec('SELECT SUM(online_sum) AS n FROM hourly WHERE hour_ts >= ? AND hour_ts < ?', from, from + WEEK).one().n || 0) / 60;
     out.cache = this.cacheBytes() / MB;
-    out.log = this.logSize();
     return out;
   }
 
@@ -73,7 +65,7 @@ export class UsageMeter {
   over(metric) {
     if (this.limits()[metric] == null) return false;
     const week = weekOf(nowSec());
-    const n = metric === 'log' ? this.logSize() : metric === 'cache' ? this.used(week)[metric]
+    const n = metric === 'cache' ? this.used(week)[metric]
       : this.sql.exec('SELECT SUM(n) AS n FROM usage_days WHERE metric = ? AND day >= ?', metric, week).one().n || 0;
     return n >= this.limits()[metric];
   }
@@ -81,14 +73,13 @@ export class UsageMeter {
   // Every metric with its limit: [{ id, stored, used, limit, level }]
   now(week = weekOf(nowSec())) {
     const used = this.used(week), limits = this.limits();
-    return METRIC_IDS.map((id) => ({ id, stored: !!METRICS[id].stored, used: used[id], limit: limits[id], level: levelOf(used[id], limits[id]), ...(id === 'log' && { roll: this.rolls() }) }));
+    return METRIC_IDS.map((id) => ({ id, stored: !!METRICS[id].stored, used: used[id], limit: limits[id], level: levelOf(used[id], limits[id]) }));
   }
 
-  // The ones worth a banner on its admins' pages (src/admin/admin.js me()), or null. A chat log that's making room for itself
-  // stays at its limit for good, and nothing is wrong with it.
+  // The ones worth a banner on its admins' pages (src/admin/admin.js me()), or null.
   warnings() {
     const week = weekOf(nowSec());
-    const list = this.now(week).filter((m) => m.level && !(m.id === 'log' && this.rolling()));
+    const list = this.now(week).filter((m) => m.level);
     return list.length ? { week, resets: weekStart(week) + WEEK, tier: this.tier(), list } : null;
   }
 
@@ -99,52 +90,10 @@ export class UsageMeter {
     for (let i = 1; i <= weeks; i++) {
       const week = dayOf(start - i * WEEK), used = this.used(week);
       delete used.cache;
-      delete used.log;
       out.push({ week, used });
     }
     while (out.length && Object.values(out.at(-1).used).every((n) => !n)) out.pop();
     return out;
-  }
-
-  // ---------- the chat log's size ----------
-
-  // How many lines of what players said are in the log now.
-  logSize(fresh = false) {
-    const had = fresh ? null : this.sql.exec("SELECT n FROM usage_stored WHERE metric = 'log'").toArray()[0];
-    if (had) return had.n;
-    const { n } = this.sql.exec(`SELECT COUNT(*) AS n FROM chat WHERE kind IN (${TALK.map(() => '?')})`, ...TALK).one();
-    this.sql.exec("INSERT INTO usage_stored (metric, n, counted_at) VALUES ('log', ?1, ?2) ON CONFLICT (metric) DO UPDATE SET n = ?1, counted_at = ?2", n, nowSec());
-    return n;
-  }
-  // Lines came (or went, below 0). One that has never been counted is left for logSize() to count.
-  moveLog(n) {
-    if (n) this.sql.exec("UPDATE usage_stored SET n = MAX(0, n + ?) WHERE metric = 'log'", n);
-  }
-
-  // Whether the oldest lines are deleted to make room: unless its admins switched that off. A limit of 0 keeps nothing new, and
-  // must not empty the log.
-  rolls() { return this.t.settings.CHAT_ROLL_OFF !== '1' && this.limits().log > 0; }
-  // And whether that has begun: not before its wait is over (CHAT_ROLL_FROM), nor before the directory has said which tier the
-  // server is, or a partner's log would be cut to a Basic server's.
-  rolling(now = nowSec()) {
-    const from = Number(this.t.settings.CHAT_ROLL_FROM);
-    return this.rolls() && this.t.settings.PARTNER != null && from > 0 && now >= from;
-  }
-  rollFrom() { return Number(this.t.settings.CHAT_ROLL_FROM) || 0; }
-
-  // Whether what players say is still added to the log.
-  takesTalk() { return !this.over('chat') && (this.rolls() || !this.over('log')); }
-
-  // Deletes the oldest of what players said, as far as it's past the limit. -> how many lines went
-  // (each kind's oldest by its own index, so it never reads past the joins and deaths that stay)
-  rollLog() {
-    if (!this.rolling()) return 0;
-    const extra = Math.min(ROLL_MAX, this.logSize() - Math.floor(this.limits().log * ROLL_AT));
-    if (extra <= 0) return 0;
-    const oldest = TALK.map((k) => `SELECT * FROM (SELECT id, ts_ms FROM chat WHERE kind = '${k}' ORDER BY ts_ms, id LIMIT ?1)`).join(' UNION ALL ');
-    const gone = this.sql.exec(`DELETE FROM chat WHERE id IN (SELECT id FROM (${oldest}) ORDER BY ts_ms, id LIMIT ?1) RETURNING id`, extra).toArray().length;
-    this.moveLog(-gone);
-    return gone;
   }
 
   // ---------- Liveview ----------
@@ -206,10 +155,6 @@ export class UsageMeter {
     await this.askRelays();
     const now = nowSec(), week = weekOf(now);
     this.sql.exec('DELETE FROM usage_days WHERE day < ?', dayOf(weekStart(week) - KEEP_WEEKS * WEEK));
-    const counted = this.sql.exec("SELECT counted_at FROM usage_stored WHERE metric = 'log'").toArray()[0];
-    if (!counted || counted.counted_at < now - RECOUNT) this.logSize(true);
-    // a log that's far past its limit (one that was there before the limit, say) is caught up with here, a piece at a time
-    for (let i = 0; i < 10 && this.rollLog() === ROLL_MAX; i++);
     const list = this.now(week);
     // (with when its mod was last heard from, 0 for never, which /internal/servers shows: src/site/internal.js)
     const heard = Number(t.settings.LAST_UPLOAD_AT || t.settings.FIRST_UPLOAD_AT) || 0;

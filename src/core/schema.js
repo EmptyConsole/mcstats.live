@@ -12,7 +12,6 @@
 //
 // To change the schema later: add { v: next number, up(sql) { ... } } at the end. Never edit one that's out.
 
-import { ROLL_WAIT } from '../usage/limits.js';
 import { unmark } from './util.js';
 
 const V1 = `
@@ -915,12 +914,20 @@ export const MIGRATIONS = [
     },
   },
   {
-    // How much of the chat log is what players said, as last counted (usage_stored), and when the oldest of it may first be deleted
-    // to make room (CHAT_ROLL_FROM, src/usage/meter.js): a week from now, so an owner whose log is nearly full is told before.
+    // For a limit on how many chat messages a server keeps, with the oldest deleted to make room. It was taken out the day it came,
+    // before anything was deleted: 37 clears away what this made.
     v: 36,
     up(sql) {
       sql.exec('CREATE TABLE IF NOT EXISTS usage_stored (metric TEXT PRIMARY KEY, n INTEGER NOT NULL, counted_at INTEGER NOT NULL)');
-      sql.exec("INSERT OR IGNORE INTO settings (key, value) VALUES ('CHAT_ROLL_FROM', ?)", String(Math.floor(Date.now() / 1000) + ROLL_WAIT));
+      sql.exec("INSERT OR IGNORE INTO settings (key, value) VALUES ('CHAT_ROLL_FROM', ?)", String(Math.floor(Date.now() / 1000) + 7 * 86400));
+    },
+  },
+  {
+    v: 37,
+    up(sql) {
+      sql.exec('DROP TABLE IF EXISTS usage_stored');
+      sql.exec("DELETE FROM settings WHERE key IN ('CHAT_ROLL_FROM', 'CHAT_ROLL_OFF')");
+      sql.exec("DELETE FROM usage_alerts WHERE key LIKE 'log:%'");
     },
   },
 ];

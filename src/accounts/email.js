@@ -55,7 +55,6 @@ const USAGE = {
   liveview: ['Liveview', (n) => `${count(n)} hours`, 'Liveview is paused; visitors still see the cached world'],
   views: ['Page visits', count, 'visitors’ pages no longer update by themselves; they still open, and members’ pages are unaffected'],
   chat: ['Chat log lines', count, 'new chat messages aren’t added to the chat log; joins and deaths still are'],
-  log: ['Stored chat messages', count, 'new chat messages aren’t added to the chat log; joins and deaths still are'],
   rewinds: ['Rewinds', count, 'newly flagged players aren’t recorded'],
 };
 function count(n) { return Math.floor(n).toLocaleString('en-US'); }
@@ -65,10 +64,7 @@ export function usageEmail({ name, link, tier, list, resets }) {
   const day = new Date(resets * 1000).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
   const lines = list.map((m) => {
     const [what, show, then] = USAGE[m.id];
-    const at = `${what}: ${show(m.used)} of ${show(m.limit)} (${pct(m)}%).`;
-    // (this one makes room for itself: src/usage/meter.js rollLog)
-    if (m.roll) return `${at} At the limit, the oldest chat messages are deleted to make room for new ones, and can’t be brought back. To keep them, switch that off on the usage page, or save a copy with Admin → Export data.`;
-    return `${at}${m.level === 'over' ? ` Until ${m.stored ? 'there’s room again' : 'it resets'}, ${then}.` : ''}`;
+    return `${what}: ${show(m.used)} of ${show(m.limit)} (${pct(m)}%).${m.level === 'over' ? ` Until ${m.stored ? 'there’s room again' : 'it resets'}, ${then}.` : ''}`;
   });
   const when = list.some((m) => !m.stored) ? `Weekly limits reset on ${day} at 00:00 UTC.` : '';
   const more = tier === 'partner' ? 'You’re a partner, so tell us if you need more and we’ll raise it.' : 'Partner servers have much higher limits. To become one, get in touch.';

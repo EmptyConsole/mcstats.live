@@ -244,22 +244,18 @@ export async function ingestChat(request, env) {
     );
     // each death also goes in the deaths table, with who did it (after its message, in the same batch)
     // Past the server's limit for the week (src/usage/) what players say isn't kept; joins, deaths and the rest always are.
-    // A log that's full makes room by letting the oldest of what they said go (rollLog).
     const meter = env.TENANT_SELF?.meter;
-    const full = !!meter && !meter.takesTalk();
+    const full = !!meter?.over('chat');
     const kept = full ? rows.filter((r) => !SAID.has(r[2])) : rows;
     const before = env.TENANT_SELF.live.newest();
     const done = await env.DB.batch([...kept.map((r) => stmt.bind(...r)), ...deaths.map(([id, m]) => deathInsert(env.DB, id, m)), ...reads.map((r) => reader.keep(...r))]);
     if (reader && gameDeaths.length) await reader.yield();
-    const added = kept.filter((_, i) => done[i].meta.changes);
-    meter?.add('chat', added.length);
-    meter?.moveLog(added.filter((r) => SAID.has(r[2])).length);
+    meter?.add('chat', done.slice(0, kept.length).filter((r) => r.meta.changes).length);
     // open pages are sent the new lines (src/live/tell.js), and joins, leaves and server starts/stops move the live
     // online badges (src/live/presence.js)
     const moves = rows.filter((r) => r[2] === 'join' || r[2] === 'leave' || r[2] === 'server')
       .map(([, ts, kind, uuid, name, text, , , , backend]) => ({ ts, kind, uuid, name, text, backend }));
     await env.TENANT_SELF.live.chat(env, before, moves);
-    meter?.rollLog();
     // and to Discord, where the server is linked to one (src/discord/relay.js)
     const deathOf = new Map(events.filter((e) => e?.kind === 'death' && e.death).map((e) => [e.id, e.death]));
     await tellRelay(env, rows.map(([event_id, ts, kind, uuid, name, text, , rich, via, backend, hidden]) => ({

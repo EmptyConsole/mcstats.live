@@ -55,7 +55,7 @@ import { LiveTeller } from '../live/tell.js';
 import { compareVersions } from '../mod/modupdate.js';
 import { UsageMeter } from '../usage/meter.js';
 import { handleUsage } from '../usage/page.js';
-import { cleanLimits, ROLL_WAIT } from '../usage/limits.js';
+import { cleanLimits } from '../usage/limits.js';
 
 const ADDRESS_RE = /^[A-Za-z0-9.-]+(:\d{1,5})?$/;
 const MINUTE = 60_000;
@@ -162,15 +162,10 @@ export class Tenant extends DurableObject {
     const partner = tier === 'partner' ? '1' : '0', was = this.settings.PARTNER;
     const own = cleanLimits(limits), text = Object.keys(own).length ? JSON.stringify(own) : '';
     if (was === partner && (this.settings.LIMITS || '') === text) return;
-    const before = this.meter.tier(), room = this.meter.limits().log;
+    const before = this.meter.tier();
     this.put('PARTNER', partner);
     this.put('LIMITS', text);
     this.load();
-    // less room for its chat log: nothing of it is deleted until its owner has had a week to see that coming
-    if (this.meter.limits().log < room) {
-      this.put('CHAT_ROLL_FROM', String(Math.max(this.meter.rollFrom(), Math.floor(Date.now() / 1000) + ROLL_WAIT)));
-      this.load();
-    }
     if (this.meter.tier() !== before) await tellModeration(this.serverEnv());
   }
   async setPlan(plan) {

@@ -5656,7 +5656,6 @@ button.rw-flagrow:hover { background: var(--hover); }
 .usage-table td { padding-block: 7px; }
 .usage-table .usage-mine { font-weight: 700; color: var(--ink); }
 .usage-alerts { margin-bottom: 12px; }
-.usage-roll { white-space: normal; }
 #usage-admin .site-field .adm-input { max-width: 320px; }
 .usage-dialog .btn { text-decoration: none; }
 .usage-dialog .home-partner-chip code { padding: 0; background: none; font-size: 14px; white-space: normal; }

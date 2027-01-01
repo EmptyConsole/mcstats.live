@@ -1129,16 +1129,10 @@ standing for what it costs:
 | **Liveview hours** | 50 | 400 | Liveview pauses: visitors see the cached world, admins are told why | an awake Durable Object, frames |
 | **Page visits** | 50,000 | 1,000,000 | visitors' pages don't update by themselves (`MCS.slow`); members' do | requests, rows read |
 | **Chat log lines** | 100,000 | 1,000,000 | what players say isn't kept; joins, deaths and the rest are | rows written |
-| **Stored chat messages** (stored now) | 500,000 | 5,000,000 | the oldest are deleted to make room | storage |
 | **Hours played** | ∞ | ∞ | no limit: playtime is always recorded, and only counted here | rows written |
 | **Rewinds** | 300 | 5,000 | new ones are refused | rows, storage |
 
-- **The chat log makes room for itself** (`rollLog` in `src/usage/meter.js`). Once what players said (chat, `/say`, `/me`) fills **Stored chat messages**, each upload deletes as many of
-  the oldest as it's over by, up to 1,000, and the ten-minute check catches up with a log that's far past it. Joins, deaths, advancements and server messages are never deleted: deaths and
-  downtime are read from them. Deleting can't be undone, so it starts a week after this came to a server or its limit was lowered (`CHAT_ROLL_FROM`), never before the directory has said
-  which tier the server is, and never for a limit of 0. Its admins can switch it off on the Usage page (`CHAT_ROLL_OFF`): then new messages aren't kept at the limit. The count is kept in
-  `usage_stored` and made again once a day. This bounds storage, not writes (a deleted row is billed as a written one), so the weekly **Chat log lines** limit still stands.
-- **Weeks** run from Monday 00:00 UTC. World caching and Stored chat messages aren't weekly: they're what's stored now. Liveview hours are the time the mod's Liveview connection was open, however many
+- **Weeks** run from Monday 00:00 UTC. World caching isn't weekly: it's what's stored now. Liveview hours are the time the mod's Liveview connection was open, however many
   watched, so one world can't have more than 168. Pages count when the page itself is opened by someone who may see it.
 - **Counting** (`src/usage/meter.js`) is in the server's own object: `usage_days`, a number a day for each. Hours played come from `hourly.online_sum`, and the relays say
   what their copies take. A server with no Liveview socket or no visits writes nothing.

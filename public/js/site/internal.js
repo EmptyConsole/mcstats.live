@@ -61,7 +61,7 @@
   const parts = (now) => h('nav', { class: 'in-parts', 'aria-label': 'Servers and limits' },
     ...[['', 'Limits'], ['partners', 'Partners']].map(([id, name]) => h('a', { href: `/internal/servers${id ? `/${id}` : ''}`, 'aria-current': now === id ? 'page' : null, text: name })));
   const NAMES = {
-    cache: ['World caching', 'MB'], liveview: ['Liveview', 'hours'], views: ['Page visits', ''], chat: ['Chat log lines', ''], log: ['Stored chat messages', ''], players: ['Hours played', ''], rewinds: ['Rewinds', ''],
+    cache: ['World caching', 'MB'], liveview: ['Liveview', 'hours'], views: ['Page visits', ''], chat: ['Chat log lines', ''], players: ['Hours played', ''], rewinds: ['Rewinds', ''],
   };
   const TIER = { basic: 'Basic', partner: 'Partner' };
   let D = null;
