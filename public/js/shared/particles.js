@@ -109,7 +109,8 @@
     // what the page says for there, in no order, as [r, g, b]
     const colorsAt = (target, x, y) => {
       const list = colorsFor(target, x, y);
-      return (list.length ? list : [accent()]).map(rgbOf).sort(() => Math.random() - 0.5);
+      // (each with its own random number: a random comparison would leave the first ones near the front)
+      return (list.length ? list : [accent()]).map((css) => [Math.random(), rgbOf(css)]).sort((a, b) => a[0] - b[0]).map(([, c]) => c);
     };
     // is there a word of this element's own right there?
     const onText = (target, x, y) => target instanceof SVGTextContentElement || [...target.childNodes].some((n) => {

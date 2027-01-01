@@ -95,6 +95,8 @@
   function chart(spec) {
     const box = h('div', { class: `sa-chart${spec.short ? ' short' : ''}` });
     const c = { draw: () => box.isConnected && draw(box, spec) };
+    // how much of each color is in it, for the page's pixels (internalpixels.js)
+    box.mcsMix = () => spec.series.map((x) => [x.color, x.values.reduce((a, v) => a + (v || 0), 0)]);
     charts.add(c);
     new ResizeObserver(c.draw).observe(box);
     return box;

@@ -136,6 +136,8 @@
     const wrap = h('div', {}, legend(spec.series), box);
     const draw = () => drawChart(box, spec);
     box._draw = draw;
+    // how much of each color is in it, for the page's pixels (internalpixels.js): all its bars, or where each line ends
+    box.mcsMix = () => spec.series.filter((x) => !x.dash).map((x) => [x.color, x.kind === 'bar' ? x.values.reduce((a, v) => a + (v || 0), 0) : x.values.findLast((v) => v != null) ?? 0]);
     charts.add(box);
     new ResizeObserver(() => draw()).observe(box);
     return wrap;
@@ -685,9 +687,11 @@
       from += share;
     }
     if (rows.some((r) => r.edge)) svg.append(s('circle', { r: R + 0.5, fill: 'none', stroke: 'var(--muted)', 'stroke-width': 1, 'pointer-events': 'none' }));
-    return h('div', { class: 'sa-pie' }, svg, h('table', { class: 'sa-table' }, h('tbody', {}, rows.map((r) => h('tr', {},
+    const box = h('div', { class: 'sa-pie' }, svg, h('table', { class: 'sa-table' }, h('tbody', {}, rows.map((r) => h('tr', {},
       h('td', {}, h('span', { class: 'sa-pie-who' }, h('i', { class: `sa-key${r.edge ? ' edge' : ''}`, style: `background:${r.color}` }), r.label)),
       h('td', { class: 'num', text: fmt(r.value) }), h('td', { class: 'num', text: pct(r.value, whole) }))))));
+    box.mcsMix = () => rows.map((r) => [r.color, r.value]); // (as a chart's)
+    return box;
   }
 
   function githubSection() {

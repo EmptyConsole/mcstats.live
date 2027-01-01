@@ -567,6 +567,9 @@ text, one that opens, closes or picks something, or the end of a drag.
 - **On the landing page** (public/js/home/homepixels.js), mostly by height, so the empty sides match what's between them: the sky's blue at the top, the colors of who's online
   over the example's numbers, its key's on the chart, the player's own name on theirs, reds on fights and deaths, grass, dirt and sky on
   Liveview, each partner's art beside its banner, and the overworld, portal and Nether along the bottom.
+- **On the internal pages** (public/js/site/internalpixels.js): green and blue in even parts on a chart with both, people's colors in proportion on GitHub stats, whoever's box is
+  at that height on the changelog, and on Performance the yellow or red of the allowance at that height, or of the box's own
+  state (Right now, This month's bill).
 
 Dragging the mouse leaves a trail of them, one every 9px, 2 to 3px and hardly moving, in the same colors. It goes over everything, text and controls
 too, except the 3D views, where a drag looks around. A finger leaves none, since its drag scrolls.

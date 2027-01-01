@@ -24,7 +24,15 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · automagicle · 7x commits
+## 2026-12-31 · automagicle · 8x commits
+
+### Internal pages: clicks and drags give off pixels, in the colors of what's there
+
+#### Website
+
+- The internal pages give off pixels too: green, or green and blue on charts with both. On GitHub stats they're in each person's color, as
+  much of each as the chart has; on the changelog, in the color of whoever's box is at that height; on Performance, yellow or red at the height
+  of an allowance whose bar is, and in **Right now** and **This month’s bill** when they are.
 
 ### Front page: clicks and drags give off pixels too, in colors that match each section
 
