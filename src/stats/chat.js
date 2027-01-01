@@ -1,7 +1,7 @@
 import { canonName, canonUuid, marks, playerGroup } from './aliases.js';
 import { deathInsert } from './combat.js';
 import { OPEN_ENDED } from './seasons.js';
-import { backendWhere, EVERYWHERE, SHARED_ID_RE } from './backends.js';
+import { backendWhere, EVERYWHERE, SHARED_ID_RE, wasBroadcast } from './backends.js';
 import { json, UUID_RE, ingestDenied, unmark } from '../core/util.js';
 import { hiddenByRules, loadRules } from './chatrules.js';
 import { tellRelay } from '../discord/relay.js';
@@ -212,8 +212,9 @@ export async function ingestChat(request, env) {
     // a death the server had no wording for arrives as its bare key ("death.attack.generic.item")
     const worded = e.kind === 'death' && name && RAW_DEATH_RE.test(text) ? await wordDeath(env.DB, name, e.death) : null;
     if (worded) rich = JSON.stringify(worded.rich);
-    rows.push([e.id, e.ts, e.kind, e.uuid ? e.uuid.toLowerCase() : null, name, worded ? worded.text : text, cleanDisplay(e.display), rich, ['web', 'admin', 'discord'].includes(e.via) ? e.via : null,
-      e.kind === 'system' && SHARED_ID_RE.test(e.id) ? EVERYWHERE : env.BACKEND || '']);
+    const via = ['web', 'admin', 'discord'].includes(e.via) ? e.via : null;
+    rows.push([e.id, e.ts, e.kind, e.uuid ? e.uuid.toLowerCase() : null, name, worded ? worded.text : text, cleanDisplay(e.display), rich, via,
+      (e.kind === 'system' && SHARED_ID_RE.test(e.id)) || wasBroadcast(env.TENANT_SELF, { via, name, text }) ? EVERYWHERE : env.BACKEND || '']);
     if (e.kind === 'death' && name) deaths.push([e.id, { name, text: worded ? worded.text : text, rich: rich ? JSON.parse(rich) : null, death: e.death }]);
   }
 
@@ -272,12 +273,13 @@ export const unsaid = (env, kind = 'kind') => (env.CHAT_LOG_OFF === '1' ? ` AND 
 //   since_id=ID       stored after that id (live updates), whatever their time; add unread_since=ID for a count
 // Only messages within the season's time span, and since its last chat reset, are returned, and none
 // that the admin page's rules hide.
-// On a network (src/stats/backends.js): ?backend= shows one backend's lines, and seasons for one backend are kept to.
+// On a network (src/stats/backends.js): ?backend= shows one backend's lines, with the ones that went to all of them, and seasons
+// for one backend are kept to.
 export async function readChat(env, url, season) {
   const q = url.searchParams;
   const db = env.DB;
   const lo = season.lo * 1000, hi = season.hi * 1000;
-  const narrow = backendWhere(url, season);
+  const narrow = backendWhere(url, season, 'backend', 'ts_ms', true);
   const inSeason = (a, b) => `ts_ms >= ?${a} AND ts_ms < ?${b} AND hidden = 0${narrow}${unsaid(env)}`;
   const limit = Math.min(200, Math.max(1, Math.floor(Number(q.get('limit'))) || 100));
   const cursor = (v) => {
@@ -302,7 +304,7 @@ export async function readChat(env, url, season) {
     // SQLite from going by that column's index: left to choose, it goes by time (or kind) and reads the whole log to find nothing new.
     // By id, it starts right after the last line the page has.
     const [rows, max] = await db.batch([
-      db.prepare(`SELECT ${COLS} FROM chat WHERE id > ?1 AND +ts_ms >= ?3 AND +ts_ms < ?4 AND hidden = 0${backendWhere(url, season, '+backend', '+ts_ms')}${unsaid(env, '+kind')} ORDER BY id LIMIT ?2`)
+      db.prepare(`SELECT ${COLS} FROM chat WHERE id > ?1 AND +ts_ms >= ?3 AND +ts_ms < ?4 AND hidden = 0${backendWhere(url, season, '+backend', '+ts_ms', true)}${unsaid(env, '+kind')} ORDER BY id LIMIT ?2`)
         .bind(since, limit + 1, lo, hi),
       maxId,
     ]);
@@ -311,11 +313,12 @@ export async function readChat(env, url, season) {
     // after a chat reset, when the log starts (unix ms), so a page left open drops what's older
     if (season.reset) body.start = season.reset * 1000;
     // unread_since=ID: how many messages worth reading (chat, deaths, advancements; not joins or leaves) came after it, up to 1000
+    // (with ?backend=, on that one)
     if (q.has('unread_since')) {
       const seen = Math.max(0, Math.floor(Number(q.get('unread_since'))) || 0);
       body.unread = (await db.prepare(
         `SELECT COUNT(*) AS n FROM (SELECT 1 FROM chat WHERE id > ? AND +kind IN ('chat', 'say', 'emote', 'death', 'advancement')
-         AND +ts_ms >= ? AND +ts_ms < ? AND hidden = 0${unsaid(env, '+kind')} LIMIT 1000)`
+         AND +ts_ms >= ? AND +ts_ms < ? AND hidden = 0${backendWhere(url, season, '+backend', '+ts_ms', true)}${unsaid(env, '+kind')} LIMIT 1000)`
       ).bind(seen, lo, hi).first()).n;
     }
     return json(body);
@@ -373,7 +376,7 @@ export async function searchChat(env, url, season) {
   const text = (q.get('q') || '').trim().slice(0, 100);
   const where = [], args = [];
   const bounds = ['ts_ms >= ?', 'ts_ms < ?', 'hidden = 0'];
-  const narrow = backendWhere(url, season);
+  const narrow = backendWhere(url, season, 'backend', 'ts_ms', true);
   if (narrow) bounds.push(narrow.slice(5));
   if (unsaid(env)) bounds.push(unsaid(env).slice(5));
   if (text) {
@@ -420,7 +423,7 @@ export async function chatPlayers(env, season) {
 
 // GET /api/chat/player?uuid=… (or name=…) — one player's chat at a glance:
 //   their name as chat last showed it, messages sent (all time and since today=UNIX_SECONDS),
-//   and with events=1 their messages, deaths and advancements: [id, ts, kind, text] in time order.
+//   and with events=1 their messages, deaths and advancements: [id, ts, kind, text, backend] in time order.
 export async function playerChat(env, url, season) {
   const q = url.searchParams;
   const db = env.DB;
@@ -442,7 +445,7 @@ export async function playerChat(env, url, season) {
   ];
   if (q.get('events') === '1') {
     stmts.push(db.prepare(
-      `SELECT id, ts_ms, kind, substr(text, 1, 200) FROM chat
+      `SELECT id, ts_ms, kind, substr(text, 1, 200), backend FROM chat
        WHERE ${inIds} AND kind IN ('chat', 'say', 'emote', 'death', 'advancement') AND ts_ms >= ? AND ts_ms < ? AND hidden = 0${backendWhere(url, season)}${unsaid(env)}
        ORDER BY ts_ms DESC LIMIT 20000`
     ).bind(...ids, lo, hi));

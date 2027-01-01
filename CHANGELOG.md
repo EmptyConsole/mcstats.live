@@ -24,7 +24,19 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · automagicle
+## 2026-12-31 · automagicle · 2x commits
+
+### Chat log: on a network, a tab for each server, with its own chat, players and graph
+
+#### Website
+
+- On a network, the Chat log has a tab for each server between Players online and the chat, with how many are on it. It opens on the
+  server with the most players.
+- Picking one there picks it in the top bar too, with its color, and the other way around.
+- Players online shows the picked server's players, in its color. On **All servers** the graph is split by server, with a switch to go back to one line.
+- What you type goes to the server you're looking at. On **All servers**, only admins can write, and it goes to every server.
+- Server tags next to names and online players only show on All servers.
+- The top bar's server menu says when a server is offline.
 
 ### Chat log: unread messages are counted for each server on its own
 

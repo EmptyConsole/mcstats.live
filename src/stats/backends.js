@@ -25,7 +25,8 @@ export const BACKEND_RE = /^[a-z0-9_-]{1,24}$/;
 export const MAX_BACKENDS = 24;
 const MAX_NAME = 32;
 // What chat.backend says for a line that came from the whole network: the mod's message to everyone every 15 minutes, which its
-// servers all send at once under one id (mod 2.38.0), so it's stored once. Never a backend's name (BACKEND_RE).
+// servers all send at once under one id (mod 2.38.0), so it's stored once; and a message sent from the website or Discord to all
+// of them, which only one of them logs (noteBroadcast, below). Never a backend's name (BACKEND_RE).
 export const EVERYWHERE = '*';
 export const SHARED_ID_RE = /^notice-\d{1,12}$/;
 
@@ -97,10 +98,33 @@ export async function shownParam(db, url) {
 
 // What narrows what's read per backend (chat, deaths) on a network: one backend's lines (?backend=), and each backend's own bounds where a
 // season applies to one backend only (src/stats/seasons.js). '' on a single server; otherwise starts with AND.
-export function backendWhere(url, season, col = 'backend', ts = 'ts_ms') {
+// everywhere: with the lines that went to the whole network too (EVERYWHERE), since that backend's players saw them as well.
+export function backendWhere(url, season, col = 'backend', ts = 'ts_ms', everywhere = false) {
   const b = backendParam(url);
   const scope = scopeSql(season, ts, col, true);
-  return `${b != null ? ` AND ${col} = ${sqlBackend(b)}` : ''}${scope ? ` AND ${scope}` : ''}`;
+  return `${b != null ? ` AND ${col} ${everywhere ? `IN (${sqlBackend(b)}, '${EVERYWHERE}')` : `= ${sqlBackend(b)}`}` : ''}${scope ? ` AND ${scope}` : ''}`;
+}
+
+// A message sent to every backend at once is logged by only one of them (src/live/link.js sendToGame), and nothing in what the mod
+// sends back says the others showed it too. So it's remembered here for a minute, in the memory of the server's own object, which
+// both sends it and takes what the mod logs: the copy that comes back is then kept as EVERYWHERE's.
+const BROADCAST_MS = 60_000;
+const broadcasts = new WeakMap(); // a server's Tenant -> [{ key, at }]
+const broadcastKey = (via, name, text) => `${via}\u0000${via === 'admin' ? '' : String(name || '').toLowerCase()}\u0000${text}`;
+export function noteBroadcast(tenant, { via, name, text }) {
+  if (!tenant) return;
+  const now = Date.now();
+  const list = (broadcasts.get(tenant) || []).filter((b) => now - b.at < BROADCAST_MS).slice(-49);
+  list.push({ key: broadcastKey(via, name, text), at: now });
+  broadcasts.set(tenant, list);
+}
+// Whether a logged line is the copy of one of those (the first to come back is).
+export function wasBroadcast(tenant, { via, name, text }) {
+  const list = tenant && via ? broadcasts.get(tenant) : null;
+  const i = list ? list.findIndex((b) => b.key === broadcastKey(via, name, text) && Date.now() - b.at < BROADCAST_MS) : -1;
+  if (i < 0) return false;
+  list.splice(i, 1);
+  return true;
 }
 
 // ---------- Admin → Network ----------

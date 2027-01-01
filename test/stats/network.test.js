@@ -473,6 +473,78 @@ describe('web chat on a network', () => {
     expect(parseCommand('/to survival hi', []).to).toBeUndefined();
   });
 
+  // one backend's mod, connected for web chat: what it's told to say, and it says yes to everything
+  async function mod(key, backend) {
+    const res = await call('/api/ingest/link', { headers: { Upgrade: 'websocket', Authorization: `Bearer ${key}`, 'User-Agent': 'mcstats-chat/2.38.0 (Minecraft 1.21.11; Paper)', 'X-MCS-Backend': backend } });
+    expect(res.status).toBe(101);
+    const said = [];
+    const ws = res.webSocket;
+    ws.addEventListener('message', (e) => {
+      let m;
+      try { m = JSON.parse(e.data); } catch { return; }
+      if (m.type !== 'say') return;
+      said.push(m);
+      ws.send(JSON.stringify({ type: 'ack', id: m.id, ok: true }));
+    });
+    ws.accept();
+    return { said, ws };
+  }
+
+  it('sends to the server picked on the Chat log, and to all of them only from an admin', async () => {
+    const s = await makeServer('net-send');
+    const key = await newKey(s);
+    for (const b of ['lobby', 'survival']) await online(key, [], b);
+    const lobby = await mod(key, 'lobby'), survival = await mod(key, 'survival');
+    expect((await addMember(s, 'net-steve@example.org', 'member')).status).toBe(200);
+    const linked = await call(`/${s.slug}/api/admin?season=1`, { method: 'POST', cookie: s.cookie, body: { action: 'config.save', emails: [{ email: 'net-steve@example.org', ign: 'Steve' }] } });
+    expect(linked.status, await linked.clone().text()).toBe(200);
+    const steve = await accountCookie('net-steve@example.org');
+    const say = (cookie, body) => call(`/${s.slug}/api/chat/send`, { method: 'POST', cookie, body });
+    const who = async (cookie) => (await call(`/${s.slug}/api/chat/me`, { cookie })).json();
+    expect(await who(steve)).toMatchObject({ ign: 'Steve', broadcast: false, links: { lobby: true, survival: true } });
+    expect(await who(s.cookie)).toMatchObject({ admin: true, broadcast: true });
+
+    // a member's goes to the one server they picked
+    expect((await say(steve, { text: 'hi survival', backend: 'survival' })).status).toBe(200);
+    expect(survival.said.map((m) => m.text)).toEqual(['hi survival']);
+    expect(lobby.said).toEqual([]);
+    // never to all of them, asked for or not, nor to one there isn't
+    for (const backend of ['*', undefined, null]) {
+      const no = await say(steve, { text: 'hi everyone', backend });
+      expect(no.status).toBe(403);
+      expect(await no.json()).toMatchObject({ reason: 'server', error: expect.stringContaining('Select a server') });
+    }
+    expect((await say(steve, { text: 'hi', backend: 'nowhere' })).status).toBe(400);
+    expect((await say(s.cookie, { text: 'hi', backend: 'nowhere' })).status).toBe(400);
+    expect(lobby.said).toEqual([]);
+    expect(survival.said.length).toBe(1);
+
+    // an admin's goes to every one, and only one of them logs it
+    expect((await say(s.cookie, { text: 'restarting soon', backend: '*' })).status).toBe(200);
+    expect([lobby, survival].map((m) => m.said.at(-1))).toMatchObject([{ text: 'restarting soon', admin: true }, { text: 'restarting soon', admin: true }]);
+    expect([lobby, survival].filter((m) => m.said.at(-1).log === false).length).toBe(1);
+
+    // the one copy that's logged shows on each server's chat, as a line from all of them; the same words later are only its own
+    await chat(key, 'restarting soon', 'lobby', { via: 'admin', name: 'Admin', uuid: null });
+    await chat(key, 'restarting soon', 'lobby', { via: 'admin', name: 'Admin', uuid: null });
+    const read = async (q) => (await (await call(`/${s.slug}/api/chat${q}`, { cookie: s.cookie })).json()).messages.map((m) => m.backend);
+    expect(await read('')).toEqual(['*', 'lobby']);
+    expect(await read('?backend=survival')).toEqual(['*']);
+    expect(await read('?backend=lobby')).toEqual(['*', 'lobby']);
+    lobby.ws.close(); survival.ws.close();
+  });
+
+  it('counts what’s unread on the server being looked at', async () => {
+    const s = await makeServer('net-unread');
+    const key = await newKey(s);
+    for (const b of ['lobby', 'survival']) await online(key, [], b);
+    await chat(key, 'one', 'lobby');
+    await chat(key, 'two', 'survival');
+    await chat(key, 'three', 'survival');
+    const unread = async (q) => (await (await call(`/${s.slug}/api/chat?since_id=0&unread_since=0${q}`, { cookie: s.cookie })).json()).unread;
+    expect([await unread(''), await unread('&backend=lobby'), await unread('&backend=survival')]).toEqual([3, 1, 2]);
+  });
+
   it('a backend’s config file has its name filled in', () => {
     expect(backendConfig('token=x\nbackend=\nweb_chat=true\n', 'lobby')).toBe('token=x\nbackend=lobby\nweb_chat=true\n');
     expect(backendConfig('token=x\n', 'lobby')).toMatch(/\nbackend=lobby\n$/);

@@ -172,11 +172,11 @@
 
 /* A network's server colours (--bk) as words: an admin may have picked any colour, so where it's too light to read by day, or
    too dark by night, it's brought just far enough. A browser that can't has the colour as it is, a little towards the ink. */
-.bk-tag, .top.net-one { --bk-ink: color-mix(in oklab, var(--bk) 80%, var(--ink)); }
+.bk-tag, .bk-name, .srv-tabs button, .top.net-one { --bk-ink: color-mix(in oklab, var(--bk) 80%, var(--ink)); }
 @supports (color: oklch(from red l c h)) {
-  .bk-tag, .top.net-one { --bk-ink: oklch(from var(--bk) min(l, 0.53) c h); }
-  :root[data-theme="dark"] :is(.bk-tag, .top.net-one) { --bk-ink: oklch(from var(--bk) max(l, 0.7) c h); }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.bk-tag, .top.net-one) { --bk-ink: oklch(from var(--bk) max(l, 0.7) c h); } }
+  .bk-tag, .bk-name, .srv-tabs button, .top.net-one { --bk-ink: oklch(from var(--bk) min(l, 0.53) c h); }
+  :root[data-theme="dark"] :is(.bk-tag, .bk-name, .srv-tabs button, .top.net-one) { --bk-ink: oklch(from var(--bk) max(l, 0.7) c h); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.bk-tag, .bk-name, .srv-tabs button, .top.net-one) { --bk-ink: oklch(from var(--bk) max(l, 0.7) c h); } }
 }
 
 * { box-sizing: border-box; }
@@ -1273,6 +1273,27 @@ body.chat-mode .foot { display: none; }
 .cg-headcell img { display: block; width: 22px; height: 22px; image-rendering: pixelated; }
 .cg-headcell:hover, .cg-headcell:focus-visible { box-shadow: 0 0 0 2px var(--series-1); outline: none; }
 
+/* on a network: whose players the graph shows, in that server's colour, and the switch for splitting it by server */
+.bk-name { color: var(--bk-ink, var(--ink)); }
+.cg-split { flex: none; margin-left: auto; }
+.cg.collapsed .cg-split { display: none; }
+/* and its servers as tabs, between the graph and the log: each with how many are on it, the one on show marked in its own colour */
+.srv-tabs { flex: none; display: flex; gap: 6px; margin: 2px 0 10px; padding: 2px; overflow-x: auto; scrollbar-width: none; }
+.srv-tabs[hidden] { display: none; }
+.srv-tabs::-webkit-scrollbar { display: none; }
+.srv-tabs button {
+  --pc: var(--surface-2);
+  flex: none; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border: 0;
+  background: var(--surface-2); box-shadow: var(--pixel); color: var(--ink-2); font: 600 13.5px/1 var(--font); white-space: nowrap; cursor: pointer;
+}
+.srv-tabs button:hover { --pc: var(--grid); background: var(--grid); color: var(--ink); }
+.srv-tabs button:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+.srv-tabs button[aria-pressed="true"] { --pc: var(--edge); background: var(--surface); box-shadow: var(--frame), inset 0 -2px 0 var(--bk); color: var(--bk-ink); }
+.srv-tab-sw { flex: none; width: 8px; height: 8px; background: var(--bk); }
+.srv-tab-n { min-width: 1ch; font-weight: 500; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.srv-tab-n:empty { display: none; }
+.srv-tabs button[aria-pressed="true"] .srv-tab-n { color: inherit; }
+
 /* the log and who's online now, in one card */
 .chat-card { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0; margin: 0; overflow: hidden; }
 .chat-scroll {
@@ -1598,6 +1619,9 @@ a.msg-name:hover { text-decoration: underline; }
   .cg-person { flex: none; }
   .cg-label { display: none; }
   .cg-head { gap: 8px; }
+  /* (the switch between servers goes under the rest, which fills the row) */
+  .cg-head:has(.cg-split:not([hidden])) { flex-wrap: wrap; }
+  .cg-split { order: 1; margin-left: 0; }
   .cg-pager { margin-left: auto; }
   #chat-chart { height: 92px; }
   .msg-group, .msg-sys { padding-left: 12px; padding-right: 12px; }
@@ -1607,6 +1631,11 @@ a.msg-name:hover { text-decoration: underline; }
   .chat-day { margin-left: 12px; margin-right: 12px; }
 }
 @media (max-width: 420px) { .hide-xs { display: none; } }
+/* a server's name in the heading needs the row to itself on a phone: the time and its arrows go under it */
+@media (max-width: 520px) {
+  .cg-head:has(.bk-name) { flex-wrap: wrap; row-gap: 2px; }
+  .cg-head:has(.bk-name) .cg-toggle { flex: 1 0 100%; min-width: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .cg-body, .cg-chev, .cg-cursor.sliding, .cg-cursor.sliding .cg-dot {
   position: absolute;

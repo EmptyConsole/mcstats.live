@@ -300,12 +300,17 @@ function dbLimitMessage(resetsAt) {
 // A network's servers ("backends"), as the Worker put them on the page: [{ id, name, color }], [] for a single
 // server, which then shows nothing of this. A visitor can pick one (the menu in the top bar): the numbers, the charts, the
 // leaderboard, the chat log and the deaths then show only that server, until they pick All servers again.
-const BK = { list: MCS.backends || [], on: null };
+// The Chat log has a tab for each (renderServerTabs), and changes in place. Players on different servers don't see each other's chat,
+// so it opens on the busiest one when none is picked (auto): that's for the Chat log alone, and the other pages go back to All servers.
+//   drawn  the server the other pages were drawn for, when the page was loaded: with another one picked since, they start again (route)
+const BK = { list: MCS.backends || [], on: null, drawn: null, auto: false };
 const BK_KEY = `mcs-backend:${MCS.slug || ''}`;
+const BK_ALL_KEY = `mcs-chat-all:${MCS.slug || ''}`; // All servers was picked on the Chat log, kept until the tab is closed
 try {
   const v = localStorage.getItem(BK_KEY);
-  if (v != null && BK.list.some((b) => b.id === v)) BK.on = v;
+  if (v != null && BK.list.some((b) => b.id === v)) BK.on = BK.drawn = v;
 } catch { /* private browsing: All servers */ }
+const isNetwork = () => BK.list.length > 1 && !DUMMY;
 const bkOf = (id) => BK.list.find((b) => b.id === (id ?? ''));
 // what's read per backend: these answer ?backend= with one server's figures
 const BK_PATHS = /^\/api\/(status|insights|leaderboard|snapshots|hourly|sessions|mobkills|combat|combat\/log|chat|chat\/search)(\?|$)/;
@@ -318,7 +323,8 @@ function bkTag(id, { always = false } = {}) {
   return el('span', { class: 'bk-tag', style: `--bk:${b.color}`, text: b.name });
 }
 // The menu in the top bar, beside the network's name: All servers, or one, with how many are on it in place of the
-// status a single server has there. Picking reloads the page, so every chart starts again from that server's own data.
+// status a single server has there. Picking reloads the page, so every chart starts again from that server's own data; the
+// Chat log changes in place.
 function setupBackendPick() {
   const pick = $('#bk-pick');
   if (!pick || BK.list.length < 2) return;
@@ -329,14 +335,32 @@ function setupBackendPick() {
   pick.hidden = false;
   $('.top').classList.add('net');
   syncServerTint();
-  pick.addEventListener('change', () => {
-    try {
-      if (pick.value === '*') localStorage.removeItem(BK_KEY);
-      else localStorage.setItem(BK_KEY, pick.value);
-    } catch { /* this page only */ }
-    BK.on = pick.value === '*' ? null : pick.value;
-    location.reload();
-  });
+  pick.addEventListener('change', () => pickServer(pick.value === '*' ? null : pick.value));
+}
+// A server picked (null: all of them), in the top bar's menu or the Chat log's tabs.
+function pickServer(id) {
+  const onChat = !$('#view-chat').hidden;
+  try {
+    if (id == null) localStorage.removeItem(BK_KEY); else localStorage.setItem(BK_KEY, id);
+    if (id == null && onChat) sessionStorage.setItem(BK_ALL_KEY, '1'); else sessionStorage.removeItem(BK_ALL_KEY);
+  } catch { /* this page only */ }
+  const same = id === BK.on;
+  setServer(id);
+  if (!onChat) location.reload();
+  else if (!same) switchChat().catch((e) => showError(e.message));
+}
+// The page is on this server from now on: the menu, the top bar's color and who's online say so.
+function setServer(id, { auto = false } = {}) {
+  BK.on = id;
+  BK.auto = auto;
+  $('#bk-pick').value = id ?? '*';
+  syncServerTint();
+  if (state.status) renderLive();
+}
+// The server the Chat log opens on when none is picked: the one with the most players now (the first, when nobody's on).
+function busiestServer() {
+  const { of } = serverCounts();
+  return BK.list.reduce((best, b) => (of(b.id).n > of(best.id).n ? b : best), BK.list[0]).id;
 }
 // With one server picked, the menu is in its colour and the whole bar has a tint of it, so it's plain that the page shows
 // only that server. The tint can be switched off (Admin → Network → Top bar; NETWORK_TINT).
@@ -346,31 +370,42 @@ function syncServerTint() {
   top.classList.toggle('net-tint', BK.on != null && MCS.network_tint !== false);
   if (color) top.style.setProperty('--bk', color); else top.style.removeProperty('--bk');
 }
-// How many are on, beside each server in the menu and on its button (or that it's offline). state, title: what the
-// single server's status would say (renderLive).
-function syncServerPick(state, title) {
-  if (BK.list.length < 2) return;
-  const pick = $('#bk-pick');
+// How many are on each of the network's servers now: of(id) -> { n, text } (text: the number, Offline, or nothing when it
+// isn't known); of(null), on all of them.
+function serverCounts() {
   const all = onlineAll();
   const fresh = !archived() && all.last && nowSec() - all.last.ts <= 300;
   const on = new Map();
   for (const p of fresh ? all.online : []) on.set(p.backend ?? '', (on.get(p.backend ?? '') || 0) + 1);
+  return {
+    of(id) {
+      const known = id != null && state.status?.backends?.find((b) => b.id === id);
+      const n = id != null ? on.get(id) || 0 : fresh ? all.last.online || 0 : 0;
+      const up = fresh && all.last.up && (!known || known.up || n > 0);
+      return { n, text: !fresh ? '' : up ? num(n) : L('Offline') };
+    },
+  };
+}
+// That, beside each server in the menu and on its button, and on the Chat log's tabs. status, title: what the single
+// server's status would say (renderLive).
+function syncServerPick(status, title) {
+  if (BK.list.length < 2) return;
+  const pick = $('#bk-pick');
+  const { of } = serverCounts();
   for (const o of pick.options) {
-    const one = o.value !== '*';
-    const known = one && state.status?.backends?.find((b) => b.id === o.value);
-    const n = one ? on.get(o.value) || 0 : all.last?.online || 0;
-    const up = fresh && all.last.up && (!one || !known || known.up || n > 0);
-    const text = !fresh ? '' : up ? num(n) : L('Offline');
+    const { text } = of(o.value === '*' ? null : o.value);
     if (o.dataset.count !== text) o.dataset.count = text;
   }
-  pick.parentElement.dataset.state = state;
+  pick.parentElement.dataset.state = status;
   if (pick.title !== title) pick.title = title;
+  renderServerTabs();
 }
 
 // Every request is for this page's season (and, on a network with one server picked, that server).
-async function api(path) {
+// backend: another server's than that (null: all of them).
+async function api(path, { backend = BK.on } = {}) {
   if (DUMMY && !path.startsWith('/api/roster')) return (await dummyApi())(path);
-  const url = `${path}${path.includes('?') ? '&' : '?'}season=${SEASON}${BK.on != null && BK_PATHS.test(path) ? `&backend=${encodeURIComponent(BK.on)}` : ''}`;
+  const url = `${path}${path.includes('?') ? '&' : '?'}season=${SEASON}${backend != null && BK_PATHS.test(path) ? `&backend=${encodeURIComponent(backend)}` : ''}`;
   const res = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
   if (res.status === 401) {
     // not let in on this server (any more): its join page
@@ -3773,10 +3808,11 @@ const tlByServer = (mode) => mode === 'servers' || mode === 'servershare';
 let tlTeams = TL_MODES.includes(recall('tlTeams')) ? recall('tlTeams') : 'all';
 // A network's servers as this chart and Daily activity stack them, shaped as teams are; none while the page shows only one of them. An underscore
 // keeps their ids apart from any team's (TEAM_ID).
-const netServers = BK.on == null && BK.list.length > 1 && !DUMMY
-  ? BK.list.map((b, i) => ({ id: `server_${i}`, backend: b.id, short: b.name, color: b.color })) : [];
-if (netServers.length) {
-  document.head.append(el('style', { text: netServers.map(({ id, color }) => `.line-${id}{fill:none;stroke:${color};stroke-width:1.25;stroke-linejoin:round;stroke-linecap:round}`
+// (chatServers: the same for the Chat log's graph, whichever is picked)
+const chatServers = isNetwork() ? BK.list.map((b, i) => ({ id: `server_${i}`, backend: b.id, short: b.name, color: b.color })) : [];
+const netServers = BK.on == null ? chatServers : [];
+if (chatServers.length) {
+  document.head.append(el('style', { text: chatServers.map(({ id, color }) => `.line-${id}{fill:none;stroke:${color};stroke-width:1.25;stroke-linejoin:round;stroke-linecap:round}`
     + `.area-${id}{fill:${color};opacity:.3}.dbar.${id}{fill:${color}}`).join('\n') }));
 }
 // (beside each server's share, the teams' says whose it is)
@@ -4458,8 +4494,9 @@ function timeCache({ load, key, start, end = start, tail = 180, slack = 30, chun
 // (a player found to be AFK is counted AFK from when they stopped, so the checks since then change: as far back as
 // the server's mod waits before calling someone AFK, and a little more)
 const afkTail = () => (afkShown() ? (state.status.afk.after || 300) + 420 : 180);
-const snapshotCache = () => timeCache({
-  load: (a, b) => api(`/api/snapshots?from=${a}&to=${b}`).then((x) => x.rows),
+// (backend: one of a network's servers, null for all of them; left out, the one the page is on)
+const snapshotCache = (backend) => timeCache({
+  load: (a, b) => api(`/api/snapshots?from=${a}&to=${b}`, { backend }).then((x) => x.rows),
   key: (r) => r[0], start: (r) => r[0], chunk: 7 * 86400, keep: 24 * 86400, slack: 5, tail: afkTail,
 });
 // everyone's AFK stretches, as sessions are kept: [uuid, name, start, end]
@@ -4468,8 +4505,8 @@ const afkCache = (opts) => timeCache({
   key: (r) => `${r[0]}|${r[2]}`, start: (r) => r[2], end: (r) => r[3] + POLL, tail: 300, ...opts,
 });
 // (a session counts until the check after its last one)
-const sessionCache = (opts) => timeCache({
-  load: (a, b) => api(`/api/sessions?from=${a}&to=${b}`).then((x) => x.rows),
+const sessionCache = (opts, backend) => timeCache({
+  load: (a, b) => api(`/api/sessions?from=${a}&to=${b}`, { backend }).then((x) => x.rows),
   key: (r) => `${r[0]}|${r[2]}`, start: (r) => r[2], end: (r) => r[3] + POLL, tail: 300, ...opts,
 });
 const tlSnaps = snapshotCache(); // the Players online chart's minute rows
@@ -5802,7 +5839,8 @@ const chat = {
   moreBefore: false,
   moreAfter: false, // the newest messages aren't loaded (after jumping back in time)
   maxId: 0, // newest message id seen, for live updates
-  loading: null, // 'older' | 'newer' | 'jump' while a request is out
+  loading: null, // 'older' | 'newer' | 'jump' | 'switch' while a request is out
+  gen: 0, // counts up when another of a network's servers is picked: what was asked for before that isn't used
   loaded: false,
   pinned: null, // a time picked on the graph; it stays the chat's time until the reader scrolls
   quietUntil: 0, // scroll events before this come from the page moving things, not the reader
@@ -5820,7 +5858,7 @@ const chat = {
   geom: null, // the graph's geometry from its last drawing
   graphReq: 0,
   onlineKey: '',
-  pendingJump: null, // { id, ts } to open the chat at, from a player's page
+  pendingJump: null, // { id, ts, backend } to open the chat at, from a player's page or Combat
   whispers: [], // yours, and everyone's for admins who see them all, in time order: { id, ts (ms), sender, target, text, via, admins } (src/stats/whisper.js)
 };
 const chatScroll = $('#chat-scroll');
@@ -6136,7 +6174,7 @@ function msgGroup(m) {
       m.kind === 'say' ? el('span', { class: 'msg-tag', text: '/say' }) : null,
       m.via === 'web' ? el('span', { class: 'msg-tag', text: 'web', title: L('Sent from this dashboard') })
         : m.via === 'discord' ? el('span', { class: 'msg-tag', text: 'discord', title: L('Sent from Discord') }) : null,
-      m.via ? null : bkTag(m.backend),
+      bkTag(m.backend),
       el('time', { class: 'msg-time', text: clock(m.ts / 1000) }))));
 }
 
@@ -6350,7 +6388,9 @@ function restoreAnchor(a) {
 }
 
 async function loadChatLatest() {
+  const gen = chat.gen;
   const res = await api(`/api/chat?limit=${CHAT_PAGE}`);
+  if (gen !== chat.gen) return;
   Object.assign(chat, {
     messages: res.messages, moreBefore: res.more_before, moreAfter: false,
     maxId: res.max_id, loaded: true, pinned: null,
@@ -6366,9 +6406,11 @@ async function loadOlder() {
   if (chat.loading || !chat.moreBefore || !chat.messages.length) return;
   chat.loading = 'older';
   renderChatEdge();
+  const gen = chat.gen;
   try {
     const first = chat.messages[0];
     const res = await api(`/api/chat?before=${first.ts}:${first.id}&limit=${CHAT_PAGE}`);
+    if (gen !== chat.gen) return;
     const anchor = chatAnchor();
     chat.messages = res.messages.concat(chat.messages);
     chat.moreBefore = res.more_before;
@@ -6381,8 +6423,7 @@ async function loadOlder() {
     renderChat();
     restoreAnchor(anchor);
   } finally {
-    chat.loading = null;
-    renderChatEdge();
+    if (gen === chat.gen) { chat.loading = null; renderChatEdge(); }
   }
   fillChat();
 }
@@ -6390,9 +6431,11 @@ async function loadOlder() {
 async function loadNewer() {
   if (search.shown || chat.loading || !chat.moreAfter || !chat.messages.length) return;
   chat.loading = 'newer';
+  const gen = chat.gen;
   try {
     const last = chat.messages.at(-1);
     const res = await api(`/api/chat?after=${last.ts}:${last.id}&limit=${CHAT_PAGE}`);
+    if (gen !== chat.gen) return;
     const anchor = chatAnchor();
     chat.messages = chat.messages.concat(res.messages);
     chat.moreAfter = res.more_after;
@@ -6405,7 +6448,7 @@ async function loadNewer() {
     renderChat();
     restoreAnchor(anchor);
   } finally {
-    chat.loading = null;
+    if (gen === chat.gen) chat.loading = null;
   }
   updateChatJump();
 }
@@ -6426,9 +6469,11 @@ async function jumpChatTo(t, id = null, whisper = null) {
   if (chat.loading) return;
   closeSearch({ redraw: false });
   chat.loading = 'jump';
+  const gen = chat.gen;
   let line = null;
   try {
     const res = await api(`/api/chat?at=${Math.round(t * 1000)}&limit=${CHAT_PAGE}`);
+    if (gen !== chat.gen) return;
     Object.assign(chat, {
       messages: res.messages, moreBefore: res.more_before, moreAfter: res.more_after,
       maxId: Math.max(chat.maxId, res.max_id), loaded: true,
@@ -6443,8 +6488,7 @@ async function jumpChatTo(t, id = null, whisper = null) {
     chat.bottomGap = fromBottom();
     chat.pinned = t;
   } finally {
-    chat.loading = null;
-    renderChatEdge();
+    if (gen === chat.gen) { chat.loading = null; renderChatEdge(); }
   }
   if (line && !reducedMotion()) {
     line.el.animate([{ background: withAlpha(cssVar('--series-2'), 0.22) }, { background: 'transparent' }], { duration: 1400, easing: 'ease-out' });
@@ -6504,7 +6548,9 @@ async function pollChat() {
   if (DUMMY || archived() || !chat.loaded || chat.loading || document.hidden || $('#view-chat').hidden) return;
   chat.askedAt = Date.now();
   chat.missed = false;
-  await takeChat(await api(`/api/chat?since_id=${chat.maxId}&limit=200&unread_since=${chat.seenId ?? chat.maxId}`));
+  const gen = chat.gen;
+  const res = await api(`/api/chat?since_id=${chat.maxId}&limit=200&unread_since=${chat.seenId ?? chat.maxId}`);
+  if (gen === chat.gen) await takeChat(res);
 }
 
 // New lines, as the server answers pollChat or pushes them (chatPushed).
@@ -6556,7 +6602,8 @@ function takeChat(res) {
 const UNREAD_KINDS = new Set(['chat', 'say', 'emote', 'death', 'advancement']); // what the server counts as unread (src/stats/chat.js)
 function chatPushed(m) {
   if (!Array.isArray(m.messages) || m.season !== SEASON) return chatNudge();
-  const unreadAfter = (id) => m.messages.filter((x) => x.id > id && UNREAD_KINDS.has(x.kind)).length;
+  const here = (x) => BK.on == null || x.backend === '*' || (x.backend ?? '') === BK.on; // on the server that's picked, on a network
+  const unreadAfter = (id) => m.messages.filter((x) => x.id > id && UNREAD_KINDS.has(x.kind) && here(x)).length;
   if ($('#view-chat').hidden) {
     if (DUMMY || archived() || !chatLogShown()) return;
     if (chat.seenId == null || chat.countedTo == null || chat.countedTo < m.from) return chatNudge();
@@ -6571,7 +6618,7 @@ function chatPushed(m) {
   if (chat.loading) { chat.missed = true; return; }
   if (chat.maxId < m.from) return chatNudge();
   if (m.max_id <= chat.maxId) return;
-  const messages = m.messages.filter((x) => x.id > chat.maxId && (BK.on == null || (x.backend ?? '') === BK.on));
+  const messages = m.messages.filter((x) => x.id > chat.maxId && here(x));
   takeChat({ ...m, messages, unread: chat.unread + unreadAfter(Math.max(chat.maxId, chat.seenId ?? 0)) })?.catch(() => {});
 }
 
@@ -6610,7 +6657,11 @@ function renderComposer() {
   if (!me) return;
   // without the server, whispers can still reach people who have the dashboard open
   const can = !!(me.ign || me.admin);
-  chatInput.disabled = !can;
+  // on a network, a message goes to the server whose chat is on show; with all of them on show, only an admin's goes anywhere (to every one)
+  const all = isNetwork() && BK.on == null, where = isNetwork() ? bkOf(BK.on)?.name : null;
+  chatInput.disabled = !can || (all && !me.broadcast);
+  const linked = BK.on != null && me.links ? !!me.links[BK.on] : me.linked;
+  const as = me.admin ? L('Admin') : shownName(me.ign || '');
   const toWeb = !me.whispers || (me.whispers.send && me.whispers.receive);
   // why this account can't send, when something stops it (src/live/link.js, chatRefusal)
   const refused = me.refused ?? (me.blocked ? 'blocked' : null);
@@ -6620,11 +6671,15 @@ function renderComposer() {
     : refused ? L('This account isn’t allowed to send messages here · an admin can change that')
     : !me.ign && !me.admin
     ? (me.email ? L('An admin has to link your account to your Minecraft player before you can chat') : L('Sign in to send messages'))
-    : !me.linked && me.off ? (toWeb ? L('The server’s admin turned web chat off · /w still reaches people on the website') : L('The server’s admin turned web chat off'))
-    : !me.linked ? (toWeb ? L('The server isn’t connected · /w still reaches people on the website') : L('The server isn’t connected right now'))
-    : me.whispers?.send === false ? L('Message the server as {name}', { name: me.admin ? L('Admin') : shownName(me.ign) })
-    : me.whispers?.admins ? L('Message the server as {name} · /w to whisper (admins see whispers too)', { name: me.admin ? L('Admin') : shownName(me.ign) })
-    : L('Message the server as {name} · /w to whisper', { name: me.admin ? L('Admin') : shownName(me.ign) });
+    : all && !me.broadcast ? L('Select a server to send chat in')
+    : !linked && me.off ? (toWeb ? L('The server’s admin turned web chat off · /w still reaches people on the website') : L('The server’s admin turned web chat off'))
+    : !linked ? (toWeb ? L('The server isn’t connected · /w still reaches people on the website') : L('The server isn’t connected right now'))
+    : all ? L('Broadcast to all servers')
+    : me.whispers?.send === false ? (where ? L('Message {server} as {name}', { server: where, name: as }) : L('Message the server as {name}', { name: as }))
+    : me.whispers?.admins ? (where ? L('Message {server} as {name} · /w to whisper (admins see whispers too)', { server: where, name: as })
+      : L('Message the server as {name} · /w to whisper (admins see whispers too)', { name: as }))
+    : where ? L('Message {server} as {name} · /w to whisper', { server: where, name: as })
+    : L('Message the server as {name} · /w to whisper', { name: as });
   $('#chat-compose-me').replaceChildren(me.admin ? adminTag() : me.ign ? headImg(me.ign, 24) : '');
   renderConnectAsk();
   renderChatCta();
@@ -6765,11 +6820,11 @@ function composeError(msg) {
 // its logged copy takes its place.
 function pendingMessages() {
   if (!chat.loaded || chat.moreAfter) return [];
-  return compose.pending.map((p, i) => {
+  return compose.pending.filter((p) => BK.on == null || p.backend === BK.on || p.backend === '*').map((p, i) => {
     const last = p.admin ? null : chat.messages.findLast((m) => m.kind === 'chat' && m.name && m.name.toLowerCase() === p.name.toLowerCase());
     return {
       id: `pending-${i}`, pending: p, kind: 'chat', ts: p.ts, text: p.text, via: p.admin ? 'admin' : 'web',
-      name: last?.name ?? p.name, uuid: last?.uuid ?? (p.admin ? null : uuidForName(p.name)), display: last?.display ?? null,
+      name: last?.name ?? p.name, uuid: last?.uuid ?? (p.admin ? null : uuidForName(p.name)), display: last?.display ?? null, backend: p.backend,
     };
   });
 }
@@ -6812,10 +6867,16 @@ function watchPending(p, ms, missed) {
   }, 1500);
 }
 
+// Whether the last message got through says whether the server it was for is connected (on a network, that one alone).
+function sentTo(me, backend, up) {
+  if (me.links && backend !== '*') me.links[backend] = up;
+  me.linked = me.links ? Object.values(me.links).some(Boolean) : up;
+}
+
 async function sendChat() {
   const text = chatInput.value.trim();
   const me = compose.me;
-  if (!text || compose.sending || !(me?.ign || me?.admin)) return;
+  if (!text || compose.sending || chatInput.disabled || !(me?.ign || me?.admin)) return;
   composeError('');
   closeSuggest();
   if (search.shown || searching()) closeSearch(); // to see it arrive
@@ -6824,7 +6885,8 @@ async function sendChat() {
   // since (it does after every deploy). The server knows now; if it really isn't connected, the send says so.
   compose.sending = true;
   // (after: the newest message when it was sent; its logged copy comes after that)
-  const p = { name: me.admin ? null : me.ign, admin: !!me.admin, text, ts: Date.now(), sent: false, fresh: true, after: chat.maxId };
+  const backend = isNetwork() ? BK.on ?? '*' : ''; // the server it goes to, on a network ('*': all of them)
+  const p = { name: me.admin ? null : me.ign, admin: !!me.admin, text, backend, ts: Date.now(), sent: false, fresh: true, after: chat.maxId };
   chatInput.value = '';
   updateComposeCount();
   if (chat.moreAfter) await loadChatLatest().catch(() => {});
@@ -6839,15 +6901,15 @@ async function sendChat() {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, ...(isNetwork() && { backend }) }),
     });
     const body = await res.json().catch(() => ({}));
     if (res.status === 401) throw new Error(L('Your login expired; reload the page to sign in again.'));
     if (!res.ok) {
-      if (body.reason === 'offline' || body.reason === 'off') { me.linked = false; me.off = body.reason === 'off'; }
+      if (body.reason === 'offline' || body.reason === 'off') { sentTo(me, backend, false); me.off = body.reason === 'off'; }
       throw new Error(body.error || `Couldn't send it (HTTP ${res.status}).`);
     }
-    me.linked = true; me.off = false; // it got through, so the box stops saying otherwise
+    sentTo(me, backend, true); me.off = false; // it got through, so the box stops saying otherwise
     if (body.unsure) {
       // the server didn't answer in time, which isn't a no: it stays "sending…" while the log is watched for it
       watchPending(p, 8_000, () => {
@@ -7147,8 +7209,15 @@ function chatWindowFor(t, cur) {
 const chatZoomWindow = pickSeconds(TL_PRESETS);
 
 // The graph's minute rows and who was on, kept as the Players online chart keeps its own (timeCache).
-const chatSnaps = snapshotCache();
-const chatSessions = sessionCache({ slack: 5 });
+// On a network each server's are kept apart, and all of them together.
+const chatCaches = new Map();
+function chatCache() {
+  const key = BK.on ?? '*';
+  if (!chatCaches.has(key)) chatCaches.set(key, { snaps: snapshotCache(BK.on), sessions: sessionCache({ slack: 5 }, BK.on) });
+  return chatCaches.get(key);
+}
+// With all of a network's servers on show, the graph is split by server, or everyone together: this viewer's pick, kept for next time.
+const chatSplit = () => (BK.on != null || !chatServers.length ? 'one' : recall('chatSplit') === 'all' ? 'all' : 'servers');
 
 function syncChatPager() {
   const r = resolveWindow(chat.win);
@@ -7175,16 +7244,18 @@ async function loadChatGraph(slide = 0) {
   const { from, to } = r;
   const req = ++chat.graphReq;
   syncChatPager();
-  await Promise.all([chatSnaps.ensure(from, to), chatSessions.ensure(from, to)]);
-  if (req !== chat.graphReq) return; // the window moved on meanwhile
+  syncGraphHead();
+  const { snaps, sessions } = chatCache(), split = chatSplit() === 'servers';
+  await Promise.all([snaps.ensure(from, to), sessions.ensure(from, to), split && netStints.ensure(from, to)]);
+  if (req !== chat.graphReq) return; // the window moved on meanwhile, or another server or view was picked
   // Whatever is already here past each edge is drawn too, out of sight, so scrolling the graph along
   // shows it at once (pinchZoom); lo..hi is that wider stretch.
   const pad = timelinePad(from, to);
-  const got = [chatSnaps.span(), chatSessions.span()];
+  const got = [snaps.span(), sessions.span(), ...(split ? [netStints.span()] : [])];
   const lo = Math.min(from, Math.max(from - pad, ...got.map((c) => c?.from ?? from)));
   const hi = Math.max(to, Math.min(to + pad, ...got.map((c) => c?.to ?? to)));
-  const rows = chatSnaps.rows(lo, hi);
-  chat.sessions = chatSessions.rows(lo, hi).map(([uuid, name, a, b]) => ({ uuid, name, from: a, to: b + POLL }));
+  const rows = snaps.rows(lo, hi);
+  chat.sessions = sessions.rows(lo, hi).map(([uuid, name, a, b]) => ({ uuid, name, from: a, to: b + POLL }));
   const whoAt = (t) => [...new Set(chat.sessions.filter((s) => s.from < t + 1 && s.to > t).map((s) => s.name))];
 
   // While the graph pages, the cursor glides with it.
@@ -7194,10 +7265,21 @@ async function loadChatGraph(slide = 0) {
     clearTimeout(loadChatGraph.slideTimer);
     loadChatGraph.slideTimer = setTimeout(() => cursor.classList.remove('sliding'), SLIDE_MS);
   }
+  const pts = rows.map(([t, up, v]) => ({ t, v, down: !up }));
+  const one = chatServers.find((b) => b.backend === BK.on); // one server of a network is drawn in its own color
+  let series = [{ name: 'online', cls: one?.id ?? '1', color: one?.color ?? 'var(--series-1)', area: true, pts }];
+  if (split) {
+    // as By server on Activity's Players online: a line for everyone, over each server's players stacked
+    const stints = netStints.rows(lo, hi), serverOf = new Map(chatServers.map((b) => [b.backend, b.id]));
+    const on = new Set([...netUsed, ...stints.map((x) => x[4])]);
+    const shown = chatServers.filter((b) => on.has(b.backend));
+    const counts = teamCounts(pts, stints.map(([, name, a, b, backend]) => [name, a, b + POLL, serverOf.get(backend)]), true, shown);
+    series = [{ name: 'online', cls: 'muted', color: 'var(--muted)', pts }, ...teamSeries(pts, counts, 1, shown)];
+  }
   renderLineChart($('#chat-chart'), {
-    key: windowKey(w), from, to, step: POLL, yScale: chatScale, dataStart: chartStart(), whoAt,
-    series: [{ name: 'online', cls: '1', color: 'var(--series-1)', area: true, pts: rows.map(([t, up, v]) => ({ t, v, down: !up })) }],
+    key: `${windowKey(w)}|${BK.on ?? '*'}|${series.map((x) => x.cls).join()}`, from, to, step: POLL, yScale: chatScale, dataStart: chartStart(), whoAt, series,
     fmtValue: (v) => Ln(v, '{n} player', '{n} players'),
+    fmtOwn: (v) => num(v), // (a server's: just the number, before its name)
     fmtTime: (t) => `${fmt(t, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${L('click to read')}`,
     onPick: (t) => jumpChatTo(t).catch((e) => showError(e.message)),
     onDraw: (g) => { chat.geom = g; placeCursor(); },
@@ -7205,6 +7287,87 @@ async function loadChatGraph(slide = 0) {
   guessOnlineView(rows);
   syncOnlineMode();
   renderOnlineThen(true);
+}
+
+// The graph's title says whose players they are on a network, and with all its servers on show there's the switch for splitting it.
+function syncGraphHead() {
+  if (!chatServers.length) return;
+  const b = bkOf(BK.on), mode = chatSplit();
+  $('#cg-toggle h2').replaceChildren(...(b && BK.on != null ? Lparts('Players online: {server}', { server: el('span', { class: 'bk-name', style: `--bk:${b.color}`, text: b.name }) }) : [L('Players online')]));
+  const seg = $('#cg-split');
+  seg.hidden = mode === 'one';
+  for (const x of seg.children) x.setAttribute('aria-pressed', String(x.dataset.v === mode));
+}
+$('#cg-split').addEventListener('click', (e) => {
+  const v = e.target.closest('button')?.dataset.v;
+  if (!v || v === chatSplit()) return;
+  remember('chatSplit', v);
+  loadChatGraph().catch((err) => showError(err.message));
+});
+
+/* a network's servers, as tabs between the graph and the log: whose chat is on show */
+
+// Each with how many are on it now. The same pick as the menu in the top bar (pickServer).
+function renderServerTabs() {
+  const bar = $('#chat-servers');
+  bar.hidden = !isNetwork();
+  if (bar.hidden) return;
+  if (!bar.children.length) {
+    bar.append(...[{ id: '*', name: L('All servers'), color: 'var(--series-1)' }, ...BK.list].map((b) => el('button', { type: 'button', 'data-v': b.id, style: `--bk:${b.color}` },
+      el('span', { class: 'srv-tab-sw', 'aria-hidden': 'true' }), el('span', { text: b.name }), el('span', { class: 'srv-tab-n' }))));
+    bar.addEventListener('click', (e) => {
+      const v = e.target.closest('button')?.dataset.v;
+      if (v != null) pickServer(v === '*' ? null : v);
+    });
+    // (on a narrow screen they scroll sideways: the one picked is kept in view)
+    new ResizeObserver(() => showServerTab('auto')).observe(bar);
+  }
+  const { of } = serverCounts();
+  for (const x of bar.children) {
+    const on = (BK.on ?? '*') === x.dataset.v;
+    const { text } = of(x.dataset.v === '*' ? null : x.dataset.v);
+    if (x.lastChild.textContent !== text) x.lastChild.textContent = text;
+    if (x.getAttribute('aria-pressed') === String(on)) continue;
+    x.setAttribute('aria-pressed', String(on));
+    if (on) showServerTab();
+  }
+}
+function showServerTab(behavior = reducedMotion() ? 'auto' : 'smooth') {
+  const bar = $('#chat-servers'), x = bar.querySelector('[aria-pressed="true"]');
+  if (x) bar.scrollTo({ left: x.offsetLeft - bar.offsetLeft - (bar.clientWidth - x.offsetWidth) / 2, behavior });
+}
+
+// Another server was picked while the Chat log is open: its chat and its players take the others' place. Someone reading
+// further back stays at that time, on the other server.
+async function switchChat() {
+  const t = chat.loaded && !search.shown && (chat.pinned != null || chat.moreAfter || fromBottom() > 60) ? chat.t : null;
+  const gen = ++chat.gen;
+  chat.loading = 'switch'; // (nothing more of the last one's is asked for)
+  chat.loaded = false;
+  chat.newFrom = null;
+  chat.unread = 0;
+  chatScroll.classList.add('busy');
+  renderComposer();
+  renderChatOnline();
+  renderServerTabs();
+  loadChatGraph().catch((e) => showError(e.message));
+  try {
+    if (t != null) {
+      chat.loading = null;
+      await jumpChatTo(t);
+    } else await loadChatLatest();
+  } finally {
+    if (gen === chat.gen) {
+      chatScroll.classList.remove('busy');
+      if (chat.loading === 'switch') chat.loading = null;
+    }
+  }
+  if (gen !== chat.gen) return;
+  if (searching()) await runSearch(); else markSeen();
+  renderUnread();
+  updateChatJump();
+  syncChatTime();
+  fillChat();
 }
 
 // The cursor: a bold line at the chat's time, with a dot where it meets the players line.
@@ -7370,11 +7533,24 @@ function renderChatOnline() {
   $('#chat-online-pill').classList.toggle('none', !n);
 }
 
+// On a network with no server picked, the Chat log opens on the busiest one; with a message to show, on the server it was said on.
+function openOnServer(jump) {
+  if (!isNetwork()) return;
+  let all = archived(); // (nobody's on a finished season)
+  try { all ||= sessionStorage.getItem(BK_ALL_KEY) === '1'; } catch { /* the busiest */ }
+  if (jump?.backend != null && BK.on !== jump.backend) setServer(bkOf(jump.backend) ? jump.backend : null, { auto: true });
+  else if (BK.on == null && !all) setServer(busiestServer(), { auto: true });
+  renderServerTabs();
+  renderComposer();
+}
+
 async function showChat({ refresh = false } = {}) {
   showView('chat');
   document.title = `${L('Chat log')} · ${SITE}`;
   if (!refresh || Date.now() - compose.checked > 60_000) loadComposer();
   await loadStatus();
+  const jump = chat.pendingJump; // "Show in chat log" from a player's page
+  if (!refresh) openOnServer(jump);
   renderChatOnline();
   if (refresh && chat.loaded) {
     if (chat.win?.end == null) await loadChatGraph();
@@ -7385,7 +7561,6 @@ async function showChat({ refresh = false } = {}) {
   chat.messages = [];
   chat.newFrom = chat.unread ? chat.seenId : null;
   renderChat();
-  const jump = chat.pendingJump; // "Show in chat log" from a player's page
   chat.pendingJump = null;
   if (search.shown) search.back = null; // (the log is loaded again: closing the search goes to its end)
   if (jump) await jumpChatTo(jump.ts / 1000, jump.id);
@@ -7637,7 +7812,7 @@ window.addEventListener('scroll', () => { if (!pcard.hidden) closeCard(); }, { p
 window.addEventListener('hashchange', closeCard);
 
 // A chat mark picked on a player's activity strip: a look at it, and a way to it in the chat log.
-function openChatPeek([id, ts, kind, text], x, y) {
+function openChatPeek([id, ts, kind, text, backend], x, y) {
   const anchor = { getBoundingClientRect: () => new DOMRect(x - 8, y, 0, 0) };
   if (pcardFor?.peek === id && !pcard.hidden) return closeCard();
   hideTip();
@@ -7650,7 +7825,7 @@ function openChatPeek([id, ts, kind, text], x, y) {
   const talk = kind === 'chat' || kind === 'say' || kind === 'emote';
   const go = el('button', { type: 'button', class: 'pc-open', text: L('Show in chat log →') });
   go.addEventListener('click', () => {
-    chat.pendingJump = { id, ts };
+    chat.pendingJump = { id, ts, backend };
     closeCard();
     location.hash = '#/chat';
   });
@@ -8832,7 +9007,7 @@ function deathRow(m, { when = clock(m.ts / 1000) } = {}) {
     time = el('button', { type: 'button', class: 'dl-time', text: when,
       title: `${fmt(m.ts / 1000, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${L('open the chat log here')}` });
     time.addEventListener('click', () => {
-      chat.pendingJump = { id: m.id, ts: m.ts };
+      chat.pendingJump = { id: m.id, ts: m.ts, backend: m.backend };
       location.hash = '#/chat';
     });
   }
@@ -16092,6 +16267,12 @@ const unescaped = (s) => { try { return decodeURIComponent(s); } catch { return 
 async function route() {
   // after an import (Admin → Import data), the other pages start again from what's there now
   if (dataChanged && !location.hash.startsWith('#/admin')) { location.reload(); return; }
+  // another of a network's servers was picked on the Chat log: the other pages start again with that one (or, where it only
+  // opened on the busiest, go on as they were)
+  if (BK.on !== BK.drawn && location.hash !== '#/chat' && location.hash !== '#/chat/link') {
+    if (!BK.auto) { location.reload(); return; }
+    setServer(BK.drawn);
+  }
   closeTip();
   closeGearMenu();
   showError('');
@@ -16482,7 +16663,7 @@ pinchZoom($('#heatmap'), {
 pinchZoom($('#chat-chart'), {
   ctl: { get: () => chat.win, set: (w) => { chat.win = w; syncChatPager(); } },
   toWindow: chatZoomWindow, min: 30 * 60, max: 7 * 86400,
-  preload: () => chat.win && preloadAround(resolveWindow(chat.win), [chatSnaps, chatSessions]),
+  preload: () => chat.win && preloadAround(resolveWindow(chat.win), [chatCache().snaps, chatCache().sessions, ...(chatSplit() === 'servers' ? [netStints] : [])]),
   render: () => loadChatGraph().catch((e) => showError(e.message)),
   onStretch: placeCursor,
 });
@@ -16803,7 +16984,11 @@ function connectPresence(replaced = null) {
       if (m.renew && !document.hidden && Date.now() - openedAt > RENEW_AFTER_MS) return renewPresence();
       return chatPushed(m);
     }
-    if (m?.type === 'link') return onLink(m.up);
+    if (m?.type === 'link') {
+      // (on a network it's one of its servers': which ones are connected is asked again)
+      if (isNetwork() && !$('#view-chat').hidden) loadComposer();
+      return onLink(m.up);
+    }
     if (m?.type !== 'presence' || !Array.isArray(m.players)) return;
     presence.retry = 0;
     presence.data = m;

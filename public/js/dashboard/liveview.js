@@ -6235,12 +6235,12 @@ chatForm.addEventListener('submit', async (event) => {
 $('chat-btn').addEventListener('click', () => (chatOpen ? closeChat() : openChat('')));
 
 // Plain text goes out as dashboard chat (the same as typing on the Chat log page: "[Web] <you> text"), which
-// doesn't need controls: it's a message, not a command.
+// doesn't need controls: it's a message, not a command. On a network it goes to the server being watched.
 async function sendChat(text) {
   try {
     const response = await fetch('/api/chat/send', {
       method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ text })
+      body: JSON.stringify({ text, ...(lvBackend != null && { backend: lvBackend }) })
     });
     if (response.ok || response.status === 202) return;
     const r = await response.json().catch(() => ({}));

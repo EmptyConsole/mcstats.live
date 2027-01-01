@@ -74,7 +74,7 @@ export async function mountVisit(host, tools) {
     async say(text) {
       if (text.startsWith('/')) return L('Commands don’t work here. Messages go to the game’s chat.');
       try {
-        const res = await fetch('/api/chat/send', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ text }) });
+        const res = await fetch('/api/chat/send', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ text, ...(window.MCS.backends?.length > 1 && { backend }) }) }); // (on a network, to the one being watched)
         const r = await res.json().catch(() => ({}));
         if (!res.ok) { askMe(); return r.error || L('Couldn’t send it. Try again.'); }
         setTimeout(refresh, 900); // it comes back through the server's own log

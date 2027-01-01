@@ -120,6 +120,7 @@ what it does in each.
 - **Networks**: running a lobby, survival and more behind Velocity or BungeeCord? Put them all on one page. Playtime,
   chat, deaths and who's online count across every server, each thing says which server it happened on, the
   activity charts can be split by server, and anyone can look at one server on its own from the menu by your network's name.
+  The chat log has a tab for each server, and what you type goes to the one you're reading.
 - **Seasons**: start a new season whenever you like. Earlier seasons stay viewable on their own pages, and nothing is
   deleted.
 - **Teams**: set them yourself, or take them from LuckPerms groups or MMOCore guilds or classes. Team colors run

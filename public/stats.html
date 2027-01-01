@@ -925,6 +925,8 @@
             <span class="cg-time" id="cg-time" aria-live="polite">–</span>
             <span class="cg-count card-sub" id="cg-count"></span>
             <span class="cg-label card-sub" id="cg-label"></span>
+            <!-- on a network with all its servers on show (app.js syncGraphHead) -->
+            <div class="seg cg-split" id="cg-split" role="group" aria-label="Players online" hidden><button type="button" data-v="all">All</button><button type="button" data-v="servers">By server</button></div>
             <div class="range-ctl cg-pager">
               <button type="button" class="icon-btn" id="cg-prev" aria-label="Earlier day" title="Earlier day"></button>
               <button type="button" class="icon-btn" id="cg-next" aria-label="Later" title="Later"></button>
@@ -943,6 +945,9 @@
           <div class="cg-online-list" id="cg-online-list"></div>
         </aside>
       </section>
+
+      <!-- a network's servers: whose chat is on show, with how many are on each (app.js renderServerTabs) -->
+      <div class="srv-tabs" id="chat-servers" role="group" aria-label="Server" hidden></div>
 
       <section class="card chat-card">
         <!-- search, at the head of the log it searches: the log itself shows what's found (app.js "chat search") -->

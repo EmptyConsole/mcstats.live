@@ -46,7 +46,7 @@ import { presence, tellPresence } from './presence.js';
 import { ADMIN_SENDER, deliverWhisper, keepPlayersWhisper, mayWhisper, parseCommand } from '../stats/whisper.js';
 import { editionFromAgent, modUpdateMessage } from '../mod/modupdate.js';
 import { MOD } from '../mod/modinfo.gen.js';
-import { backendIds, linkName, shownBackends } from '../stats/backends.js';
+import { backendIds, EVERYWHERE, linkName, noteBroadcast, shownBackends } from '../stats/backends.js';
 
 // What the mod may say about updating itself (mod 2.14.0): see the 'update_state' message below.
 const AUTO_STATES = ['off', 'downloading', 'staged', 'live', 'failed', 'manual'];
@@ -218,8 +218,8 @@ export async function tellSelfUpdate(env, on) {
 }
 
 // A message to the game: to one backend (to), or to every backend of a network that's connected. Only one of them
-// logs it (log: false to the rest; mods before 2.18.0 log their own copy anyway), so the chat log has it once. The
-// answer is the first backend's that showed it, else the best of the refusals. -> Response from ServerLink.
+// logs it (log: false to the rest; mods before 2.18.0 log their own copy anyway), so the chat log has it once, as a line
+// from the whole network (noteBroadcast). The answer is the first backend's that showed it, else the best of the refusals. -> Response from ServerLink.
 async function sendToGame(env, body, to = null) {
   const ids = to != null ? [to] : await linkIds(env);
   if (ids.length === 1) return link(env, ids[0]).fetch('https://link/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -228,6 +228,7 @@ async function sendToGame(env, body, to = null) {
     try { return (await (await link(env, b).fetch('https://link/status')).json()).linked ? b : null; } catch { return null; }
   }))).filter((b) => b != null);
   if (!up.length) return json({ error: "The server isn't connected right now, so messages can't reach the game.", reason: 'offline' }, 503);
+  if (up.length > 1) noteBroadcast(env.TENANT_SELF, { via: body.admin ? 'admin' : body.via || 'web', name: body.name, text: body.text });
   const answers = await Promise.all(up.map((b, i) => link(env, b).fetch('https://link/send', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, ...(i > 0 && { log: false }) }),
   }).then(async (res) => ({ res, status: res.status, body: await res.json().catch(() => ({})) }))));
@@ -359,7 +360,12 @@ export async function webChatMe(env, who) {
   }
   return json({
     email: who.email, account, ign: player?.ign ?? null, team: player?.team ?? null, admin: !!player?.admin, connected: !!player?.connected,
-    linked, off, max: MAX_WEB_CHAT, blocked, refused, connect: ask ? { name: ask.name, at: ask.requested_at } : null,
+    linked, off, max: MAX_WEB_CHAT, blocked,
+    // on a network, whether messages can reach each of its servers ({ id: true or false }), and whether this account may send to
+    // all of them at once, which its admins may
+    ...(status?.backends && { links: Object.fromEntries(status.backends.map((b) => [b.id, b.linked && !b.chat_off])) }),
+    broadcast: !blocked && !!who.email && !!who.perms?.admin,
+    refused, connect: ask ? { name: ask.name, at: ask.requested_at } : null,
     // whether whispers can be sent and received here, whether the server's admins see them all, and whether that's this
     // account (src/stats/whisper.js)
     whispers: await mayWhisper(env.DB).then((w) => ({ ...w, all: w.admins && !!who.email && !!who.perms?.admin })),
@@ -367,7 +373,8 @@ export async function webChatMe(env, who) {
   });
 }
 
-// POST /api/chat/send { text }
+// POST /api/chat/send { text, backend? }
+// backend: on a network, which of its servers it's for, or '*' for all of them at once, which only the server's admins may send.
 export async function sendWebChat(request, env, url, who) {
   // Only this page may post here (a JSON body also can't be sent cross-site without CORS allowing it).
   const origin = request.headers.get('Origin');
@@ -384,11 +391,11 @@ export async function sendWebChat(request, env, url, who) {
     return json({ error: who.email ? `${who.email} isn’t linked to a player yet (connect it in game with /mcstats connect, or an admin links it on Admin → Players), so it can’t send chat` : 'not signed in with an email' }, 403);
   }
   if (player.left_out) return json({ error: LEFT_OUT, reason: 'group' }, 403);
-  let text;
+  let text, where;
   try {
     const raw = await request.text();
     if (raw.length > 4096) return json({ error: 'too large' }, 413);
-    text = JSON.parse(raw).text;
+    ({ text, backend: where } = JSON.parse(raw));
   } catch {
     return json({ error: 'bad json' }, 400);
   }
@@ -403,7 +410,7 @@ export async function sendWebChat(request, env, url, who) {
   const backends = (await shownBackends(env.DB).catch(() => [])).map((b) => b.id);
   const command = parseCommand(text, backends);
   if (command?.error) return json({ error: command.error, reason: 'command' }, 400);
-  const to = command?.to ?? null;
+  let to = command?.to ?? null;
   if (to != null) text = command.text;
   if (command && to == null) {
     if (!(await mayWhisper(env.DB)).send) return json({ error: 'Whispers from the website are switched off on this server.', reason: 'command' }, 403);
@@ -429,6 +436,14 @@ export async function sendWebChat(request, env, url, who) {
     }
     const whisper = await deliverWhisper(env, { sender, target: r.to, text: command.text, via: 'web' });
     return json({ ok: true, whisper, where: r.where, unsure: !!r.unsure });
+  }
+
+  // on a network, to the server picked on the Chat log; to all of them only from its admins
+  if (backends.length > 1 && to == null) {
+    if (where != null && where !== EVERYWHERE) {
+      if (!backends.includes(where)) return json({ error: 'That isn’t one of this network’s servers.', reason: 'server' }, 400);
+      to = where;
+    } else if (!who.perms?.admin) return json({ error: 'Select a server to send chat in. Only admins can send to all of them.', reason: 'server' }, 403);
   }
 
   const began = Date.now();

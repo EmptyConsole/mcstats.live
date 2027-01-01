@@ -1264,8 +1264,9 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   The mod (2.38.0) doesn't send them the "tracked by mcstats.live" message again. Without an answer within its 5 seconds, it does.
 - **Messages from the whole network.** The mod's message to everyone every 15 minutes goes out on every backend at once (2.38.0:
   15-minute rounds of the clock, starting at a moment worked out from the page's address), logged by each under the same id
-  (`notice-<round>`). The chat log so keeps it once, with `*` as its backend (`EVERYWHERE` in `src/stats/backends.js`), tagged **All**.
-  With one server picked it isn't shown.
+  (`notice-<round>`). The chat log so keeps it once, with `*` as its backend (`EVERYWHERE` in `src/stats/backends.js`), tagged **All**,
+  and every backend's own chat has it too (`backendWhere`'s `everywhere`). A message sent from the website or Discord to all of them is kept the
+  same way: only one backend logs it, and the server's object remembers for a minute that it went to all (`noteBroadcast`, `wasBroadcast`).
 - **Reading one backend.** `?backend=<id>` on `/api/leaderboard` (from `stints`), `/api/snapshots`, `/api/hourly`,
   `/api/sessions`, `/api/chat`, `/api/chat/search`, `/api/combat` and `/api/combat/log` gives that backend's figures. On `/api/status`
   it does for the season's totals (players seen, time played; `backendTotals`), and on `/api/insights` for all of it (this week vs last week, new and
@@ -1283,10 +1284,16 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   **Share** off a network). Split like that, its key and tooltip give only the names; that they're 1-hour averages is said once, beside the range.
   Daily activity starts on By server on a network, else on By team where there are teams, else on Active vs AFK (`dailyMode`).
   A card offers only the backends with something to show on it this season, in the range picked or not.
+- **The Chat log's tabs.** Between Players online and the log is a tab for each backend with how many are on it, and **All servers**
+  (app.js `renderServerTabs`). They're the same pick as the top bar's menu (`BK`, `pickServer`), but switch in place, keeping to the time being
+  read (`switchChat`). Opened with no backend picked, the Chat log shows the one with the most players (`openOnServer`); that isn't kept as a pick, so the other
+  pages still show every server, and someone who picks All servers keeps it until they close the tab. Players online has that backend's players in its
+  colour; on All servers it has each backend stacked (**By server**) or one line (**All**). Lines and chips have their server's tag only on All servers.
 - **Web chat and Liveview.** Each backend has its own `ServerLink` (`link:<id>`) and `LiveRelay` (`live:<id>`); the
   unnamed backend keeps `server`, so a single server's objects are what they always were. A message from the website
-  goes to every connected backend, with `log: false` to all but the first so the chat log has it once; `/to <backend>
-  <message>` sends to one, and a whisper goes to the backend the player is on (Presence's `where`). Liveview shows
+  goes to the backend picked on the Chat log, or watched in Liveview (`backend` in `POST /api/chat/send`). On All servers only the server's admins can send:
+  theirs goes to every connected backend, with `log: false` to all but the first so the chat log has it once. `/to <backend>
+  <message>` sends to one from anywhere, and a whisper goes to the backend the player is on (Presence's `where`). Liveview shows
   one backend's world, picked in its bar (`?backend=` on every `/api/liveview` request). Two servers sending under
   one name keep replacing each other's link; `ServerLink` counts those swaps, and Admin → Network warns.
 - **Seasons.** A season applies to every backend unless Admin → Server → Seasons sets "Applies to" one
