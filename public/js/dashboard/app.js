@@ -8718,7 +8718,9 @@ function renderCombatLeaderboard() {
       remember('combatSort', `${combat.sort.key}:${combat.sort.dir}`);
       renderCombatLeaderboard();
     });
-    head.append(el('th', { class: `sortable${c.key === 'name' ? '' : ' num'}${on ? ' sorted' : ''}`, 'aria-sort': on ? (dir < 0 ? 'descending' : 'ascending') : 'none' }, btn));
+    head.append(el('th', { class: `sortable${c.key === 'name' ? '' : ' num'}${on ? ' sorted' : ''}`, 'aria-sort': on ? (dir < 0 ? 'descending' : 'ascending') : 'none',
+      // on a phone the number columns are as narrow as the English words; a longer one (Убийства, Éliminations) says how long it is
+      style: c.key !== 'name' && btn.textContent.length > 6 ? `--len:${btn.textContent.length}` : null }, btn));
   }
 
   const tbody = el('tbody');

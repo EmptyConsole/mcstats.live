@@ -364,6 +364,10 @@ a { color: inherit; }
 @media (max-width: 420px) {
   .home .top-right .btn { padding-left: 9px; padding-right: 9px; }
 }
+/* on a phone the bar keeps to one row: where it can't (it's measured, home.js), it leaves out Link a new server, which is
+   the big button just below. Under 400px no language has the room, so that doesn't wait for the script. */
+@media (max-width: 600px) { .home .top.bar-tight .top-right .btn-primary { display: none; } }
+@media (max-width: 400px) { .home .top-right .btn-primary { display: none; } }
 
 
 .live .dot {
@@ -793,7 +797,7 @@ tr.link:hover td { background: var(--hover); }
 /* no overscroll containment: at either end of the list the wheel carries on scrolling the page, as on the landing page */
 .lb-scroll { overflow-y: auto; scrollbar-color: auto; } /* not body's: Chrome draws the bar below only when this is auto */
 /* drawn by the page so it shows all the time, even where the system hides scroll bars until you scroll */
-.lb-scroll::-webkit-scrollbar { width: 4px; }
+.lb-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
 .lb-scroll::-webkit-scrollbar-track { background: transparent; }
 .lb-scroll::-webkit-scrollbar-thumb { background: var(--edge); }
 .lb-scroll:hover::-webkit-scrollbar-thumb { background: var(--muted); }
@@ -2141,6 +2145,8 @@ a.pcb-who:hover { text-decoration: underline; }
   .cb-table th.num { width: 46px; }
   .cb-table th.num:nth-child(4) { width: 58px; }
   .cb-table th.num:nth-child(5) { width: 50px; }
+  .cb-table th.num[style*="--len"] { width: calc(var(--len) * 7.2px + 10px); }
+  .cb-table th.num.sorted[style*="--len"] { width: calc(var(--len) * 7.2px + 24px); }
   .cb-table th.sortable button { padding: 5px 4px; gap: 3px; }
   .cb-table th.sortable:not(.sorted) .sort-arrow { display: none; }
   .cb-table td { padding-left: 4px; padding-right: 6px; }

@@ -1475,10 +1475,12 @@
     }
     // the bar holds what fits in this language at this width (public/style.css, .bar-tight): it's measured, since
     // the buttons and links are much longer in some languages than others
-    const barLeft = document.querySelector('.top-left');
+    const barLeft = document.querySelector('.top-left'), barRight = document.querySelector('.top-right');
     const fit = () => {
       top.classList.remove('bar-tight', 'bar-tighter');
       if (wide.matches) for (const c of ['bar-tight', 'bar-tighter']) if (barLeft.scrollWidth > barLeft.clientWidth) top.classList.add(c);
+      // on a phone the buttons at the right go onto a second row when they don't fit, which makes their box taller than one
+      if (!wide.matches && barRight.offsetHeight > 48) top.classList.add('bar-tight');
       if (marked) place(marked);
     };
     const fits = new ResizeObserver(fit);
