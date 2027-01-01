@@ -5793,6 +5793,9 @@ const CHAT_GROUP_MS = 5 * 60_000; // one player's lines within this of each othe
 const CHAT_POLL_MS = 10_000;
 const CHAT_CHECK_MS = 60_000; // the same while new lines are pushed here (live online list, below): only to be sure none was missed
 
+// The newest chat message this browser has seen is kept for each server: every server numbers its own messages, so one
+// server's number says nothing about another's.
+const CHAT_SEEN_KEY = `mcs-chat-seen:${MCS.slug || ''}`;
 const chat = {
   messages: [], // in time order: { id, ts (ms), kind, uuid, name, text }
   lines: [], // one per message, in order: { el, ts, id } — for finding what's on screen
@@ -5809,7 +5812,7 @@ const chat = {
   askedAt: 0, // when the server was last asked for what's new
   missed: false, // new lines came at a moment they couldn't be added: ask for them
   unread: 0, // player messages newer than the last one seen at the bottom of the log, per the server
-  seenId: (() => { try { const v = Number(localStorage.getItem('chatSeen')); return v > 0 ? v : null; } catch { return null; } })(),
+  seenId: (() => { try { const v = Number(localStorage.getItem(CHAT_SEEN_KEY)); return v > 0 ? v : null; } catch { return null; } })(),
   newFrom: null, // messages after this id get a "New" divider (unread when the page was opened)
   t: null, // the time the chat is scrolled to (seconds)
   win: null, // the graph's window: the live 24h, or one whole day
@@ -6459,7 +6462,7 @@ function markSeen() {
   if (DUMMY || archived() || $('#view-chat').hidden || document.hidden || !chat.loaded || search.shown || chat.moreAfter || fromBottom() > 60) return;
   if (chat.seenId == null || chat.maxId > chat.seenId) {
     chat.seenId = chat.maxId;
-    remember('chatSeen', String(chat.maxId));
+    remember(CHAT_SEEN_KEY, String(chat.maxId));
   }
   if (chat.unread) {
     chat.unread = 0;
@@ -6486,7 +6489,7 @@ async function checkUnread() {
   if (chat.seenId == null) {
     const res = await api(`/api/chat?since_id=${Number.MAX_SAFE_INTEGER}&limit=1`);
     chat.seenId = chat.countedTo = res.max_id;
-    remember('chatSeen', String(res.max_id));
+    remember(CHAT_SEEN_KEY, String(res.max_id));
     return;
   }
   const res = await api(`/api/chat?since_id=${Number.MAX_SAFE_INTEGER}&limit=1&unread_since=${chat.seenId}`);
@@ -6518,7 +6521,7 @@ function takeChat(res) {
     chat.unread = 0;
     if (chat.seenId == null || chat.maxId > chat.seenId) {
       chat.seenId = chat.maxId;
-      remember('chatSeen', String(chat.maxId));
+      remember(CHAT_SEEN_KEY, String(chat.maxId));
     }
   } else chat.unread = res.unread ?? 0;
   renderUnread();

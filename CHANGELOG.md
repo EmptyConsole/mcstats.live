@@ -24,6 +24,16 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2026-12-31 · automagicle
+
+### Chat log: unread messages are counted for each server on its own
+
+#### Website
+
+- The unread count and the **New** line are right again for anyone who opens more than one server's pages in the same browser. They shared one
+  place in the chat, so a server could show 99+ with nothing new, or nothing with plenty. What's already in each chat counts as read the
+  first time you open that server again.
+
 ## 2026-12-31 · ShyGuyGameDev · 10x commits
 
 ### Light mode: names in a pale team or group color can be read
