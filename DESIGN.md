@@ -556,8 +556,8 @@ Short and functional: 0.2–0.35s, `cubic-bezier(0.2, 0.8, 0.3, 1)` (a slight ov
 `…, 1.2)`, for badges popping in). Numbers roll like an odometer. Everything is switched off under
 `prefers-reduced-motion: reduce`.
 
-A click on a server page's empty background gives off 14 square pixels, 2 to 4px, that spread about 30px and are gone in under a
-second (app.js, "update effects"). They're shades of the accent, varied in saturation and brightness; with one server of a network picked,
+A click on a server page's empty background gives off 14 square pixels, 2 to 4px, that spread about 40px and are gone in under a
+second, however quickly the clicks follow each other (app.js, "update effects"). They're shades of the accent, varied in saturation and brightness; with one server of a network picked,
 of that server's color; and on **Online now** (the tile and the box under it) with all servers shown, of every server's. A click that does
 anything gives off none: on a control, a link, a picture or text, one that opens, closes or picks something, or the end of a drag.
 

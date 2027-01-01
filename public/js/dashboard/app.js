@@ -1549,7 +1549,7 @@ const burstUp = (node) => fx.burst(node.getBoundingClientRect(), {
 // server of a network picked, of that server's colour; and where the page says who's online on all of them, of every server's.
 {
   const CLICKABLE = 'a, button, input, select, textarea, label, summary, option, img, canvas, video, iframe, [contenteditable], [role="button"], [role="option"], [role="slider"], .tooltip, .toast, .lv-stage, .rw-stage, .ld-stage';
-  const MOST = 160; // particles at once, however fast someone clicks
+  const MOST = 600; // particles at once, however fast someone clicks
   // any CSS colour -> [r, g, b], as the browser paints it
   const cv = document.createElement('canvas');
   cv.width = cv.height = 1;
@@ -1594,6 +1594,9 @@ const burstUp = (node) => fx.burst(node.getBoundingClientRect(), {
     if (down) seen.observe(document.body, { subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter: ['hidden', 'class', 'open', 'aria-expanded', 'aria-pressed', 'aria-selected'] });
   }, true);
   window.addEventListener('pointercancel', () => { seen.disconnect(); down = null; }, true);
+  // Clicks in quick succession each give off their own: without this the browser takes them for a double click, and selects
+  // whatever words are nearest.
+  window.addEventListener('mousedown', (e) => { if (down && e.detail > 1 && !onText(e.target, e.clientX, e.clientY)) e.preventDefault(); });
   // (on the window, so everything else on the page has had the click first)
   window.addEventListener('click', (e) => {
     note(seen.takeRecords());
@@ -1602,7 +1605,7 @@ const burstUp = (node) => fx.burst(node.getBoundingClientRect(), {
     down = null;
     if (!from || did || !e.detail || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || reducedMotion()) return;
     if (Math.hypot(x - from[0], y - from[1]) > 4 || !(t instanceof Element) || t.closest(CLICKABLE)) return; // dragged, or let go elsewhere
-    if (!['auto', 'default'].includes(getComputedStyle(t).cursor) || onText(t, x, y) || !(getSelection()?.isCollapsed ?? true)) return;
+    if (!['auto', 'default'].includes(getComputedStyle(t).cursor) || onText(t, x, y)) return;
     if (fx.count() > MOST) return;
     const dark = getComputedStyle(document.documentElement).colorScheme === 'dark';
     const base = colorsAt(t).map(rgbOf);
@@ -1610,7 +1613,7 @@ const burstUp = (node) => fx.burst(node.getBoundingClientRect(), {
     const n = 14, turn = Math.random() * 6.28;
     for (let i = 0; i < n; i++) {
       // all the way round, unevenly, a little more up than down, then drifting down as they fade
-      const a = turn + ((i + Math.random() * 0.9) / n) * 6.28, v = 35 + Math.random() * 85;
+      const a = turn + ((i + Math.random() * 0.9) / n) * 6.28, v = 48 + Math.random() * 112;
       const vx = Math.cos(a) * v, vy = Math.sin(a) * v - 18;
       fx.spark(x - 1 + Math.cos(a) * 4, y - 1 + Math.sin(a) * 4, { colors: [shade(base[i % base.length], dark)], vx: [vx, vx], vy: [vy, vy], g: 90, life: [380, 850], size: [2, 4] });
     }

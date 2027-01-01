@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · automagicle · 3x commits
+## 2026-12-31 · automagicle · 4x commits
+
+### Clicks on the empty background: quick clicks each give off pixels, and they spread a little further
+
+#### Website
+
+- Clicking an empty part of a server's page twice quickly gives off pixels both times, and no longer selects the text nearby. They
+  also spread a little further.
 
 ### Networks: the top bar keeps its brightness in a server's color, and clicks on the empty background give off pixels
 
