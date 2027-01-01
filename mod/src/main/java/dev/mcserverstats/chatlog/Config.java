@@ -10,7 +10,7 @@ import java.util.Properties;
 import dev.mcserverstats.liveview.LiveSettings;
 
 // config/mcstats-chat.properties. Created with blank values on first start; edits are
-// picked up within a few seconds, without a restart. The only thing an owner fills in is token: every server
+// picked up within a few seconds, without a restart. The only thing it needs is token, which /mcstats setup fills in (2.39.0, Setup): every server
 // uploads to the same address (the key says which server it is), so url isn't in the file. A url= line still
 // wins when there is one: files made before 2.6.1 have it, and a test copy of the site needs it. Files made before
 // 2.6.2 also have access_client_id / access_client_secret (for the old dashboard behind Cloudflare Access); they're
@@ -47,13 +47,14 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 			# Saved changes are picked up within a few seconds; no restart needed. Updating the mod
 			# keeps this file as it is.
 
-			# This server's key, from the dashboard's setup page (/new, "Connect the mod"). It starts with mcs_
-			# and is shown once; making a new one there stops the old one at once.
+			# This server's key. You don't need to fill it in: run the /mcstats setup command from your setup page
+			# (https://mcstats.live/new) in the server console, and the mod writes it here. If you can't run commands,
+			# put the setup code here instead, like token=ABCD-1234, and the mod swaps it for the key (2.39.0).
 			token=
 
-			# Networks (2.18.0): running several servers behind a proxy (Velocity, BungeeCord) on one mcstats page? Use
-			# the same token on each, and give each one a different name here, like lobby or survival (lowercase
-			# letters, digits, _ and -). Leave it blank on a single server.
+			# Networks (2.18.0): running several servers behind a proxy (Velocity, BungeeCord) on one mcstats page? Give
+			# each one a different name here, like lobby or survival (lowercase letters, digits, _ and -), or add it to
+			# the setup command: /mcstats setup ABCD-1234 survival. Leave it blank on a single server.
 			backend=
 
 			# Log what players say in chat (and /say and /me), for the page's Chat log. false = players' messages
@@ -135,15 +136,32 @@ record Config(String url, String token, boolean recordChat, boolean systemMessag
 			auto_restart=off
 			""";
 
+	// Whether there's a key to send with. A setup code in its place isn't one yet (Setup swaps it).
 	boolean ready() {
-		return !token.isEmpty();
+		return !token.isEmpty() && Setup.code(token) == null;
+	}
+
+	// Puts a key in the file (and, on a network, this server's name), leaving every other line as it is.
+	static void link(Path file, String token, String backend) throws IOException {
+		String text = Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : TEMPLATE;
+		text = set(text, "token", token);
+		if (backend != null && !backend.isEmpty()) text = set(text, "backend", backend);
+		Files.createDirectories(file.getParent());
+		Files.writeString(file, text, StandardCharsets.UTF_8);
+	}
+
+	private static String set(String text, String key, String value) {
+		String line = key + "=" + value;
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^(\uFEFF?)[ \t\f]*" + key + "(?:[ \t\f]*[=:].*|[ \t\f]*)$").matcher(text);
+		if (m.find()) return m.replaceAll(r -> java.util.regex.Matcher.quoteReplacement(r.group(1) + line));
+		return (text.isEmpty() || text.endsWith("\n") ? text : text + "\n") + line + "\n";
 	}
 
 	static Config load(Path file) throws IOException {
 		if (!Files.exists(file)) {
 			Files.createDirectories(file.getParent());
 			Files.writeString(file, TEMPLATE, StandardCharsets.UTF_8);
-			ChatLogMod.LOG.warn("Created {}. Fill in token to start sending chat.", file);
+			ChatLogMod.LOG.info("Created {}.", file);
 		}
 		// Files saved by some web panels and Windows editors start with a byte-order mark,
 		// which would otherwise become part of the first key.

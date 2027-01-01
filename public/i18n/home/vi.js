@@ -36,7 +36,7 @@ window.MCS_HOME_I18N = { lang: 'vi', strings: {
   "We’d love to partner with your Minecraft servers and work with you on custom features for your stats pages. Message us on Discord or shoot us an email!": "Chúng tôi rất muốn hợp tác với các máy chủ Minecraft của bạn và cùng làm các tính năng riêng cho trang thống kê của bạn. Nhắn cho chúng tôi trên Discord hoặc gửi email nhé!",
   "Email": "Email",
   "Give your server a page": "Tạo trang cho máy chủ của bạn",
-  "Install the mod, paste in one key, and it’s live.": "Cài mod, dán một khóa, và trang đã hoạt động.",
+  "Install the mod, run one command, and it’s live.": "Cài mod, chạy một lệnh, và trang đã hoạt động.",
   "Terms": "Điều khoản",
   "Privacy": "Quyền riêng tư",
   "Security": "Bảo mật",

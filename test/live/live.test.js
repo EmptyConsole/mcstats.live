@@ -60,7 +60,7 @@ describe('the status check', () => {
 
 describe('a server with no address', () => {
   it('records sessions from the mod’s list alone, from its first upload on', async () => {
-    const a = await makeServer('noaddr-a');
+    const a = await makeServer('noaddr-a', { linked: false });
     expect(await runInDurableObject(tenant(a), (_o, s) => s.storage.getAlarm())).toBe(null);
     // no address means nothing to ping: the status API must not be asked
     const asked = [];

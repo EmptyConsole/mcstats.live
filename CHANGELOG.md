@@ -24,6 +24,25 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2027-01-01 · automagicle
+
+### Mod 2.39.0: link a server with one command, /mcstats setup; pages nobody uses are deleted, after two emails
+
+**Breaking:** pages nobody uses are now deleted, and a page with no Minecraft server linked to it can't be opened. Link yours, or keep its mod running, and nothing changes.
+
+#### Website
+
+- **Linking a server is one page with one command**, like `/mcstats setup ABCD-1234` (needs mod 2.39.0). There's no key to copy or file to edit. The download and the command stay there, the same each time, until the server is linked; then the page moves on by itself.
+- Until a Minecraft server is linked, a server's address sends its owner to setup, and tells anyone else that it isn't linked yet. It isn't in search engines either.
+- **Pages nobody uses are deleted**, to save space: 7 days after they're made if no Minecraft server is linked, or 30 days after the mod was last heard from. The owners get two emails first, the last a day before, and the date is on setup, **Your servers** and the server's own pages (for its admins). Once the mod connects, the page stays.
+- Linked servers can get a new command in Setup, for another server of a network or a new host, and can unlink every server if someone else may have the key.
+- The [Terms of Service](https://mcstats.live/terms) and [Privacy Policy](https://mcstats.live/privacy) change on January 3 to say all this. The terms also say that we may close or delete any server, in an emergency without notice.
+- Internal → Site analytics: **Where setup stops** follows the new steps: didn't get the mod, got it, ran the command, linked.
+
+#### Mod 2.39.0
+
+- `/mcstats setup <code>` links the server and saves its key by itself, and the console and operators are told how while it isn't linked. Linked servers keep working. [Details](mod/CHANGELOG.md#2390-2027-01-01)
+
 ## 2027-01-01 · ShyGuyGameDev
 
 ### Site analytics: the Growth boxes say which dates they compare

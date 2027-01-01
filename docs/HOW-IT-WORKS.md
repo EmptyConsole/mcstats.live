@@ -129,8 +129,8 @@ without stopping the mod like this:
    Uploads from the mod wait (it keeps them) until the copy is checked; the script prints each table's row count
    on both sides and only finishes if they all match.
 4. Give players `/join`, the name `eggsmp` and the join password. Old links to `/s1/` go to `/eggsmp/s1`.
-5. When you're ready, make the first server a key of its own on `/new` (signed in to the owner's account) and put it
-   in the mod's `token=`; then the old `CHAT_INGEST_TOKEN` secret can be deleted.
+5. When you're ready, link the first server with the command on `/new` (signed in to the owner's account), which gives it a
+   key of its own; then the old `CHAT_INGEST_TOKEN` secret can be deleted.
 
 ## How servers are kept apart
 
@@ -143,11 +143,12 @@ without stopping the mod like this:
   it could be a web page on the site's own address. The emails `/mcstats connect` sends are counted by address (5 a day)
   and by server (200 a day), not only by player, since the mod says who the player is (`src/accounts/connect.js`).
 - **The directory** (`DIRECTORY`, a D1 database: `directory-migrations/`) says which servers exist (slug, name,
-  hashed join password, hashed mod key, owner, created date) and holds the mcstats accounts (email, hashed password,
+  hashed join password, hashed mod key, hashed setup code, owner, created date, when it was linked) and holds the mcstats accounts (email, hashed password,
   hashed session tokens, Google sign-in links and account pictures: see [Sign-in](#sign-in)). No stats. A D1 database rather than one directory object,
   because every page load looks a server up and one object would make every request in the world wait in one line.
 - **Which server** a request is for is decided once, in the Worker (`src/index.js`): from the address (`/<server>`)
-  for pages, and only from the key (`mcs_<server id>_…`) for the mod. A server named in a body or query string is ignored.
+  for pages, and only from the key (`mcs_<server id>_…`) for the mod, which gets that key for a setup code
+  ([Linking a server](#linking-a-server)). A server named in a body or query string is ignored.
 - **Addresses**: servers sit at the top of the site (`/<server>`), beside its own pages (`/join`, `/new`, …:
   `SITE_PATHS` in `src/core/directory.js`, which always win). They used to be at `/s/<server>/`: those addresses redirect
   for good (301, or 308 for a request with a body), keeping the rest of the address, and a viewer cookie made at the
@@ -1419,14 +1420,61 @@ everything already recorded and nothing is rewritten; delete the row and the acc
 messages still show the name they were sent under (with the main account's team color). Admins do this on
 Admin → Players, where a player's row lists the accounts that merge into it.
 
+## Linking a server
+
+`/new` has four steps: an account, naming the server (which makes it), linking, and sharing. The Link step has everything on one
+page: the mod's download, where it goes, and a command to run on the Minecraft server, `/mcstats setup ABCD-1234`. It stays
+there, the same each time, until the mod has sent something; then the page moves on by itself.
+
+- **The code** (`src/accounts/linking.js`) is worked out from `SESSION_SECRET`, the server's id and a number (`setup_codes.n` in the
+  directory), so it can always be shown again though only a keyed hash of it is stored. It works for as long as the server isn't
+  linked, and for 24 hours after (`LINKED_FOR`), for a network's other servers. Then its owner can make another on the same step.
+- **The mod** (2.39.0, `Setup.java`) sends it to `POST /api/ingest/setup` and gets `{ key, name, page, backend }`. Each Minecraft
+  server gets a key of its own (`Tenant.addKey`), so a second one doesn't stop the first; the key it had before is sent along
+  and stops working, unless it's a network's shared one. Only wrong codes are rate limited (30 in 10 minutes an address),
+  since hosts put many servers behind one address. `POST /api/site/servers/<server>/key` still makes a key to put in the
+  file by hand, for scripts and older mods.
+- **Until then there's no page** (`isLinked` in `src/accounts/expiry.js`): a server's address sends its owner to `/new` and shows
+  anyone else who may see it that it isn't linked yet (`src/pages/unlinked.js`). It isn't in the sitemap. The directory's
+  `servers.linked_at` is when the mod first sent something, said by the server's own object (`syncLinked`).
+
+To try the steps without signing in, run `wizard-preview` (`scripts/dev/wizard-preview.mjs`).
+
+## Pages nobody uses
+
+`src/accounts/expiry.js`, run by the hourly cron. Any upload from the mod stops it.
+
+| | First email | Second email | Deleted |
+| --- | --- | --- | --- |
+| **Never linked** | 48 hours after the page was made | a day before | 7 days after it was made, and at least 5 after the first email |
+| **Mod not heard from** | after 23 days | a day before | after 30 days, and at least 7 after the first email |
+
+- The emails go to the owners who have accounts (`src/accounts/expirymail.js`). One that can't be sent is tried again each hour,
+  and the date moves with it: nothing is deleted that wasn't emailed about twice.
+- The server's own object keeps how far it has got (the `EXPIRY` setting), and checks for itself before it empties itself
+  (`Tenant.expire`).
+- The date is on `/new` and `/servers`, and for an inactive server's admins at the top of its pages from 7 days on (`MCS.expiry`).
+- The server from before servers had their own (`LEGACY`), and one still being copied in, are never deleted.
+
+**Servers from before this** aren't emailed or deleted, and no date is shown for them, until someone who runs the site says so.
+Those are the ones made before `expiry_from` (in the directory's `site_settings`) and never linked, and the ones whose mod had
+already been quiet for 23 days then. To start with the first kind, which are emailed on the next hourly run and deleted 5 days
+later at the earliest:
+
+```bash
+npx wrangler d1 execute mcstats-directory --remote --command "INSERT INTO site_settings (key, value, set_by, set_at) VALUES ('expiry_old', 'unlinked', 'operator', unixepoch()) ON CONFLICT (key) DO UPDATE SET value = excluded.value, set_at = excluded.set_at"
+```
+
+`'unlinked,inactive'` starts both. Taking a kind out again stops new emails, but not servers already emailed.
+
 ## Getting the mod
 
 The jars are in `public/downloads/` (kept in git, so a deploy from a push serves them): `mcstats-fabric-*.jar` is the
 Fabric mod (`mcstats-chat-*.jar` up to 2.17.0, when it was renamed so the names say the edition), `mcstats-paper-*.jar` the Paper plugin and `mcstats-forge-*.jar` the Forge mod. People find them at
 **`/mod`**: first "What does your Minecraft server run?" (Fabric, Paper or Forge, three cards; the pick is remembered in
 the browser), then that edition's download, what
-the server needs (read from the mod itself) and where the key comes from. /new asks the same question on its install step but
-lists only the download and where it goes, with the config file's path for the edition picked. On **Admin → Mod and commands** the edition starts on the one the
+the server needs (read from the mod itself) and how it's linked. /new asks the same question on its Link step but
+lists only the newest version's download and where it goes ([Linking a server](#linking-a-server)). On **Admin → Mod and commands** the edition starts on the one the
 server needs (`modEdition` in `src/admin/admin.js`): what its mod says while connected (the WebSocket's User-Agent ends in
 `Paper` or `Forge`; the uploads' names no edition and is never read as one), else what the status ping says the server
 runs ("Paper 1.21.4", kept by `src/stats/poll.js softwareFrom`), else what the mod said when it last connected. Update notices
@@ -1634,6 +1682,7 @@ engines are kept out (`X-Robots-Tag`, a robots tag, and `/robots.txt`). `/site-a
 | `/internal/github` | who has been committing |
 | `/internal/servers` | **Servers and limits**: every server with its tier, when its mod was last heard from (or **never linked**) and what it has used of its [limits](#usage-limits). Tier, single limits, and whether it's under **Our partners** on the landing page are changed here |
 | `/internal/servers/partners` | its second part, **Partners**: the order of the servers on the landing page, and which two are on `/join`. Seen and changed by the same accounts |
+| `/internal/servers/messages` | its third, **Messages**: an email to a server's owners from mcstats.live (`src/site/messages.js`). Whoever writes it never sees their addresses, only how many it went to; replies go to consoleempty@gmail.com. Sending takes the right to change servers |
 | `/internal/changelog` | **Changelog**: every commit, with its tags, and filters for time, website or mod, tag, and who. Whoever was given the page can change a commit's tags |
 | `/internal/roles` | which accounts see which of these, and who may change servers: super admins only |
 
@@ -1699,7 +1748,7 @@ because they live behind sign-in or inside each server's own objects. Nothing on
 | Growth | The last 7 days against the 7 days before those, in percent: Minecraft players seen, about how many different ones, active servers (a player was on), accounts used, page views and people (estimated). Players and servers are counted up to now; accounts, page views and people are kept by the day, so theirs are the last 7 finished days, without today (`dayTile` in `public/js/site/site-analytics.js`); accounts and servers, total and above your baseline, as charts with the baseline as a dashed line; about how many different Minecraft players there had been by each day, as a chart, and again without imported history | players and active servers: each server's sessions, by the census (`d7` and `p7`, `week` in `aggregate`); different players: the census's sketches (`different`; the chart's `days` from each player's first day on each server, UTC); accounts: `accounts_active` in `site_snapshots`; page views: Cloudflare's daily count for the zone, UTC days, bots included (`pageViewWeeks` in `src/site/performance.js`, with `CF_STATS_TOKEN`); people: `gap:` counters in `site_counts`, and active accounts from each day's snapshot (`weekSeen`); `accounts.created_at`, `servers.created_at` (whole history); baselines in `site_baselines` |
 | People | Devices by day, week and month (signed in, never signed in, opened a dashboard, new), an estimate of people, and devices on light vs dark (the site's theme and the system setting) | `site_counts` from `public/js/analytics/visit.js`; active accounts from `accounts.seen_day` |
 | Accounts | Active today, this week, this month; what accounts are across servers (player only, admin only, owner only, mixed, in no server); servers per account; members invited by email with no account yet | the census, matched against `accounts` |
-| Servers | Where setup stops: the last step of /new each server reached, or that its mod connected (`setupStop` in `src/site/census.js`), for servers made in the last 7 or 30 days or all; from created to active (finished setup, mod connected, active in 30 days, 7 days, 24 hours, players on now); public or private, address set, Discord linked; members and Minecraft players per server; players (added up, and about how many different ones) and chat lines across the site | the census and the directory |
+| Servers | Where setup stops: how far each server got in being linked: didn't get the mod, got it, ran the command, or linked (`setupStop` in `src/site/census.js`), for servers made in the last 7 or 30 days or all; from created to active (finished setup, mod connected, active in 30 days, 7 days, 24 hours, players on now); public or private, address set, Discord linked; members and Minecraft players per server; players (added up, and about how many different ones) and chat lines across the site | the census and the directory |
 | Mod | Servers with the mod connected now and this week; versions in use (and how many are on the latest); Minecraft versions; downloads by day and by jar | the census (each server's mod connection), `site_counts` |
 | Discord bot | Discord servers the bot is in (Discord's own count), how many are linked to a server, feeds switched on, Discord users linked to players | `GET /applications/@me`, `discord_guilds`, the census |
 | Trends | Active servers, players this week, accounts active this month, servers with the mod connected, one point a day | `site_snapshots` |

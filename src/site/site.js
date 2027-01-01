@@ -14,11 +14,12 @@
 //                                     with the address can look; the password is then optional)
 //   GET  /api/site/servers/<slug>     the server as its setup sees it
 //   POST /api/site/servers/<slug>/step      { step }   how far setup has got (to pick it up again)
-//   POST /api/site/servers/<slug>/key       a new mod key, shown once; the old one stops working at once
+//   POST /api/site/servers/<slug>/code      a new setup code; the one before stops working (src/accounts/linking.js)
+//   POST /api/site/servers/<slug>/key       a new mod key, for a file filled in by hand; the old one stops working at once
 //   POST /api/site/servers/<slug>/settings  { NAME, MC_SERVER, PUBLIC, TZ_NAME, CURRENT_SEASON, …, password, confirm }
 //   POST /api/site/servers/<slug>/invite    { email, role }  add an admin or member, and email them
 //   POST /api/site/servers/<slug>/joinlink  { on }     a new join link (the one before stops working), or none (src/accounts/joinlink.js)
-//   POST /api/site/servers/<slug>/open      let in to the server's own pages (the viewer cookie)
+//   POST /api/site/servers/<slug>/open      let in to the server's own pages (the viewer cookie), once it's linked
 //   POST /api/site/servers/<slug>/discard   start over: the server is thrown away, if the mod has never sent
 //                                           anything (its name and address are free again). Its owner only.
 //   GET  /api/site/mine, POST /api/site/mine/order, /mine/remove   the account's own list of servers (src/accounts/myservers.js)
@@ -36,11 +37,16 @@ import { ipKey, limit, tooMany } from '../core/limiter.js';
 import { sendEmail } from '../accounts/email.js';
 import { isSuper } from '../accounts/roles.js';
 import { handleMine, noteServer, saveServer } from '../accounts/myservers.js';
+import { expiryOf, expiryPolicy, expiryShown, isLinked } from '../accounts/expiry.js';
+import { setupCode } from '../accounts/linking.js';
 import { cleanTz, json } from '../core/util.js';
 
 export const JOIN_FAILED = 'That server name and password don’t match.';
 export const NO_PUBLIC = 'No public server is called that. For a private server, type its password too.';
-const STEPS = 5; // the /new wizard's steps (public/js/site/site.js STEPS); reaching the last one means setup is done
+const STEPS = 4; // the /new wizard's steps (public/js/site/site.js STEPS): account, name, link, finish
+// How far its owner has got, as the directory's wizard table keeps it: 3 on the Link step, 4 once they've downloaded the mod there,
+// and 5 when they've seen the last step. (Site analytics' "Where setup stops" reads it: src/site/census.js.)
+const DOWNLOADED = 4, FINISHED = 5;
 
 const withCookies = (body, cookies, status = 200) => {
   const headers = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -147,7 +153,7 @@ export async function handleSite(request, env, url) {
     if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
     if (!email) return json({ email: null, servers: [], max });
     const servers = await serversOwnedBy(env, email);
-    return json({ email, max, super: isSuper(env, { email }), servers: servers.map((s) => ({ slug: s.slug, name: s.name, step: Math.min(STEPS, s.step ?? STEPS), created_at: s.created_at })) });
+    return json({ email, max, super: isSuper(env, { email }), servers: servers.map((s) => ({ slug: s.slug, name: s.name, linked: s.linked_at != null, step: s.linked_at != null ? STEPS : STEPS - 1, finished: s.linked_at != null && (s.step ?? FINISHED) >= FINISHED, created_at: s.created_at })) });
   }
 
   if (!email) return json({ error: 'Sign in first.', reason: 'signed_out' }, 401);
@@ -217,7 +223,7 @@ export async function handleSite(request, env, url) {
     const tz = cleanTz(r.b.tz) || cleanTz(request.cf?.timezone);
     await tenantStub(env, id).setup({ slug, name, owner: email, settings: { PUBLIC: visibility === 'public' ? '1' : '', INDEXABLE: visibility === 'public' ? '1' : '', ...(tz && { TZ_NAME: tz }), ...(r.b.fresh === true && { DATA_NOTE: '0' }) } });
     await saveServer(env, account.id, id);
-    return json({ ok: true, server: { slug, name, step: 3, public: visibility === 'public' } });
+    return json({ ok: true, server: { slug, name, step: STEPS - 1, public: visibility === 'public' } });
   }
 
   const m = /^\/servers\/([a-z0-9-]{1,32})(\/[a-z]+)?$/.exec(path);
@@ -227,17 +233,25 @@ export async function handleSite(request, env, url) {
   if (!row || row.owner_email !== email) return json({ error: 'not found' }, 404);
   const stub = tenantStub(env, row.id);
   const action = m[2] || '';
-  const step = async () => Math.min(STEPS, (await env.DIRECTORY.prepare('SELECT step FROM wizard WHERE server_id = ?').bind(row.id).first())?.step ?? STEPS);
+  const step = async () => Math.min(FINISHED, (await env.DIRECTORY.prepare('SELECT step FROM wizard WHERE server_id = ?').bind(row.id).first())?.step ?? FINISHED);
   const setStep = (n) => env.DIRECTORY.prepare(
     'INSERT INTO wizard (server_id, step, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT(server_id) DO UPDATE SET step = MAX(step, excluded.step), updated_at = excluded.updated_at'
-  ).bind(row.id, Math.max(3, Math.min(STEPS, n)), Math.floor(Date.now() / 1000)).run();
+  ).bind(row.id, Math.max(3, Math.min(FINISHED, n)), Math.floor(Date.now() / 1000)).run();
+  // The server as its setup shows it. linked: its mod has sent something; until then setup is at the Link step, whatever else has
+  // been done. step is the wizard's own (STEPS); finished, whether its last one has been seen.
   const state = async () => {
     let info = await stub.info();
     // making it was interrupted before its object was set up: finish that now
     if (!info.slug) info = await stub.setup({ slug: row.slug, name: row.name, owner: row.owner_email });
-    const token = await stub.joinLink();
+    const [token, facts, at, policy] = await Promise.all([stub.joinLink(), stub.expiryFacts(), step(), expiryPolicy(env)]);
+    const linked = !!info.first_upload_at || info.legacy || info.paused;
+    // (the directory may not have heard yet: src/core/tenant.js syncLinked)
+    const code = await setupCode(env, { ...row, linked_at: linked ? row.linked_at ?? info.first_upload_at ?? info.created_at ?? 0 : null });
     return {
-      slug: row.slug, name: row.name, url: `${url.origin}${serverPath(row.slug)}`, step: await step(), has_password: row.has_password !== 0,
+      slug: row.slug, name: row.name, url: `${url.origin}${serverPath(row.slug)}`, has_password: row.has_password !== 0,
+      linked, step: linked ? STEPS : STEPS - 1, finished: linked && at >= FINISHED,
+      // the command that links a Minecraft server (src/accounts/linking.js); null once it's linked and the code has run out
+      setup: code, expiry: expiryShown(expiryOf(facts, row.created_at, policy)),
       // the link that lets players in without the name and password; null when there's none
       join_link: token ? `${url.origin}${joinLinkPath(row.slug, token)}` : null,
       info,
@@ -255,7 +269,8 @@ export async function handleSite(request, env, url) {
   if (action === '/step') {
     const n = Number(r.b.step);
     if (!Number.isInteger(n)) return json({ error: 'bad step' }, 400);
-    await setStep(n);
+    // (never back: downloading the mod again to link another server doesn't undo having finished)
+    await setStep(Math.max(await step(), (await stub.expiryFacts()).first ? n : Math.min(n, DOWNLOADED)));
     return json(await state());
   }
 
@@ -269,6 +284,17 @@ export async function handleSite(request, env, url) {
     return json({ ok: true });
   }
 
+  // a new setup code, for a server that's linked already: another of its network's servers, or the same one on a new host
+  if (action === '/code') {
+    const few = await limit(env, [[`setup-code:${row.id}`, 20, DAY]]);
+    if (!few.ok) return tooMany(few.retry);
+    await setupCode(env, row, { fresh: true });
+    console.log(`site: ${email} made a new setup code for ${row.slug}`);
+    return json(await state());
+  }
+
+  // A key to put in the mod's file by hand. Setup doesn't use it any more (the mod gets its own with the setup code); it's for
+  // scripts and for mods from before 2.39.0.
   if (action === '/key') {
     const key = newApiKey(row.id);
     const keyHash = await sha256Hex(key);
@@ -276,7 +302,7 @@ export async function handleSite(request, env, url) {
     await env.DIRECTORY.prepare(
       'INSERT INTO api_keys (server_id, key_hash, created_at) VALUES (?1, ?2, ?3) ON CONFLICT(server_id) DO UPDATE SET key_hash = excluded.key_hash, created_at = excluded.created_at'
     ).bind(row.id, keyHash, created).run();
-    await setStep(4); // still on “Connect the mod” until they move on
+    await setStep(Math.max(await step(), DOWNLOADED));
     console.log(`site: ${email} made a new mod key for ${row.slug}`);
     // config_files: where the file is for each edition (the page shows the one the owner picked)
     return json({ key, created_at: created, config_file: MOD.config_file, config_files: { fabric: MOD.config_file, paper: MOD.paper?.config_file, forge: MOD.forge?.config_file },
@@ -346,9 +372,10 @@ export async function handleSite(request, env, url) {
   }
 
   if (action === '/open') {
+    if (!isLinked((await stub.gate(null)).settings)) return json({ error: 'Link your Minecraft server first. There’s nothing on its page until then.' }, 409);
     const now = Math.floor(Date.now() / 1000);
     const view = await signToken(env, { k: 'view', s: row.id, p: passwordStamp(row), x: now + VIEW_DAYS * DAY });
-    await setStep(STEPS);
+    await setStep(FINISHED);
     const p = serverPath(row.slug);
     return withCookies({ ok: true, url: p }, [cookie('mcs_view', view, { path: p, maxAge: VIEW_DAYS * DAY })]);
   }

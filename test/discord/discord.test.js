@@ -288,7 +288,7 @@ describe('commands', () => {
   });
 
   it('autocomplete offers this server’s players', async () => {
-    const s = await makeServer('dc-auto');
+    const s = await makeServer('dc-auto', { linked: false });
     const g = newGuild();
     await linkWithCode(s, g);
     await admin(s, { action: 'share', share: { stats: true } });

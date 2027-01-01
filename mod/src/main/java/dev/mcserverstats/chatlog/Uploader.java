@@ -78,6 +78,11 @@ final class Uploader {
 	private volatile String page;
 	// told who came from another of the network's servers, from the online list's answer (2.38.0)
 	private volatile Consumer<List<UUID>> moved;
+	// mcstats.live last said it doesn't know this key (2.39.0): told once each time it starts, and while it's so operators hear
+	// how to link the server again (Setup)
+	private volatile boolean refused;
+	private volatile Runnable onRefused;
+	private volatile Consumer<Config> onCode;
 	private long nextAttempt;
 	private long backoff;
 	private String lastWarning;
@@ -165,6 +170,30 @@ final class Uploader {
 		moved = to;
 	}
 
+	// Called on the upload thread, when the key stops being accepted.
+	void onRefused(Runnable to) {
+		onRefused = to;
+	}
+
+	// Called on the upload thread, every second while the config file has a setup code in place of a key.
+	void onCode(Consumer<Config> to) {
+		onCode = to;
+	}
+
+	boolean refused() {
+		return refused;
+	}
+
+	// A key for this server (Setup): written in the config file, and used from the next tick. backend: null for what the file says.
+	void link(String token, String backend) throws java.io.IOException {
+		synchronized (configLock) {
+			Config.link(configFile, token, backend);
+			configModified = -1;
+		}
+		page = null; // the old page's, if it was linked to another one
+		lastFlush = 0;
+	}
+
 	// Called from the server thread.
 	void addGear(UUID player, JsonObject report) {
 		synchronized (gear) {
@@ -229,6 +258,8 @@ final class Uploader {
 		try {
 			reloadConfig();
 			long now = System.currentTimeMillis();
+			Consumer<Config> code = onCode;
+			if (code != null && !config.ready() && !config.token().isEmpty()) code.accept(config);
 			if (!config.ready() || now < nextAttempt) return;
 			if (now - lastFlush < FLUSH_MS && size() < BATCH) return;
 			lastFlush = now;
@@ -321,6 +352,11 @@ final class Uploader {
 			if (res.statusCode() >= 200 && res.statusCode() < 300) {
 				String p = res.headers().firstValue("X-MCS-Page").orElse(null);
 				if (WebChatLink.pageOk(p)) page = p;
+				refused = false;
+			} else if (res.statusCode() == 401 && !refused && c == config) { // (not an answer to a key that was replaced meanwhile)
+				refused = true;
+				Runnable tell = onRefused;
+				if (tell != null) tell.run();
 			}
 			return new Reply(res.statusCode(), res.body());
 		} catch (InterruptedException e) {
@@ -554,7 +590,7 @@ final class Uploader {
 
 	static String why(int status) {
 		return switch (status) {
-			case 401 -> "the token isn't this server's key on the dashboard (check token=, or make a new key on its setup page)";
+			case 401 -> "mcstats.live doesn't know this server's key (link it again with /mcstats setup and the code from its setup page)";
 			case 503 -> "the dashboard isn't taking uploads right now; they're kept and sent again";
 			case 404 -> "the url isn't right (HTTP 404); delete the url= line from the file and the mod uses mcstats.live's own";
 			default -> "the dashboard answered HTTP " + status;
@@ -580,7 +616,16 @@ final class Uploader {
 		}
 	}
 
+	// held while the file is written by this mod, so that it's never read half written
+	private final Object configLock = new Object();
+
 	private void reloadConfig() {
+		synchronized (configLock) {
+			readConfig();
+		}
+	}
+
+	private void readConfig() {
 		try {
 			long modified = Files.exists(configFile) ? Files.getLastModifiedTime(configFile).toMillis() : -1;
 			if (modified == configModified && modified != -1) return;
@@ -591,6 +636,7 @@ final class Uploader {
 				if (!next.recordChat()) ChatLogMod.LOG.info("Players' chat isn't recorded (record_chat=false); web chat is off too");
 				nextAttempt = 0;
 				backoff = 0;
+				if (!next.token().equals(config.token())) refused = false;
 			}
 			config = next;
 			configProblem = null;

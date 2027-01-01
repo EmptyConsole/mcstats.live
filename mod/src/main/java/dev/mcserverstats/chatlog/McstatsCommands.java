@@ -38,6 +38,7 @@ import net.minecraft.server.level.ServerPlayer;
 //   /mcstats disconnect            stop it chatting as you on the website
 //   /mcstats particle <name|none>  set your particles without the menu
 //   /mcstats reset                 back to the automatic look
+//   /mcstats setup [code] [name]   link this server to its page on mcstats.live (operators and the console; Setup)
 //   /mcstats flag <player> [why]   record a player you think is cheating, for the server's mods (2.26.0); once an hour
 //   /mcstats record <player> <minutes|stop>   mods and admins, on partner servers: record a player for up to 15 minutes
 //   /mcstats help                  this list
@@ -54,6 +55,7 @@ final class McstatsCommands {
 
 	private static McstatsMenus menus;
 	private static Rewinds rewinds;
+	private static Setup setup;
 
 	// Also listed on the dashboard's Activity page and README. The third column is the id the dashboard
 	// switches the command off by (src/mod/commands.js there); help has none, and stays.
@@ -70,8 +72,10 @@ final class McstatsCommands {
 			{"/mcstats reset", "Go back to the automatic look", "reset"},
 			{"/mcstats flag <player>", "Report a player you think is cheating; the moment is recorded for the mods", "flag"},
 			{"/mcstats record <player> <minutes>", "Record a player for a while (mods and admins)", "record"},
+			{"/mcstats setup <code>", "Link this server to its page on mcstats.live (operators)", "setup"},
 			{"/mcstats help", "This list", null},
 	};
+	// (setup isn't one of them: the dashboard can't switch it off)
 	private static final Set<String> IDS = Set.of("view", "profile", "stats", "top", "link", "connect", "disconnect", "particle", "reset", "flag", "record");
 
 	// the commands the dashboard's admins switched off, and the file they're kept in
@@ -121,9 +125,10 @@ final class McstatsCommands {
 		}
 	}
 
-	static void register(CommandDispatcher<CommandSourceStack> dispatcher, McstatsMenus m, Rewinds r) {
+	static void register(CommandDispatcher<CommandSourceStack> dispatcher, McstatsMenus m, Rewinds r, Setup s) {
 		menus = m;
 		rewinds = r;
+		setup = s;
 		dispatcher.register(Commands.literal("mcstats")
 				.executes(c -> on("view") ? openOrHelp(c, "main") : help(c.getSource()))
 				.then(Commands.literal("help").executes(c -> help(c.getSource())))
@@ -173,6 +178,13 @@ final class McstatsCommands {
 								.then(Commands.literal("stop").executes(c -> record(c, 0)))
 								.then(Commands.argument("minutes", IntegerArgument.integer(1, 15))
 										.executes(c -> record(c, IntegerArgument.getInteger(c, "minutes"))))))
+				.then(Commands.literal("setup")
+						.requires(Compat.admins())
+						.executes(c -> {
+							setup.status(say -> c.getSource().sendSuccess(() -> say, false));
+							return 1;
+						})
+						.then(Commands.argument("code", StringArgument.greedyString()).executes(McstatsCommands::setup)))
 				.then(Commands.literal("reset").requires(Compat.when(() -> on("reset"), p -> true)).executes(McstatsCommands::reset)));
 	}
 
@@ -180,6 +192,7 @@ final class McstatsCommands {
 		source.sendSuccess(() -> Component.literal("mcstats commands").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
 		for (String[] line : HELP) {
 			if (line[2] != null && !on(line[2])) continue; // switched off on the dashboard
+			if ("setup".equals(line[2]) && !Compat.admins().test(source)) continue;
 			if ("flag".equals(line[2]) && !rewinds.mayFlag(source.getPlayer()) || "record".equals(line[2]) && !rewinds.mayRecord(source.getPlayer())) continue;
 			String command = line[0];
 			String typed = command.contains("<") ? command.substring(0, command.indexOf('<')) : command;
@@ -225,6 +238,13 @@ final class McstatsCommands {
 			return 0;
 		}
 		c.getSource().sendSuccess(() -> Component.literal(yes).withStyle(ChatFormatting.GREEN), false);
+		return 1;
+	}
+
+	private static int setup(CommandContext<CommandSourceStack> c) {
+		CommandSourceStack source = c.getSource();
+		setup.run(StringArgument.getString(c, "code"), source.getEntity() == null, m -> source.sendSuccess(() -> m, false),
+				no -> source.sendFailure(Component.literal(no)));
 		return 1;
 	}
 

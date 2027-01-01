@@ -118,21 +118,22 @@ describe('the census of the servers', () => {
     await census(op);
     const before = (await data(op)).totals.setup_stops.all;
     const step = (s, n) => call(`/api/site/servers/${s.slug}/step`, { method: 'POST', cookie: s.cookie, body: { step: n } });
-    await makeServer('sa-install');
-    const waiting = await makeServer('sa-nokey');
+    await makeServer('sa-install', { linked: false });
+    const waiting = await makeServer('sa-nokey', { linked: false });
     await step(waiting, 4);
-    const keyed = await makeServer('sa-keyed');
+    const keyed = await makeServer('sa-keyed', { linked: false });
     await newKey(keyed);
-    const skipped = await makeServer('sa-skipped');
+    const skipped = await makeServer('sa-skipped', { linked: false });
     await newKey(skipped);
-    await step(skipped, 5);
-    const on = await makeServer('sa-connected');
+    // (only possible before 2027: setup doesn't go past linking any more)
+    await env.DIRECTORY.prepare('UPDATE wizard SET step = 5 WHERE server_id = ?').bind(skipped.id).run();
+    const on = await makeServer('sa-connected', { linked: false });
     const key = await newKey(on); // connected, though its owner never left step 4
     expect((await call('/api/ingest/online', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: { players: [] } })).status).not.toBe(401);
     // made a while ago: in the 30 days, not the 7
     await env.DIRECTORY.prepare('UPDATE servers SET created_at = created_at - 10 * 86400 WHERE id = ?').bind(keyed.id).run();
-    // nobody has asked them yet, so whether they connected isn't known
-    expect((await data(op)).totals.setup_stops.all.unknown).toBe(5);
+    // nobody has asked them yet, so how far they got isn't known, but for the one that's linked: the directory knows that by itself
+    expect((await data(op)).totals.setup_stops.all.unknown).toBe(4);
     await census(op);
     const s = (await data(op)).totals.setup_stops;
     const more = Object.fromEntries(Object.entries(s.all).map(([k, n]) => [k, n - before[k]]));

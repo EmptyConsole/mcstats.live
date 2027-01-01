@@ -1,5 +1,5 @@
 // Making servers, keys and cookies the way the site does, for the tests.
-import { env, SELF } from 'cloudflare:test';
+import { env, runInDurableObject, SELF } from 'cloudflare:test';
 import { b64url, sha256Hex } from '../src/accounts/session.js';
 
 export const ORIGIN = 'https://mcstats.test';
@@ -24,11 +24,23 @@ export function call(path, { method = 'GET', body, cookie, headers = {} } = {}) 
   return SELF.fetch(`${ORIGIN}${path}`, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body), redirect: 'manual' });
 }
 
-export async function makeServer(slug, { owner = `owner-${slug}@example.org`, password = `pw-${slug}-secret` } = {}) {
+// As if its mod had sent something: until then a server has no page to open (src/accounts/expiry.js isLinked).
+export async function link(id, at = now()) {
+  await runInDurableObject(env.TENANT.get(env.TENANT.idFromName(id)), async (o) => {
+    o.put('FIRST_UPLOAD_AT', at);
+    o.put('LAST_UPLOAD_AT', at);
+    o.load();
+    await o.syncLinked();
+  });
+}
+
+// linked: false is a server as /new leaves it, with no Minecraft server linked to it yet.
+export async function makeServer(slug, { linked = true, owner = `owner-${slug}@example.org`, password = `pw-${slug}-secret` } = {}) {
   const cookie = await siteCookie(owner);
   const res = await call('/api/site/servers', { method: 'POST', cookie, body: { name: `Server ${slug}`, slug, visibility: 'private', password, confirm: password } });
   if (res.status !== 200) throw new Error(`makeServer ${slug}: ${res.status} ${await res.text()}`);
   const row = await env.DIRECTORY.prepare('SELECT id FROM servers WHERE slug = ?').bind(slug).first();
+  if (linked) await link(row.id);
   return { slug, owner, password, id: row.id, cookie };
 }
 

@@ -349,7 +349,7 @@ describe('making servers', () => {
   });
 
   it('notes the first upload, for the setup page', async () => {
-    const a = await makeServer('first-up');
+    const a = await makeServer('first-up', { linked: false });
     const before = await (await call(`/api/site/servers/${a.slug}`, { cookie: a.cookie })).json();
     expect(before.info.first_upload_at).toBe(null);
     await upload(await newKey(a), [chatEvent('hello')]);

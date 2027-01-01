@@ -348,9 +348,10 @@
 
   // downloads: every jar the site has (scripts/mod-info.mjs), newest mod first. suggested: the file to start on.
   // edition: only that edition's jars ('fabric', 'paper' or 'forge'); the jars from before Paper are Fabric's.
+  // newest: only the newest version, so there's only the Minecraft version to pick (/new).
   // oldWarning: say, in red under the button, when the version picked isn't the newest (the site's pages).
-  function modDownload(downloads, { suggested = null, latest = null, fallback = null, edition = 'fabric', oldWarning = false } = {}) {
-    const list = (downloads || []).filter((d) => editionOf(d) === edition);
+  function modDownload(downloads, { suggested = null, latest = null, fallback = null, edition = 'fabric', oldWarning = false, newest = false } = {}) {
+    const list = (downloads || []).filter((d) => editionOf(d) === edition && (!newest || d.version === latest));
     const ed = EDITIONS[edition] || EDITIONS.fabric;
     if (!list.length) {
       return fallback ? make('div', { class: 'mod-get' }, make('a', { class: 'btn btn-primary site-go', href: fallback.url, download: fallback.file, text: `Download mcstats for ${ed.name}` })) : make('p', { class: 'site-hint', text: 'No jars are on this site yet.' });
@@ -386,8 +387,8 @@
     show();
     return make('div', { class: 'mod-dl' },
       make('div', { class: 'mod-dl-picks' },
-        make('label', { class: 'mod-dl-field' }, make('span', { class: 'site-label', text: 'Minecraft' }), game),
-        make('label', { class: 'mod-dl-field' }, make('span', { class: 'site-label', text: 'Mod version' }), ver)),
+        make('label', { class: 'mod-dl-field' }, make('span', { class: 'site-label', text: newest ? 'Your server’s Minecraft version' : 'Minecraft' }), game),
+        newest ? '' : make('label', { class: 'mod-dl-field' }, make('span', { class: 'site-label', text: 'Mod version' }), ver)),
       make('div', { class: 'mod-get' }, link, hint), old);
   }
 

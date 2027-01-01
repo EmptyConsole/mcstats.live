@@ -17,11 +17,12 @@ version from 1.20.1 to 26.4.1**.
    (anyone with the link can look) or **private** (players need a password or a join link).
 3. Download the mod for your server's software from [mcstats.live/mod](https://mcstats.live/mod) or from
    [Releases](https://github.com/EmptyConsole/mcstats.live/releases). Put it in `mods/` (Fabric, Forge) or `plugins/`
-   (Paper) and paste in the key the site gives you.
-4. Restart the server. Your page fills in as soon as the mod sends its first update.
+   (Paper) and restart the server.
+4. Run the command the site gives you, like `/mcstats setup ABCD-1234`, in the server console. Your page fills in
+   right away.
 
-Running a network behind Velocity or BungeeCord? Put the mod on every server, but not on the proxy, and give each its own
-name. The setup shows you where.
+Running a network behind Velocity or BungeeCord? Put the mod on every server, but not on the proxy, and run the command
+on each with its own name at the end.
 
 It's free, with nothing to host yourself.
 

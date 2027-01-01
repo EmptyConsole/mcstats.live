@@ -59,7 +59,7 @@ const CACHE_MS = 5_000;
 const cache = new Map();
 export const forgetSlug = (slug) => cache.delete(slug);
 
-const COLS = 'id, slug, name, join_salt, join_hash, join_iter, has_password, owner_email, created_at, closed_at, public';
+const COLS = 'id, slug, name, join_salt, join_hash, join_iter, has_password, owner_email, created_at, closed_at, public, linked_at';
 
 // A closed server (src/accounts/closing.js) is gone as far as the site goes: these answer null for it, so its pages,
 // join link, mod key and Discord bot all stop at once. closed: true finds it anyway, for what must still see it
@@ -117,13 +117,13 @@ export async function serverById(env, id, { closed = false } = {}) {
 // Everything the directory holds about a server, gone: for throwing away an unused one (/new's Start over) and
 // deleting a closed one (src/accounts/closing.js). Its own objects are emptied by the caller.
 export async function deleteServerRows(env, id) {
-  await env.DIRECTORY.batch(['account_servers', 'wizard', 'api_keys', 'discord_guilds', 'server_census', 'server_limits', 'server_usage', 'servers']
+  await env.DIRECTORY.batch(['account_servers', 'wizard', 'api_keys', 'setup_codes', 'server_messages', 'discord_guilds', 'server_census', 'server_limits', 'server_usage', 'servers']
     .map((t) => env.DIRECTORY.prepare(`DELETE FROM ${t} WHERE ${t === 'servers' ? 'id' : 'server_id'} = ?`).bind(id)));
 }
 
 export async function serversOwnedBy(env, email) {
   const { results } = await env.DIRECTORY.prepare(
-    `SELECT s.id, s.slug, s.name, s.created_at, w.step FROM servers s LEFT JOIN wizard w ON w.server_id = s.id
+    `SELECT s.id, s.slug, s.name, s.created_at, s.linked_at, w.step FROM servers s LEFT JOIN wizard w ON w.server_id = s.id
      WHERE s.owner_email = ? AND s.closed_at IS NULL ORDER BY s.created_at`
   ).bind(email).all();
   return results;

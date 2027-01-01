@@ -72,6 +72,7 @@ public final class ChatLogMod {
 	private final TrackingNotice notice;
 	private final dev.mcserverstats.rewind.Rewinds rewinds;
 	private final AutoUpdater updater;
+	private final Setup setup;
 	private volatile MinecraftServer server;
 	private static volatile MinecraftServer current; // the same, for the static helpers
 	private static volatile ChatLogMod instance; // for the whisper and system-message hooks
@@ -203,6 +204,7 @@ public final class ChatLogMod {
 		// notice_every_15_minutes=false; notice_first_join_only=true keeps the one after a join to a player's first)
 		notice = new TrackingNotice(this::page, this::unlogged, this::noticeToEveryone, () -> uploader.config().noticeEvery15Minutes(),
 				() -> uploader.config().noticeFirstJoinOnly());
+		setup = new Setup(uploader, agent, () -> server, this::page, this::unlogged);
 		uploader.onMoved(notice::moved); // not again for a player who only changed servers on a network (2.38.0)
 	}
 
@@ -242,6 +244,7 @@ public final class ChatLogMod {
 		notice.started();
 		startRestartClock(s);
 		rewinds.started();
+		setup.started();
 	}
 
 	// When it starts to stop (Fabric SERVER_STOPPING; Paper: onDisable).
@@ -308,15 +311,16 @@ public final class ChatLogMod {
 	// The commands are being built (at start and on /reload).
 	public void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
 		liveview.registerCommands(dispatcher);
-		McstatsCommands.register(dispatcher, menus, rewinds);
+		McstatsCommands.register(dispatcher, menus, rewinds, setup);
 	}
 
 	// A player joined: they're told the server's stats are tracked by mcstats (TrackingNotice), and operators
-	// hear about a newer mod each time they join (UpdateNotice).
+	// hear about a newer mod each time they join (UpdateNotice), and that it isn't linked while it isn't (Setup).
 	public void joined(ServerPlayer player) {
 		gear.joined(player);
 		notice.joined(player);
 		tellUpdate(player);
+		setup.joined(player);
 	}
 
 	// The end of every server tick.

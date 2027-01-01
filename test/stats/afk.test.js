@@ -32,7 +32,7 @@ const T0 = Math.floor(Date.now() / 3600_000) * 3600 - 7200;
 
 describe('the mod’s list', () => {
   it('keeps the moment an AFK player stopped, the same for as long as they stay AFK', async () => {
-    const a = await makeServer('afk-ingest');
+    const a = await makeServer('afk-ingest', { linked: false });
     const key = await newKey(a);
     const send = (players, extra = { afk_after: 300 }) => upload(key, null, { path: '/api/ingest/online', body: { players, ...extra } });
     const kept = async () => (await rows(a, 'SELECT players, afk_after FROM backend_online'))[0];

@@ -442,13 +442,21 @@ describe('setting up a network before anything has been sent', () => {
     expect(st.backends.map((b) => [b.id, b.name])).toEqual([['', 'Lobby'], ['survival', 'Survival']]);
   });
 
-  it('counts five setup steps: a server with a key is still on Connect the mod, and opening it finishes setup', async () => {
-    const s = await makeServer('net-steps');
-    await newKey(s);
+  it('setup stays on linking, whatever has been done, until the mod has sent something; opening the page finishes it', async () => {
+    const s = await makeServer('net-steps', { linked: false });
+    const key = await newKey(s);
     const state = async () => (await call(`/api/site/servers/${s.slug}`, { cookie: s.cookie })).json();
-    expect((await state()).step).toBe(4);
-    await call(`/api/site/servers/${s.slug}/open`, { method: 'POST', cookie: s.cookie, body: {} });
-    expect((await state()).step).toBe(5);
+    const open = () => call(`/api/site/servers/${s.slug}/open`, { method: 'POST', cookie: s.cookie, body: {} });
+    expect(await state()).toMatchObject({ step: 3, linked: false, finished: false });
+    expect((await open()).status).toBe(409);
+    await call(`/api/site/servers/${s.slug}/step`, { method: 'POST', cookie: s.cookie, body: { step: 5 } });
+    expect(await state()).toMatchObject({ step: 3, finished: false });
+    await online(key, [STEVE]);
+    expect(await state()).toMatchObject({ step: 4, linked: true, finished: false });
+    expect((await open()).status).toBe(200);
+    await call(`/api/site/servers/${s.slug}/step`, { method: 'POST', cookie: s.cookie, body: { step: 4 } }); // the mod downloaded again
+    await newKey(s);
+    expect(await state()).toMatchObject({ step: 4, finished: true });
   });
 });
 

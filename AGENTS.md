@@ -68,6 +68,8 @@ src/accounts/           who someone is and what they may do
   joinlink.js, myservers.js, closing.js   join links; "Your servers"; leaving a server and what happens when nobody's left
   deleting.js           deleting an account: leaving all its servers first, then everything of its own
   connect.js            connecting an account from in game (/mcstats connect)
+  linking.js            linking a Minecraft server: the setup code, and the mod trading it for a key (/mcstats setup)
+  expiry.js, expirymail.js   deleting pages nobody uses, after two emails (EXPIRY, site_settings expiry_from and expiry_old); isLinked
   chatlink.js           whether players may link themselves to chat, and links made on other servers (CHAT_LINK)
 
 src/site/               the site's own API and pages, not any one server's
@@ -79,6 +81,7 @@ src/site/               the site's own API and pages, not any one server's
   performance.js        /internal/performance: Cloudflare's numbers for the site (CF_STATS_TOKEN), its monthly allowances and where they're heading.
                         A new Durable Object class gets its namespace id in PARTS there
   changelogtags.js      the tags on /internal/changelog: the ones gone through by hand, and changing a commit's
+  messages.js           emailing a server's owners without seeing their addresses (/internal/servers/messages)
   partners.js           which partner banners the landing page shows (chosen on /internal/servers)
   siteanalytics.js, sitecounts.js, census.js      the site's own analytics (operators only), hourly cron
   ops.js                operator-only routes (OPS_TOKEN) for scripts/legacy/copy-tenant.mjs and scripts/dev/fake-*.mjs
@@ -131,6 +134,7 @@ src/admin/              the Admin page's own routes
 
 src/pages/              what the Worker puts on a page before it's drawn
   layout.js, look.js    a server's page layout (LAYOUT) and look (ACCENT, TAB_STYLE), put on the page by index.js
+  unlinked.js           what's at a server's address until a Minecraft server is linked to it
   lang.js               the languages a server's pages can be in (LANG), and picking one from Accept-Language
   extensions.js         the extension registry (EXTENSIONS)
   mcassets.js           game textures/items served from Mojang's jar (allowlists for the landing page)
@@ -358,7 +362,7 @@ The Worker injects only the extensions a server has switched on, so other server
 
 - `npm test`: the mod-info check, the i18n check, then vitest inside Miniflare against the real Worker and DOs. Each file gets
   fresh storage. Bindings for tests are in vitest.config.mjs (`SUPER_ADMIN_EMAIL` is `operator@example.org`).
-- test/helpers.js: `accountCookie(email)`, `call(path, {method, body, cookie})` (origin `https://mcstats.test`,
+- test/helpers.js: a made server counts as linked (`{ linked: false }` for one that isn't: it has no page). `accountCookie(email)`, `call(path, {method, body, cookie})` (origin `https://mcstats.test`,
   redirects not followed), `makeServer(slug)`, `newKey(server)`.
 - Add a test for every new route or permission rule, including the refusals (stranger, non-member, viewer).
 - A test file sits in the folder named like the `src/` folder it's about (test/accounts/, test/stats/, …), or

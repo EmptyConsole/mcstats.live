@@ -2,7 +2,7 @@
 // private or public, and the stats are then shown (or not) to someone without a password.
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { call, cookieOf, siteCookie } from '../helpers.js';
+import { call, cookieOf, link, siteCookie } from '../helpers.js';
 import { configFor } from '../../src/site/site.js';
 
 const make = (cookie, body) => call('/api/site/servers', { method: 'POST', cookie, body });
@@ -18,6 +18,9 @@ describe('a new server, chosen nothing', () => {
     expect((await anonymousPage('defaults-on')).status).toBe(200);
     const info = (await (await call('/api/site/servers/defaults-on', { cookie })).json()).info;
     expect([info.public, info.settings.INDEXABLE]).toEqual([true, '1']);
+    // listed once there's a page to list
+    expect(await (await call('/sitemap.xml')).text()).not.toContain('/defaults-on');
+    await link(await env.DIRECTORY.prepare('SELECT id FROM servers WHERE slug = ?').bind('defaults-on').first('id'));
     expect(await (await call('/sitemap.xml')).text()).toContain('/defaults-on');
     // a private one isn't indexed
     expect((await make(cookie, { name: 'Shut', slug: 'defaults-private', visibility: 'private', password: 'long-enough-pw', confirm: 'long-enough-pw' })).status).toBe(200);

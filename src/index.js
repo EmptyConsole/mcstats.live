@@ -7,7 +7,8 @@
 //   /s/<slug>/...        where servers were before: sent on to /<slug>/..., taking the viewer cookie along
 //   /api/ingest/*        the mod's uploads; the server is the one its key names (mcs_<server id>_…), and that
 //                        server's object checks the key itself. The old shared CHAT_INGEST_TOKEN still works,
-//                        for the first server (LEGACY_SLUG) only.
+//                        for the first server (LEGACY_SLUG) only. /api/ingest/setup is where the mod gets its key,
+//                        for the code its owner typed (src/accounts/linking.js).
 //   /api/site/*          joining and making servers, and each account's list of them (src/site/site.js, src/accounts/myservers.js)
 //                        /api/ops/*  the operator's (src/site/ops.js); /api/site/status and /api/site/skin/* the landing page's
 //                        server status lookup (src/site/status.js)
@@ -55,6 +56,9 @@ import { handleInternal, internalPage, isInternalPage } from './site/internal.js
 import { withJoinPartners, withPartners } from './site/partners.js';
 import { hourlyCensus } from './site/census.js';
 import { purgeClosed } from './accounts/closing.js';
+import { expiryFacts, expiryOf, expiryPolicy, expiryShown, isLinked, sweepExpiring } from './accounts/expiry.js';
+import { redeemCode } from './accounts/linking.js';
+import { unlinkedPage } from './pages/unlinked.js';
 import { teamUseOf, teamWordOf } from './stats/teamsync.js';
 
 export { ServerLink } from './live/link.js';
@@ -332,6 +336,11 @@ async function server(request, env, url, ctx, slug, rest) {
 
   // The stats page: /<slug> for the current season, /<slug>/sN for an earlier one.
   if (!g.who) return joinPage(slug);
+  // No Minecraft server linked to it yet: its owner goes on linking one, and there's nothing for anyone else to see.
+  if (!isLinked(g.settings)) {
+    if (account?.email === row.owner_email) return page(`/new?server=${encodeURIComponent(row.slug)}`);
+    return unlinkedPage({ name: row.name, slug: row.slug, signedIn: !!account, method: request.method });
+  }
   const current = currentSeason(g.settings);
   if (season[1] && (Number(season[1]) < 1 || Number(season[1]) >= current)) return new Response('Not found', { status: 404 });
   // Opened by a member, or by someone who joined with the password: it goes on their list of servers by itself
@@ -354,6 +363,8 @@ async function server(request, env, url, ctx, slug, rest) {
     // admin: whether they're one of its admins, so its admin-only sections show from the start (/api/me says for sure,
     // and the API itself leaves what those show out for everyone else)
     admin: !!g.admin,
+    // for its admins, when its mod hasn't been heard from for a week: when the page will be deleted (src/accounts/expiry.js)
+    expiry: g.admin ? expiryShown(expiryOf(expiryFacts(g.settings), row.created_at, await expiryPolicy(env))) : null,
     // moderate: they may open Admin → Moderation, which is all of the admin page a mod gets (src/moderation/)
     moderate: !!g.moderate,
     // slow: past the server's limit of page visits, so a visitor's page doesn't update by itself (src/usage/meter.js)
@@ -444,11 +455,13 @@ async function server(request, env, url, ctx, slug, rest) {
 
 export default {
   // Once an hour: the site analytics' census of the servers whose numbers are oldest, and today's totals
-  // (src/site/census.js), and deleting the servers that closed a week ago (src/accounts/closing.js). Each server's own status
+  // (src/site/census.js), and deleting the servers that closed a week ago (src/accounts/closing.js) and the pages
+  // nobody uses, after telling their owners (src/accounts/expiry.js). Each server's own status
   // checks don't use this: they run on its own alarm (src/core/tenant.js).
   async scheduled(_event, env, ctx) {
     ctx.waitUntil(hourlyCensus(env).catch((err) => console.error('census:', err.message)));
     ctx.waitUntil(purgeClosed(env).catch((err) => console.error('closing:', err.message)));
+    ctx.waitUntil(sweepExpiring(env).catch((err) => console.error('expiry:', err.message)));
     ctx.waitUntil(continueCopy(env).catch((err) => console.error('home copy:', err.message)));
     ctx.waitUntil(keepOnline(env).catch((err) => console.error('discord gateway:', err.message)));
   },
@@ -475,6 +488,8 @@ async function route(request, env, ctx) {
   const url = new URL(request.url);
   const p = url.pathname;
 
+  // the mod trading a setup code for a key: the one thing it sends with no server's key (src/accounts/linking.js)
+  if (p === '/api/ingest/setup') return redeemCode(request, env, (row) => `${uploadOrigin(env, url)}/${encodeURIComponent(row.slug)}/`);
   const ing = INGEST.exec(p);
   // The old workers.dev address, and www.: everything goes to the same place on the site's domain. Not the mod's own
   // requests, though: a server set up before the domain still uploads here (and fetches its updates from

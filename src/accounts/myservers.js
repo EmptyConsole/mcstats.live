@@ -18,6 +18,7 @@
 // Being on the list gives nothing: what an account may see or do on a server is still that server's own
 // business (src/core/tenant.js access(), src/accounts/roles.js). Each row's role and online players come from the server's
 // own object (card()), which only tells an account that may see the server.
+import { expiryOf, expiryPolicy, expiryShown } from './expiry.js';
 import { closingFor, leaveServer, reopenServer } from './closing.js';
 import { passwordStamp } from './session.js';
 import { tenantStub } from '../core/tenantenv.js';
@@ -90,12 +91,12 @@ export async function unsaveServer(env, accountId, serverId) {
 // The account's list, the one it went into last first: what /servers draws. A closed server isn't on anyone's.
 async function listed(env, account) {
   const { results } = await env.DIRECTORY.prepare(
-    `SELECT s.id, s.slug, s.name, s.join_hash, s.owner_email, w.step, a.view_stamp, a.view_until, COALESCE(a.opened_at, a.added_at) AS opened_at
+    `SELECT s.id, s.slug, s.name, s.join_hash, s.owner_email, s.created_at, w.step, a.view_stamp, a.view_until, COALESCE(a.opened_at, a.added_at) AS opened_at
      FROM account_servers a JOIN servers s ON s.id = a.server_id LEFT JOIN wizard w ON w.server_id = s.id
      WHERE a.account_id = ? AND a.removed_at IS NULL AND s.closed_at IS NULL
      ORDER BY COALESCE(a.opened_at, a.added_at) DESC, a.position DESC, s.id LIMIT ?`
   ).bind(account.id, MAX_LISTED).all();
-  const t = now();
+  const t = now(), policy = await expiryPolicy(env);
   // every server is asked at once; one that doesn't answer is shown without its details rather than holding up the rest
   const cards = await Promise.all(results.map((r) => tenantStub(env, r.id)
     .card({ email: account.email, viewer: !!r.view_stamp && r.view_stamp === passwordStamp(r) && r.view_until > t })
@@ -107,6 +108,8 @@ async function listed(env, account) {
     const players = c.access ? c.players || [] : [];
     return {
       ...base,
+      // whether a Minecraft server is linked to it, and for its admins, when it's deleted if that's where it's heading
+      linked: c.linked, expiry: c.expiry ? expiryShown(expiryOf(c.expiry, r.created_at, policy)) : null,
       role: c.role, viewer: c.viewer, public: c.public, access: c.access,
       linking: !!c.linking, player: c.player ?? null, // players can link themselves there, and who this account is (/account)
       ...(c.access ? { status: c.status, online: c.online, max: c.max, players: players.slice(0, NAMED), more: Math.max(0, c.online - Math.min(players.length, NAMED)) } : {}),

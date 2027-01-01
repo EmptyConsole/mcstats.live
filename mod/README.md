@@ -36,22 +36,27 @@ The dashboard walks you through this: open it, choose **Link a server**, and fol
    `mcstats-<fabric, paper or forge>-<version>+mc<minecraft>.jar` (`mcstats-chat-…` up to 2.17.0). A Fabric server needs
    Fabric Loader but not Fabric API: the pieces the mod uses are built into its jar. Restart the server once; that
    creates `config/mcstats-chat.properties`.
-2. **Connect it.** The setup page makes your server's key (it starts with `mcs_` and is shown once) and shows
-   the file filled in. The one line that matters:
+2. **Link it** (2.39.0). Run the command from your setup page in the server console, or in game as an operator:
 
-   ```properties
-   token=mcs_…
+   ```
+   /mcstats setup ABCD-1234
    ```
 
-   There's no address to fill in: every server uploads to `https://mcstats.live/api/ingest/chat`, and the key says
-   which server it is. (Files made before 2.6.1 have a `url=` line with that address; it can stay or go.)
+   The mod trades the code for your server's key and writes it in the config file by itself. No restart needed. The code stays the
+   same and can be used again until your server is linked, so nothing is lost if something goes wrong.
 
-   Saved changes are picked up within a few seconds; no restart needed. Making a new key on the setup page stops
-   the old one at once. (Files made before 2.6.2 also have `access_client_id` / `access_client_secret`, from when
-   the dashboard sat behind Cloudflare Access; the mod ignores them now, so they can go.)
-3. **Check it.** The server console should say `Sending chat to …`, and the setup page turns green when the
-   first upload arrives. If anything is wrong, the console says what (wrong key, wrong url), at most once every
-   10 minutes.
+   Can't run commands? Put the code in the file instead, as `token=ABCD-1234`, and the mod swaps it for the key within a few
+   seconds.
+3. **Check it.** The answer to the command says which page the server is linked to, and the setup page moves on by itself when
+   the first upload arrives, a second or two later.
+
+Until a server is linked, the console says what to do at each start and operators are told as they join. They're also told if
+mcstats.live stops accepting the key, for example because the page was deleted. Once a server is linked, `/mcstats setup` with a
+code only works from the console, so an operator in game can't move the server to another page.
+
+Every server uploads to `https://mcstats.live/api/ingest/chat`, and the key says which server it is. (Files made before 2.6.1
+have a `url=` line with that address; it can stay or go. Files made before 2.6.2 also have `access_client_id` /
+`access_client_secret`, which the mod ignores.) Before 2.39.0 the key was copied into the `token=` line by hand.
 
 A dashboard set up before servers had their own keys still takes its old shared `CHAT_INGEST_TOKEN` in `token=`, for
 its first server only.
@@ -59,11 +64,13 @@ its first server only.
 ### Networks (2.18.0)
 
 Several servers behind a proxy (Velocity or BungeeCord) can share one mcstats page. Put the mod on every one of them
-(the lobby too, but not the proxy itself), with the same `token=`, and give each a different name:
+(the lobby too, but not the proxy itself), and run the setup command on each with a different name at the end:
 
-```properties
-backend=survival
 ```
+/mcstats setup ABCD-1234 survival
+```
+
+That fills in the file's `backend=survival` line. Changing the line by hand works too.
 
 The name is lowercase letters, digits, `_` and `-` (at most 24); a bad one is logged and left out. The mod sends it as
 the `X-MCS-Backend` header on every upload and on its web chat and Liveview connections, so each server has its own
@@ -79,7 +86,7 @@ In `config/mcstats-chat.properties` (`plugins/mcstats/mcstats-chat.properties` o
 
 | Key | |
 | --- | --- |
-| `token` | Your server's key from the dashboard's setup page (`mcs_…`) |
+| `token` | Your server's key (`mcs_…`). `/mcstats setup` fills it in; a setup code here is swapped for a key (2.39.0) |
 | `backend` | On a network, this server's name on it ([Networks](#networks-2180)); blank on a single server (2.18.0) |
 | `record_chat` | `false` to keep players' chat, `/say` and `/me` out of the chat log and Liveview; web chat is then off too (2.16.0; default `true`) |
 | `afk_detection` | `false` to stop reporting who's AFK; the dashboard then shows no AFK time (2.17.0; default `true`; from 2.21.0 a file without it gets `afk_detection=true` added) |
@@ -151,7 +158,9 @@ Search the server console (latest.log) for `mcstats-chat`:
 | `This mcstats jar is for Paper …, but this server runs …` | Paper: the jar is for another Minecraft version. Download the one for the server's version; if there isn't one, update Paper to a version there is. |
 | `Unsupported API version …` (naming `mcstats-paper-…`) | Paper: the jar is for a newer Minecraft than the server runs. Download the one for the server's version. |
 | `Created …/mcstats-chat.properties` on every start | The filled-in file isn't where the mod looks, or has a different name. It must be exactly `config/mcstats-chat.properties`. |
-| no `Sending chat to …` after the server starts | The file was found but `token=` is empty or misspelled. |
+| `This server isn't linked to mcstats.live yet` | Run the command from your setup page (2.39.0). Before 2.39.0: no `Sending chat to …` line, because `token=` is empty. |
+| `mcstats.live doesn't accept this server's key any more` | The page was deleted, or its key was replaced. Link it again with the command from its setup page (2.39.0). |
+| `The setup code in the config file didn't work: …` | The rest of the line says why (2.39.0). |
 | `Sending chat to …` then `Chat log connected` | Working. |
 | `Web chat connected` | Messages typed on the dashboard will show in game. |
 | `The dashboard lost the web chat connection; reconnecting` | 1.7.1 or newer: the dashboard said for 40 seconds that it no longer has the connection (usually just after a deploy); it reconnects by itself. |
@@ -498,9 +507,10 @@ Choices are kept in `config/mcstats-profiles.json`.
 | `/mcstats reset` | Back to the automatic look |
 | `/mcstats flag <player> [why]` | Report a player you think is cheating: the last seconds and the next are recorded for the mods (2.26.0; once an hour, mods and admins without a wait) |
 | `/mcstats record <player> <minutes\|stop>` | Mods and admins of partner servers: record a player for up to 15 minutes (2.26.0) |
+| `/mcstats setup [code] [name]` | Operators and the console: link this server to its page ([Setup](#setup-once)); without a code, how it stands (2.39.0) |
 | `/mcstats help` | Lists these in game |
 
-The dashboard's admins can switch any of these off but `/mcstats help` (2.4.0 or newer; Admin → Mod and
+The dashboard's admins can switch any of these off but `/mcstats setup` and `/mcstats help` (2.4.0 or newer; Admin → Mod and
 commands). A command that's off doesn't run, and leaves tab completion, `/mcstats help` and the menus. What's
 off is kept in `config/mcstats-commands-off.txt`, so it holds from the start of the server.
 
@@ -634,6 +644,7 @@ A 10-second rewind is one to three megabytes.
 ```
 Minecraft server ── mod queues each message ──► every few seconds, one HTTPS POST
                                                  to /api/ingest/chat on the Worker
+                                                 (/mcstats setup got its key from /api/ingest/setup)
                     Worker ─────────────────────► the key (token=) says which server it's from; that
                                                   server's own Durable Object checks it and stores the rows
 Dashboard ◄────────── /<server>/api/chat ◄─────── read by that server's Chat log page
@@ -696,17 +707,17 @@ The first should say `Signature Verified Successfully`, the second `OK` beside y
 
 The signature says a jar came from us. To check that it was built from the code in this repository, build the same version and
 compare. The [Terms](https://mcstats.live/terms) allow building and decompiling the mod for this. You need Git and JDK 25
-(Eclipse Temurin is what releases are built with). For the Paper jar of 2.38.0 for Minecraft 1.21.4:
+(Eclipse Temurin is what releases are built with). For the Paper jar of 2.39.0 for Minecraft 1.21.4:
 
 ```bash
-git clone --branch v2.38.0 --depth 1 https://github.com/EmptyConsole/mcstats.live.git
+git clone --branch v2.39.0 --depth 1 https://github.com/EmptyConsole/mcstats.live.git
 cd mcstats.live/mod
 ./gradlew :paper-1.21.4:build      # Fabric: ./gradlew :1.21.4:build   Forge: ./gradlew -p forge :1.21.4:build
-shasum -a 256 paper/1.21.4/build/libs/mcstats-paper-2.38.0+mc1.21.4.jar
+shasum -a 256 paper/1.21.4/build/libs/mcstats-paper-2.39.0+mc1.21.4.jar
 ```
 
 The Fabric jar is in `versions/<mc>/build/libs/` and the Forge one in `forge/<mc>/build/libs/`. The SHA-256 should be the one for
-that jar in `mcstats-2.38.0-SHA256SUMS` on the [release](https://github.com/EmptyConsole/mcstats.live/releases), and the same as
+that jar in `mcstats-2.39.0-SHA256SUMS` on the [release](https://github.com/EmptyConsole/mcstats.live/releases), and the same as
 `shasum -a 256` gives for the jar on your server. If it isn't, first check the tag and the JDK, since another JDK can compile the same
 code to different bytes. If it still differs, tell us at consoleempty@gmail.com.
 

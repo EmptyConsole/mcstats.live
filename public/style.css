@@ -3498,6 +3498,7 @@ img.pic-img.mc { width: 40px; height: 40px; image-rendering: pixelated; }
 .my-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; font-size: 12.5px; color: var(--muted); min-width: 0; }
 .my-slug { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .my-meta a { color: var(--ink-2); text-underline-offset: 3px; }
+.my-warn { color: var(--critical); font-weight: 600; }
 .my-role { padding: 1px 6px; font-size: 11.5px; font-weight: 700; color: var(--ink-2); background: var(--raise); white-space: nowrap; cursor: default; }
 .my-role-owner, .my-role-super { color: var(--series-1); background: color-mix(in srgb, var(--series-1) 14%, var(--raise)); }
 .my-role-admin { color: var(--ink); }
@@ -3618,18 +3619,23 @@ button.wiz-step-btn:hover { background: var(--surface-2); }
 .wiz-check-body p { margin: 6px 0 0; }
 .wiz-check-body .btn-primary { display: inline-block; text-decoration: none; }
 .wiz-warn { padding: 8px 12px; margin: 14px 0 10px; background: color-mix(in srgb, var(--warning) 18%, var(--surface)); box-shadow: var(--frame); font-size: 14px; }
-.wiz-keyline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; }
-.wiz-keytext { flex: 1 1 260px; min-width: 0; padding: 8px 10px !important; font-size: 13px !important; word-break: break-all; box-shadow: var(--frame); }
 .wiz-config { width: 100%; box-sizing: border-box; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; padding: 8px 10px; }
 /* /new's Connect step: the key alone, folded under the file; the last step's extras (invites, web chat and
    Liveview), folded so the page ends at "Open my server" */
-.wiz-justkey { margin: 14px 0 4px; }
-.wiz-justkey .site-hint { margin: 0 0 8px; }
-/* and its part for networks, a box like the install step's, without a number */
-.wiz-network { margin: 14px 0; }
-.wiz-network .mod-head::before { content: none; }
-.wiz-network .wiz-check-body { padding-left: 0; }
-.wiz-network ul { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+/* a command to copy (/mcstats setup …), with its button; the whole of it selects on a click where copying isn't allowed */
+.wiz-command { display: flex; gap: 8px; align-items: center; margin: 8px 0 0; }
+.wiz-command code { flex: 0 1 auto; min-width: 0; padding: 9px 12px; font-size: 15px; font-weight: 600; color: var(--ink); background: var(--surface); box-shadow: var(--frame); overflow-wrap: anywhere; user-select: all; }
+.wiz-command .btn { flex: none; }
+@media (max-width: 520px) { .wiz-command { flex-wrap: wrap; } .wiz-command code { flex-basis: 100%; } }
+.wiz-help { font-size: 14px; color: var(--ink-2); }
+.wiz-help p { margin: 0 0 4px; }
+.wiz-help p.site-hint { margin-top: 10px; }
+.wiz-help ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.wiz-checks + .wiz-wait, .wiz-warn + .wiz-wait { margin-top: 12px; }
+.wiz-wait + .wiz-checks { margin-top: 12px; }
+.wiz-wait + .site-sub { margin-top: 14px; }
+.wiz-kept { margin: 18px 0 0; }
+.wiz-kept + .wiz-kept { margin-top: 8px; }
 .wiz-fold { margin: 18px 0 0; }
 .wiz-fold + .wiz-fold { margin-top: 10px; }
 .wiz-fold + .site-row { margin-top: 22px; }
@@ -3641,8 +3647,6 @@ button.wiz-step-btn:hover { background: var(--surface-2); }
 .wiz-wait.ok .wiz-dot { background: var(--good); animation: none; }
 @keyframes wiz-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .wiz-dot { animation: none; } }
-.wiz-tips { margin-top: 14px; font-size: 14px; color: var(--ink-2); }
-.wiz-tips ul { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 6px; }
 .wiz-list { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; color: var(--ink-2); }
 
 @media (max-width: 800px) {

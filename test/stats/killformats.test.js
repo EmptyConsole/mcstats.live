@@ -21,7 +21,7 @@ const tenant = (s) => env.TENANT.get(env.TENANT.idFromName(s.id));
 
 // a server whose players are known, with a sword in Alex's hand
 async function setup(slug) {
-  const s = await makeServer(slug);
+  const s = await makeServer(slug, { linked: false });
   const key = await newKey(s);
   const players = [{ uuid: uuid(1), name: 'Steve' }, { uuid: uuid(2), name: 'Alex' }, { uuid: uuid(3), name: '_xX_Builder_Xx' }];
   expect((await upload(key, null, { path: '/api/ingest/online', body: { players } })).status).toBe(200);

@@ -9745,6 +9745,7 @@ function setMe(r) {
   site.modQuiet = site.admin ? r?.mod_quiet ?? null : null;
   site.usage = site.admin ? r?.usage ?? null : null; // limits it's close to or past (src/usage/meter.js)
   syncLiveTab();
+  renderExpiryNote();
   renderModUpdate();
   renderUsageNote();
   $('#adm-tab-roles').hidden = !site.super;
@@ -14172,9 +14173,9 @@ function renderAdmin() {
       el('p', { class: 'site-sub', text: `${LA('It runs on the Minecraft server and sends what happens there to these pages, as a Fabric mod, a Paper plugin or a Forge mod.')} ${what}` }),
       UI.editionChoice(admin.edition, (e) => { admin.edition = e; fill(e); }),
       where,
-      // the key that ties the mod to this server is made in setup, by its owners
-      site.super && MCS.slug ? el('p', { class: 'site-sub' }, LA('The key in the mod’s config file is what ties it to this server.') + ' ',
-        el('a', { href: `/new?server=${encodeURIComponent(MCS.slug)}&step=4`, text: LA('Make a new key in setup') }), ' ' + LA('(the old one stops working at once).')) : null);
+      // the command that links a Minecraft server is on its setup page, for its owners
+      site.super && MCS.slug ? el('p', { class: 'site-sub' }, LA('New host, or another server of your network? Link it with one command.') + ' ',
+        el('a', { href: `/new?server=${encodeURIComponent(MCS.slug)}&step=3`, text: LA('Get the command') })) : null);
   };
 
   // whether the mod may update itself (mod 2.14.0): off unless the server's owners switch it on, since it puts new
@@ -15530,6 +15531,21 @@ async function postUsage(change) {
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(out.error || `HTTP ${res.status}`);
   return out;
+}
+
+// On every page, for admins only: the mod hasn't been heard from for a week, and when the page will be deleted if that goes on
+// (MCS.expiry, src/accounts/expiry.js). It can't be put away.
+function renderExpiryNote() {
+  const box = $('#expiry-note'), x = MCS.expiry;
+  if (!box || !x?.deletes_at) return;
+  const day = (ts) => fmt(ts, { month: 'long', day: 'numeric' });
+  const link = (href, text) => el('a', { href, text });
+  box.classList.toggle('mod-update-urgent', x.deletes_at - Date.now() / 1000 < 7 * 86400);
+  box.replaceChildren(el('div', { class: 'mod-update-text' },
+    el('strong', { text: LA('{name}’s stats will be deleted on {date}.', { name: MCS.name || MCS.slug, date: day(x.deletes_at) }) }), ' ',
+    LA('Its mod was last heard from on {date}. Once it connects again, nothing is deleted. We only remove pages nobody uses, to save space.', { date: day(x.since) }), ' ',
+    ...(site.super ? [link(`/new?server=${encodeURIComponent(MCS.slug)}&step=3`, LA('Link it again')), ' · '] : []), link('#/admin/export', LA('Export a copy'))));
+  box.hidden = false;
 }
 
 // On every page, for admins only (/api/me says it): a note at the top once a limit is 90% used or reached, which × puts away for

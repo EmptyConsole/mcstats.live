@@ -36,7 +36,7 @@ window.MCS_HOME_I18N = { lang: 'ja', strings: {
   "We’d love to partner with your Minecraft servers and work with you on custom features for your stats pages. Message us on Discord or shoot us an email!": "あなたの Minecraft サーバーと提携し、統計ページのための独自機能を一緒に作れたら嬉しいです。Discord でメッセージを送るか、メールでご連絡ください！",
   "Email": "メール",
   "Give your server a page": "あなたのサーバーにページを",
-  "Install the mod, paste in one key, and it’s live.": "Mod を入れて、キーを 1 つ貼り付ければ公開完了。",
+  "Install the mod, run one command, and it’s live.": "Mod を入れて、コマンドを 1 つ実行すれば公開完了。",
   "Terms": "利用規約",
   "Privacy": "プライバシー",
   "Security": "セキュリティ",

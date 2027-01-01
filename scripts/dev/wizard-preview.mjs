@@ -1,4 +1,4 @@
-// A preview of the /new wizard on a developer's machine: any of its five steps, without signing in or filling in the
+// A preview of the /new wizard on a developer's machine: any of its four steps, without signing in or filling in the
 // steps before it. Run it with the launch config "wizard-preview" (.claude/launch.json) or
 // `node scripts/dev/wizard-preview.mjs`, then open http://localhost:8789/.
 //
@@ -7,13 +7,14 @@
 // cookie of a made-up account, wizard-preview@example.org, that it signs in in the LOCAL DIRECTORY database. The
 // wizard runs against the real local Worker, on a throwaway server /wizprev owned by that account.
 //
-// The step is whatever the address says: /new?step=1 to /new?step=5, typed in the address bar or picked in the
+// The step is whatever the address says: /new?step=1 to /new?step=4, typed in the address bar or picked in the
 // wizard's own step list (every step there is clickable in the preview). To get there it bends what the page is told,
 // never the database: on step 1 the page is sent without the cookie, so it's signed out; on step 2 the account is
-// said to have no servers, so the name form shows; on steps 3 to 5 /wizprev is said to be at that step, so the step
-// list is ticked as it would be for a real owner there. Moving on with a step's Next button counts too. A bar at the
-// bottom of /new has the same five steps, "Ready dialog" (the one shown on first finishing setup) and "Fresh server", which throws /wizprev away and makes it again (so step 4
-// makes its first key, as it does for a real new server). The bar is put in by this script only; public/ is untouched.
+// said to have no servers, so the name form shows; on step 3 /wizprev isn't linked, and on step 4 it's said to be. The command
+// on step 3 is a real one, so a test Minecraft server can be linked with it. A bar at the bottom of /new has the same four
+// steps, "Linked" (step 3 as it is for a server that's linked already), "Last days" (one about to be deleted), "Ready dialog" (the one
+// shown on first finishing setup) and "Fresh server", which throws /wizprev away and makes it again. The bar is put in by this
+// script only; public/ is untouched.
 
 import { createServer } from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
@@ -64,8 +65,8 @@ async function ensureServer() {
 }
 await ensureServer();
 
-// The step the page is shown at (set when /new loads, and by a step's Next button), 1 to 5.
-let view = 3;
+// The step the page is shown at (set when /new loads), 1 to 4, and how step 3 is shown: '', 'linked' or 'late'.
+let view = 3, as = '', ready = false;
 
 // What the page is told about /wizprev: its step is the one being previewed, and on step 2 there are no servers.
 function bend(path, data) {
@@ -73,7 +74,9 @@ function bend(path, data) {
   const walk = (x) => {
     if (Array.isArray(x)) x.forEach(walk);
     else if (x && typeof x === 'object') {
-      if (x.slug === SLUG && 'step' in x) x.step = view;
+      if (x.slug === SLUG && 'step' in x && (view === 4 || as === 'linked')) Object.assign(x, { linked: true, step: 4, finished: !ready, expiry: null });
+      if (x.slug === SLUG && x.expiry && as === 'late') x.expiry.deletes_at = now + 86400;
+      if (x.slug === SLUG && as === 'linked') x.setup = null;
       Object.values(x).forEach(walk);
     }
   };
@@ -85,8 +88,8 @@ function bend(path, data) {
 const BAR = `
 <div id="wizprev-bar" style="position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:9999;display:flex;gap:6px;align-items:center;padding:6px 8px;background:#111;color:#eee;border:1px solid #444;border-radius:2px;font:13px system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.4)">
   <span style="opacity:.7;margin-right:4px">Preview step:</span>
-  <button data-step="1">1</button><button data-step="2">2</button><button data-step="3">3</button><button data-step="4">4</button><button data-step="5">5</button>
-  <button data-ready>Ready dialog</button>
+  <button data-step="1">1</button><button data-step="2">2</button><button data-step="3">3</button><button data-step="4">4</button>
+  <button data-as="linked">Linked</button><button data-as="late">Last days</button><button data-ready>Ready dialog</button>
   <button data-fresh style="margin-left:6px">Fresh server</button>
 </div>
 <style>#wizprev-bar button{font:inherit;background:#2a2a2a;color:#eee;border:1px solid #555;border-radius:2px;padding:4px 10px;cursor:pointer}#wizprev-bar button:hover{background:#3a3a3a}#wizprev-bar button.on{background:#eee;color:#111}.wiz-steps .wiz-step{cursor:pointer}</style>
@@ -100,19 +103,12 @@ const BAR = `
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.step) return go(b.dataset.step);
-    if ('ready' in b.dataset) return location.assign('/new?server=${SLUG}&step=4#ready');
+    if (b.dataset.as) return location.assign('/new?server=${SLUG}&step=3&as=' + b.dataset.as);
+    if ('ready' in b.dataset) return location.assign('/new?server=${SLUG}&step=4&ready=1');
     b.disabled = true;
     await fetch('/__wizprev/fresh', { method: 'POST' });
     go(3);
   });
-  // Ready dialog: shown on moving to the last step for the first time, so this opens step 4 and moves on from it
-  if (location.hash === '#ready') {
-    history.replaceState(null, '', location.pathname + location.search);
-    const t = setInterval(() => {
-      const on = [...document.querySelectorAll('.wiz-panel .site-row button')].find((x) => !x.hidden && /^(Next|Skip for now)$/.test(x.textContent));
-      if (on) { clearInterval(t); on.click(); }
-    }, 100);
-  }
   // the wizard's step list: any step, done or not yet, opens that step
   document.addEventListener('click', (e) => {
     const li = e.target.closest('.wiz-steps .wiz-step');
@@ -134,7 +130,7 @@ createServer(async (req, res) => {
       res.writeHead(204).end();
       return;
     }
-    if (url.pathname === '/new') view = Math.max(1, Math.min(5, Number(url.searchParams.get('step')) || 3));
+    if (url.pathname === '/new') { view = Math.max(1, Math.min(4, Number(url.searchParams.get('step')) || 3)); as = url.searchParams.get('as') || ''; ready = url.searchParams.has('ready'); }
     if (url.pathname === '/') {
       res.writeHead(302, { Location: `/new?server=${SLUG}&step=3` }).end();
       return;
@@ -142,10 +138,8 @@ createServer(async (req, res) => {
     // everything else goes to the local Worker, as the preview account
     const chunks = [];
     for await (const c of req) chunks.push(c);
-    // a step's Next button: the page moves on, and so does what it's told
-    if (req.method === 'POST' && url.pathname === `/api/site/servers/${SLUG}/step`) {
-      try { view = Math.max(3, Math.min(5, Number(JSON.parse(Buffer.concat(chunks)).step) || view)); } catch { /* keep it */ }
-    }
+    // setup seen to its end: the ready dialog isn't shown twice
+    if (req.method === 'POST' && url.pathname === `/api/site/servers/${SLUG}/step`) ready = false;
     const headers = { ...req.headers, host: 'localhost:8787' };
     if (view === 1) delete headers.cookie; // step 1: signed out
     else headers.cookie = COOKIE;

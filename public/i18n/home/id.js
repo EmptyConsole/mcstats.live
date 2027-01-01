@@ -36,7 +36,7 @@ window.MCS_HOME_I18N = { lang: 'id', strings: {
   "We’d love to partner with your Minecraft servers and work with you on custom features for your stats pages. Message us on Discord or shoot us an email!": "Kami ingin bermitra dengan server Minecraft kamu dan membuat fitur khusus untuk halaman statistikmu bersama-sama. Kirim pesan di Discord atau email kami!",
   "Email": "Email",
   "Give your server a page": "Beri server kamu sebuah halaman",
-  "Install the mod, paste in one key, and it’s live.": "Pasang mod-nya, tempel satu kunci, dan langsung aktif.",
+  "Install the mod, run one command, and it’s live.": "Pasang mod-nya, jalankan satu perintah, dan langsung aktif.",
   "Terms": "Ketentuan",
   "Privacy": "Privasi",
   "Security": "Keamanan",

@@ -2,7 +2,7 @@
 // from its own dashboard, by the right people only.
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { call, cookieOf, idCookie, makeServer, viewerCookie } from '../helpers.js';
+import { call, cookieOf, idCookie, link, makeServer, viewerCookie } from '../helpers.js';
 import { cleanLang, fromAcceptLanguage } from '../../src/pages/lang.js';
 
 const both = (...c) => c.filter(Boolean).join('; ');
@@ -80,6 +80,7 @@ describe('who can change what', () => {
     const cookie = await idCookie(a, 'fresh-owner@example.org');
     const made = await call('/api/site/servers', { method: 'POST', cookie, body: { name: 'Fresh', slug: 'sa-fresh', visibility: 'public', fresh: true } });
     expect(made.status, await made.clone().text()).toBe(200);
+    await link(await env.DIRECTORY.prepare('SELECT id FROM servers WHERE slug = ?').bind('sa-fresh').first('id'));
     expect(await (await call('/sa-fresh', { cookie })).text()).toContain('"data_note":false');
     // members can't change it
     expect((await settings(a, await invite(a, 'note-member@example.org', 'member'), { data_note: true })).status).toBe(403);

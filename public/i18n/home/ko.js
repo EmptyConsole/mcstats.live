@@ -36,7 +36,7 @@ window.MCS_HOME_I18N = { lang: 'ko', strings: {
   "We’d love to partner with your Minecraft servers and work with you on custom features for your stats pages. Message us on Discord or shoot us an email!": "여러분의 마인크래프트 서버와 협력해 통계 페이지에 맞춤 기능을 함께 만들고 싶어요. Discord로 메시지를 보내거나 이메일을 주세요!",
   "Email": "이메일",
   "Give your server a page": "서버에 페이지를 만들어 주세요",
-  "Install the mod, paste in one key, and it’s live.": "모드를 설치하고 키 하나만 붙여 넣으면 바로 공개됩니다.",
+  "Install the mod, run one command, and it’s live.": "모드를 설치하고 명령어 하나만 실행하면 바로 공개됩니다.",
   "Terms": "이용약관",
   "Privacy": "개인정보 처리방침",
   "Security": "보안",

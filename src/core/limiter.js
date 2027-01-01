@@ -33,6 +33,9 @@ export class Limiter extends DurableObject {
 
 const stub = (env, key) => env.LIMITER.get(env.LIMITER.idFromName(key));
 
+// Whether there are attempts left, without using one up.
+export const peek = (env, key, max, windowSec) => stub(env, key).hit(max, windowSec, false);
+
 // Counts one attempt against each [key, limit, windowSec]; the first that's over its limit wins.
 export async function limit(env, rules) {
   for (const [key, max, windowSec] of rules) {

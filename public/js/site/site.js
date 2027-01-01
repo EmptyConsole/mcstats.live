@@ -44,9 +44,6 @@
     btn.disabled = true;
     try { return await fn(); } finally { btn.disabled = false; }
   }
-  // /new's steps (STEPS there, src/site/site.js STEPS): a server's saved step reaching the last one means setup is done
-  const SETUP_STEPS = 5;
-
   function copyButton(getText, label = 'Copy') {
     const b = h('button', { type: 'button', class: 'btn', text: label });
     b.addEventListener('click', async () => {
@@ -382,7 +379,7 @@
       api('/api/account/picture').catch(() => null),
     ]);
     const made = (site.servers || []).map((s) => h('li', {},
-      h('a', { href: `/${s.slug}`, text: s.name }), ' · ', h('a', { class: 'site-hint', href: `/new?server=${s.slug}`, text: s.step < SETUP_STEPS ? `finish setting up (step ${s.step} of ${SETUP_STEPS})` : 'setup' })));
+      h('a', { href: `/${s.slug}`, text: s.name }), ' · ', h('a', { class: 'site-hint', href: `/new?server=${s.slug}`, text: !s.linked ? 'not linked yet: finish setup' : 'setup' })));
 
     const out = (path, text) => h('button', { type: 'button', class: 'btn', text, onclick: async () => { await api(path, {}).catch(() => {}); location.assign('/'); } });
     const face = h('div', { class: 'acct-face' }, pictureEl(me.picture, me.email, 'acct-face-pic'));
@@ -723,6 +720,12 @@
   };
   const dayOf = (ts) => new Date(ts * 1000).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 
+  // A page nobody uses is on its way to being deleted (src/accounts/expiry.js): why, in a sentence, and whether that's within two days.
+  const soon = (x) => !!x?.deletes_at && x.deletes_at - Date.now() / 1000 < 2 * 86400;
+  const whyDeleted = (x) => x.kind === 'inactive'
+    ? 'Pages are deleted 30 days after their mod was last heard from, to save space. Once it connects again, this one stays.'
+    : 'Pages nobody has linked a Minecraft server to are deleted after 7 days, to save space. Once you link yours, this one stays.';
+
   async function serversPage() {
     const me = emailed ? { email: null } : await meNow();
     if (!me.email) {
@@ -752,8 +755,10 @@
         h('span', { class: `my-role my-role-${role}`, text: ROLE[role][0], title: ROLE[role][1] }),
         h('span', { class: 'my-slug', text: `/${s.slug}` }),
         s.opened_at ? h('span', { text: `Opened ${ago(s.opened_at)}` }) : null,
-        s.owner && s.step != null && s.step < SETUP_STEPS ? h('a', { class: 'my-setup', href: `/new?server=${encodeURIComponent(s.slug)}`, text: `Finish setting up (step ${s.step} of ${SETUP_STEPS})` }) : null,
-        s.owner && s.step >= SETUP_STEPS ? h('a', { class: 'my-setup', href: `/new?server=${encodeURIComponent(s.slug)}&step=${SETUP_STEPS}`, text: 'Setup' }) : null,
+        s.linked === false ? h('span', { class: 'my-warn', text: 'Not linked' }) : null,
+        // its page is deleted unless the mod is heard from (src/accounts/expiry.js)
+        s.expiry?.deletes_at ? h('span', { class: s.expiry.kind === 'inactive' || soon(s.expiry) ? 'my-warn' : null, title: whyDeleted(s.expiry), text: `${s.expiry.kind === 'inactive' ? 'Mod not heard from. ' : ''}Will be deleted ${dayOf(s.expiry.deletes_at)}` }) : null,
+        s.owner ? h('a', { class: 'my-setup', href: `/new?server=${encodeURIComponent(s.slug)}${s.linked ? '&step=' + (s.expiry ? 3 : 4) : ''}`, text: s.linked === false ? 'Link your Minecraft server' : s.expiry ? 'Link it again' : 'Setup' }) : null,
       ].filter(Boolean));
       const cell = onlineCell(s);
       r.online.replaceWith(cell);
@@ -863,6 +868,8 @@
     main.replaceChildren(h('section', { class: 'card site-card my-page' },
       h('h1', { class: 'site-title', text: 'Your servers' }),
       h('p', { class: 'site-sub', text: 'The servers you’ve made, joined or added, the one you opened last at the top.' }),
+      // the policies say a change that matters is said on the site before it takes effect; this one goes away by itself
+      Date.now() < Date.UTC(2027, 1, 1) ? h('p', { class: 'site-hint' }, 'From January 3, 2027, pages nobody uses are deleted after two emails to their owners, and our ', h('a', { href: '/terms', text: 'Terms' }), ' and ', h('a', { href: '/privacy', text: 'Privacy Policy' }), ' change to say so.') : null,
       list, empty, closing, err,
       h('p', { class: 'site-hint my-note' },
         'Removing a server means leaving it: you stop being its owner, admin, mod or member, and it comes off this list. ',
@@ -877,12 +884,15 @@
   }
 
   // ---------------- /new ----------------
-  // Setup is five steps. Connecting the mod and seeing its first upload are one step (the mod uploads within about 20 s
-  // of the key being saved, with nobody on the server). The last step is sharing the page plus the optional settings; the
-  // first time an owner gets there, a small dialog says the page is ready and where to go next (readyDialog).
-  const STEPS = ['Your account', 'Name the server', 'Install the mod', 'Connect the mod', 'Share and finish'];
-  const LAST = STEPS.length;
-  const W = { me: null, server: null, view: 1, key: null, mod: null, poll: null, waitingSince: null };
+  // Setup is four steps. Linking is one page with everything on it: the mod's download, where it goes, and the command that
+  // links the server. It's shown whole for as long as the server isn't linked, with the same command every time, so leaving and
+  // coming back loses nothing (src/accounts/linking.js); there's no going past it, since the server has no page until then. The
+  // mod uploads a second after the command, with nobody on the server, and the page moves on by itself. The last step is
+  // sharing the page plus the optional settings; the first time an owner gets there, a small dialog says the page is ready
+  // and where to go next (readyDialog).
+  const STEPS = ['Your account', 'Name the server', 'Link your server', 'Share and finish'];
+  const LINK = 3, LAST = STEPS.length;
+  const W = { me: null, server: null, view: 1, mod: null, poll: null, waitingSince: null };
 
   function stepper() {
     const current = W.server ? W.server.step : (W.me?.email ? 2 : 1);
@@ -944,7 +954,7 @@
         return;
       }
       W.server = null;
-      W.key = null;
+      W.waitingSince = null;
       W.me = await api('/api/site/me').catch(() => W.me);
       const url = new URL(location.href);
       url.search = '?fresh=1';
@@ -957,7 +967,7 @@
   function accountLine() {
     const out = h('button', { type: 'button', class: 'btn btn-quiet', text: 'Sign out' });
     out.addEventListener('click', async () => { await api('/api/account/logout', {}); location.assign('/new'); });
-    const mine = (W.me.servers || []).map((s) => h('li', {}, h('a', { href: `/new?server=${s.slug}`, text: s.name }), s.step < LAST ? h('span', { class: 'site-hint', text: ` · step ${s.step} of ${LAST}` }) : null));
+    const mine = (W.me.servers || []).map((s) => h('li', {}, h('a', { href: `/new?server=${s.slug}`, text: s.name }), !s.linked ? h('span', { class: 'site-hint', text: ' · not linked yet' }) : null));
     return h('div', { class: 'wiz-account' },
       h('p', { class: 'site-hint', text: `Signed in as ${W.me.email}` }),
       mine.length ? h('div', {}, h('p', { class: 'site-label', text: 'Your servers' }), h('ul', { class: 'wiz-mine' }, mine),
@@ -974,19 +984,19 @@
     clearInterval(W.poll);
     W.poll = null;
     W.view = n;
-    const finished = n === LAST && W.server?.step < LAST; // here for the first time
-    if (W.server && n >= 3 && W.server.step < n) await api(`/api/site/servers/${W.server.slug}/step`, { step: n }).then((s) => { W.server = s; });
+    if (n === LAST && !W.server?.linked) n = W.view = LINK;
+    const finished = n === LAST && !W.server.finished; // here for the first time
+    if (finished) await api(`/api/site/servers/${W.server.slug}/step`, { step: 5 }).then((s) => { W.server = s; });
     const mine = W.server && W.me?.servers?.find((x) => x.slug === W.server.slug);
-    if (mine && W.server.step) mine.step = W.server.step; // the sidebar's "step n of 5" keeps up
+    if (mine) mine.linked = W.server.linked; // the sidebar's "not linked yet" keeps up
     const url = new URL(location.href);
     if (W.server) url.searchParams.set('server', W.server.slug);
     url.searchParams.set('step', String(n));
     url.searchParams.delete('fresh');
     history.replaceState(null, '', url);
-    ({ 1: stepEmail, 2: stepName, 3: stepInstall, 4: stepConnect, 5: stepFinish })[n]();
+    ({ 1: stepEmail, 2: stepName, 3: stepLink, 4: stepFinish })[n]();
     if (finished) readyDialog();
   }
-  const next = (n) => h('button', { type: 'button', class: 'btn btn-primary site-go', text: 'Next', onclick: () => show(n) });
 
   function stepEmail() {
     frame('Link a server', 'First, sign in to your mcstats.live account, or create an account. You’ll be the server page’s owner.',
@@ -1009,7 +1019,7 @@
   }
 
   function stepName() {
-    if (W.server) return show(3);
+    if (W.server) return show(LINK);
     if (W.me.servers.length >= W.me.max && !W.me.super) {
       return frame('Name the server', null, h('p', { class: 'site-sub', text: `You have ${W.me.max} servers, which is as many as one person can have.` }));
     }
@@ -1077,7 +1087,7 @@
     const freshBox = h('label', { class: 'site-field site-check wiz-fresh' }, fresh,
       h('span', {}, h('strong', { text: 'This is a new server' }),
         h('span', { class: 'site-hint', text: ' Nobody has played on it yet. Leave this off for a server that’s been running, and its leaderboards say when mcstats started counting.' })));
-    const go = h('button', { type: 'submit', class: 'btn btn-primary site-go', text: 'Make the server' });
+    const go = h('button', { type: 'submit', class: 'btn btn-primary site-go', text: 'Next' });
     const fields = { name, slug, password: pass, confirm };
     const form = h('form', { class: 'site-form' },
       field('Display name', name, 'Shown on its pages, e.g. “Egg SMP”.'),
@@ -1104,7 +1114,7 @@
           W.me = await api('/api/site/me');
           W.server = { slug: r.server.slug };
           await refreshServer();
-          show(3);
+          show(LINK);
         } catch (x) {
           say(err, x.message);
           if (x.field === 'slug') checkSlug();
@@ -1117,10 +1127,11 @@
 
   // The mod's download: pick the Minecraft version the server runs, then the mod version (public/js/shared/ui.js), of the
   // edition the server needs (the Fabric mod, the Paper plugin or the Forge mod).
-  function modPicker(m, edition) {
+  // newest: only the newest version, for /new, whose command an older one doesn't have.
+  function modPicker(m, edition, newest = false) {
     const own = edition !== 'fabric' ? m[edition] : null;
     const fallback = own ? { url: own.jar_url, file: own.jar } : { url: m.jar_url, file: m.jar };
-    return window.mcstatsUI.modDownload(m.downloads, { suggested: own ? own.jar : m.jar, latest: m.version, fallback, edition, oldWarning: true });
+    return window.mcstatsUI.modDownload(m.downloads, { suggested: own ? own.jar : m.jar, latest: m.version, fallback, edition, oldWarning: true, newest });
   }
 
   // Which edition the page starts on: the last one picked in this browser, or none (the owner picks).
@@ -1141,7 +1152,7 @@
   const JAVA = 'Java 17 or newer for 1.20.1 to 1.20.4, Java 21 or newer for 1.20.5 to 1.21.11, Java 25 or newer for 26.x.';
 
   // What the server needs and where the jar goes, read from the mod itself (/api/site/mod), for one edition, as /mod
-  // lists it: four numbered steps. /new's install step is shorter (wizardInstall, below).
+  // lists it: four numbered steps. /new's is shorter (linkSteps, below).
   function installList(m, edition = 'fabric') {
     const item = (title, ...body) => h('li', { class: 'wiz-check' },
       h('div', { class: 'wiz-check-head mod-head' }, h('span', { text: title })),
@@ -1169,7 +1180,7 @@
         item(`The mcstats plugin ${m.version}`, modPicker(m, 'paper')),
         item('Put it in the server’s plugins folder, and restart',
           h('p', {}, 'Copy the jar into the ', code('plugins/'), ' folder of the ', h('strong', { text: 'server' }), ' (next to its ', code('server.properties'), '), then restart the server. Players don’t install anything.'),
-          h('p', {}, 'On its first start the plugin makes ', code(p.config_file || 'plugins/mcstats/mcstats-chat.properties'), '; setting up your server’s page fills it in.'),
+          h('p', {}, 'On its first start the plugin makes ', code(p.config_file || 'plugins/mcstats/mcstats-chat.properties'), '; linking your server fills it in.'),
           h('p', { class: 'site-hint' }, 'It does everything the Fabric mod does, with three small differences: mobs near a Liveview camera can still despawn when no player is close; Liveview shows particles like hearts and crits only near players (explosions, block breaks and splashes show anywhere); and a message another plugin sends to every player one by one is logged only while two or more players are on.')));
     }
     if (edition === 'forge') {
@@ -1186,7 +1197,7 @@
         item(`The mcstats mod ${m.version} for Forge`, modPicker(m, 'forge')),
         item('Put it in the server’s mods folder, and restart',
           h('p', {}, 'Copy the jar into the ', code('mods/'), ' folder of the ', h('strong', { text: 'server' }), ' (next to its ', code('server.properties'), '), then restart the server. Players don’t install anything, and players without it can join.'),
-          h('p', {}, 'On its first start the mod makes ', code(f.config_file || 'config/mcstats-chat.properties'), '; setting up your server’s page fills it in.'),
+          h('p', {}, 'On its first start the mod makes ', code(f.config_file || 'config/mcstats-chat.properties'), '; linking your server fills it in.'),
           h('p', { class: 'site-hint' }, 'It does everything the Fabric mod does. It only runs on a server: in single player it stays off.')));
     }
     const extra = Object.entries(m.other_depends || {});
@@ -1201,86 +1212,171 @@
       item(`The mcstats mod ${m.version}`, modPicker(m, 'fabric')),
       item('Put it in the server’s mods folder, and restart',
         h('p', {}, 'Copy the jar into the ', code('mods/'), ' folder of the ', h('strong', { text: 'server' }), ' (next to its ', code('server.properties'), '), then restart the server. Players don’t install anything.'),
-        h('p', {}, 'On its first start the mod makes ', code(m.config_file), '; setting up your server’s page fills it in.')));
+        h('p', {}, 'On its first start the mod makes ', code(m.config_file), '; linking your server fills it in.')));
   }
 
   // The edition question, then that edition's steps under it (redrawn on each pick): list(m, edition) draws them.
-  function installFor(m, list, after = null) {
+  function installFor(m, list) {
     const steps = h('div', { class: 'mod-edition-steps', 'aria-live': 'polite' });
     const fill = (e) => {
-      steps.replaceChildren(...(e ? [list(m, e), ...(after ? [after(e)] : [])] : [h('p', { class: 'site-hint mod-edition-wait', text: 'Pick one to see what to download and where it goes.' })]));
+      steps.replaceChildren(...(e ? [list(m, e)] : [h('p', { class: 'site-hint mod-edition-wait', text: 'Pick one to see what to download and where it goes.' })]));
     };
     fill(W.edition);
     return [editionPick(fill), steps];
   }
 
-  // /new's install step, kept to what someone setting up a server has to do: download the jar, put it in the folder
-  // and restart. The edition was just picked, so the server's software isn't a step of its own, only a line for a
-  // server that isn't on it yet; what the mod doesn't need (Fabric API, other mods) isn't listed at all. /mod has the
-  // longer version for anyone reading up on it. The third item is only for networks, and its title says so, so an owner
-  // of one server can pass over it; naming each server comes with the key, on the next step (networkNote).
-  // The last is one line: where to read about security.
-  function wizardInstall(m, edition) {
+  // ---- linking: the download, the folder, the command ----
+
+  // A command to copy, in a box with its button.
+  const commandLine = (text, primary = true) => {
+    const copy = copyButton(() => text, 'Copy');
+    if (primary) copy.classList.add('btn-primary');
+    return h('div', { class: 'wiz-command' }, h('code', { text }), copy);
+  };
+
+  // The three things to do, in order. All three are there whichever edition is picked, and before one is: someone who has the mod
+  // already only needs the last.
+  function linkSteps(m, setup) {
     const code = (t) => h('code', { text: t });
     const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener', text });
-    const paper = edition === 'paper';
-    const folder = paper ? 'plugins/' : 'mods/';
-    const extra = edition === 'fabric' ? Object.entries(m.other_depends || {}) : [];
-    const notYet = paper
-      ? ['Not on Paper yet? Get it from ', link(m.paper?.server_url || 'https://papermc.io/downloads/paper', 'papermc.io'), ' or switch to it in your hosting panel. Forks like Purpur work too.']
-      : edition === 'forge'
-        ? ['Not on Forge yet? Use the installer from ', link(m.forge?.server_url || 'https://files.minecraftforge.net/', 'files.minecraftforge.net'), ' or switch to it in your hosting panel. NeoForge isn’t supported.']
-        : ['Not on Fabric yet? Use the ', link(m.loader_installer, 'Fabric server installer'), ' or switch to it in your hosting panel. Fabric API isn’t needed: what the mod uses is built in.'];
     const item = (title, ...body) => h('li', { class: 'wiz-check' },
       h('div', { class: 'wiz-check-head mod-head' }, h('span', { text: title })),
       h('div', { class: 'wiz-check-body' }, ...body));
-    return h('ol', { class: 'wiz-checks mod-steps' },
-      item('Download it', modPicker(m, edition)),
-      item(`Put it in the server’s ${folder} folder, and restart`,
-        h('p', {}, 'Copy the jar into ', code(folder), ' on the ', h('strong', { text: 'server' }), ' (next to ', code('server.properties'), '), then restart it. ',
-          'It makes ', code(configFile(m, edition) || 'config/mcstats-chat.properties'), ' as it starts; the next step fills that in.'),
+    const get = h('div', { class: 'mod-edition-steps', 'aria-live': 'polite' });
+    const place = h('div');
+    const fill = (e) => {
+      get.replaceChildren(e ? modPicker(m, e, true) : h('p', { class: 'site-hint mod-edition-wait', text: 'Pick one to get the right file.' }));
+      // how far they've got, for the operators' "Where setup stops" (nothing here depends on it)
+      get.querySelector('a[download]')?.addEventListener('click', () => { api(`/api/site/servers/${W.server.slug}/step`, { step: 4 }).catch(() => {}); });
+      const extra = e === 'fabric' ? Object.entries(m.other_depends || {}) : [];
+      const notYet = e === 'paper'
+        ? ['Not on Paper yet? Get it from ', link(m.paper?.server_url || 'https://papermc.io/downloads/paper', 'papermc.io'), ' or switch to it in your hosting panel. Forks like Purpur work too.']
+        : e === 'forge'
+          ? ['Not on Forge yet? Use the installer from ', link(m.forge?.server_url || 'https://files.minecraftforge.net/', 'files.minecraftforge.net'), ' or switch to it in your hosting panel. NeoForge isn’t supported.']
+          : e === 'fabric'
+            ? ['Not on Fabric yet? Use the ', link(m.loader_installer, 'Fabric server installer'), ' or switch to it in your hosting panel. Fabric API isn’t needed.']
+            : null;
+      const folder = e === 'paper' ? [code('plugins')] : e ? [code('mods')] : [code('plugins'), ' (Paper) or ', code('mods'), ' (Fabric and Forge)'];
+      place.replaceChildren(...[
+        h('p', {}, 'Put the file in the ', ...folder, ' folder on the ', h('strong', { text: 'server' }), ', then restart it. Players don’t install anything.'),
         extra.length ? h('p', {}, 'It also needs ', ...extra.map(([k, v], i) => [i ? ', ' : '', code(`${k} ${v}`)]).flat(), '.') : null,
-        h('p', { class: 'site-hint' }, ...notYet)),
-      item('Only if you run a network: do the same on every server',
-        h('p', {}, h('strong', { text: 'Just one server? Skip this. ' }), 'A network is several Minecraft servers joined by a proxy, like Velocity or BungeeCord.'),
-        h('p', {}, 'Put the mod on each server, including the lobby, but not on the proxy. If a server runs different software or another Minecraft version, download the jar that matches it.')),
-      h('li', { class: 'wiz-check' }, h('div', { class: 'wiz-check-head mod-head' },
-        h('span', {}, 'If you have questions about security, visit ', link('/security', 'https://mcstats.live/security')))));
+        notYet ? h('p', { class: 'site-hint' }, ...notYet) : null].filter(Boolean));
+    };
+    fill(W.edition);
+    return h('ol', { class: 'wiz-checks mod-steps' },
+      item('Download the mod', editionPick(fill), get),
+      item('Add it to your server and restart', place),
+      item('Run this command', h('p', {}, 'In the server console, or in game as an operator:'), commandLine(setup.command)));
   }
 
-  // The Connect step's part for networks: the same file on every server, with a different backend= name in each
-  // (src/stats/backends.js). It says first that one server needs none of it.
-  function networkNote() {
+  // What to look at when nothing happens, each by what the server says.
+  function linkHelp(m, setup) {
     const code = (t) => h('code', { text: t });
-    return h('div', { class: 'wiz-check wiz-network' },
-      h('div', { class: 'wiz-check-head mod-head' }, h('span', { text: 'Only if you run a network' })),
-      h('div', { class: 'wiz-check-body' },
-        h('p', {}, h('strong', { text: 'Just one server? Skip this. ' }), 'Leave the ', code('backend='), ' line empty.'),
-        h('p', {}, 'On a network, put this same file on every server, with the same key. Then give each one its own name on the ', code('backend='), ' line:'),
+    const host = (() => { try { return new URL(m.ingest_url).host; } catch { return 'mcstats.live'; } })();
+    const li = (title, ...body) => h('li', {}, h('strong', { text: `${title} ` }), ...body);
+    const fold = (title, ...body) => h('details', { class: 'site-more wiz-fold' }, h('summary', { text: title }), h('div', { class: 'wiz-help' }, ...body));
+    return [
+      fold('The command doesn’t work',
         h('ul', {},
-          h('li', {}, 'On the lobby: ', code('backend=lobby')),
-          h('li', {}, 'On survival: ', code('backend=survival'))),
-        h('p', { class: 'site-hint' }, 'Use lowercase letters, numbers, - or _, with no spaces. This page turns green when the first server connects; the others show up in Admin → Network as they connect.')));
+          li('“Unknown command”:', 'the mod isn’t running, or it’s older than 2.39.0. Check that the file is in the right folder, and restart the server. If the server log has no “mcstats” line as it starts, the file is for other server software or another Minecraft version.'),
+          li('In game, nothing happens:', 'only operators can run it. Use the server console, or type ', code('op YourName'), ' there first.'),
+          li('“Couldn’t reach mcstats.live”:', 'your host blocks connections from the server. It needs to reach ', code(host), ' on port 443.'))),
+      fold('I can’t type commands on my server',
+        h('p', {}, 'Open the mod’s file, ', code(configFile(m, W.edition || 'paper') || 'mcstats-chat.properties'), ', and put this code on its ', code('token='), ' line. The mod links itself within a few seconds of saving.'),
+        commandLine(`token=${setup.code}`, false)),
+      fold('I run a network (Velocity or BungeeCord)',
+        h('p', {}, 'Put the mod on every server, including the lobby, but not on the proxy. Then run the command on each one with its own name at the end:'),
+        commandLine(`${setup.command} lobby`, false), commandLine(`${setup.command} survival`, false),
+        h('p', { class: 'site-hint' }, 'Names are lowercase letters, numbers, - or _. This page moves on when the first one is linked. The same command works on the others for another day, and you can get a new one here after that.')),
+    ];
   }
 
-  async function stepInstall() {
+  // How long the page is kept without a server, under everything until it's two days off, and at the top from then on.
+  function keptUntil(x) {
+    if (!x?.deletes_at) return null;
+    const day = dayOf(x.deletes_at);
+    return soon(x)
+      ? h('p', { class: 'wiz-warn', role: 'status' }, h('strong', { text: `This page will be deleted on ${day}. ` }), 'Link your server before then to keep it. We only remove pages nobody uses, to save space.')
+      : h('p', { class: 'site-hint wiz-kept', text: `If no server is linked by ${day}, this page is deleted to save space. Once yours is linked, it stays.` });
+  }
+
+  async function stepLink() {
     W.mod ||= await api('/api/site/mod');
-    frame('Install the mod', 'It goes on the Minecraft server. Players don’t install anything.',
-      ...installFor(W.mod, wizardInstall, () => next(4)));
+    if (W.server.linked) return relink();
+    const s = W.server, setup = s.setup;
+    const status = h('div', { class: 'wiz-wait', role: 'status' }, h('span', { class: 'wiz-dot' }), h('span'));
+    const draw = () => {
+      status.lastChild.textContent = W.server.setup?.used_at ? 'The command worked. Waiting for the first stats from your server…' : 'Waiting for your server. This page moves on by itself once the command has run.';
+    };
+    draw();
+    const kept = keptUntil(s.expiry);
+    frame('Link your Minecraft server', `${s.name} has its address. Its page opens once your server is linked.`,
+      soon(s.expiry) ? kept : null,
+      linkSteps(W.mod, setup), status, ...linkHelp(W.mod, setup),
+      h('p', { class: 'site-hint wiz-kept' }, 'You can close this page and come back: the command stays the same. Don’t share it, since it links a server to your page. ', h('a', { href: '/security', target: '_blank', rel: 'noopener', text: 'What the mod can do' })),
+      soon(s.expiry) ? null : kept);
+    // looks every 3 seconds; less often once it's been a while, and not at all while the tab is hidden
+    W.waitingSince = Date.now();
+    let last = 0;
+    W.poll = setInterval(async () => {
+      if (document.hidden || Date.now() - last < (Date.now() - W.waitingSince > 15 * 60_000 ? 15_000 : 3000)) return;
+      last = Date.now();
+      try { await refreshServer(); } catch { return; /* try again */ }
+      if (W.view !== LINK) return;
+      draw();
+      if (W.server.linked) show(LAST);
+    }, 1000);
+  }
+
+  // For a key that got out: every Minecraft server's key stops, and the new command links the owner's own again. Two clicks.
+  function unlinkAll(s) {
+    const err = errorLine();
+    const b = h('button', { type: 'button', class: 'btn', text: 'Unlink every server' });
+    let armed = false;
+    b.addEventListener('click', () => {
+      if (!armed) { armed = true; b.textContent = 'Unlink them all?'; setTimeout(() => { armed = false; b.textContent = 'Unlink every server'; }, 6000); return; }
+      busy(b, async () => {
+        try {
+          await api(`/api/site/servers/${s.slug}/key`, {}); // (a key nobody is given: making one stops the others)
+          W.server = await api(`/api/site/servers/${s.slug}/code`, {});
+          relink();
+        } catch (x) { say(err, x.message); }
+      });
+    });
+    return h('details', { class: 'site-more wiz-fold' }, h('summary', { text: 'Someone else may have my key or command' }), h('div', { class: 'wiz-help' },
+      h('p', {}, 'This stops every key and command made so far. Your server stops sending stats until you run the new command on it. Nothing recorded is lost.'),
+      h('div', { class: 'site-row' }, b), err));
+  }
+
+  // The same step for a server that's linked already: another server of its network, or the mod put back after it was taken off.
+  function relink() {
+    const s = W.server;
+    const err = errorLine();
+    const quiet = s.expiry;
+    const fresh = h('button', { type: 'button', class: 'btn btn-primary', text: 'Get a setup command' });
+    fresh.addEventListener('click', () => busy(fresh, async () => {
+      try { W.server = await api(`/api/site/servers/${s.slug}/code`, {}); relink(); } catch (x) { say(err, x.message); }
+    }));
+    frame(quiet ? 'Link your server again' : 'Your server is linked',
+      quiet ? null : 'You only need this page again to link another server of a network, or to link this one again on a new host.',
+      quiet?.deletes_at ? h('p', { class: 'wiz-warn', role: 'status' }, h('strong', { text: `${s.name} will be deleted on ${dayOf(quiet.deletes_at)}, with all its stats. ` }), 'Once its mod connects again, it stays. We only remove pages nobody uses, to save space.') : null,
+      h('div', { class: `wiz-wait${quiet ? '' : ' ok'}` }, h('span', { class: 'wiz-dot' }), h('span', { text: s.info.last_upload_at ? `Last heard from ${fmtTime(s.info.last_upload_at)}.` : 'Linked.' })),
+      ...(s.setup ? [linkSteps(W.mod, s.setup), ...linkHelp(W.mod, s.setup), h('p', { class: 'site-hint wiz-kept', text: `This command works until ${fmtTime(s.setup.until)}. Servers linked with it stay linked.` })]
+        : [h('p', { class: 'site-sub', text: 'The command links a server to this page. Servers that are linked already stay linked.' }), h('div', { class: 'site-row' }, fresh), err]), unlinkAll(s));
   }
 
   // ---------------- /mod: the mod by itself, for whoever came looking for it ----------------
   async function modPage() {
     const m = await api('/api/site/mod');
     const me = await api('/api/site/me').catch(() => ({ servers: [] }));
-    const mine = (me.servers || []).map((s) => h('li', {}, h('a', { href: `/new?server=${s.slug}&step=4`, text: s.name }), h('span', { class: 'site-hint', text: ' · make or replace its key' })));
+    const mine = (me.servers || []).map((s) => h('li', {}, h('a', { href: `/new?server=${s.slug}&step=3`, text: s.name }), h('span', { class: 'site-hint', text: s.linked ? ' · linked' : ' · not linked yet' })));
     main.replaceChildren(h('section', { class: 'card site-card mod-page' },
       h('h1', { class: 'site-title', text: 'The mcstats mod' }),
       h('p', { class: 'site-sub', text: 'It runs on the Minecraft server and sends what happens to the server’s mcstats.live page. It comes as a Fabric mod, a Paper plugin and a Forge mod, Minecraft 1.20.1+. Players don’t install anything.' }),
       h('h2', { class: 'site-h2', text: 'Installing it' }),
       ...installFor(m, installList),
-      h('h2', { class: 'site-h2', text: 'Connecting it' }),
-      h('p', { class: 'site-sub', text: 'The mod needs your server’s key to know where to send things. You get the key, and the file to put it in, when you set up the server’s page.' }),
+      h('h2', { class: 'site-h2', text: 'Linking it' }),
+      h('p', { class: 'site-sub' }, 'Then link the server to its page with one command, like ', h('code', { text: '/mcstats setup ABCD-1234' }), '. You get yours when you make the page.'),
       mine.length ? h('ul', { class: 'wiz-mine' }, mine) : null,
       h('div', { class: 'site-row' }, h('a', { class: 'btn', href: mine.length ? '/new?fresh=1' : '/new', text: 'Link a server' }))));
   }
@@ -1289,114 +1385,6 @@
   function securityPage() {
     const lines = document.getElementById('sec-config');
     document.getElementById('sec-copy').replaceWith(copyButton(() => lines.textContent, 'Copy'));
-  }
-
-  // Where the config file is: for the edition picked on the install step, or both when none was picked.
-  function whereConfig(r) {
-    const files = r.config_files || {};
-    if (W.edition && files[W.edition]) return [h('code', { text: files[W.edition] })];
-    if (files.fabric && files.paper) return [h('code', { text: files.fabric }), ' (Fabric or Forge) or ', h('code', { text: files.paper }), ' (Paper)'];
-    return [h('code', { text: r.config_file })];
-  }
-
-  // Connect the mod: the key, put in the mod's file, and its first upload watched for, all on one page. A server that
-  // has never had a key gets one as the page opens, so the first thing here is the file to paste. The mod uploads
-  // who's online about a second after it reads the key and every 20 s after that, with nobody on the server, so the
-  // status below usually turns green within a minute; nobody has to join or chat.
-  async function stepConnect() {
-    const s = W.server;
-    const err = errorLine();
-    const out = h('div', { class: 'wiz-key' });
-    const make = h('button', { type: 'button', class: W.key ? 'btn btn-quiet' : 'btn btn-primary', text: s.info.key_created_at ? 'Make a new key' : 'Make the key' });
-    // where the mod is told to upload (the site's main address, whichever one this page is open at)
-    W.mod ||= await api('/api/site/mod').catch(() => null);
-    const upload = W.mod?.ingest_url || `${location.origin}/api/ingest/chat`;
-    const status = h('div', { class: 'wiz-wait', 'aria-live': 'polite', hidden: true });
-    const tips = h('div', { class: 'wiz-tips', hidden: true },
-      h('p', { class: 'site-label', text: 'Nothing yet? Check:' }),
-      h('ul', {},
-        h('li', {}, h('strong', { text: 'The server is running. ' }), 'The mod sends its first upload by itself while the server is up; nobody needs to be on it.'),
-        h('li', {}, h('strong', { text: 'The key. ' }), 'The ', h('code', { text: 'token=' }), ' line must be the whole key, starting ', h('code', { text: 'mcs_' }), ', from the last time you made one. The server’s log says “the token isn’t this server’s key” if not.'),
-        h('li', {}, h('strong', { text: 'The url. ' }), ...(upload === W.mod?.default_url
-          ? ['The file doesn’t need one. If it has a ', h('code', { text: 'url=' }), ' line, delete it (or make it ', h('code', { text: upload }), ').']
-          : ['It must be ', h('code', { text: upload }), '.'])),
-        h('li', {}, h('strong', { text: 'The mod loaded. ' }), 'Look in the server log, just after it starts, for “mcstats”. ', ...(W.edition === 'paper'
-          ? ['If it isn’t there, the jar isn’t in ', h('code', { text: 'plugins/' }), ', or the server isn’t on Paper. If the log says the jar is for another version, download the one for the version the server runs.']
-          : W.edition === 'fabric' || W.edition === 'forge'
-            ? ['If it isn’t there, the jar isn’t in ', h('code', { text: 'mods/' }), `, the server isn’t on ${W.edition === 'forge' ? 'Forge' : 'Fabric'} (the Fabric and Forge jars are different), or its Minecraft or Java version is wrong.`]
-            : ['If it isn’t there, the jar isn’t in ', h('code', { text: 'mods/' }), ' (Fabric or Forge) or ', h('code', { text: 'plugins/' }), ' (Paper), or it’s the wrong edition, or its Minecraft or Java version is wrong.'])),
-        h('li', {}, h('strong', { text: 'Outgoing HTTPS. ' }), 'Some hosts block connections from the server to the internet. It needs to reach ', h('code', { text: new URL(upload).host }), ' on port 443.')));
-    const go = next(5);
-    const skip = h('button', { type: 'button', class: 'btn btn-quiet', text: 'Skip for now', onclick: () => show(5) });
-    const draw = () => {
-      const i = W.server.info;
-      const keyed = W.key || i.key_created_at;
-      status.hidden = !keyed && !i.first_upload_at;
-      if (i.first_upload_at) {
-        status.className = 'wiz-wait ok';
-        status.replaceChildren(h('span', { class: 'wiz-dot' }), h('span', { text: `Connected. The first upload arrived ${fmtTime(i.first_upload_at)}.` }));
-        go.hidden = false;
-        skip.hidden = true;
-        tips.hidden = true;
-        clearInterval(W.poll);
-        W.poll = null;
-      } else {
-        status.className = 'wiz-wait';
-        status.replaceChildren(h('span', { class: 'wiz-dot' }), h('span', { text: 'Waiting for your server’s first upload… It usually comes within a minute of the key being saved in the file.' }));
-        go.hidden = true;
-        skip.hidden = false;
-        tips.hidden = !keyed || Date.now() - (W.waitingSince || Date.now()) < 90_000;
-      }
-    };
-    // checks every 5 s for the first upload, from when there's a key to wait on
-    const watch = () => {
-      if (W.poll || W.server.info.first_upload_at) return;
-      W.waitingSince ||= Date.now();
-      W.poll = setInterval(async () => {
-        try { await refreshServer(); draw(); } catch { /* try again */ }
-      }, 5000);
-    };
-    const shown = (r) => {
-      W.key = r;
-      const area = h('textarea', { class: 'adm-input wiz-config', readonly: true, rows: '12', spellcheck: 'false' });
-      area.value = r.config;
-      area.rows = 8;
-      const copyFile = copyButton(() => r.config, 'Copy the file');
-      copyFile.classList.add('btn-primary');
-      out.replaceChildren(
-        h('p', {}, 'Open ', ...whereConfig(r), ' on the Minecraft server, replace everything in it with this, and save. The mod picks it up within a few seconds; no restart needed.'),
-        area, h('div', { class: 'site-row' }, copyFile),
-        h('details', { class: 'site-more wiz-justkey' }, h('summary', { text: 'Only the key' }),
-          h('p', { class: 'site-hint' }, 'To set just the ', h('code', { text: 'token=' }), ' line instead. The key is shown only now: once it’s in the file it’s saved there, and if it’s lost you can make a new one.'),
-          h('div', { class: 'wiz-keyline' }, h('code', { class: 'wiz-keytext', text: r.key }), copyButton(() => r.key, 'Copy key'))));
-    };
-    make.addEventListener('click', () => {
-      if (s.info.key_created_at && !confirm('Make a new key? The old key stops working at once, so the server stops uploading until you put the new one in.')) return;
-      say(err, '');
-      busy(make, async () => {
-        try {
-          const r = await api(`/api/site/servers/${s.slug}/key`, {});
-          W.server = r.state;
-          W.waitingSince = Date.now();
-          shown(r);
-          make.textContent = 'Make a new key';
-          make.className = 'btn btn-quiet';
-          draw();
-          watch();
-        } catch (x) { say(err, x.message); }
-      });
-    });
-    // a key made earlier isn't shown again: making a new one (which stops the old one) shows the file again
-    const before = !W.key && s.info.key_created_at
-      ? h('p', { class: 'site-sub', text: `A key was made ${fmtTime(s.info.key_created_at)}, and it isn’t shown again. If it’s already in the mod’s file, wait here for the first upload; if not, make a new one (the old one stops working at once).` })
-      : null;
-    if (W.key) shown(W.key);
-    frame('Connect the mod', 'Your server’s key goes in the mod’s file, so the site knows the uploads are yours. This page turns green when the first one arrives.',
-      before, before ? h('div', { class: 'site-row' }, make) : null, out, err, networkNote(), status, tips,
-      h('div', { class: 'site-row' }, go, skip, before ? null : make));
-    draw();
-    if (W.key || s.info.key_created_at) watch();
-    else make.click(); // never had a key: make it now, rather than asking for a click that has only one answer
   }
 
   // The last step: the server is set up. It says how players get in (the address, or a join link for a private
@@ -1498,7 +1486,7 @@
         h('li', {}, h('strong', { text: 'Liveview console commands ' }), code('liveview_commands'), ': off until you set this and ', code('liveview_control'), ' to ', code('true'), '. Then everyone with Liveview controls can run any command as the server console from the website.')));
 
     const head = shareParts();
-    frame(`${s.name} is set up`, s.info.first_upload_at ? 'Its stats fill in as things happen on the server.' : 'Its stats fill in once the mod’s first upload arrives (the Connect the mod step).',
+    frame(`${s.name} is linked`, 'Its stats fill in as things happen on the server.',
       ...head,
       h('h2', { class: 'site-h2 wiz-optional', text: 'Optional settings' }),
       h('p', { class: 'site-sub', text: 'None of this is needed now. All of it, and teams, players’ real names and chat rules, can be changed later on the server’s Admin page. You can import old stats there too.' }),
@@ -1622,7 +1610,7 @@
     W.me = await api('/api/site/me').catch(() => ({ email: null, servers: [] }));
     if (!W.me.email) return show(1);
     const want = params.get('server');
-    const pick = want ? W.me.servers.find((x) => x.slug === want) : (!params.has('fresh') && W.me.servers.find((x) => x.step < LAST));
+    const pick = want ? W.me.servers.find((x) => x.slug === want) : (!params.has('fresh') && W.me.servers.find((x) => !x.linked));
     if (pick || (want && W.me.super)) {
       W.server = { slug: pick?.slug || want };
       try {

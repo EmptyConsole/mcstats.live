@@ -53,6 +53,7 @@ import { staffList } from '../moderation/staff.js';
 import { tellModeration } from '../live/link.js';
 import { LiveTeller } from '../live/tell.js';
 import { compareVersions } from '../mod/modupdate.js';
+import { expiryFacts, isLinked } from '../accounts/expiry.js';
 import { UsageMeter } from '../usage/meter.js';
 import { handleUsage } from '../usage/page.js';
 import { cleanLimits } from '../usage/limits.js';
@@ -63,6 +64,7 @@ const MINUTE = 60_000;
 // Settings anyone with access may see (the page and /new show them). The rest stay inside.
 const PUBLIC_SETTINGS = ['TZ_NAME', 'TZ_VIEWER', 'TZ_PICK', 'CURRENT_SEASON', 'CHAT_RESETS', 'PUBLIC', 'INDEXABLE', 'ACCENT', 'TAB_STYLE', 'DATA_NOTE', 'TEAM_SOURCE', 'TEAM_USE', 'TEAM_WORD'];
 
+const MAX_KEYS = 60; // keys of its Minecraft servers' own that aren't for one backend; past that the oldest stop (addKey)
 const LIVEVIEW_OFF_AFTER = 60; // seconds (pagesOff)
 
 export class Tenant extends DurableObject {
@@ -79,6 +81,7 @@ export class Tenant extends DurableObject {
       // the directory's copy of the address came after many servers were made: each fills its own in the first time
       // it starts (not waited for; tried again next start if it fails)
       if (this.settings.SLUG && this.settings.DIR_SYNC !== '1') this.ctx.waitUntil(this.syncDirectory());
+      if (this.settings.FIRST_UPLOAD_AT && this.settings.LINKED_SYNC !== '1') this.ctx.waitUntil(this.syncLinked());
     });
   }
 
@@ -95,6 +98,19 @@ export class Tenant extends DurableObject {
       return;
     }
     if (this.settings.DIR_SYNC !== '1') { this.put('DIR_SYNC', '1'); this.load(); }
+  }
+
+  // The directory's copy of when the mod first sent something (servers.linked_at): the sitemap, setup and the sweep for pages
+  // nobody uses go by it. A failure is tried again the next time this object starts.
+  async syncLinked() {
+    try {
+      await this.env.DIRECTORY.prepare('UPDATE servers SET linked_at = ? WHERE id = ?').bind(Number(this.settings.FIRST_UPLOAD_AT), this.id).run();
+    } catch (err) {
+      console.error('linked sync:', err.message);
+      return;
+    }
+    this.put('LINKED_SYNC', '1');
+    this.load();
   }
 
   load() {
@@ -349,6 +365,38 @@ export class Tenant extends DurableObject {
     return { ok: true };
   }
 
+  // ---------- pages nobody uses (src/accounts/expiry.js) ----------
+
+  // What that goes by: when the mod was first and last heard from, and what its owners have been warned of.
+  async expiryFacts() {
+    return { ...expiryFacts(this.settings), slug: this.settings.SLUG ?? null, expired: this.settings.EXPIRED_AT != null };
+  }
+
+  // Its owners have been emailed: { kind: 'unlinked' | 'inactive', warned_at, delete_at, final_at? }. The next upload clears it
+  // (noteUpload). Refused if the mod was heard from while the email was being sent.
+  async setExpiry(next) {
+    const f = expiryFacts(this.settings);
+    if (next.kind !== (f.first ? 'inactive' : 'unlinked') || (f.last || null) !== (next.last ?? null)) return { error: 'heard' };
+    this.put('EXPIRY', JSON.stringify(next));
+    this.load();
+    return { ok: true };
+  }
+
+  // Everything it recorded is deleted, if its owners were warned twice, its time is up, and its mod still hasn't been heard from.
+  async expire(at) {
+    const f = expiryFacts(this.settings), e = f.expiry;
+    if (!e?.final_at || e.delete_at > at || (e.kind === 'unlinked') !== !f.first || f.legacy || f.paused || this.settings.CLOSED_AT) return { error: 'in use' };
+    await this.wipe();
+    this.put('EXPIRED_AT', at); // (so that the next run can finish, if the directory's rows couldn't be deleted after this)
+    this.load();
+    return { ok: true };
+  }
+
+  // Who to write to about the server: its owners who have an mcstats account.
+  async ownerEmails() {
+    return this.meter.recipients('owners');
+  }
+
   // Makes the server (or finishes making it, if that was interrupted): its name, its owner, its first settings.
   async setup({ slug, name, owner, settings = {}, legacy = false, paused = false }) {
     this.ctx.storage.transactionSync(() => {
@@ -406,6 +454,25 @@ export class Tenant extends DurableObject {
       this.ctx.storage.sql.exec('INSERT INTO api_keys (key_hash, created_at) VALUES (?, ?)', keyHash, now);
     });
     return now;
+  }
+
+  // A key for a Minecraft server that used the setup code (src/accounts/linking.js), beside any others: a network's servers each
+  // get their own. old: the hash of the key that Minecraft server had until now. It stops working, unless this is a network,
+  // whose other servers may have the same one in their files. -> { backend } or { error }
+  async addKey({ keyHash, backend = '', old = null }) {
+    const sql = this.ctx.storage.sql, now = Math.floor(Date.now() / 1000);
+    const had = old ? sql.exec('SELECT backend FROM api_keys WHERE key_hash = ?', old).toArray()[0] : null;
+    const id = backend || had?.backend || '';
+    const locked = this.settings.LOCKED_KEYS === '1' || (!!id && had?.backend === id);
+    if (locked && !id) return { error: 'This network only takes keys made for one of its servers. Add that server’s name at the end, like /mcstats setup ABCD-1234 survival.' };
+    const network = sql.exec('SELECT COUNT(*) AS n FROM backends').one().n > 1;
+    this.ctx.storage.transactionSync(() => {
+      if (locked) sql.exec('DELETE FROM api_keys WHERE backend = ?', id);
+      else if (had && !network) sql.exec('DELETE FROM api_keys WHERE key_hash = ?', old);
+      sql.exec('INSERT INTO api_keys (key_hash, created_at, backend) VALUES (?, ?, ?)', keyHash, now, locked ? id : null);
+      sql.exec('DELETE FROM api_keys WHERE backend IS NULL AND key_hash NOT IN (SELECT key_hash FROM api_keys WHERE backend IS NULL ORDER BY created_at DESC, rowid DESC LIMIT ?)', MAX_KEYS);
+    });
+    return { backend: id };
   }
 
   // Whether `token` is this server's mod key: { ok, paused, backend }. The first server also takes the old shared
@@ -475,7 +542,9 @@ export class Tenant extends DurableObject {
     const first = !this.settings.FIRST_UPLOAD_AT;
     if (first) this.put('FIRST_UPLOAD_AT', now);
     if (now - (Number(this.settings.LAST_UPLOAD_AT) || 0) >= 60) this.put('LAST_UPLOAD_AT', now);
+    if (this.settings.EXPIRY) this.put('EXPIRY', ''); // it's in use: nothing is deleted (src/accounts/expiry.js)
     this.load();
+    if (first) this.ctx.waitUntil(this.syncLinked());
     return first;
   }
 
@@ -861,7 +930,9 @@ export class Tenant extends DurableObject {
     const isPublic = this.settings.PUBLIC === '1';
     const access = !!(perms?.role || viewer || isPublic);
     const out = { name: this.settings.NAME ?? null, public: isPublic, role: perms?.role ?? null, viewer: !!viewer, access };
+    out.linked = isLinked(this.settings);
     if (!access) return out;
+    if (perms?.admin) out.expiry = expiryFacts(this.settings);
     // for /account: whether players can link themselves here, and the player this account is
     out.linking = chatLinkOf(this.settings.CHAT_LINK).on;
     out.player = email ? await connectedPlayer(this.db, email) : null;

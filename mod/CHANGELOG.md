@@ -27,6 +27,25 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+# 2027-01-01 · automagicle
+
+## 2.39.0 (2027-01-01)
+
+Link a server to its page with one command, `/mcstats setup ABCD-1234`. There's no key to copy and no file to edit.
+
+### Linking a server
+
+- **`/mcstats setup <code>`.** Run the command from your setup page on mcstats.live in the server console, or in game as an operator. The mod gets its key and saves it by itself, and stats start a second later with no restart.
+- **The code can be used again until the server is linked.** If something goes wrong, run the same command again.
+- **Networks:** run it on each server with its name at the end, like `/mcstats setup ABCD-1234 survival`. Each server gets a key of its own.
+- **Can't run commands?** Put the code in the config file, as `token=ABCD-1234`, and the mod swaps it for the key.
+- **Already linked servers keep working.** Linking one again, or to another page, is only possible from the console.
+
+### Telling you when it isn't linked
+
+- **The console says what to do at each start** until the server is linked, and operators are told as they join, with a link to click.
+- **The same if mcstats.live stops accepting the server's key**, for example because its page was deleted. Before, only a line in the log said so.
+
 # 2026-12-31 · ShyGuyGameDev
 
 ## 2.38.0 (2026-12-31)

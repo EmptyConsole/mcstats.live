@@ -103,13 +103,14 @@ const bucket = (n, edges) => {
 const MEMBER_BUCKETS = [['1', 1], ['2–3', 3], ['4–10', 10], ['11–25', 25], ['26+', Infinity]];
 const PLAYER_BUCKETS = [['0', 0], ['1–5', 5], ['6–20', 20], ['21–50', 50], ['51–200', 200], ['201+', Infinity]];
 // How far the owner of a server has got on /new, for "Where setup stops": 'connected' once its mod has ever uploaded, or else
-// the last step they reached. Step 3 is installing the mod, 4 connecting it (with or without a key made), and 5 can only be
-// reached without an upload by choosing "Skip for now". 'unknown' is a server that hasn't answered a census yet.
+// the last thing they did on its Link step: 'install', nothing yet; 'connect', downloaded the mod (the wizard's step 4); 'key',
+// used the setup command, so the mod has a key, but nothing came of it. 'skipped' is a server from when that step could be passed
+// over (step 5 with no upload). 'unknown' is a server that hasn't answered a census yet.
 function setupStop(s, c) {
-  if (c?.first_upload_at) return 'connected';
+  if (c?.first_upload_at || s.linked_at) return 'connected';
   if (!c?.members) return 'unknown';
   const step = s.step ?? 5;
-  return step >= 5 ? 'skipped' : step < 4 ? 'install' : s.has_key ? 'key' : 'connect';
+  return step >= 5 ? 'skipped' : s.has_key ? 'key' : step < 4 ? 'install' : 'connect';
 }
 const noStops = () => ({ install: 0, connect: 0, key: 0, skipped: 0, connected: 0, unknown: 0 });
 const tally = (obj, key, by = 1) => { obj[key] = (obj[key] || 0) + by; };
@@ -123,7 +124,7 @@ export async function aggregate(env) {
   const p = periodsOf(today);
   const [servers, accounts, census, guilds] = await db.batch([
     // a closed server (src/accounts/closing.js) is gone from the site, though it isn't deleted for a week
-    db.prepare(`SELECT s.id, s.created_at, s.has_password, w.step, k.server_id IS NOT NULL AS has_key FROM servers s
+    db.prepare(`SELECT s.id, s.created_at, s.linked_at, s.has_password, w.step, k.server_id IS NOT NULL AS has_key FROM servers s
       LEFT JOIN wizard w ON w.server_id = s.id LEFT JOIN api_keys k ON k.server_id = s.id WHERE s.closed_at IS NULL`),
     db.prepare('SELECT email, created_at, seen_day FROM accounts'),
     db.prepare('SELECT server_id, data, taken_at FROM server_census'),

@@ -63,6 +63,9 @@ export async function emailTag(env, email) {
   return hex(await keyed(env, 'census-email', enc.encode(String(email).trim().toLowerCase()))).slice(0, 16);
 }
 
+// Setup codes (src/accounts/linking.js): what a code is made from, and the hash one is found by. 64 hex characters.
+export const setupHash = async (env, text) => hex(await keyed(env, 'setup-code', enc.encode(text)));
+
 const purposeOf = (p) => (p.k === 'site' ? 'site' : `${p.k}:${p.s}`);
 
 export async function signToken(env, payload) {

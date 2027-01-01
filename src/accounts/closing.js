@@ -82,6 +82,14 @@ export async function reopenServer(env, account, slug) {
   return json({ ok: true });
 }
 
+// What's left of a server ({ id, slug }) whose own object has just been emptied: its connections, recordings and directory rows.
+export async function deleteServer(env, r) {
+  await dropSockets(env, r.id);
+  if (env.REWINDS) await env.REWINDS.get(env.REWINDS.idFromName(r.id)).wipe(); // its recordings (src/moderation/store.js)
+  await deleteServerRows(env, r.id);
+  forgetSlug(r.slug);
+}
+
 // The hourly run: closed servers whose week is up are deleted, a batch at a time.
 export async function purgeClosed(env) {
   const { results } = await env.DIRECTORY.prepare(
@@ -94,10 +102,7 @@ export async function purgeClosed(env) {
       await env.DIRECTORY.prepare('UPDATE servers SET closed_at = NULL, closed_by = NULL WHERE id = ?').bind(r.id).run();
       continue;
     }
-    await dropSockets(env, r.id);
-    if (env.REWINDS) await env.REWINDS.get(env.REWINDS.idFromName(r.id)).wipe(); // its recordings (src/moderation/store.js)
-    await deleteServerRows(env, r.id);
-    forgetSlug(r.slug);
+    await deleteServer(env, r);
     console.log(`closing: ${r.slug} deleted, a week after it closed; its address is free`);
   }
   return results.length;

@@ -3,7 +3,7 @@
 // about a server. Remove on the list is leaving the server: test/accounts/closing.test.js.
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { accountCookie, call, makeServer, newKey, upload, viewerCookie } from '../helpers.js';
+import { accountCookie, call, makeServer, link, newKey, upload, viewerCookie } from '../helpers.js';
 
 const both = (...c) => c.filter(Boolean).join('; ');
 const mine = async (cookie) => {
@@ -24,6 +24,7 @@ async function makePublic(slug, owner) {
   const cookie = await accountCookie(owner);
   const res = await call('/api/site/servers', { method: 'POST', cookie, body: { name: `Server ${slug}`, slug, visibility: 'public' } });
   expect(res.status, await res.clone().text()).toBe(200);
+  await link(await env.DIRECTORY.prepare('SELECT id FROM servers WHERE slug = ?').bind(slug).first('id'));
   return { slug, owner, cookie };
 }
 

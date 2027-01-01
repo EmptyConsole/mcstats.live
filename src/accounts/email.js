@@ -1,9 +1,10 @@
-// Sending email: account codes and invitations, through Resend (https://resend.com/docs/api-reference/emails/send-email).
+// Sending email: account codes, invitations, usage alerts, reminders (src/accounts/expirymail.js) and operators' messages, through Resend (https://resend.com/docs/api-reference/emails/send-email).
 // RESEND_API_KEY is a secret; EMAIL_FROM (a var) must be at a domain verified in Resend.
 //
 // For local development, EMAIL_DEV_LOG=1 in .dev.vars prints the email to the console instead of sending it.
 
-export async function sendEmail(env, { to, subject, text, html }) {
+// replyTo: where an answer goes, if not to EMAIL_FROM.
+export async function sendEmail(env, { to, subject, text, html, replyTo }) {
   if (env.EMAIL_DEV_LOG === '1') {
     console.log(`email to ${to}: ${subject}\n${text}`);
     return true;
@@ -16,7 +17,7 @@ export async function sendEmail(env, { to, subject, text, html }) {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: env.EMAIL_FROM, to: [to], subject, text, ...(html && { html }) }),
+      body: JSON.stringify({ from: env.EMAIL_FROM, to: [to], subject, text, ...(html && { html }), ...(replyTo && { reply_to: replyTo }) }),
     });
     if (!res.ok) console.error(`email: Resend answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
     return res.ok;
@@ -26,7 +27,7 @@ export async function sendEmail(env, { to, subject, text, html }) {
   }
 }
 
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // The link in a code email carries the same code, with the address it's for, after the # of /account
 // (public/js/site/site.js fills the form in with them). What follows a # is never sent to a server, so the code

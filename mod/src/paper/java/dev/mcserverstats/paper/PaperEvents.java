@@ -225,6 +225,14 @@ final class PaperEvents implements Listener {
 		say(e.getPlayer(), e.getMessage());
 	}
 
+	// Paper's console doesn't take a command with its slash, as the game's own does: /mcstats setup ABCD-1234, pasted there from
+	// the website, would be an unknown command (2.39.0). Only this plugin's commands are changed.
+	@EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+	public void slash(ServerCommandEvent e) {
+		String command = e.getCommand().strip();
+		if (command.matches("(?i)/mcstats(\\s.*)?")) e.setCommand(command.substring(1));
+	}
+
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void serverCommand(ServerCommandEvent e) {
 		say(e.getSender(), e.getCommand());

@@ -36,7 +36,7 @@ window.MCS_HOME_I18N = { lang: 'ar', strings: {
   "We’d love to partner with your Minecraft servers and work with you on custom features for your stats pages. Message us on Discord or shoot us an email!": "يسعدنا أن نتشارك مع خوادم ماينكرافت الخاصة بك ونعمل معك على ميزات مخصصة لصفحات إحصاءاتك. راسلنا على Discord أو أرسل لنا بريدًا!",
   "Email": "البريد",
   "Give your server a page": "امنح خادمك صفحة",
-  "Install the mod, paste in one key, and it’s live.": "ثبّت المود، والصق مفتاحًا واحدًا، وستعمل الصفحة.",
+  "Install the mod, run one command, and it’s live.": "ثبّت المود، وشغّل أمرًا واحدًا، وستعمل الصفحة.",
   "Terms": "الشروط",
   "Privacy": "الخصوصية",
   "Security": "الأمان",

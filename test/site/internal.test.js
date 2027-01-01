@@ -178,7 +178,7 @@ describe('temporary links', () => {
 describe('servers and limits', () => {
   let s;
   const find = async (cookie = op) => (await (await call('/api/internal/servers', { cookie })).json()).servers.find((x) => x.id === s.id);
-  beforeAll(async () => { s = await makeServer('in-limits'); });
+  beforeAll(async () => { s = await makeServer('in-limits', { linked: false }); });
 
   it('lists every server, private ones too, by what they’ve used and nothing else', async () => {
     await runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), (t) => t.meter.check());
