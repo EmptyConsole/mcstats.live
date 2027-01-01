@@ -7,6 +7,7 @@
 //   GET  /internal/github          who has been committing (read from GitHub by the page itself)
 //   GET  /internal/servers         "Servers and limits": every server with its tier and what it has used of its limits
 //   GET  /internal/servers/partners   its second part: which partners are on the front page and /join, and in what order
+//   GET  /internal/servers/messages   its third: an email to a server's owners, whose addresses aren't shown (src/site/messages.js)
 //   GET  /internal/changelog       every commit to the repository (read from GitHub by the page itself)
 //   GET  /internal/roles           who may see these pages: super admins only
 //   GET  /internal/link/<token>    a temporary link, made on Roles: lets a browser see every page but Roles until it runs out
@@ -19,6 +20,7 @@
 //   POST /api/internal/servers     { id, tier?, limits?: { metric: number | null }, featured? }   null: back to its tier's own
 //   GET  /api/internal/partners    { me, max, custom, home: [{ id, slug, name, public }], join: [the same], servers: every public one }
 //   POST /api/internal/partners    { home: [ids, all of them] } | { join: [ids, at most max] | null }   null: the front page's first ones
+//   GET, POST /api/internal/messages   see src/site/messages.js
 //   GET  /api/internal/changelog   { edit, reviewed, picked } | POST { sha, tags: [] | null }   the commits' tags: src/site/changelogtags.js
 //   GET  /api/internal/roles       { supers, people: [{ email, pages, edit, added_by, added_at, has_account }] }
 //   POST /api/internal/roles       { email, pages: [], edit } | { email, remove: true }
@@ -38,12 +40,13 @@ import { GTAG } from '../pages/gtag.js';
 import { cleanLimits, hasLimit, MAX_LIMIT, METRIC_IDS, METRICS, TIERS, WEEK, weekOf, weekStart } from '../usage/limits.js';
 import { changelogTags, changeTags } from './changelogtags.js';
 import { cleanPages, GRANTS, insider, LINK_MINUTES, linkCookie, links, newLink, postBody, revokeLink } from './insiders.js';
+import { messages, sendMessage } from './messages.js';
 import { chosenPartners, forgetPartners, ON_JOIN } from './partners.js';
 import { changePerformance, performance } from './performance.js';
 
 const ROOT = '/internal';
 const TABS = { analytics: 'Site analytics', performance: 'Performance', github: 'GitHub stats', servers: 'Servers and limits', changelog: 'Changelog', roles: 'Roles' };
-const PARTS = { servers: ['partners'] }; // a page's other parts, at /internal/<page>/<part>
+const PARTS = { servers: ['partners', 'messages'] }; // a page's other parts, at /internal/<page>/<part>
 const SCRIPTS = { '/js/site/site-analytics.js': ['analytics', 'github'], '/js/site/performance.js': ['performance'], '/js/site/internal.js': ['servers', 'changelog', 'roles'] };
 const OLD = '/site-analytics';
 const LINK = `${ROOT}/link/`;
@@ -286,17 +289,17 @@ async function makeLink(env, me, b, url) {
 export async function handleInternal(request, env, url) {
   const me = await insider(request, env, url);
   const what = url.pathname.slice('/api/internal/'.length);
-  const known = ['performance', 'servers', 'partners', 'changelog', 'roles', 'links'].includes(what);
-  // (Partners is a part of Servers and limits: whoever sees that sees it; the links are made on Roles)
-  if (!me || (known && !me.pages.includes({ partners: 'servers', links: 'roles' }[what] ?? what))) return json({ error: 'not authorized' }, 403);
+  const known = ['performance', 'servers', 'partners', 'messages', 'changelog', 'roles', 'links'].includes(what);
+  // (Partners and Messages are parts of Servers and limits: whoever sees that sees them; the links are made on Roles)
+  if (!me || (known && !me.pages.includes({ partners: 'servers', messages: 'servers', links: 'roles' }[what] ?? what))) return json({ error: 'not authorized' }, 403);
   if (what === 'link' && request.method === 'GET') return json({ until: me.until ?? null });
   if (!known) return json({ error: 'not found' }, 404);
   if (what === 'performance' && request.method === 'GET') return performance(env, url, me);
   if (request.method === 'GET' && what === 'links') return json({ links: await links(env) });
-  if (request.method === 'GET') return json(await { servers, partners: partnerLists, changelog: changelogTags, roles: people }[what](env, me));
-  const r = await postBody(request, url);
+  if (request.method === 'GET') return json(await { servers, partners: partnerLists, messages, changelog: changelogTags, roles: people }[what](env, me));
+  const r = await postBody(request, url, what === 'messages' ? 20_000 : undefined);
   if (r instanceof Response) return r;
   const few = await limit(env, [[`internal:${me.email}`, 120, 600]]);
   if (!few.ok) return tooMany(few.retry);
-  return { performance: changePerformance, servers: changeServer, partners: changePartners, changelog: changeTags, roles: changeRole, links: makeLink }[what](env, me, r.b, url);
+  return { performance: changePerformance, servers: changeServer, partners: changePartners, messages: sendMessage, changelog: changeTags, roles: changeRole, links: makeLink }[what](env, me, r.b, url);
 }

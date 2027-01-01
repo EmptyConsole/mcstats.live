@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · automagicle
+## 2027-01-01 · automagicle · 2x commits
+
+### Servers and limits: email a server's owners, without seeing their addresses
+
+#### Website
+
+- Internal → Servers and limits has a third part, **Messages**: pick a server and write to its owners from mcstats.live. Their addresses are never shown, only how many it went to. You can send yourself a test first.
 
 ### Mod 2.39.0: link a server with one command, /mcstats setup; pages nobody uses are deleted, after two emails
 

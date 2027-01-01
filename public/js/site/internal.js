@@ -4,7 +4,8 @@
 // Servers and limits: every server, its tier and what it has used of its limits this week (src/usage/limits.js), as its own object last
 // said. That's all there is of a server here; its stats are on its own pages, for whoever may see those. Edit opens a server's row:
 // its tier, limits of its own in place of the tier's, and whether its banner is on the home page.
-// Its other part, Partners (/internal/servers/partners): the order of the servers on the front page, and which two are on /join.
+// Its other parts: Partners (/internal/servers/partners), the order of the servers on the front page, and which two are on /join;
+// and Messages (/internal/servers/messages), an email to a server's owners, whose addresses are never shown (src/site/messages.js).
 // Changelog: every commit to the repository, read from GitHub by this browser, with filters. A commit's lines in CHANGELOG.md open under it.
 // Roles: which accounts may see which of the internal pages, and who may change servers, and temporary links to the rest. Super admins only.
 (() => {
@@ -59,7 +60,7 @@
   // ---------- servers and limits ----------
   // its two parts, under the page's title
   const parts = (now) => h('nav', { class: 'in-parts', 'aria-label': 'Servers and limits' },
-    ...[['', 'Limits'], ['partners', 'Partners']].map(([id, name]) => h('a', { href: `/internal/servers${id ? `/${id}` : ''}`, 'aria-current': now === id ? 'page' : null, text: name })));
+    ...[['', 'Limits'], ['partners', 'Partners'], ['messages', 'Messages']].map(([id, name]) => h('a', { href: `/internal/servers${id ? `/${id}` : ''}`, 'aria-current': now === id ? 'page' : null, text: name })));
   const NAMES = {
     cache: ['World caching', 'MB'], liveview: ['Liveview', 'hours'], views: ['Page visits', ''], chat: ['Chat log lines', ''], players: ['Hours played', ''], rewinds: ['Rewinds', ''],
   };
@@ -158,6 +159,60 @@
   }
   async function loadServers() {
     try { D = await api('/api/internal/servers'); renderServers(); } catch (e) { main.replaceChildren(card('Servers and limits', null, h('p', { class: 'sa-err', text: e.message }))); }
+  }
+
+  // ---------- messages ----------
+  let M = null;
+  const draft = { id: '', subject: '', body: '' }; // kept while the page is drawn again
+  function renderMessages(said = '') {
+    const servers = M.servers.map((s) => h('option', { value: s.id, text: `${s.name} (/${s.slug})${s.linked ? '' : ' · not linked'}` }));
+    const to = h('select', { class: 'adm-input', 'data-search': 'Find a server', required: true }, h('option', { value: '', text: 'Pick a server' }), ...servers);
+    const subject = h('input', { class: 'adm-input', maxlength: M.max.subject, required: true, value: draft.subject, autocomplete: 'off' });
+    const text = h('textarea', { class: 'adm-input', maxlength: M.max.body, required: true, rows: '9' });
+    to.value = draft.id;
+    text.value = draft.body;
+    const err = h('p', { class: 'sa-err', role: 'alert', hidden: true });
+    const ok = h('p', { class: 'sa-note', role: 'status', hidden: !said, text: said });
+    const fields = { id: to, subject, body: text };
+    for (const [k, e] of Object.entries(fields)) e.addEventListener('input', () => { draft[k] = e.value; disarm(); });
+    to.addEventListener('change', () => { draft.id = to.value; disarm(); });
+    const send = h('button', { type: 'submit', class: 'btn btn-primary', text: 'Send' });
+    const test = h('button', { type: 'button', class: 'btn', text: 'Send me a test' });
+    // two clicks to send: an email can't be taken back
+    let armed = false;
+    const disarm = () => { armed = false; send.textContent = 'Send'; };
+    const go = async (body) => {
+      err.hidden = ok.hidden = true;
+      send.disabled = test.disabled = true;
+      try {
+        const r = await api('/api/internal/messages', { ...draft, ...body });
+        if (r.test) { ok.textContent = `A test went to ${M.me.email}.`; ok.hidden = false; return; }
+        const name = M.servers.find((s) => s.id === draft.id)?.name;
+        Object.assign(M, { messages: r.messages });
+        Object.assign(draft, { id: '', subject: '', body: '' });
+        renderMessages(`Sent to ${r.sent === 1 ? 'the owner' : `${r.sent} owners`} of ${name}.${r.sent < r.of ? ` ${r.of - r.sent} couldn’t be sent.` : ''}`);
+      } catch (e) { err.textContent = e.message; err.hidden = false; } finally { send.disabled = test.disabled = false; disarm(); }
+    };
+    const form = h('form', { class: 'in-message' },
+      h('label', {}, 'Server', to), h('label', {}, 'Subject', subject), h('label', {}, 'Message', text),
+      h('div', { class: 'in-edit-row' }, send, test), err, ok);
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      if (!armed) { armed = true; send.textContent = `Email the owners of ${M.servers.find((s) => s.id === draft.id)?.name}?`; return; }
+      go({});
+    });
+    test.addEventListener('click', () => { disarm(); if (form.reportValidity()) go({ test: true }); });
+    const sent = M.messages.map((m) => h('details', { class: 'in-sent' },
+      h('summary', {}, h('b', { text: m.subject }), h('span', { class: 'meta', text: `${m.name} · ${ago(m.sent_at)} · ${m.sent} owner${m.sent === 1 ? '' : 's'} · by ${m.sent_by}` })),
+      h('p', { class: 'in-sent-body', text: m.body })));
+    main.replaceChildren(
+      head('Servers and limits', h('span', { text: 'Email the people who own a server, without seeing who they are.' })), parts('messages'),
+      M.me.edit ? card('New message', 'from mcstats.live to the server’s owners', form,
+        h('p', { class: 'sa-note' }, 'Their email addresses aren’t shown here or to anyone. If an owner replies, the reply goes to consoleempty@gmail.com and shows theirs; the email tells them so.')) : null,
+      card('Sent', 'the last 50', ...(sent.length ? sent : [h('p', { class: 'sa-note', text: 'Nothing sent yet.' })])));
+  }
+  async function loadMessages() {
+    try { M = await api('/api/internal/messages'); renderMessages(); } catch (e) { main.replaceChildren(card('Messages', null, h('p', { class: 'sa-err', text: e.message }))); }
   }
 
   // ---------- partners ----------
@@ -660,5 +715,5 @@
     try { R = await api('/api/internal/roles'); renderRoles(); } catch (e) { main.replaceChildren(card('Roles', null, h('p', { class: 'sa-err', text: e.message }))); }
   }
 
-  ({ roles: loadRoles, changelog: loadChangelog })[document.body.dataset.tab]?.() ?? (document.body.dataset.part === 'partners' ? loadPartners() : loadServers());
+  ({ roles: loadRoles, changelog: loadChangelog })[document.body.dataset.tab]?.() ?? ({ partners: loadPartners, messages: loadMessages }[document.body.dataset.part] ?? loadServers)();
 })();
