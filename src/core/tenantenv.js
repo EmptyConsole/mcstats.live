@@ -13,6 +13,7 @@
 //                           commands box starts closed (src/mod/commands.js)
 //   CHAT_LINK               whether players can link their own Minecraft account to chat, and which, as JSON (src/accounts/chatlink.js)
 //   WHISPERS                which whispers are switched off, of all, send and receive, and admins when they see every one (src/stats/whisper.js); '' none
+//   BROADCAST_ASK           '0' when the Chat log doesn't ask its admins before a message goes to every server of a network (src/live/broadcast.js)
 //   MOD_AUTO_UPDATE         '1' when its owners let the mod update itself (src/live/link.js offers it the jar); off otherwise
 //   EXTENSIONS, EXTENSION_OPTS      which extensions it has switched on, and their options (src/pages/extensions.js)
 //   TEAM_SOURCE             where its teams come from: '' the roster, 'groups' LuckPerms groups, 'guilds' MMOCore
@@ -55,7 +56,7 @@
 //   TENANT                  { id, slug, name }
 import { remoteDb } from './sql.js';
 
-export const SETTING_RE = /^(MC_SERVER|TZ_NAME|MIN_PLAYTIME|TZ_VIEWER|TZ_PICK|LANG|CURRENT_SEASON|CHAT_RESETS|PUBLIC|INDEXABLE|ACCENT|TAB_STYLE|LAYOUT|ABOUT|ABOUT_SHORT|BANNER|BANNER_BG|EXTENSIONS|EXTENSION_OPTS|CHAT_LINK|WHISPERS|CHAT_LOG_OFF|COMBAT_OFF|LIVEVIEW_OFF|COMMANDS_OFF|COMMANDS_FOLD|MOD_AUTO_UPDATE|DATA_NOTE|AFK|AFK_LAST|TEAM_SOURCE|TEAM_USE|TEAM_WORD|SEASON\d{1,2}_(START|OPENS|BACKEND)|LOCKED_KEYS|NETWORK_TINT)$/;
+export const SETTING_RE = /^(MC_SERVER|TZ_NAME|MIN_PLAYTIME|TZ_VIEWER|TZ_PICK|LANG|CURRENT_SEASON|CHAT_RESETS|PUBLIC|INDEXABLE|ACCENT|TAB_STYLE|LAYOUT|ABOUT|ABOUT_SHORT|BANNER|BANNER_BG|EXTENSIONS|EXTENSION_OPTS|CHAT_LINK|WHISPERS|BROADCAST_ASK|CHAT_LOG_OFF|COMBAT_OFF|LIVEVIEW_OFF|COMMANDS_OFF|COMMANDS_FOLD|MOD_AUTO_UPDATE|DATA_NOTE|AFK|AFK_LAST|TEAM_SOURCE|TEAM_USE|TEAM_WORD|SEASON\d{1,2}_(START|OPENS|BACKEND)|LOCKED_KEYS|NETWORK_TINT)$/;
 
 // The site-wide values every server shares.
 const SHARED = ['ASSETS', 'MC_VERSION', 'SUPER_ADMIN_EMAIL', 'SESSION_SECRET', 'RESEND_API_KEY', 'EMAIL_FROM', 'EMAIL_DEV_LOG', 'LIMITER', 'DEV_NO_AUTH', 'DEV_EMAIL'];

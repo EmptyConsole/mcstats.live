@@ -534,6 +534,42 @@ describe('web chat on a network', () => {
     lobby.ws.close(); survival.ws.close();
   });
 
+  it('asks an admin before a message goes to every server, until they or another admin say not to', async () => {
+    const s = await makeServer('net-ask');
+    const key = await newKey(s);
+    const ask = async (cookie) => (await (await call(`/${s.slug}/api/chat/me`, { cookie })).json()).broadcast_ask;
+    const set = (cookie, body) => call(`/${s.slug}/api/chat/broadcast-ask`, { method: 'POST', cookie, body });
+    const page = async () => (await (await call(`/${s.slug}/api/admin?season=1`, { cookie: s.cookie })).json()).broadcast;
+    expect(await ask(s.cookie)).toBeUndefined(); // (a single server has nothing to ask about)
+    expect(await page()).toBe(null);
+    for (const b of ['lobby', 'survival']) await online(key, [], b);
+    await addMember(s, 'ask-admin@example.org', 'admin');
+    await addMember(s, 'ask-member@example.org', 'member');
+    const other = await accountCookie('ask-admin@example.org'), member = await accountCookie('ask-member@example.org');
+    expect([await ask(s.cookie), await ask(other), await ask(member)]).toEqual([true, true, undefined]);
+    expect(await page()).toEqual({ ask: true });
+
+    // for the one account
+    expect((await set(other, { ask: false })).status).toBe(200);
+    expect([await ask(s.cookie), await ask(other)]).toEqual([true, false]);
+    // for every admin, whatever they picked before, and the ones added later
+    expect((await set(s.cookie, { ask: true, all: true })).status).toBe(200);
+    expect([await ask(s.cookie), await ask(other)]).toEqual([true, true]);
+    expect((await set(s.cookie, { ask: false, all: true })).status).toBe(200);
+    await addMember(s, 'ask-late@example.org', 'admin');
+    expect([await ask(s.cookie), await ask(other), await ask(await accountCookie('ask-late@example.org'))]).toEqual([false, false, false]);
+    expect((await set(other, { ask: true })).status).toBe(200);
+    expect([await ask(s.cookie), await ask(other)]).toEqual([false, true]);
+
+    // only an admin's to change
+    for (const body of [{ ask: false }, { ask: false, all: true }]) {
+      expect((await set(member, body)).status).toBe(403);
+      expect((await set(await viewerCookie(s), body)).status).toBe(403);
+      expect((await set(undefined, body)).status).toBe(401);
+    }
+    expect((await set(s.cookie, { ask: 'no' })).status).toBe(400);
+  });
+
   it('counts what’s unread on the server being looked at', async () => {
     const s = await makeServer('net-unread');
     const key = await newKey(s);

@@ -639,6 +639,8 @@ export class Tenant extends DurableObject {
       } else if (k === 'MOD_AUTO_UPDATE') {
         // '1': the mod is offered new versions to put in place of itself (src/live/link.js); '' (as it comes): it isn't
         clean[k] = v === '1' ? '1' : '';
+      } else if (k === 'BROADCAST_ASK') {
+        clean[k] = v === '0' ? '0' : '';
       } else if (k === 'WHISPERS') {
         // which whispers are switched off (src/stats/whisper.js)
         if (!isWhispers(v)) return { error: 'That isn’t a setting for whispers.' };

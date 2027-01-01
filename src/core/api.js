@@ -12,6 +12,7 @@ import { ingestPack, servePack, serveSkull } from '../stats/pack.js';
 import { ingestOnline } from '../stats/online.js';
 import { serveFont, serveItem, serveSkin, serveTexture } from '../pages/mcassets.js';
 import { connectLink, playerFor, sendWebChat, webChatMe } from '../live/link.js';
+import { setBroadcastAsk } from '../live/broadcast.js';
 import { answerConnect, connectedPlayer } from '../accounts/connect.js';
 import { noteLink } from '../accounts/chatlink.js';
 import { notePlayer, playerOfEmail } from '../accounts/picture.js';
@@ -142,6 +143,8 @@ export async function handleApi(request, env, url, ctx) {
     if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
     return sendWebChat(request, env, url, who);
   }
+  // Whether this account is asked before a message goes to every server of a network (src/live/broadcast.js).
+  if (url.pathname === '/api/chat/broadcast-ask') return setBroadcastAsk(request, env, url, who);
   // A player asked in game to connect this account (/mcstats connect): its yes or no (src/accounts/connect.js).
   if (url.pathname === '/api/chat/connect') {
     if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
@@ -185,7 +188,7 @@ export async function handleApi(request, env, url, ctx) {
     const season = seasonFor(env, url);
     if (!season) return json({ error: 'bad season' }, 400);
     if (request.method === 'POST') return adminAction(request, env, url, season);
-    if (request.method === 'GET') return adminState(env, season);
+    if (request.method === 'GET') return adminState(env, season, who);
     return json({ error: 'method not allowed' }, 405);
   }
   // Admin → Import data and Export data (src/admin/imports/plan.js, src/admin/export.js): this server's admins only.

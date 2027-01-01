@@ -3087,6 +3087,8 @@ div:not(:has(.screen-keys)) > .screen-bar > label { margin-left: auto; min-width
 .lv-dialog .adm-input { width: 100%; }
 .lv-dialog .lv-gate-error { margin-top: 8px; }
 .lv-dialog .range-actions { margin-top: 14px; }
+/* the message about to go to every server of a network, as it was typed */
+.bc-text { margin: 0 0 14px; padding: 8px 12px; max-height: 30vh; overflow-y: auto; border-inline-start: 2px solid var(--series-1); background: var(--surface-2); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
 .lv-stage .lv-toast { z-index: 90; }
 
 @media (max-width: 640px) {

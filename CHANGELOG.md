@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · automagicle · 2x commits
+## 2026-12-31 · automagicle · 3x commits
+
+### Chat log: on a network, admins are asked before a message goes to every server
+
+#### Website
+
+- Sending from All servers shows the message and asks first. **Do not warn me again** stops it asking, for your account only.
+- Admin → Chat and deaths → Web chat → Broadcasts switches it back on, or sets it for every admin.
 
 ### Chat log: on a network, a tab for each server, with its own chat, players and graph
 

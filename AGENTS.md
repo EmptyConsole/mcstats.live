@@ -102,6 +102,7 @@ src/usage/              what a server may use in a week, by its tier (Basic or P
 
 src/live/               the Durable Objects that hold WebSockets
   link.js               ServerLink DO: the mod's WebSocket, web chat into the game (chatRefusal, sendWebChat)
+  broadcast.js          whether an admin is asked before a message goes to every server of a network
   presence.js           Presence DO: live online list and new chat pushed to open pages
   tell.js               what the Tenant tells Presence and asks ServerLink as uploads come in, and how seldom (each call is a billed request)
   liveview.js           LiveRelay DO: Liveview between mod and admins

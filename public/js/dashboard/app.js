@@ -6873,6 +6873,46 @@ function sentTo(me, backend, up) {
   me.linked = me.links ? Object.values(me.links).some(Boolean) : up;
 }
 
+// Whether an admin is asked before a message goes to every server of a network (src/live/broadcast.js): for this account, or for every
+// admin of the server. The Chat log's question and Admin → Chat and deaths both set it.
+async function saveBroadcastAsk(ask, all = false) {
+  const res = await fetch('/api/chat/broadcast-ask', {
+    method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ ask, all }),
+  });
+  const r = await res.json().catch(() => null);
+  if (!res.ok || !r?.ok) throw new Error(r?.error || LA('The server answered {status}.', { status: res.status }));
+  if (compose.me) compose.me.broadcast_ask = ask;
+  if (admin.data?.broadcast) admin.data.broadcast.ask = ask;
+}
+
+// The question itself. Resolves to whether to send it.
+function askBroadcast(text) {
+  return new Promise((resolve) => {
+    let go = false;
+    const dialog = el('dialog', { class: 'lv-dialog sea-dialog bc-dialog' });
+    const cancel = el('button', { class: 'btn', type: 'button', text: LA('Cancel') });
+    const submit = el('button', { class: 'btn btn-primary', type: 'submit', text: LA('Send to all servers') });
+    const never = el('input', { type: 'checkbox' });
+    const form = el('form', {}, el('h2', { text: LA('Broadcast to all servers?') }),
+      el('p', { text: LA('Everyone on {servers} will see this message:', { servers: new Intl.ListFormat(LOCALE, { type: 'conjunction' }).format(BK.list.map((b) => b.name)) }) }),
+      el('blockquote', { class: 'bc-text', dir: 'auto', text }),
+      el('label', { class: 'adm-check' }, never, el('span', { text: LA('Do not warn me again') })),
+      el('div', { class: 'range-actions' }, cancel, submit));
+    dialog.append(form);
+    cancel.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => { dialog.remove(); resolve(go); });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      go = true;
+      if (never.checked) saveBroadcastAsk(false).catch((err) => toast(LA('Not saved: {why}', { why: err.message }), { error: true, ms: 5000 }));
+      dialog.close();
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+    submit.focus();
+  });
+}
+
 async function sendChat() {
   const text = chatInput.value.trim();
   const me = compose.me;
@@ -6881,6 +6921,7 @@ async function sendChat() {
   closeSuggest();
   if (search.shown || searching()) closeSearch(); // to see it arrive
   if (text.startsWith('/')) return sendWhisper(text);
+  if (isNetwork() && BK.on == null && me.broadcast_ask && !(await askBroadcast(text))) return chatInput.focus();
   // No check of me.linked here: it's from the last look (up to a minute old), and the mod may have reconnected
   // since (it does after every deploy). The server knows now; if it really isn't connected, the send says so.
   compose.sending = true;
@@ -13893,7 +13934,34 @@ function renderAdmin() {
         tick(c.cracked, 'link:cracked', LA('Also accounts linked on cracked servers'), (on) => ({ cracked: on }),
           `${LA('Let in accounts linked on cracked servers?')}\n\n${LA('Anyone can join a cracked server under any name, so someone could chat here as a player they aren’t.')}`),
         el('p', { class: 'adm-note muted', text: LA('They can’t whisper, and can’t chat as a player who’s already linked, on your staff or known by that name here.') })))),
-      field(LA('Whispers'), whisperTicks()));
+      field(LA('Whispers'), whisperTicks()),
+      d.broadcast && field(LA('Broadcasts'), broadcastTick()));
+  };
+  // On a network: whether you're asked before a message goes to all its servers, and the same for every admin.
+  const broadcastTick = () => {
+    const save = async (ask, all, fk) => {
+      if (admin.chatBusy) return;
+      admin.chatBusy = true;
+      try {
+        await saveBroadcastAsk(ask, all);
+        toast(all ? LA('Saved for all admins') : LA('Saved'));
+      } catch (err) {
+        toast(LA('Not saved: {why}', { why: err.message }), { error: true, ms: 5000 });
+      } finally {
+        admin.chatBusy = false;
+        if (admin.tab === 'chatlog') renderAdmin();
+        document.querySelector(`#admin [data-fk="${CSS.escape(fk)}"]`)?.focus({ preventScroll: true });
+      }
+    };
+    const box = el('input', { type: 'checkbox', 'data-fk': 'broadcast:ask', disabled: admin.chatBusy ? '' : null });
+    box.checked = d.broadcast.ask;
+    box.addEventListener('change', () => save(box.checked, false, 'broadcast:ask'));
+    const all = el('button', { type: 'button', class: 'btn', 'data-fk': 'broadcast:all', text: d.broadcast.ask ? LA('Turn on for all admins') : LA('Turn off for all admins') });
+    all.addEventListener('click', () => save(d.broadcast.ask, true, 'broadcast:all'));
+    return el('div', { class: 'adm-link-more' },
+      el('label', { class: 'adm-check adm-check-lg' }, box, el('span', { text: LA('Ask me before sending a message to all servers') })),
+      el('p', { class: 'adm-note muted adm-check-note', text: LA('Only for your account. The button gives every admin of this server the same.') }),
+      el('div', { class: 'srv-row' }, all));
   };
   // Whispers to and from people on the website (src/stats/whisper.js): all of it, or each way.
   const whisperTicks = () => {
@@ -15712,7 +15780,7 @@ async function showModeration(id) {
 // Results show once something is typed. Picking one goes to its section, waits for it to draw, brings the setting into view and marks it for a moment.
 
 // [tab, card, field (or null for the card itself), other words, options]. options: { label: what the list calls it when the page's own name isn't clear alone, find(box): where it is,
-// when finding the card and field by name isn't enough }
+// when finding the card and field by name isn't enough, network: only there on a network }
 const AFIND_ITEMS = [
   ['players', LA('Players'), null, 'player list roster search players edit player'],
   ['players', LA('Players'), LA('Hidden players'), 'hide hidden bots alts ignore excluded', { find: (box) => afindSeg(box, '.adm-plist-card', LA('Hidden')) }],
@@ -15787,6 +15855,7 @@ const AFIND_ITEMS = [
   ['chatlog', LA('Pages'), null, 'hide turn off disable combat page tab pvp kills deaths', { label: LA('Combat page') }],
   ['chatlog', LA('Web chat'), null, 'chat from the website link account connect self linking players minecraft luckperms groups cracked who can chat'],
   ['chatlog', LA('Web chat'), LA('Whispers'), 'whisper whispers w msg tell private messages dm send receive'],
+  ['chatlog', LA('Web chat'), LA('Broadcasts'), 'broadcast all servers confirm confirmation warning ask network', { network: true }],
   ['chatlog', LA('Chat log rules'), null, 'filter hide messages spam moderation chat filter rules block words'],
   ['chatlog', LA('Deleted messages'), null, 'restore message deleted chat removed'],
   ['chatlog', LA('Left out of Combat'), null, 'deaths excluded deaths count again kills ignore'],
@@ -15920,7 +15989,7 @@ function afindBuild() {
     if (afindTabShown(tab)) out.push(afindItem({ tab, label: afindTabName(tab), path: [LA('Admin')], kind: 'tab', words: 'section' }));
   }
   for (const [tab, card, field, words, o = {}] of AFIND_ITEMS) {
-    if (!afindTabShown(tab)) continue;
+    if (!afindTabShown(tab) || (o.network && !isNetwork())) continue;
     out.push(afindItem({
       tab, card, field, words, find: o.find, label: o.label || field || card,
       path: field ? [afindTabName(tab), card] : [afindTabName(tab)], kind: field ? 'setting' : 'card',

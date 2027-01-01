@@ -19,6 +19,7 @@ import { teamRows } from '../stats/teams.js';
 import { groupCatalog } from '../stats/teamsync.js';
 import { applyRules, cleanRule, MAX_RULES, rulesState } from '../stats/chatrules.js';
 import { rewordDeaths } from '../stats/chat.js';
+import { broadcastState } from '../live/broadcast.js';
 import { whisperRules } from '../stats/whisper.js';
 import { EMAIL_RE } from '../accounts/session.js';
 import { connectedList, disconnectPlayer } from '../accounts/connect.js';
@@ -167,7 +168,7 @@ export async function me(env, who) {
   });
 }
 
-export async function adminState(env, season) {
+export async function adminState(env, season, who = null) {
   if (!season.n) return json({ error: 'pick a season' }, 400);
   const db = env.DB;
   const [roster, hidden, aliases, players, uncounted, deleted, history, emails] = await db.batch([
@@ -227,6 +228,8 @@ export async function adminState(env, season) {
     chat_link: await readChatLink(db),
     // whether people can whisper from the website, and be whispered to there (src/stats/whisper.js)
     whispers: whisperRules(env.WHISPERS),
+    // on a network, whether whoever is looking is asked before their message goes to all its servers (src/live/broadcast.js)
+    broadcast: await broadcastState(env, who?.email),
     chat_groups: (await groupCatalog(db)).map((g) => ({ id: g.id, name: g.name || g.id })),
     chat_rules: await rulesState(db), // which chat log lines are left out (src/stats/chatrules.js)
   });

@@ -861,6 +861,14 @@ export const MIGRATIONS = [
       if (!hasColumn(sql, 'backend_online', 'gone')) sql.exec('ALTER TABLE backend_online ADD COLUMN gone TEXT');
     },
   },
+  {
+    // Whether an admin is asked before their message goes to every server of a network (src/live/broadcast.js): 1, 0, or NULL
+    // until they pick, which goes by the server's own setting.
+    v: 32,
+    up(sql) {
+      if (!hasColumn(sql, 'user_perms', 'broadcast_ask')) sql.exec('ALTER TABLE user_perms ADD COLUMN broadcast_ask INTEGER');
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the

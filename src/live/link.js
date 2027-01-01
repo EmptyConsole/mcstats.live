@@ -46,6 +46,7 @@ import { presence, tellPresence } from './presence.js';
 import { ADMIN_SENDER, deliverWhisper, keepPlayersWhisper, mayWhisper, parseCommand } from '../stats/whisper.js';
 import { editionFromAgent, modUpdateMessage } from '../mod/modupdate.js';
 import { MOD } from '../mod/modinfo.gen.js';
+import { broadcastAsk } from './broadcast.js';
 import { backendIds, EVERYWHERE, linkName, noteBroadcast, shownBackends } from '../stats/backends.js';
 
 // What the mod may say about updating itself (mod 2.14.0): see the 'update_state' message below.
@@ -365,6 +366,8 @@ export async function webChatMe(env, who) {
     // all of them at once, which its admins may
     ...(status?.backends && { links: Object.fromEntries(status.backends.map((b) => [b.id, b.linked && !b.chat_off])) }),
     broadcast: !blocked && !!who.email && !!who.perms?.admin,
+    // and whether they're asked first (src/live/broadcast.js)
+    ...(status?.backends && who.perms?.admin && { broadcast_ask: await broadcastAsk(env, who.email) }),
     refused, connect: ask ? { name: ask.name, at: ask.requested_at } : null,
     // whether whispers can be sent and received here, whether the server's admins see them all, and whether that's this
     // account (src/stats/whisper.js)

@@ -1292,8 +1292,10 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
 - **Web chat and Liveview.** Each backend has its own `ServerLink` (`link:<id>`) and `LiveRelay` (`live:<id>`); the
   unnamed backend keeps `server`, so a single server's objects are what they always were. A message from the website
   goes to the backend picked on the Chat log, or watched in Liveview (`backend` in `POST /api/chat/send`). On All servers only the server's admins can send:
-  theirs goes to every connected backend, with `log: false` to all but the first so the chat log has it once. `/to <backend>
-  <message>` sends to one from anywhere, and a whisper goes to the backend the player is on (Presence's `where`). Liveview shows
+  theirs goes to every connected backend, with `log: false` to all but the first so the chat log has it once. They're asked first
+  (app.js `askBroadcast`), until they tick "Do not warn me again" or switch it off on Admin → Chat and deaths, where it can be set for every admin too
+  (`src/live/broadcast.js`: `user_perms.broadcast_ask` over the `BROADCAST_ASK` setting). `/to <backend>
+  <message>` sends to one from anywhere, unasked, and a whisper goes to the backend the player is on (Presence's `where`). Liveview shows
   one backend's world, picked in its bar (`?backend=` on every `/api/liveview` request). Two servers sending under
   one name keep replacing each other's link; `ServerLink` counts those swaps, and Admin → Network warns.
 - **Seasons.** A season applies to every backend unless Admin → Server → Seasons sets "Applies to" one
