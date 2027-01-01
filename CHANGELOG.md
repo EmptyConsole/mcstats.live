@@ -24,6 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2027-01-01 · automagicle
+
+### Site analytics: see which step of setup servers stop at
+
+#### Website
+
+- Internal → Site analytics has **Where setup stops**: how many servers stopped at installing the mod, at connecting it (with or without a key made) or skipped connecting, and how many connected, for servers made in the last 7 or 30 days or all.
+
 ## 2027-01-01 · ShyGuyGameDev · 3x commits
 
 ### Chat log: old messages are never deleted to make room

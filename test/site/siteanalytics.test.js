@@ -3,7 +3,7 @@
 // active accounts, mod downloads, baselines and viewers.
 import { env, runInDurableObject, SELF } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { accountCookie, call, makeServer, ORIGIN } from '../helpers.js';
+import { accountCookie, call, makeServer, newKey, ORIGIN } from '../helpers.js';
 import { tenantStub } from '../../src/core/tenantenv.js';
 import { MOD } from '../../src/mod/modinfo.gen.js';
 import { hourlyCensus } from '../../src/site/census.js';
@@ -110,6 +110,35 @@ describe('the census of the servers', () => {
     expect(await count('discord:guilds')).toBe(7);
     const snap = await env.DIRECTORY.prepare('SELECT data FROM site_snapshots WHERE day = ?').bind(today()).first('data');
     expect(JSON.parse(snap)).toMatchObject({ servers: 2 });
+  });
+
+  it('says where setup stops: the last step each server reached, or that its mod connected', async () => {
+    const op = await accountCookie(OPERATOR);
+    await env.DIRECTORY.prepare('UPDATE server_census SET taken_at = taken_at - 60').run();
+    await census(op);
+    const before = (await data(op)).totals.setup_stops.all;
+    const step = (s, n) => call(`/api/site/servers/${s.slug}/step`, { method: 'POST', cookie: s.cookie, body: { step: n } });
+    await makeServer('sa-install');
+    const waiting = await makeServer('sa-nokey');
+    await step(waiting, 4);
+    const keyed = await makeServer('sa-keyed');
+    await newKey(keyed);
+    const skipped = await makeServer('sa-skipped');
+    await newKey(skipped);
+    await step(skipped, 5);
+    const on = await makeServer('sa-connected');
+    const key = await newKey(on); // connected, though its owner never left step 4
+    expect((await call('/api/ingest/online', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: { players: [] } })).status).not.toBe(401);
+    // made a while ago: in the 30 days, not the 7
+    await env.DIRECTORY.prepare('UPDATE servers SET created_at = created_at - 10 * 86400 WHERE id = ?').bind(keyed.id).run();
+    // nobody has asked them yet, so whether they connected isn't known
+    expect((await data(op)).totals.setup_stops.all.unknown).toBe(5);
+    await census(op);
+    const s = (await data(op)).totals.setup_stops;
+    const more = Object.fromEntries(Object.entries(s.all).map(([k, n]) => [k, n - before[k]]));
+    expect(more).toEqual({ install: 1, connect: 1, key: 1, skipped: 1, connected: 1, unknown: 0 });
+    expect(s.d30).toEqual(s.all);
+    expect(s.d7).toEqual({ ...s.all, key: s.all.key - 1 });
   });
 });
 

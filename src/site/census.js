@@ -102,6 +102,16 @@ const bucket = (n, edges) => {
 };
 const MEMBER_BUCKETS = [['1', 1], ['2–3', 3], ['4–10', 10], ['11–25', 25], ['26+', Infinity]];
 const PLAYER_BUCKETS = [['0', 0], ['1–5', 5], ['6–20', 20], ['21–50', 50], ['51–200', 200], ['201+', Infinity]];
+// How far the owner of a server has got on /new, for "Where setup stops": 'connected' once its mod has ever uploaded, or else
+// the last step they reached. Step 3 is installing the mod, 4 connecting it (with or without a key made), and 5 can only be
+// reached without an upload by choosing "Skip for now". 'unknown' is a server that hasn't answered a census yet.
+function setupStop(s, c) {
+  if (c?.first_upload_at) return 'connected';
+  if (!c?.members) return 'unknown';
+  const step = s.step ?? 5;
+  return step >= 5 ? 'skipped' : step < 4 ? 'install' : s.has_key ? 'key' : 'connect';
+}
+const noStops = () => ({ install: 0, connect: 0, key: 0, skipped: 0, connected: 0, unknown: 0 });
 const tally = (obj, key, by = 1) => { obj[key] = (obj[key] || 0) + by; };
 
 // The site's totals as they stand: the directory's own tables (exact, as of now) and the latest census of each
@@ -113,7 +123,8 @@ export async function aggregate(env) {
   const p = periodsOf(today);
   const [servers, accounts, census, guilds] = await db.batch([
     // a closed server (src/accounts/closing.js) is gone from the site, though it isn't deleted for a week
-    db.prepare('SELECT s.id, s.created_at, s.has_password, w.step FROM servers s LEFT JOIN wizard w ON w.server_id = s.id WHERE s.closed_at IS NULL'),
+    db.prepare(`SELECT s.id, s.created_at, s.has_password, w.step, k.server_id IS NOT NULL AS has_key FROM servers s
+      LEFT JOIN wizard w ON w.server_id = s.id LEFT JOIN api_keys k ON k.server_id = s.id WHERE s.closed_at IS NULL`),
     db.prepare('SELECT email, created_at, seen_day FROM accounts'),
     db.prepare('SELECT server_id, data, taken_at FROM server_census'),
     db.prepare('SELECT COUNT(*) AS n FROM discord_guilds'),
@@ -124,6 +135,8 @@ export async function aggregate(env) {
     servers_setup: 0, servers_public: 0, servers_address: 0, servers_paused: 0,
     servers_uploaded: 0, servers_active_1d: 0, servers_active_7d: 0, servers_active_30d: 0,
     servers_mod_now: 0, servers_mod_7d: 0, servers_online_now: 0, servers_discord: 0,
+    // where setup stops, of the servers made in the last 7 and 30 days and of all of them (setupStop)
+    setup_stops: { d7: noStops(), d30: noStops(), all: noStops() },
     accounts: accounts.results.length,
     accounts_active: { d: 0, w: 0, m: 0, r7: 0, r30: 0 },
     roles: { member: 0, admin: 0, owner: 0, mixed: 0, none: 0 },
@@ -165,6 +178,7 @@ export async function aggregate(env) {
   const rolesOf = new Map();
   const known = new Set(servers.results.map((s) => s.id));
   const seenServers = new Set();
+  const answers = new Map(); // server id -> its census
   const unions = { total: union(), d7: union(), p7: union() };
   const sketchDays = [], ownDays = [];
   for (const row of census.results) {
@@ -172,6 +186,7 @@ export async function aggregate(env) {
     let c;
     try { c = JSON.parse(row.data); } catch { continue; }
     seenServers.add(row.server_id);
+    answers.set(row.server_id, c);
     if (c.failed) out.census.failed += 1;
     if (!c.members) continue; // never answered
     out.census.counted += 1;
@@ -227,6 +242,12 @@ export async function aggregate(env) {
       }
     }
     if (memberCount) tally(out.members_per_server, bucket(memberCount, MEMBER_BUCKETS));
+  }
+  for (const s of servers.results) {
+    const stop = setupStop(s, answers.get(s.id));
+    out.setup_stops.all[stop] += 1;
+    if (s.created_at >= t - 30 * DAY) out.setup_stops.d30[stop] += 1;
+    if (s.created_at >= t - 7 * DAY) out.setup_stops.d7[stop] += 1;
   }
   for (const k in unions) out.different[k] = unions[k].about();
   out.different.days = overDays(sketchDays);

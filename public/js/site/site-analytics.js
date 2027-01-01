@@ -282,6 +282,7 @@
     devices: store.get('devices', 'd'),
     theme: store.get('theme-period', 'm'),
     window: store.get('people-window', '30'),
+    setup: store.get('setup-made', 'all'), // "Where setup stops": servers made in the last 7 or 30 days, or all
     tab: document.body.dataset.tab === 'github' ? 'github' : 'site', // which of the two pages this is
     commits: store.get('commits', 'd'),
     committed: store.get('committed', 'people'), // "Who committed": people or agents
@@ -1104,6 +1105,25 @@
   }
 
   // ----- servers -----
+  // How far each server got on /new: connected, or the last step its owner reached without the mod ever uploading.
+  function setupCard() {
+    const made = ['d7', 'd30'].includes(view.setup) ? view.setup : 'all';
+    const S = D.totals.setup_stops[made];
+    const rows = [
+      { label: 'Install the mod', value: S.install, small: 'step 3' },
+      { label: 'Connect, no key', value: S.connect, small: 'step 4' },
+      { label: 'Connect, key made', value: S.key, small: 'step 4' },
+      { label: 'Skipped connecting', value: S.skipped, small: 'step 5' },
+      { label: 'Connected', value: S.connected, small: 'mod uploaded', alt: true },
+    ];
+    const known = rows.reduce((n, r) => n + r.value, 0);
+    const c = card('Where setup stops', `The last step of /new each server reached · ${fmt(known)} server${known === 1 ? '' : 's'} made ${{ d7: 'in the last 7 days', d30: 'in the last 30 days', all: 'so far' }[made]}`,
+      known ? hbars(rows, { of: known }) : h('p', { class: 'sa-note', text: 'No servers made in that time.' }),
+      h('p', { class: 'sa-note' }, `The server and its page are made at step 2, so anyone who leaves before that isn’t here, nor is a server that was started over, closed or deleted. Owners still setting up count at the step they’re on.${S.unknown ? ` ${fmt(S.unknown)} not counted yet.` : ''}`));
+    $('.card-head', c).append(seg([['d7', '7d'], ['d30', '30d'], ['all', 'All']], made, (v) => { view.setup = v; store.set('setup-made', v); render(); }, 'Servers made in'));
+    return c;
+  }
+
   function serversSection() {
     const T = D.totals;
     const out = [h('h2', { class: 'sa-section', text: 'Servers' })];
@@ -1133,9 +1153,10 @@
       { label: 'Discord linked', value: T.servers_discord },
       { label: 'Paused', value: T.servers_paused },
     ];
+    out.push(setupCard());
     out.push(h('div', { class: 'grid2' },
       card('From created to active', 'Each step out of every server made', hbars(funnel, { of: T.servers }),
-        h('p', { class: 'sa-note' }, 'Active: the mod uploaded something, or a player was seen (by the mod or by pinging the server’s address), in that time. Finished setup counts servers whose owner reached the last step of /new.')),
+        h('p', { class: 'sa-note' }, 'Active: the mod uploaded something, or a player was seen (by the mod or by pinging the server’s address), in that time. Finished setup counts servers whose owner reached the last step of /new, with or without the mod connected.')),
       card('What servers are like', `Of the ${fmt(counted)} counted`,
         hbars(facts, { of: counted }),
         h('div', { class: 'sa-sub-h', text: 'Members per server' }),
