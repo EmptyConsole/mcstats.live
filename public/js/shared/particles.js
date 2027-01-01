@@ -5,6 +5,8 @@
 //                                 colorsFor(element, x, y) says their colors there, as CSS colors (one named more often is seen
 //                                 more often); an empty list is the accent's. Each is given in many shades.
 //   mcsPixels.vivid(what, prop)   the colors elements (or a selector's) really have, without the grays: a list for colorsFor
+//   mcsPixels.boxes(target, x, y, sel, colorsOf)   colorsOf(box) for the box (sel) that's there. Beside the boxes, for the nearest one at
+//                                 that height that isn't just the accent's color; the gaps between them go with the nearer one.
 //
 // Nobody whose device asks for less motion gets any.
 (() => {
@@ -90,6 +92,22 @@
 
   const vivid = (what, prop = 'color') => [...(typeof what === 'string' ? document.querySelectorAll(what) : what)]
     .map((n) => getComputedStyle(n)[prop]).filter((css) => { const c = rgbOf(css); return Math.max(...c) - Math.min(...c) > 40; });
+
+  const boxes = (target, x, y, sel, colorsOf) => {
+    const own = target.closest(sel);
+    if (own) return colorsOf(own);
+    if (target.closest('.top, footer, dialog, [role="dialog"]')) return [];
+    const near = [...document.querySelectorAll(sel)].map((n, i) => {
+      const r = n.getBoundingClientRect();
+      return { n, i, shown: r.height && r.width, above: Math.max(r.top - y, y - r.bottom, 0), aside: Math.max(r.left - x, x - r.right, 0) };
+    }).filter((b) => b.shown && b.above <= 8).sort((a, b) => a.above - b.above || a.aside - b.aside || b.i - a.i); // (one inside another first)
+    const plain = String(rgbOf(getComputedStyle(document.documentElement).getPropertyValue('--series-1').trim()));
+    for (const { n } of near) {
+      const list = colorsOf(n);
+      if (list.some((css) => String(rgbOf(css)) !== plain)) return list;
+    }
+    return [];
+  };
 
   // A click on the page's empty background, one that does nothing, gives off a few pixels.
   function start(colorsFor) {
@@ -188,5 +206,5 @@
     for (const type of ['pointerup', 'dragend', 'drop', 'blur']) window.addEventListener(type, () => { trail = null; }, true);
   }
 
-  window.mcsPixels = { fx, start, vivid };
+  window.mcsPixels = { fx, start, vivid, boxes };
 })();

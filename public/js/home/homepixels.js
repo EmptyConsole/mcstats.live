@@ -3,7 +3,7 @@
 // match what's between them: the sky's blue, the colors of who's online, each partner's own art.
 (() => {
   if (!window.mcsPixels) return;
-  const { start, vivid } = window.mcsPixels;
+  const { start, vivid, boxes } = window.mcsPixels;
   const $ = (sel) => document.querySelector(sel);
 
   const SKY = ['#3b82e0', '#3b82e0', '#5598e7', '#5598e7', '#8fc0ff', '#2a5fc4'];
@@ -40,9 +40,8 @@
       return team ? [getComputedStyle(document.documentElement).getPropertyValue(`--team-${team}`).trim()] : [];
     }
     if (level($('#chat'), y)) return vivid('#c-chips .chip:not(.leaving) .chip-name');
-    if (target.closest('#more .card')) {
-      const card = target.closest('.card');
-      return card.querySelector('#m-fights') ? FIGHTS : card.querySelector('#m-deaths') ? DEATHS : [];
+    if (level($('#more'), y)) {
+      return boxes(target, x, y, '#more .card', (card) => (card.querySelector('#m-fights') ? FIGHTS : card.querySelector('#m-deaths') ? DEATHS : []));
     }
     if (level($('#liveview'), y)) return WORLD;
     for (const p of document.querySelectorAll('#partners [data-server]')) if (level(p, y, 13)) return PARTNERS[p.dataset.server] || [];

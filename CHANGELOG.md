@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · automagicle · 8x commits
+## 2026-12-31 · automagicle · 9x commits
+
+### Click pixels: beside a box, they're that box's colors
+
+#### Website
+
+- Clicking or dragging in the empty space beside a box gives off that box's colors, not green, on servers' pages, the front page and the
+  internal pages.
 
 ### Internal pages: clicks and drags give off pixels, in the colors of what's there
 

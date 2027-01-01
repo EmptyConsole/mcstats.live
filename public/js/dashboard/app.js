@@ -1488,21 +1488,25 @@ const burstUp = (node) => fx.burst(node.getBoundingClientRect(), {
 // network picked, that server's, everywhere. Otherwise it's what's there: on who's online, every server's color, or off a network
 // the names' own; on a card with a key, the key's; on a player's page, their name's; reds on the Combat page; else the accent.
 const PIXEL_REDS = ['#dc4343', '#dc4343', '#e5534b', '#ea6a33', '#b32d2d'];
-mcsPixels.start((target) => {
-  const { vivid } = mcsPixels;
+mcsPixels.start((target, x, y) => {
+  const { vivid, boxes } = mcsPixels;
   const one = bkOf(BK.on)?.color;
   if (BK.on != null && one) return [one];
-  const who = target.closest('#now-online, #view-home [data-tile="online"]') ? '#now-online' : target.closest('#chat-online') ? '#chat-online' : null;
-  if (who) return BK.list.length > 1 ? BK.list.map((b) => b.color) : vivid(`${who} .chip:not(.leaving) .chip-name`);
-  if (target.closest('#cb-score-card') && teamUse.combat && teams.length > 1) return teams.map((t) => cssVar(`--team-${t.id}`));
-  const card = target.closest('.card');
-  const keys = card ? vivid([...card.querySelectorAll('.legend .key')].filter((n) => n.offsetParent), 'backgroundColor') : [];
-  if (keys.length) return keys;
-  if (target.closest('#view-player')) {
+  const who = (list) => (BK.list.length > 1 ? BK.list.map((b) => b.color) : vivid(`${list} .chip:not(.leaving) .chip-name`));
+  // (the page's empty sides go by height: they're the colors of the box beside them)
+  const there = boxes(target, x, y, 'main .card, #now-online, #view-home [data-tile="online"], #chat-online', (box) => {
+    if (box.matches('#now-online, [data-tile="online"]')) return who('#now-online');
+    if (box.id === 'chat-online') return who('#chat-online');
+    if (box.id === 'cb-score-card' && teamUse.combat && teams.length > 1) return teams.map((t) => cssVar(`--team-${t.id}`));
+    return vivid([...box.querySelectorAll('.legend .key')].filter((n) => n.offsetParent), 'backgroundColor');
+  });
+  if (there.length) return there;
+  if (target.closest('.top, footer')) return [];
+  if (!$('#view-player').hidden) {
     const team = teamUse.names && rosterOf(state.playerData?.name)?.team;
     return team && teamInfo(team) ? [cssVar(`--team-${team}`)] : vivid('#p-name, #p-name *');
   }
-  return target.closest('#view-combat') ? PIXEL_REDS : [];
+  return !$('#view-combat').hidden ? PIXEL_REDS : [];
 });
 const burstDown = (node) => fx.burst(node.getBoundingClientRect(), {
   colors: FX.red, count: 18, vx: [-60, 60], vy: [-30, 30], g: 160, life: [600, 1100], size: [2, 4],

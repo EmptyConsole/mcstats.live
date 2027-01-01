@@ -559,7 +559,8 @@ Short and functional: 0.2–0.35s, `cubic-bezier(0.2, 0.8, 0.3, 1)` (a slight ov
 A click on the empty background of a server's page or the landing page gives off 14 square pixels, 2 to 4px, that spread about 40px and are gone in
 under a second, however quickly the clicks follow each other (public/js/shared/particles.js). They're shades of a color, varied in saturation and
 brightness: the accent, unless what's there has a better one. A click that does anything gives off none: on a control, a link, a picture or
-text, one that opens, closes or picks something, or the end of a drag.
+text, one that opens, closes or picks something, or the end of a drag. The page's empty sides go by height: they're the colors of the box beside
+them, the nearest that has colors of its own if there are more.
 
 - **On a server's page** (app.js, after "update effects"): one server of a network picked, that server's color everywhere. Otherwise, on who's online,
   every server's color, or off a network the colors of the names there; on a card with a key, the key's; on a player's page, their name's; on the
