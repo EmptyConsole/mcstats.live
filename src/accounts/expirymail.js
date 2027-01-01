@@ -16,7 +16,7 @@ export function dayText(ts, tz) {
   try { return new Date(ts * 1000).toLocaleDateString('en-US', { ...opts, timeZone: tz }); } catch { return new Date(ts * 1000).toLocaleDateString('en-US', { ...opts, timeZone: 'UTC' }); }
 }
 
-const QUESTIONS = 'Questions? Email consoleempty@gmail.com.';
+const QUESTIONS = 'Questions? Just reply to this email.'; // (REPLY_TO in email.js)
 
 export function unlinkedEmail({ name, slug, origin, deletes_at, tz, last, code }) {
   const setup = `${origin}/new?server=${encodeURIComponent(slug)}`, day = dayText(deletes_at, tz);

@@ -121,6 +121,7 @@ describe('pages from before there were reminders', () => {
     for (const s of [never, quiet]) {
       const to = sent.filter((m) => m.to[0] === s.owner);
       expect(to.map((m) => [m.url, m.reply_to])).toEqual(Array(2).fill(['https://api.resend.com/emails', 'consoleempty@gmail.com']));
+      for (const m of to) for (const part of [m.text, m.html]) expect(part).toContain('Questions? Just reply to this email.');
     }
   }, 30_000);
 

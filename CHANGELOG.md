@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · automagicle · 7x commits
+## 2027-01-01 · automagicle · 8x commits
+
+### Pages nobody uses: the deletion emails say you can just reply
+
+#### Website
+
+- The emails about a page being deleted end with "Questions? Just reply to this email", in place of an address to write to.
 
 ### Pages nobody uses: replies to the deletion emails reach us
 
