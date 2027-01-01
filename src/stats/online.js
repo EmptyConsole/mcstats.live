@@ -13,8 +13,6 @@
 // dropped here and they're players like any other.
 
 import { json, UUID_RE, ingestDenied } from '../core/util.js';
-import { tellPresence } from '../live/presence.js';
-import { linkStatus } from '../live/link.js';
 import { noteGroups, syncTeams } from './teamsync.js';
 import { AFK_AFTER_MAX, AFK_AFTER_MIN, AFK_SLACK, afkOn } from './afk.js';
 import { ingestStats } from './gamestats.js';
@@ -111,8 +109,8 @@ export async function ingestOnline(request, env) {
   // and how the server is running (src/stats/perf.js). Neither is worth refusing the list over.
   if (stats.length) await ingestStats(env.DB, hides ? stats : stats.map((s) => ({ ...s, vanished: false })), now, backend).catch((err) => console.error('stats:', err.message));
   if (!stopping && body.perf) await ingestPerf(env.DB, body.perf, backend, now).catch((err) => console.error('perf:', err.message));
-  // the live badges (src/live/presence.js), for this backend's list
-  await tellPresence(env, '/report', { backend, players: players.map(({ uuid, name, afk, vanished }) => ({ uuid, name, ...(afk != null && { afk }), ...(vanished && { vanished }) })), stopping });
+  // the live badges (src/live/presence.js), for this backend's list, when there's something to tell (src/live/tell.js)
+  await env.TENANT_SELF.live.list(env, { backend, players: players.map(({ uuid, name, afk, vanished }) => ({ uuid, name, ...(afk != null && { afk }), ...(vanished && { vanished }) })), stopping });
   // LuckPerms groups (mod 2.9.0, src/stats/teamsync.js): players' groups and the server's, and teams from them when they're the
   // source; the first ones switch the LuckPerms extension on
   if (!stopping && (players.some((p) => p.group) || Array.isArray(body.groups))) {
@@ -124,10 +122,7 @@ export async function ingestOnline(request, env) {
     if (changed || auto) await syncTeams(env).catch((err) => console.error('teams from groups:', err.message));
   }
   // link: whether the dashboard holds the mod's web chat connection (mod 1.7.1 reconnects when it doesn't)
-  const status = stopping ? null : await linkStatus(env);
-  // what the connection has been through lately, where the logs show it (this object's own don't always)
-  if (status && (!status.linked || status.log?.some((e) => e.ago <= 25))) console.log('web chat link:', JSON.stringify(status));
-  const link = status ? !!status.linked : null;
+  const link = stopping ? null : await env.TENANT_SELF.live.linked(env);
   return json({ ok: true, players: stopping ? 0 : players.length, ...(link == null ? {} : { link }) });
 }
 

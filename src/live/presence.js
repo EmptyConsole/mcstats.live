@@ -7,7 +7,7 @@
 //   - join, leave and server start/stop lines from the chat log (src/stats/chat.js forwards them here), which
 //     move a badge in or out at once and give the exact time someone joined;
 //   - the mod's full list of who's in the tab list (src/stats/online.js forwards it here), sent on every
-//     change and every 20 seconds regardless. That list is the final word: anything the chat lines got
+//     change and every 20 seconds regardless (an unchanged one is passed on every other time: src/live/tell.js). That list is the final word: anything the chat lines got
 //     wrong (a line lost or sent late) is put right by the next one.
 // The list also says who's AFK (mod 2.17.0, src/stats/afk.js), so a badge turns to "AFK" the moment the mod notices and
 // back the moment the player moves again.
@@ -35,7 +35,7 @@
 //     suggest names after /w, and which goes to the server mod (via ServerLink) so a whisper typed in
 //     game can reach someone who's only on the website;
 //   - whether the server mod's web chat connection is up, so the message box can say so right away;
-//   - a nudge whenever new chat is logged, so pages fetch it at once instead of at their next check.
+//   - new chat as it's logged, so pages needn't ask for it (src/live/tell.js says how often).
 import { DurableObject } from 'cloudflare:workers';
 import { siblingEnv } from '../core/tenantenv.js';
 import { selectIn } from '../core/sql.js';
@@ -47,21 +47,24 @@ const INFO_MS = 5 * 60_000; // hidden players and aliases are read again after t
 const JOIN_MEMORY_MS = 120_000; // a join line older than this doesn't give anyone's start time
 const SESSION_GAP = 210; // as in poll.js
 const MAX_VIEWERS = 200;
+const LET_IN_MS = 30 * 60_000; // how long after connecting a page is sent chat without being checked again
 const QUIET_MS = 100_000; // pages ping every 30 seconds, or once a minute in a background tab
 
 export const presence = (env) => env.PRESENCE.get(env.PRESENCE.idFromName('server'));
 
-// Tell the presence object something, without letting a problem there break the request it came from.
+// Tell the presence object something, without letting a problem there break the request it came from. -> its answer, or null
 export async function tellPresence(env, path, body) {
-  if (!env.PRESENCE) return;
+  if (!env.PRESENCE) return null;
   try {
-    await presence(env).fetch(`https://presence${path}`, {
+    const res = await presence(env).fetch(`https://presence${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body ?? {}),
     });
+    return res.ok ? await res.json() : null;
   } catch (err) {
     console.error(`presence ${path}:`, err.message);
+    return null;
   }
 }
 
@@ -97,7 +100,7 @@ export class Presence extends DurableObject {
       // who's signed in on that page (set by src/core/api.js): { ign } for a roster player, { admin: true }, or {}
       let viewer = {};
       try { viewer = JSON.parse(request.headers.get('X-Viewer') || '{}') || {}; } catch {}
-      server.serializeAttachment({ ign: typeof viewer.ign === 'string' ? viewer.ign : null, admin: viewer.admin === true, staff: viewer.staff === true, at: Date.now() });
+      server.serializeAttachment({ ign: typeof viewer.ign === 'string' ? viewer.ign : null, admin: viewer.admin === true, staff: viewer.staff === true, at: Date.now(), access: typeof viewer.access === 'string' ? viewer.access : null });
       this.ctx.acceptWebSocket(server);
       await this.syncWeb();
       server.send(JSON.stringify(await this.view(viewer.staff === true)));
@@ -141,17 +144,18 @@ export class Presence extends DurableObject {
       await this.save();
       // a change goes out at once; an unchanged list still goes out, so pages know it's current
       await this.broadcast(before !== this.key(), beforeVanished !== this.key(this.st.vanished));
-      return json({ ok: true });
+      return json({ ok: true, pages: this.pages().length });
     }
 
-    // newly logged chat, with its join, leave and server lines: { events: [{ ts, kind, uuid, name, text }] }
+    // newly logged chat (src/live/tell.js): { events, chat, access }. events: its join, leave and server lines, [{ ts, kind, uuid,
+    // name, text }]. chat: the lines as a page would get them from /api/chat, or null when pages are to ask for them.
     if (path === '/events' && body && Array.isArray(body.events)) {
       if (await this.apply(body.events)) {
         await this.save();
         await this.broadcast(true);
       }
-      this.send(JSON.stringify({ type: 'chat' })); // pages fetch the new lines now
-      return json({ ok: true });
+      this.sendChat(body);
+      return json({ ok: true, pages: this.pages().length });
     }
 
     // a whisper, to the pages of the two people in it: { whisper: { id, ts, sender, target, text, via, admins } }. When the
@@ -392,6 +396,18 @@ export class Presence extends DurableObject {
     for (const ws of this.pages()) {
       if (to && !to(ws.deserializeAttachment() || {})) continue;
       try { ws.send(msg); } catch {}
+    }
+  }
+
+  // New chat, to every open page. The lines themselves only go to those that were let in lately, and since who may look last
+  // changed (access). One that connected before that is told to connect again (renew), and asks for the lines meanwhile: both
+  // check who it is, so someone taken off a private server reads nothing more there.
+  sendChat({ chat, access }) {
+    if (!chat || typeof access !== 'string') return this.send(JSON.stringify({ type: 'chat' }));
+    const now = Date.now(), lines = JSON.stringify({ type: 'chat', ...chat }), renew = JSON.stringify({ type: 'chat', renew: true });
+    for (const ws of this.pages()) {
+      const a = ws.deserializeAttachment() || {};
+      try { ws.send(a.access === access && now - a.at < LET_IN_MS ? lines : renew); } catch {}
     }
   }
 

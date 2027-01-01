@@ -3,7 +3,7 @@
 // daily summary. It keeps an outbox in its own SQLite and posts from it on an alarm, so a slow or unreachable
 // Discord never holds up the mod's uploads, and one server's posts never wait behind another's.
 //
-//   enqueue(items)   from the uploads (tellRelay, below): chat lines and events, already checked against what
+//   enqueue(items, about)   from the uploads (tellRelay, below): chat lines and events, already checked against what
 //                    the server shares and where its feeds go
 //   deleted(ids)     chat lines an admin deleted on the dashboard (or deaths left out of Combat): their posts go
 //   changed()        the feeds or what's shared changed: the status message is redrawn, queued posts re-checked
@@ -43,6 +43,7 @@ const STATUS_EVERY = 10 * 60 * SECOND; // and at least this often, so "Updated" 
 const BATCH_AFTER = 5; // more chat lines than this waiting: posted together in one message
 
 const CHAT_KINDS = new Set(['chat', 'emote', 'say']);
+const STATUS_KINDS = new Set(['join', 'leave', 'server']); // these redraw the status message
 const EVENT_OF = { join: 'joins', leave: 'joins', death: 'deaths', advancement: 'advancements', server: 'server', season: 'season' };
 
 export const relayOf = (env, serverId) => {
@@ -59,8 +60,8 @@ const nullRelay = new Proxy({}, { get: () => async () => null });
 export async function tellRelay(env, rows) {
   try {
     if (!rows?.length || !env.TENANT?.id || !env.RAW?.DISCORD_RELAY) return;
-    const link = await env.DB.prepare('SELECT guild_id FROM discord_link WHERE id = 1 AND broken IS NULL').first().catch(() => null);
-    if (!link) return;
+    const link = await getLink(env.DB).catch(() => null);
+    if (!link || link.broken) return;
     const items = [];
     for (const r of rows) {
       if (r.hidden) continue; // hidden by Admin → Chat rules
@@ -72,10 +73,39 @@ export async function tellRelay(env, rows) {
       }
       if (CHAT_KINDS.has(r.kind) || EVENT_OF[r.kind]) items.push({ event_id: r.event_id, ts: r.ts, kind: r.kind, name: r.name, uuid: r.uuid, text: r.text, via: r.via, backend: r.backend });
     }
-    if (items.length) await relayOf(env.RAW, env.TENANT.id).enqueue(items);
+    if (!items.length) return;
+    // What the relay goes by is read here, where the database is: each read from there would be a request of its own. Nothing
+    // is sent over when no channel gets any of these.
+    const about = await aboutOf(env.DB);
+    if (items.some((e) => feedsFor(e, about).length || (STATUS_KINDS.has(e.kind) && about.feeds.some((f) => f.feed === 'status')))) {
+      await relayOf(env.RAW, env.TENANT.id).enqueue(items, about);
+    }
   } catch (err) {
     console.error('discord relay:', err.message);
   }
+}
+
+// What enqueue() needs to know of the server: its link and feeds, what it shares, hidden players and other accounts (as the
+// dashboard shows them: src/stats/hidden.js, src/stats/aliases.js), and a network's servers by name (src/stats/backends.js).
+async function aboutOf(db) {
+  const [link, feeds, config, hidden, aliases, backends] = await Promise.all([
+    getLink(db), getFeeds(db), getConfig(db).catch(() => null),
+    db.prepare('SELECT name FROM hidden_players').all(), db.prepare('SELECT alias, name FROM player_aliases').all(),
+    shownBackends(db).catch(() => []),
+  ]);
+  return {
+    linked: !!link && !link.broken, feeds, share: config?.share || {}, hidden: hidden.results.map((r) => r.name.toLowerCase()),
+    aliases: aliases.results.map((r) => [r.alias.toLowerCase(), r.name]), where: backends.map((b) => [b.id, b.name]),
+  };
+}
+
+// The feeds that get a line of this kind.
+function feedsFor(e, { feeds, share }) {
+  if (CHAT_KINDS.has(e.kind)) return share.chat ? feeds.filter((f) => f.feed === 'chat') : [];
+  const kind = EVENT_OF[e.kind];
+  if (!kind) return [];
+  const shared = kind === 'deaths' ? share.deaths : kind === 'advancements' ? share.advancements : true;
+  return shared ? feeds.filter((f) => f.feed === 'events' && f.options[kind] !== false) : [];
 }
 
 // A season started (src/admin/seasonadmin.js).
@@ -156,33 +186,20 @@ export class DiscordRelay extends DurableObject {
 
   // ---------- RPC ----------
 
-  async enqueue(items) {
-    const db = this.env.DB;
-    const [feeds, linkRow] = await Promise.all([getFeeds(db), getLink(db)]);
-    if (!linkRow || linkRow.broken) return { queued: 0 };
-    const config = await getConfig(db).catch(() => null);
-    const share = config?.share || {};
-    // hidden players and other accounts, as the dashboard shows them (src/stats/hidden.js, src/stats/aliases.js)
-    const [hidden, aliases] = await db.batch([
-      db.prepare('SELECT name FROM hidden_players'),
-      db.prepare('SELECT alias, name FROM player_aliases'),
-    ]).then(([h, a]) => [new Set(h.results.map((r) => r.name.toLowerCase())), new Map(a.results.map((r) => [r.alias.toLowerCase(), r.name]))]);
+  // about: aboutOf(), from whoever has the database at hand
+  async enqueue(items, about = null) {
+    about ??= await aboutOf(this.env.DB);
+    if (!about.linked) return { queued: 0 };
+    const { feeds } = about, hidden = new Set(about.hidden), aliases = new Map(about.aliases);
     const now = Date.now();
     // on a network, each line says which of its servers it came from (src/stats/backends.js)
-    const where = new Map((await shownBackends(db).catch(() => [])).map((b) => [b.id, b.name]));
+    const where = new Map(about.where);
     let queued = 0, status = false;
     for (const e of items) {
       if (e.name && hidden.has(String(e.name).toLowerCase())) continue;
       const item = { ...e, name: e.name ? aliases.get(e.name.toLowerCase()) || e.name : e.name, ...(where.size && { where: where.get(e.backend ?? '') || null }) };
-      if (['join', 'leave', 'server'].includes(e.kind)) status = true;
-      let to = [];
-      if (CHAT_KINDS.has(e.kind)) to = share.chat ? feeds.filter((f) => f.feed === 'chat') : [];
-      else if (EVENT_OF[e.kind]) {
-        const kind = EVENT_OF[e.kind];
-        const shared = kind === 'deaths' ? share.deaths : kind === 'advancements' ? share.advancements : true;
-        to = shared ? feeds.filter((f) => f.feed === 'events' && f.options[kind] !== false) : [];
-      }
-      for (const f of to) {
+      if (STATUS_KINDS.has(e.kind)) status = true;
+      for (const f of feedsFor(e, about)) {
         this.sql.exec('INSERT INTO outbox (feed, channel, kind, at, due, body) VALUES (?, ?, ?, ?, ?, ?)', f.feed, f.channel_id, e.kind, e.ts || now, now, JSON.stringify(item));
         queued++;
       }

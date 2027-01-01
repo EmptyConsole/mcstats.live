@@ -314,6 +314,7 @@ export async function handleSite(request, env, url) {
     }
     if (sets.length) await env.DIRECTORY.batch(sets);
     forgetSlug(row.slug);
+    if (password) await stub.accessChanged();
     return json(await state());
   }
 

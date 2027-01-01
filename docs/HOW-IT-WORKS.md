@@ -1140,8 +1140,13 @@ The charts and totals come from the once-a-minute check (mcstatus.io plus the se
 and the Chat log's online bar) change within a second or two of someone joining or leaving (`src/live/presence.js`).
 
 - The server mod sends each join, leave and server start/stop line with the chat log, and its full tab list whenever it
-  changes (and every 20 seconds regardless). The Worker hands both to a Durable Object, `Presence`, which pushes the
+  changes (and every 20 seconds regardless). The server's own object hands both to another, `Presence`, which pushes the
   result to every open page over a WebSocket (`GET /api/live`, signed in like the rest of `/api/`).
+- Each call from one Durable Object to another is a billed request, so `src/live/tell.js` only passes on what someone would notice: a list
+  that changed at once, an unchanged one every other time, and whether the mod's web chat connection is up is asked once a minute while it is.
+- New chat goes to open pages over the same connection, with the lines in it, so they don't ask for them: with joins, leaves and server
+  lines at once, otherwise at most every 3 seconds, and not at all while no page is open. Only pages let in during the last half hour,
+  and since the server's visibility, password or anyone's role last changed, are sent lines. Others are told to connect again, which checks who they are.
 - A join line puts the badge up at once, with the time the player actually joined; a leave line takes it down. The tab
   list is the final word: whatever a line got wrong (one lost or sent late) the next list puts right.
 - Hidden players are left out and other accounts are shown as the player they belong to, as everywhere else; the admin
@@ -1362,7 +1367,7 @@ Each server's data is in its own object's SQLite, where Cloudflare counts every 
 the plan's allowance). Each open dashboard tab refreshes once a minute, so those queries must read only what changed:
 sessions by the `end_ts` index, combat updates by row number, the latest server start/stop by `chat_kind`, and the
 season's player total and peak kept for 5 minutes in the `cache` table. A refresh reads under ~100 rows, however long
-the season gets. New chat, asked for every 10 seconds, is read by row number too: left to choose, SQLite goes by the time or
+the season gets. New chat, asked for by pages and read for what's pushed to them, is read by row number too: left to choose, SQLite goes by the time or
 kind index and reads the whole log each time, so those columns are written `+ts_ms` and `+kind` there, which rules their indexes out.
 The [silences](#time-nothing-was-recorded) take every check ever made, so the ones found are kept in `cache` and only the checks since
 are read, all of them again once a day. The two calculations that go through a year of sessions (`/api/insights` and Admin → Analytics,
@@ -2016,11 +2021,11 @@ connections; the page reconnects by itself.
   Smaller dips are left alone, since someone may really have relogged.
 - Usage on Cloudflare: each server's object wakes for its own alarm 1,440 times a day and writes a few rows per check (1 per player).
   The chat mod adds at most one request every 3 seconds while people are talking (one row per message), and an open
-  Chat log page checks for new messages every 10 seconds while it's visible. The Combat page loads the season's deaths
+  Chat log page is sent new messages as they're logged, and checks that it missed none once a minute while it's visible (every 10 seconds while its live connection is down). The Combat page loads the season's deaths
   once, then only what's new each minute. Web chat uses one Durable Object holding
   the mod's WebSocket, which sleeps between messages (it wakes for the mod's ping every 30 seconds, about
   2,900 short wake-ups a day, so a connection lost in a deploy is noticed and remade).
-  The live online list uses a second one (`Presence`), woken by the mod's reports (about every 20 seconds while the
+  The live online list uses a second one (`Presence`), woken by the mod's reports (at least every 40 seconds or so while the
   server's up) and holding the pages' WebSockets, which also sleep between updates. A page that hasn't pinged for 100 seconds is let go of, because messages waiting for
   one that stopped reading would keep the object awake. Liveview uses a third
   (`LiveRelay`), which only works while an admin or a visitor is watching (see [Liveview](#liveview) for what that costs).

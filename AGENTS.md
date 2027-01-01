@@ -101,7 +101,8 @@ src/usage/              what a server may use in a week, by its tier (Basic or P
 
 src/live/               the Durable Objects that hold WebSockets
   link.js               ServerLink DO: the mod's WebSocket, web chat into the game (chatRefusal, sendWebChat)
-  presence.js           Presence DO: live online list pushed to open pages
+  presence.js           Presence DO: live online list and new chat pushed to open pages
+  tell.js               what the Tenant tells Presence and asks ServerLink as uploads come in, and how seldom (each call is a billed request)
   liveview.js           LiveRelay DO: Liveview between mod and admins
   demo.js, demoseats.js the landing page's Liveview: its routes; eight live places and the line for them (in LiveRelay)
   democopy.js           LiveCopy DO: the copy of the world everyone else sees, and making it

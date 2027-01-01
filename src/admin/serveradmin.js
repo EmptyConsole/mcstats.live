@@ -415,6 +415,7 @@ export async function handleServerAdmin(t, request, url, who) {
     console.log(`server: ${who.email} moved ${row.slug} to ${slug}`);
   }
   if (sets.length) await t.env.DIRECTORY.batch(sets);
+  if (password) await t.accessChanged();
   forgetSlug(row.slug);
   if (password) console.log(`server: ${who.email} set a new join password for ${slug || row.slug}`);
 

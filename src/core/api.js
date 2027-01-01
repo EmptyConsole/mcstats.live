@@ -176,7 +176,7 @@ export async function handleApi(request, env, url, ctx) {
   if (url.pathname === '/api/live') {
     const player = await playerFor(env, who.email, who.perms).catch(() => null);
     const watch = new Request('https://presence/watch', request);
-    watch.headers.set('X-Viewer', JSON.stringify({ ...(player?.admin ? { admin: true } : player?.ign && !player.elsewhere ? { ign: player.ign } : {}), ...(isAdmin(env, who) && { staff: true }) }));
+    watch.headers.set('X-Viewer', JSON.stringify({ ...(player?.admin ? { admin: true } : player?.ign && !player.elsewhere ? { ign: player.ign } : {}), ...(isAdmin(env, who) && { staff: true }), access: env.LIVE_ACCESS }));
     return presence(env).fetch(watch);
   }
   // The admin page: this server's admins only.

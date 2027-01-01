@@ -5780,6 +5780,7 @@ const CHAT_PAGE = 100; // messages per request
 const CHAT_KEEP = 1200; // most messages kept on the page; past this the far end is dropped (and reloads on demand)
 const CHAT_GROUP_MS = 5 * 60_000; // one player's lines within this of each other share a name header
 const CHAT_POLL_MS = 10_000;
+const CHAT_CHECK_MS = 60_000; // the same while new lines are pushed here (live online list, below): only to be sure none was missed
 
 const chat = {
   messages: [], // in time order: { id, ts (ms), kind, uuid, name, text }
@@ -5793,6 +5794,9 @@ const chat = {
   quietUntil: 0, // scroll events before this come from the page moving things, not the reader
   followUntil: 0, // until then the log is on its way to the bottom after sending (performance.now())
   bottomGap: 0, // distance from the bottom, kept when the log's height changes
+  countedTo: null, // the newest message id the unread count takes in
+  askedAt: 0, // when the server was last asked for what's new
+  missed: false, // new lines came at a moment they couldn't be added: ask for them
   unread: 0, // player messages newer than the last one seen at the bottom of the log, per the server
   seenId: (() => { try { const v = Number(localStorage.getItem('chatSeen')); return v > 0 ? v : null; } catch { return null; } })(),
   newFrom: null, // messages after this id get a "New" divider (unread when the page was opened)
@@ -6464,16 +6468,18 @@ function renderUnread() {
   if (!$('#view-chat').hidden) updateChatJump();
 }
 
-// From the other pages: just the count, every 30 seconds.
+// From the other pages: just the count, every 30 seconds, or every minute while new lines are pushed here.
 async function checkUnread() {
   if (DUMMY || archived() || !chatLogShown()) return; // no new messages in sample data or a finished season
+  chat.askedAt = Date.now();
   if (chat.seenId == null) {
     const res = await api(`/api/chat?since_id=${Number.MAX_SAFE_INTEGER}&limit=1`);
-    chat.seenId = res.max_id;
+    chat.seenId = chat.countedTo = res.max_id;
     remember('chatSeen', String(res.max_id));
     return;
   }
   const res = await api(`/api/chat?since_id=${Number.MAX_SAFE_INTEGER}&limit=1&unread_since=${chat.seenId}`);
+  chat.countedTo = Math.max(chat.countedTo ?? 0, res.max_id);
   if (res.unread !== chat.unread) {
     chat.unread = res.unread;
     renderUnread();
@@ -6482,11 +6488,18 @@ async function checkUnread() {
 
 async function pollChat() {
   if (DUMMY || archived() || !chat.loaded || chat.loading || document.hidden || $('#view-chat').hidden) return;
-  const res = await api(`/api/chat?since_id=${chat.maxId}&limit=200&unread_since=${chat.seenId ?? chat.maxId}`);
+  chat.askedAt = Date.now();
+  chat.missed = false;
+  await takeChat(await api(`/api/chat?since_id=${chat.maxId}&limit=200&unread_since=${chat.seenId ?? chat.maxId}`));
+}
+
+// New lines, as the server answers pollChat or pushes them (chatPushed).
+function takeChat(res) {
   if (res.more_after && !chat.moreAfter) return loadChatLatest().then(syncChatTime); // fell far behind
   // the chat log was reset while this page was open: start over with what came after
   if (res.start && chat.messages.length && chat.messages[0].ts < res.start) return loadChatLatest().then(syncChatTime);
   chat.maxId = Math.max(chat.maxId, res.max_id);
+  chat.countedTo = Math.max(chat.countedTo ?? 0, chat.maxId);
   // At the bottom of the log (or on the way there, having just sent something) what arrives is seen as it
   // arrives, so it's never counted as unread: not even for the moment before the log has scrolled to it.
   const follow = !search.shown && ((fromBottom() < 60 && chat.pinned == null) || performance.now() < chat.followUntil);
@@ -6522,6 +6535,30 @@ async function pollChat() {
   markSeen();
   updateChatJump();
   syncChatTime();
+}
+
+// Lines the server pushed as they were logged (src/live/tell.js): { season, from, messages, max_id, start? }, everything after the line
+// `from`. They're taken as they are when this page has all there was up to then; otherwise it asks for what it's missing.
+const UNREAD_KINDS = new Set(['chat', 'say', 'emote', 'death', 'advancement']); // what the server counts as unread (src/stats/chat.js)
+function chatPushed(m) {
+  if (!Array.isArray(m.messages) || m.season !== SEASON) return chatNudge();
+  const unreadAfter = (id) => m.messages.filter((x) => x.id > id && UNREAD_KINDS.has(x.kind)).length;
+  if ($('#view-chat').hidden) {
+    if (DUMMY || archived() || !chatLogShown()) return;
+    if (chat.seenId == null || chat.countedTo == null || chat.countedTo < m.from) return chatNudge();
+    const more = unreadAfter(Math.max(chat.countedTo, chat.seenId));
+    chat.countedTo = Math.max(chat.countedTo, m.max_id);
+    if (!more) return;
+    chat.unread += more;
+    renderUnread();
+    return;
+  }
+  if (!chat.loaded || document.hidden) return; // (asked for once it's loaded, or looked at again)
+  if (chat.loading) { chat.missed = true; return; }
+  if (chat.maxId < m.from) return chatNudge();
+  if (m.max_id <= chat.maxId) return;
+  const messages = m.messages.filter((x) => x.id > chat.maxId && (BK.on == null || (x.backend ?? '') === BK.on));
+  takeChat({ ...m, messages, unread: chat.unread + unreadAfter(Math.max(chat.maxId, chat.seenId ?? 0)) })?.catch(() => {});
 }
 
 /* ---------- sending chat into the game ---------- */
@@ -7355,11 +7392,13 @@ async function showChat({ refresh = false } = {}) {
 let chatTicks = 0;
 setInterval(() => {
   if (document.hidden) return;
+  // (the lines themselves come over the live connection while it's up)
+  const due = chat.missed || !chatComes() || Date.now() - chat.askedAt >= CHAT_CHECK_MS;
   if (!$('#view-chat').hidden) {
-    pollChat().catch(() => {});
+    if (due) pollChat().catch(() => {});
     // whether the server is connected, now and then (and sooner while it isn't)
     if (Date.now() - compose.checked > (compose.me?.linked ? 60_000 : 20_000)) loadComposer();
-  } else if (chatTicks++ % 3 === 0) checkUnread().catch(() => {});
+  } else if (chatTicks++ % 3 === 0 && due) checkUnread().catch(() => {});
 }, CHAT_POLL_MS);
 
 /* ---------- player card: what a click on a name opens ---------- */
@@ -16653,7 +16692,19 @@ function syncPresence() {
   }
 }
 
-function connectPresence() {
+// Whether new chat is pushed to this page.
+const chatComes = () => presence.ws?.readyState === WebSocket.OPEN;
+
+// The server checks again who a page is before it pushes more chat to it: once in a while, and when who may look at the server
+// changed (src/live/presence.js sendChat). The old connection is let go of once the new one is there.
+const RENEW_AFTER_MS = 60_000;
+function renewPresence() {
+  const old = presence.ws;
+  presence.ws = null;
+  connectPresence(old);
+}
+
+function connectPresence(replaced = null) {
   clearTimeout(presence.timer);
   if (DUMMY || MCS.slow || archived() || SEASON !== CURRENT_SEASON || presence.ws || document.hidden || !('WebSocket' in window)) return;
   let ws;
@@ -16665,7 +16716,9 @@ function connectPresence() {
   }
   presence.ws = ws;
   let ping = null;
+  const openedAt = Date.now();
   ws.addEventListener('open', () => {
+    replaced?.close(1000, 'connected again');
     // keeps the connection open while the server is asleep and nothing else is sent
     ping = setInterval(() => { if (ws.readyState === WebSocket.OPEN) ws.send('ping'); }, 30_000);
     // anything sent while this page wasn't connected: whispers, and chat
@@ -16676,12 +16729,15 @@ function connectPresence() {
     presence.wasOpen = true;
   });
   ws.addEventListener('message', (e) => {
-    if (e.data === 'pong') return;
+    if (e.data === 'pong' || presence.ws !== ws) return; // (one that's been replaced says nothing more here)
     let m;
     try { m = JSON.parse(e.data); } catch { return; }
     if (m?.type === 'whisper') return onWhisper(m.whisper);
     if (m?.type === 'whispers') return whispersNudge();
-    if (m?.type === 'chat') return chatNudge();
+    if (m?.type === 'chat') {
+      if (m.renew && !document.hidden && Date.now() - openedAt > RENEW_AFTER_MS) return renewPresence();
+      return chatPushed(m);
+    }
     if (m?.type === 'link') return onLink(m.up);
     if (m?.type !== 'presence' || !Array.isArray(m.players)) return;
     presence.retry = 0;
@@ -16693,6 +16749,7 @@ function connectPresence() {
   });
   ws.addEventListener('close', () => {
     clearInterval(ping);
+    replaced?.close(1000, 'connected again');
     if (presence.ws !== ws) return;
     presence.ws = null;
     retryPresence();
@@ -16704,7 +16761,7 @@ function retryPresence() {
   clearTimeout(presence.timer);
   if (document.hidden) return;
   const wait = Math.min(60_000, 1000 * 2 ** presence.retry++) * (0.75 + Math.random() * 0.5);
-  presence.timer = setTimeout(connectPresence, wait);
+  presence.timer = setTimeout(() => connectPresence(), wait);
 }
 
 // New chat was logged: fetch it now rather than at the next check (a few in a row make one fetch).

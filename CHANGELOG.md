@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · automagicle · 9x commits
+## 2026-12-31 · automagicle · 10x commits
+
+### Chat log: new messages come straight to open pages, and the site makes far fewer requests behind the scenes
+
+#### Website
+
+- New chat shows on open pages without each page asking for it. On a busy server, lines logged within 3 seconds of each other arrive together.
+- Who's online still changes the moment someone joins, leaves or goes AFK. If a server's web chat connection drops, it can take up to a minute longer to notice.
 
 ### Click pixels: beside a box, they're that box's colors
 

@@ -50,6 +50,7 @@ import { canModerate } from '../moderation/moderation.js';
 import { forMod } from '../moderation/plan.js';
 import { staffList } from '../moderation/staff.js';
 import { tellModeration } from '../live/link.js';
+import { LiveTeller } from '../live/tell.js';
 import { compareVersions } from '../mod/modupdate.js';
 import { UsageMeter } from '../usage/meter.js';
 import { handleUsage } from '../usage/page.js';
@@ -69,6 +70,7 @@ export class Tenant extends DurableObject {
     this.id = ctx.id.name;
     this.db = localDb(ctx.storage);
     this.meter = new UsageMeter(this); // what it uses, and its limits (src/usage/)
+    this.live = new LiveTeller(this); // what its other objects hear of the mod's uploads (src/live/tell.js)
     ctx.blockConcurrencyWhile(async () => {
       migrate(ctx.storage);
       this.load();
@@ -112,6 +114,13 @@ export class Tenant extends DurableObject {
     // (TENANT_SELF, STAFF_CHANGED: Moderation's own settings, and telling the mod when the staff changed: src/moderation/)
     return tenantEnv(this.env, this.tenant, this.db, this.settings, {
       MOD_HEARD: (wait) => this.modHeard(wait), STORAGE: this.ctx.storage, TENANT_SELF: this, STAFF_CHANGED: () => this.staffChanged(), ...extra });
+  }
+
+  // Its join password is another one now, which the directory keeps: pages open since before are checked again before any more
+  // chat is pushed to them (src/live/tell.js access).
+  async accessChanged() {
+    this.put('ACCESS_AT', Date.now());
+    this.load();
   }
 
   // Admin → Moderation's settings (src/moderation/plan.js checked them). Returns the server's env as it now is.
@@ -825,12 +834,14 @@ export class Tenant extends DurableObject {
   // admin pages here (so the page gets their dictionary too, src/index.js). moderate: it may open Admin → Moderation.
   // view: one of its pages is being opened, which is counted; slow: past its limit of those, so this page, unless it's a member's,
   // isn't to update by itself (src/usage/meter.js). off: with view, the pages nobody gets (pagesOff)
-  async gate(proof, { view = false } = {}) {
+  // live: it's for the connection that pushes what's new (/api/live): access is what src/live/tell.js knows it by
+  async gate(proof, { view = false, live = false } = {}) {
     const who = await this.access(proof);
+    if (live && who) this.live.opening();
     const perms = who?.email ? await loadPerms(this.serverEnv(), { email: who.email }) : null;
     if (view && who) this.meter.add('views');
     const slow = view && !perms?.role && this.meter.over('views');
-    return { who, slow, member: !!perms?.role, admin: !!perms?.admin, moderate: canModerate(perms), tenant: this.tenant, settings: { ...this.settings }, backends: await this.shownBackends(), off: view ? await this.pagesOff() : {} };
+    return { who, slow, member: !!perms?.role, admin: !!perms?.admin, moderate: canModerate(perms), tenant: this.tenant, settings: { ...this.settings }, backends: await this.shownBackends(), off: view ? await this.pagesOff() : {}, ...(live && who && { access: await this.live.access() }) };
   }
 
   // One row of an account's "Your servers" list (src/accounts/myservers.js): what the account is here, and who's on now.

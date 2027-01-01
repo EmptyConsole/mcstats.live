@@ -320,10 +320,10 @@ async function server(request, env, url, ctx, slug, rest) {
   }
 
   // (a page being opened is counted: src/usage/meter.js)
-  const g = await stub.gate(who, { view: !isApi && request.method === 'GET' });
+  const g = await stub.gate(who, { view: !isApi && request.method === 'GET', live: rest === '/api/live' });
   if (isApi) {
     if (!g.who) return json({ error: 'unauthorized' }, 401);
-    const env2 = tenantEnv(env, g.tenant, remoteDb(stub), g.settings, { WHO: g.who });
+    const env2 = tenantEnv(env, g.tenant, remoteDb(stub), g.settings, { WHO: g.who, LIVE_ACCESS: g.access });
     const req = forServer(request, url, rest);
     return handleApi(req, env2, new URL(req.url), ctx);
   }
