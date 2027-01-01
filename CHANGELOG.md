@@ -24,6 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2027-01-01 · automagicle
+
+### Terms of Service: a server that pretends to be another one may be removed
+
+#### Website
+
+- Section 9 of the [Terms of Service](https://mcstats.live/terms) lists pretending to be another server, such as by using its name or address, among the reasons we may suspend, close or delete one.
+
 ## 2027-01-01 · ShyGuyGameDev
 
 ### Internal pages: three new tags on the Changelog, and every commit so far has the right ones
