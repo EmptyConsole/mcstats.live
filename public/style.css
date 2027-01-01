@@ -2039,6 +2039,8 @@ body.archived .chat-card .chat-scroll { padding-bottom: 0; }
 
 /* the leaderboard: headings sort, and the sorted column stands out */
 .cb-table { table-layout: fixed; }
+/* a long one scrolls in place, about as tall as the death log beside it */
+#cb-leaderboard.lb-scroll { max-height: calc(100vh - 190px); min-height: 320px; }
 .cb-table th { padding: 0 0 4px; }
 .cb-table th:first-child { width: 30px; }
 .cb-table th.num { width: 88px; }

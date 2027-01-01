@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · ShyGuyGameDev · 7x commits
+## 2026-12-31 · ShyGuyGameDev · 8x commits
+
+### Combat: the leaderboard scrolls in place, instead of making the page as long as everyone on the server
+
+#### Website
+
+- The leaderboard shows about a screen of players and scrolls in place, with more added as you go, like the one on Activity. On a server with thousands of
+  players it drew all of them at once: the page was slow to open and its end was thousands of rows down.
 
 ### Phones: the front page's top bar keeps to one row, and Combat's headings don't overlap in other languages
 

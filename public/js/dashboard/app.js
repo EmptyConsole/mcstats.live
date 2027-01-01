@@ -8716,6 +8716,7 @@ function renderCombatLeaderboard() {
     btn.addEventListener('click', () => {
       combat.sort = on ? { key, dir: -dir } : { key: c.key, dir: c.first };
       remember('combatSort', `${combat.sort.key}:${combat.sort.dir}`);
+      root.scrollTop = 0;
       renderCombatLeaderboard();
     });
     head.append(el('th', { class: `sortable${c.key === 'name' ? '' : ' num'}${on ? ' sorted' : ''}`, 'aria-sort': on ? (dir < 0 ? 'descending' : 'ascending') : 'none',
@@ -8724,7 +8725,7 @@ function renderCombatLeaderboard() {
   }
 
   const tbody = el('tbody');
-  players.forEach((p, i) => {
+  const row = (p, i) => {
     const uuid = combatUuid(p.name);
     const team = teamOf(p.name);
     const quiet = !combatActive(p);
@@ -8747,11 +8748,24 @@ function renderCombatLeaderboard() {
       tr.addEventListener('click', (e) => { if (e.target !== link) location.hash = `#/player/${uuid}`; });
       tr.addEventListener('pointerenter', () => prefetchPlayer(uuid));
     }
-    tbody.append(tr);
-  });
-  root.replaceChildren(el('table', { class: 'cb-table' }, el('thead', {}, head), tbody));
+    return tr;
+  };
+  // A big server has thousands of players here, which made the page as long as all of them: like the Activity leaderboard,
+  // it scrolls in place past CB_SCROLLS and its rows are drawn LB_BATCH at a time. Drawn again, it keeps as many as it had.
+  const grow = (to) => { const from = tbody.childElementCount; tbody.append(...players.slice(from, to).map((p, k) => row(p, from + k))); };
+  const scrolled = root.scrollTop;
+  grow(Math.max(LB_BATCH, root.querySelector('tbody')?.childElementCount || 0));
+  root.classList.toggle('lb-scroll', players.length > CB_SCROLLS);
+  root.replaceChildren(el('table', { class: 'cb-table' }, el('thead', {}, head), tbody), el('div', { class: 'lb-fade', 'aria-hidden': 'true' }));
+  root.scrollTop = scrolled;
+  root.onscroll = () => {
+    if (root.scrollTop + root.clientHeight > root.scrollHeight - 1500) grow(tbody.childElementCount + LB_BATCH);
+    syncLeaderboardFade(root);
+  };
+  syncLeaderboardFade(root);
   moveRows(root, oldTops);
 }
+const CB_SCROLLS = 25;
 
 /* the death log: every death message, oldest at the top and newest at the bottom, like the chat log */
 
