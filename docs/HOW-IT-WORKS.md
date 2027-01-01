@@ -543,7 +543,7 @@ see all whispers** is off to start with: see [Whispers](#whispers).
 **Kill and death messages** (`src/stats/killformats.js`, tables `kill_formats` and `kill_format_reads`): a plugin that words deaths its own way sends
 them as plain server messages. A format is that wording with `{subject}` (who died), `{killer}` and `{weapon}` in it; it's a kill when there's a
 `{killer}`, else a death, unless the admin picks. A line that fits is stored as a death: its players linked, its weapon with the tooltip of the killer's own
-item by that name (`gear`, else an earlier death message), and a row in `deaths`, so everything that reads deaths has it, Discord too.
+item by that name (`gear`, else an earlier death message; not found, it's filled in when the killer next carries it, `fillWeapons`), and a row in `deaths`, so everything that reads deaths has it, Discord too.
 - **Only what the server itself says is read** (kind `system`), never chat, `/say`, `/me` or anything from the website or Discord, so nobody can fake a kill
   by typing one. The whole line has to fit, and `{subject}` has to be a player the server has seen.
 - A `{killer}` that isn't a player but reads like a creature ("Zombie Villager") makes it a death by that creature. The format with the most words of its own is tried first.

@@ -105,6 +105,14 @@ const plain = (s) => {
   return flat.replace(/[^\p{L}\p{N}]/gu, '') || flat.trim();
 };
 
+// A weapon's name in a line, marked as the mod marks it in the game's own, with its color and tooltip when it was found (it).
+function weaponPieces(t, it) {
+  const inner = t.startsWith('[') && t.endsWith(']') && t.length > 2 ? t.slice(1, -1) : null;
+  const tip = it ? it.tip ?? [[{ t: (inner ?? t).trim(), ...(it.c && { c: it.c }), i: 1 }]] : null;
+  const piece = (text, more) => ({ t: text, ...(it?.c && { c: it.c }), w: 1, ...more });
+  return inner == null ? [piece(t, tip && { i: tip })] : [piece('[', tip && { i: tip }), piece(inner), piece(']')];
+}
+
 // One line, read by the first format that fits it: { format, name, uuid, rich, death }, or null. name: who died; rich: the line with its
 // players and weapon marked, as the mod marks the game's own (src/stats/chat.js cleanRich); death: who did it, for deathInsert.
 async function readLine(find, formats, text) {
@@ -134,10 +142,7 @@ async function readLine(find, formats, text) {
       death.weapon = inner;
       const it = death.killer || by ? await find.weapon(by?.name ?? killer, inner) : null;
       if (it?.item) death.item = it.item;
-      const tip = it ? it.tip ?? [[{ t: inner, ...(it.c && { c: it.c }), i: 1 }]] : null;
-      const piece = (t, more) => ({ t, ...(it?.c && { c: it.c }), w: 1, ...more });
-      marks.push([m.indices.groups.weapon, (t) => (t.startsWith('[') && t.endsWith(']') && t.length > 2
-        ? [piece('[', tip && { i: tip }), piece(t.slice(1, -1)), piece(']')] : [piece(t, tip && { i: tip })])]);
+      marks.push([m.indices.groups.weapon, (t) => weaponPieces(t, it)]);
     }
     const rich = [];
     let at = 0;
@@ -193,6 +198,27 @@ export async function formatReader(env, own) {
 
 // What a line had before it was read, when it had anything (system lines rarely do).
 export const wasOf = (uuid, name, rich) => (uuid || name || rich ? JSON.stringify({ uuid, name, rich }) : null);
+
+// Players' gear just came in (src/stats/gear.js): a recent kill of theirs whose weapon wasn't found gets it now, if they carry it. On a network
+// a player's gear is that of the server they're on, so a killer who had moved on by the time the line was read has it again when they're back.
+export async function fillWeapons(db, names) {
+  const { results } = await db.prepare(
+    `SELECT d.id, d.killer, d.weapon, c.rich FROM (SELECT id FROM kill_format_reads ORDER BY id DESC LIMIT 200) r
+     JOIN deaths d ON d.id = r.id JOIN chat c ON c.id = r.id WHERE d.killer IS NOT NULL AND d.weapon IS NOT NULL AND d.weapon_item IS NULL`
+  ).all();
+  const here = new Set(names.map((n) => n.toLowerCase())), find = lookup(db), stmts = [];
+  for (const k of results) {
+    if (!here.has(k.killer.toLowerCase())) continue;
+    const it = await find.weapon(k.killer, k.weapon);
+    if (!it) continue;
+    const rich = JSON.parse(k.rich), at = rich.findIndex((p) => p.w);
+    if (at < 0) continue;
+    const run = rich.filter((p) => p.w);
+    rich.splice(at, run.length, ...weaponPieces(run.map((p) => p.t).join(''), it));
+    stmts.push(db.prepare('UPDATE chat SET rich = ? WHERE id = ?').bind(JSON.stringify(rich), k.id), db.prepare('UPDATE deaths SET weapon_item = ? WHERE id = ?').bind(it.item, k.id));
+  }
+  if (stmts.length) await db.batch(stmts);
+}
 
 // ---------- lines already in the log ----------
 

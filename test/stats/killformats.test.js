@@ -66,6 +66,23 @@ describe('kills and deaths in a server’s own words', () => {
     expect(await state(s)).toMatchObject([{ format: KILL, type: 'kill', matches: 1, reading: false }]);
   });
 
+  it('a weapon that wasn’t found is filled in when its killer next carries it', async () => {
+    const s = await setup('kf-late');
+    await act(s, { action: 'format.add', format: KILL });
+    const text = '☠ Steve was slain by Alex using [Eclipse]';
+    await upload(s.key, [said(text)]);
+    const weapon = async () => (await log(s))[0].rich.filter((p) => p.w);
+    expect(await weapon()).toEqual([{ t: '[', w: 1 }, { t: 'Eclipse', w: 1 }, { t: ']', w: 1 }]);
+    const tip = [[{ t: 'Eclipse', c: '#55ffff' }], [{ t: 'Looting III' }]];
+    const carry = (name, n) => upload(s.key, null, { path: '/api/ingest/gear', body: { players: [{ name, uuid: uuid(n), ts: Date.now() + 1000, armor: {}, mainhand: { id: 'netherite_axe', name: 'Eclipse', tip } }] } });
+    await carry('Steve', 1); // (not theirs)
+    expect((await weapon())[0].i).toBeUndefined();
+    expect((await carry('Alex', 2)).status).toBe(200);
+    expect(await weapon()).toEqual([{ t: '[', c: '#55ffff', w: 1, i: tip }, { t: 'Eclipse', c: '#55ffff', w: 1 }, { t: ']', c: '#55ffff', w: 1 }]);
+    expect((await log(s))[0]).toMatchObject({ text, killer: 'Alex' });
+    expect(await combat(s)).toMatchObject([{ weapon: 'Eclipse', item: 'netherite_axe' }]);
+  });
+
   it('never reads what a player sends', async () => {
     const s = await setup('kf-fake');
     await act(s, { action: 'format.add', format: KILL });

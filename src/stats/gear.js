@@ -6,6 +6,7 @@ import { json, UUID_RE, ingestDenied } from '../core/util.js';
 import { cleanLook, cleanSkull, lookRefs, missingAssets } from './pack.js';
 import { EXTENSIONS } from '../pages/extensions.js';
 import { syncTeams } from './teamsync.js';
+import { fillWeapons } from './killformats.js';
 
 const MAX_BODY = 4 * 1024 * 1024; // weapons, tools, armor and named items carry their tooltips (mod 1.9.0, 2.5.0)
 const MAX_PLAYERS = 100;
@@ -141,6 +142,8 @@ export async function ingestGear(request, env) {
   // an extension that switches itself on (src/pages/extensions.js `auto`) does so with the first upload that has what it's for
   for (const [id, a] of Object.entries(EXTENSIONS)) if (a.auto && a.server?.wants && kept.some((k) => a.server.wants(k.report))) env.AUTO_EXTENSION?.(id);
   if (rows.length) await env.DB.batch(rows);
+  // a kill in the server's own words gets its weapon's tooltip, when it wasn't found before (src/stats/killformats.js)
+  if (kept.length) await fillWeapons(env.DB, kept.map((k) => k.name)).catch((err) => console.error('kill formats:', err.message));
   // teams from MMOCore guilds or classes (src/stats/teamsync.js): kept in step with what these reports said
   if ((env.TEAM_SOURCE === 'guilds' || env.TEAM_SOURCE === 'classes') && kept.some((k) => k.report?.rpg)) await syncTeams(env).catch((err) => console.error('teams from guilds:', err.message));
   // the resource pack's files these looks use that aren't here yet: the mod uploads them next (src/stats/pack.js)

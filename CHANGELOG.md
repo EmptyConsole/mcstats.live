@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · automagicle · 6x commits
+## 2026-12-31 · automagicle · 7x commits
+
+### Combat: a plugin kill's weapon gets its tooltip once its killer is next seen with it
+
+#### Website
+
+- On a network, a killer may have gone to another server, with other items, before their kill is read. The weapon's tooltip is now added when they next carry it.
 
 ### Combat: kill and death messages that plugins word their own way can count too
 
