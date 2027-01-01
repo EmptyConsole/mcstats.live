@@ -814,7 +814,7 @@
     const out = [h('div', { class: 'sa-section-row' }, h('h2', { class: 'sa-section', text: 'Growth' }),
       h('label', { class: 'sa-window' }, h('span', { text: 'People and devices for' }), pick))];
     out.push(h('p', { class: 'sa-note sa-lead' }, h('b', { text: 'These six boxes compare the last 7 days with the 7 days before those.' }),
-      ' Players and servers are counted up to now. Page views, accounts and people are kept by the day, so theirs are the last 7 finished days, without today.'),
+      ' Players and servers are counted up to now, so their weeks start and end partway through a day. Page views, accounts and people are kept by the day, so theirs are the last 7 finished days, without today.'),
     h('div', { class: 'tiles sa-tiles two' },
       weekTile('Minecraft players seen', T.week.players, 'Players who were on a server in the 7 days, added up across servers (someone on two servers counts twice).'),
       differentTile(),
@@ -852,7 +852,7 @@
   // ----- the last 7 days against the 7 before -----
   // Every one of these tiles compares the last 7 days with the 7 days before those: up to now for what each server counts, and the last
   // 7 finished days for what's kept by the day, so a day that's only partway through is never set against a whole one.
-  const noCompare = (name, title, why = 'nothing to compare with yet') => tile(`${name}, vs the 7 days before`, '–', why, title);
+  const noCompare = (name, title, why = 'nothing to compare with yet') => tile(name, '–', why, title);
 
   // Players or servers seen: { now, was }, as of each server's census.
   const weekTile = (name, week, title) => changeTile(name, week.now, week.was, '', null, title);
@@ -898,10 +898,12 @@
   // percentage is green above 5%, red at 0 and below, and the ordinary ink in between.
   function changeTile(name, now, was, about, to, title) {
     if (!(was > 0)) return noCompare(name, title);
-    const span = (end) => `${dayLabel(addDays(end, -6))} to ${dayLabel(end)}`;
-    const [before, last] = to ? [`on ${span(addDays(to, -7))}`, `on ${span(to)}`] : ['in the 7 days before', 'in the last 7 days'];
+    // Up to now, each 7 days start and end at this time of day, so they touch 8 dates and share the one in the middle.
+    const end = to || D.today;
+    const span = (day) => `on ${dayLabel(addDays(day, to ? -6 : -7))} to ${dayLabel(day)}`;
+    const [before, last] = [span(addDays(end, -7)), span(end)];
     const change = Math.round(((now - was) / was) * 1000) / 10;
-    return tile(`${name}, vs the 7 days before`, `${change > 0 ? '+' : change < 0 ? '−' : ''}${Math.abs(change).toLocaleString('en-US')}%`,
+    return tile(name, `${change > 0 ? '+' : change < 0 ? '−' : ''}${Math.abs(change).toLocaleString('en-US')}%`,
       [h('b', { text: plus(now - was) }), ` · ${about}${fmt(was)} ${before}, ${about}${fmt(now)} ${last}`],
       title, change > 5 ? 'sa-up' : change <= 0 ? 'sa-down' : null);
   }

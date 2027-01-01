@@ -24,6 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2027-01-01 · ShyGuyGameDev
+
+### Site analytics: the Growth boxes say which dates they compare
+
+#### Website
+
+- All six boxes give the dates of both weeks under the percentage, and their titles no longer end in "vs the 7 days before".
+
 ## 2027-01-01 · automagicle
 
 ### Site analytics: see which step of setup servers stop at
