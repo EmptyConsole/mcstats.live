@@ -24,6 +24,15 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2027-01-01 · ShyGuyGameDev
+
+### Internal pages: three new tags on the Changelog, and every commit so far has the right ones
+
+#### Website
+
+- Internal → Changelog has three more tags: **SEO**, **Merge** and **Bug fixes**. Every commit so far was gone through again, and none are left in **Everything else**.
+- New commits about **Servers and limits** are tagged **Internal pages**, and ones about wide mode **Look and feel**, by themselves.
+
 ## 2027-01-01 · automagicle · 8x commits
 
 ### Pages nobody uses: the deletion emails say you can just reply

@@ -1703,8 +1703,8 @@ out and gets **Not authorized**, as does anyone who opens the link after that. *
 asked for again after 5 minutes). **Changelog notes** under a commit are the bullets it added or changed in `CHANGELOG.md`, read from its diff when opened. Dates are in the reader's own time zone. A mod release links to its notes on GitHub. The filters are in the page's address, so a view can be linked to.
 
 A commit's **tags** say which parts of the site it's about, each in a color of its own, and it can have several. **Edit tags** changes them for everyone who sees the page (`changelog_tags` in the DIRECTORY,
-`src/site/changelogtags.js`); whoever only has a temporary link can't. Without a change there, commits up to 2026-12-31 have the tags they were given by hand (`REVIEWED` in that file), and later ones every part of the
-site their first line mentions, or else the first one the rest of the message does (`TAGS` in `internal.js`).
+`src/site/changelogtags.js`); whoever only has a temporary link can't. Without a change there, commits up to 2027-01-01 have the tags they were given by hand (`REVIEWED` in that file), and later ones every part of the
+site their first line mentions, or else the first one the rest of the message does (`TAGS` in `internal.js`). **Merge** and **Bug fixes** say what kind of commit it is, so they come last and only the first line counts for them.
 
 **Our partners** on the landing page (`src/site/partners.js`): two banners were made by hand in `public/index.html`, marked with their server's id, and the Worker takes one out when it isn't
 chosen. Their descriptions are the servers' own (Admin → Server), over the words in the page, which show only when a server has none; their addresses, icons, tags and links are the page's. Any other chosen server gets one made from its own name, icon, description and address. Only a public server's shows. Their order is `server_limits.position`. `/join` has two under its form, as small links to their pages: the landing page's first two, until others are picked (any public servers; `site_settings` `join_partners`). A change shows within a minute.

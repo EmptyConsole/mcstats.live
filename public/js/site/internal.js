@@ -300,8 +300,8 @@
   // first one the rest of the message does (src/site/changelogtags.js, which has the same ids). Two that start at the same place go by this
   // order, which is why "Admin → Liveview" is Liveview first. A new part of the site gets a line here and its id there.
   const TAGS = [
-    ['internal', 'Internal pages', '#78859a', /site analytics|github stats|(the |site’s |site's )?internal pages|\/internal\b|the changelog|google analytics/i],
-    ['home', 'Home page', '#4aa8e8', /(the )?(home|front|landing) page|our partners|check any server|search engines/i], // the sky
+    ['internal', 'Internal pages', '#78859a', /site analytics|github stats|(the |site’s |site's )?internal pages|servers and limits|\/internal\b|the changelog|google analytics/i],
+    ['home', 'Home page', '#4aa8e8', /(the )?(home|front|landing) page|our partners|check any server/i], // the sky
     ['liveview', 'Liveview', '#19b5b8', /(admin → )?liveview|world caching|saved locations?|a location\b|cache (now|again)|following a player/i], // diamond
     ['moderation', 'Moderation', '#ee6c22', /(admin → )?moderation|rewinds?\b|anticheats?/i],
     ['analytics', 'Analytics', '#3f6fe0', /(admin → )?analytics|how far new players|new players\b|players gained|\bfunnel/i], // the charts' blue
@@ -319,19 +319,24 @@
     ['languages', 'Languages and time zones', '#a98fe0', /languages?\b|time zones?\b|translat\w*/i],
     ['mod', 'Mod', '#8f6644', /^mod \d|\bmod \d+\.\d+|the mod\b|\bjars?\b|config file|`\/mcstats|(^|\s)\/mcstats\b|\b(fabric|paper|forge)\b|mod updates?|update notices?|lag spikes/i], // dirt
     ['admin', 'Admin', '#a3405f', /\badmins?\b|layout & ui|usage limits?|performance/i],
-    ['design', 'Look and feel', '#f08ab0', /\blogo\b|\bpixels\b|top bar|\bheader\b|\bfooter\b|\bcursor\b|design\.md|dark mode|light mode/i],
+    ['design', 'Look and feel', '#f08ab0', /\blogo\b|\bpixels\b|top bar|\bheader\b|\bfooter\b|\bcursor\b|design\.md|dark mode|light mode|wide mode/i],
     ['data', 'Import and export', '#5b8f8a', /(admin → )?(import|export)(ed|ing)? data|\bplan(['’]s)? (files?|history|database)/i],
     ['docs', 'Docs and code', '#a59d87', /^tests?\b|\bdocs\b|readme|agents\.md|agent notes|repo tidy-up/i], // paper
+    ['seo', 'SEO', '#c96f4a', /\bseo\b|search engines?|sitemap|robots\.txt/i],
+    ['merge', 'Merge', '#6f6a8c', /^merge (branch|origin|remote|pull)\b/i],
+    ['fixes', 'Bug fixes', '#a9b82e', /\b(bug ?)?fix(es|ed)?\b|\bbugs\b|\bno longer\b|\bno more “?null|\bworks? again\b/i],
   ];
+  const KINDS = ['merge', 'fixes']; // what kind of commit it is, not a part of the site: after the parts, and only from its first line
   const OTHER = 'other';
   const TAG_NAMES = new Map([...TAGS.map(([id, name]) => [id, name]), [OTHER, 'Everything else']]);
   const TAG_COLORS = new Map(TAGS.map(([id, , color]) => [id, color]));
   const tagStyle = (id) => (TAG_COLORS.has(id) ? `--tag:${TAG_COLORS.get(id)}` : null);
   const mentioned = (text) => TAGS.map(([id, , , re]) => [id, text.search(re)]).filter(([, at]) => at >= 0).sort((a, b) => a[1] - b[1]).map(([id]) => id);
   function tagsOf(text) {
-    const [title, ...rest] = text.split('\n'), tags = mentioned(title);
-    if (!tags.length) return mentioned(rest.join('\n')).slice(0, 1);
-    return tags[0] === 'internal' ? ['internal'] : tags; // (the internal pages have charts, accounts and analytics of their own)
+    const [title, ...rest] = text.split('\n'), all = mentioned(title), isKind = (t) => KINDS.includes(t);
+    const kinds = KINDS.filter((t) => all.includes(t)), tags = all.filter((t) => !isKind(t));
+    if (!tags.length) return [...mentioned(rest.join('\n')).filter((t) => !isKind(t)).slice(0, 1), ...kinds];
+    return [...(tags[0] === 'internal' ? ['internal'] : tags), ...kinds]; // (the internal pages have charts, accounts and analytics of their own)
   }
   const BLANK = { q: '', when: 'all', from: '', to: '', part: 'all', tag: 'all', who: 'all' };
   let C = null, F = null; // the commits, newest first, and the filters
@@ -434,9 +439,9 @@
   // Puts a commit's tags on it, and which of the site, the mod and the bot it's about, which can be more than one. A mod release is the mod's alone.
   function tagged(c) {
     c.tags = T.picked[c.sha] ?? T.reviewed[c.sha.slice(0, 7)] ?? tagsOf(c.text);
-    const has = (t) => c.tags.includes(t);
+    const has = (t) => c.tags.includes(t), parts = c.tags.filter((t) => !KINDS.includes(t));
     c.part = [
-      !c.version && (!c.tags.length || c.tags.some((t) => t !== 'mod' && t !== 'discord')) && 'website',
+      !c.version && (!parts.length || parts.some((t) => t !== 'mod' && t !== 'discord')) && 'website',
       (c.version || has('mod')) && 'mod',
       !c.version && has('discord') && 'discord',
     ].filter(Boolean);

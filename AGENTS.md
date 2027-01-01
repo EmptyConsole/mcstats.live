@@ -407,7 +407,7 @@ Operators read `/internal/changelog`, which lists every commit on GitHub (public
 by its commit message (commits in a row by one person on one day share a panel), with the lines it added to CHANGELOG.md under **Changelog notes**. So the commit message is
 what they see first, and a change's bullets belong in its own commit. A commit's tags are the parts of
 the site its first line mentions: start it with the page's name ("Chat log: …") and name the others it's about ("Combat: on a network, …"). They can be
-changed on the page. A new part of the site gets a line in `TAGS` there and its id in `TAG_IDS` in src/site/changelogtags.js.
+changed on the page. When it fixes something, say so there ("fixed", "no longer"), for the **Bug fixes** tag. A new part of the site gets a line in `TAGS` there and its id in `TAG_IDS` in src/site/changelogtags.js.
 
 How to keep CHANGELOG.md:
 

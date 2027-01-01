@@ -57,12 +57,15 @@ describe('tags', () => {
 
   it('the ones given by hand are all real, and many commits have several', () => {
     const all = Object.entries(reviewed());
-    expect(all.length).toBe(652);
+    expect(all.length).toBe(689);
     for (const [commit, tags] of all) {
       expect(commit).toMatch(/^[0-9a-f]{7}$/);
+      expect(tags.length, commit).toBeGreaterThan(0); // (nothing is left in Everything else)
       for (const t of tags) expect(TAG_IDS, commit).toContain(t);
     }
     expect(reviewed().f2e84f1).toEqual(['combat', 'networks']);
+    expect(reviewed()['500b375']).toEqual(['merge']);
+    expect(reviewed().db90237).toEqual(['accounts', 'seo', 'fixes']);
     expect(all.filter(([, t]) => t.length > 1).length).toBeGreaterThan(300);
   });
 
