@@ -447,6 +447,15 @@ describe('search engines (src/site/seo.js)', () => {
     // titled for the searches it should turn up in
     expect(await title(null)).toMatch(/: Minecraft Server Stats, Players &amp; Playtime$/);
     expect(html).toContain('"seo_title"');
+    // and described as a Minecraft server in structured data, at its canonical address
+    const data = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/s.exec(html)[1]);
+    expect(data).toMatchObject({ '@type': 'WebPage', about: { '@type': 'GameServer', game: { name: 'Minecraft' } } });
+    expect(data.url).toMatch(new RegExp(`/${a.slug}$`));
+    expect(html).toContain(`<meta property="og:url" content="${data.url}">`);
+    // a description can't break out of it
+    expect((await settings(a, owner, { about: 'Fun </script><b>"& more' })).status).toBe(200);
+    const odd = await page(a.slug, null);
+    expect(JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/s.exec(odd)[1]).description).toBe('Fun </script><b>"& more');
     // made private again: out of search, and it stays off if it's made public later
     expect((await settings(a, owner, { public: false })).status).toBe(200);
     expect(await (await settings(a, owner)).json()).toMatchObject({ public: false, indexable: false });
@@ -455,6 +464,7 @@ describe('search engines (src/site/seo.js)', () => {
     expect(await (await settings(a, owner)).json()).toMatchObject({ public: true, indexable: false });
     expect(await robots()).toBe('noindex, nofollow');
     expect(await title()).not.toContain('Minecraft Server Stats');
+    expect(await page(a.slug, owner)).not.toContain('application/ld+json');
   });
 });
 

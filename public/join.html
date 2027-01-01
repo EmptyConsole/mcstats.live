@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <meta charset="utf-8">
   <!-- Google tag, for GA4 (docs/HOW-IT-WORKS.md, "Analytics events"; the same lines are in src/pages/gtag.js). Never loaded on a
        developer's machine (AGENTS.md): mcsDev also turns off track.js and visit.js there. -->
   <script>
@@ -13,7 +14,6 @@
     }
   </script>
   <script src="/js/analytics/track.js" defer></script>
-  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>View a Linked Minecraft Server’s Stats Page · mcstats.live</title>
   <meta name="description" content="Open a Minecraft server’s mcstats page with its name and password, or with a join link from its owner.">
@@ -78,6 +78,8 @@
     <div class="home-sky" aria-hidden="true"><canvas></canvas></div>
     <main id="site-main" class="site-main join-main">
       <section class="card site-card join-card"><p class="site-sub">Loading…</p></section>
+      <!-- the page is drawn by site.js, which replaces this: what it is, for crawlers and browsers that don’t run scripts -->
+      <noscript><section class="card site-card"><h1 class="site-title">View a linked server</h1><p class="site-sub">Open a Minecraft server’s mcstats page with its name and password, or with a join link from its owner.</p><p class="site-sub">This page needs JavaScript.</p></section></noscript>
     </main>
   </div>
 

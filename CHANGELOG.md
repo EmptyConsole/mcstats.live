@@ -24,7 +24,15 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · ShyGuyGameDev · 4x commits
+## 2026-12-31 · ShyGuyGameDev · 5x commits
+
+### Search engines: they can read the mod page, and know a server's page is about a Minecraft server
+
+#### Website
+
+- Search engines were kept from loading what the mod page is made of, so they could only see "Loading…" on it. Now they see the page.
+- The pages of public servers that are shown in search engines say, for search engines only, that they're about a Minecraft server,
+  with its name, description and icon. Nothing looks different on the page.
 
 ### Chat log: admins can press and hold a message on a phone to delete it, hide ones like it, or fix a death
 

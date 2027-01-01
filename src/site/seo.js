@@ -13,6 +13,21 @@ const origin = (env, url) => (env.SITE_ORIGIN || url.origin).replace(/\/+$/, '')
 // The address a server's page is indexed under: always the site's own domain, without the query string.
 export const canonicalOf = (env, url) => `${origin(env, url)}${url.pathname.replace(/\/+$/, '') || '/'}`;
 
+// What only search engines read on the page of a server that may be indexed: its address, its description, and the same
+// as structured data (schema.org), which says the page is about a Minecraft server. Nothing here that the page doesn't show.
+export function serverHead(env, url, { name, title, description, image }) {
+  const at = canonicalOf(env, url);
+  const attr = (v) => v.replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const data = {
+    '@context': 'https://schema.org', '@type': 'WebPage', '@id': at, url: at, name: title, description,
+    isPartOf: { '@id': `${origin(env, url)}/#website` },
+    about: { '@type': 'GameServer', name, game: { '@type': 'VideoGame', name: 'Minecraft' }, ...(image && { image }) },
+  };
+  return `<link rel="canonical" href="${attr(at)}"><meta name="description" content="${attr(description)}"><meta property="og:url" content="${attr(at)}">`
+    // (a name or description can't end the script early)
+    + `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+}
+
 export async function sitemap(env, url) {
   const base = origin(env, url);
   // (a closed server keeps its row for a week, in case whoever closed it changes their mind: src/accounts/closing.js)

@@ -84,7 +84,7 @@ export async function handleSite(request, env, url) {
   const path = url.pathname.slice('/api/site'.length);
 
   if (path === '/mod') {
-    return json({
+    const res = json({
       ...MOD, config_template: undefined,
       jar_url: `/downloads/${MOD.jar}`,
       loader_installer: 'https://fabricmc.net/use/server/',
@@ -93,6 +93,9 @@ export async function handleSite(request, env, url) {
       forge: { ...MOD.forge, jar_url: `/downloads/${MOD.forge?.jar}`, server_url: 'https://files.minecraftforge.net/' },
       ingest_url: `${uploadOrigin(env, url)}/api/ingest/chat`,
     });
+    // crawlers load it to draw /mod (public/robots.txt), but it isn't a page to list
+    res.headers.set('X-Robots-Tag', 'noindex');
+    return res;
   }
 
   if (path === '/join') {

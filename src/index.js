@@ -29,7 +29,7 @@ import { accountOf, handleAccount, withRenewal } from './accounts/account.js';
 import { pictureOf } from './accounts/picture.js';
 import { handleOps } from './site/ops.js';
 import { serverById, serverBySlug, SITE_PATHS, SLUG_RE } from './core/directory.js';
-import { canonicalOf, indexable, sitemap } from './site/seo.js';
+import { indexable, serverHead, sitemap } from './site/seo.js';
 import { serverStatus, statusSkin } from './site/status.js';
 import { handleHome, homeScript } from './site/home.js';
 import { continueCopy, handleDemo, visitedWorlds } from './live/demo.js';
@@ -421,7 +421,7 @@ async function server(request, env, url, ctx, slug, rest) {
     .on('meta[name="robots"]', { element(e) {
       if (!indexable(g.settings)) return;
       e.setAttribute('content', 'index, follow');
-      e.after(`<link rel="canonical" href="${canonicalOf(env, url)}"><meta name="description" content="${ogDesc.replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`)}">`, { html: true });
+      e.after(serverHead(env, url, { name: row.name, title: config.seo_title, description: ogDesc, image: ogImage }), { html: true });
     } })
     .on('meta[property="og:title"]', { element(e) { e.setAttribute('content', row.name); } })
     .on('meta[property="og:description"]', { element(e) { e.setAttribute('content', ogDesc); } })
@@ -432,6 +432,8 @@ async function server(request, env, url, ctx, slug, rest) {
     .on('script[src="/js/dashboard/app.js"]', { element(e) { if (extras) e.before(extras, { html: true }); } })
     .transform(html);
   const res = new Response(out.body, out);
+  // said here too: the page's own <meta charset> comes after window.MCS, further in than browsers and crawlers look for it
+  res.headers.set('Content-Type', 'text/html; charset=utf-8');
   res.headers.set('Cache-Control', 'no-store');
   return res;
 }

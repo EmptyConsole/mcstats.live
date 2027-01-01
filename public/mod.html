@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <meta charset="utf-8">
   <!-- Google tag, for GA4 (docs/HOW-IT-WORKS.md, "Analytics events"; the same lines are in src/pages/gtag.js). Never loaded on a
        developer's machine (AGENTS.md): mcsDev also turns off track.js and visit.js there. -->
   <script>
@@ -13,7 +14,6 @@
     }
   </script>
   <script src="/js/analytics/track.js" defer></script>
-  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Minecraft Stats Mod &amp; Plugin for Fabric, Forge and Paper · mcstats.live</title>
   <meta name="description" content="Download the free Minecraft stats mod for Fabric and Forge, or plugin for Paper, 1.20.1 and newer. It tracks playtime, chat, deaths and advancements; no web server or port to set up.">
@@ -78,6 +78,8 @@
   </header>
   <main id="site-main" class="site-main">
     <section class="card site-card"><p class="site-sub">Loading…</p></section>
+    <!-- the page is drawn by site.js, which replaces this: what it is, for crawlers and browsers that don’t run scripts -->
+    <noscript><section class="card site-card"><h1 class="site-title">The mcstats mod</h1><p class="site-sub">It runs on the Minecraft server and sends what happens to the server’s mcstats.live page. It comes as a Fabric mod, a Paper plugin and a Forge mod, Minecraft 1.20.1+. Players don’t install anything.</p><p class="site-sub">This page needs JavaScript.</p></section></noscript>
   </main>
 
   <footer class="home-foot">
