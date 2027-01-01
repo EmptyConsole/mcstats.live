@@ -452,6 +452,7 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   "Anyone": "أي أحد",
   "Type": "النوع",
   "Joins & leaves": "الدخول والخروج",
+  "Server messages": "رسائل الخادم",
   "Whispers": "الهمسات",
   "Back to mcstats.live": "العودة إلى mcstats.live",
   "Pages": "الصفحات",

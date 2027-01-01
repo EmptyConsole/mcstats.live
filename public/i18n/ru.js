@@ -451,6 +451,7 @@ window.MCS_I18N = { lang: 'ru', strings: {
   "Anyone": "Все",
   "Type": "Тип",
   "Joins & leaves": "Входы и выходы",
+  "Server messages": "Сообщения сервера",
   "Whispers": "Личные сообщения",
   "Back to mcstats.live": "Назад на mcstats.live",
   "Pages": "Страницы",

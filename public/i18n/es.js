@@ -451,6 +451,7 @@ window.MCS_I18N = { lang: 'es', strings: {
   "Anyone": "Cualquiera",
   "Type": "Tipo",
   "Joins & leaves": "Entradas y salidas",
+  "Server messages": "Mensajes del servidor",
   "Whispers": "Susurros",
   "Back to mcstats.live": "Volver a mcstats.live",
   "Pages": "Páginas",

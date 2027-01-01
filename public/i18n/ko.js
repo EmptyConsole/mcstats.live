@@ -451,6 +451,7 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "Anyone": "누구나",
   "Type": "종류",
   "Joins & leaves": "입장과 퇴장",
+  "Server messages": "서버 메시지",
   "Whispers": "귓속말",
   "Back to mcstats.live": "mcstats.live로 돌아가기",
   "Pages": "페이지",

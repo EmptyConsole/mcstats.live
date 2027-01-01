@@ -105,6 +105,21 @@ describe('backends', () => {
     expect(all.messages.map((m) => [m.text, m.backend])).toEqual([['tracked by mcstats.live', '*'], ['Restarting soon', 'lobby'], ['not a notice', 'lobby']]);
   });
 
+  it('finds what the server itself said, on one server or all of them', async () => {
+    const s = await makeServer('net-system');
+    const key = await newKey(s);
+    for (const b of ['lobby', 'survival']) await online(key, [], b);
+    const nobody = { name: null, uuid: null };
+    await chat(key, 'Restarting soon', 'lobby', { kind: 'system', ...nobody });
+    await chat(key, 'Welcome back', 'survival', { kind: 'server', ...nobody });
+    await chat(key, 'hello', 'lobby');
+    await chat(key, 'Steve joined the game', 'lobby', { kind: 'join' });
+    const found = async (q) => (await (await call(`/${s.slug}/api/chat/search?${q}`, { cookie: s.cookie })).json()).results?.map((m) => m.text).sort();
+    expect(await found('kind=server')).toEqual(['Restarting soon', 'Welcome back']);
+    expect(await found('kind=server&backend=lobby')).toEqual(['Restarting soon']);
+    expect(await found('kind=server&q=welcome')).toEqual(['Welcome back']);
+  });
+
   it('a single server is never told anyone moved', async () => {
     const s = await makeServer('net-unmoved');
     const key = await newKey(s);

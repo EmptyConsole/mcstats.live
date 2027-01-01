@@ -451,6 +451,7 @@ window.MCS_I18N = { lang: 'id', strings: {
   "Anyone": "Siapa saja",
   "Type": "Jenis",
   "Joins & leaves": "Masuk & keluar",
+  "Server messages": "Pesan server",
   "Whispers": "Bisikan",
   "Back to mcstats.live": "Kembali ke mcstats.live",
   "Pages": "Halaman",
