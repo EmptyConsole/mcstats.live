@@ -13586,12 +13586,12 @@ function renderAdmin() {
   };
 
   /* ---- what happens at once: deaths left out of Combat, deleted messages, gaps, the link ---- */
-  const uncountedCard = () => card(LA('Left out of Combat'), LA('right-click a death to leave it out'),
+  const uncountedCard = () => card(LA('Left out of Combat'), LA('right-click or hold a death to leave it out'),
     d.uncounted.length ? el('ul', { class: 'adm-list adm-scroll' }, ...d.uncounted.map((u) => el('li', {},
       el('span', { class: 'adm-main', text: u.text }), el('span', { class: 'muted adm-when', text: when(u.ts) }),
       button(LA('Count again'), () => adminDo({ action: 'death.count', id: u.id }, LA('Counted again')), 'btn-quiet'))))
       : empty(LA('Every death counts.')));
-  const deletedCard = () => card(LA('Deleted messages'), LA('right-click a message to delete it'),
+  const deletedCard = () => card(LA('Deleted messages'), LA('right-click or hold a message to delete it'),
     d.deleted.length ? el('ul', { class: 'adm-list adm-scroll' }, ...d.deleted.map((m) => el('li', {},
       el('span', { class: 'adm-main', text: m.kind === 'chat' || m.kind === 'say' ? `<${m.name}> ${m.text}` : m.text }),
       el('span', { class: 'muted adm-when', text: when(m.ts) }),
@@ -13629,7 +13629,7 @@ function renderAdmin() {
       renderAdmin();
     };
     onEnter(rText, addRule);
-    return card(LA('Chat log rules'), LA('right-click a message in the chat log to hide ones like it'),
+    return card(LA('Chat log rules'), LA('right-click or hold a message in the chat log to hide ones like it'),
       el('p', { class: 'adm-note', text: LA('A message is left out of the chat log when a Hide rule matches it and no Always show rule does. Rules cover messages already in the log too, unless you give them a start time.') + ' '
         + (cr.hidden ? LAn(cr.hidden, '{n} message is hidden now.', '{n} messages are hidden now.') : LA('Nothing is hidden now.')) }),
       cr.rules.length ? el('ul', { class: 'adm-list adm-scroll' }, ...cr.rules.map((r) => el('li', { class: r.enabled ? '' : 'adm-rule-off' },
@@ -14086,7 +14086,7 @@ function hideLikeThis(m, row, e) {
   match.focus({ preventScroll: true });
 }
 
-// Right-click a chat line or a death, as an admin: delete it, hide ones like it, or leave a death out of Combat.
+// Right-click (or press and hold) a chat line or a death, as an admin: delete it, hide ones like it, or leave a death out of Combat.
 const adminMenu = el('div', { class: 'ctx-menu', role: 'menu', hidden: '' });
 document.body.append(adminMenu);
 function closeAdminMenu() {
@@ -14102,6 +14102,38 @@ document.addEventListener('contextmenu', (e) => {
     return;
   }
   e.preventDefault();
+  clearTimeout(adminHold?.timer); // Android sends this for a press and hold, so the one below isn't needed
+  openAdminMenu(row, e);
+});
+// The same menu with a finger: press and hold. An iPhone or iPad never sends contextmenu, so it's timed here. While the
+// finger is down the row can't be selected, or iOS would start picking words instead.
+let adminHold = null;
+function endAdminHold() {
+  if (!adminHold) return;
+  clearTimeout(adminHold.timer);
+  adminHold.row.classList.remove('ctx-hold');
+  adminHold = null;
+}
+document.addEventListener('touchstart', (e) => {
+  endAdminHold();
+  const row = site.admin && e.touches.length === 1 && e.target.closest('[data-chat-id]');
+  if (!row) return;
+  const { clientX, clientY } = e.touches[0];
+  row.classList.add('ctx-hold');
+  const hold = adminHold = { row, clientX, clientY, open: false };
+  hold.timer = setTimeout(() => { hold.open = true; openAdminMenu(row, { clientX, clientY }); }, 500);
+}, { passive: true });
+document.addEventListener('touchmove', (e) => {
+  const t = e.touches[0];
+  if (adminHold && !adminHold.open && Math.hypot(t.clientX - adminHold.clientX, t.clientY - adminHold.clientY) > 10) endAdminHold();
+}, { passive: true });
+document.addEventListener('touchend', (e) => {
+  if (adminHold?.open && e.cancelable) e.preventDefault(); // lifting the finger isn't a tap on what was held
+  endAdminHold();
+}, { passive: false });
+document.addEventListener('touchcancel', endAdminHold);
+
+function openAdminMenu(row, e) {
   closeAdminMenu();
   const id = Number(row.dataset.chatId);
   const shown = loadedMessages().find((x) => x.id === id); // (a death in the Combat log may not be loaded here)
@@ -14127,7 +14159,7 @@ document.addEventListener('contextmenu', (e) => {
   adminMenu.style.left = `${Math.min(e.clientX, innerWidth - width - 8)}px`;
   adminMenu.style.top = `${Math.min(e.clientY, innerHeight - height - 8)}px`;
   adminMenu.querySelector('button').focus({ preventScroll: true });
-});
+}
 document.addEventListener('pointerdown', (e) => { if (!adminMenu.hidden && !adminMenu.contains(e.target)) closeAdminMenu(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !adminMenu.hidden) closeAdminMenu(); });
 // scrolling what's under it closes it (not other scrolling, such as the chat log settling elsewhere)

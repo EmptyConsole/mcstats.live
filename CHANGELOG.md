@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · ShyGuyGameDev · 3x commits
+## 2026-12-31 · ShyGuyGameDev · 4x commits
+
+### Chat log: admins can press and hold a message on a phone to delete it, hide ones like it, or fix a death
+
+#### Website
+
+- For admins, pressing and holding a message in the Chat log, or a death on Combat, opens the menu a right-click does: delete it, hide ones like it,
+  attribute a death or leave it out of Combat. On an iPhone or iPad there was no way to open it.
 
 ### Admin: on a phone, the row of sections shows the one you're on, and nothing runs off the side
 

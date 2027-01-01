@@ -541,7 +541,7 @@ players in game. Off altogether, none is passed on or kept, and the ones kept be
 see all whispers** is off to start with: see [Whispers](#whispers).
 
 **Done right away**: the deaths left out of Combat and the deleted chat messages (so either can be undone), filling
-gaps, and testing the mod's connection. Admins can also right-click a chat line or a death: **Delete message**
+gaps, and testing the mod's connection. Admins can also right-click a chat line or a death (or press and hold it on a phone): **Delete message**
 takes it out of the chat log (and Combat), and **Don't count in combat** leaves a death out of Combat while the chat
 log keeps it. Shift + right-click opens the browser's own menu. Deleted lines are kept in `deleted_chat` and come
 back with Restore; a copy the mod resends stays out.
