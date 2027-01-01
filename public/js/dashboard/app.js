@@ -3335,12 +3335,14 @@ function syncOnlineList(players, opts) {
 }
 
 // Who's online as name chips or just heads: each viewer's own pick (Heads, kept in this browser for every
-// server), else what the server's admins chose (Admin → Layout & UI → Right now → Names).
+// server), else heads on a phone, where names take up most of the screen, and elsewhere what the server's admins chose
+// (Admin → Layout & UI → Right now → Names).
 const HEADS_KEY = 'mcs-heads';
+const phoneWidth = matchMedia('(max-width: 700px)');
 function headsOn() {
   let v = null;
   try { v = localStorage.getItem(HEADS_KEY); } catch { /* private browsing */ }
-  return v === '1' || (v !== '0' && !!$('[data-sec="now"]')?.dataset.hide?.split(' ').includes('names'));
+  return v === '1' || (v !== '0' && (phoneWidth.matches || !!$('[data-sec="now"]')?.dataset.hide?.split(' ').includes('names')));
 }
 function applyHeads() {
   const on = headsOn();
@@ -3352,6 +3354,7 @@ $('#heads-pick').addEventListener('change', (e) => {
   try { localStorage.setItem(HEADS_KEY, e.target.checked ? '1' : '0'); } catch { /* just this page, then */ }
   if (state.status) renderOnlineChips(); else applyHeads();
 });
+phoneWidth.addEventListener('change', () => { if (state.status) renderOnlineChips(); else applyHeads(); });
 $('#online-scroll').addEventListener('scroll', (e) => syncLeaderboardFade(e.currentTarget), { passive: true });
 
 function renderOnlineChips() {
@@ -7356,13 +7359,13 @@ $('#cg-split').addEventListener('click', (e) => {
 
 /* a network's servers, as tabs between the graph and the log: whose chat is on show */
 
-// Each with how many are on it now. The same pick as the menu in the top bar (pickServer).
+// Each with how many are on it now, and All servers at the end. The same pick as the menu in the top bar (pickServer).
 function renderServerTabs() {
   const bar = $('#chat-servers');
   bar.hidden = !isNetwork();
   if (bar.hidden) return;
   if (!bar.children.length) {
-    bar.append(...[{ id: '*', name: L('All servers'), color: 'var(--series-1)' }, ...BK.list].map((b) => el('button', { type: 'button', 'data-v': b.id, style: `--bk:${b.color}` },
+    bar.append(...[...BK.list, { id: '*', name: L('All servers'), color: 'var(--series-1)' }].map((b) => el('button', { type: 'button', 'data-v': b.id, style: `--bk:${b.color}` },
       el('span', { class: 'srv-tab-sw', 'aria-hidden': 'true' }), el('span', { text: b.name }), el('span', { class: 'srv-tab-n' }))));
     bar.addEventListener('click', (e) => {
       const v = e.target.closest('button')?.dataset.v;
@@ -7472,14 +7475,14 @@ function renderOnlineThen(force = false) {
   }));
 }
 
-// "Online then" as a grid of heads or a list of names. Heads unless the server is rarely above five players
+// "Online then" as a grid of heads or a list of names. Heads on a phone; elsewhere, heads unless the server is rarely above five players
 // (then a list fits anyway and names say more), worked out once from the first day the graph shows; a choice
 // made with the button beside the title wins, and is remembered in the browser.
 const ONLINE_VIEWS = { heads: 'Names', names: 'Heads' }; // the button names the other view
 let onlineAuto = null;
 function onlineView() {
   const picked = recall('cgOnlineView');
-  return ONLINE_VIEWS[picked] ? picked : onlineAuto || 'names';
+  return ONLINE_VIEWS[picked] ? picked : phoneWidth.matches ? 'heads' : onlineAuto || 'names';
 }
 function guessOnlineView(rows) {
   if (onlineAuto || !rows.length) return;
@@ -7498,6 +7501,7 @@ $('#cg-online-mode').addEventListener('click', () => {
   syncOnlineMode();
   renderOnlineThen(true);
 });
+phoneWidth.addEventListener('change', () => { syncOnlineMode(); renderOnlineThen(true); });
 // a head's name the moment the pointer is on it (the site's own tooltip, not the browser's slow one)
 attachCellTips($('#cg-online-list'), '.cg-headcell', (a) => [{ who: { uuid: a.dataset.uuid, name: a.dataset.ign } }]);
 
@@ -7549,8 +7553,7 @@ setGraphOpen(recall('chatGraph') !== 'closed');
 
 // Who's online along the bottom: open until it's folded away, but on a phone, where it takes a good part of the log, only
 // its count until that's tapped. Each remembers its own, and only what was picked.
-const onlineBarNarrow = matchMedia('(max-width: 700px)');
-const onlineBarKey = () => (onlineBarNarrow.matches ? 'chatOnlinePhone' : 'chatOnline');
+const onlineBarKey = () => (phoneWidth.matches ? 'chatOnlinePhone' : 'chatOnline');
 function setOnlineBarOpen(open) {
   $('#chat-online').classList.toggle('collapsed', !open);
   $('#chat-online-pill').hidden = open;
@@ -7559,10 +7562,10 @@ function pickOnlineBar(open) {
   setOnlineBarOpen(open);
   remember(onlineBarKey(), open ? 'open' : 'closed');
 }
-const syncOnlineBar = () => setOnlineBarOpen((recall(onlineBarKey()) ?? (onlineBarNarrow.matches ? 'closed' : 'open')) === 'open');
+const syncOnlineBar = () => setOnlineBarOpen((recall(onlineBarKey()) ?? (phoneWidth.matches ? 'closed' : 'open')) === 'open');
 $('#chat-online-close').addEventListener('click', () => pickOnlineBar(false));
 $('#chat-online-pill').addEventListener('click', () => pickOnlineBar(true));
-onlineBarNarrow.addEventListener('change', syncOnlineBar);
+phoneWidth.addEventListener('change', syncOnlineBar);
 syncOnlineBar();
 
 function renderChatOnline() {

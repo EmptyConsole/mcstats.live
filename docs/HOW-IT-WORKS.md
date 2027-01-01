@@ -1294,7 +1294,7 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   **Share** off a network). Split like that, its key and tooltip give only the names; that they're 1-hour averages is said once, beside the range.
   Daily activity starts on By server on a network, else on By team where there are teams, else on Active vs AFK (`dailyMode`).
   A card offers only the backends with something to show on it this season, in the range picked or not.
-- **The Chat log's tabs.** Between Players online and the log is a tab for each backend with how many are on it, and **All servers**
+- **The Chat log's tabs.** Between Players online and the log is a tab for each backend with how many are on it, and at the end **All servers**
   (app.js `renderServerTabs`). They're the same pick as the top bar's menu (`BK`, `pickServer`), but switch in place, keeping to the time being
   read (`switchChat`). Opened with no backend picked, the Chat log shows the one with the most players (`openOnServer`); that isn't kept as a pick, so the other
   pages still show every server, and someone who picks All servers keeps it until they close the tab. Players online has that backend's players in its
@@ -2012,7 +2012,7 @@ it back; Liveview's own fullscreen doesn't count.
   the log with a "web" tag. At most one message every 1.5 seconds and 8 per 30 seconds per player, 256 characters each.
   Above it, a players online graph follows the chat. Its cursor marks the time of the bottom message on screen,
   and the graph pages back a day when that time leaves its left edge. Beside it is who was online at that moment,
-  as a grid of heads (name on hover, in the player's color) or a list of names; it starts on the list where the server is rarely above five players.
+  as a grid of heads (name on hover, in the player's color) or a list of names; it starts on heads on a phone, and elsewhere on the list where the server is rarely above five players.
   Clicking the graph jumps the chat to that time. Names show as they do in game chat, with team prefixes and colors
   (exact on the light page, with a Minecraft-style shadow on pale ones; lightened where needed on the dark page). Deaths and advancements show the whole message in its
   game colors: a killer's name, a named weapon, the advancement's title. Deaths are highlighted in red, as are leaves.
