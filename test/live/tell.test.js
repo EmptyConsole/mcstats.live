@@ -125,7 +125,7 @@ describe('new chat', () => {
 
 describe('who’s online', () => {
   it('goes to Presence when it changes, and every other time when it doesn’t', async () => {
-    const s = await makeServer('tell-list'), key = await newKey(s);
+    const s = await makeServer('tell-list'), key = await newKey(s), page = await open(s, await viewerCookie(s));
     await count(s);
     await list(key, [STEVE]);
     await list(key, [STEVE]);
@@ -135,15 +135,47 @@ describe('who’s online', () => {
     expect(await told(s)).toEqual({ '/report': 2 });
     await list(key, []);
     expect(await told(s)).toEqual({ '/report': 3 });
+    page.close();
+  });
+
+  it('isn’t passed on while no page is open, and a page that opens then gets who’s on now', async () => {
+    const s = await makeServer('tell-quiet'), key = await newKey(s), ALEX = { uuid: '00000000-0000-4000-8000-0000000000c2', name: 'Alex' };
+    await list(key, [STEVE]); // (Presence answers that there are no pages)
+    await count(s);
+    await settle(1100); // (stored lists are timed to the second)
+    await list(key, [ALEX]);
+    expect(await told(s)).toEqual({});
+    const page = await open(s, await viewerCookie(s));
+    await settle();
+    expect(page.lists()[0]).toMatchObject({ fresh: true, up: true });
+    expect(page.lists()[0].players.map((p) => p.name)).toEqual(['Alex']);
+    await list(key, [ALEX, STEVE]); // and what changes from then on
+    await settle();
+    expect(page.lists().at(-1).players.map((p) => p.name).sort()).toEqual(['Alex', 'Steve']);
+    page.close();
+  });
+
+  it('is known for a whisper while no page is open, on every server of a network', async () => {
+    const s = await makeServer('tell-state'), key = await newKey(s);
+    const on = async (backend, players) => expect((await upload(key, null, { path: '/api/ingest/online', headers: { 'X-MCS-Backend': backend }, body: { players } })).status).toBe(200);
+    const ALEX = { uuid: '00000000-0000-4000-8000-0000000000c2', name: 'Alex' };
+    await on('lobby', []);
+    await settle(1100);
+    await on('lobby', [STEVE]);
+    await on('survival', [ALEX]);
+    const state = await (await presence(s).fetch('https://presence/state')).json();
+    expect(state.where).toEqual({ Steve: 'lobby', Alex: 'survival' });
   });
 
   it('is sent again after a join or leave line, whatever it says', async () => {
     const s = await makeServer('tell-after'), key = await newKey(s);
     await list(key, [STEVE]);
+    const page = await open(s, await viewerCookie(s));
     await say(key, chatEvent('Steve left the game', { kind: 'leave', ...STEVE, ts: Date.now() + 1000 }));
     await count(s);
     await list(key, [STEVE]);
     expect(await told(s)).toEqual({ '/report': 1 });
+    page.close();
   });
 });
 

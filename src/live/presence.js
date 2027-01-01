@@ -7,7 +7,8 @@
 //   - join, leave and server start/stop lines from the chat log (src/stats/chat.js forwards them here), which
 //     move a badge in or out at once and give the exact time someone joined;
 //   - the mod's full list of who's in the tab list (src/stats/online.js forwards it here), sent on every
-//     change and every 20 seconds regardless (an unchanged one is passed on every other time: src/live/tell.js). That list is the final word: anything the chat lines got
+//     change and every 20 seconds regardless (an unchanged one is passed on every other time, and none
+//     while no page is open: src/live/tell.js, and catchUp below). That list is the final word: anything the chat lines got
 //     wrong (a line lost or sent late) is put right by the next one.
 // The list also says who's AFK (mod 2.17.0, src/stats/afk.js), so a badge turns to "AFK" the moment the mod notices and
 // back the moment the player moves again.
@@ -95,6 +96,7 @@ export class Presence extends DurableObject {
     if (path === '/watch') {
       if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return json({ error: 'expected a WebSocket' }, 426);
       const viewers = this.pages();
+      if (!viewers.length) await this.catchUp();
       if (viewers.length >= MAX_VIEWERS) viewers[0].close(4001, 'too many viewers');
       const [client, server] = Object.values(new WebSocketPair());
       // who's signed in on that page (set by src/core/api.js): { ign } for a roster player, { admin: true }, or {}
@@ -110,6 +112,7 @@ export class Presence extends DurableObject {
     // who's in game and who's on the website, for sending a whisper (src/live/link.js); where: each player's backend.
     // vanished: on, but only for admins to know
     if (path === '/state') {
+      if (!this.pages().length) await this.catchUp();
       const on = this.st.up ? this.st.players : [];
       const vanished = this.st.up ? this.st.vanished : [];
       return json({
@@ -126,22 +129,7 @@ export class Presence extends DurableObject {
       const now = Date.now();
       await this.dropQuiet(now);
       const before = this.key(), beforeVanished = this.key(this.st.vanished);
-      const prev = new Set([...this.st.players, ...this.st.vanished].map((p) => p.uuid));
-      const wasVanished = new Set(this.st.vanished.map((p) => p.uuid));
-      const backend = typeof body.backend === 'string' ? body.backend : '';
-      this.st.lists ??= {};
-      this.st.lists[backend] = {
-        at: now, stopping: !!body.stopping,
-        players: body.stopping ? [] : body.players.map((p) => ({ uuid: p.uuid, name: p.name, backend, ...(Number.isFinite(p.afk) && { afk: p.afk }), ...(p.vanished === true && { vanished: true }) })),
-      };
-      this.merge(now);
-      const missing = [];
-      for (const p of [...this.st.players, ...this.st.vanished]) if (!prev.has(p.uuid) && !this.st.since[p.uuid]) missing.push(p);
-      // someone who stops being vanished is on from now: an earlier time would say they'd been there all along
-      for (const p of this.st.players) if (wasVanished.has(p.uuid)) this.st.since[p.uuid] = now;
-      await this.fillSince(missing, now);
-      this.prune(now);
-      await this.save();
+      await this.take([{ ...body, backend: typeof body.backend === 'string' ? body.backend : '', at: now }], now);
       // a change goes out at once; an unchanged list still goes out, so pages know it's current
       await this.broadcast(before !== this.key(), beforeVanished !== this.key(this.st.vanished));
       return json({ ok: true, pages: this.pages().length });
@@ -189,6 +177,39 @@ export class Presence extends DurableObject {
     }
 
     return json({ error: 'not found' }, 404);
+  }
+
+  // Backends' lists, newer than the ones it has: [{ backend, players, stopping, at (ms) }].
+  async take(lists, now) {
+    const prev = new Set([...this.st.players, ...this.st.vanished].map((p) => p.uuid));
+    const wasVanished = new Set(this.st.vanished.map((p) => p.uuid));
+    this.st.lists ??= {};
+    for (const { backend, players, stopping, at } of lists) {
+      this.st.lists[backend] = {
+        at, stopping: !!stopping,
+        players: stopping ? [] : players.map((p) => ({ uuid: p.uuid, name: p.name, backend, ...(Number.isFinite(p.afk) && { afk: p.afk }), ...(p.vanished === true && { vanished: true }) })),
+      };
+    }
+    this.merge(now);
+    const missing = [];
+    for (const p of [...this.st.players, ...this.st.vanished]) if (!prev.has(p.uuid) && !this.st.since[p.uuid]) missing.push(p);
+    // someone who stops being vanished is on from now: an earlier time would say they'd been there all along
+    for (const p of this.st.players) if (wasVanished.has(p.uuid)) this.st.since[p.uuid] = now;
+    await this.fillSince(missing, now);
+    this.prune(now);
+    await this.save();
+  }
+
+  // No list is passed on while no page is open (src/live/tell.js list), so what's known may be old: when someone needs it, the
+  // newest lists are read from where src/stats/online.js stored them.
+  async catchUp() {
+    try {
+      const { results } = await this.env.DB.prepare('SELECT backend, ts, players, stopping FROM backend_online').all();
+      const newer = results.filter((r) => r.ts * 1000 > (this.st.lists?.[r.backend]?.at ?? 0));
+      if (newer.length) await this.take(newer.map((r) => ({ backend: r.backend, players: JSON.parse(r.players), stopping: !!r.stopping, at: r.ts * 1000 })), Date.now());
+    } catch (err) {
+      console.error('presence catch up:', err.message); // (the mod's next list comes within 20 seconds)
+    }
   }
 
   // What a list looks like, to tell whether it changed.

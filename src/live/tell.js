@@ -3,7 +3,8 @@
 // only what someone would notice goes out:
 //
 //   list()    who's online, to Presence (src/live/presence.js): at once when it changed, and otherwise every other list, which is
-//             often enough for pages to know it's current (they stop trusting one after ONLINE_FRESH_SECONDS).
+//             often enough for pages to know it's current (they stop trusting one after ONLINE_FRESH_SECONDS). Not at all while no
+//             page is open: Presence reads the lists that were stored when one opens (its catchUp).
 //   chat()    newly logged chat, to Presence, with the lines themselves, so no page has to ask for them. Joins, leaves and server
 //             lines go at once. The rest goes at most every CHAT_EVERY_MS, and not at all while no page is open.
 //   linked()  whether the mod's web chat connection is up, asked of its ServerLink (src/live/link.js) at most once a minute
@@ -49,6 +50,7 @@ export class LiveTeller {
 
   // body: { backend, players, stopping }, as Presence takes it.
   async list(env, body) {
+    if (this.pages === 0) return;
     const key = JSON.stringify([body.players, body.stopping]), now = Date.now(), was = this.lists.get(body.backend);
     if (was?.key === key && now - was.at < LIST_EVERY_MS) return;
     this.lists.set(body.backend, { key, at: now });

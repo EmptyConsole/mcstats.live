@@ -1154,7 +1154,8 @@ and the Chat log's online bar) change within a second or two of someone joining 
   changes (and every 20 seconds regardless). The server's own object hands both to another, `Presence`, which pushes the
   result to every open page over a WebSocket (`GET /api/live`, signed in like the rest of `/api/`).
 - Each call from one Durable Object to another is a billed request, so `src/live/tell.js` only passes on what someone would notice: a list
-  that changed at once, an unchanged one every other time, and whether the mod's web chat connection is up is asked once a minute while it is.
+  that changed at once, an unchanged one every other time, none while no page is open (`Presence` reads the stored lists when one opens, or when a
+  whisper needs to know who's on), and whether the mod's web chat connection is up is asked once a minute while it is.
 - New chat goes to open pages over the same connection, with the lines in it, so they don't ask for them: with joins, leaves and server
   lines at once, otherwise at most every 3 seconds, and not at all while no page is open. Only pages let in during the last half hour,
   and since the server's visibility, password or anyone's role last changed, are sent lines. Others are told to connect again, which checks who they are.
@@ -2112,7 +2113,7 @@ it back; Liveview's own fullscreen doesn't count.
   the mod's WebSocket, which sleeps between messages (it wakes for the mod's ping every 30 seconds, about
   2,900 short wake-ups a day, so a connection lost in a deploy is noticed and remade).
   The live online list uses a second one (`Presence`), woken by the mod's reports (at least every 40 seconds or so while the
-  server's up) and holding the pages' WebSockets, which also sleep between updates. A page that hasn't pinged for 100 seconds is let go of, because messages waiting for
+  server's up and a page is open) and holding the pages' WebSockets, which also sleep between updates. A page that hasn't pinged for 100 seconds is let go of, because messages waiting for
   one that stopped reading would keep the object awake. Liveview uses a third
   (`LiveRelay`), which only works while an admin or a visitor is watching (see [Liveview](#liveview) for what that costs).
   The Discord bot's posts (`DiscordRelay`), Moderation's recordings (`RewindStore`) and the copy of the world visitors see
