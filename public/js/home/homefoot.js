@@ -678,6 +678,7 @@ export function mountFoot(root) {
     // the footer comes up under the call to action, which then stands in the scene
     foot.style.marginTop = cta ? `-${cta.offsetHeight}px` : '';
     root.style.height = `${ROWS * SIZE}px`;
+    root.dataset.nether = String(seamCol * SIZE); // where the Nether starts, for the page's pixels (homepixels.js)
     canvas.width = base.width = W * T; canvas.height = base.height = ROWS * T;
     canvas.style.width = `${W * SIZE}px`; canvas.style.height = `${ROWS * SIZE}px`;
     lightCanvas.width = W; lightCanvas.height = ROWS;

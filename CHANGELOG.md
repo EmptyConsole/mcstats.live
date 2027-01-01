@@ -24,7 +24,17 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · automagicle · 6x commits
+## 2026-12-31 · automagicle · 7x commits
+
+### Front page: clicks and drags give off pixels too, in colors that match each section
+
+#### Website
+
+- The front page gives off pixels where its empty background is clicked, and along a drag, in colors that go with each part: blue in the sky,
+  the colors of who's online over the example server's numbers, WysternCraft's peach and orange and PLEX SMP's paper beside their
+  banners, the overworld and the Nether along the bottom.
+- On a server's page that isn't a network's, **Online now** gives them off in the colors of the names there. On any server's page, a chart
+  with a key gives off its key's colors, a player's page the color of their name, and the Combat page reds.
 
 ### Dragging the mouse on a server's page leaves a trail of pixels
 

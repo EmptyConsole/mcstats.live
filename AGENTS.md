@@ -159,11 +159,11 @@ public/js/dashboard/    a server's pages
   moderation.js, rewind.js   Admin → Moderation and the player for its recordings, loaded when they're opened
   dummy.js              made-up activity for /?dummydata
 public/js/home/         the landing page: home.js, home3d.js, homefoot.js, and homesky.js, its sky (day and night), also
-                        behind /join, which wears its footer too. Its Liveview: homedemo.js picks between the real
+                        behind /join, which wears its footer too; homepixels.js, the colors of its click particles. Its Liveview: homedemo.js picks between the real
                         server's (homelivedemo.js) and a made-up world (homelive.js, homeworld.js, homeexample.js)
 public/js/site/         site.js, the site pages (/join, /new, /account, /servers); site-analytics.js, performance.js and
                         internal.js, the operators' pages' scripts (served only to operators: wrangler.jsonc says how)
-public/js/shared/       used by more than one of those: ui.js (shared helpers), player3d.js (the 3D player),
+public/js/shared/       used by more than one of those: ui.js (shared helpers), particles.js (the pixels a click or drag gives off), player3d.js (the 3D player),
                         mcfont.js and mcicons.js (Minecraft's font and tooltips; items drawn as in an inventory slot)
 public/js/analytics/    track.js and visit.js, on every page (Analytics, below)
 public/icons/           the favicons and the home-screen icon (all but favicon.ico)

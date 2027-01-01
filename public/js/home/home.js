@@ -901,6 +901,7 @@
       $('p-head').dataset.name = p.name;
     }
     $('p-name').replaceChildren(playerLink(p.name, p.uuid));
+    $('p-name').dataset.team = teamOfName(p.name) ?? ''; // (for the page's pixels: homepixels.js)
     $('p-status').replaceChildren(...(on ? [h('span', { class: 'badge', text: L('Online') }), L('since {time}', { time: clock(T(on.since)) })]
       : last ? [L('Last seen {ago}', { ago: ago(T(last[1])) })] : []),
       ...(p.first_seen ? [` · ${L('first seen {date}', { date: date(p.first_seen, { year: 'numeric' }) })}`] : []));

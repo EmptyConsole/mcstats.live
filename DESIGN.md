@@ -556,10 +556,17 @@ Short and functional: 0.2–0.35s, `cubic-bezier(0.2, 0.8, 0.3, 1)` (a slight ov
 `…, 1.2)`, for badges popping in). Numbers roll like an odometer. Everything is switched off under
 `prefers-reduced-motion: reduce`.
 
-A click on a server page's empty background gives off 14 square pixels, 2 to 4px, that spread about 40px and are gone in under a
-second, however quickly the clicks follow each other (app.js, "update effects"). They're shades of the accent, varied in saturation and brightness; with one server of a network picked,
-of that server's color; and on **Online now** (the tile and the box under it) with all servers shown, of every server's. A click that does
-anything gives off none: on a control, a link, a picture or text, one that opens, closes or picks something, or the end of a drag.
+A click on the empty background of a server's page or the landing page gives off 14 square pixels, 2 to 4px, that spread about 40px and are gone in
+under a second, however quickly the clicks follow each other (public/js/shared/particles.js). They're shades of a color, varied in saturation and
+brightness: the accent, unless what's there has a better one. A click that does anything gives off none: on a control, a link, a picture or
+text, one that opens, closes or picks something, or the end of a drag.
+
+- **On a server's page** (app.js, after "update effects"): one server of a network picked, that server's color everywhere. Otherwise, on who's online,
+  every server's color, or off a network the colors of the names there; on a card with a key, the key's; on a player's page, their name's; on the
+  Combat page, reds, with the teams' own on the scoreboard.
+- **On the landing page** (public/js/home/homepixels.js), mostly by height, so the empty sides match what's between them: the sky's blue at the top, the colors of who's online
+  over the example's numbers, its key's on the chart, the player's own name on theirs, reds on fights and deaths, grass, dirt and sky on
+  Liveview, each partner's art beside its banner, and the overworld, portal and Nether along the bottom.
 
 Dragging the mouse leaves a trail of them, one every 9px, 2 to 3px and hardly moving, in the same colors. It goes over everything, text and controls
 too, except the 3D views, where a drag looks around. A finger leaves none, since its drag scrolls.
