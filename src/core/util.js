@@ -46,3 +46,8 @@ export function cleanTz(v) {
 // and for lines already stored, Tenant migrations 16 and 17).
 const IC_MARK_RE = /<chat=[0-9a-f-]{36}:(?:<IC\^([^<>]{0,64})>|([^<>]{0,64}?)):>/gi;
 export const unmark = (s) => s.replace(IC_MARK_RE, (_, mention, typed) => mention ?? typed);
+
+// The chat log's index by kind (chat_rare, src/core/schema.js) leaves out what most lines are, so that they cost a row less to write.
+// SQLite uses it only for a query that has this condition too, word for word: one looking for deaths, advancements or server
+// messages must have it, or it reads the whole log.
+export const RARE = "kind NOT IN ('chat', 'say', 'emote', 'join', 'leave')";

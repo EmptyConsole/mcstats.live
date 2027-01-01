@@ -2,7 +2,7 @@ import { canonName, canonUuid, marks, playerGroup } from './aliases.js';
 import { deathInsert } from './combat.js';
 import { OPEN_ENDED } from './seasons.js';
 import { backendWhere, EVERYWHERE, SHARED_ID_RE, wasBroadcast } from './backends.js';
-import { json, UUID_RE, ingestDenied, unmark } from '../core/util.js';
+import { json, UUID_RE, ingestDenied, unmark, RARE } from '../core/util.js';
 import { hiddenByRules, loadRules } from './chatrules.js';
 import { tellRelay } from '../discord/relay.js';
 import { formatReader, wasOf } from './killformats.js';
@@ -103,7 +103,7 @@ export async function wordDeath(db, victim, d) {
   // how the game last styled a player: "[RED] " and the name, in the team's color
   const styled = async (name) => {
     const row = await db.prepare(
-      `SELECT rich FROM chat WHERE kind = 'death' AND instr(rich, ?1) > 0 AND instr(rich, '"c":') > 0 ORDER BY id DESC LIMIT 1`
+      `SELECT rich FROM chat WHERE kind = 'death' AND ${RARE} AND instr(rich, ?1) > 0 AND instr(rich, '"c":') > 0 ORDER BY id DESC LIMIT 1`
     ).bind(`"p":${JSON.stringify(name)}`).first().catch(() => null);
     let pieces = [];
     try { pieces = JSON.parse(row?.rich || '[]'); } catch { /* plain, below */ }
@@ -134,7 +134,7 @@ export async function wordDeath(db, victim, d) {
     const it = await held([by, victim].filter(Boolean));
     // as an earlier death message showed that weapon (its colors and tooltip), unless the gear report has its tooltip
     const seen = it?.tip ? null : await db.prepare(
-      `SELECT rich FROM chat WHERE kind = 'death' AND instr(rich, ?1) > 0 AND instr(rich, '"w":1') > 0 ORDER BY id DESC LIMIT 1`
+      `SELECT rich FROM chat WHERE kind = 'death' AND ${RARE} AND instr(rich, ?1) > 0 AND instr(rich, '"w":1') > 0 ORDER BY id DESC LIMIT 1`
     ).bind(`"t":${JSON.stringify(weapon)}`).first().catch(() => null);
     let run = [];
     try { run = JSON.parse(seen?.rich || '[]').filter((p) => p.w); } catch { /* colored by rarity, below */ }
@@ -156,7 +156,7 @@ export async function wordDeath(db, victim, d) {
 export async function rewordDeaths(db) {
   const { results } = await db.prepare(
     `SELECT c.id, c.name, c.text, c.rich, d.killer, d.mob, d.weapon FROM chat c LEFT JOIN deaths d ON d.id = c.id
-     WHERE c.kind = 'death' AND c.name IS NOT NULL
+     WHERE c.kind = 'death' AND c.${RARE} AND c.name IS NOT NULL
        AND ((c.text GLOB 'death.*' AND instr(c.text, ' ') = 0)
          OR (c.rich LIKE '[{"t":%' AND instr(c.rich, '" was killed') > 0 AND instr(c.rich, '"c":') = 0 AND instr(c.rich, '"p":') > 0))
      LIMIT 200`
@@ -373,10 +373,10 @@ export async function readChat(env, url, season) {
 
 const SEARCH_KINDS = {
   chat: "kind IN ('chat', 'say', 'emote')",
-  death: "kind = 'death'",
-  advancement: "kind = 'advancement'",
+  death: `kind = 'death' AND ${RARE}`,
+  advancement: `kind = 'advancement' AND ${RARE}`,
   joins: "kind IN ('join', 'leave')",
-  server: "kind IN ('server', 'system')", // what the server itself says: the console's, and plugins' and the game's own messages
+  server: `kind IN ('server', 'system') AND ${RARE}`, // what the server itself says: the console's, and plugins' and the game's own messages
 };
 export const likeArg = (s) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 

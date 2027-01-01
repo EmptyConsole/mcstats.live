@@ -2,7 +2,7 @@
 // 3D model on their page. Only the fields the dashboard uses are kept; everything is re-checked here.
 
 import { cleanTooltip } from './chat.js';
-import { json, UUID_RE, ingestDenied } from '../core/util.js';
+import { json, UUID_RE, ingestDenied, RARE } from '../core/util.js';
 import { cleanLook, cleanSkull, lookRefs, missingAssets } from './pack.js';
 import { EXTENSIONS } from '../pages/extensions.js';
 import { syncTeams } from './teamsync.js';
@@ -179,7 +179,7 @@ export async function gearStyles(db, gear, names) {
   const mine = new Set(names.map((n) => n.toLowerCase()));
   const { results } = await db.prepare(
     `SELECT c.ts_ms AS ts, c.rich, d.killer FROM chat c LEFT JOIN deaths d ON d.id = c.id
-     WHERE c.kind = 'death' AND c.rich IS NOT NULL AND (c.rich LIKE '%"w":1%' OR c.text LIKE '%[%]%')
+     WHERE c.kind = 'death' AND c.${RARE} AND c.rich IS NOT NULL AND (c.rich LIKE '%"w":1%' OR c.text LIKE '%[%]%')
      ORDER BY c.ts_ms DESC LIMIT 3000`
   ).all();
   const out = {};

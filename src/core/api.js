@@ -20,7 +20,7 @@ import { ADMIN_SENDER, readWhispers, searchWhispers } from '../stats/whisper.js'
 import { canonName, canonUuid, marks, playerGroup } from '../stats/aliases.js';
 import { hiddenAfk, hiddenSessions, hourlyWithoutHidden, minPlaytime, notHidden, shortPlayers, withoutHidden } from '../stats/hidden.js';
 import { afkAt, afkFor, afkOn, afkRows, afkState, afkTotals } from '../stats/afk.js';
-import { decoded, json, UUID_RE } from './util.js';
+import { decoded, json, UUID_RE, RARE } from './util.js';
 import { adminAction, adminState, isAdmin, me } from '../admin/admin.js';
 import { cached } from './cache.js';
 import { accountMode } from '../stats/cracked.js';
@@ -306,7 +306,7 @@ export async function handleApi(request, env, url, ctx) {
     const peak = { n: nowRows.reduce((n, r) => Math.max(n, r[4]), slow.peak) };
     // The mod logs "Server stopped" when the server shuts down (it sleeps while nobody's on).
     const serverEvent = await db.prepare(
-      "SELECT ts_ms AS ts, text FROM chat WHERE kind = 'server' AND ts_ms >= ? AND ts_ms < ? ORDER BY ts_ms DESC LIMIT 1"
+      `SELECT ts_ms AS ts, text FROM chat WHERE kind = 'server' AND ${RARE} AND ts_ms >= ? AND ts_ms < ? ORDER BY ts_ms DESC LIMIT 1`
     ).bind(lo * 1000, hi * 1000).first();
     return json({
       tz: env.TZ_NAME || 'America/Los_Angeles',

@@ -47,7 +47,10 @@ describe('server schema', () => {
         expect(cols, `columns of ${t}`).toEqual(want);
       }
       const idx = sql.exec("SELECT name, tbl_name FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%'").toArray().map((r) => `${r.tbl_name}.${r.name}`);
-      for (const i of d1Indexes) expect(idx, `index ${i}`).toContain(i);
+      // the chat log's index by kind is one without chat, joins and leaves here (RARE, src/core/util.js)
+      const now = { 'chat.chat_kind': 'chat.chat_rare' };
+      for (const i of d1Indexes) expect(idx, `index ${i}`).toContain(now[i] || i);
+      expect(idx).not.toContain('chat.chat_kind');
       expect(DATA_TABLES.every((t) => d1Tables.includes(t))).toBe(true);
     });
   });

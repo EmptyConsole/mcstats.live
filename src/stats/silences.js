@@ -14,6 +14,7 @@
 // Finding the silences means reading every check there is, and a server with years of history has a million of them. The past
 // hardly ever changes, so what was found is kept (the cache table) and only the checks since are read. Whatever does change the past
 // empties that table: filling a gap, an import, copying a server in. And once a day they're all read again anyway.
+import { RARE } from '../core/util.js';
 
 const SILENCE = 600;
 const NEAR = 300; // a stop line this close to the last check is what ended it
@@ -52,13 +53,13 @@ export async function silences(db, lo, hi, now) {
   const unrecorded = [], offline = [];
   for (const [prev, a, b] of spans) {
     const { results: lines } = await db.prepare(
-      "SELECT backend, text, MAX(ts_ms) AS at FROM chat WHERE kind = 'server' AND ts_ms <= ? GROUP BY backend"
+      `SELECT backend, text, MAX(ts_ms) AS at FROM chat INDEXED BY chat_rare WHERE kind = 'server' AND ${RARE} AND ts_ms <= ? GROUP BY backend`
     ).bind((a + NEAR) * 1000).all();
     const stopped = lines.length > 0 && lines.every((l) => /stopp/i.test(l.text))
       && Math.max(...lines.map((l) => l.at)) >= (prev - NEAR) * 1000;
     if (!stopped) { unrecorded.push([a, b]); continue; }
     const start = await db.prepare(
-      "SELECT MIN(ts_ms) AS at FROM chat WHERE kind = 'server' AND ts_ms > ? AND ts_ms < ? AND text NOT LIKE '%stopp%'"
+      `SELECT MIN(ts_ms) AS at FROM chat WHERE kind = 'server' AND ${RARE} AND ts_ms > ? AND ts_ms < ? AND text NOT LIKE '%stopp%'`
     ).bind(a * 1000, b * 1000).first();
     const on = start?.at != null ? Math.floor(start.at / 1000) : b;
     offline.push([a, on]);

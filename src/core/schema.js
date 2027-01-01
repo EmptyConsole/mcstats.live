@@ -930,6 +930,15 @@ export const MIGRATIONS = [
       sql.exec("DELETE FROM usage_alerts WHERE key LIKE 'log:%'");
     },
   },
+  {
+    // The chat log's index by kind leaves out chat, joins and leaves, most of its lines: nothing looks for those by it, and each
+    // cost a row more to write. The condition is RARE's (src/core/util.js), word for word.
+    v: 38,
+    up(sql) {
+      sql.exec("CREATE INDEX IF NOT EXISTS chat_rare ON chat (kind, ts_ms) WHERE kind NOT IN ('chat', 'say', 'emote', 'join', 'leave')");
+      sql.exec('DROP INDEX IF EXISTS chat_kind');
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the

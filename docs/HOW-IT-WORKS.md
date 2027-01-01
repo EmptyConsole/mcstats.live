@@ -1391,7 +1391,7 @@ the data starts; known-offline time is drawn as offline.
 
 Each server's data is in its own object's SQLite, where Cloudflare counts every row read (and bills for them past
 the plan's allowance). Each open dashboard tab refreshes once a minute, so those queries must read only what changed:
-sessions by the `end_ts` index, combat updates by row number, the latest server start/stop by `chat_kind`, and the
+sessions by the `end_ts` index, combat updates by row number, the latest server start/stop by `chat_rare`, and the
 season's player total and peak kept for 5 minutes in the `cache` table. A refresh reads under ~100 rows, however long
 the season gets. New chat, asked for by pages and read for what's pushed to them, is read by row number too: left to choose, SQLite goes by the time or
 kind index and reads the whole log each time, so those columns are written `+ts_ms` and `+kind` there, which rules their indexes out.
