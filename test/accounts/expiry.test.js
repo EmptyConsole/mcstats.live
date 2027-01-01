@@ -95,6 +95,21 @@ describe('pages from before there were reminders', () => {
     expect((await state(s)).expiry.deletes_at).toBe(T + 36 * DAY);
   });
 
+  it('is never emailed about or deleted while it’s exempt, and gets both emails if it stops being', async () => {
+    const s = await fresh('ex-exempt'), stub = env.TENANT.get(env.TENANT.idFromName(s.id));
+    await sweepExpiring(env, T + 48 * HOUR);
+    await sweepExpiring(env, T + 6 * DAY + HOUR);
+    expect(about(s).length).toBe(2);
+    await stub.setExempt(true);
+    expect((await state(s)).expiry).toBe(null);
+    await sweepExpiring(env, T + 60 * DAY);
+    expect([await exists(s), about(s).length]).toEqual([true, 2]);
+    await stub.setExempt(false);
+    await sweepExpiring(env, T + 61 * DAY);
+    expect([await exists(s), about(s).length]).toEqual([true, 3]);
+    expect((await state(s)).expiry.deletes_at).toBe(T + 66 * DAY);
+  });
+
   it('released together: one made hours before is emailed too, and still gets its 7 days', async () => {
     const old = await fresh('ex-held-old', T - 40 * DAY), young = await fresh('ex-held-young', T - 5 * HOUR), next = await fresh('ex-held-next', T + 60);
     await since(T);
@@ -179,7 +194,7 @@ describe('a server whose mod went quiet', () => {
 
   it('never the site’s first server, or one being copied in', () => {
     const policy = { from: 0, old: [] };
-    expect(expiryOf({ first: null, legacy: true }, 0, policy, T)).toBe(null);
+    expect(expiryOf({ first: null, kept: true }, 0, policy, T)).toBe(null);
     expect(expiryOf({ first: 1, last: 1, paused: true }, 0, policy, T)).toBe(null);
   });
 });

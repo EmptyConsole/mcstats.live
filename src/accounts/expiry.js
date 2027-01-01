@@ -38,7 +38,8 @@ export function expiryFacts(s) {
   try { expiry = JSON.parse(s.EXPIRY || 'null'); } catch { /* none */ }
   return {
     first: Number(s.FIRST_UPLOAD_AT) || null, last: Number(s.LAST_UPLOAD_AT) || Number(s.FIRST_UPLOAD_AT) || null,
-    legacy: s.LEGACY === '1', paused: s.PAUSED === '1', tz: s.TZ_NAME || 'UTC', expiry,
+    // kept: never deleted. Ticked on /internal/servers; until someone has said, only the server from before servers had their own is
+    kept: s.EXPIRY_KEEP ? s.EXPIRY_KEEP === '1' : s.LEGACY === '1', paused: s.PAUSED === '1', tz: s.TZ_NAME || 'UTC', expiry,
   };
 }
 
@@ -62,7 +63,7 @@ export async function expiryPolicy(env) {
 //   { kind, since, due, deletes_at, warned, last_call }
 // since: when it was made, or its mod last heard from. due: when the first email goes. deletes_at: null while it's left alone.
 export function expiryOf(facts, createdAt, policy, t = now()) {
-  if (facts.legacy || facts.paused) return null;
+  if (facts.kept || facts.paused) return null;
   const kind = facts.first ? 'inactive' : 'unlinked';
   const since = facts.first ? facts.last : createdAt;
   if (kind === 'inactive' && t - since < SHOWN_AFTER) return null;
@@ -82,7 +83,7 @@ export const expiryShown = (x) => x && { kind: x.kind, since: x.since, deletes_a
 // What the people who run the site are told (/internal/servers): that, and when each email went or goes. held: left alone until
 // expiry_old says otherwise. kept: it's never deleted, however long it's quiet.
 export function expiryReport(facts, createdAt, policy, t = now()) {
-  if (facts.legacy || facts.paused) return { kept: true };
+  if (facts.kept || facts.paused) return { kept: true };
   const x = expiryOf(facts, createdAt, policy, t);
   if (!x) return null;
   const e = x.warned ? facts.expiry : null;

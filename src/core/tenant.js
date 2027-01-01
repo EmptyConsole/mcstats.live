@@ -376,8 +376,16 @@ export class Tenant extends DurableObject {
   // (noteUpload). Refused if the mod was heard from while the email was being sent.
   async setExpiry(next) {
     const f = expiryFacts(this.settings);
-    if (next.kind !== (f.first ? 'inactive' : 'unlinked') || (f.last || null) !== (next.last ?? null)) return { error: 'heard' };
+    if (f.kept || next.kind !== (f.first ? 'inactive' : 'unlinked') || (f.last || null) !== (next.last ?? null)) return { error: 'heard' };
     this.put('EXPIRY', JSON.stringify(next));
+    this.load();
+    return { ok: true };
+  }
+
+  // Exempt from that, or not (/internal/servers). Either way it starts over: one that stops being exempt gets both emails first.
+  async setExempt(on) {
+    this.put('EXPIRY_KEEP', on ? '1' : '0');
+    this.put('EXPIRY', '');
     this.load();
     return { ok: true };
   }
@@ -385,7 +393,7 @@ export class Tenant extends DurableObject {
   // Everything it recorded is deleted, if its owners were warned twice, its time is up, and its mod still hasn't been heard from.
   async expire(at) {
     const f = expiryFacts(this.settings), e = f.expiry;
-    if (!e?.final_at || e.delete_at > at || (e.kind === 'unlinked') !== !f.first || f.legacy || f.paused || this.settings.CLOSED_AT) return { error: 'in use' };
+    if (!e?.final_at || e.delete_at > at || (e.kind === 'unlinked') !== !f.first || f.kept || f.paused || this.settings.CLOSED_AT) return { error: 'in use' };
     await this.wipe();
     this.put('EXPIRED_AT', at); // (so that the next run can finish, if the directory's rows couldn't be deleted after this)
     this.load();

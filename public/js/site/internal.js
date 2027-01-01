@@ -86,6 +86,8 @@
     const front = h('input', { type: 'checkbox' });
     front.checked = s.featured;
     front.disabled = !s.public && !s.featured;
+    const exempt = h('input', { type: 'checkbox' });
+    exempt.checked = s.exempt;
     const fields = D.metrics.filter(({ id }) => D.tiers.basic[id] != null).map(({ id, stored }) => {
       const input = h('input', { class: 'adm-input', type: 'number', min: '0', step: '1', inputmode: 'numeric', value: s.limits[id] ?? '' });
       return { id, input, label: h('label', {}, `${NAMES[id][0]}${NAMES[id][1] ? `, ${NAMES[id][1]}` : ''}${stored ? '' : ' a week'}`, input) };
@@ -99,6 +101,7 @@
     const form = h('form', {},
       h('div', { class: 'in-edit-row' }, h('label', {}, 'Tier', tier),
         h('label', { class: 'adm-check' }, front, 'Shown under “Our partners” on the home page'), front.disabled ? h('span', { class: 'sa-note', style: 'margin:0', text: 'Only a public server can be.' }) : null),
+      h('div', { class: 'in-edit-row' }, h('label', { class: 'adm-check' }, exempt, 'Exempt from deletion, even if it’s never linked or inactive')),
       h('div', { class: 'in-edit-grid' }, ...fields.map((f) => f.label)),
       h('p', { class: 'sa-note' }, 'Leave a limit empty to use its tier’s. 0 switches that off for the server.'), err,
       h('div', { class: 'in-edit-row' }, save, h('button', { type: 'button', class: 'btn btn-quiet', text: 'Cancel', onclick: () => { view.open = null; renderServers(); } })));
@@ -107,7 +110,7 @@
       err.hidden = true;
       save.disabled = true;
       try {
-        const r = await api('/api/internal/servers', { id: s.id, tier: tier.value, featured: front.checked, limits: Object.fromEntries(fields.map((f) => [f.id, f.input.value.trim() === '' ? null : Number(f.input.value)])) });
+        const r = await api('/api/internal/servers', { id: s.id, tier: tier.value, featured: front.checked, exempt: exempt.checked, limits: Object.fromEntries(fields.map((f) => [f.id, f.input.value.trim() === '' ? null : Number(f.input.value)])) });
         D.servers = D.servers.map((x) => (x.id === s.id ? r.server : x));
         view.open = null;
         renderServers();
@@ -117,7 +120,7 @@
   }
 
   const SHOW = { all: () => true, partner: (s) => s.tier === 'partner', basic: (s) => s.tier === 'basic', near: (s) => most(s) >= 0.9,
-    queued: (s) => queued(s), unlinked: (s) => s.expiry?.kind === 'unlinked', inactive: (s) => s.expiry?.kind === 'inactive' };
+    queued: (s) => queued(s), unlinked: (s) => s.expiry?.kind === 'unlinked', inactive: (s) => s.expiry?.kind === 'inactive', exempt: (s) => s.exempt };
   const WHO = { all: () => true, public: (s) => s.public, private: (s) => !s.public };
   // whether its mod has ever sent anything, and when it last did (nothing until the server has said)
   const heard = (s) => (s.heard_at == null ? '' : s.heard_at ? ` · mod last heard ${ago(s.heard_at)}` : ' · never linked');
@@ -126,10 +129,11 @@
   const WHY = { unlinked: 'never linked', inactive: 'inactive' };
   function deletion(s) {
     const x = s.expiry;
-    if (!x) return null;
+    if (!x && !s.exempt) return null;
     const line = (text, full) => h('span', { class: 'in-expiry', 'data-queued': queued(s) ? '' : null, title: full, text });
+    if (s.exempt) return line('Exempt from deletion');
     if (x.failed) return line('Couldn’t check whether it’s queued for deletion');
-    if (x.kept) return line('Never deleted: it’s exempt');
+    if (x.kept) return line('Not deleted while it’s paused');
     if (x.held) return line(`On hold, ${WHY[x.kind]}: no emails or deletion`);
     const at = (ts) => new Date(ts * 1000).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
     const full = [`${x.kind === 'unlinked' ? 'Made' : 'Mod last heard'} ${at(x.since)}`, x.first_email ? `First email ${at(x.first_email)}` : `First email due ${at(x.due)}`,
@@ -170,12 +174,12 @@
         h('span', { text: `Week of ${day(D.week.from)}, resets ${day(D.week.resets)} at 00:00 UTC` }), h('button', { type: 'button', class: 'btn btn-quiet', text: 'Refresh', onclick: loadServers })),
       parts(''),
       h('section', { class: 'card' },
-        h('div', { class: 'in-tools' }, search, pick('Which servers', [['all', 'All servers'], ['partner', 'Partners'], ['basic', 'Basic'], ['near', '90% or more'], ['queued', 'Queued for deletion'], ['unlinked', 'Never linked'], ['inactive', 'Inactive']], 'show'),
+        h('div', { class: 'in-tools' }, search, pick('Which servers', [['all', 'All servers'], ['partner', 'Partners'], ['basic', 'Basic'], ['near', '90% or more'], ['queued', 'Queued for deletion'], ['unlinked', 'Never linked'], ['inactive', 'Inactive'], ['exempt', 'Exempt from deletion']], 'show'),
           pick('Public or private', [['all', 'Public and private'], ['public', 'Public'], ['private', 'Private']], 'who'),
           pick('Sorted by', [['use', 'Closest to a limit'], ['name', 'Name'], ['new', 'Newest'], ['end', 'Deleted soonest']], 'sort')),
         h('div', { class: 'sa-scroll' }, h('table', { class: 'sa-table in-table' },
           h('thead', {}, h('tr', {}, h('th', { text: 'Server' }), h('th', { text: 'Tier' }), ...D.metrics.map((m) => h('th', { text: `${NAMES[m.id][0]}${NAMES[m.id][1] ? ` (${NAMES[m.id][1]})` : ''}` })), h('th', { 'aria-label': 'Edit' }))), body)),
-        h('p', { class: 'sa-note' }, 'Servers send what they’ve used every ten minutes, and a quiet one within six hours. “Never linked” means its mod has never sent anything. A limit in bold is the server’s own. A server is queued for deletion once its owners have had the first of two emails: 2 days after it was made if it was never linked, or 23 days after its mod was last heard from. It’s off the queue as soon as its mod connects. Hover over its line for the times. Private servers are listed too, but this is all there is of them here.')));
+        h('p', { class: 'sa-note' }, 'Servers send what they’ve used every ten minutes, and a quiet one within six hours. “Never linked” means its mod has never sent anything. A limit in bold is the server’s own. A server is queued for deletion once its owners have had the first of two emails: 2 days after it was made if it was never linked, or 23 days after its mod was last heard from. It’s off the queue as soon as its mod connects. Hover over its line for the times. Edit can make a server exempt. Private servers are listed too, but this is all there is of them here.')));
   }
   async function loadServers() {
     try { D = await api('/api/internal/servers'); renderServers(); } catch (e) { main.replaceChildren(card('Servers and limits', null, h('p', { class: 'sa-err', text: e.message }))); }

@@ -1434,9 +1434,9 @@ there, the same each time, until the mod has sent something; then the page moves
   and stops working, unless it's a network's shared one. Only wrong codes are rate limited (30 in 10 minutes an address),
   since hosts put many servers behind one address. `POST /api/site/servers/<server>/key` still makes a key to put in the
   file by hand, for scripts and older mods.
-- **Until then there's no page** (`isLinked` in `src/accounts/expiry.js`): a server's address sends its owner to `/new`, under the server's
-  own top bar with one tab, **Link mcstats.live mod** (`serverBar`). Its other admins get that bar and the command, and
-  anyone else who may see it is told that it isn't linked yet (`src/pages/unlinked.js`). It isn't in the sitemap. The directory's
+- **Until then there's no page** (`isLinked` in `src/accounts/expiry.js`): a server's address shows its admins the server's own
+  top bar with one tab, **Link mcstats.live mod**. Under it its owner has the Link step from `/new` (`linkPage`), and its other
+  admins the command. Anyone else who may see it is told that it isn't linked yet (`src/pages/unlinked.js`). It isn't in the sitemap. The directory's
   `servers.linked_at` is when the mod first sent something, said by the server's own object (`syncLinked`).
 
 To try the steps without signing in, run `wizard-preview` (`scripts/dev/wizard-preview.mjs`).
@@ -1455,7 +1455,9 @@ To try the steps without signing in, run `wizard-preview` (`scripts/dev/wizard-p
 - The server's own object keeps how far it has got (the `EXPIRY` setting), and checks for itself before it empties itself
   (`Tenant.expire`).
 - The date is on `/new` and `/servers`, and for an inactive server's admins at the top of its pages from 7 days on (`MCS.expiry`).
-- The server from before servers had their own (`LEGACY`), and one still being copied in, are never deleted.
+- A server can be made **exempt** in its Edit row on `/internal/servers` (`server_limits.exempt`, and the object's own copy, `EXPIRY_KEEP`).
+  It's then never emailed about or deleted; one that stops being exempt gets both emails first. The server from before servers had
+  their own (`LEGACY`) is exempt until someone unticks it. One still being copied in is never deleted.
 
 **Servers from before this** aren't emailed or deleted, and no date is shown for them, until someone who runs the site says so.
 Those are the ones made before `expiry_from` (in the directory's `site_settings`) and never linked, and the ones whose mod had

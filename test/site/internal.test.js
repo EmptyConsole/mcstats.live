@@ -185,7 +185,7 @@ describe('servers and limits', () => {
     await runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), (t) => t.meter.check());
     const row = await find();
     expect(row).toMatchObject({ slug: 'in-limits', public: false, tier: 'basic', limits: {}, featured: false });
-    expect(Object.keys(row).sort()).toEqual(['created_at', 'expiry', 'featured', 'heard_at', 'id', 'limits', 'name', 'public', 'slug', 'tier', 'updated_at', 'used']);
+    expect(Object.keys(row).sort()).toEqual(['created_at', 'exempt', 'expiry', 'featured', 'heard_at', 'id', 'limits', 'name', 'public', 'slug', 'tier', 'updated_at', 'used']);
     expect(Object.keys(row.used).sort()).toEqual(['cache', 'chat', 'liveview', 'players', 'rewinds', 'views']);
   });
 
@@ -229,7 +229,15 @@ describe('servers and limits', () => {
     await link(q.id, t - 24 * DAY);
     await stub.setExpiry({ kind: 'inactive', last: t - 24 * DAY, warned_at: t - DAY, delete_at: t + 6 * DAY });
     expect(await see()).toMatchObject({ kind: 'inactive', since: t - 24 * DAY, first_email: t - DAY, deletes_at: t + 6 * DAY });
-    await runInDurableObject(stub, (o) => { o.put('LEGACY', '1'); o.load(); });
+    // exempt: out of the queue, and not back in it by the sweep; taken off, it starts over
+    expect((await post('servers', { id: q.id, exempt: 'yes' })).status).toBe(400);
+    expect((await (await post('servers', { id: q.id, exempt: true })).json()).server).toMatchObject({ exempt: true, expiry: { kept: true } });
+    expect(await stub.setExpiry({ kind: 'inactive', last: t - 24 * DAY, warned_at: t, delete_at: t + 7 * DAY })).toEqual({ error: 'heard' });
+    await post('servers', { id: q.id, tier: 'basic' }); // (another change leaves it)
+    expect(await see()).toEqual({ kept: true });
+    expect((await (await post('servers', { id: q.id, exempt: false })).json()).server).toMatchObject({ exempt: false, expiry: { kind: 'inactive', first_email: null } });
+    // the server from before servers had their own is exempt until someone says otherwise
+    await runInDurableObject(stub, (o) => { o.put('EXPIRY_KEEP', ''); o.put('LEGACY', '1'); o.load(); });
     expect(await see()).toEqual({ kept: true });
   });
 

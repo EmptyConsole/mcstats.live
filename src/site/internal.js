@@ -17,8 +17,9 @@
 //   GET  /api/internal/performance ?range=24h|7d|30d: see src/site/performance.js
 //   POST /api/internal/performance { meter, from, to } | { meter, reset: true }   the timeframe its rate is worked out from
 //   GET  /api/internal/servers     { me, week, tiers, servers: [{ id, slug, name, public, created_at, tier, limits, featured, used, updated_at, heard_at, expiry }] }
+//                                  exempt: its page is never deleted for being unused
 //                                  expiry: where it is on the way to being deleted, null when it isn't (src/accounts/expiry.js expiryReport)
-//   POST /api/internal/servers     { id, tier?, limits?: { metric: number | null }, featured? }   null: back to its tier's own
+//   POST /api/internal/servers     { id, tier?, limits?: { metric: number | null }, featured?, exempt? }   null: back to its tier's own
 //   GET  /api/internal/partners    { me, max, custom, home: [{ id, slug, name, public }], join: [the same], servers: every public one }
 //   POST /api/internal/partners    { home: [ids, all of them] } | { join: [ids, at most max] | null }   null: the front page's first ones
 //   GET, POST /api/internal/messages   see src/site/messages.js
@@ -138,7 +139,7 @@ export async function internalPage(request, env, url) {
 /* ---------- servers and limits ---------- */
 
 const parsed = (text) => { try { return JSON.parse(text); } catch { return null; } };
-const COLS = `s.id, s.slug, s.name, s.public, s.created_at, s.linked_at, l.tier, l.limits, l.featured, u.data, u.updated_at, c.data AS census,
+const COLS = `s.id, s.slug, s.name, s.public, s.created_at, s.linked_at, l.tier, l.limits, l.featured, l.exempt, u.data, u.updated_at, c.data AS census,
   (SELECT MAX(json_extract(h.data, '$.heard')) FROM server_usage h WHERE h.server_id = s.id) AS heard
   FROM servers s LEFT JOIN server_limits l ON l.server_id = s.id LEFT JOIN server_usage u ON u.server_id = s.id AND u.week = ?1
   LEFT JOIN server_census c ON c.server_id = s.id`;
@@ -160,7 +161,7 @@ const row = (r) => ({
 async function withExpiry(env, results) {
   const policy = await expiryPolicy(env), t = now();
   return Promise.all(results.map(async (r) => {
-    const out = { ...row(r), expiry: null };
+    const out = { ...row(r), exempt: r.exempt == null ? r.slug === env.LEGACY_SLUG : !!r.exempt, expiry: null };
     if (r.linked_at != null && (out.heard_at || r.linked_at) > t - 7 * 86400) return out;
     try {
       out.expiry = expiryReport(await tenantStub(env, r.id).expiryFacts(), r.created_at, policy, t);
@@ -192,6 +193,7 @@ async function changeServer(env, me, b) {
   const was = row(found);
   if (b.tier !== undefined && !TIERS.includes(b.tier)) return json({ error: 'The tier is basic or partner.' }, 400);
   if (b.featured !== undefined && typeof b.featured !== 'boolean') return json({ error: 'expected featured: true or false' }, 400);
+  if (b.exempt !== undefined && typeof b.exempt !== 'boolean') return json({ error: 'expected exempt: true or false' }, 400);
   const limits = { ...was.limits };
   if (b.limits !== undefined) {
     if (!b.limits || typeof b.limits !== 'object' || Array.isArray(b.limits)) return json({ error: 'expected limits' }, 400);
@@ -213,6 +215,18 @@ async function changeServer(env, me, b) {
        position = CASE WHEN excluded.featured AND NOT server_limits.featured THEN excluded.position ELSE server_limits.position END,
        featured = excluded.featured, set_by = excluded.set_by, set_at = excluded.set_at`
   ).bind(was.id, tier, JSON.stringify(limits), featured ? 1 : 0, me.email, now()).run();
+  // its own object first: that's what the sweep goes by, so the page never says it's exempt when it isn't
+  const exempt = found.exempt == null ? was.slug === env.LEGACY_SLUG : !!found.exempt;
+  if (b.exempt !== undefined && b.exempt !== exempt) {
+    try {
+      await tenantStub(env, was.id).setExempt(b.exempt);
+    } catch (err) {
+      console.error(`internal: exempting ${was.slug}:`, err.message);
+      return json({ error: 'Whether it’s exempt from deletion couldn’t be changed. Try again.' }, 502);
+    }
+    await env.DIRECTORY.prepare('UPDATE server_limits SET exempt = ? WHERE server_id = ?').bind(b.exempt ? 1 : 0, was.id).run();
+    console.log(`internal: ${me.email} made ${was.slug} ${b.exempt ? 'exempt from deletion' : 'no longer exempt from deletion'}`);
+  }
   forgetPartners();
   console.log(`internal: ${me.email} set ${was.slug} to ${tier}, limits ${JSON.stringify(limits)}${featured ? ', on the home page' : ''}`);
   // its own object goes by its copy, and answers with what it has used; one that can't be reached picks it up by itself within minutes

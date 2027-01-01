@@ -24,9 +24,11 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · automagicle · 5x commits
+## 2027-01-01 · automagicle · 6x commits
 
-### Website
+### Servers and limits: make a server exempt from deletion
+
+#### Website
 
 - Internal → Servers and limits: **Edit** has **Exempt from deletion**. An exempt server isn't emailed about or deleted, however long it's unused, and you can filter by it. If you take it off, its owners get both emails before anything is deleted.
 
