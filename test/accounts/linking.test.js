@@ -140,6 +140,17 @@ describe('a server’s address before it’s linked', () => {
     const html = await view.text();
     expect(html).toContain('Server bare isn’t linked yet');
     expect(html).not.toContain('window.MCS');
+    expect(html).not.toMatch(/mcstats setup|Link mcstats\.live mod/);
+    // its other admins get the command, under its own top bar; a plain member doesn't
+    await env.TENANT.get(env.TENANT.idFromName(s.id)).query([
+      { q: "INSERT INTO user_perms (email, role, admin, updated_at) VALUES ('bare-admin@example.org', 'admin', 1, 1)", p: [], mode: 'run' },
+      { q: "INSERT INTO user_perms (email, role, admin, updated_at) VALUES ('bare-member@example.org', 'member', 0, 1)", p: [], mode: 'run' }]);
+    const command = (await state(s)).setup.command;
+    const admin = await (await call('/bare', { cookie: await accountCookie('bare-admin@example.org') })).text();
+    expect(admin).toContain(command);
+    expect(admin).toContain('aria-current="page">Link mcstats.live mod</a>');
+    expect(await (await call('/bare', { cookie: await accountCookie('bare-member@example.org') })).text()).not.toContain('mcstats setup');
+    expect((await call('/bare', { method: 'HEAD', cookie: await accountCookie('bare-admin@example.org') })).headers.get('X-MCS-Unlinked')).toBe('1');
     // a private server says nothing to a stranger, as always
     expect((await call('/bare')).headers.get('Location')).toBe('/join?server=bare');
     const { setup } = await state(s);

@@ -954,6 +954,7 @@
         return;
       }
       W.server = null;
+      serverBar(null);
       W.waitingSince = null;
       W.me = await api('/api/site/me').catch(() => W.me);
       const url = new URL(location.href);
@@ -980,6 +981,21 @@
     return W.server;
   }
 
+  // While a server isn't linked, its owner has its own top bar here, as its pages will have: its name, that it isn't linked, and the
+  // one tab there is until then. null puts the site's bar back. (src/pages/unlinked.js has the same for its other admins.)
+  let siteBar = null;
+  function serverBar(s) {
+    const left = document.querySelector('.top .top-left');
+    siteBar ??= [...left.childNodes];
+    if (!s) { left.replaceChildren(...siteBar); return; }
+    left.replaceChildren(
+      h('div', { class: 'top-id' },
+        h('a', { class: 'home-link', href: '/', title: 'Back to mcstats.live', 'aria-label': 'Back to mcstats.live' }, h('span', { class: 'logo', 'aria-hidden': 'true' })),
+        h('a', { class: 'brand', href: `/${s.slug}`, title: s.name }, h('span', { text: s.name })),
+        h('div', { class: 'live unlinked', title: 'Not linked' }, h('span', { class: 'dot' }), h('span', { text: 'Not linked' }))),
+      h('nav', { class: 'tabs', 'aria-label': 'Pages' }, h('a', { href: `/${s.slug}`, 'aria-current': 'page', text: 'Link mcstats.live mod' })));
+  }
+
   async function show(n) {
     clearInterval(W.poll);
     W.poll = null;
@@ -995,6 +1011,7 @@
     url.searchParams.delete('fresh');
     history.replaceState(null, '', url);
     ({ 1: stepEmail, 2: stepName, 3: stepLink, 4: stepFinish })[n]();
+    serverBar(n === LINK && W.server && !W.server.linked ? W.server : null);
     if (finished) readyDialog();
   }
 

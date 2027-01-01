@@ -262,6 +262,8 @@ a { color: inherit; }
 .top .live { flex: 0 1 auto; }
 /* where the bar is tight the status is its square alone; the words are its tooltip */
 @media (max-width: 1100px) and (min-width: 861px) { .top .live #live-text { display: none; } }
+/* a server that isn't linked yet: on a phone its name needs the room */
+@media (max-width: 640px) { .top .live.unlinked span:last-child { display: none; } }
 /* the count is never cut short ("18 onli…"): it keeps the width of its words, and the space after it, before the
    tabs, gives up 4px so the server's name loses only a few */
 @media (min-width: 1101px) { .top .live { flex-shrink: 0; } .top .top-left { gap: 14px; } }

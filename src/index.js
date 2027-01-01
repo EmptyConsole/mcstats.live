@@ -57,7 +57,7 @@ import { withJoinPartners, withPartners } from './site/partners.js';
 import { hourlyCensus } from './site/census.js';
 import { purgeClosed } from './accounts/closing.js';
 import { expiryFacts, expiryOf, expiryPolicy, expiryShown, isLinked, sweepExpiring } from './accounts/expiry.js';
-import { redeemCode } from './accounts/linking.js';
+import { redeemCode, setupCode } from './accounts/linking.js';
 import { unlinkedPage } from './pages/unlinked.js';
 import { teamUseOf, teamWordOf } from './stats/teamsync.js';
 
@@ -336,10 +336,11 @@ async function server(request, env, url, ctx, slug, rest) {
 
   // The stats page: /<slug> for the current season, /<slug>/sN for an earlier one.
   if (!g.who) return joinPage(slug);
-  // No Minecraft server linked to it yet: its owner goes on linking one, and there's nothing for anyone else to see.
+  // No Minecraft server linked to it yet: its owner goes on linking one, its other admins get the command, and
+  // there's nothing for anyone else to see.
   if (!isLinked(g.settings)) {
     if (account?.email === row.owner_email) return page(`/new?server=${encodeURIComponent(row.slug)}`);
-    return unlinkedPage({ name: row.name, slug: row.slug, signedIn: !!account, method: request.method });
+    return unlinkedPage({ name: row.name, slug: row.slug, signedIn: !!account, method: request.method, command: g.admin ? (await setupCode(env, row))?.command : null });
   }
   const current = currentSeason(g.settings);
   if (season[1] && (Number(season[1]) < 1 || Number(season[1]) >= current)) return new Response('Not found', { status: 404 });

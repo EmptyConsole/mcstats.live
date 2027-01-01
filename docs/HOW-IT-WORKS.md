@@ -1434,8 +1434,9 @@ there, the same each time, until the mod has sent something; then the page moves
   and stops working, unless it's a network's shared one. Only wrong codes are rate limited (30 in 10 minutes an address),
   since hosts put many servers behind one address. `POST /api/site/servers/<server>/key` still makes a key to put in the
   file by hand, for scripts and older mods.
-- **Until then there's no page** (`isLinked` in `src/accounts/expiry.js`): a server's address sends its owner to `/new` and shows
-  anyone else who may see it that it isn't linked yet (`src/pages/unlinked.js`). It isn't in the sitemap. The directory's
+- **Until then there's no page** (`isLinked` in `src/accounts/expiry.js`): a server's address sends its owner to `/new`, under the server's
+  own top bar with one tab, **Link mcstats.live mod** (`serverBar`). Its other admins get that bar and the command, and
+  anyone else who may see it is told that it isn't linked yet (`src/pages/unlinked.js`). It isn't in the sitemap. The directory's
   `servers.linked_at` is when the mod first sent something, said by the server's own object (`syncLinked`).
 
 To try the steps without signing in, run `wizard-preview` (`scripts/dev/wizard-preview.mjs`).

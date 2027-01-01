@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · automagicle · 3x commits
+## 2027-01-01 · automagicle · 4x commits
+
+### Linking a server: its admins see its own top bar, with Link mcstats.live mod as the tab
+
+#### Website
+
+- Until a server is linked, its admins see its name, that it's **Not linked**, and a **Link mcstats.live mod** tab at the top of the page. Admins who didn't make the page can now get the setup command there too.
 
 ### Servers and limits: see which servers are queued for deletion, and why
 
