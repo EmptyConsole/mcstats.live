@@ -24,7 +24,16 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · ShyGuyGameDev · 2x commits
+## 2026-12-31 · ShyGuyGameDev · 3x commits
+
+### Admin: on a phone, the row of sections shows the one you're on, and nothing runs off the side
+
+#### Website
+
+- On a phone, the row of Admin sections scrolls to the one you're on. It always started at Players, so on most pages you couldn't see where you were.
+- On small phones, **Chat and deaths**, **Analytics** and Liveview's list of players no longer run past the edge of the screen.
+- **Server**: the time zone menus' arrows are beside the region and place instead of on top of them. **Teams**: no stray circles on the ways to make teams that
+  aren't available.
 
 ### Activity: a server with many teams or groups no longer stretches the page on a phone
 

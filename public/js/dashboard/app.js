@@ -9877,6 +9877,9 @@ function adminTab(name) {
     else a.removeAttribute('aria-current');
   }
   markPins();
+  // on a phone the sections are one row of tabs, more than fit: the current one is scrolled to
+  const rail = $('.adm-rail-list'), here = rail?.querySelector('[aria-current="page"]');
+  if (here && rail.scrollWidth > rail.clientWidth) rail.scrollLeft += here.getBoundingClientRect().left - rail.getBoundingClientRect().left - (rail.clientWidth - here.offsetWidth) / 2;
   document.title = `${ADMIN_SECTIONS[name][1]} · ${LA('Admin')} · ${SITE}`;
   renderAdminBar();
   paintReach('admin', name);
