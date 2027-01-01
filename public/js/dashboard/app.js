@@ -1569,6 +1569,7 @@ const burstUp = (node) => fx.burst(node.getBoundingClientRect(), {
     const by = dark ? -0.08 + Math.random() * 0.26 : -0.16 + Math.random() * 0.24;
     return `hsl(${Math.round(h * 60)} ${Math.round(100 * Math.min(1, s * (0.65 + Math.random() * 0.6)))}% ${Math.round(100 * Math.min(0.9, Math.max(0.15, l + by)))}%)`;
   };
+  const isDark = () => getComputedStyle(document.documentElement).colorScheme === 'dark';
   const colorsAt = (target) => {
     const one = bkOf(BK.on)?.color;
     if (BK.on != null && one) return [one];
@@ -1607,7 +1608,7 @@ const burstUp = (node) => fx.burst(node.getBoundingClientRect(), {
     if (Math.hypot(x - from[0], y - from[1]) > 4 || !(t instanceof Element) || t.closest(CLICKABLE)) return; // dragged, or let go elsewhere
     if (!['auto', 'default'].includes(getComputedStyle(t).cursor) || onText(t, x, y)) return;
     if (fx.count() > MOST) return;
-    const dark = getComputedStyle(document.documentElement).colorScheme === 'dark';
+    const dark = isDark();
     const base = colorsAt(t).map(rgbOf);
     if (t.closest('.top')) fx.raise();
     const n = 14, turn = Math.random() * 6.28;
@@ -1618,6 +1619,36 @@ const burstUp = (node) => fx.burst(node.getBoundingClientRect(), {
       fx.spark(x - 1 + Math.cos(a) * 4, y - 1 + Math.sin(a) * 4, { colors: [shade(base[i % base.length], dark)], vx: [vx, vx], vy: [vy, vy], g: 90, life: [380, 850], size: [2, 4] });
     }
   });
+
+  // Dragging the mouse leaves a thin trail of them behind it, over anything at all: words being selected, a chart being moved, a
+  // link being carried off. Only the 3D views are left alone, where dragging looks around, and a finger, whose drag scrolls.
+  const GAP = 9; // pixels of the way between one and the next
+  let trail = null; // { x, y: where the last one was left, on: it's a drag by now, dark }
+  window.addEventListener('pointerdown', (e) => {
+    trail = e.pointerType !== 'touch' && e.isPrimary && e.button === 0 && !e.target.closest('.lv-stage, .rw-stage, .ld-stage, .p-model-canvas') && !reducedMotion()
+      ? { x: e.clientX, y: e.clientY, on: false, dark: isDark() } : null;
+  }, true);
+  const follow = (e) => {
+    if (!trail || !(e.target instanceof Element)) return;
+    const { x, y } = trail, dx = e.clientX - x, dy = e.clientY - y, far = Math.hypot(dx, dy);
+    if (far < (trail.on ? GAP : 5)) return;
+    trail.on = true;
+    const base = colorsAt(e.target).map(rgbOf);
+    if (e.target.closest('.top')) fx.raise();
+    const n = Math.min(40, Math.max(1, Math.floor(far / GAP))); // (a fast mouse is only heard from now and then: fill in the way between)
+    for (let i = 1; i <= n && fx.count() <= MOST; i++) {
+      const by = () => (Math.random() - 0.5) * 6;
+      fx.spark(x + (dx * i) / n + by(), y + (dy * i) / n + by(), {
+        colors: [shade(base[Math.floor(Math.random() * base.length)], trail.dark)], vx: [-22, 22], vy: [-28, 12], g: 60, life: [300, 750], size: [2, 3],
+      });
+    }
+    trail.x = e.clientX;
+    trail.y = e.clientY;
+  };
+  window.addEventListener('pointermove', (e) => { if (e.buttons & 1) follow(e); else trail = null; }, true);
+  // (a link or picture the browser itself is dragging: it says so with these instead)
+  window.addEventListener('dragover', follow, true);
+  for (const type of ['pointerup', 'dragend', 'drop', 'blur']) window.addEventListener(type, () => { trail = null; }, true);
 }
 const burstDown = (node) => fx.burst(node.getBoundingClientRect(), {
   colors: FX.red, count: 18, vx: [-60, 60], vy: [-30, 30], g: 160, life: [600, 1100], size: [2, 4],

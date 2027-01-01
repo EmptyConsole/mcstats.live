@@ -561,6 +561,9 @@ second, however quickly the clicks follow each other (app.js, "update effects").
 of that server's color; and on **Online now** (the tile and the box under it) with all servers shown, of every server's. A click that does
 anything gives off none: on a control, a link, a picture or text, one that opens, closes or picks something, or the end of a drag.
 
+Dragging the mouse leaves a trail of them, one every 9px, 2 to 3px and hardly moving, in the same colors. It goes over everything, text and controls
+too, except the 3D views, where a drag looks around. A finger leaves none, since its drag scrolls.
+
 ## Checklist for a new page or feature
 
 1. Wrap content in `.card` panels, 14px apart; use `.card-head`, `h2`, `.card-sub` for the header.
