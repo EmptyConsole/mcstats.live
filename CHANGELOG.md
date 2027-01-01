@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · automagicle
+## 2027-01-01 · automagicle · 2x commits
+
+### Combat: two more of Pixel Craft Network's death messages count
+
+#### Website
+
+- Lifesteal's `was doomed to fall` and `was skewered by a falling stalactite` are read as deaths.
 
 ### Combat: Pixel Craft Network's other kill and death messages count too
 

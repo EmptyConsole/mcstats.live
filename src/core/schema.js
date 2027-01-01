@@ -903,6 +903,16 @@ export const MIGRATIONS = [
       }
     },
   },
+  {
+    // Two more of its wordings, which turned up once the others had been read.
+    v: 35,
+    up(sql) {
+      for (const words of ['was doomed to fall', 'was skewered by a falling stalactite']) {
+        sql.exec(`INSERT INTO kill_formats (format, type, created_at, todo) SELECT ?1, 'death', ?2, (SELECT MAX(id) FROM chat)
+          FROM settings WHERE key = 'SLUG' AND value = 'pcsmp' AND NOT EXISTS (SELECT 1 FROM kill_formats WHERE format = ?1)`, `☠ {subject} ${words}`, Date.now());
+      }
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the
