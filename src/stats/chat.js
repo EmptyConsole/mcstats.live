@@ -1,7 +1,7 @@
 import { canonName, canonUuid, marks, playerGroup } from './aliases.js';
 import { deathInsert } from './combat.js';
 import { OPEN_ENDED } from './seasons.js';
-import { backendWhere } from './backends.js';
+import { backendWhere, EVERYWHERE, SHARED_ID_RE } from './backends.js';
 import { json, UUID_RE, ingestDenied, unmark } from '../core/util.js';
 import { hiddenByRules, loadRules } from './chatrules.js';
 import { tellRelay } from '../discord/relay.js';
@@ -212,7 +212,8 @@ export async function ingestChat(request, env) {
     // a death the server had no wording for arrives as its bare key ("death.attack.generic.item")
     const worded = e.kind === 'death' && name && RAW_DEATH_RE.test(text) ? await wordDeath(env.DB, name, e.death) : null;
     if (worded) rich = JSON.stringify(worded.rich);
-    rows.push([e.id, e.ts, e.kind, e.uuid ? e.uuid.toLowerCase() : null, name, worded ? worded.text : text, cleanDisplay(e.display), rich, ['web', 'admin', 'discord'].includes(e.via) ? e.via : null, env.BACKEND || '']);
+    rows.push([e.id, e.ts, e.kind, e.uuid ? e.uuid.toLowerCase() : null, name, worded ? worded.text : text, cleanDisplay(e.display), rich, ['web', 'admin', 'discord'].includes(e.via) ? e.via : null,
+      e.kind === 'system' && SHARED_ID_RE.test(e.id) ? EVERYWHERE : env.BACKEND || '']);
     if (e.kind === 'death' && name) deaths.push([e.id, { name, text: worded ? worded.text : text, rich: rich ? JSON.parse(rich) : null, death: e.death }]);
   }
 

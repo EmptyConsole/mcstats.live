@@ -24,6 +24,17 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2026-12-31 · ShyGuyGameDev
+
+### Mod 2.38.0: a network’s players get the mcstats.live message when they join it, not on every server, and the 15-minute one goes out everywhere at once
+
+#### Mod 2.38.0
+
+- The "This server's stats are tracked by mcstats.live" message after joining is sent when a player joins the network, not each time
+  they go from one of its servers to another. Every server of the network needs this version.
+- The same message to everyone every 15 minutes goes out on all of a network's servers at once, and the Chat log has it once, tagged
+  **All**, instead of once for each server. [Details](mod/CHANGELOG.md#2380-2026-12-31)
+
 ## 2026-12-31 · automagicle · 11x commits
 
 ### Internal pages: a change on the Changelog can have several tags, each in its own color, and you can edit them

@@ -853,6 +853,14 @@ export const MIGRATIONS = [
       sql.exec("UPDATE settings SET value = ? WHERE key = 'LAYOUT'", JSON.stringify(layout));
     },
   },
+  {
+    // Who left each of a network's servers in the last minute ({ uuid: unix seconds }), so the one they turn up on next can be
+    // told they only moved (src/stats/online.js, movedHere).
+    v: 31,
+    up(sql) {
+      if (!hasColumn(sql, 'backend_online', 'gone')) sql.exec('ALTER TABLE backend_online ADD COLUMN gone TEXT');
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the

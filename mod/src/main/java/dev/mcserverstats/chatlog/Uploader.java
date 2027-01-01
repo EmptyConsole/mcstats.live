@@ -24,6 +24,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
@@ -75,6 +76,8 @@ final class Uploader {
 	private volatile long linkDownLast;
 	// this server's pages on the dashboard, as the last upload that got in said (X-MCS-Page, 2.7.1); null until then
 	private volatile String page;
+	// told who came from another of the network's servers, from the online list's answer (2.38.0)
+	private volatile Consumer<List<UUID>> moved;
 	private long nextAttempt;
 	private long backoff;
 	private String lastWarning;
@@ -118,8 +121,17 @@ final class Uploader {
 	// death: for a death message, how it happened ({ cause, killer?, killer_uuid?, mob?, weapon? }).
 	void add(String kind, UUID uuid, String name, JsonArray display, JsonArray rich, String text, String via, JsonObject death) {
 		if (text == null || text.isBlank()) return;
+		enqueue(runId + "-" + seq.incrementAndGet(), kind, uuid, name, display, rich, text, via, death);
+	}
+
+	// A server message every server of a network sends at once (2.38.0): they give it the same id, so the dashboard keeps it once.
+	void addShared(String id, String text) {
+		enqueue(id, "system", null, null, null, null, text, null, null);
+	}
+
+	private void enqueue(String id, String kind, UUID uuid, String name, JsonArray display, JsonArray rich, String text, String via, JsonObject death) {
 		JsonObject e = new JsonObject();
-		e.addProperty("id", runId + "-" + seq.incrementAndGet());
+		e.addProperty("id", id);
 		e.addProperty("ts", System.currentTimeMillis());
 		e.addProperty("kind", kind);
 		if (uuid != null) e.addProperty("uuid", uuid.toString());
@@ -146,6 +158,11 @@ final class Uploader {
 
 	void packAssets(Function<String, PackLooks.Asset> source) {
 		packAssets = source;
+	}
+
+	// Called on the upload thread, with the players on the last list who were on another server of this network just before.
+	void onMoved(Consumer<List<UUID>> to) {
+		moved = to;
 	}
 
 	// Called from the server thread.
@@ -327,7 +344,10 @@ final class Uploader {
 		Reply r = post(config.url().replaceFirst("/chat/?$", "/online"), report, timeout);
 		if (r == null) return;
 		boolean done = r.status() >= 200 && r.status() < 300;
-		if (done) noteLink(r.body());
+		if (done) {
+			noteLink(r.body());
+			noteMoved(r.body());
+		}
 		if (done || r.status() == 400 || r.status() == 404 || r.status() == 413) {
 			if (!done && r.status() != 404) ChatLogMod.LOG.error("Dashboard rejected the online list (HTTP {}): {}", r.status(), trim(r.body()));
 			synchronized (this) {
@@ -351,6 +371,19 @@ final class Uploader {
 				linkDownLast = now;
 			}
 		} catch (RuntimeException ignored) { } // not JSON: nothing to go on
+	}
+
+	// And on a network "moved": the players on the list who came from another of its servers (2.38.0).
+	private void noteMoved(String body) {
+		Consumer<List<UUID>> to = moved;
+		if (to == null) return;
+		try {
+			JsonElement list = JsonParser.parseString(body).getAsJsonObject().get("moved");
+			if (list == null || !list.isJsonArray()) return;
+			List<UUID> ids = new ArrayList<>();
+			for (JsonElement e : list.getAsJsonArray()) ids.add(UUID.fromString(e.getAsString()));
+			to.accept(ids);
+		} catch (RuntimeException ignored) { } // not JSON, or not ids: nobody is known to have moved
 	}
 
 	// How long, up to the dashboard's latest answer, it has said it doesn't have the web chat connection

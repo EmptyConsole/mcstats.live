@@ -35,8 +35,33 @@ function cleanCatalog(list) {
     ...(text(g.prefix, 24) && { prefix: text(g.prefix, 24) }),
   }));
 }
+// Someone who left one of a network's servers this recently and is now on another moved there (a resource pack can take a
+// while to load on the way).
+const MOVE_SECONDS = 60;
 // A report older than this isn't trusted (the mod sends one at least every 20 seconds while running).
 export const ONLINE_FRESH_SECONDS = 75;
+
+// Who came to this backend from another of the network's, and who has just left this one. lists: every backend's row from
+// before this list. Someone moved if another backend still has them on its list (theirs can come after this one) or said
+// within MOVE_SECONDS that they'd left. It's the same answer when the mod sends a list again. Nothing on a single server.
+//   -> { moved: [uuids], gone: { uuid: when, unix seconds } or null }
+function movedHere(lists, backend, ids, now) {
+  const parsed = (s, none) => { try { return JSON.parse(s) ?? none; } catch { return none; } };
+  const others = lists.filter((r) => r.backend !== backend);
+  if (!others.length) return { moved: [], gone: null };
+  const fresh = (r) => now - r.ts <= ONLINE_FRESH_SECONDS;
+  const recent = (r) => Object.entries(parsed(r.gone, {})).filter(([, ts]) => now - ts <= MOVE_SECONDS);
+  const elsewhere = new Set();
+  for (const r of others) {
+    if (fresh(r) && !r.stopping) for (const p of parsed(r.players, [])) elsewhere.add(p.uuid);
+    for (const [uuid] of recent(r)) elsewhere.add(uuid);
+  }
+  const own = lists.find((r) => r.backend === backend);
+  const gone = own ? Object.fromEntries(recent(own)) : {};
+  if (own && fresh(own)) for (const p of parsed(own.players, [])) gone[p.uuid] = now;
+  for (const uuid of ids) delete gone[uuid];
+  return { moved: [...ids].filter((uuid) => elsewhere.has(uuid)), gone: Object.keys(gone).length ? gone : null };
+}
 
 export async function ingestOnline(request, env) {
   // the mod's key for this server was checked before the request got here (src/core/tenant.js)
@@ -64,9 +89,11 @@ export async function ingestOnline(request, env) {
     ? body.afk_after : null;
   const keepAfk = afkAfter != null && afkOn(env);
   const stopped = new Map();
+  const backend = env.BACKEND || '';
+  const lists = (await env.DB.prepare('SELECT backend, ts, players, stopping, gone FROM backend_online').all()).results;
   if (keepAfk) {
     try {
-      const before = await env.DB.prepare('SELECT players FROM backend_online WHERE backend = ?').bind(env.BACKEND || '').first();
+      const before = lists.find((r) => r.backend === backend);
       for (const p of JSON.parse(before?.players || '[]')) if (Number.isFinite(p.afk)) stopped.set(p.uuid, p.afk);
     } catch { /* nothing kept, or unreadable: they start from this list */ }
   }
@@ -98,13 +125,13 @@ export async function ingestOnline(request, env) {
   if (!hides) for (const p of players) delete p.vanished;
   const stopping = body.stopping === true;
   // (a list sent on the way down says nothing of AFK: what the last one said about afk_after stays)
-  const backend = env.BACKEND || '';
+  const { moved, gone } = movedHere(lists, backend, stopping ? new Set() : ids, now);
   const perf = stopping ? null : cleanPerf(body.perf);
   await env.DB.prepare(
-    `INSERT INTO backend_online (backend, ts, players, stopping, afk_after, perf) VALUES (?5, ?1, ?2, ?3, ?4, ?6)
-     ON CONFLICT(backend) DO UPDATE SET ts = excluded.ts, players = excluded.players, stopping = excluded.stopping, perf = excluded.perf,
+    `INSERT INTO backend_online (backend, ts, players, stopping, afk_after, perf, gone) VALUES (?5, ?1, ?2, ?3, ?4, ?6, ?7)
+     ON CONFLICT(backend) DO UPDATE SET ts = excluded.ts, players = excluded.players, stopping = excluded.stopping, perf = excluded.perf, gone = excluded.gone,
        afk_after = CASE WHEN excluded.stopping = 1 THEN afk_after ELSE excluded.afk_after END`
-  ).bind(now, JSON.stringify(stopping ? [] : players), stopping ? 1 : 0, afkAfter, backend, perf && JSON.stringify(perf)).run();
+  ).bind(now, JSON.stringify(stopping ? [] : players), stopping ? 1 : 0, afkAfter, backend, perf && JSON.stringify(perf), gone && JSON.stringify(gone)).run();
   // the game's own counts (mod 2.19.0): blocks mined and placed and mobs killed, for whoever's changed (src/stats/gamestats.js);
   // and how the server is running (src/stats/perf.js). Neither is worth refusing the list over.
   if (stats.length) await ingestStats(env.DB, hides ? stats : stats.map((s) => ({ ...s, vanished: false })), now, backend).catch((err) => console.error('stats:', err.message));
@@ -123,7 +150,8 @@ export async function ingestOnline(request, env) {
   }
   // link: whether the dashboard holds the mod's web chat connection (mod 1.7.1 reconnects when it doesn't)
   const link = stopping ? null : await env.TENANT_SELF.live.linked(env);
-  return json({ ok: true, players: stopping ? 0 : players.length, ...(link == null ? {} : { link }) });
+  // moved: players on this list who came from another of the network's servers, who the mod doesn't greet again (mod 2.38.0)
+  return json({ ok: true, players: stopping ? 0 : players.length, ...(link == null ? {} : { link }), ...(moved.length && { moved }) });
 }
 
 // The mod's latest lists, every backend's that's recent enough to trust, taken together:

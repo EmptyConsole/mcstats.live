@@ -1259,6 +1259,13 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   (`snapshot_backends`); and which backend each chat line, death, gear upload and advancement came from (a `backend`
   column on each). The table `backends` has each one's name and colour on the page, whether it's hidden, when it was
   first and last heard from, and whether it used the shared or a locked key.
+- **Moving between servers.** The answer to a backend's online list names the players on it who came from another (`moved`;
+  `movedHere` in `src/stats/online.js`): those another backend still lists, or said had left within the last minute (`backend_online.gone`).
+  The mod (2.38.0) doesn't send them the "tracked by mcstats.live" message again. Without an answer within its 5 seconds, it does.
+- **Messages from the whole network.** The mod's message to everyone every 15 minutes goes out on every backend at once (2.38.0:
+  15-minute rounds of the clock, starting at a moment worked out from the page's address), logged by each under the same id
+  (`notice-<round>`). The chat log so keeps it once, with `*` as its backend (`EVERYWHERE` in `src/stats/backends.js`), tagged **All**.
+  With one server picked it isn't shown.
 - **Reading one backend.** `?backend=<id>` on `/api/leaderboard` (from `stints`), `/api/snapshots`, `/api/hourly`,
   `/api/sessions`, `/api/chat`, `/api/chat/search`, `/api/combat` and `/api/combat/log` gives that backend's figures. On `/api/status`
   it does for the season's totals (players seen, time played; `backendTotals`), and on `/api/insights` for all of it (this week vs last week, new and

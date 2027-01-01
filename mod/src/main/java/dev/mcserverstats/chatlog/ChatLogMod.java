@@ -203,6 +203,7 @@ public final class ChatLogMod {
 		// notice_every_15_minutes=false; notice_first_join_only=true keeps the one after a join to a player's first)
 		notice = new TrackingNotice(this::page, this::unlogged, this::noticeToEveryone, () -> uploader.config().noticeEvery15Minutes(),
 				() -> uploader.config().noticeFirstJoinOnly());
+		uploader.onMoved(notice::moved); // not again for a player who only changed servers on a network (2.38.0)
 	}
 
 	// This server's pages on the dashboard ("https://…/<server>/"), or null while nobody has said: the web chat
@@ -457,8 +458,9 @@ public final class ChatLogMod {
 
 	// The "tracked by mcstats.live" message everyone on got (TrackingNotice): always logged as a server message,
 	// whatever system_messages says, since it's how the chat log shows players were told (2.9.2).
-	private void noticeToEveryone(MinecraftServer s, Component message) {
-		systemMessage(s, message, null, null);
+	// id: the same on every server of a network, which all send it at once, so the chat log has it once (2.38.0).
+	private void noticeToEveryone(String id, Component message) {
+		uploader.addShared(id, message.getString());
 	}
 
 	// Where Liveview connects: /api/ingest/liveview next to the chat url, with the same token. Null until

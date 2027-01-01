@@ -327,8 +327,11 @@ Chat and deaths → Web chat).
 Once the server is connected, players hear "[mcstats.live] This server's stats are tracked by mcstats.live. See them at <its page>",
 with a second line inviting them to link a server of their own (2.5.0).
 
-- **5 seconds after joining**, to that player. This one is always sent, and isn't logged.
-- **Every 15 minutes**, to everyone on. It goes in the chat log as a server message, even with `system_messages=false`.
+- **5 seconds after joining**, to that player. It can't be turned off, and isn't logged. On a network it's sent when a player joins the network,
+  not when they go from one of its servers to another (2.38.0 on the server they go to, each with its own `backend=` name). If the dashboard
+  doesn't say in time where they came from, it's sent.
+- **Every 15 minutes**, to everyone on. It goes in the chat log as a server message, even with `system_messages=false`. It goes by the clock, so
+  a network's servers all send it at once, and the chat log has it once, tagged All (2.38.0).
   `notice_every_15_minutes=false` stops it (2.20.0).
 
 The link comes from the dashboard, in the web chat connection's greeting and with every upload (the `X-MCS-Page` response header), so it shows with
@@ -693,17 +696,17 @@ The first should say `Signature Verified Successfully`, the second `OK` beside y
 
 The signature says a jar came from us. To check that it was built from the code in this repository, build the same version and
 compare. The [Terms](https://mcstats.live/terms) allow building and decompiling the mod for this. You need Git and JDK 25
-(Eclipse Temurin is what releases are built with). For the Paper jar of 2.37.0 for Minecraft 1.21.4:
+(Eclipse Temurin is what releases are built with). For the Paper jar of 2.38.0 for Minecraft 1.21.4:
 
 ```bash
-git clone --branch v2.37.0 --depth 1 https://github.com/EmptyConsole/mcstats.live.git
+git clone --branch v2.38.0 --depth 1 https://github.com/EmptyConsole/mcstats.live.git
 cd mcstats.live/mod
 ./gradlew :paper-1.21.4:build      # Fabric: ./gradlew :1.21.4:build   Forge: ./gradlew -p forge :1.21.4:build
-shasum -a 256 paper/1.21.4/build/libs/mcstats-paper-2.37.0+mc1.21.4.jar
+shasum -a 256 paper/1.21.4/build/libs/mcstats-paper-2.38.0+mc1.21.4.jar
 ```
 
 The Fabric jar is in `versions/<mc>/build/libs/` and the Forge one in `forge/<mc>/build/libs/`. The SHA-256 should be the one for
-that jar in `mcstats-2.37.0-SHA256SUMS` on the [release](https://github.com/EmptyConsole/mcstats.live/releases), and the same as
+that jar in `mcstats-2.38.0-SHA256SUMS` on the [release](https://github.com/EmptyConsole/mcstats.live/releases), and the same as
 `shasum -a 256` gives for the jar on your server. If it isn't, first check the tag and the JDK, since another JDK can compile the same
 code to different bytes. If it still differs, tell us at consoleempty@gmail.com.
 

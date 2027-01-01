@@ -24,6 +24,10 @@ import { scopeSql } from './seasons.js';
 export const BACKEND_RE = /^[a-z0-9_-]{1,24}$/;
 export const MAX_BACKENDS = 24;
 const MAX_NAME = 32;
+// What chat.backend says for a line that came from the whole network: the mod's message to everyone every 15 minutes, which its
+// servers all send at once under one id (mod 2.38.0), so it's stored once. Never a backend's name (BACKEND_RE).
+export const EVERYWHERE = '*';
+export const SHARED_ID_RE = /^notice-\d{1,12}$/;
 
 // '' for none, the name when it's a good one, null when it isn't.
 export function cleanBackend(v) {

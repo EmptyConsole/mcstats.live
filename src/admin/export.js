@@ -14,6 +14,7 @@
 // Each item reads in the order of a key it can carry on from (an id, a time or a name), so a page is a bounded read.
 
 import { json } from '../core/util.js';
+import { EVERYWHERE } from '../stats/backends.js';
 import { canonName, canonUuid } from '../stats/aliases.js';
 import { notHidden } from '../stats/hidden.js';
 import { POLL_SECONDS } from '../stats/poll.js';
@@ -248,7 +249,7 @@ const ITEMS = {
          FROM chat c WHERE c.id > ? AND c.ts_ms >= ? AND c.ts_ms < ? AND (c.name IS NULL OR ${keep(p, 'c.name')}) ORDER BY c.id LIMIT ${PAGE}`
       ).bind(Number(p.cursor) || 0, p.from * 1000, p.to * 1000).all();
       return {
-        rows: results.map((r) => [r.ts_ms, r.kind, r.shown, r.uuid, r.text, r.backend || null, r.hidden ? 'yes' : 'no', 'mcstats']),
+        rows: results.map((r) => [r.ts_ms, r.kind, r.shown, r.uuid, r.text, r.backend === EVERYWHERE ? 'all' : r.backend || null, r.hidden ? 'yes' : 'no', 'mcstats']),
         next: results.length < PAGE ? null : String(results[results.length - 1].id),
       };
     },

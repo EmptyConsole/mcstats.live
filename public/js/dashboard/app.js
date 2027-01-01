@@ -310,8 +310,9 @@ const bkOf = (id) => BK.list.find((b) => b.id === (id ?? ''));
 const BK_PATHS = /^\/api\/(status|insights|leaderboard|snapshots|hourly|sessions|mobkills|combat|combat\/log|chat|chat\/search)(\?|$)/;
 // a small coloured tag saying which server something happened on, on a network (null otherwise, or for one
 // server's own page when that's the one picked)
+// ('*': on all of them at once, src/stats/backends.js EVERYWHERE)
 function bkTag(id, { always = false } = {}) {
-  const b = bkOf(id);
+  const b = id === '*' && BK.list.length > 1 ? { name: L('All'), color: 'var(--series-1)' } : bkOf(id);
   if (!b || (BK.on != null && !always)) return null;
   return el('span', { class: 'bk-tag', style: `--bk:${b.color}`, text: b.name });
 }

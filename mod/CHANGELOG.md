@@ -27,6 +27,20 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+# 2026-12-31 · ShyGuyGameDev
+
+## 2.38.0 (2026-12-31)
+
+On a network, players get the "tracked by mcstats.live" message when they join the network, not each time they change servers, and the one every 15 minutes goes out on all its servers at once.
+
+### Networks
+
+- **No repeat when changing servers.** The message 5 seconds after joining is skipped for a player who was on another of the network's servers in the last minute. Update the mod on every server of the network, since each one sends its own message, and give each its own `backend=` name.
+- **It works with `notice_first_join_only=true` too.** A new player who goes on to another server right away no longer gets it there as well.
+- **If the website doesn't answer within those 5 seconds, the message is sent** as before.
+- **The message every 15 minutes comes at the same moment on every server.** It goes by the clock instead of by when each server started, so every server's clock should be right.
+- **It's in the chat log once, tagged All**, instead of once for each server. Servers on an older version still add their own lines until they're updated. It no longer matters when a single server was started either.
+
 # 2026-12-29 · ShyGuyGameDev
 
 ## 2.37.0 (2026-12-29)

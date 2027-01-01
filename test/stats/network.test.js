@@ -57,6 +57,60 @@ describe('backends', () => {
     expect(status.backends.map((b) => [b.id, b.online]).sort()).toEqual([['lobby', 1], ['survival', 1]]);
   });
 
+  it('tells the mod who came from another of the network’s servers, and nobody else', async () => {
+    const s = await makeServer('net-moved');
+    const key = await newKey(s);
+    const moved = async (players, backend) => (await (await online(key, players, backend)).json()).moved;
+    // (ages what a backend said, as if it had been said `secs` ago)
+    const age = (secs) => runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), (_o, state) => {
+      const sql = state.storage.sql;
+      for (const r of sql.exec('SELECT backend, gone FROM backend_online').toArray()) {
+        const gone = r.gone && JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(r.gone)).map(([u, ts]) => [u, ts - secs])));
+        sql.exec('UPDATE backend_online SET ts = ts - ?, gone = ? WHERE backend = ?', secs, gone, r.backend);
+      }
+    });
+    expect(await moved([STEVE, ALEX], 'lobby')).toBeUndefined(); // joined the network
+    expect(await moved([], 'survival')).toBeUndefined();
+
+    // the new server's list comes before the old one's, and again when the mod sends it again
+    expect(await moved([STEVE], 'survival')).toEqual([STEVE.uuid]);
+    expect(await moved([STEVE], 'survival')).toEqual([STEVE.uuid]);
+    // the old one's comes first
+    expect(await moved([], 'lobby')).toBeUndefined();
+    expect(await moved([STEVE, ALEX], 'survival')).toEqual([STEVE.uuid, ALEX.uuid]);
+
+    // a server that stops sends its players on to another
+    await age(70);
+    await online(key, [STEVE], 'survival');
+    await send(key, '/api/ingest/online', { players: [], stopping: true }, 'survival');
+    expect(await moved([STEVE], 'lobby')).toEqual([STEVE.uuid]);
+
+    // left the network and came back later, on another server or the same one
+    await online(key, [], 'lobby');
+    expect(await moved([STEVE], 'lobby')).toEqual([STEVE.uuid]); // (survival's minute isn't up)
+    await online(key, [], 'lobby');
+    await age(61);
+    expect(await moved([STEVE], 'survival')).toBeUndefined();
+    expect(await moved([ALEX], 'lobby')).toBeUndefined();
+  });
+
+  it('keeps what every server says at once one time, as the whole network’s', async () => {
+    const s = await makeServer('net-notice');
+    const key = await newKey(s);
+    const notice = { id: 'notice-1984321', kind: 'system', name: null, uuid: null };
+    for (const b of ['lobby', 'survival', 'creative']) expect((await chat(key, 'tracked by mcstats.live', b, notice)).status).toBe(200);
+    await chat(key, 'Restarting soon', 'lobby', { kind: 'system', name: null, uuid: null });
+    await chat(key, 'not a notice', 'lobby', { id: 'notice-1984322' }); // (what a player says is always its own server's)
+    const all = await (await call(`/${s.slug}/api/chat`, { cookie: s.cookie })).json();
+    expect(all.messages.map((m) => [m.text, m.backend])).toEqual([['tracked by mcstats.live', '*'], ['Restarting soon', 'lobby'], ['not a notice', 'lobby']]);
+  });
+
+  it('a single server is never told anyone moved', async () => {
+    const s = await makeServer('net-unmoved');
+    const key = await newKey(s);
+    for (const players of [[STEVE], [], [STEVE]]) expect((await (await online(key, players)).json()).moved).toBeUndefined();
+  });
+
   it('refuses a backend name it can’t use', async () => {
     const s = await makeServer('net-badname');
     const key = await newKey(s);
