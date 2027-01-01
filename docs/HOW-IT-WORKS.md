@@ -1608,7 +1608,7 @@ engines are kept out (`X-Robots-Tag`, a robots tag, and `/robots.txt`). `/site-a
 | `/internal/github` | who has been committing |
 | `/internal/servers` | **Servers and limits**: every server with its tier, when its mod was last heard from (or **never linked**) and what it has used of its [limits](#usage-limits). Tier, single limits, and whether it's under **Our partners** on the landing page are changed here |
 | `/internal/servers/partners` | its second part, **Partners**: the order of the servers on the landing page, and which two are on `/join`. Seen and changed by the same accounts |
-| `/internal/changelog` | **Changelog**: every commit, with filters for time, website or mod, section, and who. |
+| `/internal/changelog` | **Changelog**: every commit, with its tags, and filters for time, website or mod, tag, and who. Whoever was given the page can change a commit's tags |
 | `/internal/roles` | which accounts see which of these, and who may change servers: super admins only |
 
 **Who gets in**: the super admins (`SUPER_ADMIN_EMAIL`), and the accounts they let in (`internal_access`), signed in to their mcstats account. Anyone else gets a plain **Not authorized** page
@@ -1622,8 +1622,11 @@ out and gets **Not authorized**, as does anyone who opens the link after that. *
 **Private servers** are listed too, but by name, address and what they've used of their limits, which is all their objects send. Nothing else about them is there.
 
 **The changelog** (`public/js/site/internal.js`) has each commit on `main`, those in a row by one person on one day in one panel, read from GitHub by the browser as GitHub stats does (no token, 60 requests an hour, kept in the browser and
-asked for again after 5 minutes). **Changelog notes** under a commit are the bullets it added or changed in `CHANGELOG.md`, read from its diff when opened. The part of the site a commit is about is the first
-one its message mentions (`AREAS`), and dates are in the reader's own time zone. A mod release links to its notes on GitHub. The filters are in the page's address, so a view can be linked to.
+asked for again after 5 minutes). **Changelog notes** under a commit are the bullets it added or changed in `CHANGELOG.md`, read from its diff when opened. Dates are in the reader's own time zone. A mod release links to its notes on GitHub. The filters are in the page's address, so a view can be linked to.
+
+A commit's **tags** say which parts of the site it's about, each in a color of its own, and it can have several. **Edit tags** changes them for everyone who sees the page (`changelog_tags` in the DIRECTORY,
+`src/site/changelogtags.js`); whoever only has a temporary link can't. Without a change there, commits up to 2026-12-31 have the tags they were given by hand (`REVIEWED` in that file), and later ones every part of the
+site their first line mentions, or else the first one the rest of the message does (`TAGS` in `internal.js`).
 
 **Our partners** on the landing page (`src/site/partners.js`): two banners were made by hand in `public/index.html`, marked with their server's id, and the Worker takes one out when it isn't
 chosen. Their descriptions are the servers' own (Admin → Server), over the words in the page, which show only when a server has none; their addresses, icons, tags and links are the page's. Any other chosen server gets one made from its own name, icon, description and address. Only a public server's shows. Their order is `server_limits.position`. `/join` has two under its form, as small links to their pages: the landing page's first two, until others are picked (any public servers; `site_settings` `join_partners`). A change shows within a minute.

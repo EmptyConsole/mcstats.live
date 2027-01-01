@@ -167,7 +167,7 @@
     .in-roles td, .in-roles th { text-align: center; }
     .in-roles td:first-child, .in-roles th:first-child { text-align: left; }
     /* Changelog: the filters, then a panel for each run of commits by one person on one day, with the date on the left */
-    .cl-area:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+    .cl-tag:focus-visible, .cl-edit:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
     .cl-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
     .cl-tools label { display: grid; gap: 3px; font-size: 12px; font-weight: 600; color: var(--ink-2); min-width: 0; }
     .cl-tools .cl-search { flex: 1 1 200px; }
@@ -206,9 +206,17 @@
     .cl-text a { color: var(--series-1); }
     .cl-text code { padding: 0 4px; font-size: .92em; background: var(--surface-2); }
     .cl-breaking .cl-text { box-shadow: -3px 0 0 var(--critical); padding-left: 10px; }
-    .cl-area { flex: none; padding: 1px 6px; border: 0; font-family: inherit; cursor: pointer; }
-    .cl-area:hover { color: var(--ink); text-decoration: underline; }
-    .cl-area[aria-pressed="true"] { background: color-mix(in srgb, var(--series-1) 22%, var(--surface-2)); color: var(--ink); }
+    /* a tag, in the color of what it's about (TAGS in internal.js) */
+    .cl-tag { flex: none; padding: 3px 9px; border: 0; font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.4; color: var(--ink); background: color-mix(in srgb, var(--tag, var(--muted)) 30%, var(--surface-2)); box-shadow: inset 3px 0 0 var(--tag, var(--muted)); cursor: pointer; }
+    .cl-tag:hover { background: color-mix(in srgb, var(--tag, var(--muted)) 44%, var(--surface-2)); }
+    .cl-tag[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--tag, var(--muted)), inset 0 0 0 2px var(--tag, var(--muted)); }
+    .cl-tags .sa-tag { padding: 3px 8px; font-size: 13px; line-height: 1.4; }
+    .cl-edit { padding: 2px 0; border: 0; background: none; font: inherit; font-size: 12.5px; color: var(--muted); cursor: pointer; }
+    .cl-edit:hover { color: var(--ink); text-decoration: underline; }
+    .cl-editor { flex: 1 1 100%; min-width: 0; padding: 12px; background: var(--surface-2); }
+    .cl-editor .cl-tags { margin-top: 0; }
+    .cl-editor .cl-tag[aria-pressed="false"] { color: var(--ink-2); background: var(--surface); }
+    .cl-save { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     @media (max-width: 720px) {
       .cl-tools label { flex: 1 1 130px; }
       .cl-tools .cl-search { flex-basis: 100%; }

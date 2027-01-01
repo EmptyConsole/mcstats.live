@@ -24,7 +24,16 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · automagicle · 10x commits
+## 2026-12-31 · automagicle · 11x commits
+
+### Internal pages: a change on the Changelog can have several tags, each in its own color, and you can edit them
+
+#### Website
+
+- On **Changelog**, sections are now called tags, and a change can have several, like Combat and Networks. Every change so far was gone through and tagged.
+- Tags are bigger, and each has a color that goes with what it's about.
+- **Edit tags** under a change picks its tags by hand, for everyone who sees the page. Whoever only has a temporary link can't.
+- New tags: **Look and feel**, **Import and export**, and **Docs and code**. **The mod itself** is now **Mod**, and every mod release has it.
 
 ### Chat log: new messages come straight to open pages, and the site makes far fewer requests behind the scenes
 

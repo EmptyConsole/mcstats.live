@@ -78,6 +78,7 @@ src/site/               the site's own API and pages, not any one server's
   internal.js, insiders.js      /internal/*: the operators' pages (analytics, performance, github, servers, roles) and who gets into which
   performance.js        /internal/performance: Cloudflare's numbers for the site (CF_STATS_TOKEN), its monthly allowances and where they're heading.
                         A new Durable Object class gets its namespace id in PARTS there
+  changelogtags.js      the tags on /internal/changelog: the ones gone through by hand, and changing a commit's
   partners.js           which partner banners the landing page shows (chosen on /internal/servers)
   siteanalytics.js, sitecounts.js, census.js      the site's own analytics (operators only), hourly cron
   ops.js                operator-only routes (OPS_TOKEN) for scripts/legacy/copy-tenant.mjs and scripts/dev/fake-*.mjs
@@ -397,8 +398,9 @@ dashboard tells them to update whenever the number is newer than theirs:
 
 Operators read `/internal/changelog`, which lists every commit on GitHub (public/js/site/internal.js reads them), each headed
 by its commit message (commits in a row by one person on one day share a panel), with the lines it added to CHANGELOG.md under **Changelog notes**. So the commit message is
-what they see first, and a change's bullets belong in its own commit. The section a commit is filed under is the first part of the
-site its message mentions: start it with the page's name ("Chat log: …"). A new part of the site gets a line in `AREAS` there.
+what they see first, and a change's bullets belong in its own commit. A commit's tags are the parts of
+the site its first line mentions: start it with the page's name ("Chat log: …") and name the others it's about ("Combat: on a network, …"). They can be
+changed on the page. A new part of the site gets a line in `TAGS` there and its id in `TAG_IDS` in src/site/changelogtags.js.
 
 How to keep CHANGELOG.md:
 

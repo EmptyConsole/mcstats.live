@@ -498,7 +498,7 @@ bar, what's used, and a verdict in words after a square (`--good`, `--warning`, 
 going live is a 2px `--ink-2` tick on the axis.
 
 **Changelog** has the filters in a card, then the commits, newest first. Commits in a row by one person on one day share a card, with how many in its top right corner ("5x commits", when there's more than one) and a 1px `--grid` line between them. The date is in pixel type on the
-left, with the person and the mod versions made in those commits under it, staying in view while you scroll, and each commit's message on the right as its heading, 80 characters wide at most, with its section under it as a small tag that filters by it. Its changelog notes are closed until asked for; a breaking change in them has a 3px
+left, with the person and the mod versions made in those commits under it, staying in view while you scroll, and each commit's message on the right as its heading, 80 characters wide at most, with its tags under it, each filtering by itself. A tag is 13px ink on 30% of its own color over `--surface-2`, with a 3px edge of that color, and the one filtered by has a 2px outline of it; the colors go with what they're about (`TAGS` in `internal.js`: the sky for the home page, red for combat, Discord's own). **Edit tags** opens every tag in the row's place, those it has in color. Its changelog notes are closed until asked for; a breaking change in them has a 3px
 `--critical` edge. Whose commit it is is a 4px line beside it and a square by the name, in the person's color from GitHub stats (above); the name itself stays in ink.
 
 ## Extensions

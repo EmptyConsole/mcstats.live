@@ -216,41 +216,47 @@
   const WHEN = [['all', 'All time'], ['1', 'Today'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['pick', 'Pick dates…']];
   // each person's color, the same as on GitHub stats (GH_COLORS in site-analytics.js)
   const COLORS = { automagicle: 'var(--sa-orange)', ShyGuyGameDev: 'var(--sa-purple)', HFang1012: 'var(--sa-yellow)' };
-  // What a commit is about: the first of these its message mentions; two that start at the same place go by this order, which is why
-  // "Admin → Liveview" is Liveview and Admin comes last. A new part of the site gets a line here.
-  const AREAS = [
-    ['internal', 'Internal pages', /site analytics|github stats|(the |site’s |site's )?internal pages|\/internal\b|the changelog|google analytics/i],
-    ['home', 'Home page', /(the )?(home|front|landing) page|our partners|check any server|search engines/i],
-    ['liveview', 'Liveview', /(admin → )?liveview|world caching|saved locations?|a location\b|cache (now|again)|following a player/i],
-    ['moderation', 'Moderation', /(admin → )?moderation|rewinds?\b|anticheats?/i],
-    ['analytics', 'Analytics', /(admin → )?analytics|how far new players|new players\b|players gained|\bfunnel/i],
-    ['discord', 'Discord', /(admin → )?discord|the bot\b|slash commands/i],
-    ['extensions', 'Extensions and RPG', /(admin → )?extensions?\b|add-ons?\b|mmocore|wystern\w*|\brpg\b|\beggs?\b|\bmoney\b|bount(y|ies)|professions?/i],
-    ['chat', 'Chat', /(admin → )?chat\b|web chat|whispers?\b/i],
-    ['combat', 'Combat', /combat|deaths?\b|\bkills?\b/i],
-    ['teams', 'Teams and seasons', /(admin → )?(teams?|seasons?)\b|by team|luckperms groups|guilds?\b|rosters?\b/i],
-    ['networks', 'Networks', /(admin → )?networks?\b|`?backend=/i],
-    ['accounts', 'Accounts and roles', /(admin → )?roles?\b|your servers|join(ing a server| links?| page| password)|sign(ed|ing)?[ -]in|accounts?\b|\bemails?\b/i],
-    ['security', 'Security', /(the )?security page|\/security\b|signed releases/i],
-    ['setup', 'Setting up a server', /(setting up|linking|making) a server|the setup|\/new\b/i],
-    ['players', 'Player pages', /player(['’]s)? (pages?|profiles?|model|card)|profiles?\b|character card|equipment|\bgear\b|\barmou?r\b|tooltips?\b|enchant\w*|advancements?|custom items|\bskins?\b/i],
-    ['activity', 'Activity', /activity|players online|online now|who['’]s online|as online|online (list|bar)|leaderboards?|busiest times|retention|\bafk\b|charts?\b|graphs?\b|heatmap|players seen|total played|this week vs/i],
-    ['languages', 'Languages and time zones', /languages?\b|time zones?\b|translat\w*/i],
-    ['mod', 'The mod itself', /the mod\b|\bjars?\b|config file|`\/mcstats|\/mcstats\b|\b(fabric|paper|forge)\b|mod updates?|update notices?|lag spikes/i],
-    ['admin', 'Admin', /admins?\b|layout & ui|usage limits?|performance/i],
+  // The tags: [id, name, color, what in a message means it]. A commit can have several. Someone may have picked them here (Edit tags), and the
+  // older ones were all gone through by hand; the rest get every one their first line mentions, in that order, or else the
+  // first one the rest of the message does (src/site/changelogtags.js, which has the same ids). Two that start at the same place go by this
+  // order, which is why "Admin → Liveview" is Liveview first. A new part of the site gets a line here and its id there.
+  const TAGS = [
+    ['internal', 'Internal pages', '#78859a', /site analytics|github stats|(the |site’s |site's )?internal pages|\/internal\b|the changelog|google analytics/i],
+    ['home', 'Home page', '#4aa8e8', /(the )?(home|front|landing) page|our partners|check any server|search engines/i], // the sky
+    ['liveview', 'Liveview', '#19b5b8', /(admin → )?liveview|world caching|saved locations?|a location\b|cache (now|again)|following a player/i], // diamond
+    ['moderation', 'Moderation', '#ee6c22', /(admin → )?moderation|rewinds?\b|anticheats?/i],
+    ['analytics', 'Analytics', '#3f6fe0', /(admin → )?analytics|how far new players|new players\b|players gained|\bfunnel/i], // the charts' blue
+    ['discord', 'Discord', '#5865f2', /(admin → )?discord|the bot\b|slash commands/i], // Discord's own
+    ['extensions', 'Extensions and RPG', '#a855d8', /(admin → )?extensions?\b|add-ons?\b|mmocore|wystern\w*|\brpg\b|\beggs?\b|\bmoney\b|bount(y|ies)|professions?/i], // enchanting
+    ['chat', 'Chat', '#e8c31c', /(admin → )?chat\b|web chat|whispers?\b/i], // the game's yellow join messages
+    ['combat', 'Combat', '#dc3a34', /combat|deaths?\b|\bkills?\b/i],
+    ['teams', 'Teams and seasons', '#cf45a8', /(admin → )?(teams?|seasons?)\b|by team|luckperms groups|guilds?\b|rosters?\b/i],
+    ['networks', 'Networks', '#0c8277', /(admin → )?networks?\b|`?backend=/i], // ender pearls
+    ['accounts', 'Accounts and roles', '#d98f1f', /(admin → )?roles?\b|your servers|join(ing a server| links?| page| password)|sign(ed|ing)?[ -]in|accounts?\b|\bemails?\b/i],
+    ['security', 'Security', '#8c8f2b', /(the )?security page|\/security\b|signed (releases|updates)|privacy policy/i],
+    ['setup', 'Setting up a server', '#7cc63f', /(setting up|linking|making) a server|link a server|the setup|\/new\b/i],
+    ['players', 'Player pages', '#cf9a74', /player(['’]s)? (pages?|profiles?|model|card)|find a player|profiles?\b|character card|equipment|\bgear\b|\barmou?r\b|tooltips?\b|enchant\w*|advancements?|custom items|\bskins?\b/i],
+    ['activity', 'Activity', '#22a866', /activity|players online|online now|who['’]s online|online (list|bar)|leaderboards?|busiest times|retention|\bafk\b|charts?\b|graphs?\b|heatmap|players seen|total played|this week vs/i],
+    ['languages', 'Languages and time zones', '#a98fe0', /languages?\b|time zones?\b|translat\w*/i],
+    ['mod', 'Mod', '#8f6644', /^mod \d|\bmod \d+\.\d+|the mod\b|\bjars?\b|config file|`\/mcstats|(^|\s)\/mcstats\b|\b(fabric|paper|forge)\b|mod updates?|update notices?|lag spikes/i], // dirt
+    ['admin', 'Admin', '#a3405f', /\badmins?\b|layout & ui|usage limits?|performance/i],
+    ['design', 'Look and feel', '#f08ab0', /\blogo\b|\bpixels\b|top bar|\bheader\b|\bfooter\b|\bcursor\b|design\.md|dark mode|light mode/i],
+    ['data', 'Import and export', '#5b8f8a', /(admin → )?(import|export)(ed|ing)? data|\bplan(['’]s)? (files?|history|database)/i],
+    ['docs', 'Docs and code', '#a59d87', /^tests?\b|\bdocs\b|readme|agents\.md|agent notes|repo tidy-up/i], // paper
   ];
   const OTHER = 'other';
-  const AREA_NAMES = new Map([...AREAS.map(([id, name]) => [id, name]), [OTHER, 'Everything else']]);
-  function areaOf(text) {
-    let best = OTHER, at = Infinity;
-    for (const [id, , re] of AREAS) {
-      const i = text.search(re);
-      if (i >= 0 && i < at) { best = id; at = i; }
-    }
-    return best;
+  const TAG_NAMES = new Map([...TAGS.map(([id, name]) => [id, name]), [OTHER, 'Everything else']]);
+  const TAG_COLORS = new Map(TAGS.map(([id, , color]) => [id, color]));
+  const tagStyle = (id) => (TAG_COLORS.has(id) ? `--tag:${TAG_COLORS.get(id)}` : null);
+  const mentioned = (text) => TAGS.map(([id, , , re]) => [id, text.search(re)]).filter(([, at]) => at >= 0).sort((a, b) => a[1] - b[1]).map(([id]) => id);
+  function tagsOf(text) {
+    const [title, ...rest] = text.split('\n'), tags = mentioned(title);
+    if (!tags.length) return mentioned(rest.join('\n')).slice(0, 1);
+    return tags[0] === 'internal' ? ['internal'] : tags; // (the internal pages have charts, accounts and analytics of their own)
   }
-  const BLANK = { q: '', when: 'all', from: '', to: '', part: 'all', area: 'all', who: 'all' };
+  const BLANK = { q: '', when: 'all', from: '', to: '', part: 'all', tag: 'all', who: 'all' };
   let C = null, F = null; // the commits, newest first, and the filters
+  let T = { edit: false, reviewed: {}, picked: {} }; // the tags picked here and gone through by hand
   const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const daysBack = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return isoDay(d); };
   const longDay = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -262,7 +268,8 @@
     for (const k of Object.keys(BLANK)) F[k] = p.get(k) || BLANK[k];
     if (!WHEN.some(([v]) => v === F.when)) F.when = 'all';
     if (!PARTS.some(([v]) => v === F.part)) F.part = 'all';
-    if (!AREA_NAMES.has(F.area)) F.area = 'all';
+    if (F.tag === 'all' && p.has('area')) F.tag = p.get('area'); // (links from when a commit had one section)
+    if (!TAG_NAMES.has(F.tag)) F.tag = 'all';
   }
   function addressOf(f) {
     const p = new URLSearchParams();
@@ -339,12 +346,23 @@
   }
   function commitOf(c) {
     const [title, ...rest] = c.text.split('\n');
-    const area = areaOf(c.text), version = /^Mod (\d+\.\d+\.\d+)\b/.exec(title)?.[1] || null;
-    return {
-      ...c, title, area, version, date: isoDay(new Date(c.ts * 1000)),
+    const version = /^Mod (\d+\.\d+\.\d+)\b/.exec(title)?.[1] || null;
+    return tagged({
+      ...c, title, version, date: isoDay(new Date(c.ts * 1000)),
       more: rest.join('\n').split(/\n\s*\n/).map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean),
-      part: version || area === 'mod' ? 'mod' : area === 'discord' ? 'discord' : 'website',
-    };
+    });
+  }
+  // Puts a commit's tags on it, and which of the site, the mod and the bot it's about, which can be more than one. A mod release is the mod's alone.
+  function tagged(c) {
+    c.tags = T.picked[c.sha] ?? T.reviewed[c.sha.slice(0, 7)] ?? tagsOf(c.text);
+    const has = (t) => c.tags.includes(t);
+    c.part = [
+      !c.version && (!c.tags.length || c.tags.some((t) => t !== 'mod' && t !== 'discord')) && 'website',
+      (c.version || has('mod')) && 'mod',
+      !c.version && has('discord') && 'discord',
+    ].filter(Boolean);
+    c.tag = c.tags.length ? c.tags : [OTHER]; // (what the filter goes by)
+    return c;
   }
 
   // A commit's own bullets in CHANGELOG.md, from its diff of the file: the ones with a line it added or changed. One that was only
@@ -387,13 +405,13 @@
       const from = F.when === 'pick' ? F.from : daysBack(F.when - 1), to = F.when === 'pick' ? F.to : '';
       if ((from && c.date < from) || (to && c.date > to)) return false;
     }
-    for (const k of ['part', 'area', 'who']) if (but !== k && F[k] !== 'all' && c[k] !== F[k]) return false;
+    for (const k of ['part', 'tag', 'who']) if (but !== k && F[k] !== 'all' && ![c[k]].flat().includes(F[k])) return false;
     const all = `${c.text} ${c.who} ${c.sha}`.toLowerCase();
     return F.q.toLowerCase().split(/\s+/).every((w) => all.includes(w));
   }
   const countBy = (key) => {
     const n = new Map();
-    for (const c of C) if (passes(c, key)) n.set(c[key], (n.get(c[key]) || 0) + 1);
+    for (const c of C) if (passes(c, key)) for (const v of [c[key]].flat()) n.set(v, (n.get(v) || 0) + 1);
     return n;
   };
 
@@ -414,7 +432,7 @@
     const menus = [
       menu('when', 'When', () => WHEN),
       menu('part', 'Website or mod', () => { const n = countBy('part'); return PARTS.map(([v, t]) => [v, v === 'all' ? t : withCount(t, n.get(v))]); }),
-      menu('area', 'Section', () => { const n = countBy('area'); return [['all', 'Every section'], ...[...AREA_NAMES].filter(([id]) => n.get(id) || id === F.area).map(([id, name]) => [id, withCount(name, n.get(id))])]; }),
+      menu('tag', 'Tag', () => { const n = countBy('tag'); return [['all', 'Every tag'], ...[...TAG_NAMES].filter(([id]) => n.get(id) || id === F.tag).map(([id, name]) => [id, withCount(name, n.get(id))])]; }),
       menu('who', 'Who', () => { const n = countBy('who'); return [['all', 'Everyone'], ...people.map((p) => [p, withCount(p, n.get(p))])]; }),
     ];
     const search = h('input', { class: 'adm-input', type: 'search', placeholder: 'Words or a version', value: F.q });
@@ -430,16 +448,54 @@
     const versionLink = (v) => link(`${REPO}/releases/tag/v${v}`, 'sa-tag ok', `mod ${v}`);
     // one commit, in its panel
     function commit(c) {
-      const area = AREA_NAMES.get(c.area), into = h('div', { class: 'cl-notes' });
+      const into = h('div', { class: 'cl-notes' }), row = h('div', { class: 'cl-tags' });
+      tagRow(c, row);
       return h('div', { class: 'cl-commit', id: c.sha.slice(0, 7) },
         h('h2', { text: c.title }),
         ...c.more.map((t) => h('p', { class: 'cl-text', text: t })),
-        h('div', { class: 'cl-tags' },
-          h('button', { type: 'button', class: 'sa-tag cl-area', title: `Only ${area}`, text: area, 'aria-pressed': String(F.area === c.area), onclick: () => { F.area = F.area === c.area ? 'all' : c.area; again(); } }),
-          c.version ? versionLink(c.version) : null,
-          link(`${REPO}/commit/${c.sha}`, 'cl-sha', c.sha.slice(0, 7)),
-          h('span', { class: 'cl-sub', text: clock(c) })),
+        row,
         c.notes ? h('details', { ontoggle: (e) => { if (e.target.open) openNotes(c.sha, into); } }, h('summary', { text: 'Changelog notes' }), into) : null);
+    }
+    // its tags, each of which filters by it, with what else there is to say about it after them
+    function tagRow(c, row, focus) {
+      const edit = T.edit ? h('button', { type: 'button', class: 'cl-edit', text: 'Edit tags', 'aria-label': `Edit tags: ${c.title}`, onclick: () => tagEditor(c, row) }) : null;
+      row.replaceChildren(...[
+        ...c.tag.map((t) => h('button', {
+          type: 'button', class: 'cl-tag', style: tagStyle(t), title: F.tag === t ? 'Every tag' : `Only ${TAG_NAMES.get(t)}`, text: TAG_NAMES.get(t),
+          'aria-pressed': String(F.tag === t), onclick: () => { F.tag = F.tag === t ? 'all' : t; again(); },
+        })),
+        c.version ? versionLink(c.version) : null,
+        link(`${REPO}/commit/${c.sha}`, 'cl-sha', c.sha.slice(0, 7)),
+        h('span', { class: 'cl-sub', text: clock(c) }), edit].filter(Boolean));
+      if (focus) edit?.focus();
+    }
+    // in the row's place while they're being picked: every tag there is, the ones it has pressed
+    function tagEditor(c, row) {
+      const picked = new Set(c.tags), err = h('p', { class: 'sa-err', role: 'alert' });
+      const chips = TAGS.map(([id, name]) => h('button', {
+        type: 'button', class: 'cl-tag', style: tagStyle(id), text: name, 'aria-pressed': String(picked.has(id)),
+        onclick: (e) => { if (!picked.delete(id)) picked.add(id); e.currentTarget.setAttribute('aria-pressed', String(picked.has(id))); },
+      }));
+      const send = async (tags) => {
+        for (const b of buttons) b.disabled = true;
+        err.textContent = '';
+        try {
+          const saved = await api('/api/internal/changelog', { sha: c.sha, tags });
+          if (saved.tags) T.picked[c.sha] = saved.tags; else delete T.picked[c.sha];
+          tagged(c);
+          tagRow(c, row, true);
+          for (const m of menus) m.fill(); // (it stays in view even when the filter no longer matches, until the next change of one)
+        } catch (e) { err.textContent = e.message; for (const b of buttons) b.disabled = false; }
+      };
+      const buttons = [
+        h('button', { type: 'button', class: 'btn btn-primary', text: 'Save', onclick: () => send([...picked]) }),
+        h('button', { type: 'button', class: 'btn btn-quiet', text: 'Cancel', onclick: () => tagRow(c, row, true) }),
+        c.sha in T.picked ? h('button', { type: 'button', class: 'btn btn-quiet', text: 'Back to its first tags', onclick: () => send(null) }) : null,
+      ].filter(Boolean);
+      const box = h('div', { class: 'cl-editor', role: 'group', 'aria-label': `Tags of ${c.title}` }, h('div', { class: 'cl-tags' }, ...chips), h('div', { class: 'cl-save' }, ...buttons), err);
+      box.addEventListener('keydown', (e) => { if (e.key === 'Escape') tagRow(c, row, true); });
+      row.replaceChildren(box);
+      chips[0].focus();
     }
     const clock = (c) => new Date(c.ts * 1000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
     // a panel: commits in a row by one person on one day, newest first
@@ -471,7 +527,7 @@
     function again() { save(); draw(); }
 
     main.replaceChildren(
-      head('Changelog', h('span', { text: `Every commit on GitHub · last one ${longDay(C[0].date)}` }), error ? h('span', { class: 'sa-err', text: `${error} These are the commits from last time.` }) : null),
+      head('Changelog', h('span', { text: `Every commit on GitHub · last one ${longDay(C[0].date)}` }), error ? h('span', { class: 'sa-err', text: error }) : null),
       h('section', { class: 'card cl-filters', 'aria-label': 'Filters' },
         h('div', { class: 'cl-tools' }, h('label', { class: 'cl-search' }, 'Search', search), ...menus.map((m) => m.field), dates),
         h('div', { class: 'cl-result' }, count, clear)),
@@ -480,7 +536,10 @@
   }
   async function loadChangelog() {
     try {
-      const { commits, error } = await readCommits();
+      // (without the tags' own answer there are still the ones in the messages)
+      const [{ commits, error: old }, tags] = await Promise.all([readCommits(), api('/api/internal/changelog').catch((e) => ({ error: e.message }))]);
+      if (!tags.error) T = tags;
+      const error = [old && `${old} These are the commits from last time.`, tags.error && `The tags couldn’t be read, so these are guesses: ${tags.error}`].filter(Boolean).join(' ');
       C = commits.map(commitOf);
       readAddress();
       renderChangelog(error);
