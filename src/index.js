@@ -58,7 +58,7 @@ import { hourlyCensus } from './site/census.js';
 import { purgeClosed } from './accounts/closing.js';
 import { expiryFacts, expiryOf, expiryPolicy, expiryShown, isLinked, sweepExpiring } from './accounts/expiry.js';
 import { redeemCode, setupCode } from './accounts/linking.js';
-import { unlinkedPage } from './pages/unlinked.js';
+import { linkPage, unlinkedPage } from './pages/unlinked.js';
 import { teamUseOf, teamWordOf } from './stats/teamsync.js';
 
 export { ServerLink } from './live/link.js';
@@ -336,10 +336,10 @@ async function server(request, env, url, ctx, slug, rest) {
 
   // The stats page: /<slug> for the current season, /<slug>/sN for an earlier one.
   if (!g.who) return joinPage(slug);
-  // No Minecraft server linked to it yet: its owner goes on linking one, its other admins get the command, and
+  // No Minecraft server linked to it yet: its admins get what links one, under its own top bar, and
   // there's nothing for anyone else to see.
   if (!isLinked(g.settings)) {
-    if (account?.email === row.owner_email) return page(`/new?server=${encodeURIComponent(row.slug)}`);
+    if (account?.email === row.owner_email) return linkPage({ name: row.name, slug: row.slug, html: await env.ASSETS.fetch(new Request(new URL('/new', url))) });
     return unlinkedPage({ name: row.name, slug: row.slug, signedIn: !!account, method: request.method, command: g.admin ? (await setupCode(env, row))?.command : null });
   }
   const current = currentSeason(g.settings);

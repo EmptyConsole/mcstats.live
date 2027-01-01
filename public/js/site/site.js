@@ -909,14 +909,18 @@
     }));
   }
 
+  // own: the Link step at the server's own address (src/pages/unlinked.js puts it there, under the server's top bar), for its owner
+  // until it's linked. It has none of the other steps beside it.
+  const own = document.body.dataset.server || null;
   function frame(title, sub, ...body) {
     main.replaceChildren(
-      h('div', { class: 'wiz' },
-        h('nav', { class: 'wiz-nav' }, stepper(), startOver(), W.me?.email ? accountLine() : null),
+      h('div', { class: `wiz${own ? ' wiz-own' : ''}` },
+        own ? null : h('nav', { class: 'wiz-nav' }, stepper(), startOver(), W.me?.email ? accountLine() : null),
         h('section', { class: 'card site-card wiz-panel' },
           h('h1', { class: 'site-title', text: title }),
           sub ? h('p', { class: 'site-sub', text: sub }) : null,
-          ...body)));
+          ...body),
+        own ? startOver() : null));
     // not a choice's radio (Fabric, Paper or Forge): focused, it would look picked before anything is
     const first = main.querySelector('.wiz-panel input:not([type=radio]), .wiz-panel select, .wiz-panel textarea');
     if (first && !first.readOnly) first.focus();
@@ -954,7 +958,7 @@
         return;
       }
       W.server = null;
-      serverBar(null);
+      if (own) return location.assign('/new?fresh=1');
       W.waitingSince = null;
       W.me = await api('/api/site/me').catch(() => W.me);
       const url = new URL(location.href);
@@ -981,37 +985,23 @@
     return W.server;
   }
 
-  // While a server isn't linked, its owner has its own top bar here, as its pages will have: its name, that it isn't linked, and the
-  // one tab there is until then. null puts the site's bar back. (src/pages/unlinked.js has the same for its other admins.)
-  let siteBar = null;
-  function serverBar(s) {
-    const left = document.querySelector('.top .top-left');
-    siteBar ??= [...left.childNodes];
-    if (!s) { left.replaceChildren(...siteBar); return; }
-    left.replaceChildren(
-      h('div', { class: 'top-id' },
-        h('a', { class: 'home-link', href: '/', title: 'Back to mcstats.live', 'aria-label': 'Back to mcstats.live' }, h('span', { class: 'logo', 'aria-hidden': 'true' })),
-        h('a', { class: 'brand', href: `/${s.slug}`, title: s.name }, h('span', { text: s.name })),
-        h('div', { class: 'live unlinked', title: 'Not linked' }, h('span', { class: 'dot' }), h('span', { text: 'Not linked' }))),
-      h('nav', { class: 'tabs', 'aria-label': 'Pages' }, h('a', { href: `/${s.slug}`, 'aria-current': 'page', text: 'Link mcstats.live mod' })));
-  }
-
   async function show(n) {
     clearInterval(W.poll);
     W.poll = null;
     W.view = n;
     if (n === LAST && !W.server?.linked) n = W.view = LINK;
+    if (own && n !== LINK) return location.replace(`/new?server=${encodeURIComponent(own)}&step=${n}`);
     const finished = n === LAST && !W.server.finished; // here for the first time
     if (finished) await api(`/api/site/servers/${W.server.slug}/step`, { step: 5 }).then((s) => { W.server = s; });
     const mine = W.server && W.me?.servers?.find((x) => x.slug === W.server.slug);
     if (mine) mine.linked = W.server.linked; // the sidebar's "not linked yet" keeps up
+    if (own) return stepLink();
     const url = new URL(location.href);
     if (W.server) url.searchParams.set('server', W.server.slug);
     url.searchParams.set('step', String(n));
     url.searchParams.delete('fresh');
     history.replaceState(null, '', url);
     ({ 1: stepEmail, 2: stepName, 3: stepLink, 4: stepFinish })[n]();
-    serverBar(n === LINK && W.server && !W.server.linked ? W.server : null);
     if (finished) readyDialog();
   }
 
@@ -1626,7 +1616,7 @@
   async function newPage() {
     W.me = await api('/api/site/me').catch(() => ({ email: null, servers: [] }));
     if (!W.me.email) return show(1);
-    const want = params.get('server');
+    const want = own || params.get('server');
     const pick = want ? W.me.servers.find((x) => x.slug === want) : (!params.has('fresh') && W.me.servers.find((x) => !x.linked));
     if (pick || (want && W.me.super)) {
       W.server = { slug: pick?.slug || want };
@@ -1636,7 +1626,7 @@
         W.server = null;
         return show(2);
       }
-      const asked = Number(params.get('step'));
+      const asked = own ? 0 : Number(params.get('step'));
       return show(asked >= 3 && asked <= Math.min(LAST, W.server.step) ? asked : Math.max(3, Math.min(LAST, W.server.step)));
     }
     show(2);

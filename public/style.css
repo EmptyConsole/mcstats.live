@@ -3597,6 +3597,8 @@ img.pic-img.mc { width: 40px; height: 40px; image-rendering: pixelated; }
 /* the create-a-server steps: a list of steps beside the current one */
 .wiz { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 24px; }
 .wiz .site-card { margin: 0; max-width: none; }
+/* the Link step at the server's own address: no list of steps beside it */
+.wiz.wiz-own { grid-template-columns: minmax(0, 1fr); max-width: 860px; margin-inline: auto; }
 .wiz-nav { display: grid; gap: 18px; position: sticky; top: 14px; }
 .wiz-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .wiz-step-btn { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--muted); text-align: left; }

@@ -131,10 +131,15 @@ describe('the setup code', () => {
 });
 
 describe('a server’s address before it’s linked', () => {
-  it('sends its owner to setup, and shows everyone else there’s nothing yet', async () => {
+  it('has what links it for its owner, and shows everyone else there’s nothing yet', async () => {
     const s = await fresh('bare');
     const mine = await call('/bare', { cookie: s.cookie });
-    expect([mine.status, mine.headers.get('Location')]).toEqual([302, '/new?server=bare']);
+    expect([mine.status, mine.headers.get('Cache-Control')]).toEqual([200, 'no-store']);
+    const own = await mine.text();
+    expect(own).toContain('data-server="bare"');
+    expect(own).toContain('aria-current="page">Link mcstats.live mod</a>');
+    expect(own).not.toContain('rel="canonical"');
+    expect(await (await call('/new', { cookie: s.cookie })).text()).not.toContain('Link mcstats.live mod'); // (setup has the site's own bar)
     const view = await call('/bare', { cookie: await viewerCookie(s) });
     expect(view.status).toBe(200);
     const html = await view.text();

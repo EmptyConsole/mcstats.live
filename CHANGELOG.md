@@ -24,7 +24,17 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · automagicle · 4x commits
+## 2027-01-01 · automagicle · 5x commits
+
+### Website
+
+- Internal → Servers and limits: **Edit** has **Exempt from deletion**. An exempt server isn't emailed about or deleted, however long it's unused, and you can filter by it. If you take it off, its owners get both emails before anything is deleted.
+
+### Linking a server: its own address shows its owner how to link it, and setup has the site's top bar again
+
+#### Website
+
+- Opening an unlinked server's address no longer sends its owner to setup. The download and command are right there, under the server's own top bar with the **Link mcstats.live mod** tab. Setup itself looks as it did before.
 
 ### Linking a server: its admins see its own top bar, with Link mcstats.live mod as the tab
 

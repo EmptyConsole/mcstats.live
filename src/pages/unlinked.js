@@ -1,16 +1,18 @@
-// What's at a server's address until a Minecraft server is linked to it: no stats page, since there's nothing to show. Its owner
-// is sent on to /new, which has the mod's download and the command (src/index.js). Its other admins get the command here, under the
-// server's own top bar (the same one /new shows its owner: public/js/site/site.js serverBar). Everyone else is told it isn't linked
-// yet. It says nothing of a private server, whose visitors never get this far.
+// What's at a server's address until a Minecraft server is linked to it: no stats page, since there's nothing to show. Its admins
+// get the server's own top bar, with linking it as the one tab. Under it its owner has /new's Link step (linkPage: public/js/site/site.js
+// draws it, and says own), and its other admins, who can't use /new's API, a shorter list with the command. Everyone else is told
+// it isn't linked yet. It says nothing of a private server, whose visitors never get this far.
 import { GTAG } from './gtag.js';
 
+const HEADERS = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-MCS-Unlinked': '1' };
 const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-const bar = (name, slug) => `<header class="top"><div class="top-left"><div class="top-id">
+const tabs = (name, slug) => `<div class="top-id">
 <a class="home-link" href="/" title="Back to mcstats.live" aria-label="Back to mcstats.live"><span class="logo" aria-hidden="true"></span></a>
 <a class="brand" href="/${esc(slug)}" title="${esc(name)}"><span>${esc(name)}</span></a>
 <div class="live unlinked" title="Not linked"><span class="dot"></span><span>Not linked</span></div></div>
-<nav class="tabs" aria-label="Pages"><a href="/${esc(slug)}" aria-current="page">Link mcstats.live mod</a></nav></div>
+<nav class="tabs" aria-label="Pages"><a href="/${esc(slug)}" aria-current="page">Link mcstats.live mod</a></nav>`;
+const bar = (name, slug) => `<header class="top"><div class="top-left">${tabs(name, slug)}</div>
 <div class="top-right"><a class="btn btn-quiet" href="/servers">Your servers</a></div></header>`;
 
 // Once it's linked, this address is the server's page: the header below is gone, and the page opens it by itself.
@@ -21,6 +23,19 @@ const WATCH = `<script>setInterval(async () => {
 document.getElementById('copy').addEventListener('click', async (e) => {
   try { await navigator.clipboard.writeText(document.getElementById('command').textContent); e.target.textContent = 'Copied'; } catch { getSelection().selectAllChildren(document.getElementById('command')); }
 });</script>`;
+
+// For its owner. html: /new's page.
+export function linkPage({ name, slug, html }) {
+  const gone = { element(e) { e.remove(); } };
+  const res = new HTMLRewriter()
+    .on('title', { element(e) { e.setInnerContent(`${name} · mcstats.live`); } })
+    .on('link[rel="canonical"]', gone).on('meta[name="description"]', gone)
+    .on('head', { element(e) { e.append('<meta name="robots" content="noindex">', { html: true }); } })
+    .on('body', { element(e) { e.setAttribute('data-server', slug); } })
+    .on('.top-left', { element(e) { e.setInnerContent(tabs(name, slug), { html: true }); } })
+    .transform(html);
+  return new Response(res.body, { headers: HEADERS });
+}
 
 // command: the setup command, for its admins only; null for everyone else.
 export function unlinkedPage({ name, slug, signedIn, method, command = null }) {
@@ -46,5 +61,5 @@ ${command ? `<h1 class="site-title">Link your Minecraft server</h1>
 <p class="site-sub">${signedIn ? 'Is this your server? Sign in with the account that made this page to link it.' : `Is this your server? <a href="${esc(next)}">Sign in to link it</a>.`}</p>
 <p class="site-sub"><a href="/">What is mcstats.live?</a></p>`}
 </section></main></body></html>`;
-  return new Response(method === 'HEAD' ? null : html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-MCS-Unlinked': '1' } });
+  return new Response(method === 'HEAD' ? null : html, { headers: HEADERS });
 }
