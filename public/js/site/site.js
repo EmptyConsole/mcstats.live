@@ -671,7 +671,7 @@
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   // the same player heads the stats page uses (minotar, then mc-heads if that fails), drawn at a whole multiple
   const playerHead = (name) => {
-    const img = h('img', { class: 'my-head', src: `https://minotar.net/helm/${encodeURIComponent(name)}/32`, alt: '', width: '16', height: '16', loading: 'lazy', title: name });
+    const img = h('img', { class: 'my-head', alt: '', width: '16', height: '16', loading: 'lazy', title: name, src: `https://minotar.net/helm/${encodeURIComponent(name)}/32` });
     img.addEventListener('error', () => { if (!img.dataset.retry) { img.dataset.retry = '1'; img.src = `https://mc-heads.net/avatar/${encodeURIComponent(name)}/32`; } });
     return img;
   };

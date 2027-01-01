@@ -24,7 +24,16 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · ShyGuyGameDev · 8x commits
+## 2026-12-31 · ShyGuyGameDev · 9x commits
+
+### Players' heads load only as they come into view, and the RPG page no longer loads everyone on the server at once
+
+#### Website
+
+- Players' heads, everywhere on a server's pages, are fetched as you scroll to them. They were all fetched at once, which on a big server was thousands of
+  pictures.
+- RPG page: **Top levels** and **Richest** draw the first hundred players and add more as you scroll, so the page opens much faster on a server with thousands, and
+  the pictures beside the classes show. Finding a player still looks through everyone.
 
 ### Combat: the leaderboard scrolls in place, instead of making the page as long as everyone on the server
 

@@ -38,7 +38,8 @@ document.addEventListener('error', (e) => {
 }, true);
 
 function headImg(name, size, attrs = {}) {
-  const img = el('img', { src: head(name, size), alt: '', loading: 'lazy', ...attrs });
+  // src last: set before loading=lazy it's fetched at once, which was every head of a list of thousands
+  const img = el('img', { alt: '', loading: 'lazy', ...attrs, src: head(name, size) });
   img.dataset.name = name;
   img.dataset.size = size;
   return img;
