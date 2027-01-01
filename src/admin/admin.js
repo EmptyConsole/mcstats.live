@@ -18,6 +18,7 @@ import { MOD } from '../mod/modinfo.gen.js';
 import { teamRows } from '../stats/teams.js';
 import { groupCatalog } from '../stats/teamsync.js';
 import { applyRules, cleanRule, MAX_RULES, rulesState } from '../stats/chatrules.js';
+import { addFormat, deleteFormat, formatsState } from '../stats/killformats.js';
 import { rewordDeaths } from '../stats/chat.js';
 import { broadcastState } from '../live/broadcast.js';
 import { whisperRules } from '../stats/whisper.js';
@@ -231,6 +232,7 @@ export async function adminState(env, season, who = null) {
     // on a network, whether whoever is looking is asked before their message goes to all its servers (src/live/broadcast.js)
     broadcast: await broadcastState(env, who?.email),
     chat_groups: (await groupCatalog(db)).map((g) => ({ id: g.id, name: g.name || g.id })),
+    kill_formats: await formatsState(db), // the server's own wording of kills and deaths (src/stats/killformats.js)
     chat_rules: await rulesState(db), // which chat log lines are left out (src/stats/chatrules.js)
   });
 }
@@ -471,6 +473,16 @@ const ACTIONS = {
     if (!id) return bad('bad id');
     await db.prepare('DELETE FROM chat_rules WHERE id = ?').bind(id).run();
     return json({ ok: true, changed: await applyRules(db), chat_rules: await rulesState(db) });
+  },
+  // the server's own wording of kills and deaths (src/stats/killformats.js): { format, type? }, and taking one away
+  async 'format.add'(db, b) {
+    const r = await addFormat(db, b);
+    return typeof r === 'string' ? bad(r) : json({ ok: true, ...r });
+  },
+  async 'format.delete'(db, b) {
+    const id = chatId(b.id);
+    if (!id) return bad('bad id');
+    return json({ ok: true, back: await deleteFormat(db, id) });
   },
   // death lines that arrived without wording, or were worded plainly, written again (src/stats/chat.js wordDeath)
   async 'deaths.reword'(db) {

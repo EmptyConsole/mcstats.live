@@ -24,7 +24,16 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · automagicle · 5x commits
+## 2026-12-31 · automagicle · 6x commits
+
+### Combat: kill and death messages that plugins word their own way can count too
+
+#### Website
+
+- Admin → Chat and deaths → **Kill and death messages** takes a plugin's own wording, like `☠ {subject} was slain by {killer} using {weapon}`. Messages that fit show
+  as kills and deaths in the Chat log and count on the Combat page, ones already in the log too.
+- The weapon's name shows its tooltip, found among the killer's own weapons.
+- Only messages from the server itself are read, never what players type, so nobody can fake a kill.
 
 ### Wide mode: a server's pages can fill the whole screen
 

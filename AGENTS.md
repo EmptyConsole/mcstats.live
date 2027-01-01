@@ -92,6 +92,7 @@ src/stats/              what a server records and reads back: ingest + reads per
   seasons.js            seasons (SEASONn_START settings split the data by time; nothing is copied)
   aliases.js, hidden.js   merging a player's accounts; hidden players (taken out of the numbers when read)
   chatrules.js          the chat log's hide and show rules
+  killformats.js        a server's own wording of kills and deaths, read from server messages only
   homesummary.js        what the landing page shows of its example server, worked out in that server's own object
   silences.js           when nothing was recorded (hatched on charts) and when the server was known to be off
 

@@ -5,6 +5,7 @@ import { backendWhere, EVERYWHERE, SHARED_ID_RE, wasBroadcast } from './backends
 import { json, UUID_RE, ingestDenied, unmark } from '../core/util.js';
 import { hiddenByRules, loadRules } from './chatrules.js';
 import { tellRelay } from '../discord/relay.js';
+import { formatReader, wasOf } from './killformats.js';
 
 const KINDS = new Set(['chat', 'emote', 'say', 'join', 'leave', 'death', 'advancement', 'server', 'system']);
 const ID_RE = /^[A-Za-z0-9._:-]{1,64}$/;
@@ -196,6 +197,10 @@ export async function ingestChat(request, env) {
   const now = Date.now();
   const rows = [];
   const deaths = []; // [event id, what's needed to say who did it]
+  // A server's own wording of kills and deaths (src/stats/killformats.js), read from what the server itself says and nothing else.
+  const gameDeaths = events.filter((e) => e?.kind === 'death' && typeof e.name === 'string' && Number.isSafeInteger(e.ts)).map((e) => ({ name: clean(e.name, 40), ts: e.ts }));
+  const reader = events.some((e) => e?.kind === 'system') || gameDeaths.length ? await formatReader(env, gameDeaths).catch((err) => { console.error('kill formats:', err.message); return null; }) : null;
+  const reads = []; // [event id, what a format read in it, what it had before]
   for (const e of events) {
     const valid = e && typeof e === 'object'
       && typeof e.id === 'string' && ID_RE.test(e.id)
@@ -213,6 +218,14 @@ export async function ingestChat(request, env) {
     const worded = e.kind === 'death' && name && RAW_DEATH_RE.test(text) ? await wordDeath(env.DB, name, e.death) : null;
     if (worded) rich = JSON.stringify(worded.rich);
     const via = ['web', 'admin', 'discord'].includes(e.via) ? e.via : null;
+    const read = reader && e.kind === 'system' && !via && !SHARED_ID_RE.test(e.id) ? await reader.read(text, e.ts) : null;
+    if (read) {
+      const styled = JSON.stringify(read.rich);
+      rows.push([e.id, e.ts, 'death', read.uuid, read.name, text, null, styled, null, env.BACKEND || '']);
+      deaths.push([e.id, { name: read.name, text, rich: read.rich, death: read.death }]);
+      reads.push([e.id, read, wasOf(e.uuid ? e.uuid.toLowerCase() : null, name, rich)]);
+      continue;
+    }
     rows.push([e.id, e.ts, e.kind, e.uuid ? e.uuid.toLowerCase() : null, name, worded ? worded.text : text, cleanDisplay(e.display), rich, via,
       (e.kind === 'system' && SHARED_ID_RE.test(e.id)) || wasBroadcast(env.TENANT_SELF, { via, name, text }) ? EVERYWHERE : env.BACKEND || '']);
     if (e.kind === 'death' && name) deaths.push([e.id, { name, text: worded ? worded.text : text, rich: rich ? JSON.parse(rich) : null, death: e.death }]);
@@ -235,7 +248,8 @@ export async function ingestChat(request, env) {
     const full = !!meter?.over('chat');
     const kept = full ? rows.filter((r) => !SAID.has(r[2])) : rows;
     const before = env.TENANT_SELF.live.newest();
-    const done = await env.DB.batch([...kept.map((r) => stmt.bind(...r)), ...deaths.map(([id, m]) => deathInsert(env.DB, id, m))]);
+    const done = await env.DB.batch([...kept.map((r) => stmt.bind(...r)), ...deaths.map(([id, m]) => deathInsert(env.DB, id, m)), ...reads.map((r) => reader.keep(...r))]);
+    if (reader && gameDeaths.length) await reader.yield();
     meter?.add('chat', done.slice(0, kept.length).filter((r) => r.meta.changes).length);
     // open pages are sent the new lines (src/live/tell.js), and joins, leaves and server starts/stops move the live
     // online badges (src/live/presence.js)

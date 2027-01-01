@@ -540,6 +540,16 @@ there, or none at all. With receiving off the mod is told nobody is on the websi
 players in game. Off altogether, none is passed on or kept, and the ones kept before aren't shown until it's on again. **Admins can
 see all whispers** is off to start with: see [Whispers](#whispers).
 
+**Kill and death messages** (`src/stats/killformats.js`, tables `kill_formats` and `kill_format_reads`): a plugin that words deaths its own way sends
+them as plain server messages. A format is that wording with `{subject}` (who died), `{killer}` and `{weapon}` in it; it's a kill when there's a
+`{killer}`, else a death, unless the admin picks. A line that fits is stored as a death: its players linked, its weapon with the tooltip of the killer's own
+item by that name (`gear`, else an earlier death message), and a row in `deaths`, so everything that reads deaths has it, Discord too.
+- **Only what the server itself says is read** (kind `system`), never chat, `/say`, `/me` or anything from the website or Discord, so nobody can fake a kill
+  by typing one. The whole line has to fit, and `{subject}` has to be a player the server has seen.
+- A `{killer}` that isn't a player but reads like a creature ("Zombie Villager") makes it a death by that creature. The format with the most words of its own is tried first.
+- If the game logs the same death too, within 3 seconds on the same server, only the game's counts.
+- A new format goes back over the log (`readOld`), some at once and the rest a part a minute from the Tenant's alarm. Deleting one puts its lines back as they were.
+
 **Done right away**: the deaths left out of Combat and the deleted chat messages (so either can be undone), filling
 gaps, and testing the mod's connection. Admins can also right-click a chat line or a death (or press and hold it on a phone): **Delete message**
 takes it out of the chat log (and Combat), and **Don't count in combat** leaves a death out of Combat while the chat

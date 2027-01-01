@@ -22,6 +22,7 @@ import { prunePerf } from '../stats/perf.js';
 import { expireStage } from '../admin/imports/plan.js';
 import { forgetPerms, loadPerms, ROLES, setRoleStmt } from '../accounts/roles.js';
 import { clearCache } from './cache.js';
+import { readOld } from '../stats/killformats.js';
 import { cleanEmail, EMAIL_RE, emailTag, newJoinToken, sameString, sha256Hex } from '../accounts/session.js';
 import { limit, tooMany } from './limiter.js';
 import { cleanTz, json } from './util.js';
@@ -218,6 +219,9 @@ export class Tenant extends DurableObject {
       if (this.collecting()) {
         const env = this.serverEnv();
         await poll(env, now, (d) => this.noteSoftware(d));
+        // a kill or death format added lately goes through more of the log (src/stats/killformats.js)
+        const old = await readOld(env.DB).catch((err) => { console.error('kill formats:', err.message); return { read: 0 }; });
+        if (old.read) await clearCache(env.DB);
         // what's been used against its limits, for its operators and its alerts (src/usage/meter.js)
         if (Math.floor(now / 60) % 10 === 3) await this.meter.check().catch((err) => console.error('usage:', err.message));
         // once an hour, fill in minutes an outage kept from being recorded (src/stats/gapfill.js)

@@ -113,16 +113,16 @@ export function describeDeath(m, names = null) {
   return { killer, killer_uuid: killerUuid, mob, cause, weapon, item };
 }
 
-// The statement that records a just-logged death message (by its event id) in `deaths`.
-export function deathInsert(db, eventId, m) {
+// The statement that records a just-logged death message (by its event id, or else its own id) in `deaths`.
+export function deathInsert(db, eventId, m, id = null) {
   const d = describeDeath(m);
   return db.prepare(
     `INSERT OR IGNORE INTO deaths (id, ts_ms, victim, victim_uuid, killer, killer_uuid, mob, cause, weapon, backend, weapon_item)
      SELECT id, ts_ms, name, uuid, ?2,
             COALESCE(?3, (SELECT uuid FROM players WHERE name = ?2 COLLATE NOCASE ORDER BY first_seen DESC LIMIT 1)),
             ?4, ?5, ?6, backend, ?7
-     FROM chat WHERE event_id = ?1 AND kind = 'death' AND name IS NOT NULL`
-  ).bind(eventId, d.killer, d.killer_uuid, d.mob, d.cause, d.weapon, d.item);
+     FROM chat WHERE ${eventId == null ? 'id' : 'event_id'} = ?1 AND kind = 'death' AND name IS NOT NULL`
+  ).bind(eventId ?? id, d.killer, d.killer_uuid, d.mob, d.cause, d.weapon, d.item);
 }
 
 // Deaths copied in from the chat log before this table existed still need their killer and cause.

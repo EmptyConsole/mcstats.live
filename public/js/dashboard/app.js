@@ -13898,6 +13898,54 @@ function renderAdmin() {
         el('span', { class: 'muted', text: LA('(leave empty for all time)') }), button(LA('Add rule'), addRule, 'btn-primary', 'cr:add')));
   };
 
+  // A plugin's own wording of kills and deaths, with placeholders (src/stats/killformats.js).
+  const formatsCard = () => {
+    const list = d.kill_formats || [];
+    const ff = (admin.formatForm ??= { text: '', type: null }); // type: null until one is picked, which goes by the placeholders
+    const text = el('input', { class: 'adm-input kf-text', type: 'text', placeholder: '☠ {subject} was slain by {killer} using {weapon}', maxlength: '200',
+      autocomplete: 'off', spellcheck: 'false', 'aria-label': LA('Message format'), 'data-fk': 'kf:text' });
+    text.value = ff.text;
+    const type = select([['kill', LA('Kill message')], ['death', LA('Death message')]], null, LA('Kill or death'), 'kf:type');
+    const auto = () => (ff.text.includes('{killer}') ? 'kill' : 'death');
+    const sync = () => {
+      const kill = ff.text.includes('{killer}');
+      if (!kill) ff.type = null; // (a kill needs one)
+      type.options[0].disabled = !kill;
+      type.value = ff.type ?? auto();
+    };
+    text.addEventListener('input', () => { ff.text = text.value; sync(); });
+    type.addEventListener('change', () => { ff.type = type.value; });
+    const put = (what) => {
+      const at = text.selectionStart ?? text.value.length, to = text.selectionEnd ?? at;
+      text.setRangeText(what, at, to, 'end');
+      ff.text = text.value;
+      sync();
+      text.focus();
+    };
+    const add = async () => {
+      if (!ff.text.trim()) { text.focus(); return; }
+      const before = list.length;
+      await adminDo({ action: 'format.add', format: ff.text, type: ff.type ?? auto() }, LA('Format added · messages already in the log are read too'));
+      if ((admin.data.kill_formats?.length ?? 0) > before) { Object.assign(ff, { text: '', type: null }); renderAdmin(); }
+    };
+    onEnter(text, add);
+    const words = (f) => f.split(/(\{[a-z]+\})/).filter(Boolean).map((p) => (/^\{[a-z]+\}$/.test(p) ? el('span', { class: 'kf-part', text: p }) : p));
+    const parts = [['{subject}', LA('who died')], ['{killer}', LA('who killed them')], ['{weapon}', LA('what they used')]];
+    sync();
+    return card(LA('Kill and death messages'), LA('for plugins with their own wording'),
+      el('p', { class: 'adm-note', text: LA('Messages that fit a format show like the game’s own kills and deaths, and count on the Combat page. The whole message has to fit, symbols included.') }),
+      el('p', { class: 'adm-note kf-safe' }, icon(SYS_ICONS.system, 16), el('span', {}, el('strong', { text: LA('Only server messages are read') }), ` · ${LA('They have this icon in the Chat log. What players type never counts, so nobody can fake a kill.')}`)),
+      list.length ? el('ul', { class: 'adm-list adm-scroll' }, ...list.map((f) => el('li', {},
+        el('span', { class: `adm-rule-tag kf-${f.type}`, text: f.type === 'kill' ? LA('Kill') : LA('Death') }),
+        el('span', { class: 'adm-main kf-format' }, ...words(f.format)),
+        el('span', { class: 'muted adm-when', text: f.reading ? LA('reading the log…') : LAn(f.matches, 'matches {n} message', 'matches {n} messages') }),
+        button(LA('Delete'), () => adminDo({ action: 'format.delete', id: f.id }, LA('Format deleted · its messages are server messages again')), 'btn-quiet', `kf:d${f.id}`))))
+        : empty(LA('No formats yet: only the game’s own messages count.')),
+      el('div', { class: 'adm-form adm-rule-form' }, text, type, button(LA('Add format'), add, 'btn-primary', 'kf:add')),
+      el('div', { class: 'kf-parts' }, el('span', { class: 'muted', text: LA('Placeholders') }),
+        ...parts.map(([p, about]) => el('span', { class: 'kf-pick' }, button(p, () => put(p), 'btn-quiet kf-part', `kf:p${p}`), el('span', { class: 'muted', text: about })))));
+  };
+
   // Whether players can link their own Minecraft account to chat from the website, and which (src/accounts/chatlink.js).
   const webChatCard = () => {
     const c = d.chat_link;
@@ -14289,7 +14337,7 @@ function renderAdmin() {
   const views = {
     players: playersView,
     teams: () => [sourceCard(), useCard(), wordCard(), teamsCard(), rosterCard()],
-    chatlog: () => [pagesCard(), webChatCard(), rulesCard(), deletedCard(), uncountedCard()],
+    chatlog: () => [pagesCard(), webChatCard(), formatsCard(), rulesCard(), deletedCard(), uncountedCard()],
     mod: () => [updateCard(), autoCard(), downloadCard(), commandsCard(), liveviewCard()],
     data: () => [linkCard(), gapsCard()],
   };
@@ -15864,6 +15912,7 @@ const AFIND_ITEMS = [
   ['chatlog', LA('Web chat'), null, 'chat from the website link account connect self linking players minecraft luckperms groups cracked who can chat'],
   ['chatlog', LA('Web chat'), LA('Whispers'), 'whisper whispers w msg tell private messages dm send receive'],
   ['chatlog', LA('Web chat'), LA('Broadcasts'), 'broadcast all servers confirm confirmation warning ask network', { network: true }],
+  ['chatlog', LA('Kill and death messages'), null, 'custom format death kill message plugin placeholder subject killer weapon combat slain'],
   ['chatlog', LA('Chat log rules'), null, 'filter hide messages spam moderation chat filter rules block words'],
   ['chatlog', LA('Deleted messages'), null, 'restore message deleted chat removed'],
   ['chatlog', LA('Left out of Combat'), null, 'deaths excluded deaths count again kills ignore'],

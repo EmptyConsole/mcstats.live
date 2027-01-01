@@ -869,6 +869,21 @@ export const MIGRATIONS = [
       if (!hasColumn(sql, 'user_perms', 'broadcast_ask')) sql.exec('ALTER TABLE user_perms ADD COLUMN broadcast_ask INTEGER');
     },
   },
+  {
+    // A server's own kill and death messages (src/stats/killformats.js): the formats its admins wrote, and which lines each one read. The
+    // owner of one network asked for its first to be put in for them; it goes through the log it has already, as one added by hand does.
+    v: 33,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS kill_formats (
+        id INTEGER PRIMARY KEY, format TEXT NOT NULL, type TEXT NOT NULL, created_at INTEGER NOT NULL, todo INTEGER
+      )`);
+      sql.exec('CREATE TABLE IF NOT EXISTS kill_format_reads (id INTEGER PRIMARY KEY, format INTEGER NOT NULL, was TEXT)');
+      sql.exec('CREATE INDEX IF NOT EXISTS kill_format_reads_format ON kill_format_reads (format)');
+      sql.exec(`INSERT INTO kill_formats (format, type, created_at, todo)
+        SELECT '☠ {subject} was slain by {killer} using {weapon}', 'kill', ?, (SELECT MAX(id) FROM chat)
+        FROM settings WHERE key = 'SLUG' AND value = 'pcsmp' AND NOT EXISTS (SELECT 1 FROM kill_formats)`, Date.now());
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the

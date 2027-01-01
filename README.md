@@ -80,7 +80,8 @@ Every player gets a page of their own:
 ### Combat
 
 Every death on the server, with who or what caused it: kills and deaths over time, a sortable kill leaderboard, team
-scores, and a live death log.
+scores, and a live death log. If a plugin words kills its own way, add that wording in Admin and they count like the game's own.
+Only messages from the server are read, so nobody can fake a kill in chat.
 
 ### Liveview (for admins)
 
