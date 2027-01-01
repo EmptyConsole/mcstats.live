@@ -166,7 +166,7 @@ block them for good in the mod's config file: [how to do it](mod/README.md#limit
 
 There's a generous weekly limit on a few things, like chat log lines and Liveview hours, so that one server can't slow
 things down for the rest. Most servers never get close. Your admins see what you've used on the Usage page, and we email you
-before you get there. The chat log keeps the newest 500,000 or so messages players sent: when it's nearly full, the oldest
+before you get there. The chat log keeps the newest 500,000 or so messages players sent: when it's full, the oldest
 are deleted to make room, unless your admins switch that off. Playtime, joins, deaths and advancements are always recorded. Partner servers have much
 higher limits.
 

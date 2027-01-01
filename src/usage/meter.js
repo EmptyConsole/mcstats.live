@@ -13,7 +13,7 @@
 //   liveview  Liveview pauses: visitors have the kept world, admins are told why (src/live/liveview.js)
 //   views     visitors' pages stop updating by themselves; members' go on (src/index.js, `slow`)
 //   chat      what players say isn't added to the chat log; joins, deaths and the rest are (src/stats/chat.js)
-//   log       it isn't reached: from 95% the oldest of what players said is deleted to make room (rollLog). Joins, deaths and the
+//   log       nothing stops: the oldest of what players said is deleted to make room (rollLog). Joins, deaths and the
 //             rest are never deleted. Where its admins switched that off (CHAT_ROLL_OFF), it's as for chat
 //   players   it has none: playtime is always recorded, and only counted
 //   rewinds   new flags aren't recorded (src/moderation/ingest.js)
@@ -85,7 +85,7 @@ export class UsageMeter {
   }
 
   // The ones worth a banner on its admins' pages (src/admin/admin.js me()), or null. A chat log that's making room for itself
-  // stays at 95% for good, and nothing is wrong with it.
+  // stays at its limit for good, and nothing is wrong with it.
   warnings() {
     const week = weekOf(nowSec());
     const list = this.now(week).filter((m) => m.level && !(m.id === 'log' && this.rolling()));
@@ -135,7 +135,7 @@ export class UsageMeter {
   // Whether what players say is still added to the log.
   takesTalk() { return !this.over('chat') && (this.rolls() || !this.over('log')); }
 
-  // Deletes the oldest of what players said, as far as it's past 95% of the limit. -> how many lines went
+  // Deletes the oldest of what players said, as far as it's past the limit. -> how many lines went
   // (each kind's oldest by its own index, so it never reads past the joins and deaths that stay)
   rollLog() {
     if (!this.rolling()) return 0;

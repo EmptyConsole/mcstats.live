@@ -4,7 +4,7 @@
 //        limit: null for one that's only counted (hours played)
 //        since: when counting began, if that's this week (page visits and Liveview hours from before it aren't in the numbers)
 //        tiers: every tier's own limits; can: whether whoever asks may change the alerts
-//        roll: { on, from }: whether the oldest chat messages are deleted once the log is nearly full, and when that may begin, if it's yet to
+//        roll: { on, from }: whether the oldest chat messages are deleted once the log is full, and when that may begin, if it's yet to
 //   POST /api/admin/usage   { near?, over?, to?, roll? }   the emails: at 90%, at the limit, to 'owner' or 'admins'; and roll on or off
 //
 // For the server's admins. Limits aren't theirs to change: the site's operators do that on /internal/servers.

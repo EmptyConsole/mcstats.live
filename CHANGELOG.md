@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · ShyGuyGameDev
+## 2027-01-01 · ShyGuyGameDev · 2x commits
+
+### Chat log: the oldest messages are deleted only once it's full, not from 95%
+
+#### Website
+
+- The log fills all of its **Stored chat messages** limit before the oldest messages start making room for new ones. The owner is still emailed at 90%, and again when it's full.
 
 ### Chat log: when it's nearly full, the oldest messages make room for new ones
 

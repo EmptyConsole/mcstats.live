@@ -244,7 +244,7 @@ export async function ingestChat(request, env) {
     );
     // each death also goes in the deaths table, with who did it (after its message, in the same batch)
     // Past the server's limit for the week (src/usage/) what players say isn't kept; joins, deaths and the rest always are.
-    // A log that's nearly full makes room by letting the oldest of what they said go (rollLog).
+    // A log that's full makes room by letting the oldest of what they said go (rollLog).
     const meter = env.TENANT_SELF?.meter;
     const full = !!meter && !meter.takesTalk();
     const kept = full ? rows.filter((r) => !SAID.has(r[2])) : rows;

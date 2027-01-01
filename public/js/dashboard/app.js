@@ -15433,7 +15433,7 @@ const USAGE = {
   liveview: [LA('Liveview hours'), LA('Hours Liveview was running, however many people watched. At the limit Liveview pauses and visitors see the cached world.')],
   views: [LA('Page visits'), LA('Times a page of your stats was opened. At the limit visitors’ pages stop updating by themselves; members’ pages carry on.')],
   chat: [LA('Chat log lines'), LA('Lines added to the chat log. At the limit new chat messages aren’t kept; joins and deaths still are.')],
-  log: [LA('Stored chat messages'), LA('What players have said that’s in the chat log now. From 95% of the limit the oldest are deleted to make room for new ones; joins, deaths and everything else stay.')],
+  log: [LA('Stored chat messages'), LA('What players have said that’s in the chat log now. At the limit the oldest are deleted to make room for new ones; joins, deaths and everything else stay.')],
   players: [LA('Hours played'), LA('Everyone’s time on the server, added up. There’s no limit.')],
   rewinds: [LA('Rewinds'), LA('Flagged players recorded for Moderation. At the limit new ones aren’t recorded.')],
 };
@@ -15530,7 +15530,7 @@ function renderUsage() {
   rollBox.checked = d.roll.on;
   rollBox.disabled = !d.can;
   rollBox.addEventListener('change', () => save({ roll: rollBox.checked }));
-  const roll = card(LA('When the chat log is nearly full'), null,
+  const roll = card(LA('When the chat log is full'), null,
     el('div', { class: 'adm-checks usage-alerts' }, el('label', { class: 'adm-check usage-roll' }, rollBox, ' ', LA('Delete the oldest chat messages to make room'))),
     note(LA('Deleted messages can’t be brought back. To keep a copy, use Export data first.') + (d.roll.on && d.roll.from ? ' ' + LA('Nothing is deleted before {date}.', { date: usageDay(d.roll.from, { timeZone: TZ }) }) : '')));
 

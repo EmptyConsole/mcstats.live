@@ -117,7 +117,7 @@ describe('what a server uses', () => {
   });
 });
 
-describe('a chat log that’s nearly full', () => {
+describe('a chat log that’s full', () => {
   let s, key, t0 = Date.now() - 3600_000;
   const say = (text, extra) => chatEvent(text, { ts: (t0 += 1000), ...extra });
   const begin = () => tenant(s, (t) => { t.put('CHAT_ROLL_FROM', '1'); t.load(); });
@@ -140,22 +140,21 @@ describe('a chat log that’s nearly full', () => {
   it('then lets the oldest of what players said go, and never a join', async () => {
     await upload(key, [say('m21'), say('died', { kind: 'death' })]);
     const left = await texts();
-    expect(left.filter((x) => /^m\d/.test(x))).toEqual(Array.from({ length: 19 }, (_, i) => `m${i + 3}`));
+    expect(left.filter((x) => /^m\d/.test(x))).toEqual(Array.from({ length: 20 }, (_, i) => `m${i + 2}`));
     expect(left).toEqual(expect.arrayContaining(['joined the game', 'died']));
-    expect((await metric(s, 'log')).used).toBe(19);
-    expect(await tenant(s, (t) => t.meter.logSize(true))).toBe(19); // the kept count is the real one
-    // it stays at 95% for good, which is nothing to warn of
+    expect((await metric(s, 'log')).used).toBe(20);
+    expect(await tenant(s, (t) => t.meter.logSize(true))).toBe(20); // the kept count is the real one
+    // it stays at its limit for good, which is nothing to warn of
     expect((await (await call(`/${s.slug}/api/me`, { cookie: s.cookie })).json()).usage).toBeNull();
   });
 
   it('keeps everything, and nothing new, where its admins switched it off', async () => {
     expect((await usage(s, s.cookie, { roll: 'no' })).status).toBe(400);
     expect((await (await usage(s, s.cookie, { roll: false })).json()).roll.on).toBe(false);
-    await upload(key, [say('m22'), say('m23')]); // 19 of 20: the upload that crosses it is kept whole
-    await upload(key, [say('m24'), say('left the game', { kind: 'leave' })]);
+    await upload(key, [say('m22'), say('left the game', { kind: 'leave' })]);
     const left = await texts();
-    expect(left).toEqual(expect.arrayContaining(['m3', 'm23', 'left the game']));
-    expect(left).not.toContain('m24');
+    expect(left).toEqual(expect.arrayContaining(['m2', 'm21', 'left the game']));
+    expect(left).not.toContain('m22');
     expect((await (await usage(s, s.cookie, { roll: true })).json()).roll).toEqual({ on: true, from: null });
   });
 
@@ -169,7 +168,7 @@ describe('a chat log that’s nearly full', () => {
     await setPlan(s, { log: 10 });
     await begin();
     await tenant(s, (t) => t.meter.check());
-    expect((await metric(s, 'log')).used).toBe(9);
+    expect((await metric(s, 'log')).used).toBe(10);
   });
 });
 

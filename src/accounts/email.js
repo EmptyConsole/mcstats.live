@@ -67,7 +67,7 @@ export function usageEmail({ name, link, tier, list, resets }) {
     const [what, show, then] = USAGE[m.id];
     const at = `${what}: ${show(m.used)} of ${show(m.limit)} (${pct(m)}%).`;
     // (this one makes room for itself: src/usage/meter.js rollLog)
-    if (m.roll) return `${at} From 95%, the oldest chat messages are deleted to make room for new ones, and can’t be brought back. To keep them, switch that off on the usage page, or save a copy with Admin → Export data.`;
+    if (m.roll) return `${at} At the limit, the oldest chat messages are deleted to make room for new ones, and can’t be brought back. To keep them, switch that off on the usage page, or save a copy with Admin → Export data.`;
     return `${at}${m.level === 'over' ? ` Until ${m.stored ? 'there’s room again' : 'it resets'}, ${then}.` : ''}`;
   });
   const when = list.some((m) => !m.stored) ? `Weekly limits reset on ${day} at 00:00 UTC.` : '';
