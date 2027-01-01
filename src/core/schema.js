@@ -884,6 +884,25 @@ export const MIGRATIONS = [
         FROM settings WHERE key = 'SLUG' AND value = 'pcsmp' AND NOT EXISTS (SELECT 1 FROM kill_formats)`, Date.now());
     },
   },
+  {
+    // The rest of that network's wordings, as its log has them, at its owner's request. Its "ran out of hearts and is gone for 7 days." isn't
+    // one: it comes with another message for the same death, which would count twice.
+    v: 34,
+    up(sql) {
+      const kills = ['was slain by {killer}', 'was blown up by {killer}', 'was blown up by {killer} using {weapon}', 'was shot by {killer}',
+        'was shot by {killer} using {weapon}', 'was smashed by {killer}', 'was smashed by {killer} with {weapon}', 'was speared by {killer}',
+        'was speared by {killer} using {weapon}', 'was doomed to fall by {killer}', 'was doomed to fall by {killer} using {weapon}',
+        'tried to swim in lava to escape {killer}', 'was burned to a crisp while fighting {killer}', 'hit the ground too hard while trying to escape {killer}'];
+      const deaths = ['fell from a high place', 'hit the ground too hard', 'fell out of the world', 'tried to swim in lava', 'burned to death',
+        'went up in flames', 'drowned', 'suffocated in a wall', 'experienced kinetic energy', 'was killed by [Intentional Game Design]'];
+      for (const [type, list] of [['kill', kills], ['death', deaths]]) {
+        for (const words of list) {
+          sql.exec(`INSERT INTO kill_formats (format, type, created_at, todo) SELECT ?1, ?2, ?3, (SELECT MAX(id) FROM chat)
+            FROM settings WHERE key = 'SLUG' AND value = 'pcsmp' AND NOT EXISTS (SELECT 1 FROM kill_formats WHERE format = ?1)`, `☠ {subject} ${words}`, type, Date.now());
+        }
+      }
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the

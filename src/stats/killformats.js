@@ -20,7 +20,7 @@ const GO = { lines: 5000, parts: 60, most: 2000 }; // how much of the log one go
 const PLAYER = '[A-Za-z0-9_.-]{1,32}';
 const PARTS = { subject: `(?<subject>${PLAYER})`, killer: '(?<killer>\\S(?:.{0,62}?\\S)?)', weapon: '(?<weapon>\\S(?:.{0,98}?\\S)?)' };
 const NAME_RE = /^[A-Za-z0-9_.]{1,20}$/;
-const MOB_RE = /^[A-Z][A-Za-z'’-]*(?: [A-Z][A-Za-z'’-]*){0,3}$/; // "Zombie Villager"
+const MOB_RE = /^(?!.*[a-z][A-Z])[A-Z][A-Za-z'’-]*(?: [A-Z][A-Za-z'’-]*){0,3}$/; // "Zombie Villager", but not "CommonPear"
 
 // A format from the admin page, checked: { format, type }, or what's wrong with it. type: 'kill' or 'death'; left out, it's a kill when
 // there's a {killer}.

@@ -24,6 +24,16 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2027-01-01 · automagicle
+
+### Combat: Pixel Craft Network's other kill and death messages count too
+
+#### Website
+
+- Lifesteal's own messages like `☠ … was slain by …`, `was blown up by`, `was shot by`, `fell from a high place` and `tried to swim in lava` are now read as kills and
+  deaths, ones already in the log too. They're listed in Admin → Chat and deaths.
+- Kill formats: a killer mcstats hasn't seen yet, with a name like `CommonPear`, is no longer taken for a mob.
+
 ## 2026-12-31 · automagicle · 7x commits
 
 ### Combat: a plugin kill's weapon gets its tooltip once its killer is next seen with it

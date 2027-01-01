@@ -184,7 +184,20 @@ describe('kills and deaths in a server’s own words', () => {
         migrate(ctx.storage);
         migrate(ctx.storage);
       });
-      expect((await state(s)).map((f) => [f.format, f.type])).toEqual(has ? [[KILL, 'kill']] : []);
+      expect((await state(s)).map((f) => [f.format, f.type])).toEqual(has ? expect.arrayContaining([[KILL, 'kill'], ['☠ {subject} was slain by {killer}', 'kill'], ['☠ {subject} drowned', 'death']]) : []);
+      if (!has) continue;
+      expect((await state(s)).length).toBe(25);
+      // each of its messages is read by the wording meant for it, and its "out of hearts" line isn't a second death
+      const lines = [
+        ['was slain by Alex', 'Alex'], ['was slain by Alex using [heavens grace]', 'Alex', 'heavens grace'], ['was slain by Piglin Brute', null, null, 'piglin_brute'],
+        ['was smashed by Alex with [ᴠᴏʟᴛᴀɢᴇ]', 'Alex', 'ᴠᴏʟᴛᴀɢᴇ'], ['was blown up by NotSeenYet', 'NotSeenYet'], ['tried to swim in lava to escape Alex', 'Alex'],
+        ['tried to swim in lava'], ['hit the ground too hard while trying to escape Enderman', null, null, 'enderman'], ['was killed by [Intentional Game Design]'],
+      ];
+      await upload(s.key, [...lines.map(([t]) => said(`☠ Steve ${t}`)), said('☠ Steve ran out of hearts and is gone for 7 days.')]);
+      const rows = await runInDurableObject(tenant(s), (_, ctx) => ctx.storage.sql.exec(
+        'SELECT c.text, d.killer, d.weapon, d.mob FROM deaths d JOIN chat c ON c.id = d.id').toArray());
+      expect(new Map(rows.map((r) => [r.text, [r.killer, r.weapon, r.mob]])))
+        .toEqual(new Map(lines.map(([t, k = null, w = null, m = null]) => [`☠ Steve ${t}`, [k, w, m]])));
     }
   });
 });
