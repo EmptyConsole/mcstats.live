@@ -594,7 +594,8 @@ html.no-swipe, html.no-swipe body { overscroll-behavior-x: none; }
   --lv3: color-mix(in oklab, var(--team-blue) 78%, var(--lv0));
   --lv4: var(--team-blue);
 }
-.heat-team button { padding: 3px 8px; font-size: 12px; }
+.heat-team { flex-wrap: wrap; max-width: 100%; } /* a button for each team or group: a server can have a dozen, more than a phone is wide */
+.heat-team button { padding: 3px 8px; font-size: 12px; white-space: nowrap; }
 /* Busiest times' teams in one menu (Admin → Layout & UI), between All and Mix: a button of the switch until it's picked */
 .heat-team .heat-pick { -webkit-appearance: none; appearance: none; font: inherit; font-size: 12px; height: 26px; padding: 0 18px 0 8px; border: 0; color: var(--ink-2); cursor: pointer;
   background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='6' viewBox='0 0 8 6'%3E%3Cpath d='M0 0h8L4 6z' fill='%238a8f96'/%3E%3C/svg%3E") no-repeat right 6px center; }

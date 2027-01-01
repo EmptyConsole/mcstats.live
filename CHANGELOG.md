@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · ShyGuyGameDev
+## 2026-12-31 · ShyGuyGameDev · 2x commits
+
+### Activity: a server with many teams or groups no longer stretches the page on a phone
+
+#### Website
+
+- **Busiest times**' switch between teams goes onto more lines when a server has more teams or groups than fit. On a phone it ran off
+  the side, and the whole page could be dragged sideways into empty space.
 
 ### Mod 2.38.0: a network’s players get the mcstats.live message when they join it, not on every server, and the 15-minute one goes out everywhere at once
 
