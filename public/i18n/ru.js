@@ -461,6 +461,7 @@ window.MCS_I18N = { lang: 'ru', strings: {
   "Show in-game names": "Показывать игровые ники",
   "Show real names": "Показывать настоящие имена",
   "Dark mode": "Тёмная тема",
+  "Wide mode": "Широкий режим",
   "Period": "Период",
   "Everyone together": "Все вместе",
   "Red and Blue, stacked": "Красные и синие, друг над другом",

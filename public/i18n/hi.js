@@ -461,6 +461,7 @@ window.MCS_I18N = { lang: 'hi', strings: {
   "Show in-game names": "इन-गेम नाम दिखाएँ",
   "Show real names": "असली नाम दिखाएँ",
   "Dark mode": "डार्क मोड",
+  "Wide mode": "चौड़ा मोड",
   "Period": "अवधि",
   "Everyone together": "सभी एक साथ",
   "Red and Blue, stacked": "लाल और नीला, एक के ऊपर एक",

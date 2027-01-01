@@ -1841,6 +1841,11 @@ connections; the page reconnects by itself.
 
 ## Dashboard
 
+**Wide mode** (`public/js/dashboard/wide.js`): the button at the end of the top bar, on screens of 1240px and up, lets a server's pages go from edge to
+edge. It's kept for the browser tab (sessionStorage), on any page or server, until the tab is closed. An account can have it on by default at `/account`
+(`accounts.wide`, `POST /api/account/wide`; the Worker puts it on the page as `window.MCS.wide`). The browser going fullscreen turns it on, and leaving fullscreen puts
+it back; Liveview's own fullscreen doesn't count.
+
 - **Header**: a tab for each page: Activity, Combat, Chat log, the extensions' own, Liveview for those who may see it, and Admin for
   admins, who can pin admin pages there too. When they don't fit, they scroll sideways and Admin stays in view. The footer has the
   **Season** menu. When the season has a roster, **IGN / Name** switches every player's name

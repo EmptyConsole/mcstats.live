@@ -461,6 +461,7 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "Show in-game names": "게임 내 이름 보기",
   "Show real names": "실명 보기",
   "Dark mode": "다크 모드",
+  "Wide mode": "와이드 모드",
   "Period": "기간",
   "Everyone together": "모두 합계",
   "Red and Blue, stacked": "빨강과 파랑, 쌓아서",

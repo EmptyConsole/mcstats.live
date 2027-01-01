@@ -25,7 +25,7 @@
 import { handleApi } from './core/api.js';
 import { body, handleSite } from './site/site.js';
 import { noteServer, saveServer, unsaveServer } from './accounts/myservers.js';
-import { accountOf, handleAccount, withRenewal } from './accounts/account.js';
+import { accountOf, handleAccount, wideOf, withRenewal } from './accounts/account.js';
 import { pictureOf } from './accounts/picture.js';
 import { handleOps } from './site/ops.js';
 import { serverById, serverBySlug, SITE_PATHS, SLUG_RE } from './core/directory.js';
@@ -367,6 +367,8 @@ async function server(request, env, url, ctx, slug, rest) {
     saved,
     // the signed-in account's picture for the top bar (src/accounts/picture.js): on its own, the head of the player it is here
     picture: account ? await pictureOf(env, account.id, row.id) : null,
+    // whether its pages start out in wide mode (public/js/dashboard/wide.js)
+    ...(account && (await wideOf(env, account.id)) && { wide: true }),
     // how its pages are arranged, its description and its icon (Admin → Layout and Server; src/pages/layout.js)
     layout: layoutOf(g.settings), about: g.settings.ABOUT || '', about_short: g.settings.ABOUT_SHORT || '',
     icon: g.settings.ICON_AT ? `/${row.slug}/api/icon?v=${g.settings.ICON_AT}` : null,

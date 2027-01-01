@@ -400,12 +400,32 @@
       made.length ? h('ul', { class: 'wiz-mine' }, made) : null,
       linkSection(),
       pic ? pictureSection(me, pic, (p) => { face.replaceChildren(pictureEl(p, me.email, 'acct-face-pic')); markAccount(me.email, p); }) : null,
+      wideSection(me),
       h('h2', { class: 'site-h2', text: 'Ways to sign in' }),
       signInWays(me, pic),
       h('h2', { class: 'site-h2', text: 'Sign out' }),
       h('p', { class: 'site-sub', text: '“Everywhere” also signs out your other browsers and devices.' }),
       h('div', { class: 'site-row' }, out('/api/account/logout', 'Sign out'), out('/api/account/logout-all', 'Sign out everywhere')),
       deleteSection()));
+  }
+
+  // Whether servers' pages start out in wide mode (the top bar's button there, public/js/dashboard/wide.js). Saved as it's ticked.
+  function wideSection(me) {
+    const err = errorLine();
+    const box = h('input', { type: 'checkbox', id: 'acct-wide' });
+    box.checked = !!me.wide;
+    box.addEventListener('change', async () => {
+      const want = box.checked;
+      box.disabled = true;
+      say(err, '');
+      try { await api('/api/account/wide', { wide: want }); } catch (x) { box.checked = !want; say(err, x.message); }
+      box.disabled = false;
+    });
+    return h('div', {},
+      h('h2', { class: 'site-h2', text: 'Display' }),
+      h('label', { class: 'adm-check adm-check-lg' }, box, h('span', { text: 'Use wide mode by default' })),
+      h('p', { class: 'site-hint acct-note', text: 'Server pages fill the whole width of a wide screen. The button at the end of a server’s top bar switches it for the tab you’re in.' }),
+      err);
   }
 
   // "Delete account": the first click asks the site what deleting would do and shows it, with the button that does it

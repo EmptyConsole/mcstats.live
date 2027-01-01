@@ -24,7 +24,15 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2026-12-31 · automagicle · 4x commits
+## 2026-12-31 · automagicle · 5x commits
+
+### Wide mode: a server's pages can fill the whole screen
+
+#### Website
+
+- On a wide screen, a button at the end of the top bar takes away the margins on both sides of the page. It stays on as you move between pages, until you close the tab.
+- Going fullscreen turns it on by itself, and leaving fullscreen puts it back.
+- **Use wide mode by default** in your account settings has it on whenever you open a server's page.
 
 ### Chat log: filter by server messages
 

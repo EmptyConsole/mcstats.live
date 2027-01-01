@@ -461,6 +461,7 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "Show in-game names": "ゲーム内の名前を表示",
   "Show real names": "本名を表示",
   "Dark mode": "ダークモード",
+  "Wide mode": "ワイドモード",
   "Period": "期間",
   "Everyone together": "全員まとめて",
   "Red and Blue, stacked": "赤と青を積み上げ",

@@ -153,6 +153,7 @@ public/                 served as it is. At its top only the pages and what must
 
 public/js/dashboard/    a server's pages
   app.js                the whole server dashboard (~10k lines), one file, sections marked /* ---------- x ---------- */
+  wide.js               wide mode: the top bar's button, fullscreen, and the page's width before it's drawn
   tenant.js             runs before app.js on a server's page (reads window.MCS, which the Worker puts there)
   admin-data.js         Admin → Import data and Export data (sql.js, fflate), loaded only when an admin opens them
   liveview.js           Liveview's page (three.js); also draws what visitors see and, as liveview.js?rewind=N, rewinds

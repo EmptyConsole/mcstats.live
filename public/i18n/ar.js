@@ -462,6 +462,7 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   "Show in-game names": "عرض أسماء اللعبة",
   "Show real names": "عرض الأسماء الحقيقية",
   "Dark mode": "الوضع الداكن",
+  "Wide mode": "الوضع العريض",
   "Period": "الفترة",
   "Everyone together": "الجميع معًا",
   "Red and Blue, stacked": "الأحمر والأزرق، متراكبان",

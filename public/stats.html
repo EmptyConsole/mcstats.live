@@ -41,6 +41,7 @@
     document.documentElement.dataset.theme = 'dark';
     try { const t = localStorage.getItem('theme'); if (t === 'light') document.documentElement.dataset.theme = t; } catch {}
   </script>
+  <script src="/js/dashboard/wide.js"></script>
   <script src="/js/shared/ui.js" defer></script>
   <script src="/js/shared/particles.js" defer></script>
   <script src="/js/dashboard/app.js" defer></script>
@@ -102,6 +103,10 @@
         <svg class="icon-moon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M13.2 10.1A5.6 5.6 0 0 1 5.9 2.8a5.6 5.6 0 1 0 7.3 7.3z"/></svg>
       </button>
     </div>
+    <!-- at the end of the bar, in the margin it takes away; only on a wide screen (wide.js) -->
+    <button type="button" class="wide-btn" id="wide-btn" aria-pressed="false" aria-label="Wide mode" title="Wide mode">
+      <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges" fill="currentColor"><path d="M1 2h2v12H1zM13 2h2v12h-2zM4 7h8v2H4zM6 5h1v6H6zM5 6h1v4H5zM9 5h1v6H9zM10 6h1v4h-1z"/></svg>
+    </button>
   </header>
 
   <main>

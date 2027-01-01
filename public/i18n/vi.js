@@ -461,6 +461,7 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "Show in-game names": "Hiện tên trong game",
   "Show real names": "Hiện tên thật",
   "Dark mode": "Chế độ tối",
+  "Wide mode": "Chế độ rộng",
   "Period": "Khoảng",
   "Everyone together": "Mọi người cùng nhau",
   "Red and Blue, stacked": "Đỏ và Xanh, xếp chồng",

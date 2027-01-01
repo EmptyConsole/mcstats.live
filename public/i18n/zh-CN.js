@@ -461,6 +461,7 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "Show in-game names": "显示游戏名",
   "Show real names": "显示真实姓名",
   "Dark mode": "深色模式",
+  "Wide mode": "宽屏模式",
   "Period": "时段",
   "Everyone together": "所有人合计",
   "Red and Blue, stacked": "红队与蓝队，堆叠",

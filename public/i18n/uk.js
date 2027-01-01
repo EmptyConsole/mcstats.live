@@ -461,6 +461,7 @@ window.MCS_I18N = { lang: 'uk', strings: {
   "Show in-game names": "Показувати ігрові ніки",
   "Show real names": "Показувати справжні імена",
   "Dark mode": "Темна тема",
+  "Wide mode": "Широкий режим",
   "Period": "Період",
   "Everyone together": "Усі разом",
   "Red and Blue, stacked": "Червоні й сині, одне над одним",

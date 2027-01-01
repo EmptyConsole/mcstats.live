@@ -194,13 +194,36 @@ body {
 a { color: inherit; }
 ::selection { background: color-mix(in srgb, var(--series-1) 32%, transparent); }
 
+/* How wide a page is, its 16px edges included. Wide mode (js/dashboard/wide.js) takes it to the whole screen; it's a length the browser knows
+   about, so the top bar, the page and the foot all grow together. */
+@property --page-w { syntax: '<length>'; inherits: true; initial-value: 1152px; }
+:root { --page-w: 1152px; }
+:root[data-wide] { --page-w: 100vw; }
+:root[data-wide-moving] { transition: --page-w 0.38s cubic-bezier(0.3, 0.7, 0.2, 1); }
+/* its button: in the margin at the end of the top bar, where it stays put when the rest moves out to it */
+.wide-btn { display: none; }
+@media (min-width: 1240px) {
+  .top:has(.wide-btn) { padding-inline-end: max(52px, calc((100% - var(--page-w) + 32px) / 2)); }
+  .wide-btn {
+    --pc: var(--surface-2);
+    position: absolute; inset-inline-end: 16px; top: 50%; margin-top: -14px;
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+    border: 0; background: var(--surface-2); color: var(--ink-2); cursor: pointer;
+  }
+  .wide-btn svg { width: 16px; height: 16px; }
+  .wide-btn:hover { --pc: var(--grid); background: var(--grid); color: var(--ink); }
+  .wide-btn:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+  .wide-btn[aria-pressed="true"] { --pc: var(--series-1); background: var(--series-1); color: var(--accent-ink, #fff); }
+  .wide-btn[aria-pressed="true"]:hover { filter: brightness(1.1); }
+}
+
 .top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   min-height: 48px;
-  padding: 7px max(16px, calc((100% - 1120px) / 2));
+  padding: 7px max(16px, calc((100% - var(--page-w) + 32px) / 2));
   background: var(--bar-now, var(--bar));
   border-bottom: 1px solid var(--edge);
   position: sticky;
@@ -381,7 +404,7 @@ a { color: inherit; }
 .live[data-state="paused"] .dot { background: var(--muted); }
 
 main {
-  max-width: 1152px;
+  max-width: var(--page-w);
   margin: 0 auto;
   padding: 14px 16px 32px;
 }
@@ -712,7 +735,7 @@ tr.link:hover td { background: var(--hover); }
 .tooltip .key { width: 12px; height: 2px; flex: none; }
 
 .foot {
-  max-width: 1152px; margin: 0 auto; padding: 0 16px 32px; font-size: 12.5px; color: var(--muted);
+  max-width: var(--page-w); margin: 0 auto; padding: 0 16px 32px; font-size: 12.5px; color: var(--muted);
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 32px;
 }
 /* the season menu sits at the far end, apart from the footer's links */
@@ -3130,7 +3153,7 @@ div:not(:has(.screen-keys)) > .screen-bar > label { margin-left: auto; min-width
    dots are plain squares. Only the marker riding a chart's line stays round. */
 .card, .now, .tiles, .pcb-stats { box-shadow: var(--frame), var(--drop); }
 .now > .tiles { box-shadow: none; }
-.seg, .icon-btn, .live, .theme-toggle, .adv-tabs, .adm-periods, .pc-stat,
+.seg, .icon-btn, .wide-btn, .live, .theme-toggle, .adv-tabs, .adm-periods, .pc-stat,
 .dl-open { --pc: var(--surface-2); box-shadow: var(--pixel); }
 .seg button[aria-pressed="true"], .adv-tabs button[aria-selected="true"], .adm-tabs a[aria-selected="true"] { --pc: var(--raise); }
 .btn-primary, .btn-primary:hover:not(:disabled), .chat-send:not(:disabled) { --pc: var(--series-1); box-shadow: var(--pixel), var(--drop-sm); }

@@ -461,6 +461,7 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "Show in-game names": "Oyun içi adları göster",
   "Show real names": "Gerçek adları göster",
   "Dark mode": "Karanlık mod",
+  "Wide mode": "Geniş mod",
   "Period": "Dönem",
   "Everyone together": "Herkes birlikte",
   "Red and Blue, stacked": "Kırmızı ve Mavi, üst üste",

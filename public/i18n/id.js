@@ -461,6 +461,7 @@ window.MCS_I18N = { lang: 'id', strings: {
   "Show in-game names": "Tampilkan nama di game",
   "Show real names": "Tampilkan nama asli",
   "Dark mode": "Mode gelap",
+  "Wide mode": "Mode lebar",
   "Period": "Periode",
   "Everyone together": "Semua orang bersama",
   "Red and Blue, stacked": "Merah dan Biru, ditumpuk",

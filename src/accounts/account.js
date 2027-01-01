@@ -16,6 +16,7 @@
 //                                                           (src/accounts/picture.js), and whether Google sign-in is set up
 //   GET  /api/account/keys      { keys }                    the Liveview keys the account has changed (null: none)
 //   POST /api/account/keys      { keys }                    keeps them: { action: [key or null, …] }; {} is the usual ones
+//   POST /api/account/wide      { wide: true | false }      whether servers' pages start out in wide mode for it
 //   GET  /api/account/reach     { closed }                  when it closed "Need something custom?" on a chat log (null: never)
 //   POST /api/account/reach     { closed }                  keeps that: { n: times closed, due: when it's back, in ms }
 //   GET  /api/account/google/…, POST /api/account/google/unlink   signing in with Google (src/accounts/google.js)
@@ -147,6 +148,16 @@ export async function endSessions(env, accountId, keep = null) {
   for (const [hash, hit] of cache) if (hit.account?.id === accountId && hash !== keep) cache.delete(hash);
 }
 
+// Whether servers' pages start out in wide mode for an account (public/js/dashboard/wide.js). A page is never held up by not knowing.
+export async function wideOf(env, accountId) {
+  try {
+    return !!(await env.DIRECTORY.prepare('SELECT wide FROM accounts WHERE id = ?').bind(accountId).first('wide'));
+  } catch (err) {
+    console.error('wide mode:', err.message);
+    return false;
+  }
+}
+
 // Liveview's changed keys (public/js/dashboard/liveview.js, "which key does what"): a few actions, each with a key or two,
 // null for one that's been taken away. Only the shape is checked: which actions there are is the page's business.
 export function cleanKeys(keys) {
@@ -198,7 +209,7 @@ export async function handleAccount(request, env, url) {
   if (path === '/me') {
     if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
     const me = await accountOf(request, env);
-    return json({ email: me?.email ?? null, picture: me ? await pictureOf(env, me.id) : null, google: googleReady(env) });
+    return json({ email: me?.email ?? null, picture: me ? await pictureOf(env, me.id) : null, google: googleReady(env), wide: !!me && await wideOf(env, me.id) });
   }
 
   if (path === '/keys' && request.method === 'GET') {
@@ -340,6 +351,14 @@ export async function handleAccount(request, env, url) {
     if (!lim.ok) return tooMany(lim.retry);
     await env.DIRECTORY.prepare('UPDATE accounts SET reach_closed = ? WHERE id = ?').bind(JSON.stringify(closed), me.id).run();
     return json({ ok: true });
+  }
+
+  if (path === '/wide') {
+    if (typeof b.wide !== 'boolean') return json({ error: 'expected { wide: true | false }' }, 400);
+    const lim = await limit(env, [[`wide:${me.id}`, 60, 600]]);
+    if (!lim.ok) return tooMany(lim.retry);
+    await env.DIRECTORY.prepare('UPDATE accounts SET wide = ? WHERE id = ?').bind(b.wide ? 1 : 0, me.id).run();
+    return json({ ok: true, wide: b.wide });
   }
 
   if (path === '/google/unlink') return unlinkGoogle(env, me);

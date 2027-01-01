@@ -2598,6 +2598,14 @@ new ResizeObserver(() => {
   }, 120);
 }).observe(document.body);
 
+// Wide mode (js/dashboard/wide.js) moves the page's edges out or in over a moment: the charts are drawn again on the way and once it's there.
+{
+  let moving = false;
+  const step = () => { if (moving) { redrawCharts(); setTimeout(() => requestAnimationFrame(step), 50); } };
+  window.addEventListener('mcs-wide', () => { if (!moving) { moving = true; requestAnimationFrame(step); } });
+  window.addEventListener('mcs-wide-done', () => { moving = false; redrawCharts(); fitTopBar(); });
+}
+
 const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 function withAlpha(hex, a) {

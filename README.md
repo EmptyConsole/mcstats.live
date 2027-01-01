@@ -131,7 +131,7 @@ what it does in each.
 - **Who can see and do what**: public or private, join links, and owner, admin, mod and member roles with their own
   permissions.
 - **Layout and look**: choose which sections each page shows, in what order and how wide, plus your accent color, icon
-  and description. Light and dark themes.
+  and description. Light and dark themes, and a wide mode that fills a big screen.
 - **17 languages**: each visitor can pick theirs from the menu at the bottom of the page (or at the top of
   mcstats.live), or you pick one for everyone. Times show in your server's time zone or each viewer's.
 - **Extensions** for servers that need more, such as LuckPerms groups, all-advancements runs, and bounties, fishing and

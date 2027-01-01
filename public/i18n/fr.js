@@ -461,6 +461,7 @@ window.MCS_I18N = { lang: 'fr', strings: {
   "Show in-game names": "Afficher les noms en jeu",
   "Show real names": "Afficher les vrais noms",
   "Dark mode": "Mode sombre",
+  "Wide mode": "Mode large",
   "Period": "Période",
   "Everyone together": "Tout le monde ensemble",
   "Red and Blue, stacked": "Rouge et Bleu, empilés",
