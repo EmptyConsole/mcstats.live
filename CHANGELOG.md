@@ -24,6 +24,18 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2027-01-01 · ShyGuyGameDev
+
+### Chat log: when it's nearly full, the oldest messages make room for new ones
+
+#### Website
+
+- There's a new limit, **Stored chat messages**: 500,000 on a Basic server, 5,000,000 on a partner's. From 95% of it, the oldest messages players sent are deleted as new ones come in.
+  Joins, deaths, advancements and server messages are never deleted.
+- Nothing is deleted in the first week, and the owner is emailed at 90%. Deleted messages can't be brought back; Admin → Export data saves a copy.
+- Admins can switch it off on Admin → Usage. Then new messages aren't kept once the log is full.
+- The weekly limit on chat log lines is as it was.
+
 ## 2027-01-01 · automagicle · 3x commits
 
 ### Activity and Chat log: on a phone, who's online shows as heads; All servers is the last tab

@@ -12,6 +12,7 @@
 //
 // To change the schema later: add { v: next number, up(sql) { ... } } at the end. Never edit one that's out.
 
+import { ROLL_WAIT } from '../usage/limits.js';
 import { unmark } from './util.js';
 
 const V1 = `
@@ -911,6 +912,15 @@ export const MIGRATIONS = [
         sql.exec(`INSERT INTO kill_formats (format, type, created_at, todo) SELECT ?1, 'death', ?2, (SELECT MAX(id) FROM chat)
           FROM settings WHERE key = 'SLUG' AND value = 'pcsmp' AND NOT EXISTS (SELECT 1 FROM kill_formats WHERE format = ?1)`, `☠ {subject} ${words}`, Date.now());
       }
+    },
+  },
+  {
+    // How much of the chat log is what players said, as last counted (usage_stored), and when the oldest of it may first be deleted
+    // to make room (CHAT_ROLL_FROM, src/usage/meter.js): a week from now, so an owner whose log is nearly full is told before.
+    v: 36,
+    up(sql) {
+      sql.exec('CREATE TABLE IF NOT EXISTS usage_stored (metric TEXT PRIMARY KEY, n INTEGER NOT NULL, counted_at INTEGER NOT NULL)');
+      sql.exec("INSERT OR IGNORE INTO settings (key, value) VALUES ('CHAT_ROLL_FROM', ?)", String(Math.floor(Date.now() / 1000) + ROLL_WAIT));
     },
   },
 ];

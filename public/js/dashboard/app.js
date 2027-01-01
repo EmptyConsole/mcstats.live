@@ -15433,9 +15433,12 @@ const USAGE = {
   liveview: [LA('Liveview hours'), LA('Hours Liveview was running, however many people watched. At the limit Liveview pauses and visitors see the cached world.')],
   views: [LA('Page visits'), LA('Times a page of your stats was opened. At the limit visitors’ pages stop updating by themselves; members’ pages carry on.')],
   chat: [LA('Chat log lines'), LA('Lines added to the chat log. At the limit new chat messages aren’t kept; joins and deaths still are.')],
+  log: [LA('Stored chat messages'), LA('What players have said that’s in the chat log now. From 95% of the limit the oldest are deleted to make room for new ones; joins, deaths and everything else stay.')],
   players: [LA('Hours played'), LA('Everyone’s time on the server, added up. There’s no limit.')],
   rewinds: [LA('Rewinds'), LA('Flagged players recorded for Moderation. At the limit new ones aren’t recorded.')],
 };
+// (the chat log's, where its admins switched making room off)
+const USAGE_NO_ROLL = LA('What players have said that’s in the chat log now. At the limit new chat messages aren’t kept; joins and deaths still are.');
 const TIER_NAMES = { basic: 'Basic', partner: 'Partner' };
 const usage = { data: null };
 const usageNum = (n) => num(n > 0 && n < 10 ? Math.round(n * 10) / 10 : Math.floor(n));
@@ -15472,7 +15475,7 @@ function renderUsage() {
   const note = (text) => el('p', { class: 'adm-note muted', text });
 
   const meter = (m) => {
-    const [name, about] = USAGE[m.id], pct = usageShare(m);
+    const [name, does] = USAGE[m.id], about = m.id === 'log' && !m.roll ? USAGE_NO_ROLL : does, pct = usageShare(m);
     const bar = m.limit == null ? null : el('div', { class: 'usage-bar', role: 'meter', 'aria-label': name, 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.min(100, pct)), 'aria-valuetext': LA('{n} of {max}', { n: usageNum(m.used), max: usageNum(m.limit) }) }, el('i', { style: `width:${Math.min(100, pct)}%` }));
     // (counted from the day this page came, so the first week isn't a whole one)
     const since = d.since && (m.id === 'views' || m.id === 'liveview') ? ' ' + LA('Counted since {date}.', { date: usageDay(d.since) }) : '';
@@ -15495,7 +15498,7 @@ function renderUsage() {
   const tiers = Object.keys(d.tiers);
   const compare = card(LA('Basic and Partner'), LA('limits for a week'), table(['', ...tiers.map((t) => (t === d.tier ? LA('{tier} (yours)', { tier: TIER_NAMES[t] }) : TIER_NAMES[t]))],
     d.metrics.map((m) => el('tr', {}, el('td', { text: USAGE[m.id][0] }),
-      ...tiers.map((t) => el('td', { class: `num${t === d.tier ? ' usage-mine' : ''}`, text: ((n) => (n == null ? '∞' : num(n) + (m.stored ? ' MB' : '')))(t === d.tier ? m.limit : d.tiers[t][m.id]) }))))));
+      ...tiers.map((t) => el('td', { class: `num${t === d.tier ? ' usage-mine' : ''}`, text: ((n) => (n == null ? '∞' : num(n) + (m.id === 'cache' ? ' MB' : '')))(t === d.tier ? m.limit : d.tiers[t][m.id]) }))))));
 
   const save = async (change) => {
     try {
@@ -15522,7 +15525,16 @@ function renderUsage() {
     el('label', { class: 'site-field' }, el('span', { class: 'site-label', text: LA('Send them to') }), to),
     note(LA('At most one email a week for each limit and level.')));
 
-  $('#usage-admin').replaceChildren(...[now, alerts, past, compare].filter(Boolean));
+  // the chat log makes room for itself (src/usage/meter.js rollLog), unless it's switched off here
+  const rollBox = el('input', { type: 'checkbox' });
+  rollBox.checked = d.roll.on;
+  rollBox.disabled = !d.can;
+  rollBox.addEventListener('change', () => save({ roll: rollBox.checked }));
+  const roll = card(LA('When the chat log is nearly full'), null,
+    el('div', { class: 'adm-checks usage-alerts' }, el('label', { class: 'adm-check usage-roll' }, rollBox, ' ', LA('Delete the oldest chat messages to make room'))),
+    note(LA('Deleted messages can’t be brought back. To keep a copy, use Export data first.') + (d.roll.on && d.roll.from ? ' ' + LA('Nothing is deleted before {date}.', { date: usageDay(d.roll.from, { timeZone: TZ }) }) : '')));
+
+  $('#usage-admin').replaceChildren(...[now, roll, alerts, past, compare].filter(Boolean));
   admToc.refresh();
 }
 async function postUsage(change) {

@@ -7,6 +7,7 @@
 //   liveview  hours the Minecraft server was connected for Liveview, however many watched: a Durable Object awake, and its messages
 //   views     times one of the server's pages was opened: requests, and the database reads behind each page
 //   chat      lines added to the chat log: rows written
+//   log       what players said that's in the chat log now: storage. Near its limit the oldest are deleted to make room (ROLL_AT)
 //   players   hours played, everyone's added up: rows written, a few for each player each minute. Counted, but with no limit (null)
 //   rewinds   rewinds recorded on Admin → Moderation: rows, and storage while they're kept
 //
@@ -23,6 +24,7 @@ export const METRICS = {
   liveview: { basic: 50, partner: 400 },
   views: { basic: 50_000, partner: 1_000_000 },
   chat: { basic: 100_000, partner: 1_000_000 },
+  log: { stored: true, basic: 500_000, partner: 5_000_000 },
   players: { basic: null, partner: null },
   rewinds: { basic: 300, partner: 5_000 },
 };
@@ -31,6 +33,11 @@ export const METRIC_IDS = Object.keys(METRICS);
 export const hasLimit = (id) => METRICS[id]?.basic != null;
 export const TIERS = ['basic', 'partner'];
 export const NEAR = 0.9; // of a limit: when its admins are first told
+// The chat log makes room for itself: once what players said fills this much of its limit, the oldest of it is deleted as more
+// comes in (src/usage/meter.js rollLog). Deleting can't be undone, so it waits this long after it came to a server, or after the
+// server's limit was lowered: its owner has had the email at 90% by then, and can switch it off or export the log.
+export const ROLL_AT = 0.95;
+export const ROLL_WAIT = 7 * 86400;
 export const MAX_LIMIT = 1_000_000_000;
 export const MB = 1e6;
 

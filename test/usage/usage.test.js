@@ -117,6 +117,62 @@ describe('what a server uses', () => {
   });
 });
 
+describe('a chat log that’s nearly full', () => {
+  let s, key, t0 = Date.now() - 3600_000;
+  const say = (text, extra) => chatEvent(text, { ts: (t0 += 1000), ...extra });
+  const begin = () => tenant(s, (t) => { t.put('CHAT_ROLL_FROM', '1'); t.load(); });
+  const texts = async () => (await chatTexts(s, s.cookie)).texts;
+  beforeAll(async () => {
+    s = await makeServer('rolling'); key = await newKey(s);
+    await upload(key, [say('joined the game', { kind: 'join' }), ...Array.from({ length: 20 }, (_, i) => say(`m${i}`, { kind: ['chat', 'say', 'emote'][i % 3] }))]);
+  });
+
+  it('deletes nothing before its wait is over, or before its tier is known', async () => {
+    await setPlan(s, { log: 20 });
+    expect(await metric(s, 'log')).toMatchObject({ used: 20, limit: 20, level: 'over', stored: true, roll: true });
+    await upload(key, [say('m20')]);
+    expect(await texts()).toEqual(expect.arrayContaining(['m0', 'm20'])); // over it, and still kept
+    expect((await (await usage(s, s.cookie)).json()).roll.from).toBeGreaterThan(now() + 6 * 86400);
+    await begin();
+    await tenant(s, (t) => { t.put('PARTNER', null); t.load(); expect(t.meter.rollLog()).toBe(0); t.put('PARTNER', '0'); t.load(); });
+  });
+
+  it('then lets the oldest of what players said go, and never a join', async () => {
+    await upload(key, [say('m21'), say('died', { kind: 'death' })]);
+    const left = await texts();
+    expect(left.filter((x) => /^m\d/.test(x))).toEqual(Array.from({ length: 19 }, (_, i) => `m${i + 3}`));
+    expect(left).toEqual(expect.arrayContaining(['joined the game', 'died']));
+    expect((await metric(s, 'log')).used).toBe(19);
+    expect(await tenant(s, (t) => t.meter.logSize(true))).toBe(19); // the kept count is the real one
+    // it stays at 95% for good, which is nothing to warn of
+    expect((await (await call(`/${s.slug}/api/me`, { cookie: s.cookie })).json()).usage).toBeNull();
+  });
+
+  it('keeps everything, and nothing new, where its admins switched it off', async () => {
+    expect((await usage(s, s.cookie, { roll: 'no' })).status).toBe(400);
+    expect((await (await usage(s, s.cookie, { roll: false })).json()).roll.on).toBe(false);
+    await upload(key, [say('m22'), say('m23')]); // 19 of 20: the upload that crosses it is kept whole
+    await upload(key, [say('m24'), say('left the game', { kind: 'leave' })]);
+    const left = await texts();
+    expect(left).toEqual(expect.arrayContaining(['m3', 'm23', 'left the game']));
+    expect(left).not.toContain('m24');
+    expect((await (await usage(s, s.cookie, { roll: true })).json()).roll).toEqual({ on: true, from: null });
+  });
+
+  it('waits a week again when the limit is lowered, and never empties the log for a limit of 0', async () => {
+    await setPlan(s, { log: 10 });
+    await tenant(s, (t) => { expect(t.meter.rolling()).toBe(false); });
+    await setPlan(s, { log: 0 });
+    await begin();
+    await tenant(s, (t) => { expect(t.meter.rollLog()).toBe(0); });
+    await env.DIRECTORY.prepare("INSERT INTO server_limits (server_id, limits) VALUES (?, '{\"log\":10}')").bind(s.id).run(); // (a check goes by the directory)
+    await setPlan(s, { log: 10 });
+    await begin();
+    await tenant(s, (t) => t.meter.check());
+    expect((await metric(s, 'log')).used).toBe(9);
+  });
+});
+
 describe('telling its owner', () => {
   let s, key;
   const admin = 'usage-admin@example.org';
