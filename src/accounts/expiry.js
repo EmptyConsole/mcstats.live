@@ -15,7 +15,7 @@
 //
 // The hourly cron (src/index.js scheduled) runs sweepExpiring. What the pages say of it comes from expiryOf: /new and /servers
 // (src/site/site.js, src/accounts/myservers.js), and the line at the top of an inactive server's own pages, for its admins.
-import { sendEmail } from './email.js';
+import { REPLY_TO, sendEmail } from './email.js';
 import { inactiveEmail, unlinkedEmail } from './expirymail.js';
 import { deleteServer } from './closing.js';
 import { setupCode } from './linking.js';
@@ -154,7 +154,7 @@ async function tell(env, stub, row, facts, x, last) {
   const mail = x.kind === 'unlinked' ? unlinkedEmail({ ...about, code: await setupCode(env, row) }) : inactiveEmail(about);
   let sent = 0;
   for (const email of to) {
-    if (await sendEmail(env, { to: email, ...mail })) sent += 1;
+    if (await sendEmail(env, { to: email, ...mail, replyTo: REPLY_TO })) sent += 1;
     if (env.EMAIL_DEV_LOG !== '1') await pause(600);
   }
   console.log(`expiry: ${row.slug} ${x.kind}${last ? ', last call' : ''}: emailed ${sent} of ${to.length}`);

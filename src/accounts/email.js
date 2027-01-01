@@ -3,6 +3,9 @@
 //
 // For local development, EMAIL_DEV_LOG=1 in .dev.vars prints the email to the console instead of sending it.
 
+// Where answers go to the emails someone may want to answer: about a page being deleted, and operators' messages.
+export const REPLY_TO = 'consoleempty@gmail.com';
+
 // replyTo: where an answer goes, if not to EMAIL_FROM.
 export async function sendEmail(env, { to, subject, text, html, replyTo }) {
   if (env.EMAIL_DEV_LOG === '1') {

@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · automagicle · 6x commits
+## 2027-01-01 · automagicle · 7x commits
+
+### Pages nobody uses: replies to the deletion emails reach us
+
+#### Website
+
+- Replying to an email about a page being deleted goes to consoleempty@gmail.com, instead of an address nobody reads.
 
 ### Servers and limits: make a server exempt from deletion
 

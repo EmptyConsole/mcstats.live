@@ -8,13 +8,12 @@
 // Sending takes what changing a server does (edit, on Servers and limits). An owner who replies shows their address: replies go to
 // REPLY_TO, and the email says so.
 import { operatorEmail } from '../accounts/expirymail.js';
-import { sendEmail } from '../accounts/email.js';
+import { REPLY_TO, sendEmail } from '../accounts/email.js';
 import { limit, tooMany } from '../core/limiter.js';
 import { tenantStub } from '../core/tenantenv.js';
 import { json } from '../core/util.js';
 
 export const MAX_SUBJECT = 120, MAX_BODY = 4000;
-const REPLY_TO = 'consoleempty@gmail.com';
 const SHOWN = 50;
 const now = () => Math.floor(Date.now() / 1000);
 

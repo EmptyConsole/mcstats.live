@@ -1450,7 +1450,7 @@ To try the steps without signing in, run `wizard-preview` (`scripts/dev/wizard-p
 | **Never linked** | 48 hours after the page was made | a day before | 7 days after it was made, and at least 5 after the first email |
 | **Mod not heard from** | after 23 days | a day before | after 30 days, and at least 7 after the first email |
 
-- The emails go to the owners who have accounts (`src/accounts/expirymail.js`). One that can't be sent is tried again each hour,
+- The emails go to the owners who have accounts (`src/accounts/expirymail.js`), and replies to consoleempty@gmail.com (`REPLY_TO`). One that can't be sent is tried again each hour,
   and the date moves with it: nothing is deleted that wasn't emailed about twice.
 - The server's own object keeps how far it has got (the `EXPIRY` setting), and checks for itself before it empties itself
   (`Tenant.expire`).

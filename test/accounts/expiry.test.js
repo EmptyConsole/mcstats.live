@@ -110,6 +110,20 @@ describe('pages from before there were reminders', () => {
     expect((await state(s)).expiry.deletes_at).toBe(T + 66 * DAY);
   });
 
+  it('both emails of both kinds are answered to an address someone reads', async () => {
+    const never = await fresh('ex-reply'), quiet = await makeServer('ex-reply-quiet');
+    await link(quiet.id, T - 21 * DAY);
+    const sent = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => { sent.push({ url: String(url), ...JSON.parse(init.body) }); return new Response('{}'); });
+    const real = { ...env, EMAIL_DEV_LOG: '', RESEND_API_KEY: 'test', EMAIL_FROM: 'from@example.org' };
+    await sweepExpiring(real, T + 48 * HOUR);
+    await sweepExpiring(real, T + 8 * DAY);
+    for (const s of [never, quiet]) {
+      const to = sent.filter((m) => m.to[0] === s.owner);
+      expect(to.map((m) => [m.url, m.reply_to])).toEqual(Array(2).fill(['https://api.resend.com/emails', 'consoleempty@gmail.com']));
+    }
+  }, 30_000);
+
   it('released together: one made hours before is emailed too, and still gets its 7 days', async () => {
     const old = await fresh('ex-held-old', T - 40 * DAY), young = await fresh('ex-held-young', T - 5 * HOUR), next = await fresh('ex-held-next', T + 60);
     await since(T);
