@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · ShyGuyGameDev · 4x commits
+## 2027-01-01 · ShyGuyGameDev · 5x commits
+
+### Home: the cracked or premium locks are off partners' banners
+
+#### Website
+
+- The home page's partner banners no longer have the lock that says whether a server is cracked or premium. It's still at the top of each server's own page.
+- Internal → Servers and limits → **Partners**: **Show cracked/premium locks** is off until it's ticked.
 
 ### Home and Join: partners' banners are back to how they were, with their icon behind them and the cracked or premium lock
 
