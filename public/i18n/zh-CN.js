@@ -2,6 +2,9 @@
 // "language"; src/pages/lang.js says when it's used). {name} is filled in; Chinese has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'zh-CN', strings: {
+  "Most blocks mined": "挖掘方块最多",
+  "Mined": "挖掘",
+  "Placed": "放置",
   "The server’s admin turned web chat off": "服务器管理员已关闭网页聊天",
   "The server isn’t connected right now": "服务器目前未连接",
   "Message the server as {name}": "以 {name} 的身份给服务器发消息",

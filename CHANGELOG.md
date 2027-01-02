@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · ShyGuyGameDev · 5x commits
+## 2027-01-01 · ShyGuyGameDev · 6x commits
+
+### Activity: a Most blocks mined leaderboard, for each server of a network
+
+#### Website
+
+- Activity has a **Most blocks mined** leaderboard, off until you show it in Admin → Layout & UI. On a network it has every server's, and each one's own (needs mod 2.19.0).
 
 ### Player pages: on a network, blocks mined and placed count every server
 

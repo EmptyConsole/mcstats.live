@@ -2116,6 +2116,10 @@ body.archived .chat-card .chat-scroll { padding-bottom: 0; }
 
 /* the leaderboard: headings sort, and the sorted column stands out */
 .cb-table { table-layout: fixed; }
+/* (one of topTable's in app.js: about ten rows, then it scrolls) */
+.top-table.lb-scroll { max-height: 470px; }
+/* each number column as wide as its longest (--w, in characters), on a phone too */
+.top-table .cb-table th.num { width: calc(var(--w, 6) * 1ch + 22px); padding: 0 8px 4px 0; }
 /* a long one scrolls in place, about as tall as the death log beside it */
 #cb-leaderboard.lb-scroll { max-height: calc(100vh - 190px); min-height: 320px; }
 .cb-table th { padding: 0 0 4px; }

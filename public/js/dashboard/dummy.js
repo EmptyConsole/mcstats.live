@@ -466,6 +466,15 @@ window.createDummyApi = function createDummyApi({ roster = [], tz = 'America/Los
       return { from, to, players: rows.sort((a, b) => b.secs - a.secs) };
     },
 
+    // (blocks: as many as their time on comes to)
+    '/api/blocks/top': () => ({
+      servers: [],
+      players: people.map((p) => {
+        const secs = p.sessions.reduce((t, x) => t + (x[1] - x[0]), 0);
+        return { uuid: p.uuid, name: p.name, mined: Math.round(secs * 0.31), placed: Math.round(secs * 0.12) };
+      }).filter((p) => p.mined > 0).sort((a, b) => b.mined - a.mined),
+    }),
+
     '/api/snapshots': (q, now) => {
       const [from, to] = range(q, 1, 8);
       const rows = [];

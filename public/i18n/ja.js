@@ -2,6 +2,9 @@
 // src/pages/lang.js says when it's used). {name} is filled in; Japanese has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'ja', strings: {
+  "Most blocks mined": "ブロック採掘数ランキング",
+  "Mined": "採掘",
+  "Placed": "設置",
   "The server’s admin turned web chat off": "サーバーの管理者がウェブチャットをオフにしています",
   "The server isn’t connected right now": "サーバーは現在接続されていません",
   "Message the server as {name}": "{name} としてサーバーにメッセージ",

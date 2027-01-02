@@ -340,7 +340,7 @@ try {
 const isNetwork = () => BK.list.length > 1 && !DUMMY;
 const bkOf = (id) => BK.list.find((b) => b.id === (id ?? ''));
 // what's read per backend: these answer ?backend= with one server's figures
-const BK_PATHS = /^\/api\/(status|player\/[\w-]+|insights|leaderboard|snapshots|hourly|sessions|mobkills|combat|combat\/log|chat|chat\/search|rpg\/(player|summary)|pvp\/\w+|fishing\/\w+)(\?|$)/;
+const BK_PATHS = /^\/api\/(status|player\/[\w-]+|blocks\/top|insights|leaderboard|snapshots|hourly|sessions|mobkills|combat|combat\/log|chat|chat\/search|rpg\/(player|summary)|pvp\/\w+|fishing\/\w+)(\?|$)/;
 // a small coloured tag saying which server something happened on, on a network (null otherwise, or for one
 // server's own page when that's the one picked)
 // ('*': on all of them at once, src/stats/backends.js EVERYWHERE)
@@ -841,6 +841,7 @@ const LAYOUT_PAGES = {
       ['weekly', LA('This week vs last week'), 'tiles', true],
       ['leaderboard', LA('Leaderboard'), 'rows', true],
       ['busiest', LA('Busiest times'), 'grid', true],
+      ['blocks', LA('Most blocks mined'), 'rows', true, LA('Who has mined the most, on each server of a network. Hidden until someone has. Needs mod 2.19.0.')],
       ['growth', LA('New and returning players'), 'bars', true],
       ['calendar', LA('Calendar'), 'grid', true],
       ['retention', LA('Retention'), 'line', true],
@@ -886,7 +887,7 @@ const LAYOUT_PAGES = {
 };
 const LAYOUT_DEFAULT_W = {
   home: {
-    about: 'full', now: 'full', timeline: 'full', daily: 'full', weekly: 'full', leaderboard: 'wide', busiest: 'narrow',
+    about: 'full', now: 'full', timeline: 'full', daily: 'full', weekly: 'full', leaderboard: 'wide', busiest: 'narrow', blocks: 'full',
     growth: 'full', calendar: 'full', retention: 'wide', regulars: 'narrow', joins: 'full', commands: 'full',
   },
   player: { extension: 'narrow', combat: 'wide', extensionwide: 'full', activity: 'full', when: 'narrow', recent: 'wide', advancements: 'full' },
@@ -4787,6 +4788,7 @@ async function showHome() {
   // the playerbase's sections (src/stats/insights.js), and the join addresses for admins; neither holds up the rest
   renderInsights(live()).catch((e) => console.error('insights:', e));
   renderJoins().catch((e) => console.error('join addresses:', e));
+  renderBlocks().catch((e) => console.error('blocks mined:', e));
   await Promise.all([loadTimeline(), renderServerDaily(live()), loadLeaderboard()]);
 }
 
@@ -5069,6 +5071,68 @@ function renderRegulars(d) {
   const seen = new ResizeObserver(fade); // names come, the window narrows, or the page is opened
   seen.observe(box);
   seen.observe($('#regulars'));
+}
+
+// Most blocks mined: everyone's all-time count from the game's own statistics (src/stats/gamestats.js blocksBoard), on a network in all
+// or on one server. Off until an admin shows it, and only there where someone has mined something.
+const blocksTop = new Map(); // the server ('*': the page's) -> { at, d }
+async function renderBlocks() {
+  const card = $('#blocks-card');
+  if (card.classList.contains('lay-off') || archived()) { card.hidden = true; return; }
+  const get = async (server) => {
+    const had = blocksTop.get(server);
+    if (had && Date.now() - had.at < 120_000) return had.d;
+    const d = await api(`/api/blocks/top${server === '*' ? '' : `?backend=${encodeURIComponent(server)}`}`);
+    blocksTop.set(server, { at: Date.now(), d });
+    return d;
+  };
+  const all = await get('*');
+  blocksServer.sync(new Set(all.servers.length > 1 ? all.servers : []));
+  const mode = blocksServer.mode();
+  const d = mode === '*' ? all : await get(mode);
+  if (blocksServer.mode() !== mode) return; // (another was picked meanwhile)
+  card.hidden = !all.players.length;
+  const only = mode === '*' && BK.on == null && all.servers.length === 1 ? `${bkOf(all.servers[0])?.name} · ` : '';
+  $('#bl-note').textContent = `${only}${L('all time, as the game counts')}`;
+  topTable($('#blocks-top'), d.players, [
+    { key: 'mined', label: L('Mined'), text: (p) => num(p.mined) },
+    { key: 'placed', label: L('Placed'), text: (p) => num(p.placed) },
+  ]);
+}
+
+// A table of players ranked by its first column, with a bar for it under each name: rows are [{ name, uuid, … }] in order, cols
+// [{ key, label, text(p), title?(p), bar? }]. A long one scrolls in place, its rows drawn as they're reached.
+function topTable(root, rows, cols) {
+  const top = Math.max(...rows.map((p) => p[cols[0].key] || 0), 0) || 1;
+  const row = (p, i) => {
+    const link = teamName(playerLink(el('a', { text: shownName(p.name) }), p.uuid, p.name), p.name);
+    delete link.dataset.card; // a click goes straight to their page, like the activity leaderboard
+    const tr = el('tr', { class: p.uuid ? 'link' : '' },
+      el('td', { class: 'rank', text: String(i + 1) }),
+      el('td', {}, el('div', { class: 'pname' }, headImg(p.name, 22), link),
+        el('div', { class: `bar${cols[0].bar ? ` ${cols[0].bar}` : ''}`, style: `width:${Math.max(1, ((p[cols[0].key] || 0) / top) * 100)}%` })),
+      ...cols.map((c, k) => el('td', { class: `num${k ? '' : ' sorted'}`, text: c.text(p), ...(c.title?.(p) && { title: c.title(p) }) })));
+    if (p.uuid) {
+      tr.addEventListener('click', (e) => { if (e.target !== link) location.hash = `#/player/${p.uuid}`; });
+      tr.addEventListener('pointerenter', () => prefetchPlayer(p.uuid));
+    }
+    return tr;
+  };
+  const tbody = el('tbody');
+  const grow = (to) => { const from = tbody.childElementCount; tbody.append(...rows.slice(from, to).map((p, k) => row(p, from + k))); };
+  const scrolled = root.scrollTop;
+  grow(Math.max(LB_BATCH, root.querySelector('tbody')?.childElementCount || 0));
+  root.classList.toggle('lb-scroll', rows.length > 10);
+  root.classList.add('top-table');
+  root.replaceChildren(el('table', { class: 'cb-table' },
+    el('thead', {}, el('tr', {}, el('th', {}), el('th', { text: L('Player') }), ...cols.map((c) => el('th', { class: 'num', text: c.label, style: `--w:${Math.max(c.label.length, ...rows.map((p) => c.text(p).length))}` })))), tbody),
+  el('div', { class: 'lb-fade', 'aria-hidden': 'true' }));
+  root.scrollTop = scrolled;
+  root.onscroll = () => {
+    if (root.scrollTop + root.clientHeight > root.scrollHeight - 1500) grow(tbody.childElementCount + LB_BATCH);
+    syncLeaderboardFade(root);
+  };
+  syncLeaderboardFade(root);
 }
 
 // Join addresses, for the server's admins: each address players connected with, how many came in through it (and how
@@ -8490,6 +8554,7 @@ function deathServers(counts = null) {
 const scoreServer = serverSwitch('#cb-score-server', 'scoreServer', () => renderFactionBar());
 const chartServer = serverSwitch('#cb-chart-server', 'combatChartServer', () => renderCombatChart());
 const boardServer = serverSwitch('#cb-lb-server', 'combatBoardServer', () => renderCombatLeaderboard());
+const blocksServer = serverSwitch('#bl-server', 'blocksServer', () => renderBlocks().catch((e) => showError(e.message)));
 const weaponServer = serverSwitch('#cb-wp-server', 'combatWeaponServer', () => renderWeapons());
 // (Over time's keys are made with its chart, and this goes among them: trendKeys)
 const trendServerBox = el('div', { class: 'seg seg-wrap cbt-server', role: 'group', 'aria-label': L('Which server'), hidden: '' });

@@ -29,7 +29,7 @@ describe('layouts', () => {
     const adm = cleanLayout({ home: [{ id: 'growth', w: 'full', admin: false }, { id: 'retention', w: 'wide' }, { id: 'busiest', w: 'narrow', admin: true }] });
     const of = (id) => adm.home.find((s) => s.id === id);
     expect([of('growth'), of('retention'), of('busiest')]).toEqual([{ id: 'growth', w: 'full', admin: false }, { id: 'retention', w: 'wide', admin: true }, { id: 'busiest', w: 'narrow' }]);
-    expect(l.home.map((s) => s.id)).toEqual(['busiest', 'about', 'now', 'timeline', 'daily', 'weekly', 'leaderboard', 'growth', 'calendar', 'retention', 'regulars', 'joins', 'commands']);
+    expect(l.home.map((s) => s.id)).toEqual(['busiest', 'about', 'now', 'timeline', 'daily', 'weekly', 'leaderboard', 'blocks', 'growth', 'calendar', 'retention', 'regulars', 'joins', 'commands']);
     expect(l.tiles.home.map((t) => t.id)).toEqual(['seen', 'online', 'peak', 'played']);
     expect(l.player).toEqual(defaultLayout().player);
     // a board's bar color: one of the palette, or nothing

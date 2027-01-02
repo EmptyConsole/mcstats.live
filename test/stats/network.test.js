@@ -389,6 +389,24 @@ describe('backends', () => {
     expect(await blocks('&backend=survival')).toMatchObject({ mined: 5010, placed: 100, mined_today: 10, placed_today: 0 });
     expect(await blocks('&backend=lobby')).toMatchObject({ mined: 9, placed: 1, mined_today: 2, placed_today: 1 });
     expect(await blocks('&backend=creative')).toBeNull();
+    // and who has mined the most, on all of them and on each
+    await tenant((sql) => sql.exec("INSERT OR IGNORE INTO players (uuid, name, first_seen) VALUES ('00000000-0000-4000-8000-0000000000f7', 'Alt', 1)"));
+    await send('lobby', 30, 0, '00000000-0000-4000-8000-0000000000f7', 'Alt');
+    const top = async (q = '') => {
+      await tenant((sql) => sql.exec('DELETE FROM cache'));
+      const r = await (await call(`/${s.slug}/api/blocks/top${q}`, { cookie: s.cookie })).json();
+      return [r.players.map((p) => [p.name, p.mined]), r.servers.sort()];
+    };
+    expect(await top()).toEqual([[['Mover', 5019], ['Alt', 30]], ['lobby', 'survival']]);
+    expect((await top('?backend=lobby'))[0]).toEqual([['Alt', 30], ['Mover', 9]]);
+    expect((await top('?backend=creative'))[0]).toEqual([]);
+    expect((await call(`/${s.slug}/api/blocks/top`)).status).toBe(401);
+    // an account merged with another counts with it, and a hidden player isn't there
+    await tenant((sql) => sql.exec("INSERT INTO player_aliases (alias, name) VALUES ('Alt', 'Mover')"));
+    expect((await top())[0]).toEqual([['Mover', 5049]]);
+    await tenant((sql) => sql.exec("INSERT INTO hidden_players (name) VALUES ('Mover')"));
+    expect((await top())[0]).toEqual([]);
+    await tenant((sql) => { sql.exec('DELETE FROM hidden_players'); sql.exec('DELETE FROM player_aliases'); });
     // a hidden server's aren't part of it
     await tenant((sql) => sql.exec("UPDATE backends SET hidden = 1 WHERE id = 'lobby'"));
     expect((await blocks()).mined).toBe(5010);

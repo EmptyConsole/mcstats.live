@@ -2,6 +2,9 @@
 // "language"; src/pages/lang.js says when it's used). {name} is filled in; Vietnamese has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'vi', strings: {
+  "Most blocks mined": "Đào nhiều khối nhất",
+  "Mined": "Đã đào",
+  "Placed": "Đã đặt",
   "The server’s admin turned web chat off": "Quản trị viên máy chủ đã tắt trò chuyện web",
   "The server isn’t connected right now": "Máy chủ hiện chưa kết nối",
   "Message the server as {name}": "Nhắn tới máy chủ với tên {name}",

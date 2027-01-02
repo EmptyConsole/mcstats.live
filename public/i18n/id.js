@@ -2,6 +2,9 @@
 // (public/js/dashboard/app.js "language"; src/pages/lang.js says when it's used). {name} is filled in; Indonesian has one form for every
 // count. node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'id', strings: {
+  "Most blocks mined": "Blok terbanyak ditambang",
+  "Mined": "Ditambang",
+  "Placed": "Dipasang",
   "The server’s admin turned web chat off": "Admin server mematikan chat web",
   "The server isn’t connected right now": "Server sedang tidak terhubung",
   "Message the server as {name}": "Kirim pesan ke server sebagai {name}",

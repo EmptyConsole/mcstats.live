@@ -1966,6 +1966,8 @@ it back; Liveview's own fullscreen doesn't count.
   On a network, blocks are what they have on every server added up (never a hidden one), or the picked server's. Some networks share the
   game's statistics between servers, which would count them once for each: `sharedStats` in `src/stats/gamestats.js` tells from the
   numbers, and then the highest one is the total.
+- **Most blocks mined** (Activity, `GET /api/blocks/top`, `blocksBoard`): everyone's all-time count, in all and on each server of a network. Off
+  until an admin shows it in Layout & UI, and hidden while the picked server has nobody who's mined.
 
 - **Combat** (its own page): every death the mod logs, for the range picked at the top (all time by default; up to two
   days is drawn by the hour, longer by the day, and all time by the week once it's more than 400 days).

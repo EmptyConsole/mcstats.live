@@ -20,7 +20,7 @@
 //
 // Read for a player's tiles (today and total, src/core/api.js) and for the Combat page's mob kills each day.
 
-import { marks } from './aliases.js';
+import { canonName, canonUuid, marks } from './aliases.js';
 import { sqlBackend } from './backends.js';
 import { notHidden } from './hidden.js';
 import { cached } from '../core/cache.js';
@@ -149,6 +149,22 @@ export async function playerBlocks(db, uuids, today, { backend = null, shown = [
     since: first?.ts ?? null,
   };
 }
+
+// Who has mined the most blocks, all time: { players: [{ name, uuid, mined, placed }] (the first BOARD, an account's others counted
+// with it, hidden players left out), servers: [the network's servers someone has mined on] }. backend and shown as above. Kept five
+// minutes, by server.
+const BOARD = 250;
+export const blocksBoard = (db, { backend = null, shown = [] } = {}) => cached(db, `blocks:${backend ?? '*'}`, 300, async () => {
+  const main = canonName('p.name');
+  const { results } = await db.prepare(
+    `SELECT ${main} AS name, ${canonUuid('p.name', 'p.uuid')} AS uuid, SUM(b.mined) AS mined, SUM(b.placed) AS placed
+     FROM (${await blocksFrom(db, backend, shown)}) b JOIN players p ON p.uuid = b.uuid
+     WHERE ${notHidden(main)} GROUP BY lower(${main}) HAVING SUM(b.mined) > 0 ORDER BY SUM(b.mined) DESC LIMIT ${BOARD}`
+  ).all();
+  const servers = [];
+  for (const { id } of shown) if (await db.prepare('SELECT 1 FROM backend_stats WHERE backend = ? AND mined > 0 LIMIT 1').bind(id).first()) servers.push(id);
+  return { players: results, servers };
+});
 
 // Everyone's mob kills in each hour of [from, to): [[hour_ts, kills]], hidden players left out. Also when the
 // numbers begin (the first hour anything was counted), so a chart can hatch what came before. An import's mob kills

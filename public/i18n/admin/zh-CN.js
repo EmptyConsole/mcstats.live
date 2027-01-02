@@ -2,6 +2,7 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/zh-CN.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'zh-CN', strings: {
+  "Who has mined the most, on each server of a network. Hidden until someone has. Needs mod 2.19.0.": "网络中每个服务器上挖掘最多的玩家。有人挖掘之前不会显示。需要模组 2.19.0。",
   "Show for": "显示于",
   "The servers {name} is for": "{name} 适用的服务器",
   "{name}, show for: {servers}": "{name}，显示于：{servers}",

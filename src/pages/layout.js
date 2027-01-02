@@ -47,7 +47,7 @@ export const ADMIN_PAGES = ['players', 'teams', 'layout', 'server', 'extensions'
 
 // [id, default width, hidden by default?]
 const BASE_SECTIONS = {
-  home: [['about', 'full'], ['now', 'full'], ['timeline', 'full'], ['daily', 'full'], ['weekly', 'full'], ['leaderboard', 'wide'], ['busiest', 'narrow'],
+  home: [['about', 'full'], ['now', 'full'], ['timeline', 'full'], ['daily', 'full'], ['weekly', 'full'], ['leaderboard', 'wide'], ['busiest', 'narrow'], ['blocks', 'full', true],
     ['growth', 'full'], ['calendar', 'full'], ['retention', 'wide'], ['regulars', 'narrow'], ['joins', 'full'], ['commands', 'full']],
   player: [['extension', 'narrow'], ['combat', 'wide'], ['extensionwide', 'full'], ['activity', 'full'], ['when', 'narrow'], ['recent', 'wide'], ['advancements', 'full']],
   combat: [['score', 'full'], ['chart', 'full'], ['trend', 'full'], ['weapons', 'full'], ['leaderboard', 'full']],

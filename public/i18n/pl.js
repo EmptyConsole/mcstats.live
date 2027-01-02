@@ -2,6 +2,9 @@
 // src/pages/lang.js says when it's used). {name} is filled in; counts have Polish's one/few/many/other forms.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'pl', strings: {
+  "Most blocks mined": "Najwięcej wykopanych bloków",
+  "Mined": "Wykopane",
+  "Placed": "Postawione",
   "The server’s admin turned web chat off": "Admin serwera wyłączył czat ze strony",
   "The server isn’t connected right now": "Serwer nie jest teraz połączony",
   "Message the server as {name}": "Napisz na serwer jako {name}",

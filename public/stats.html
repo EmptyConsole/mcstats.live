@@ -256,6 +256,15 @@
         </section>
 
         <!-- who played each day, and how many of them were new (app.js renderGrowth); beside it, how many new players came back -->
+        <!-- who has mined the most, as the game counts; off until an admin shows it (app.js renderBlocks) -->
+        <section class="card" data-sec="blocks" id="blocks-card" hidden>
+          <div class="card-head">
+            <div class="card-title"><h2>Most blocks mined</h2><span id="bl-note" class="card-sub"></span></div>
+          </div>
+          <div class="seg-row seg-row-start"><div class="seg seg-wrap" id="bl-server" role="group" aria-label="Which server" hidden></div></div>
+          <div id="blocks-top" class="cb-leaderboard"></div>
+        </section>
+
         <section class="card" data-sec="growth">
           <div class="card-head">
             <div class="card-title">

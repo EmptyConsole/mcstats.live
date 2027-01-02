@@ -2,6 +2,9 @@
 // "language"; src/pages/lang.js says when it's used). {name} is filled in; a count's entry has its forms by the
 // language's plural rules. node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'de', strings: {
+  "Most blocks mined": "Meiste abgebaute Blöcke",
+  "Mined": "Abgebaut",
+  "Placed": "Platziert",
   "The server’s admin turned web chat off": "Der Admin des Servers hat den Webchat ausgeschaltet",
   "The server isn’t connected right now": "Der Server ist gerade nicht verbunden",
   "Message the server as {name}": "Dem Server als {name} schreiben",

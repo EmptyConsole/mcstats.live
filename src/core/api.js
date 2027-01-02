@@ -33,7 +33,7 @@ import { serverAnalytics } from '../admin/serveranalytics.js';
 import { handleVisit } from '../live/demo.js';
 import { connectLiveview, handleLiveview, serverAccess } from '../live/liveview.js';
 import { handleRoles, loadPerms } from '../accounts/roles.js';
-import { mobKillHours, playerBlocks } from '../stats/gamestats.js';
+import { blocksBoard, mobKillHours, playerBlocks } from '../stats/gamestats.js';
 import { insights } from '../stats/insights.js';
 import { adminOnlySections } from '../pages/layout.js';
 import { readJoins } from '../stats/joins.js';
@@ -503,6 +503,11 @@ export async function handleApi(request, env, url, ctx) {
   // everyone but the server's admins.
   if (path === '/api/insights') return insights(env, url, season, isAdmin(env, who) ? null : adminOnlySections(env, 'home'));
   // Everyone's mob kills in each hour, from the game's own counts (mod 2.19.0, src/stats/gamestats.js), or one backend's.
+  // who has mined the most blocks, for Activity (?backend=: on one server of a network)
+  if (path === '/api/blocks/top') {
+    const r = await blocksBoard(db, { backend: await shownParam(db, url), shown: await shownBackends(db) });
+    return json({ ...r, players: await withoutShort(env, r.players) });
+  }
   if (path === '/api/mobkills') {
     const [from, to] = clampRange(season, ...range(url, 30, 3660));
     return json({ from, to, cols: ['hour_ts', 'mob_kills'], ...(await mobKillHours(db, Math.floor(from / 3600) * 3600, to, backendParam(url), [lo, hi])) });

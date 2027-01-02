@@ -2,6 +2,9 @@
 // "language"; src/pages/lang.js says when it's used). {name} is filled in; counts have a one and an other form.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'it', strings: {
+  "Most blocks mined": "Più blocchi scavati",
+  "Mined": "Scavati",
+  "Placed": "Piazzati",
   "The server’s admin turned web chat off": "L’admin del server ha disattivato la chat web",
   "The server isn’t connected right now": "Il server non è connesso in questo momento",
   "Message the server as {name}": "Scrivi al server come {name}",

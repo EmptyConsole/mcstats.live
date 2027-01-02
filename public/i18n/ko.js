@@ -2,6 +2,9 @@
 // src/pages/lang.js says when it's used). {name} is filled in; Korean has one form for every count.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'ko', strings: {
+  "Most blocks mined": "블록 채굴 순위",
+  "Mined": "채굴",
+  "Placed": "설치",
   "The server’s admin turned web chat off": "서버 관리자가 웹 채팅을 껐습니다",
   "The server isn’t connected right now": "서버가 지금 연결되어 있지 않습니다",
   "Message the server as {name}": "{name}(으)로 서버에 메시지 보내기",

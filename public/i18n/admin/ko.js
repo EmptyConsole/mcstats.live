@@ -2,6 +2,7 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/ko.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'ko', strings: {
+  "Who has mined the most, on each server of a network. Hidden until someone has. Needs mod 2.19.0.": "네트워크의 각 서버에서 가장 많이 채굴한 사람입니다. 누군가 채굴하기 전까지는 숨겨집니다. 모드 2.19.0이 필요합니다.",
   "Show for": "표시할 서버",
   "The servers {name} is for": "{name} 적용 서버",
   "{name}, show for: {servers}": "{name}, 표시할 서버: {servers}",

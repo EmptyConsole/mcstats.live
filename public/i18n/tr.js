@@ -2,6 +2,9 @@
 // src/pages/lang.js says when it's used). {name} is filled in; Turkish nouns stay singular after a number.
 // node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'tr', strings: {
+  "Most blocks mined": "En çok blok kazanlar",
+  "Mined": "Kazılan",
+  "Placed": "Yerleştirilen",
   "The server’s admin turned web chat off": "Sunucunun yöneticisi web sohbetini kapattı",
   "The server isn’t connected right now": "Sunucu şu anda bağlı değil",
   "Message the server as {name}": "Sunucuya {name} olarak yaz",

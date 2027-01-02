@@ -3,6 +3,9 @@
 // entry has its forms by the language's plural rules (zero, one, two, few: 3–10, many: 11–99, other: 100…).
 // Numbers keep the digits 0–9 (locale): the number tiles roll them. node scripts/i18n-check.mjs says what's missing.
 window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
+  "Most blocks mined": "الأكثر تكسيرًا للكتل",
+  "Mined": "المكسورة",
+  "Placed": "الموضوعة",
   "The server’s admin turned web chat off": "أوقف مشرف الخادم دردشة الويب",
   "The server isn’t connected right now": "الخادم غير متصل حاليًا",
   "Message the server as {name}": "راسل الخادم باسم {name}",
