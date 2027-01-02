@@ -22,6 +22,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -50,6 +52,7 @@ final class GearReporter {
 	// How long a player who left is remembered, so coming straight back doesn't send the same report again.
 	private static final long FORGET_MS = 10 * 60_000;
 	private static final int MAX_ITEMS = 40;
+	private static final double NORMAL_HEALTH = 20;
 	// Weapons and tools worth showing in a hand; everything else in the inventory is left out. Sticks and rods
 	// are in it because RPG plugins (MMOItems) make staffs and wands out of them.
 	private static final Pattern WEAPON = Pattern.compile(
@@ -217,6 +220,9 @@ final class GearReporter {
 		JsonObject egg = eggState(player);
 		if (egg != null) out.add("egg", egg);
 
+		double health = maxHealth(player);
+		if (health != NORMAL_HEALTH) out.addProperty("max_health", health);
+
 		// RPG stats (Paper with PlaceholderAPI): only maximums and totals, which change now and then, so the
 		// report still only differs when something about the player really changed.
 		Function<ServerPlayer, JsonObject> rpg = Platform.rpg();
@@ -228,6 +234,17 @@ final class GearReporter {
 			if (s.rpg != null && s.rpg.size() != 0) out.add("rpg", s.rpg);
 		}
 		return out;
+	}
+
+	// The most health they can have, in half hearts, to a tenth: a lifesteal server's players win and lose hearts. Left
+	// out of the report at the normal 20. What a Health Boost effect adds isn't theirs to keep, so it doesn't count:
+	// otherwise the report would change as it starts and again as it runs out.
+	private static double maxHealth(ServerPlayer player) {
+		double health = player.getMaxHealth();
+		MobEffectInstance boost = player.getEffect(MobEffects.HEALTH_BOOST);
+		if (boost != null) health -= 4.0 * (boost.getAmplifier() + 1);
+		health = Math.round(health * 10) / 10.0;
+		return health > 0 ? health : NORMAL_HEALTH;
 	}
 
 	private static Drawn drawn(Seen s, int slot, ItemStack stack, boolean worn) {

@@ -289,6 +289,9 @@ From 2.5.0:
 - each item says its MMOItems type, id and tier, and a player head its skin;
 - worn armor, and anything named, with lore or from MMOItems, comes with its tooltip.
 
+From 2.40.0 it also has `max_health`, the most health a player can have in half hearts, when that isn't the normal 20 (a lifesteal
+server's players). What a Health Boost effect adds isn't counted.
+
 ### Custom item looks
 
 An item or armor piece the server's resource pack draws differently is sent with how the pack draws it (2.5.0): its pictures and how
@@ -362,6 +365,7 @@ the dashboard through an extension you can switch on or off at Admin → Extensi
 | [WysternKills](#wysternkills) | Bounties and PvP stats | Paper |
 | [WysternFishing](#wysternfishing) | Catches and top fishers | Paper |
 | [WysternClasses](#wysternclasses) | Each player's class | Paper |
+| [Bolt](#bolt) | Practice stats: Elo, wins, win streaks | Paper |
 
 Everything from MMOCore down is read through [PlaceholderAPI](https://modrinth.com/plugin/placeholderapi), so it needs that too. Its settings are
 in one file: [RPG settings](#rpg-settings).
@@ -454,6 +458,15 @@ Shown by the WysternCraft Classes extension (2.12.0). Asked for only while Place
   without a class from a server without the plugin.
 - **Read from** `%wysternclasses_class%`.
 
+### Bolt
+
+Shown by the Bolt Practice Stats extension (2.40.0). For Refine Development's Bolt; asked for only while PlaceholderAPI has its `bolt` expansion.
+
+- **Sent as** `bolt: { kills, wins, ranked_wins, winstreak, kdr, tournament_wins, event_wins, elo }`.
+- **Read from** `%bolt_stats_kills%`, `_wins%`, `_ranked-wins%`, `_winstreak%`, `_kdr%`, `_tournament-wins%`, `_event-wins%` and
+  `_globalelo%`. One that doesn't give a number is left out.
+- **To check it**, run `/papi parse me %bolt_stats_globalelo%` in game: it should answer with your Elo.
+
 ### RPG settings
 
 In `plugins/mcstats/mcstats-rpg.properties`, made the first time PlaceholderAPI is found. Saved changes are picked up within a few seconds.
@@ -472,6 +485,7 @@ In `plugins/mcstats/mcstats-rpg.properties`, made the first time PlaceholderAPI 
 | `wysternkills` | `auto` (the default, and what a file from before 2.10.0 gets): WysternKills' bounties and PvP stats whenever its placeholders are there; `off`: never |
 | `wysternfishing` | `auto` (the default, and what a file from before 2.11.0 gets): WysternFishing's catches whenever its placeholders are there; `off`: never |
 | `wysternclasses` | `auto` (the default, and what a file from before 2.12.0 gets): WysternClasses' class whenever its placeholders are there; `off`: never |
+| `bolt` | `auto` (the default, and what a file from before 2.40.0 gets): Bolt's practice stats whenever its placeholders are there; `off`: never |
 
 ## In-game menus (/mcstats)
 
@@ -707,17 +721,17 @@ The first should say `Signature Verified Successfully`, the second `OK` beside y
 
 The signature says a jar came from us. To check that it was built from the code in this repository, build the same version and
 compare. The [Terms](https://mcstats.live/terms) allow building and decompiling the mod for this. You need Git and JDK 25
-(Eclipse Temurin is what releases are built with). For the Paper jar of 2.39.0 for Minecraft 1.21.4:
+(Eclipse Temurin is what releases are built with). For the Paper jar of 2.40.0 for Minecraft 1.21.4:
 
 ```bash
-git clone --branch v2.39.0 --depth 1 https://github.com/EmptyConsole/mcstats.live.git
+git clone --branch v2.40.0 --depth 1 https://github.com/EmptyConsole/mcstats.live.git
 cd mcstats.live/mod
 ./gradlew :paper-1.21.4:build      # Fabric: ./gradlew :1.21.4:build   Forge: ./gradlew -p forge :1.21.4:build
-shasum -a 256 paper/1.21.4/build/libs/mcstats-paper-2.39.0+mc1.21.4.jar
+shasum -a 256 paper/1.21.4/build/libs/mcstats-paper-2.40.0+mc1.21.4.jar
 ```
 
 The Fabric jar is in `versions/<mc>/build/libs/` and the Forge one in `forge/<mc>/build/libs/`. The SHA-256 should be the one for
-that jar in `mcstats-2.39.0-SHA256SUMS` on the [release](https://github.com/EmptyConsole/mcstats.live/releases), and the same as
+that jar in `mcstats-2.40.0-SHA256SUMS` on the [release](https://github.com/EmptyConsole/mcstats.live/releases), and the same as
 `shasum -a 256` gives for the jar on your server. If it isn't, first check the tag and the JDK, since another JDK can compile the same
 code to different bytes. If it still differs, tell us at consoleempty@gmail.com.
 

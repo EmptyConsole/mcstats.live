@@ -27,6 +27,23 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+# 2027-01-02 · ShyGuyGameDev
+
+## 2.40.0 (2027-01-02)
+
+Players' hearts show on their pages, and practice servers running Bolt get its Elo, wins and win streaks on the dashboard.
+
+### Hearts
+
+- **How many hearts a player has** shows on their page when it isn't the normal ten, for lifesteal servers and any plugin, mod or datapack that changes players' max health. Nothing to set up. A Health Boost effect doesn't count.
+
+### Practice servers (Paper)
+
+- **Bolt's stats.** Each player's Elo, wins, ranked wins, win streak, kills and K/D, and the tournaments and events they've won, go to the dashboard's Combat page and players' pages. They're Bolt's own numbers, so they count everything from before you updated too.
+- **It needs PlaceholderAPI.** With that and Bolt on the server, it starts by itself: the dashboard's Bolt Practice Stats extension switches on with the first numbers. A player's numbers are read while they're online.
+- **To turn it off**, put `bolt=off` in `plugins/mcstats/mcstats-rpg.properties`.
+- **On a network**, only the servers running Bolt need this version for it.
+
 # 2027-01-01 · automagicle
 
 ## 2.39.0 (2027-01-01)

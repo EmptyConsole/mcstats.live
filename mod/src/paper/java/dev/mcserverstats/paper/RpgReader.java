@@ -81,6 +81,12 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 	// the dashboard (the WysternCraft Classes extension, in place of MMOCore's class). Sent as "" when they have none, so
 	// the dashboard knows the plugin is there and that they've no class now.
 	private static final String WYSTERN_CLASSES = "wysternclasses";
+	// Bolt (2.40.0; Refine Development's practice plugin): each player's Elo, wins, win streak and the rest from
+	// %bolt_stats_<name>%, for the dashboard's Bolt Practice Stats extension. What it's sent as, and Bolt's name for it.
+	private static final String BOLT = "bolt";
+	private static final String[][] BOLT_STATS = { { "kills", "kills" }, { "wins", "wins" }, { "ranked_wins", "ranked-wins" },
+			{ "winstreak", "winstreak" }, { "kdr", "kdr" }, { "tournament_wins", "tournament-wins" },
+			{ "event_wins", "event-wins" }, { "elo", "globalelo" } };
 	private static final List<String> DEFAULT_STATS = List.of("max_health", "max_mana", "max_stamina", "max_stellium",
 			"health_regeneration", "mana_regeneration", "stamina_regeneration", "stellium_regeneration", "attack_damage",
 			"attack_speed", "armor", "armor_toughness", "knockback_resistance", "movement_speed", "critical_strike_chance",
@@ -170,11 +176,16 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 			# Classes extension), in place of MMOCore's class.
 			# auto: sent whenever WysternClasses' placeholders are there. off: never.
 			wysternclasses=auto
+
+			# Bolt (2.40.0): each player's Elo, wins, win streak, kills and K/D, and the tournaments and events they've won,
+			# for the dashboard's Combat page and players' pages (the Bolt Practice Stats extension).
+			# auto: sent whenever Bolt's placeholders are there. off: never.
+			bolt=auto
 			""";
 
 	private record Settings(boolean enabled, String mmocoreFolder, List<String> stats, int skillSlots, List<String[]> extras,
 			boolean money, List<String[]> currencies, String collectionsPrefix, List<Map.Entry<String, List<String>>> collections,
-			boolean wysternKills, boolean wysternFishing, boolean wysternClasses) {
+			boolean wysternKills, boolean wysternFishing, boolean wysternClasses, boolean bolt) {
 	}
 
 	// A player's collections as last read, and when.
@@ -251,8 +262,9 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 		boolean pvp = st.wysternKills() && expansion(WYSTERN_KILLS);
 		boolean fishing = st.wysternFishing() && expansion(WYSTERN_FISHING);
 		boolean classes = st.wysternClasses() && expansion(WYSTERN_CLASSES);
+		boolean bolt = st.bolt() && expansion(BOLT);
 		if (!mmocore && st.extras().isEmpty() && !vault && !bank && st.currencies().isEmpty() && !collections && !pvp && !fishing
-				&& !classes) return null;
+				&& !classes && !bolt) return null;
 		Player player = Bukkit.getPlayer(serverPlayer.getUUID());
 		if (player == null) return null;
 
@@ -300,6 +312,7 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 			}
 		}
 		if (classes) ask.add(wclass());
+		if (bolt) for (String[] b : BOLT_STATS) ask.add(bolt(b[1]));
 		resolve(player, ask, got);
 
 		// A second go for what the first one decides: each bound skill's level, and MythicLib's value of a stat
@@ -351,6 +364,11 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 		if (fishing) {
 			JsonObject f = fishing(player, got);
 			if (f != null) o.add("fishing", f);
+		}
+
+		if (bolt) {
+			JsonObject b = bolt(got);
+			if (b != null) o.add("bolt", b);
 		}
 
 		// their WysternClasses class, without colours, or "" for none (value() also counts "None" as none). Nothing when
@@ -452,6 +470,18 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 		putNumber(k, "deaths", deaths);
 		putNumber(k, "kdr", number(got, wk("kdr")));
 		return k;
+	}
+
+	// { kills, wins, ranked_wins, winstreak, kdr, tournament_wins, event_wins, elo }: Bolt's numbers for the player, one it
+	// doesn't know left out. Null when none of them gave a number, so the dashboard's extension isn't switched on for nothing.
+	private static JsonObject bolt(Map<String, String> got) {
+		JsonObject b = new JsonObject();
+		for (String[] s : BOLT_STATS) putNumber(b, s[0], number(got, bolt(s[1])));
+		return b.size() == 0 ? null : b;
+	}
+
+	private static String bolt(String stat) {
+		return "%" + BOLT + "_stats_" + stat + "%";
 	}
 
 	private static String wk(String identifier) {
@@ -824,7 +854,7 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 			settings = load(settingsFile);
 		} catch (IOException e) {
 			note("settings", "Couldn't read " + settingsFile + ": " + e.getMessage());
-			if (settings == null) settings = new Settings(true, "", DEFAULT_STATS, 8, List.of(), true, List.of(), "wysterncollections", List.of(), true, true, true);
+			if (settings == null) settings = new Settings(true, "", DEFAULT_STATS, 8, List.of(), true, List.of(), "wysterncollections", List.of(), true, true, true, true);
 		}
 		return settings;
 	}
@@ -897,7 +927,9 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 				// wysternfishing: the same (from 2.11.0)
 				!p.getProperty("wysternfishing", "auto").trim().equalsIgnoreCase("off"),
 				// wysternclasses: the same (from 2.12.0)
-				!p.getProperty("wysternclasses", "auto").trim().equalsIgnoreCase("off"));
+				!p.getProperty("wysternclasses", "auto").trim().equalsIgnoreCase("off"),
+				// bolt: the same (from 2.40.0)
+				!p.getProperty("bolt", "auto").trim().equalsIgnoreCase("off"));
 	}
 
 	// Which attributes, professions and classes MMOCore has, from its files: attributes.yml's top-level keys,
