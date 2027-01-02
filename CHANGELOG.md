@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-02 · ShyGuyGameDev · 2x commits
+## 2027-01-02 · ShyGuyGameDev · 3x commits
+
+### Site analytics: compare different players without imports, and devices, with the week before
+
+#### Website
+
+- **Site analytics**: two more boxes at the top of Growth compare the last 7 days with the 7 before: different players, only mcstats.live (without imported history, like Plan’s), and devices.
 
 ### Admin → Extensions: search the extensions, now listed alphabetically
 

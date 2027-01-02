@@ -107,6 +107,17 @@ describe('the census of the servers', () => {
     // how many there had been by each day ends at the total
     expect(totals.different.days.at(-1)?.[1] ?? 0).toBe(totals.different.total);
     expect(totals.different.own_days).toEqual(totals.different.days); // (nothing was imported)
+    expect([totals.different.own_d7, totals.different.own_p7, totals.different.own_missing]).toEqual([totals.different.d7, 2, 0]);
+    // imported sessions count as players seen, but not as ones mcstats saw itself
+    await a.importRows('sessions', [...cols, 'source'], [['p8', from, from + 1, 'plan'], ['p9', was, was + 1, 'plan'], ['p2', from, from + 2, 'plan']]);
+    await runInDurableObject(a, (_o, s) => s.storage.sql.exec("INSERT INTO import_players (uuid, source, added) VALUES ('p8', 'plan', 1)"));
+    await env.DIRECTORY.prepare('UPDATE server_census SET taken_at = taken_at - 60').run();
+    await census(op);
+    const after = (await data(op)).totals.different;
+    expect(after).toMatchObject({ d7: totals.different.d7 + 1, p7: 3, own_d7: totals.different.d7, own_p7: 2, own_missing: 0 });
+    // a census from before those were asked holds up only them, and only where something was imported
+    await env.DIRECTORY.prepare("UPDATE server_census SET data = json_remove(data, '$.sketch.own_d7', '$.sketch.own_p7')").run();
+    expect((await data(op)).totals.different).toMatchObject({ d7: after.d7, missing: 0, own_missing: 1 });
     // the sketches stay in the directory, and hold no player's id
     expect(JSON.stringify(totals)).not.toContain('sketch');
     const kept = await env.DIRECTORY.prepare('SELECT data FROM server_census').all();

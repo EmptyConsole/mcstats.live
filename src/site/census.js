@@ -151,8 +151,9 @@ export async function aggregate(env) {
     week: { players: { now: 0, was: 0 }, servers: { now: 0, was: 0 }, missing: 0 },
     // about how many different players those are, someone on several servers counted once: ever, in the last 7 days
     // and in the 7 before those (`p7`), and `days`, how many there had been by each day somebody new was seen (`own_days`: without imported history).
-    // `missing` is how many servers haven't sent a sketch yet
-    different: { total: 0, d7: 0, p7: 0, days: [], own_days: [], missing: 0 },
+    // `own_d7` and `own_p7` are d7 and p7 without imported sessions. `missing` is how many servers haven't sent a sketch yet, and
+    // `own_missing` how many haven't sent what those two need
+    different: { total: 0, d7: 0, p7: 0, own_d7: 0, own_p7: 0, days: [], own_days: [], missing: 0, own_missing: 0 },
     online_now: 0,
     chat_7d: 0,
     mod_versions: {}, mc_versions: {},
@@ -180,7 +181,7 @@ export async function aggregate(env) {
   const known = new Set(servers.results.map((s) => s.id));
   const seenServers = new Set();
   const answers = new Map(); // server id -> its census
-  const unions = { total: union(), d7: union(), p7: union() };
+  const unions = { total: union(), d7: union(), p7: union(), own_d7: union(), own_p7: union() };
   const sketchDays = [], ownDays = [];
   for (const row of census.results) {
     if (!known.has(row.server_id)) continue;
@@ -223,7 +224,16 @@ export async function aggregate(env) {
       unions.p7.add(c.sketch.p7, c.players.p7);
       sketchDays.push(c.sketch.days);
       ownDays.push(c.sketch.own_days ?? c.sketch.days);
-    } else if (!c.failed) out.different.missing += 1; // (one that can't answer isn't waited for)
+      // a server with nothing imported (own_days is null) has only its own players, whenever its census is from
+      if (c.sketch.own_days && !c.sketch.own_d7) { if (!c.failed) out.different.own_missing += 1; }
+      else {
+        unions.own_d7.add(...(c.sketch.own_d7 ?? [c.sketch.d7, c.players.d7]));
+        unions.own_p7.add(...(c.sketch.own_p7 ?? [c.sketch.p7, c.players.p7]));
+      }
+    } else if (!c.failed) { // (one that can't answer isn't waited for)
+      out.different.missing += 1;
+      out.different.own_missing += 1;
+    }
     out.chat_7d += c.chat_7d || 0;
     tally(out.players_per_server, bucket(c.players?.total || 0, PLAYER_BUCKETS));
     // versions of the mod, and of Minecraft it said it runs on, for servers it has uploaded from

@@ -1067,6 +1067,9 @@ export class Tenant extends DurableObject {
       WHERE at IS NOT NULL ORDER BY at`).toArray().map((r) => [r.uuid, r.day]);
     const d7 = who('SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ?', since(7));
     const p7 = who('SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ? AND start_ts < ?', since(14), since(7));
+    // and those two without imported sessions, only when something was imported (the page's "only mcstats.live")
+    const own7 = imported && who('SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ? AND source IS NULL', since(7));
+    const ownP7 = imported && who('SELECT DISTINCT uuid FROM sessions WHERE end_ts >= ? AND start_ts < ? AND source IS NULL', since(14), since(7));
     const sketch = sketcher(this.env);
     return {
       created_at: Number(this.settings.CREATED_AT) || null,
@@ -1091,6 +1094,9 @@ export class Tenant extends DurableObject {
         own_days: own ? await sketch.byDay(own) : null, // (null: nothing imported, so the same as days)
         d7: await sketch(d7),
         p7: await sketch(p7),
+        // ([sketch, how many players]; null: the same as d7 and p7)
+        own_d7: own7 ? [await sketch(own7), own7.length] : null,
+        own_p7: ownP7 ? [await sketch(ownP7), ownP7.length] : null,
       },
       online: online ? { status: online.status, n: online.online } : null,
       // chat lines the mod logged in the last 7 days (players talking, not joins or deaths)
