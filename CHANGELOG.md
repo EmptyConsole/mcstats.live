@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · ShyGuyGameDev
+## 2027-01-01 · ShyGuyGameDev · 2x commits
+
+### Home and Join: a partner's banner has the same background as the top of its own page
+
+#### Website
+
+- Our partners' banners, on the home page and under the form on the join page, now have the header backdrop each server chose for its own page: icon art, accent, night or plain. They always had a blown-up icon before.
 
 ### Moderation: on a network, a rewind says which server it happened on
 

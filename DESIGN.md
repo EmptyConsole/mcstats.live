@@ -406,7 +406,7 @@ has is a bug.
   the view. The four boxes under it are only there while the view is live; Players online and Recent activity below them
   are always as tall as four players (`.ld-lists`). The edge of a location is drawn like the game's world border.
   Then a closing call to action, and a footer of grass over dirt.
-- **Our partners**: a banner per server in its own art, then a dashed open spot for the next one. Its chips (the
+- **Our partners**: a banner per server over its own page's header backdrop (icon art, accent, night, or plain: the dark strip), then a dashed open spot for the next one. Its chips (the
   banner's addresses, our Discord name and email) copy on a click: they lift a shade when pointed at, and a small
   "Copied" label (`.copied`: `--surface`, frame + lift, a `--good` pixel tick) rises a step over the chip and fades.
   The email chip also opens the mail app; the address is copied either way, for browsers with no mail app.
@@ -449,7 +449,7 @@ instead of a panel's; its button runs the width of the card.
 - **Back** (`.join-back`, a plain `.btn` with a 5×5 pixel arrow) sits to the left of the card, above it on a small screen.
   It goes to the page before when that was ours, else it says **Home**.
 - **Partners** (`.join-partners`): under the card, a small white label and three of the landing page's partner banners made
-  small (`.join-partner`: 40px icon, name in the pixel font, the icon's art behind, a pixel `>` at the right). The whole
+  small (`.join-partner`: 40px icon, name in the pixel font, the same backdrop behind, a pixel `>` at the right). The whole
   banner is a link; its frame turns light and the `>` steps right on hover. With more than three, a small centered
   **View more…** button (`.join-partners-more`) opens the rest in place.
 
