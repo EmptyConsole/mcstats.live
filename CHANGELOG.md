@@ -24,7 +24,15 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · ShyGuyGameDev · 3x commits
+## 2027-01-01 · ShyGuyGameDev · 4x commits
+
+### Extensions: on a network, tabs, cards and leaderboards follow the server that's picked
+
+#### Website
+
+- On a network, an extension's tab, player cards, Combat sections and leaderboard show only when a server it's for is picked (or All servers).
+- On a network, an extension's Combat leaderboard has a button for each server, so one server's kills never stand in for another's.
+- With more than one extension that has its own Combat leaderboard, each gets a button.
 
 ### Extensions: on a network, pick which servers each one is for
 

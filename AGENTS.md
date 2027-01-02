@@ -333,6 +333,10 @@ new code that uses the old names, and don't drop those compatibility paths. To a
 3. Worker-side routes go in `public/extensions/<id>/server.js`, imported in src/pages/extensions.js. It's bundled, never served
    (public/.assetsignore). Routes answer only where `hasExtension()` is true.
 
+On a network each can be for some servers only (`EXTENSION_SERVERS`). Keep what each server sends apart (a `backend` column, `gear()`'s
+third argument), read it with the `where` a route is given, never add two servers' numbers together, and add the route to `BK_PATHS` in
+app.js so it follows the server picked in the top bar. `everywhere: true` in the registry is for one that's about the whole network.
+
 The Worker injects only the extensions a server has switched on, so other servers never load them.
 
 ## The mod

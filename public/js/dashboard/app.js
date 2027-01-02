@@ -709,10 +709,15 @@ $('#name-toggle').addEventListener('click', (e) => {
 //                             view is what the page shows ({ from, to, rows, all })
 //   combatSeries()         -> [{ key, label, color, is(death) }]  parts of their own in the Combat chart's bars, ahead
 //                             of the site's (a death counts in the first part it fits)
-//   combatBoard()          -> { label, note, title?, players: [{ name, kills, deaths, kd, active?, …more }], cols: [{ key,
+//   combatBoard(server)    -> { label, note, servers?, loading?, title?, players: [{ name, kills, deaths, kd, active?, …more }], cols: [{ key,
 //                             label, hint, first (1 or -1), text(p), title?(p), bar? }], first?: true } | null
 //                             a count of its own the Combat leaderboard can show instead of the death log's (a switch
-//                             in its heading; first: it opens on this one unless the visitor picked otherwise)
+//                             in its heading; first: it opens on this one unless the visitor picked otherwise). On a
+//                             network, servers: the ids of those it has numbers from. With several, each has a button, and the
+//                             board is asked again for the one picked; loading: true until it has that one's (then
+//                             redrawCombatBoard()). Players' numbers on two servers are never added together
+//   fromGear               (not a hook: a property) true when it reads the gear it's given: on a network it then gets what they
+//                             had on a server it's for (gearFor)
 //   layoutNames            (not a hook: a property) { extension?: [name, note], extensionwide?: [name, note] }: what
 //                             its playerCard and playerDetails are called in Admin → Layout & UI, and what they show
 //   layout                 (not a hook: a property) the extension's places in the layout: { player: { after, sections },
@@ -735,7 +740,42 @@ $('#name-toggle').addEventListener('click', (e) => {
 // (window.MCS_ADDONS: where an extension's script went when they were called add-ons)
 const EXTENSIONS = [window.MCS_EXTENSIONS, window.MCS_ADDONS].flatMap((list) => (Array.isArray(list) ? list : []));
 let extensionsSetUp = false;
+// On a network an extension can be for some of its servers only (Admin → Extensions → Show for; window.MCS.extension_servers). With
+// another one picked in the top bar it's asked for nothing but what isn't about one server: its page (which has no tab then:
+// extensionPages), the sample data and its roster column.
+const extServers = (id) => (isNetwork() && MCS.extension_servers?.[id]) || null;
+const extHere = (a, server = BK.on) => server == null || !extServers(a.id) || extServers(a.id).includes(server);
+const ANYWHERE_HOOKS = new Set(['page', 'sampleData', 'rosterColumn']);
+// The gear an extension that reads it is given (its fromGear): on a network, what the player last had on one of its servers, rather
+// than wherever they were last. undefined when the gear on show is from a server it isn't for.
+function gearFor(a, gear) {
+  if (!a.fromGear || !isNetwork() || !gear) return gear;
+  const fits = (g) => (BK.on == null || g.backend === BK.on) && extHere(a, g.backend);
+  if (fits(gear)) return gear;
+  return gear === state.playerData?.gear ? state.playerData.gears?.find(fits) || null : undefined;
+}
+// One extension's answer to a hook, or null.
+function askExtension(a, hook, ...args) {
+  if (!a?.[hook] || (!ANYWHERE_HOOKS.has(hook) && !extHere(a))) return null;
+  if (GEAR_HOOKS[hook] != null) {
+    const at = GEAR_HOOKS[hook], gear = gearFor(a, args[at]);
+    if (gear === undefined && args[at]) return null;
+    args[at] = gear;
+  }
+  try {
+    return a[hook](...args) ?? null;
+  } catch (err) {
+    console.error(`extension ${a.id}, ${hook}:`, err);
+    return null;
+  }
+}
+// where each hook that's given a player's gear has it
+const GEAR_HOOKS = { playerTags: 1, playerBadges: 1, modelLines: 1, modelSpec: 1, playerCard: 1, playerDetails: 1, playerSection: 2 };
 function extensions(hook, ...args) {
+  setUpExtensions();
+  return EXTENSIONS.map((a) => askExtension(a, hook, ...args)).filter((r) => r != null);
+}
+function setUpExtensions() {
   if (!extensionsSetUp) {
     extensionsSetUp = true;
     for (const a of EXTENSIONS) a.setup?.({
@@ -751,18 +791,10 @@ function extensions(hook, ...args) {
       arrangeLayout,
       // names drawn again (after an extension's name tags have loaded)
       rerenderNames: () => rerenderNames(),
+      // the Combat leaderboard drawn again (combatBoard(server), once that server's numbers have loaded)
+      redrawCombatBoard: () => renderCombatLeaderboard(),
     });
   }
-  const out = [];
-  for (const a of EXTENSIONS) {
-    try {
-      const r = a[hook]?.(...args);
-      if (r != null) out.push(r);
-    } catch (err) {
-      console.error(`extension ${a.id}, ${hook}:`, err);
-    }
-  }
-  return out;
 }
 
 // The extensions' own pages: [{ id, title, show, names?, root }]. The first time this is asked, each gets its
@@ -776,7 +808,10 @@ function extensionPages() {
     $('#tab-live').before(el('a', { href: `#/${p.id}`, id: `tab-${p.id}`, text: p.title || p.id }), '\n        ');
     const root = el('section', { id: `view-${p.id}`, class: 'extension-view', hidden: '' });
     $('#view-chat').after(root);
-    extensionPageList.push({ ...p, root });
+    // (not for the server that's picked: no tab, and its address opens Activity)
+    const off = !extHere(EXTENSIONS.find((a) => a.page && askExtension(a, 'page')?.id === p.id), BK.drawn);
+    document.getElementById(`tab-${p.id}`).hidden = off;
+    extensionPageList.push({ ...p, root, off });
   }
   // (in the saved order, or the one Layout & UI is trying; this can run before either is set up)
   let order = null;
@@ -784,7 +819,7 @@ function extensionPages() {
   applyTabOrder(order);
   return extensionPageList;
 }
-const extensionPageAt = (hash = location.hash) => extensionPages().find((p) => hash === `#/${p.id}`) || null;
+const extensionPageAt = (hash = location.hash) => extensionPages().find((p) => hash === `#/${p.id}` && !p.off) || null;
 async function showExtensionPage(page, opts = {}) {
   showView(page.id);
   document.title = `${page.title} · ${SITE}`;
@@ -5556,7 +5591,7 @@ function renderPlayerExtensions(name, gear) {
   // the sections extensions add to the player page (the MMOCore extension: Money)
   for (const [id, , , , , ext] of LAYOUT_PAGES.player.sections) {
     if (!ext) continue;
-    const node = EXTENSIONS.find((a) => a.id === ext)?.playerSection?.(id, name, gear) || null;
+    const node = askExtension(EXTENSIONS.find((a) => a.id === ext), 'playerSection', id, name, gear);
     const card = $(`#p-ext-${id}`);
     if (!card) continue;
     card.hidden = !node;
@@ -8276,9 +8311,10 @@ const combat = {
     return /^[a-z_]{1,16}$/.test(key || '') ? { key, dir: dir === '1' ? 1 : -1 } : { key: 'kills', dir: -1 };
   })(),
   chartMode: recall('combatChart') === 'total' ? 'total' : 'each',
-  // what the leaderboard counts: 'log' (the death log, for the range picked), or 'ext' (an extension's own count,
-  // combatBoard); null until the visitor picks, when the extension says which it opens on
-  source: ['log', 'ext'].includes(recall('combatSource')) ? recall('combatSource') : null,
+  // what the leaderboard counts: 'log' (the death log, for the range picked), or an extension's id (its own count,
+  // combatBoard; 'ext' from when there could only be one: the first); null until the visitor picks, when the extensions say
+  // which it opens on
+  source: recall('combatSource') || null,
   view: null, // what the page last drew: { from, to, rows, buckets, hourly }
 };
 
@@ -8417,7 +8453,8 @@ function serverSwitch(sel, pick, redraw) {
   const servers = BK.on == null && BK.list.length > 1 && !DUMMY ? BK.list : [];
   let on = recall(pick) ?? '*';
   let offered = [];
-  const mode = () => (offered.includes(on) ? on : '*');
+  let total = true; // whether there's one for all of them together
+  const mode = () => (offered.includes(on) ? on : total || !offered.length ? '*' : offered[0]);
   if (servers.length) {
     box.classList.add('seg-bk'); // (each button in its server's colour, Total in the accent)
     box.append(...[{ id: '*', name: L('Total'), color: 'var(--series-1)' }, ...servers].map((b) => el('button', { type: 'button', 'data-v': b.id, style: `--bk:${b.color}`, text: b.name })));
@@ -8433,11 +8470,12 @@ function serverSwitch(sel, pick, redraw) {
     mode,
     rows: (list) => (mode() === '*' ? list : list.filter((d) => (d.backend ?? '') === mode())),
     picked: () => on,
-    sync: (having) => {
+    sync: (having, { total: all = true } = {}) => {
+      total = all;
       offered = servers.map((b) => b.id).filter((id) => having.has(id));
       box.hidden = !offered.length;
       for (const b of box.children) {
-        b.hidden = b.dataset.v !== '*' && !offered.includes(b.dataset.v);
+        b.hidden = b.dataset.v === '*' ? !total : !offered.includes(b.dataset.v);
         b.setAttribute('aria-pressed', String(b.dataset.v === mode()));
       }
     },
@@ -9001,15 +9039,23 @@ function sortArrow(dir) {
   return s;
 }
 
-// The switch in the leaderboard's heading between the death log's count and an extension's (combatBoard), when one
-// offers its own.
-function combatSourceSwitch(board) {
+// The counts of their own the extensions have for the leaderboard (combatBoard), each with the extension it's from.
+function combatBoards() {
+  if (archived()) return [];
+  setUpExtensions();
+  return EXTENSIONS.map((a) => [a, askExtension(a, 'combatBoard', null)]).filter(([, b]) => b).map(([a, b]) => ({ ...b, ext: a }));
+}
+
+// The switch in the leaderboard's heading between the death log's count and the extensions' own, when any offers one. Answers
+// the one that's on, or null for the death log's.
+function combatSourceSwitch(boards) {
   const head = $('#cb-leaderboard').closest('.card').querySelector('.card-head');
   let seg = head.querySelector('#cb-source');
-  if (!board) { seg?.remove(); return 'log'; }
-  const src = archived() ? 'log' : combat.source || (board.first ? 'ext' : 'log');
+  if (!boards.length) { seg?.remove(); return null; }
+  const picked = combat.source === 'ext' ? boards[0] : boards.find((b) => b.ext.id === combat.source);
+  const board = combat.source === 'log' ? null : picked || boards.find((b) => b.first) || null;
   if (!seg) {
-    seg = el('div', { class: 'seg', id: 'cb-source', role: 'group', 'aria-label': L('Leaderboard counts') });
+    seg = el('div', { class: 'seg seg-wrap', id: 'cb-source', role: 'group', 'aria-label': L('Leaderboard counts') });
     seg.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b || b.getAttribute('aria-pressed') === 'true') return;
@@ -9019,19 +9065,22 @@ function combatSourceSwitch(board) {
     });
     head.append(seg);
   }
-  const btn = (v, text, title) => el('button', { type: 'button', 'data-v': v, title, 'aria-pressed': String(src === v), text });
-  seg.replaceChildren(btn('log', L('This range'), L('Kills and deaths from the death log, in the range picked at the top')), btn('ext', board.label, board.title || board.note));
-  seg.hidden = archived();
-  return src;
+  const btn = (v, text, title) => el('button', { type: 'button', 'data-v': v, title, 'aria-pressed': String(v === (board?.ext.id || 'log')), text });
+  seg.replaceChildren(btn('log', L('This range'), L('Kills and deaths from the death log, in the range picked at the top')), ...boards.map((b) => btn(b.ext.id, b.label, b.title || b.note)));
+  return board;
 }
 
 function renderCombatLeaderboard() {
   const v = combat.view;
   if (!v) return;
   const root = $('#cb-leaderboard');
-  const board = archived() ? null : extensions('combatBoard')[0] || null;
-  const ext = combatSourceSwitch(board) === 'ext';
-  boardServer.sync(ext ? new Set() : deathServers()); // (an extension's count is the whole network's)
+  let board = combatSourceSwitch(combatBoards());
+  const ext = !!board;
+  // an extension's count is one server's at a time (they're never added together), so there's no Total, and no switch with only one
+  const from = ext && isNetwork() && BK.on == null ? BK.list.map((b) => b.id).filter((id) => board.servers?.includes(id)) : [];
+  boardServer.sync(ext ? new Set(from.length > 1 ? from : []) : deathServers(), { total: !ext });
+  if (from.length > 1) board = askExtension(board.ext, 'combatBoard', boardServer.mode()) || { ...board, players: [] };
+  const only = from.length === 1 ? `${bkOf(from[0]).name} · ` : '';
   const cols = ext ? [COMBAT_COLS[0], ...board.cols] : COMBAT_COLS;
   if (!cols.some((c) => c.key === combat.sort.key)) combat.sort = { key: cols[1].key, dir: -1 };
   const players = sortCombat(ext ? board.players.map((p) => ({ ...p, key: p.name.toLowerCase() })) : combatPlayers(boardServer.rows(v.rows)));
@@ -9041,10 +9090,10 @@ function renderCombatLeaderboard() {
   // (an extension's own columns are named by it, in English; the site's own are said in the page's language)
   const sorted = L('sorted by {column}', { column: key === 'kd' ? 'K/D' : I18N ? L(sortedBy) : sortedBy.toLowerCase() });
   $('#cb-lb-note').textContent = !players.length ? ''
-    : ext ? `${board.note} · ${Ln(players.length, '{n} player', '{n} players')} · ${sorted}`
+    : ext ? `${only}${board.note} · ${Ln(players.length, '{n} player', '{n} players')} · ${sorted}`
       : `${Ln(players.length, '{active} of {n} player has a kill or death', '{active} of {n} players have a kill or death', { active: num(active) })} · ${sorted}`;
   if (!players.length) {
-    root.replaceChildren(el('div', { class: 'empty', text: ext ? L('Nothing from {board} yet.', { board: board.label }) : L('No kills or deaths in this range yet.') }));
+    root.replaceChildren(el('div', { class: 'empty', text: ext && board.loading ? L('Loading…') : ext ? L('Nothing from {board} yet.', { board: board.label }) : L('No kills or deaths in this range yet.') }));
     return;
   }
   const oldTops = rowTops(root);
@@ -9671,8 +9720,7 @@ function renderCombatExtensions() {
     if (!ext) continue;
     const card = $(`#p-ext-${id}`);
     if (!card) continue;
-    let node = null;
-    try { node = EXTENSIONS.find((a) => a.id === ext)?.combatSection?.(id, combat.view) || null; } catch (err) { console.error(`extension ${ext}, combatSection:`, err); }
+    const node = askExtension(EXTENSIONS.find((a) => a.id === ext), 'combatSection', id, combat.view);
     card.hidden = !node;
     card.querySelector('.extension-sec-body').replaceChildren(...(node ? [node] : []));
   }
@@ -16621,7 +16669,7 @@ async function route() {
   // Chat and deaths was at #/admin/moderation, before there was a Moderation page
   if (location.hash === '#/admin/moderation') history.replaceState(null, '', '#/admin/chatlog');
   // a page that's off here (pageOff): an old link to it lands on Activity
-  if ((/^#\/chat(\/link)?$/.test(location.hash) && !chatLogShown()) || (location.hash === '#/combat' && pageOff('combat')) || (onLive() && pageOff('liveview'))) history.replaceState(null, '', '#/');
+  if ((/^#\/chat(\/link)?$/.test(location.hash) && !chatLogShown()) || (location.hash === '#/combat' && pageOff('combat')) || (onLive() && pageOff('liveview')) || extensionPages().some((p) => p.off && location.hash === `#/${p.id}`)) history.replaceState(null, '', '#/');
   // from /account and the home page: the chat log, with how to link a player open
   if (location.hash === '#/chat/link') { history.replaceState(null, '', '#/chat'); compose.linkAsked = true; }
   if (location.hash !== '#/admin/layout') srvLeave(); // a look tried on Admin → Layout & UI but not saved

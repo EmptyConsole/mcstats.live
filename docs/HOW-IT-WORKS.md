@@ -1280,7 +1280,9 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   (`UNKNOWN_BACKEND`). The tables they came from (`rpg`, `pvp_stats`, …) are left as they were and no longer used.
 - **Extensions for some servers only.** Under each extension that's on, Admin → Extensions has **Show for**: All servers, or any of
   them (`EXTENSION_SERVERS`, `{ extension: [backends] }`; `extensionServers` in `src/pages/extensions.js`). It then reads only those
-  servers' numbers, and with another server picked in the top bar it shows nothing. One that switches itself on starts with the
+  servers' numbers, and with another server picked in the top bar it shows nothing: no tab, cards, Combat sections or leaderboard
+  (`extHere` and `askExtension` in app.js). With All servers, its Combat leaderboard is one server's at a time, with a button for each
+  that has numbers (`combatBoard`'s `servers`). What it reads from a player's gear comes from a server it's for (`fromGear`). One that switches itself on starts with the
   server that sent what it's for, and each other one is added the first time it sends the same; one an admin takes off stays off
   (`autoExtension`, `id@backend` in `EXTENSIONS_AUTO`). LuckPerms groups and EssentialsX Vanish are about the whole network
   (`everywhere: true`) and have no such choice.

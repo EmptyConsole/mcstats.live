@@ -25,7 +25,7 @@
 //   extension.css   its styles
 //   server.js       its part in the Worker: keeps what the mod sends, and answers its routes
 (() => {
-  let el, icon, api, ago, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip, sv, archived, playerAt, prefetchPlayer;
+  let el, icon, api, ago, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip, sv, archived, playerAt, prefetchPlayer, redrawCombatBoard;
 
   // How the server's admins set it up (Admin → Extensions): what the leaderboard opens on, the currency symbol, how
   // amounts read, and whether the feed shows.
@@ -33,7 +33,17 @@
 
   let data = null; // the last /api/pvp/summary
   let loading = null;
-  const load = () => (loading ??= api('/api/pvp/summary').then((d) => { data = d; return d; }).finally(() => { loading = null; }));
+  const load = () => (loading ??= api('/api/pvp/summary').then((d) => { data = d; boards.clear(); return d; }).finally(() => { loading = null; }));
+  // on a network with All servers showing, the leaderboard's numbers from one of them: server -> its summary, null while it loads
+  const boards = new Map();
+  function boardData(server) {
+    if (server == null) return data;
+    if (!boards.has(server)) {
+      boards.set(server, null);
+      api(`/api/pvp/summary?backend=${encodeURIComponent(server)}`).then((d) => { boards.set(server, d); redrawCombatBoard(); }, () => boards.delete(server));
+    }
+    return boards.get(server);
+  }
 
   /* ---------- numbers ---------- */
 
@@ -238,16 +248,20 @@
   }
 
   // The Combat leaderboard's other count: WysternKills' own, all time.
-  function combatBoard() {
+  function combatBoard(server = null) {
     if (!ready()) return null;
+    const from = boardData(server);
+    const players = from?.players || [];
     // the Bounty column's amounts read alike
-    const boardCash = moneyCol(data.players.filter((p) => p.bounty > 0).map((p) => p.bounty), 'leaderboard');
+    const boardCash = moneyCol(players.filter((p) => p.bounty > 0).map((p) => p.bounty), 'leaderboard');
     return {
       label: 'WysternKills',
       note: 'all time',
       title: 'WysternKills’ own PvP kills, deaths, K/D, streaks and bounties, all time',
+      servers: data.servers,
+      loading: !from,
       first: opts().board !== 'log',
-      players: data.players.map((p) => ({
+      players: players.map((p) => ({
         name: p.name, kills: p.kills || 0, deaths: p.deaths || 0, kd: Number.isFinite(p.kdr) ? p.kdr : (p.kills || 0) / Math.max(1, p.deaths || 0),
         streak: p.streak || 0, best: p.best || 0, bounty: p.bounty || 0, bounty_text: p.bounty_text, ts: p.ts, active: p.bounty > 0 || p.streak > 0,
       })),
@@ -338,7 +352,7 @@
   (window.MCS_EXTENSIONS ||= []).push({
     id: 'wysterncombat',
     setup(h) {
-      ({ el, icon, api, ago, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip, sv, archived, playerAt, prefetchPlayer } = h);
+      ({ el, icon, api, ago, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip, sv, archived, playerAt, prefetchPlayer, redrawCombatBoard } = h);
     },
     combatLoad({ refresh } = {}) { return data && !refresh ? data : load(); },
     combatSection,

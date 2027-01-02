@@ -57,6 +57,9 @@ describe('extensions’ stats on a network', () => {
       return [rpg.rpg?.money[0].v ?? null, sum.players.map((p) => p.money.balance), pvp.players.map((p) => p.kills).sort(), one.pvp?.kills ?? null, fish.fishing?.catches ?? null];
     };
     expect(await all('&backend=survival')).toEqual([900, [900], [50], 50, 700]);
+    // the servers the Combat leaderboard has a button for
+    expect((await get(s, '/api/pvp/summary')).servers.sort()).toEqual(['lifesteal', 'lobby', 'survival']);
+    expect((await get(s, '/api/pvp/summary?backend=survival')).servers).toEqual(['survival']);
     expect(await all('&backend=lifesteal')).toEqual([20, [20], [1], 1, 3]);
     expect(await all('&backend=lobby')).toEqual([null, [], [7], null, null]);
     expect(await all('')).toEqual([20, [20], [1, 7], 1, 3]); // all servers: each player's latest

@@ -29,6 +29,7 @@
 
   (window.MCS_EXTENSIONS ||= []).push({
     id: 'wysternclasses',
+    fromGear: true, // what it shows is read from their gear
     setup(h) { ({ el, mcRuns } = h); },
     playerBadges,
     // (not a hook: for the MMOCore extension)

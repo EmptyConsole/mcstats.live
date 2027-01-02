@@ -189,17 +189,19 @@ async function everyone(db, where) {
 
 // GET /api/pvp/summary
 //   { players: [{ name, uuid, ts, bounty?, bounty_text?, bounty_short?, rank?, streak?, best, kills?, deaths?, kdr? }],
-//     currency: { pre, suf }, events: [...] (see feed), hunters: [{ name, amount, count }] most claimed first,
+//     servers: [the servers of a network there are numbers from], currency: { pre, suf }, events: [...] (see feed), hunters: [{ name, amount, count }] most claimed first,
 //     claims: [death id] the deaths that claimed a bounty }
 async function summary(env, url, { opts, where }) {
   const db = env.DB;
-  const [players, hidden] = await Promise.all([everyone(db, where), hiddenNames(db)]);
+  const [players, hidden, servers] = await Promise.all([everyone(db, where), hiddenNames(db),
+    db.prepare(`SELECT DISTINCT backend FROM pvp_backends WHERE 1${where('backend')}`).all()]);
   // (with "No bounty activity", no feed and no hunters)
   // (the claims are worked out either way: the chart shows bounty kills even with "No bounty activity")
   const { events, hunters, claims } = await feed(db, hidden, where);
   return json({
     claims,
     players,
+    servers: servers.results.map((r) => r.backend).filter((b) => b && b !== UNKNOWN_BACKEND),
     currency: currencyOf(players.map((p) => p.bounty_text)),
     events: opts?.nofeed ? [] : events.slice(0, FEED),
     hunters: opts?.nofeed ? [] : Object.entries(hunters).map(([name, h]) => ({ name, ...h })).sort((a, b) => b.amount - a.amount || b.count - a.count).slice(0, 25),

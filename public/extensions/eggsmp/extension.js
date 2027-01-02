@@ -221,6 +221,7 @@
 
   (window.MCS_EXTENSIONS ||= []).push({
     id: 'eggsmp',
+    fromGear: true, // what it shows is read from their gear
     setup(api) { ({ el, icon, recall, remember, ago, rosterOf, BASE } = api); },
     // after the team on a player's page: "· Life Egg" in the egg's color
     playerTags(name, gear) {
