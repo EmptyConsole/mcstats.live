@@ -6,7 +6,7 @@
 // place, or leaves one out when it isn't chosen any more. Their descriptions are the servers' own (Admin → Server), put in over the
 // words in the page, which stay only where a server has none; their addresses, tags, art and links are the page's. Any other server's is made here, in the same shape, from what its admins have set as its name, icon,
 // description and address (Admin → Server), with whether it's cracked or premium (src/stats/cracked.js). Only a public server's, since
-// anyone can read it. The cracked/premium tags can be switched off for all the banners at once (site_settings partner_tags, '0' for off).
+// anyone can read it. The cracked/premium tags are off unless they're switched on for all the banners at once (site_settings partner_tags, '1' for on).
 // What's behind each, by hand or not, is what's behind the header of the server's own page (Admin → Layout & UI → Header backdrop): its
 // icon blown up only where that's what its admins chose.
 import { tenantStub } from '../core/tenantenv.js';
@@ -89,22 +89,22 @@ const shows = (r) => !!(r.slug && r.public && !r.closed_at);
 // What's chosen, whether or not it can show: { home: rows in order, join: rows in order, custom, tags }. /join has the
 // landing page's until someone picks its own (site_settings join_partners, a JSON list of ids).
 export async function chosenPartners(env) {
-  const [home, picked, set, off] = (await env.DIRECTORY.batch([
+  const [home, picked, set, on] = (await env.DIRECTORY.batch([
     env.DIRECTORY.prepare(`SELECT l.server_id AS id, s.slug, s.name, s.public, s.closed_at FROM server_limits l LEFT JOIN servers s ON s.id = l.server_id
       WHERE l.featured = 1 ORDER BY l.position, l.server_id`),
     env.DIRECTORY.prepare(`SELECT j.value AS id, s.slug, s.name, s.public, s.closed_at
       FROM json_each((SELECT value FROM site_settings WHERE key = 'join_partners')) j LEFT JOIN servers s ON s.id = j.value ORDER BY j.key`),
     env.DIRECTORY.prepare("SELECT 1 FROM site_settings WHERE key = 'join_partners'"),
-    env.DIRECTORY.prepare("SELECT 1 FROM site_settings WHERE key = 'partner_tags' AND value = '0'"),
+    env.DIRECTORY.prepare("SELECT 1 FROM site_settings WHERE key = 'partner_tags' AND value = '1'"),
   ])).map((r) => r.results);
   const known = (list) => list.filter((r) => r.slug || handOf(r.id)).map(whole);
   const custom = set.length > 0, all = known(home);
-  return { home: all, custom, tags: !off.length, join: custom ? known(picked) : all.filter(shows).slice(0, JOIN_MAX) };
+  return { home: all, custom, tags: on.length > 0, join: custom ? known(picked) : all.filter(shows).slice(0, JOIN_MAX) };
 }
 
 // { home: [{ id, html, about, backdrop }] in order (html is null for one made by hand: the page has it, and about and backdrop go in it), join: the links on /join, in order, tags: whether the
 // cracked/premium tags show }. Null when it
-// can't be looked up: the pages are then as they come.
+// can't be looked up: the pages are then as they come, without the tags.
 async function partners(env) {
   if (kept.value && Date.now() - kept.at < KEEP_MS) return kept.value;
   try {
@@ -142,14 +142,14 @@ const withAbout = (html, about) => (about ? html.replace(/(<p class="home-partne
 // With its server's own backdrop in place of the page's art.
 const withBackdrop = (html, attrs) => html.replace(/^(<article class="home-partner" data-server="[^"]+")[^>]*>/, (_, open) => `${open} ${attrs}>`);
 
-// And without its cracked/premium tag, when those are switched off.
-const withoutTag = (html) => html.replace(/<span class="auth-tag home-partner-auth"[\s\S]*?<\/button>\s*<span class="auth-tip"[\s\S]*?<\/span><\/span>\s*<\/span>\s*/, '');
+// And without its cracked/premium tag, unless those are switched on.
+const withoutTag = (html) => html.replace(/<span class="auth-tag home-partner-auth"[\s\S]*?<\/button>\s*<span class="auth-tip"[\s\S]*?<\/span><\/span>\s*<\/span>\s*/g, '');
 
 // The landing page's html with its banners in the chosen order (src/index.js homePage): the ones made by hand are lifted out of the
 // page and put back in their places among the others.
 export async function withPartners(html, env) {
   const chosen = await partners(env);
-  if (!chosen) return html;
+  if (!chosen) return withoutTag(html);
   const made = new Map();
   const rest = html.replace(/<article class="home-partner" data-server="([^"]+)"[\s\S]*?<\/article>\s*/g, (all, id) => { made.set(id, chosen.tags ? all : withoutTag(all)); return ''; });
   return rest.replace('<div class="home-partner-open">', (open) => chosen.home.map((s) => s.html ?? withBackdrop(withAbout(made.get(s.id) ?? '', s.about), s.backdrop)).join('') + open);

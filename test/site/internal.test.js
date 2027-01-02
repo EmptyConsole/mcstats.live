@@ -341,7 +341,7 @@ describe('servers and limits', () => {
     }
   });
 
-  it('says cracked or premium on every banner on the home page, unless that’s switched off', async () => {
+  it('says cracked or premium on every banner on the home page only when that’s switched on', async () => {
     const t = await makeServer('in-tagged');
     await call(`/${t.slug}/api/admin/server`, { method: 'POST', cookie: t.cookie, body: { public: true } });
     await post('servers', { id: t.id, featured: true });
@@ -352,6 +352,8 @@ describe('servers and limits', () => {
       o.ctx.storage.sql.exec('INSERT INTO players (uuid, name, first_seen) VALUES (?, ?, 1)', uuid, `P${uuid[14]}`);
     });
     try {
+      expect((await tags()).map((x) => x[1])).toEqual([null, null, null]); // off until it's switched on
+      await post('partners', { tags: true });
       expect(await tags()).toEqual([...hand, [t.id, null]]); // nobody to tell by yet
       await seen('00000000-0000-4000-8000-000000000001');
       expect(await tags()).toEqual([...hand, [t.id, 'premium']]);
