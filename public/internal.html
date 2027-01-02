@@ -117,6 +117,8 @@
     .sa-list .meta { color: var(--muted); font-size: 12px; }
     .sa-tag { display: inline-block; padding: 0 5px; font-size: 11px; font-weight: 600; color: var(--ink-2); background: var(--surface-2); }
     .sa-tag.ok { background: color-mix(in srgb, var(--series-1) 22%, var(--surface-2)); color: var(--ink); }
+    .sa-tag.warn { background: color-mix(in srgb, var(--warning) 26%, var(--surface-2)); color: var(--ink); }
+    .sa-tag.bad { background: color-mix(in srgb, var(--critical) 32%, var(--surface-2)); color: var(--ink); }
     .sa-big { font: 400 30px/1.1 var(--px-30); }
     .sa-progress { font-size: 13px; color: var(--ink-2); }
     .sa-tip-day { font-weight: 650; margin-bottom: 4px; }
@@ -152,8 +154,13 @@
     .in-table .in-name { min-width: 170px; max-width: 240px; overflow-wrap: anywhere; }
     .in-name b { display: block; font-weight: 650; }
     .in-name .meta { color: var(--muted); font-size: 12px; }
-    .in-expiry { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
-    .in-expiry[data-queued] { color: var(--critical); font-weight: 600; }
+    /* its Servers part: a column for each date, one to come lighter, and the day a queued one is deleted in red */
+    .in-list { min-width: 1100px; }
+    .in-list thead th, .in-date { white-space: nowrap; }
+    .in-date { font-variant-numeric: tabular-nums; }
+    .in-date.due { color: var(--muted); }
+    .in-date.soon { color: var(--critical); font-weight: 650; }
+    .in-list .sa-tag { white-space: nowrap; }
     .in-name a { color: inherit; text-decoration: none; }
     .in-name a:hover b, .in-name a:focus-visible b { text-decoration: underline; text-underline-offset: 3px; }
     .in-name a:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }

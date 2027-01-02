@@ -164,8 +164,10 @@ describe('the Activity page’s weeks and newcomers', () => {
     expect(d.day.now.players).toBe(2);
     expect(d.day.now.new).toBe(1);
     expect(d.day.before.players).toBe(0);
-    expect(d.days.at(-1).players).toBe(2);
-    expect(d.days.at(-1).new).toBe(1);
+    // (minutes ago is the day before, for a few minutes after midnight UTC)
+    const late = d.days.slice(-2);
+    expect(Math.max(...late.map((x) => x.players))).toBe(2);
+    expect(late.reduce((n, x) => n + x.new, 0)).toBe(1);
     // New and returning players' side, Retention and Regulars who stopped are admins' only until they say otherwise
     // (src/pages/layout.js ADMIN_ONLY): a member reads none of what they show
     expect(d.retention).toBeNull();

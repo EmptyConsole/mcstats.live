@@ -4892,6 +4892,9 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .mc-select-option { position: relative; padding: 7px 28px 7px 10px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mc-select-option.active { background: var(--surface-2); }
 .mc-select-option.has-color::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: var(--sw); }
+/* data-tint: the whole option is a box in its color, as the changelog's tags are (.cl-tag in internal.html) */
+.mc-select-option.has-tint { margin-top: 3px; background: color-mix(in srgb, var(--tint) 30%, var(--surface-2)); }
+.mc-select-option.has-tint.active { background: color-mix(in srgb, var(--tint) 52%, var(--surface-2)); }
 .mc-select-option[aria-selected="true"] { font-weight: 600; box-shadow: inset 3px 0 0 var(--series-1); }
 .mc-select-option[aria-selected="true"]::after { content: ''; position: absolute; right: 10px; top: 50%; width: 10px; height: 8px; margin-top: -4px;
   background: var(--series-1);

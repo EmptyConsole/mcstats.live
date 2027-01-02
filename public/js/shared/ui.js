@@ -8,6 +8,7 @@
 //              An option with data-hint shows that under its label in the list: what picking it does.
 //              An option with data-color has a square of that color before its label in the list, and one with data-count
 //              that number after it, on the button too (how many are on each of a network's servers).
+//              An option with data-tint is a box of that color in the list (the changelog's tags).
 //              A select with data-search has a search box at the top of its list, for long lists (time zones): what's
 //              typed narrows the list to the options whose label has every word typed, in any order.
 //   Language   mcstatsUI.setLang(code): keeps the visitor's own language (the menus in a server's footer and the
@@ -169,6 +170,7 @@
       item.setAttribute('aria-selected', String(i === sel.selectedIndex));
       item.textContent = label(opt) || ' ';
       if (opt.dataset.color) { item.classList.add('has-color'); item.style.setProperty('--sw', opt.dataset.color); }
+      if (opt.dataset.tint) { item.classList.add('has-tint'); item.style.setProperty('--tint', opt.dataset.tint); }
       if (opt.dataset.count) item.append(Object.assign(document.createElement('span'), { className: 'mc-select-count', textContent: opt.dataset.count }));
       if (opt.dataset.hint) item.append(Object.assign(document.createElement('div'), { className: 'mc-select-hint', textContent: opt.dataset.hint }));
       if (opt.disabled || (g && g.disabled)) item.setAttribute('aria-disabled', 'true');

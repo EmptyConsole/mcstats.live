@@ -6,8 +6,9 @@
 //   GET  /internal/performance     how the site is doing on Cloudflare, and how much of the month's allowance is used (src/site/performance.js)
 //   GET  /internal/github          who has been committing (read from GitHub by the page itself)
 //   GET  /internal/servers         "Servers and limits": every server with its tier and what it has used of its limits
-//   GET  /internal/servers/partners   its second part: which partners are on the front page and /join, and in what order
-//   GET  /internal/servers/messages   its third: an email to a server's owners, whose addresses aren't shown (src/site/messages.js)
+//   GET  /internal/servers/all        its second part, Servers: when each was made, linked and last heard from, and whether it's being deleted
+//   GET  /internal/servers/partners   its third: which partners are on the front page and /join, and in what order
+//   GET  /internal/servers/messages   its fourth: an email to a server's owners, whose addresses aren't shown (src/site/messages.js)
 //   GET  /internal/changelog       every commit to the repository (read from GitHub by the page itself)
 //   GET  /internal/roles           who may see these pages: super admins only
 //   GET  /internal/link/<token>    a temporary link, made on Roles: lets a browser see every page but Roles until it runs out
@@ -16,7 +17,8 @@
 //
 //   GET  /api/internal/performance ?range=24h|7d|30d: see src/site/performance.js
 //   POST /api/internal/performance { meter, from, to } | { meter, reset: true }   the timeframe its rate is worked out from
-//   GET  /api/internal/servers     { me, week, tiers, servers: [{ id, slug, name, public, created_at, tier, limits, featured, used, updated_at, heard_at, expiry }] }
+//   GET  /api/internal/servers     { me, week, tiers, servers: [{ id, slug, name, public, created_at, tier, limits, featured, used, updated_at, linked_at, heard_at, mod, expiry }] }
+//                                  linked_at: when its mod first sent anything. mod: the version it last ran, as of the last census
 //                                  exempt: its page is never deleted for being unused
 //                                  expiry: where it is on the way to being deleted, null when it isn't (src/accounts/expiry.js expiryReport)
 //   POST /api/internal/servers     { id, tier?, limits?: { metric: number | null }, featured?, exempt? }   null: back to its tier's own
@@ -30,7 +32,7 @@
 //   POST /api/internal/links       { minutes: one of LINK_MINUTES } -> { url, until, links } | { revoke: id } -> { links }
 //   GET  /api/internal/link        { until }   for a page someone has open by a temporary link: when it ends, null if it has
 //
-// A private server is in the list like any other, but by its name, when its mod was last heard from and what it has used of its limits only (server_usage, which its own
+// A private server is in the list like any other, but by its name, when it was made and linked, its mod's version, when that was last heard from and what it has used of its limits only (server_usage, which its own
 // object sends: src/usage/meter.js). None of its stats are here, and there's no way from here to them.
 import { accountOf } from '../accounts/account.js';
 import { expiryPolicy, expiryReport } from '../accounts/expiry.js';
@@ -49,7 +51,7 @@ import { changePerformance, performance } from './performance.js';
 
 const ROOT = '/internal';
 const TABS = { analytics: 'Site analytics', performance: 'Performance', github: 'GitHub stats', servers: 'Servers and limits', changelog: 'Changelog', roles: 'Roles' };
-const PARTS = { servers: ['partners', 'messages'] }; // a page's other parts, at /internal/<page>/<part>
+const PARTS = { servers: ['all', 'partners', 'messages'] }; // a page's other parts, at /internal/<page>/<part>
 const SCRIPTS = { '/js/site/site-analytics.js': ['analytics', 'github'], '/js/site/performance.js': ['performance'], '/js/site/internal.js': ['servers', 'changelog', 'roles'] };
 const OLD = '/site-analytics';
 const LINK = `${ROOT}/link/`;
@@ -151,7 +153,7 @@ function heardAt(heard, census) {
 }
 const usedOf = (data) => data && Object.fromEntries(Object.entries(data).filter(([k]) => k !== 'heard'));
 const row = (r) => ({
-  id: r.id, slug: r.slug, name: r.name, public: !!r.public, created_at: r.created_at,
+  id: r.id, slug: r.slug, name: r.name, public: !!r.public, created_at: r.created_at, linked_at: r.linked_at ?? null, mod: parsed(r.census)?.mod?.version ?? null,
   tier: r.tier === 'partner' ? 'partner' : 'basic', limits: cleanLimits(r.limits), featured: !!r.featured,
   used: usedOf(parsed(r.data)), updated_at: r.updated_at ?? null, heard_at: heardAt(r.heard, parsed(r.census)),
 });

@@ -185,7 +185,7 @@ describe('servers and limits', () => {
     await runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), (t) => t.meter.check());
     const row = await find();
     expect(row).toMatchObject({ slug: 'in-limits', public: false, tier: 'basic', limits: {}, featured: false });
-    expect(Object.keys(row).sort()).toEqual(['created_at', 'exempt', 'expiry', 'featured', 'heard_at', 'id', 'limits', 'name', 'public', 'slug', 'tier', 'updated_at', 'used']);
+    expect(Object.keys(row).sort()).toEqual(['created_at', 'exempt', 'expiry', 'featured', 'heard_at', 'id', 'limits', 'linked_at', 'mod', 'name', 'public', 'slug', 'tier', 'updated_at', 'used']);
     expect(Object.keys(row.used).sort()).toEqual(['cache', 'chat', 'liveview', 'players', 'rewinds', 'views']);
   });
 
@@ -349,6 +349,7 @@ describe('servers and limits', () => {
     expect((await lists(helper)).me).toEqual({ email, edit: false });
     expect((await post('partners', { join: [] }, helper)).status).toBe(403);
     expect(await (await call('/internal/servers/partners', { cookie: op })).text()).toContain('data-part="partners"');
+    expect(await (await call('/internal/servers/all', { cookie: op })).text()).toContain('data-part="all"');
     expect((await call('/internal/servers/nope', { cookie: op })).status).toBe(302);
   });
 });

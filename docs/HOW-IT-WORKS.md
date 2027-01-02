@@ -1456,7 +1456,7 @@ To try the steps without signing in, run `wizard-preview` (`scripts/dev/wizard-p
 - The server's own object keeps how far it has got (the `EXPIRY` setting), and checks for itself before it empties itself
   (`Tenant.expire`).
 - The date is on `/new` and `/servers`, and for an inactive server's admins at the top of its pages from 7 days on (`MCS.expiry`).
-- A server can be made **exempt** in its Edit row on `/internal/servers` (`server_limits.exempt`, and the object's own copy, `EXPIRY_KEEP`).
+- A server can be made **exempt** on `/internal/servers/all` (`server_limits.exempt`, and the object's own copy, `EXPIRY_KEEP`).
   It's then never emailed about or deleted; one that stops being exempt gets both emails first. The server from before servers had
   their own (`LEGACY`) is exempt until someone unticks it. One still being copied in is never deleted.
 
@@ -1684,9 +1684,10 @@ engines are kept out (`X-Robots-Tag`, a robots tag, and `/robots.txt`). `/site-a
 | `/internal/analytics` | the site's own numbers ([Site analytics](#site-analytics)) |
 | `/internal/performance` | how the site is doing on Cloudflare, and how much of the month's allowances is used ([Performance](#performance)) |
 | `/internal/github` | who has been committing |
-| `/internal/servers` | **Servers and limits**: every server with its tier, when its mod was last heard from (or **never linked**), whether it's queued for deletion and why ([Pages nobody uses](#pages-nobody-uses); asked of each server that could be, `withExpiry`), and what it has used of its [limits](#usage-limits). Tier, single limits, and whether it's under **Our partners** on the landing page are changed here |
-| `/internal/servers/partners` | its second part, **Partners**: the order of the servers on the landing page, and which two are on `/join`. Seen and changed by the same accounts |
-| `/internal/servers/messages` | its third, **Messages**: an email to a server's owners from mcstats.live (`src/site/messages.js`). Whoever writes it never sees their addresses, only how many it went to; replies go to consoleempty@gmail.com. Sending takes the right to change servers |
+| `/internal/servers` | **Servers and limits**: every server with its tier and what it has used of its [limits](#usage-limits). Tier, single limits, and whether it's under **Our partners** on the landing page are changed here |
+| `/internal/servers/all` | its second part, **Servers**: when each was made, linked and last heard from, its mod's version, and whether it's queued for deletion, why, and when its emails go ([Pages nobody uses](#pages-nobody-uses); asked of each server that could be, `withExpiry`). Ticking **Exempt** keeps one for good |
+| `/internal/servers/partners` | its third, **Partners**: the order of the servers on the landing page, and which two are on `/join`. Seen and changed by the same accounts |
+| `/internal/servers/messages` | its fourth, **Messages**: an email to a server's owners from mcstats.live (`src/site/messages.js`). Whoever writes it never sees their addresses, only how many it went to; replies go to consoleempty@gmail.com. Sending takes the right to change servers |
 | `/internal/changelog` | **Changelog**: every commit, with its tags, and filters for time, website or mod, tag, and who. Whoever was given the page can change a commit's tags |
 | `/internal/roles` | which accounts see which of these, and who may change servers: super admins only |
 

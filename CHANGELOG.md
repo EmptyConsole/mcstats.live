@@ -24,7 +24,15 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · automagicle
+## 2027-01-01 · automagicle · 2x commits
+
+### Servers and limits: a Servers tab with creation dates and deletion status; Changelog: find a tag by typing, each in its color
+
+#### Website
+
+- Internal → Servers and limits has a **Servers** tab, with a column each for visibility, when a server was created, linked and last heard from, its mod's version, whether it's active, its deletion status, when both emails go out and the day it's deleted. Filters and sorting are there too.
+- Deletion status moved there from **Limits**, and so did making a server **Exempt**, which is now a box to tick on its row.
+- Internal → Changelog: the **Tag** filter has a search box, and each tag in it is a box in its own color.
 
 ### Terms of Service: a server that pretends to be another one may be removed
 
