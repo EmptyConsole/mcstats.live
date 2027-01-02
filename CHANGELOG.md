@@ -24,6 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2027-01-02 · ShyGuyGameDev
+
+### Admin → Extensions: pick the servers an extension shows for by clicking each on or off
+
+#### Website
+
+- On a network, each extension’s **Show for** has a button for each server, and a click puts that server on or takes it off. The All servers button is gone; they’re all on to start with.
+
 ## 2027-01-02 · automagicle · 5x commits
 
 ### Groups and teams: ranks are groups now, and teams are an extension for servers that have sides

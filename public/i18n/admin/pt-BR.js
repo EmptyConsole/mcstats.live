@@ -2,6 +2,7 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/pt-BR.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'pt-BR', strings: {
+  "Pick at least one server, or switch the extension off.": "Escolha pelo menos um servidor ou desative a extensão.",
   "Who has mined the most, on each server of a network. Hidden until someone has. Needs mod 2.19.0.": "Quem minerou mais, em cada servidor de uma rede. Oculto até alguém minerar. Precisa do mod 2.19.0.",
   "Show for": "Mostrar para",
   "The servers {name} is for": "Os servidores em que {name} vale",

@@ -10749,7 +10749,7 @@ const srvDraftFrom = (d) => ({ name: d.name, slug: d.slug, public: d.public, ind
 const optDraft = (o) => { const v = srv.draft.extension_opts[`${o.extension}.${o.key}`]; return typeof v === 'string' ? v.trim() : v; };
 const srvOptChanges = () => (srv.data.extension_options || []).filter((o) => srv.draft.extensions.includes(o.extension) && optDraft(o) !== o.value);
 // The extensions a network's admins changed the servers of: [id, its servers as they'd be (null: all of them)]
-const srvServerChanges = () => srv.draft.extensions.filter((id) => (srv.draft.extension_servers[id] || []).join() !== (srv.data.extension_servers?.[id] || []).join())
+const srvServerChanges = () => srv.draft.extensions.filter((id) => String(srv.draft.extension_servers[id] || '*') !== String(srv.data.extension_servers?.[id] || '*')) // ('' is none of them)
   .map((id) => [id, srv.draft.extension_servers[id] || null]);
 // Admin → Extensions' share of what Save would change: extensions switched on or off, their servers, and their settings.
 function srvExtensionChanges() {
@@ -10759,7 +10759,7 @@ function srvExtensionChanges() {
   for (const a of d.known_extensions || []) {
     if (f.extensions.includes(a.id) !== d.extensions.includes(a.id)) out.push(f.extensions.includes(a.id) ? LA('Switch on the extension {name}', { name: a.name }) : LA('Switch off the extension {name}', { name: a.name }));
   }
-  for (const [id, list] of srvServerChanges()) out.push(LA('{name}, show for: {servers}', { name: d.known_extensions?.find((a) => a.id === id)?.name || id, servers: list ? list.map((b) => bkOf(b)?.name || b).join(', ') : LA('All servers') }));
+  for (const [id, list] of srvServerChanges()) out.push(LA('{name}, show for: {servers}', { name: d.known_extensions?.find((a) => a.id === id)?.name || id, servers: list ? list.map((b) => bkOf(b)?.name || b).join(', ') || '–' : LA('All servers') }));
   for (const o of srvOptChanges()) if (!o.tab_name) out.push(optLine(o));
   return out;
 }
@@ -10933,21 +10933,23 @@ function renderExtensionsAdmin(focusKey = document.activeElement?.dataset?.fk) {
   const card = (title, sub, ...kids) => el('section', { class: 'card adm-card' },
     el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: title }), sub ? el('span', { class: 'card-sub', text: sub }) : null)), ...kids);
 
-  // on a network, the servers an extension is for: All servers, or any of them (the last one taken off is all again)
+  // on a network, the servers an extension is for: each one's button puts it on or takes it off. All of them on is kept as
+  // nothing at all, so a server the network gets later has it too; none on can't be saved, and the note says so.
   const serversOf = (a) => {
-    const now = f.extension_servers[a.id] || null;
-    const pick = (v, text, color, on, next) => {
-      const b = el('button', { type: 'button', style: `--bk:${color}`, 'aria-pressed': String(on), text, 'data-fk': `srv:servers:${a.id}:${v}` });
+    const ids = BK.list.map((x) => x.id), now = f.extension_servers[a.id] || ids;
+    const pick = ({ id, name, color }) => {
+      const on = now.includes(id);
+      const b = el('button', { type: 'button', style: `--bk:${color}`, 'aria-pressed': String(on), text: name, 'data-fk': `srv:servers:${a.id}:${id}` });
       b.addEventListener('click', () => {
-        if (next?.length) f.extension_servers[a.id] = BK.list.map((x) => x.id).filter((x) => next.includes(x)); else delete f.extension_servers[a.id];
-        redraw(`srv:servers:${a.id}:${v}`);
+        const next = ids.filter((x) => (x === id ? !on : now.includes(x)));
+        if (next.length === ids.length) delete f.extension_servers[a.id]; else f.extension_servers[a.id] = next;
+        redraw(`srv:servers:${a.id}:${id}`);
       });
       return b;
     };
     return el('div', { class: 'adm-extension-servers' }, el('span', { class: 'site-hint', text: LA('Show for') }),
-      el('div', { class: 'seg seg-wrap seg-bk', role: 'group', 'aria-label': LA('The servers {name} is for', { name: a.name }) },
-        pick('*', LA('All servers'), 'var(--series-1)', !now, null),
-        ...BK.list.map((b) => pick(b.id, b.name, b.color, !!now?.includes(b.id), now?.includes(b.id) ? now.filter((x) => x !== b.id) : [...(now || []), b.id]))));
+      el('div', { class: 'seg seg-wrap seg-bk', role: 'group', 'aria-label': LA('The servers {name} is for', { name: a.name }) }, ...BK.list.map(pick)),
+      now.length ? null : el('span', { class: 'site-err', role: 'alert', text: LA('Pick at least one server, or switch the extension off.') }));
   };
 
   const switches = d.known_extensions?.length ? card(LA('Extensions'), LA('features only some servers have, switched on here for this server'),
