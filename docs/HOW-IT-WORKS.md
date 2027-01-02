@@ -390,6 +390,12 @@ with the first upload that has it (`auto`, through the extension's `wants` hook 
 - `GET /api/pvp/summary` (everyone, the currency, the feed, the hunters) and `GET /api/pvp/player?name=` (one player,
   their history, place and claims), only where it's on; hidden players are left out.
 
+**Vault Money** (`public/extensions/vaultmoney/`): for servers with a Vault economy. Activity gets a **Most money** board and player pages a
+**Money** card, on a network one server's at a time (money is never added up across servers), with a button for each of the owner's own
+currencies (`money_1` … `money_6`). It reads what MMOCore RPG's part keeps (`rpg_backends`) and stores nothing itself, so it has everyone's balance
+as soon as it's on; only an admin switches it on. Settings: the currency's symbol and name, and short or full amounts. Needs the Paper plugin,
+PlaceholderAPI and its Vault expansion. `GET /api/money/top`, `GET /api/money/player?name=`.
+
 **WysternCraft Fishing** (`public/extensions/wysternfishing/`): for servers with the WysternFishing plugin. The Paper
 plugin (2.11.0, with PlaceholderAPI) sends each online player's catches, unique catches and sea creatures with their
 ranks (`rpg.fishing`), and one player's report carries the plugin's top ten of each ([mod/README.md](../mod/README.md)).

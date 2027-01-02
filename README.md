@@ -136,7 +136,7 @@ what it does in each.
   and description. Light and dark themes, and a wide mode that fills a big screen.
 - **17 languages**: each visitor can pick theirs from the menu at the bottom of the page (or at the top of
   mcstats.live), or you pick one for everyone. Times show in your server's time zone or each viewer's.
-- **Extensions** for servers that need more, such as LuckPerms groups, all-advancements runs, and bounties, fishing and
+- **Extensions** for servers that need more, such as LuckPerms groups, all-advancements runs, who has the most money (Vault), and bounties, fishing and
   classes for servers with those plugins.
 - **Bring your history with you**: used Plan (Player Analytics) before? Import its database and your charts,
   leaderboards and player pages reach back to before mcstats came. It's read in your browser, and wherever mcstats

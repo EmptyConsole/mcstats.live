@@ -43,6 +43,7 @@ import * as luckpermsServer from '../../public/extensions/luckperms/server.js';
 import * as wysterncombatServer from '../../public/extensions/wysterncombat/server.js';
 import * as wysternfishingServer from '../../public/extensions/wysternfishing/server.js';
 import * as wysternclassesServer from '../../public/extensions/wysternclasses/server.js';
+import * as vaultmoneyServer from '../../public/extensions/vaultmoney/server.js';
 
 // The choices of a place's own amounts (an Amounts setting's `under` ones): as its extension's Amounts (blank), short
 // or full.
@@ -157,6 +158,23 @@ export const EXTENSIONS = {
     server: wysternclassesServer,
     // switched on by itself, once, by the first upload from a server with WysternClasses (src/stats/gear.js, server.wants)
     auto: true,
+  },
+  vaultmoney: {
+    name: 'Vault Money',
+    about: 'For servers with a Vault economy: a “most money” board for each server, with its own currency name. Needs the Paper plugin, PlaceholderAPI and its Vault expansion.',
+    scripts: ['/extensions/vaultmoney/extension.js'],
+    styles: ['/extensions/vaultmoney/extension.css'],
+    server: vaultmoneyServer,
+    // (never switched on by itself: most servers have Vault, and how rich everyone is isn't for every one of them to show)
+    layout: {
+      home: { after: 'blocks', sections: [['mostmoney', 'half']] },
+      player: { after: 'combat', sections: [['vaultmoney', 'narrow']] },
+    },
+    options: {
+      symbol: { type: 'text', max: 4, placeholder: 'none', name: 'Currency symbol', about: 'Put before every balance, like $. Blank shows the number alone.' },
+      balance: { type: 'text', max: 24, placeholder: 'Balance', name: 'Money is called', about: 'Like “Coins”. Currencies of your own keep the names in mcstats-rpg.properties.' },
+      format: { type: 'choice', choices: [['short', 'Short (1.2M)'], ['full', 'Full (1,234,567)']], name: 'Amounts', about: 'The exact amount shows when you hover.' },
+    },
   },
   mmocore: {
     name: 'MMOCore RPG',

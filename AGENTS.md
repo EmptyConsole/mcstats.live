@@ -319,7 +319,7 @@ old single-server database, which nothing reads any more.
 
 ## Extensions
 
-Optional per-server features (eggsmp, advancements, luckperms, mmocore, wysterncombat, wysternfishing, wysternclasses, essentialsvanish), called **extensions** everywhere: Admin →
+Optional per-server features (eggsmp, advancements, luckperms, mmocore, wysterncombat, wysternfishing, wysternclasses, vaultmoney, essentialsvanish), called **extensions** everywhere: Admin →
 Extensions (`#/admin/extensions`), the code, the stored settings (`EXTENSIONS`, `EXTENSION_OPTS`, `EXTENSIONS_AUTO`),
 API fields and `/extensions/` paths. They used to be called add-ons; the old names still work (docs/HOW-IT-WORKS.md → Extensions
 lists how: a Tenant migration, layout ids, a redirect from `/addons/`, API aliases, `window.MCS_ADDONS`). Don't add

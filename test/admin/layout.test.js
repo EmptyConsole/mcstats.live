@@ -29,7 +29,7 @@ describe('layouts', () => {
     const adm = cleanLayout({ home: [{ id: 'growth', w: 'full', admin: false }, { id: 'retention', w: 'wide' }, { id: 'busiest', w: 'narrow', admin: true }] });
     const of = (id) => adm.home.find((s) => s.id === id);
     expect([of('growth'), of('retention'), of('busiest')]).toEqual([{ id: 'growth', w: 'full', admin: false }, { id: 'retention', w: 'wide', admin: true }, { id: 'busiest', w: 'narrow' }]);
-    expect(l.home.map((s) => s.id)).toEqual(['busiest', 'about', 'now', 'timeline', 'daily', 'weekly', 'leaderboard', 'blocks', 'growth', 'calendar', 'retention', 'regulars', 'joins', 'commands']);
+    expect(l.home.map((s) => s.id)).toEqual(['busiest', 'about', 'now', 'timeline', 'daily', 'weekly', 'leaderboard', 'blocks', 'mostmoney', 'growth', 'calendar', 'retention', 'regulars', 'joins', 'commands']);
     expect(l.tiles.home.map((t) => t.id)).toEqual(['seen', 'online', 'peak', 'played']);
     expect(l.player).toEqual(defaultLayout().player);
     // a board's bar color: one of the palette, or nothing
@@ -54,7 +54,7 @@ describe('layouts', () => {
     expect(cleanLayout({ home: [{ id: 'busiest', w: 'narrow', one: 'none' }] }).home[0]).toEqual({ id: 'busiest', w: 'narrow' });
     // a section added since a layout was saved goes where it is by default, between the two it sits between
     const saved = cleanLayout({ player: ['advancements', 'recent', 'when', 'activity', 'combat', 'extension'].map((id) => ({ id, w: 'full' })).reverse() });
-    expect(saved.player.map((x) => x.id)).toEqual(['extension', 'money', 'combat', 'wanted', 'fishing', 'extensionwide', 'collections', 'activity', 'when', 'recent', 'advancements']);
+    expect(saved.player.map((x) => x.id)).toEqual(['extension', 'money', 'combat', 'vaultmoney', 'wanted', 'fishing', 'extensionwide', 'collections', 'activity', 'when', 'recent', 'advancements']);
     // an extension's own page (the MMOCore extension's Profiles), with blocks and tiles that start hidden
     const rpg = defaultLayout();
     expect(rpg.rpg.find((x) => x.id === 'money1')).toEqual({ id: 'money1', w: 'half', hide: true });

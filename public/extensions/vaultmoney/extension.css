@@ -1,0 +1,16 @@
+/* The Vault Money extension (extension.js here): the Most money board and the Money card. Money is gold (--vm-gold, its own token,
+   light and dark), as it is in the MMOCore extension; everything else is the site's own tokens and shapes (DESIGN.md). */
+
+:root { --vm-gold: #b7791f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --vm-gold: #e0a93b; } }
+:root[data-theme="dark"] { --vm-gold: #e0a93b; }
+
+.bar.vm-bar { background: var(--vm-gold); }
+.vm-sub { display: inline-flex; align-items: center; gap: 6px; }
+.vm-board .seg-row + .seg-row { margin-top: 0; }
+
+.vm-server + .vm-server { margin-top: 14px; }
+.vm-where { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }
+.vm-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 1px; background: var(--edge); box-shadow: var(--frame); }
+.vm-cash { min-width: 0; padding: 8px 12px 9px; background: var(--surface); }
+.vm-amount { font: 400 32px/1.15 var(--px-30); color: var(--vm-gold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

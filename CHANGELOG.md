@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · ShyGuyGameDev · 6x commits
+## 2027-01-01 · ShyGuyGameDev · 7x commits
+
+### Extensions: Vault Money, a most money board for each server
+
+#### Website
+
+- A new extension, **Vault Money**, for servers with a Vault economy: a **Most money** board on Activity and a **Money** card on player pages, with your own currency symbol. On a network each server's money stays its own.
+- It's off until you switch it on in Admin → Extensions. It needs the Paper plugin, PlaceholderAPI and its Vault expansion.
 
 ### Activity: a Most blocks mined leaderboard, for each server of a network
 

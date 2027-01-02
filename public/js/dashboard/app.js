@@ -340,7 +340,7 @@ try {
 const isNetwork = () => BK.list.length > 1 && !DUMMY;
 const bkOf = (id) => BK.list.find((b) => b.id === (id ?? ''));
 // what's read per backend: these answer ?backend= with one server's figures
-const BK_PATHS = /^\/api\/(status|player\/[\w-]+|blocks\/top|insights|leaderboard|snapshots|hourly|sessions|mobkills|combat|combat\/log|chat|chat\/search|rpg\/(player|summary)|pvp\/\w+|fishing\/\w+)(\?|$)/;
+const BK_PATHS = /^\/api\/(status|player\/[\w-]+|blocks\/top|insights|leaderboard|snapshots|hourly|sessions|mobkills|combat|combat\/log|chat|chat\/search|rpg\/(player|summary)|pvp\/\w+|fishing\/\w+|money\/\w+)(\?|$)/;
 // a small coloured tag saying which server something happened on, on a network (null otherwise, or for one
 // server's own page when that's the one picked)
 // ('*': on all of them at once, src/stats/backends.js EVERYWHERE)
@@ -703,6 +703,8 @@ $('#name-toggle').addEventListener('click', (e) => {
 //   playerDetails(name, gear) -> node|null  a full-width section after it (Admin → Layout: "Extension details")
 //   playerSection(id, name, gear) -> node|null  one of the sections the extension adds to the player page (its
 //                             `layout.player`, below), or null to leave it hidden
+//   homeSection(id)        -> node|null  one of the sections the extension adds to Activity (`layout.home`), or null to leave it
+//                             hidden. Asked again each minute while it's open: give the same node to keep where it's scrolled to
 //   combatLoad({ refresh })  -> promise  what the Combat page needs from the extension, fetched before it's drawn
 //                             (and again each minute while it's open, with refresh: true)
 //   combatSection(id, view) -> node|null  one of the sections the extension adds to the Combat page (`layout.combat`);
@@ -793,6 +795,8 @@ function setUpExtensions() {
       rerenderNames: () => rerenderNames(),
       // the Combat leaderboard drawn again (combatBoard(server), once that server's numbers have loaded)
       redrawCombatBoard: () => renderCombatLeaderboard(),
+      // a table of ranked players, a card's switch between a network's servers, and a server's small colored tag
+      topTable, serverSwitch, serverTag: (id) => bkTag(id),
     });
   }
 }
@@ -4774,6 +4778,19 @@ function showView(name) {
   markPins();
 }
 
+// The sections extensions add to Activity (the Vault Money extension: Most money), each filled by its extension's homeSection.
+function renderHomeExtensions() {
+  setUpExtensions();
+  for (const [id, , , , , ext] of LAYOUT_PAGES.home.sections) {
+    const card = ext && $(`#p-ext-${id}`);
+    if (!card || card.classList.contains('lay-off')) continue;
+    const body = card.querySelector('.extension-sec-body');
+    const node = askExtension(EXTENSIONS.find((a) => a.id === ext), 'homeSection', id);
+    if (!node) card.hidden = true;
+    else if (body.firstChild !== node) { card.hidden = false; body.replaceChildren(node); }
+  }
+}
+
 async function showHome() {
   showView('home');
   // a server search engines may list keeps the title the Worker gave it (src/index.js, seo_title); not on an old season
@@ -4789,6 +4806,7 @@ async function showHome() {
   renderInsights(live()).catch((e) => console.error('insights:', e));
   renderJoins().catch((e) => console.error('join addresses:', e));
   renderBlocks().catch((e) => console.error('blocks mined:', e));
+  renderHomeExtensions();
   await Promise.all([loadTimeline(), renderServerDaily(live()), loadLeaderboard()]);
 }
 
