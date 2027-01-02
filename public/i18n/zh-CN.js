@@ -637,4 +637,5 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "Close the search and go to this message": "关闭搜索并转到这条消息",
   "Show in chat": "在聊天中查看",
   "Close search": "关闭搜索",
+  "Which server’s gear to show": "显示哪个服务器的装备",
 } };

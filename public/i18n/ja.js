@@ -637,4 +637,5 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "Close the search and go to this message": "検索を閉じてこのメッセージへ移動",
   "Show in chat": "チャットで表示",
   "Close search": "検索を閉じる",
+  "Which server’s gear to show": "どのサーバーの装備を表示するか",
 } };

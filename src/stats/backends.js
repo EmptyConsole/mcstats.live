@@ -12,8 +12,8 @@
 //
 // This file: the backends table (names, colours, hidden), the locked keys, and Admin → Network's API:
 //   GET  /api/admin/network   the backends, each one's connection, keys and the network's settings (admins)
-//   POST /api/admin/network   { action, ... } (see handleNetwork): names, colours, hiding, forgetting and the top
-//                             bar's tint for admins; keys and "only locked keys" for owners, as the server's own key is
+//   POST /api/admin/network   { action, ... } (see handleNetwork): names, colours, hiding, forgetting, the top
+//                             bar's tint and whose gear shows first for admins; keys and "only locked keys" for owners, as the server's own key is
 import { json } from '../core/util.js';
 import { loadPerms } from '../accounts/roles.js';
 import { newApiKey, sha256Hex } from '../accounts/session.js';
@@ -48,6 +48,14 @@ export function sqlBackend(b) {
 // that aren't the accent (the accent means the whole network) or a state's.
 export const PALETTE = ['#ea6a33', '#dd9a00', '#2f7de0', '#9b5de5', '#0fa3a3', '#d6457a', '#7a8b2a', '#8d949d'];
 
+// What an admin picks a backend's colour from on Admin → Network, by hue: those, and others as strong as they are. Any other can be
+// picked too (Custom). [name, colour]; app.js has the names' translations (NET_COLORS).
+export const COLORS = [
+  ['red', '#d64545'], ['orange', '#ea6a33'], ['brown', '#a4683c'], ['gold', '#dd9a00'], ['olive', '#7a8b2a'], ['green', '#3f9a3c'],
+  ['mint', '#22a87a'], ['teal', '#0fa3a3'], ['sky', '#2b9bd6'], ['blue', '#2f7de0'], ['indigo', '#5f66dc'], ['purple', '#9b5de5'],
+  ['magenta', '#c04fc0'], ['pink', '#d6457a'], ['slate', '#64748b'], ['gray', '#8d949d'],
+];
+
 // What the page calls the unnamed backend: a single server's only one, or a network's servers on older mods.
 const UNNAMED = 'Main';
 const title = (id) => (id ? id.replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpperCase()) : UNNAMED);
@@ -62,9 +70,12 @@ export async function listBackends(db) {
   } catch {
     return [];
   }
+  // (one that's picked for another isn't given too, while there are others)
+  const free = PALETTE.filter((c) => !rows.some((r) => r.color === c));
+  const turn = free.length ? free : PALETTE;
   let i = 0;
   return rows.map((r) => ({
-    id: r.id, name: r.name || title(r.id), color: r.color || PALETTE[i++ % PALETTE.length], hidden: !!r.hidden,
+    id: r.id, name: r.name || title(r.id), color: r.color || turn[i++ % turn.length], hidden: !!r.hidden,
     first_seen: r.first_seen, last_seen: r.last_seen, keyed: r.keyed || 'shared',
   }));
 }
@@ -163,12 +174,15 @@ export async function networkState(t, perms) {
     shared_in_use: shared,
     // two servers sending as one: their web chat connections keep replacing each other (src/live/link.js)
     clash: backends.filter((b) => (b.link?.swaps || 0) >= SWAP_WARN).map((b) => ({ id: b.id, swaps: b.link.swaps })),
-    palette: PALETTE,
+    // whose gear a player's 3D model starts on (src/stats/gear.js): a backend's id, or null for the one each has played on most
+    gear_server: gearServer(t.settings.GEAR_SERVER, backends),
+    colors: COLORS,
     mod: MOD.version,
     config_file: MOD.config_file,
   };
 }
 const SWAP_WARN = 4;
+const gearServer = (v, backends) => (v?.[0] === '=' && backends.some((b) => b.id === v.slice(1) && !b.hidden) ? v.slice(1) : null);
 
 // One backend's web chat connection, as the page needs it: { linked, version, minecraft, edition, swaps } or null.
 async function linkInfo(env, id) {
@@ -222,6 +236,9 @@ export async function handleNetwork(t, request, url, who, configFor) {
     sql.exec('INSERT INTO backends (id, name, first_seen, last_seen) VALUES (?, ?, ?, NULL) ON CONFLICT(id) DO NOTHING', id, name, now);
     return null;
   };
+  // Colours nobody picked are given in turn, so one server's being picked, or a server going, would move the others' along: they
+  // keep the ones they have.
+  const keepColors = async () => { for (const x of await listBackends(t.db)) sql.exec('UPDATE backends SET color = ? WHERE id = ? AND color IS NULL', x.color, x.id); };
   let extra = {};
 
   switch (b?.action) {
@@ -249,6 +266,7 @@ export async function handleNetwork(t, request, url, who, configFor) {
       if (id == null || !known()) return json({ error: 'No such backend.' }, 404);
       const c = String(b.color ?? '');
       if (c && !/^#[0-9a-f]{6}$/i.test(c)) return json({ error: 'A colour is like #ea6a33.' }, 400);
+      await keepColors();
       sql.exec('UPDATE backends SET color = ? WHERE id = ?', c ? c.toLowerCase() : null, id);
       break;
     }
@@ -259,6 +277,7 @@ export async function handleNetwork(t, request, url, who, configFor) {
     }
     case 'forget': {
       if (id == null || !known()) return json({ error: 'No such backend.' }, 404);
+      await keepColors();
       // its data stays (each line still says where it came from); if it sends anything again it's back
       sql.exec('DELETE FROM backends WHERE id = ?', id);
       sql.exec('DELETE FROM backend_online WHERE backend = ?', id);
@@ -292,6 +311,13 @@ export async function handleNetwork(t, request, url, who, configFor) {
     }
     case 'tint': {
       t.put('NETWORK_TINT', b.on === false ? '0' : '');
+      t.load();
+      break;
+    }
+    case 'gear_server': {
+      // (null: the one each player has played on most)
+      if (b.server != null && !(await shownBackends(t.db)).some((x) => x.id === b.server)) return json({ error: 'No such backend.' }, 404);
+      t.put('GEAR_SERVER', b.server == null ? '' : `=${b.server}`);
       t.load();
       break;
     }

@@ -637,4 +637,5 @@ window.MCS_I18N = { lang: 'uk', strings: {
   "Close the search and go to this message": "Закрити пошук і перейти до цього повідомлення",
   "Show in chat": "Показати в чаті",
   "Close search": "Закрити пошук",
+  "Which server’s gear to show": "З якого сервера показувати спорядження",
 } };

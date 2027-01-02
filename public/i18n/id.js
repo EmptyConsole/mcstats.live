@@ -637,4 +637,5 @@ window.MCS_I18N = { lang: 'id', strings: {
   "Close the search and go to this message": "Tutup pencarian dan buka pesan ini",
   "Show in chat": "Lihat di obrolan",
   "Close search": "Tutup pencarian",
+  "Which server’s gear to show": "Perlengkapan dari server mana yang ditampilkan",
 } };

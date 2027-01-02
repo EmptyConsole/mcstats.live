@@ -24,6 +24,18 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2027-01-01 · automagicle
+
+### Player pages: on a network, pick which server's gear the 3D model wears, and cracked players' heads are their own skin; Activity: charts are in the picked server's color
+
+#### Website
+
+- On a network, a player's 3D model has a menu in its corner for which server's armor and items it wears. It starts on the server they've played on most, or on one you pick on Admin → Network → **Player pages**. Until now it showed wherever they were last, a lobby or a practice server included. A server is in the menu once the player has been on it since this change.
+- Players Mojang doesn't know, like those on Eaglercraft and other cracked servers, now have the head of the skin their server gives them, the one their 3D model wears, instead of Steve's.
+- With one server of a network picked in the top bar, the charts on the Activity page are in that server's color.
+- Admin → Network: a server's color is picked from 16 that go together, with **Custom…** for any other.
+- Admin → Network: picking a color for one server no longer changes the colors of the others.
+
 ## 2027-01-01 · ShyGuyGameDev · 4x commits
 
 ### Landing page: a link to Internals for accounts with access, and the internal pages are at /internals

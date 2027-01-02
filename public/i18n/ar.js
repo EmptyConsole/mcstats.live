@@ -638,4 +638,5 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   "Close the search and go to this message": "أغلق البحث وانتقل إلى هذه الرسالة",
   "Show in chat": "اعرضها في الدردشة",
   "Close search": "إغلاق البحث",
+  "Which server’s gear to show": "عتاد أي خادم يُعرض",
 } };

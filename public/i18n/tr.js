@@ -637,4 +637,5 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "Close the search and go to this message": "Aramayı kapat ve bu mesaja git",
   "Show in chat": "Sohbette göster",
   "Close search": "Aramayı kapat",
+  "Which server’s gear to show": "Hangi sunucudaki ekipman gösterilsin",
 } };

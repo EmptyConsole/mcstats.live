@@ -637,4 +637,5 @@ window.MCS_I18N = { lang: 'ru', strings: {
   "Close the search and go to this message": "Закрыть поиск и перейти к этому сообщению",
   "Show in chat": "Показать в чате",
   "Close search": "Закрыть поиск",
+  "Which server’s gear to show": "С какого сервера показывать снаряжение",
 } };

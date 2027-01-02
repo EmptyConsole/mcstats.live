@@ -1288,6 +1288,7 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   The top bar's server menu, beside the network's name in place of the status (app.js `setupBackendPick`; `syncServerPick` says how
   many are on each), sets it for the whole page, kept in the browser. With one picked the menu is in its colour and the bar is
   of its hue, about as dark or light as ever (`syncServerTint`; `NETWORK_TINT` is `'0'` when an admin switched that off on Admin → Network). The
+  Activity page's cards are drawn in its colour in place of the accent (`.one-server` in style.css). The
   online list, chat log, death log and chips tag each thing with its backend, a player's page shows their time on
   each, and a leave on one backend followed within 15 seconds by a join on another is one "went from … to …" line.
   Online now as heads has a row for each server with anyone on (`syncOnlineList`). With all servers shown, Players online and Daily activity have a **By server** view: each backend stacked in its colour, from
@@ -2000,6 +2001,10 @@ it back; Liveview's own fullscreen doesn't count.
   holds them, full 3D item models (boxes, as the game reads them) in the hand or worn as hats, and player heads and
   mob heads on the head (a head's skin through `/api/skull/<id>`). Armor and named or MMOItems items also come with
   their in-game tooltips now.
+- **Heads**: by name from minotar.net (mc-heads.net when that fails). A player whose uuid isn't a Mojang account's (version 4), as on a
+  server that lets in cracked accounts, has the head of the skin their own server gives them instead: gear uploads keep its hash in
+  `skins`, a page on a server with any asks for the list (`/api/skins`, `headImg` in app.js), and `/api/head/<hash>.png` cuts the head from
+  the skin (`src/pages/heads.js`). That address is the same for every server, needs no sign-in and never reaches a server's object.
 - **3D player model**: player pages show the player in 3D with their skin, the armor they last wore (trims, leather dye
   and the enchantment shimmer included), their best weapon in the main hand (mace, then trident, sword, spear, axe,
   pickaxe, shovel; better material first) and, with the Egg SMP extension, their egg in the off hand (the one they carry, else their roster egg). It turns a
@@ -2007,7 +2012,10 @@ it back; Liveview's own fullscreen doesn't count.
   their egg is on the line below. With mod 1.9.0 or newer, each weapon and tool comes with its tooltip, enchantments
   included. Before that, a named item takes its colors and tooltip from the latest death message that named it (their
   own kills first), and other items use their rarity color (aqua when enchanted). The button next to the name lists every weapon and tool they carry; picking one puts it in
-  the model's hand. Gear comes from the server mod (1.2.0 or newer); until a player has been on with it, the model
+  the model's hand. On a network, the latest gear from each server is kept (`gear_backends`; `gearByServer` in `src/stats/gear.js`), and a
+  menu in the corner of the model picks whose it wears. It starts on the server picked on Admin → Network → Player pages (`GEAR_SERVER`:
+  `=<backend>`, or `''`, as it comes, for the one the player has played on most); with no gear of theirs from it, on the most played that
+  has any. Extensions' cards on the page go by the latest gear, whichever server it's from. Gear comes from the server mod (1.2.0 or newer); until a player has been on with it, the model
   shows just their skin and roster egg. Armor and item textures are read on demand from Mojang's official game client
   for `MC_VERSION` (in `wrangler.jsonc`; set it to the server's version) by `/api/mc/…`, so none of Mojang's files are in
   this repository. The skin is the one the server gives them (mod 2.13.0 sends its hash from their game profile, so a

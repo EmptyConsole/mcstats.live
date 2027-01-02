@@ -13,6 +13,7 @@
 //                        /api/ops/*  the operator's (src/site/ops.js); /api/site/status and /api/site/skin/* the landing page's
 //                        server status lookup (src/site/status.js)
 //   /api/account/*       mcstats accounts: signing in and out, passwords (src/accounts/account.js)
+//   /api/head/<skin>.png a player's head, from the skin their server gives them (src/pages/heads.js)
 //   /api/discord/*       the Discord bot: Discord's interactions, adding it to a Discord server, player faces (src/discord/)
 //   /internals/*, /api/internal/*, /api/site-analytics/*  the pages for the site's operators: its own numbers, and every server's
 //                        limits (src/site/internal.js, src/site/siteanalytics.js); anyone else is told they aren't
@@ -59,6 +60,7 @@ import { purgeClosed } from './accounts/closing.js';
 import { expiryFacts, expiryOf, expiryPolicy, expiryShown, isLinked, sweepExpiring } from './accounts/expiry.js';
 import { redeemCode, setupCode } from './accounts/linking.js';
 import { linkPage, unlinkedPage } from './pages/unlinked.js';
+import { serveSkinHead } from './pages/heads.js';
 import { teamUseOf, teamWordOf } from './stats/teamsync.js';
 
 export { ServerLink } from './live/link.js';
@@ -404,6 +406,8 @@ async function server(request, env, url, ctx, slug, rest) {
     backends: g.backends || [],
     // whether the top bar takes on a picked one's color (Admin → Network)
     network_tint: g.settings.NETWORK_TINT !== '0',
+    // whether it has skins of its own for any player, whose heads are drawn from those (src/pages/heads.js)
+    skins: !!g.skins,
     season_backends: Object.fromEntries(Object.entries(g.settings).filter(([k, v]) => /^SEASON\d{1,2}_BACKEND$/.test(k) && v).map(([k, v]) => [k.match(/\d+/)[0], v])),
   };
   // Only this server's extensions are put on its page (src/pages/extensions.js), ahead of app.js so they're there when it starts.
@@ -519,6 +523,8 @@ async function route(request, env, ctx) {
   if (p.startsWith('/api/account/')) return handleAccount(request, env, url);
   if (p.startsWith('/api/ops/')) return handleOps(request, env, url);
   if (p.startsWith('/api/discord/')) return handleDiscord(request, env, url, ctx);
+  const head = /^\/api\/head\/([0-9a-f]{16,80})\.png$/.exec(p);
+  if (head && request.method === 'GET') return serveSkinHead(head[1]);
 
   const s = /^\/s\/([^/]+)(\/.*)?$/.exec(p);
   if (s) return oldAddress(request, env, url, s[1], s[2] || '');

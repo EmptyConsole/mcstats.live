@@ -637,4 +637,5 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "Close the search and go to this message": "검색을 닫고 이 메시지로 이동",
   "Show in chat": "채팅에서 보기",
   "Close search": "검색 닫기",
+  "Which server’s gear to show": "어느 서버의 장비를 표시할지",
 } };

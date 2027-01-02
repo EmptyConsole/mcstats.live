@@ -36,7 +36,7 @@ export async function serveHead(env, uuid, name = null) {
 }
 
 // The 8×8 face at (8, 8) with the hat at (40, 8) over it, scaled up to 64×64.
-async function face(bytes) {
+export async function face(bytes) {
   const img = await decodePng(bytes);
   if (!img || img.width < 64 || img.height < 32) return null;
   // Like the game: an old 64×32 skin's hat layer counts only if some of it is see-through. Otherwise it's

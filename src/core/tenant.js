@@ -11,7 +11,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { localDb } from './sql.js';
 import { DATA_TABLES, migrate } from './schema.js';
-const NETWORK_TABLES = ['backends', 'backend_online', 'stints', 'snapshot_backends'];
+const NETWORK_TABLES = ['backends', 'backend_online', 'stints', 'snapshot_backends', 'gear_backends', 'skins'];
 // the game's own counts and the server's performance (mod 2.19.0: src/stats/gamestats.js, src/stats/perf.js)
 const STATS_TABLES = ['player_stats', 'stat_hours', 'perf', 'backend_stats', 'backend_mob_hours'];
 import { SETTING_RE, tenantEnv } from './tenantenv.js';
@@ -524,6 +524,11 @@ export class Tenant extends DurableObject {
     if (!known) this.forgetBackends();
   }
 
+  // Whether it knows the skin of any player Mojang doesn't (src/pages/heads.js): then its pages ask for them.
+  hasSkins() {
+    return this.ctx.storage.sql.exec('SELECT 1 FROM skins LIMIT 1').toArray().length > 0;
+  }
+
   async shownBackends() {
     this.backendList ??= await shownBackends(this.db);
     return this.backendList;
@@ -783,6 +788,10 @@ export class Tenant extends DurableObject {
       } else if (k === 'NETWORK_TINT') {
         // '0': a network's top bar stays plain with one server picked; '' (as it comes): it has a tint of its color
         clean[k] = v === '0' ? '0' : '';
+      } else if (k === 'GEAR_SERVER') {
+        // whose gear a player's 3D model shows first on a network (src/stats/gear.js)
+        if (v && (v[0] !== '=' || cleanBackend(v.slice(1)) == null)) return { error: 'That isn’t one of the network’s backends.' };
+        clean[k] = v;
       } else if (/^SEASON\d{1,2}_BACKEND$/.test(k)) {
         // the one backend a season applies to on a network (src/stats/seasons.js); '' every backend
         const b = cleanBackend(v);
@@ -925,7 +934,7 @@ export class Tenant extends DurableObject {
     const perms = who?.email ? await loadPerms(this.serverEnv(), { email: who.email }) : null;
     if (view && who) this.meter.add('views');
     const slow = view && !perms?.role && this.meter.over('views');
-    return { who, slow, member: !!perms?.role, admin: !!perms?.admin, moderate: canModerate(perms), tenant: this.tenant, settings: { ...this.settings }, backends: await this.shownBackends(), off: view ? await this.pagesOff() : {}, ...(live && who && { access: await this.live.access() }) };
+    return { who, slow, member: !!perms?.role, admin: !!perms?.admin, moderate: canModerate(perms), tenant: this.tenant, settings: { ...this.settings }, backends: await this.shownBackends(), skins: view && this.hasSkins(), off: view ? await this.pagesOff() : {}, ...(live && who && { access: await this.live.access() }) };
   }
 
   // One row of an account's "Your servers" list (src/accounts/myservers.js): what the account is here, and who's on now.

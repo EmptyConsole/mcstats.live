@@ -51,12 +51,14 @@
 //   SEASONn_BACKEND         the one backend season n applies to on a network ('' or unset: every backend; src/stats/seasons.js)
 //   LOCKED_KEYS             '1' when only backends' own keys may upload, not the server's shared one (src/stats/backends.js)
 //   NETWORK_TINT            '0' when a network's top bar stays plain with one of its servers picked (src/stats/backends.js)
+//   GEAR_SERVER             whose gear a player's 3D model shows first on a network: '=<backend>', or '' for the one they've played on
+//                           most (src/stats/gear.js)
 //   BACKEND                 for the mod's uploads and connections: which backend of a network sent it ('' for the
 //                           unnamed one: every single server). For a backend's own ServerLink and LiveRelay, theirs
 //   TENANT                  { id, slug, name }
 import { remoteDb } from './sql.js';
 
-export const SETTING_RE = /^(MC_SERVER|TZ_NAME|MIN_PLAYTIME|TZ_VIEWER|TZ_PICK|LANG|CURRENT_SEASON|CHAT_RESETS|PUBLIC|INDEXABLE|ACCENT|TAB_STYLE|LAYOUT|ABOUT|ABOUT_SHORT|BANNER|BANNER_BG|EXTENSIONS|EXTENSION_OPTS|CHAT_LINK|WHISPERS|BROADCAST_ASK|CHAT_LOG_OFF|COMBAT_OFF|LIVEVIEW_OFF|COMMANDS_OFF|COMMANDS_FOLD|MOD_AUTO_UPDATE|DATA_NOTE|AFK|AFK_LAST|TEAM_SOURCE|TEAM_USE|TEAM_WORD|SEASON\d{1,2}_(START|OPENS|BACKEND)|LOCKED_KEYS|NETWORK_TINT)$/;
+export const SETTING_RE = /^(MC_SERVER|TZ_NAME|MIN_PLAYTIME|TZ_VIEWER|TZ_PICK|LANG|CURRENT_SEASON|CHAT_RESETS|PUBLIC|INDEXABLE|ACCENT|TAB_STYLE|LAYOUT|ABOUT|ABOUT_SHORT|BANNER|BANNER_BG|EXTENSIONS|EXTENSION_OPTS|CHAT_LINK|WHISPERS|BROADCAST_ASK|CHAT_LOG_OFF|COMBAT_OFF|LIVEVIEW_OFF|COMMANDS_OFF|COMMANDS_FOLD|MOD_AUTO_UPDATE|DATA_NOTE|AFK|AFK_LAST|TEAM_SOURCE|TEAM_USE|TEAM_WORD|SEASON\d{1,2}_(START|OPENS|BACKEND)|LOCKED_KEYS|NETWORK_TINT|GEAR_SERVER)$/;
 
 // The site-wide values every server shares.
 const SHARED = ['ASSETS', 'MC_VERSION', 'SUPER_ADMIN_EMAIL', 'SESSION_SECRET', 'RESEND_API_KEY', 'EMAIL_FROM', 'EMAIL_DEV_LOG', 'LIMITER', 'DEV_NO_AUTH', 'DEV_EMAIL'];

@@ -637,4 +637,5 @@ window.MCS_I18N = { lang: 'hi', strings: {
   "Close the search and go to this message": "खोज बंद करके इस संदेश पर जाएँ",
   "Show in chat": "चैट में दिखाएँ",
   "Close search": "खोज बंद करें",
+  "Which server’s gear to show": "किस सर्वर का गियर दिखाना है",
 } };

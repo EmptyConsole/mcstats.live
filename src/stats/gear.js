@@ -7,6 +7,7 @@ import { cleanLook, cleanSkull, lookRefs, missingAssets } from './pack.js';
 import { EXTENSIONS } from '../pages/extensions.js';
 import { syncTeams } from './teamsync.js';
 import { fillWeapons } from './killformats.js';
+import { listBackends } from './backends.js';
 
 const MAX_BODY = 4 * 1024 * 1024; // weapons, tools, armor and named items carry their tooltips (mod 1.9.0, 2.5.0)
 const MAX_PLAYERS = 100;
@@ -124,7 +125,23 @@ export async function ingestGear(request, env) {
     `INSERT INTO gear (name, uuid, ts, data, backend) VALUES (?1, ?2, ?3, ?4, ?5)
      ON CONFLICT(name) DO UPDATE SET uuid = excluded.uuid, ts = excluded.ts, data = excluded.data, backend = excluded.backend WHERE excluded.ts >= gear.ts`
   );
+  // on a network, the latest from each of its servers is kept too (gearByServer)
+  const perServer = (await listBackends(env.DB)).length > 1 ? env.DB.prepare(
+    `INSERT INTO gear_backends (name, uuid, ts, data, backend) VALUES (?1, ?2, ?3, ?4, ?5)
+     ON CONFLICT(name, backend) DO UPDATE SET uuid = excluded.uuid, ts = excluded.ts, data = excluded.data WHERE excluded.ts >= gear_backends.ts`
+  ) : null;
+  // (and first the one from before it was a network, which this report is about to replace)
+  const before = perServer && env.DB.prepare('INSERT OR IGNORE INTO gear_backends (name, backend, uuid, ts, data) SELECT name, backend, uuid, ts, data FROM gear WHERE name = ?1');
+  // and the skin of a player Mojang doesn't know (no version-4 uuid), for their head (src/pages/heads.js). A server that gave them
+  // one and no longer does takes it away; another of the network's that never had it doesn't.
+  const skin = env.DB.prepare(
+    `INSERT INTO skins (name, hash, backend, ts) VALUES (?1, ?2, ?3, ?4)
+     ON CONFLICT(name) DO UPDATE SET hash = excluded.hash, backend = excluded.backend, ts = excluded.ts
+     WHERE excluded.ts >= skins.ts AND (excluded.hash != skins.hash OR excluded.backend != skins.backend)`
+  );
+  const noSkin = env.DB.prepare('DELETE FROM skins WHERE name = ?1 AND backend = ?2 AND ts <= ?3');
   const rows = [];
+  let stored = 0;
   const kept = []; // what the extensions keep from it (src/pages/extensions.js `server`)
   const looks = [];
   for (const p of players) {
@@ -132,11 +149,16 @@ export async function ingestGear(request, env) {
     if (!Number.isSafeInteger(p.ts) || p.ts > now + 5 * 60_000) continue;
     const uuid = typeof p.uuid === 'string' && UUID_RE.test(p.uuid) ? p.uuid.toLowerCase() : null;
     const report = cleanReport(p);
-    rows.push(stmt.bind(p.name, uuid, Math.floor(p.ts / 1000), JSON.stringify(report), env.BACKEND || ''));
+    const ts = Math.floor(p.ts / 1000), from = env.BACKEND || '';
+    const put = [p.name, uuid, ts, JSON.stringify(report), from];
+    if (before) rows.push(before.bind(p.name));
+    rows.push(stmt.bind(...put));
+    if (perServer) rows.push(perServer.bind(...put));
+    if (uuid && uuid[14] !== '4') rows.push(report.skin ? skin.bind(p.name, report.skin.hash, from, ts) : noSkin.bind(p.name, from, ts));
+    stored++;
     kept.push({ name: p.name, uuid, ts: Math.floor(p.ts / 1000), report: p });
     for (const it of [...Object.values(report.armor), report.mainhand, report.offhand, ...report.items, report.display?.mainhand, report.display?.offhand]) if (it?.look) looks.push(it.look);
   }
-  const stored = rows.length;
   // the extensions' own parts of it (the MMOCore extension: RPG profiles), kept whether or not they're switched on
   for (const a of Object.values(EXTENSIONS)) if (a.server?.gear) rows.push(...await a.server.gear(env.DB, kept));
   // an extension that switches itself on (src/pages/extensions.js `auto`) does so with the first upload that has what it's for
@@ -163,6 +185,27 @@ export async function gearFor(db, names) {
   } catch {
     return null;
   }
+}
+
+// On a network, what they last had on each of its servers the pages show, and which of them their 3D model starts on:
+// { gears: [{ backend, ts, uuid, armor, … }] latest first, gear_server: its id, or null }. That's the one an admin picked
+// (Admin → Network, GEAR_SERVER), else the one they've played on most; where there's no gear of theirs from it, the next most
+// played that has any. One without their skin gets it from the latest that has it: on some networks only one server gives them it.
+//   shown: the network's servers; played: theirs by time played, most first ([{ id }], from stints)
+export async function gearByServer(env, names, shown, played) {
+  const { results } = await env.DB.prepare(
+    `SELECT backend, uuid, ts, data FROM gear_backends WHERE name IN (${names.map(() => '?').join(', ')}) ORDER BY ts DESC`
+  ).bind(...names).all();
+  const all = [];
+  for (const r of results) {
+    if (all.some((g) => g.backend === r.backend)) continue; // (an older one, of another of their accounts)
+    try { all.push({ ts: r.ts, uuid: r.uuid, backend: r.backend, ...JSON.parse(r.data) }); } catch { /* not one we can read */ }
+  }
+  const skin = all.find((g) => g.skin)?.skin;
+  const gears = all.filter((g) => shown.some((b) => b.id === g.backend)).map((g) => (skin && !g.skin ? { ...g, skin } : g));
+  const pick = env.GEAR_SERVER?.[0] === '=' ? [env.GEAR_SERVER.slice(1)] : [];
+  const gear_server = [...pick, ...played.map((b) => b.id), ...gears.map((g) => g.backend)].find((id) => gears.some((g) => g.backend === id)) ?? null;
+  return { gears, gear_server };
 }
 
 // Each named item they carry (a custom name, as on an anvil) as the game styles it, found in the chat

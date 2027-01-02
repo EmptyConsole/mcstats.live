@@ -39,10 +39,37 @@ document.addEventListener('error', (e) => {
 
 function headImg(name, size, attrs = {}) {
   // src last: set before loading=lazy it's fetched at once, which was every head of a list of thousands
-  const img = el('img', { alt: '', loading: 'lazy', ...attrs, src: head(name, size) });
+  const img = el('img', { alt: '', loading: 'lazy', ...attrs });
   img.dataset.name = name;
   img.dataset.size = size;
+  putHead(img);
   return img;
+}
+
+// Players Mojang doesn't know (on a server that lets in cracked accounts) have the head of the skin their own server gives them,
+// the one their 3D model wears: cut from it by src/pages/heads.js, not asked for by name. Which those are is asked once the
+// page opens, on a server that has any, and again every few minutes; until it's known, heads wait rather than show Steve first.
+const ownHeads = { of: null, at: 0, ready: null };
+function loadOwnHeads() {
+  if (!MCS.skins || DUMMY || Date.now() - ownHeads.at < 5 * 60_000) return;
+  ownHeads.at = Date.now();
+  ownHeads.ready = api('/api/skins').then((r) => new Map(r.skins), () => ownHeads.of || new Map()).then((of) => {
+    const before = ownHeads.of;
+    ownHeads.of = of;
+    // (someone given another skin since)
+    if (before) for (const img of document.querySelectorAll('img[data-name]')) if (before.get(img.dataset.name) !== of.get(img.dataset.name)) putHead(img);
+  });
+}
+function putHead(img) {
+  const { name, size } = img.dataset;
+  const put = () => {
+    if (img.dataset.name !== name) return; // (it's somebody else's by now)
+    delete img.dataset.fellBack;
+    const own = ownHeads.of?.get(name);
+    img.src = own ? `/api/head/${own}.png` : head(name, size);
+  };
+  if (!ownHeads.of) loadOwnHeads();
+  if (!ownHeads.of && ownHeads.ready) ownHeads.ready.then(put); else put();
 }
 
 /* ---------- language ---------- */
@@ -367,6 +394,9 @@ function busiestServer() {
 function syncServerTint() {
   const top = $('.top'), color = bkOf(BK.on)?.color;
   top.classList.toggle('net-one', BK.on != null);
+  // and the Activity page's charts are drawn in it (style.css .one-server)
+  document.documentElement.classList.toggle('one-server', !!color && isNetwork());
+  if (color) document.documentElement.style.setProperty('--one', color); else document.documentElement.style.removeProperty('--one');
   top.classList.toggle('net-tint', BK.on != null && MCS.network_tint !== false);
   if (color) top.style.setProperty('--bk', color); else top.style.removeProperty('--bk');
 }
@@ -4420,7 +4450,7 @@ function drawLeaderboard() {
 
   // Updated rows get a blue tint that dissolves away in sparkly pixels (after any reordering settles).
   if (!live() || !prev) return;
-  const blue = cssVar('--series-1');
+  const blue = bkOf(BK.on)?.color && BK.on != null ? bkOf(BK.on).color : cssVar('--series-1');
   const secs = state.lbPrev.secs;
   const changed = [...root.querySelectorAll('tbody tr')].filter((tr) => prev.get(tr.dataset.uuid) !== secs.get(tr.dataset.uuid));
   for (const tr of changed) setTimeout(() => tr.isConnected && pixelTiles({
@@ -4437,6 +4467,7 @@ $('#lb-afk').addEventListener('change', (e) => {
 });
 
 async function loadStatus() {
+  loadOwnHeads();
   [state.status] = await Promise.all([api('/api/status'), rosterLoad]);
   const season = state.status.season;
   if (season?.ended && season.end) {
@@ -5086,10 +5117,10 @@ function playerJumpDone(uuid) {
 
 function setHead(img, name) {
   if (img.dataset.name === name) return;
-  delete img.dataset.fellBack;
   img.dataset.name = name;
   img.dataset.size = 64;
-  img.src = head(name, 64);
+  img.removeAttribute('src'); // (not the last player's while this one's is found)
+  putHead(img);
 }
 
 // Placeholders while a different player's data loads, so the last player never shows.
@@ -5225,7 +5256,7 @@ async function showPlayer(uuid, { refresh = false } = {}) {
   state.playerShown = player.uuid;
   state.playerData = { name: player.name, sessions, away, liveSession: isOnline ? sessions.at(-1) : null, chat: chatInfo, gear: r.gear, blocks: r.blocks ?? null, imported: player.imported ?? null };
   renderPlayerName();
-  renderPlayerModel(player.name, r.gear);
+  renderPlayerGear(player, r);
   renderPlayerExtensions(player.name, r.gear);
   renderPlayerCombat(player.name).catch((e) => console.error('combat card:', e)).finally(() => playerJumpDone(player.uuid));
   renderPlayerAdvancements(player.name).catch((e) => console.error('advancements card:', e));
@@ -5550,6 +5581,37 @@ let modelPick = null; // { name, key }
 function modelWeapon(name, gear) {
   const pick = modelPick?.name === name && carriedWeapons(gear).find((w) => w.key === modelPick.key);
   return pick ? pick.item : gear?.display?.mainhand || bestWeapon(gear);
+}
+
+// On a network, the model wears what they last had on one of its servers (src/stats/gear.js gearByServer): the one that's first
+// here (Admin → Network → Player pages), or the one picked in the corner of the model, for this player until another's page is
+// opened. The rest of the page (an extension's cards) goes by their latest, wherever that was.
+let gearPick = null; // { uuid, backend }
+function renderPlayerGear(player, r) {
+  const gears = (r.gears || []).filter((g) => bkOf(g.backend));
+  if (gearPick?.uuid !== player.uuid) gearPick = null;
+  const on = gearPick?.backend ?? r.gear_server;
+  const shown = gears.find((g) => g.backend === on) || null;
+  const box = $('#p-gear-from');
+  box.hidden = !shown;
+  if (!shown) box.replaceChildren();
+  else if (gears.length === 1) box.replaceChildren(bkTag(shown.backend, { always: true }));
+  else {
+    // in the servers' own order; kept as it is while nothing in it changed, so an open list stays open
+    const list = BK.list.filter((b) => gears.some((g) => g.backend === b.id));
+    const key = `${player.uuid}|${list.map((b) => b.id).join()}`;
+    let pick = box.querySelector('select');
+    if (box.dataset.key !== key || !pick) {
+      box.dataset.key = key;
+      pick = el('select', { class: 'p-gear-pick', 'aria-label': L('Which server’s gear to show'), title: L('Which server’s gear to show') },
+        ...list.map((b) => el('option', { value: b.id, text: b.name, 'data-color': b.color })));
+      box.replaceChildren(pick);
+    }
+    pick.onchange = () => { gearPick = { uuid: player.uuid, backend: pick.value }; modelPick = null; renderPlayerGear(player, r); };
+    if (pick.value !== shown.backend) pick.value = shown.backend;
+    pick.style.setProperty('--bk', bkOf(shown.backend).color); // (its button has it too)
+  }
+  renderPlayerModel(player.name, shown || r.gear);
 }
 
 // The particle effects a player can pick in game (src/stats/gear.js PARTICLES), as the model's aura
@@ -14891,7 +14953,7 @@ function renderDiscordAdmin() {
 
 // One mcstats server for several Minecraft servers behind a proxy (Velocity, BungeeCord): each is a "backend",
 // named by backend=<name> in its mod's config, or by a key of its own made here. This page lists them, sets how
-// each is shown (name, colour, hidden), and, for owners, makes and removes their keys.
+// each is shown (name, colour, hidden) and whose gear a player's model starts on, and, for owners, makes and removes their keys.
 const net = { data: null, busy: false, made: null, adding: false };
 
 async function showNetworkAdmin() {
@@ -14935,6 +14997,58 @@ async function netPost(body) {
     renderNetworkAdmin();
   }
 }
+
+// A server's color, from a list of ones that go with the site's (src/stats/backends.js COLORS); Custom… opens the browser's own picker.
+const NET_COLORS = {
+  red: LA('Red'), orange: LA('Orange'), brown: LA('Brown'), gold: LA('Gold'), olive: LA('Olive'), green: LA('Green'), mint: LA('Mint'), teal: LA('Teal'),
+  sky: LA('Sky blue'), blue: LA('Blue'), indigo: LA('Indigo'), purple: LA('Purple'), magenta: LA('Magenta'), pink: LA('Pink'), slate: LA('Slate'), gray: LA('Gray'),
+};
+const colorMenu = el('div', { class: 'gear-menu color-menu', role: 'dialog', hidden: '' });
+document.body.append(colorMenu);
+function closeColorMenu({ focus = false } = {}) {
+  if (colorMenu.hidden) return;
+  colorMenu.hidden = true;
+  const by = document.querySelector('.net-color[aria-expanded="true"]');
+  by?.setAttribute('aria-expanded', 'false');
+  if (focus) by?.focus();
+}
+function openColorMenu(by, b, colors) {
+  closeColorMenu();
+  const now = b.color.toLowerCase(), custom = !colors.some(([, c]) => c === now);
+  const pick = (color) => {
+    closeColorMenu({ focus: true });
+    if (color !== now) netPost({ action: 'color', id: b.id, color });
+  };
+  const own = el('input', { type: 'color', value: b.color, tabindex: '-1', 'aria-hidden': 'true' });
+  own.addEventListener('change', () => pick(own.value));
+  const other = el('button', { type: 'button', class: 'srv-swatch color-other', 'aria-pressed': String(custom) },
+    el('i', { style: custom ? `background:${b.color}` : null, class: custom ? null : 'any' }), LA('Custom…'));
+  other.addEventListener('click', () => { if (own.showPicker) own.showPicker(); else own.click(); });
+  colorMenu.setAttribute('aria-label', LA('Colour of {name}', { name: b.name }));
+  colorMenu.replaceChildren(el('div', { class: 'color-grid' }, ...colors.map(([id, c]) => {
+    const x = el('button', { type: 'button', class: 'color-pick', style: `--c:${c}`, 'aria-pressed': String(c === now), 'aria-label': NET_COLORS[id] || c, title: NET_COLORS[id] || c });
+    x.addEventListener('click', () => pick(c));
+    return x;
+  })), el('div', { class: 'color-custom' }, other, own));
+  colorMenu.hidden = false;
+  by.setAttribute('aria-expanded', 'true');
+  const r = by.getBoundingClientRect(), { width, height } = colorMenu.getBoundingClientRect();
+  colorMenu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - width - 8))}px`;
+  colorMenu.style.top = `${r.bottom + 6 + height > innerHeight - 8 ? Math.max(8, r.top - height - 6) : r.bottom + 6}px`;
+  (colorMenu.querySelector('[aria-pressed="true"]') || colorMenu.querySelector('button')).focus({ preventScroll: true });
+}
+document.addEventListener('pointerdown', (e) => { if (!colorMenu.contains(e.target) && !e.target.closest('.net-color')) closeColorMenu(); });
+colorMenu.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') return closeColorMenu({ focus: true });
+  const all = [...colorMenu.querySelectorAll('button')], i = all.indexOf(document.activeElement);
+  const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 8, ArrowUp: -8 }[e.key];
+  if (!step || i < 0) return;
+  e.preventDefault();
+  all[Math.max(0, Math.min(all.length - 1, i + step))].focus();
+});
+window.addEventListener('scroll', () => closeColorMenu(), { passive: true });
+window.addEventListener('resize', () => closeColorMenu());
+window.addEventListener('hashchange', () => closeColorMenu());
 
 function renderNetworkAdmin() {
   const d = net.data;
@@ -14988,8 +15102,9 @@ function renderNetworkAdmin() {
     const saveName = () => { const v = name.value.trim(); if (v !== b.name) netPost({ action: 'rename', id: b.id, name: v }); };
     name.addEventListener('change', saveName);
     name.addEventListener('keydown', (e) => { if (e.key === 'Enter') name.blur(); });
-    const swatch = el('input', { type: 'color', class: 'net-color', value: b.color, 'aria-label': LA('Colour of {name}', { name: b.name }) });
-    swatch.addEventListener('change', () => netPost({ action: 'color', id: b.id, color: swatch.value }));
+    const swatch = el('button', { type: 'button', class: 'net-color', style: `--c:${b.color}`, 'aria-haspopup': 'dialog', 'aria-expanded': 'false',
+      'aria-label': LA('Colour of {name}', { name: b.name }), title: LA('Colour of {name}', { name: b.name }) });
+    swatch.addEventListener('click', () => { if (swatch.getAttribute('aria-expanded') === 'true') closeColorMenu(); else openColorMenu(swatch, b, d.colors); });
     const ver = b.link?.version ? `${b.link.version}${b.link.minecraft ? ` · ${b.link.minecraft}` : ''}` : null;
     const keyText = b.unnamed ? LA('The shared key, with no backend= line')
       : b.key ? LA('Own key, made {when}', { when: when(b.key.created_at) })
@@ -15042,6 +15157,17 @@ function renderNetworkAdmin() {
     cards.push(card(LA('Top bar'), null,
       el('label', { class: 'dsc-check' }, tint, el('span', {}, el('b', { text: LA('Tint the top bar with the server’s color') }), ' ',
         el('span', { class: 'site-hint', text: LA('When someone picks one server in the menu beside your network’s name, the bar takes on a little of that server’s color, for them only.') })))));
+  }
+
+  /* ---- whose gear a player's 3D model starts on ---- */
+  if (d.network) {
+    const first = el('select', { class: 'adm-input', 'aria-label': LA('Gear shown first') }, el('option', { value: '*', text: LA('Most active server'), 'data-hint': LA('The one each player has played on most') }),
+      ...shown.map((b) => el('option', { value: `=${b.id}`, text: b.name, 'data-color': b.color })));
+    first.value = d.gear_server == null ? '*' : `=${d.gear_server}`;
+    first.addEventListener('change', () => netPost({ action: 'gear_server', server: first.value === '*' ? null : first.value.slice(1) }).then((r) => { if (r) playerCache.clear(); }));
+    cards.push(card(LA('Player pages'), null,
+      el('label', { class: 'site-field' }, el('span', { class: 'site-label', text: LA('Gear shown first') }), first),
+      note(LA('Whose armor and items a player’s 3D model wears when their page opens. Anyone can pick another server in the corner of the model. For a player with no gear from this one yet, it’s the server they’ve played on most.'))));
   }
 
   /* ---- keys ---- */

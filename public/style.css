@@ -170,6 +170,17 @@
 :root[data-theme="dark"]:not([data-accent="blue"]) { --accent-ink: #0e1d08; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]):not([data-accent="blue"]) { --accent-ink: #0e1d08; } }
 
+/* On a network with one server picked, the Activity page's cards are drawn in that server's colour (--one, app.js syncServerTint) in
+   place of the accent, and so is what their charts say under the pointer. Their second and third lines go neutral: a server's colour
+   may be the very one those have. */
+.one-server #view-home .card, .one-server body:has(#view-home:not([hidden])) > .tooltip {
+  --series-1: var(--one); --series-2: var(--ink-2); --series-3: var(--ink-2);
+  --lv1: color-mix(in oklab, var(--one) 30%, var(--lv0));
+  --lv2: color-mix(in oklab, var(--one) 55%, var(--lv0));
+  --lv3: color-mix(in oklab, var(--one) 78%, var(--lv0));
+  --lv4: var(--one);
+}
+
 /* A network's server colours (--bk) as words: an admin may have picked any colour, so where it's too light to read by day, or
    too dark by night, it's brought just far enough. A browser that can't has the colour as it is, a little towards the ink. */
 .bk-tag, .bk-name, .top.net-one { --bk-ink: color-mix(in oklab, var(--bk) 80%, var(--ink)); }
@@ -1954,6 +1965,7 @@ body.archived .chat-card .chat-scroll { padding-bottom: 0; }
 .player-top .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 0; }
 .p-model-card {
   flex: none;
+  position: relative;
   width: 230px;
   margin: 0;
   display: flex;
@@ -1975,6 +1987,12 @@ body.archived .chat-card .chat-scroll { padding-bottom: 0; }
   animation: loading-pulse 1.2s ease-in-out infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* on a network, in the model's corner: which server's gear it's wearing, and picking another (renderPlayerGear) */
+.p-gear-from { position: absolute; left: 8px; top: 8px; z-index: 1; max-width: calc(100% - 16px); display: flex; font-size: 12px; }
+.p-gear-from[hidden] { display: none; }
+.p-gear-from .mc-select { font: inherit; font-weight: 600; padding: 4px 24px 4px 8px; border: 0; color: var(--ink); background-color: var(--surface); box-shadow: var(--frame); }
+.p-gear-from .mc-select::before { content: ''; flex: none; width: 7px; height: 7px; margin-right: 6px; border-radius: 2px; background: var(--bk, var(--muted)); }
+.p-gear-from > .bk-tag { padding: 4px 8px; background: var(--surface); }
 .p-model-note { padding: 8px 12px 10px; border-top: 1px solid var(--edge); font-size: 12px; text-align: center; line-height: 1.45; }
 .p-model-held { font-weight: 600; color: var(--ink-2); display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; }
 .p-weapon { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -4988,10 +5006,19 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .net-names { display: grid; gap: 2px; min-width: 0; flex: 1; }
 .net-name { font-weight: 600; max-width: 260px; }
 .net-id { font-size: 12px; color: var(--muted); }
-.net-color { width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; flex: none; }
-.net-color::-webkit-color-swatch-wrapper { padding: 0; }
-.net-color::-webkit-color-swatch { border: 0; border-radius: 2px; }
-.net-color::-moz-color-swatch { border: 0; border-radius: 2px; }
+.net-color { width: 28px; height: 28px; padding: 0; border: 0; background: var(--c); cursor: pointer; flex: none; }
+.net-color:hover, .net-color[aria-expanded="true"] { box-shadow: var(--frame); }
+.net-color:focus-visible, .color-pick:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+/* what it opens: the colors to pick from, and Custom… for any other (openColorMenu) */
+.color-menu { padding: 10px; gap: 10px; min-width: 0; }
+.color-grid { display: grid; grid-template-columns: repeat(8, 24px); gap: 6px; }
+.color-pick { width: 24px; height: 24px; padding: 0; border: 0; background: var(--c); cursor: pointer; }
+.color-pick:hover { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--muted); }
+.color-pick[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.color-custom { position: relative; display: flex; }
+.color-other { width: 100%; }
+.color-other i.any { background: conic-gradient(#d64545, #dd9a00, #3f9a3c, #0fa3a3, #2f7de0, #9b5de5, #d6457a, #d64545); }
+.color-custom input { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .net-state { display: grid; gap: 2px; font-size: 13px; }
 .net-up { display: inline-flex; gap: 6px; align-items: center; color: var(--ink); }
 .net-dot { width: 8px; height: 8px; border-radius: 2px; background: var(--muted); flex: none; }

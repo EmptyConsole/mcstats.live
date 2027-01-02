@@ -939,6 +939,36 @@ export const MIGRATIONS = [
       sql.exec('DROP INDEX IF EXISTS chat_kind');
     },
   },
+  {
+    // A player's latest gear report from each of a network's servers, beside the latest from any (gear), so their 3D model can show
+    // what they have on the one picked (src/stats/gear.js). What's known so far is where each was last. And the skin the server
+    // itself gives each player Mojang doesn't know, for their head (src/pages/heads.js). One network's owner asked for its
+    // main server to be the one shown first.
+    v: 39,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS gear_backends (
+        name     TEXT NOT NULL,
+        backend  TEXT NOT NULL,
+        uuid     TEXT,
+        ts       INTEGER NOT NULL,
+        data     TEXT NOT NULL,
+        PRIMARY KEY (name, backend)
+      )`);
+      sql.exec(`INSERT OR IGNORE INTO gear_backends (name, backend, uuid, ts, data)
+        SELECT name, backend, uuid, ts, data FROM gear WHERE (SELECT COUNT(*) FROM backends) > 1`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS skins (
+        name     TEXT PRIMARY KEY,
+        hash     TEXT NOT NULL,
+        backend  TEXT NOT NULL,
+        ts       INTEGER NOT NULL
+      )`);
+      sql.exec(`INSERT OR IGNORE INTO skins (name, hash, backend, ts)
+        SELECT name, json_extract(data, '$.skin.hash'), backend, ts FROM gear
+        WHERE uuid IS NOT NULL AND substr(uuid, 15, 1) != '4' AND json_valid(data) AND json_extract(data, '$.skin.hash') IS NOT NULL`);
+      sql.exec(`INSERT OR IGNORE INTO settings (key, value) SELECT 'GEAR_SERVER', '=lifesteal' FROM settings
+        WHERE key = 'SLUG' AND value = 'pcsmp' AND EXISTS (SELECT 1 FROM backends WHERE id = 'lifesteal')`);
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the

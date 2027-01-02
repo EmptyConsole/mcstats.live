@@ -637,4 +637,5 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "Close the search and go to this message": "Đóng tìm kiếm và đến tin nhắn này",
   "Show in chat": "Xem trong trò chuyện",
   "Close search": "Đóng tìm kiếm",
+  "Which server’s gear to show": "Hiển thị trang bị từ máy chủ nào",
 } };

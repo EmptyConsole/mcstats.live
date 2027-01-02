@@ -5,12 +5,13 @@ import { combatData, combatLog } from '../stats/combat.js';
 import { backendSpan, chatSeason, clampRange, currentSeason, readSpan, scopeBounds, seasonFor } from '../stats/seasons.js';
 import { backendParam, shownBackends, shownParam, sqlBackend } from '../stats/backends.js';
 import { modOnline } from '../stats/online.js';
-import { gearFor, gearStyles, ingestGear } from '../stats/gear.js';
+import { gearByServer, gearFor, gearStyles, ingestGear } from '../stats/gear.js';
 import { advancementsFor, advancementsSummary, ingestAdvancements } from '../stats/advancements.js';
 import { EXTENSIONS, extensionOptions, hasExtension } from '../pages/extensions.js';
 import { ingestPack, servePack, serveSkull } from '../stats/pack.js';
 import { ingestOnline } from '../stats/online.js';
 import { serveFont, serveItem, serveSkin, serveTexture } from '../pages/mcassets.js';
+import { ownSkins } from '../pages/heads.js';
 import { connectLink, playerFor, sendWebChat, webChatMe } from '../live/link.js';
 import { setBroadcastAsk } from '../live/broadcast.js';
 import { answerConnect, connectedPlayer } from '../accounts/connect.js';
@@ -337,6 +338,9 @@ export async function handleApi(request, env, url, ctx) {
     });
   }
 
+  // the players whose heads are drawn from the skin this server gives them
+  if (path === '/api/skins') return ownSkins(db);
+
   if (path === '/api/roster') {
     return json({
       players: await roster(env.DB, season), aliases: await aliases(env.DB), teams: await teams(env.DB, season),
@@ -550,10 +554,13 @@ export async function handleApi(request, env, url, ctx) {
          WHERE s.uuid IN (${group.uuids.map((_, i) => `?${i + 4}`).join(', ')}) AND s.end_ts > ?1 - ?3 AND s.start_ts < ?2 GROUP BY s.backend ORDER BY secs DESC`
       ).bind(slo, shi, POLL_SECONDS, ...group.uuids).all()).results.filter((r) => r.secs > 0);
     }
+    // and what they last had on each, with the one their 3D model starts on (src/stats/gear.js)
+    const servers = shown.length ? await gearByServer(env, group.names, shown, backends) : null;
+    for (const g of servers?.gears || []) g.styles = gear && g.backend === gear.backend && g.ts === gear.ts ? gear.styles : await gearStyles(db, g, group.names).catch(() => ({}));
     // blocks mined and placed, from the game's own counts (mod 2.19.0, src/stats/gamestats.js): all time, and since
     // ?today= (when the viewer's day began); null until the mod has sent theirs
     const blocks = await playerBlocks(db, group.uuids, url.searchParams.get('today')).catch(() => null);
-    return json({ player, poll_seconds: POLL_SECONDS, sessions, afk, gear, backends, blocks });
+    return json({ player, poll_seconds: POLL_SECONDS, sessions, afk, gear, ...servers, backends, blocks });
   }
 
   return json({ error: 'not found' }, 404);

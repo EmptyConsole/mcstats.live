@@ -637,4 +637,5 @@ window.MCS_I18N = { lang: 'it', strings: {
   "Close the search and go to this message": "Chiudi la ricerca e vai a questo messaggio",
   "Show in chat": "Mostra in chat",
   "Close search": "Chiudi la ricerca",
+  "Which server’s gear to show": "Di quale server mostrare l’equipaggiamento",
 } };
