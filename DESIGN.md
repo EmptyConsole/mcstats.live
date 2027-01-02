@@ -491,7 +491,7 @@ uppercase section labels (12px/700, `--muted`). It wears the site's green, like 
   themes, with a 1px `--muted` line around the pie and the squares, since black or white is always faint on the panel.
   The pie has 2px `--surface` gaps and its names, numbers and shares in a list beside it, since yellow is
   faint on the light panel.
-- A **baseline** is a 2px dashed line in `--ink-2`, never a colour; an estimate drawn over bars is the same.
+- An **estimate** drawn over bars is a 2px dashed line in `--ink-2`, never a colour.
 - Bars have a 2px gap between neighbours and between stacked parts, square ends. The hover marker on a line is the
   usual round one, with a 2px `--surface` ring.
 

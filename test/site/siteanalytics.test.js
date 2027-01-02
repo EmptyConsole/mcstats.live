@@ -1,6 +1,6 @@
 // Site analytics (src/site/siteanalytics.js, src/site/census.js, src/site/sitecounts.js): who may see it (and what everyone else
 // sees instead), the census of the servers and what it keeps, counting devices without telling them apart,
-// active accounts, mod downloads, baselines and viewers.
+// active accounts, mod downloads and viewers.
 import { env, runInDurableObject, SELF } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { accountCookie, call, makeServer, newKey, ORIGIN } from '../helpers.js';
@@ -206,7 +206,7 @@ describe('who can see it', () => {
     expect(d.me).toEqual({ email: 'friend@example.org', super: false });
     expect((await call('/internal/analytics', { cookie: friend })).status).toBe(200);
     expect((await call('/api/site-analytics/census', { method: 'POST', cookie: friend, body: {} })).status).toBe(200);
-    expect((await call('/api/site-analytics/baselines', { method: 'POST', cookie: friend, body: { metric: 'accounts', value: 3 } })).status).toBe(403);
+    expect((await call('/api/site-analytics/settings', { method: 'POST', cookie: friend, body: { tz: 'Europe/London' } })).status).toBe(403);
 
     expect((await call('/api/internal/roles', { method: 'POST', cookie: op, body: { email: 'friend@example.org', remove: true } })).status).toBe(200);
     expect((await call('/api/site-analytics/data', { cookie: friend })).status).toBe(403);
@@ -220,23 +220,6 @@ describe('who can see it', () => {
       expect(res.status).toBe(400);
       expect((await res.json()).error).toMatch(/reserved/);
     }
-  });
-});
-
-describe('baselines', () => {
-  it('are set, checked and removed by a super admin', async () => {
-    const op = await accountCookie(OPERATOR);
-    const set = (b) => call('/api/site-analytics/baselines', { method: 'POST', cookie: op, body: b });
-    expect((await set({ metric: 'accounts', value: -1 })).status).toBe(400);
-    expect((await set({ metric: 'accounts', value: 1.5 })).status).toBe(400);
-    expect((await set({ metric: 'players', value: 1 })).status).toBe(400);
-    expect((await set({ metric: 'servers', value: 2, from_day: '2026-02-30' })).status).toBe(400);
-    expect((await set({ metric: 'accounts', value: 12, note: 'test accounts' })).status).toBe(200);
-    const res = await set({ metric: 'accounts', value: 20, from_day: '2026-12-01' });
-    const list = (await res.json()).baselines.filter((b) => b.metric === 'accounts');
-    expect(list.map((b) => [b.value, b.from_day])).toEqual([[12, null], [20, '2026-12-01']]);
-    const after = await set({ remove: list[1].id });
-    expect((await after.json()).baselines.filter((b) => b.metric === 'accounts').map((b) => b.value)).toEqual([12]);
   });
 });
 

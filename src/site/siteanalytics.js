@@ -5,7 +5,6 @@
 //   GET  /api/site-analytics/days        { today, periods, now, tz }: all /internal/github needs of it
 //   POST /api/site-analytics/census      { since, discord? }  asks the next batch of servers whose census is
 //                                        older than `since` (unix seconds): { asked, failed, left }
-//   POST /api/site-analytics/baselines   { metric, value, from_day?, note? } | { remove: id }   super admins only
 //   POST /api/site-analytics/settings    { tz }  the time zone days are counted in, from now on  super admins only
 //
 // For the super admins and the accounts they let see that page (src/site/insiders.js). Everyone else gets
@@ -27,16 +26,7 @@ import { discordReady } from '../discord/api.js';
 import { MOD } from '../mod/modinfo.gen.js';
 import { editionOf } from '../mod/modupdate.js';
 
-const METRICS = ['accounts', 'servers'];
-const MAX_BASELINES = 200;
 const now = () => Math.floor(Date.now() / 1000);
-
-async function baselines(env) {
-  const { results } = await env.DIRECTORY.prepare(
-    'SELECT id, metric, value, from_day, note, set_by, set_at FROM site_baselines ORDER BY metric, COALESCE(from_day, \'\'), set_at'
-  ).all();
-  return results;
-}
 
 // New accounts, servers and Discord links per UTC day, all time: the growth charts add them up.
 // servers_linked and servers_quiet split the servers the way Servers and limits does: never linked until the day its mod first sent
@@ -66,12 +56,11 @@ async function data(env, me) {
   const totals = await aggregate(env);
   // today's snapshot follows the latest numbers, whoever looks
   await saveSnapshot(env, totals);
-  const [hist, snaps, counts, dl, base, views] = await Promise.all([
+  const [hist, snaps, counts, dl, views] = await Promise.all([
     history(env),
     db.prepare('SELECT day, data FROM site_snapshots ORDER BY day').all(),
     db.prepare("SELECT day, metric, n FROM site_counts WHERE metric NOT LIKE 'dl:%' ORDER BY day").all(),
     db.prepare("SELECT day, metric, n FROM site_counts WHERE metric LIKE 'dl:%' ORDER BY day").all(),
-    baselines(env),
     pageViewWeeks(env),
   ]);
   const tz = await siteTz(env);
@@ -83,7 +72,6 @@ async function data(env, me) {
     snapshots: snaps.results.map((r) => { try { return [r.day, JSON.parse(r.data)]; } catch { return [r.day, {}]; } }),
     counts: counts.results.map((r) => [r.day, r.metric, r.n]),
     downloads: dl.results.map((r) => [r.day, r.metric, r.n]),
-    baselines: base,
     page_views: views, // each of the last 14 finished days', or null when Cloudflare didn't say
     discord_ready: discordReady(env),
     census_batch: BATCH,
@@ -123,26 +111,6 @@ export async function handleSiteAnalytics(request, env, url) {
 
   // what follows changes the page for everyone who can see it: the super admins only
   if (!me.super) return json({ error: 'Only the site’s super admins can change this.' }, 403);
-
-  if (path === '/baselines') {
-    if (b.remove != null) {
-      await env.DIRECTORY.prepare('DELETE FROM site_baselines WHERE id = ?').bind(Number(b.remove) || 0).run();
-      return json({ ok: true, baselines: await baselines(env) });
-    }
-    if (!METRICS.includes(b.metric)) return json({ error: 'metric is accounts or servers' }, 400);
-    const value = Number(b.value);
-    if (!Number.isInteger(value) || value < 0 || value > 10_000_000) return json({ error: 'The baseline is a whole number, 0 or more.', field: 'value' }, 400);
-    let from = b.from_day == null || b.from_day === '' ? null : String(b.from_day);
-    if (from != null && (!DAY_RE.test(from) || Number.isNaN(Date.parse(`${from}T00:00:00Z`)) || new Date(`${from}T00:00:00Z`).toISOString().slice(0, 10) !== from)) {
-      return json({ error: 'The date is YYYY-MM-DD.', field: 'from_day' }, 400);
-    }
-    const note = typeof b.note === 'string' ? b.note.trim().slice(0, 120) : '';
-    const n = await env.DIRECTORY.prepare('SELECT COUNT(*) AS n FROM site_baselines').first('n');
-    if (n >= MAX_BASELINES) return json({ error: `At most ${MAX_BASELINES} baselines; remove some first.` }, 409);
-    await env.DIRECTORY.prepare('INSERT INTO site_baselines (metric, value, from_day, note, set_by, set_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .bind(b.metric, value, from, note || null, me.email, now()).run();
-    return json({ ok: true, baselines: await baselines(env) });
-  }
 
   if (path === '/settings') {
     const tz = cleanTz(b.tz);

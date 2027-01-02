@@ -4,7 +4,7 @@
 // a batch at a time with POST /api/site-analytics/census. The GitHub tab is the other half: who has been
 // committing to the repository, read from GitHub by the browser ("GitHub", below). Charts are drawn as SVG on the panel, as everywhere
 // on the site (DESIGN.md, "Charts"): the accent for the main series, blue for a second one, a dashed line in
-// --ink-2 for a baseline, gridlines in --grid and a tooltip on hover.
+// --ink-2 for an estimate, gridlines in --grid and a tooltip on hover.
 (() => {
   const $ = (s, root = document) => root.querySelector(s);
   const SVG = 'http://www.w3.org/2000/svg';
@@ -286,7 +286,6 @@
   const RANGES = [['30', '30d'], ['90', '90d'], ['365', '1y'], ['all', 'All']];
   const view = {
     range: store.get('range', '90'),
-    growth: { accounts: store.get('growth-accounts', 'total'), servers: store.get('growth-servers', 'total') },
     split: store.get('servers-split', '1') !== '0', // the Servers chart by whether they're active, and as shares of them all
     share: store.get('servers-share', '0') === '1',
     stack: String(store.get('servers-stack', '')).split(','), // bottom first (stackOrder)
@@ -346,18 +345,6 @@
     return out;
   }
   const newIn = (pairs, from) => pairs.filter(([d]) => d >= from).reduce((a, [, n]) => a + n, 0);
-
-  // The baseline in force on a day: the latest one from on or before it (one with no date counts from the start).
-  function baselineFn(metric) {
-    const list = D.baselines.filter((b) => b.metric === metric)
-      .map((b) => ({ ...b, k: b.from_day || '' }))
-      .sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : a.set_at - b.set_at));
-    return (day) => {
-      let v = null;
-      for (const b of list) if (b.k <= day) v = b.value;
-      return v;
-    };
-  }
 
   // People, estimated for one period: active accounts, plus devices that were never signed in, divided by how
   // many devices a signed-in person tends to use. Devices from browsers asking not to be tracked aren't in it.
@@ -816,7 +803,7 @@
     ].flat());
   }
 
-  // ----- growth: accounts and servers, with their baselines -----
+  // ----- growth: accounts and servers -----
   function growthSection(days, from) {
     const T = D.totals;
     const pick = h('select', { class: 'adm-input', 'aria-label': 'People and devices for' }, WINDOWS.map(([v, text]) => h('option', { value: v, text })));
@@ -838,11 +825,9 @@
     const wName = windowName(view.window);
     for (const metric of ['accounts', 'servers']) {
       const total = T[metric];
-      const base = baselineFn(metric)(D.today);
       const added = newIn(D.history[metric], from);
       tiles.append(tile(metric === 'accounts' ? 'Accounts, all time' : 'Servers, all time', fmt(total),
-        [base != null ? h('b', { text: `${fmt(Math.max(0, total - base))} above baseline` }) : null, base != null ? ' · ' : '', `${plus(added)} in ${rangeName()}`],
-        base != null ? `Baseline ${fmt(base)} (set below)` : null));
+        `${plus(added)} in ${rangeName()}`));
     }
     tiles.append(
       tile(`People, est. · ${wName}`, p.all || p.accounts ? `≈${fmt(p.est)}` : '–', [h('b', { text: `${fmt(p.accounts)} active accounts` }), ` + ${fmt(p.anon)} devices never signed in`],
@@ -924,13 +909,13 @@
   const stackOrder = () => [...new Set([...view.stack.filter((k) => Object.hasOwn(STATES, k)), ...Object.keys(STATES)])];
 
   // The Servers chart's own controls: the split, its shares, and the order it's stacked in.
-  function splitControls(split, off) {
+  function splitControls(split) {
     const redraw = (focus) => { render(); if (focus) main.querySelector(`[data-split="${focus}"]:not(:disabled)`)?.focus({ preventScroll: true }); };
     const box = (key, name, text, disabled) => {
       const e = h('input', { type: 'checkbox', 'data-split': key, disabled });
       e.checked = view[key];
       e.addEventListener('change', () => { view[key] = e.checked; store.set(name, e.checked ? '1' : '0'); redraw(key); });
-      return h('label', { class: 'adm-check', title: off ? 'Only with Total, not Above baseline' : null }, e, text);
+      return h('label', { class: 'adm-check' }, e, text);
     };
     const order = stackOrder();
     const move = (i, by) => {
@@ -943,26 +928,18 @@
     };
     const btn = (id, i, by) => h('button', { type: 'button', class: 'sa-move', 'data-split': `${id}:${by}`, disabled: i + by < 0 || i + by >= order.length, text: by < 0 ? '↓' : '↑',
       title: by < 0 ? 'Move down' : 'Move up', 'aria-label': `Move ${STATES[id][0]} ${by < 0 ? 'down' : 'up'} in the chart`, onclick: () => move(i, by) });
-    return h('div', { class: 'sa-split' }, box('split', 'servers-split', 'Split by activity', off), box('share', 'servers-share', 'Show as 100%', off || !view.split),
+    return h('div', { class: 'sa-split' }, box('split', 'servers-split', 'Split by activity'), box('share', 'servers-share', 'Show as 100%', !view.split),
       // top first, as they're drawn
       split ? h('div', { class: 'sa-legend' }, order.map((id, i) => h('span', {}, h('i', { class: 'sa-key', style: `background:${STATES[id][1]()}` }), STATES[id][0], btn(id, i, 1), btn(id, i, -1))).reverse()) : null);
   }
 
   function growthCard(metric, days) {
     const name = metric === 'accounts' ? 'Accounts' : 'Servers';
-    const mode = view.growth[metric];
     const totals = cumulative(D.history[metric], days);
-    const bf = baselineFn(metric);
-    const base = days.map((d) => bf(d));
-    const hasBase = base.some((v) => v != null);
     const newByDay = new Map(D.history[metric]);
-    const above = totals.map((t, i) => (base[i] == null ? t : Math.max(0, t - base[i])));
-    const series = mode === 'net' && hasBase
-      ? [{ label: 'Above baseline', color: css('--series-1'), values: above, kind: 'line' }]
-      : [{ label: 'Total', color: css('--series-1'), values: totals, kind: 'line' },
-        ...(hasBase ? [{ label: 'Baseline', values: base, kind: 'step', dash: true }] : [])];
+    const series = [{ label: 'Total', color: css('--series-1'), values: totals, kind: 'line' }];
     // each day's servers by what they were: active is every linked one that hasn't gone quiet
-    const net = mode === 'net' && hasBase, split = metric === 'servers' && view.split && !net, share = split && view.share;
+    const split = metric === 'servers' && view.split, share = split && view.share;
     const counts = {};
     if (split) {
       const linked = cumulative(D.history.servers_linked, days), quiet = cumulative(D.history.servers_quiet, days);
@@ -975,27 +952,20 @@
         const values = share ? under.map((v, i) => (totals[i] ? v : null)) : under;
         return { label: STATES[id][0], color: STATES[id][1](), base, values, raw: counts[id], kind: 'area' };
       });
-      series.splice(0, series.length, ...areas, ...(share ? [] : series.filter((x) => x.dash)));
+      series.splice(0, series.length, ...areas);
     }
     const c = chart({
       label: `${name} over time${split ? `, split into active, never linked and inactive${share ? ', as shares of them all' : ''}` : ''}`, days, series, percent: share,
-      legend: split ? (hasBase && !share ? h('div', { class: 'sa-legend' }, h('span', {}, h('i', { class: 'sa-key dash' }), 'Baseline')) : h('span')) : null,
+      legend: split ? h('span') : null,
       tip: (i) => [
         h('div', { class: 'sa-tip-day', text: dayLabel(days[i], true) }),
         ...(split ? stackOrder().reverse().map((id) => tipRow(STATES[id][0], `${fmt(counts[id][i])} (${pct(counts[id][i], totals[i])})`, STATES[id][1]())) : []),
         tipRow('Total', fmt(totals[i]), split ? null : css('--series-1'), 'line'),
-        hasBase ? tipRow('Baseline', base[i] == null ? '–' : fmt(base[i]), null) : null,
-        hasBase ? tipRow('Above baseline', base[i] == null ? '–' : fmt(totals[i] - base[i]), null) : null,
         tipRow(`New that day`, fmt(newByDay.get(days[i]) || 0), null),
       ],
     });
-    const control = hasBase
-      ? seg([['total', 'Total'], ['net', 'Above baseline']], mode, (v) => { view.growth[metric] = v; store.set(`growth-${metric}`, v); render(); }, `${name} chart`)
-      : null;
-    const el = card(name, mode === 'net' && hasBase ? 'Above the baseline you set' : hasBase ? 'Total, with your baseline dashed' : 'Total; set a baseline under Settings', metric === 'servers' ? splitControls(split, net) : null, c,
+    return card(name, 'Total', metric === 'servers' ? splitControls(split) : null, c,
       split ? h('p', { class: 'sa-note' }, 'Inactive: linked, but its mod hasn’t been heard from for 7 days. Only the last time each was heard from is known, so one that went quiet and came back counts as active all along. Deleted servers aren’t in the past either.') : null);
-    if (control) $('.card-head', el).append(control);
-    return el;
   }
 
   // About how many different players there had been by each day, going by the day a server first saw them: `list` is
@@ -1354,16 +1324,9 @@
     return out;
   }
 
-  // ----- settings: baselines and who can see this page -----
+  // ----- settings -----
   function settingsSection() {
-    const out = [h('h2', { class: 'sa-section', text: 'Settings' })];
-    const sup = D.me.super;
-    const cols = h('div', { class: 'sa-cols' });
-    for (const metric of ['accounts', 'servers']) cols.append(baselineEditor(metric, sup));
-    out.push(card('Baselines', sup ? 'A line on the Growth charts, taken off for “above baseline”' : 'Set by the site’s super admins', cols,
-      h('p', { class: 'sa-note' }, 'The baseline on a day is the latest one from on or before it; one with no date counts from the start. Use it for your own test accounts and servers, or the numbers at a launch, and set a new one when that changes.')));
-    out.push(tzCard(sup));
-    return out;
+    return [h('h2', { class: 'sa-section', text: 'Settings' }), tzCard(D.me.super)];
   }
 
   // ----- the time zone days are counted in: a region, then a place in it (as Admin → Server picks a server's) -----
@@ -1432,45 +1395,6 @@
     return card('Time zone', 'The zone the days, weeks and months here are counted in',
       h('div', { class: 'sa-form sa-tz' }, regionBox, placeBox, useMine, save), err,
       h('p', { class: 'sa-note', text: `${there(pick)}${pick === saved ? who : ` Now ${tzLabel(saved)}.`} ${note}` }));
-  }
-
-  function baselineEditor(metric, sup) {
-    const name = metric === 'accounts' ? 'Accounts' : 'Servers';
-    const list = D.baselines.filter((b) => b.metric === metric);
-    const now = baselineFn(metric)(D.today);
-    const box = h('div', {},
-      h('div', { class: 'sa-sub-h' }, `${name}: `, h('span', { class: 'sa-big', text: now == null ? 'none' : fmt(now) })),
-      list.length ? h('ul', { class: 'sa-list' }, list.map((b) => h('li', {},
-        h('span', { class: 'grow' }, h('b', { text: fmt(b.value) }), ` ${b.from_day ? `from ${dayLabel(b.from_day, true)}` : 'from the start'}`, b.note ? h('span', { class: 'meta', text: ` · ${b.note}` }) : null),
-        h('span', { class: 'meta', text: `${b.set_by.split('@')[0]}, ${dayLabel(tsDay(b.set_at))}` }),
-        sup ? h('button', { type: 'button', class: 'btn btn-quiet', text: 'Remove', onclick: async (ev) => {
-          ev.target.disabled = true;
-          try { D.baselines = (await api('/api/site-analytics/baselines', { remove: b.id })).baselines; render(); } catch (err) { ev.target.disabled = false; alert(err.message); }
-        } }) : null))) : h('p', { class: 'sa-note', text: 'No baseline yet.' }));
-    if (!sup) return box;
-    const value = h('input', { class: 'adm-input', type: 'number', min: '0', step: '1', required: true, style: 'width:90px', value: String(D.totals[metric]) });
-    const day = h('input', { class: 'adm-input', type: 'date', max: D.today, style: 'width:150px' });
-    const note = h('input', { class: 'adm-input', type: 'text', maxlength: '120', placeholder: 'e.g. my test servers', style: 'width:170px' });
-    const err = h('p', { class: 'sa-err', hidden: true });
-    const form = h('form', { class: 'sa-form' },
-      h('label', {}, 'Baseline', value),
-      h('label', {}, 'From (empty: the start)', day),
-      h('label', {}, 'Note', note),
-      h('button', { type: 'submit', class: 'btn btn-primary', text: 'Set' }));
-    form.addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      err.hidden = true;
-      const btn = $('button', form);
-      btn.disabled = true;
-      try {
-        D.baselines = (await api('/api/site-analytics/baselines', { metric, value: Number(value.value), from_day: day.value || null, note: note.value })).baselines;
-        render();
-      } catch (e) {
-        err.textContent = e.message; err.hidden = false; btn.disabled = false;
-      }
-    });
-    box.append(form, err);
-    return box;
   }
 
   function privacySection() {
