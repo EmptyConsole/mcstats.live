@@ -22,11 +22,11 @@
 //                                  exempt: its page is never deleted for being unused
 //                                  expiry: where it is on the way to being deleted, null when it isn't (src/accounts/expiry.js expiryReport)
 //   POST /api/internal/servers     { id, tier?, limits?: { metric: number | null }, featured?, exempt? }   null: back to its tier's own
-//   GET  /api/internal/partners    { me, max, first, custom, tags, ip_types, ips_max, home: [{ id, slug, name, public, ips: [{ type, address }], ips_own }],
+//   GET  /api/internal/partners    { me, max, first, custom, tags, label_max, ips_max, home: [{ id, slug, name, public, ips: [{ label, address }], ips_own }],
 //                                  join: [{ id, slug, name, public }], servers: every public one }
 //   POST /api/internal/partners    { home: [ids, all of them] } | { join: [ids, at most max] | null }   null: the front page's
 //                                | { tags: bool }   whether the front page's banners say cracked or premium
-//                                | { ips: { id, list: [{ type, address }] | null } }   the addresses on a front page banner; null: the server's own
+//                                | { ips: { id, list: [{ label, address }] | null } }   the addresses on a front page banner; null: the server's own
 //   GET, POST /api/internal/messages   see src/site/messages.js
 //   GET  /api/internal/changelog   { edit, reviewed, picked } | POST { sha, tags: [] | null }   the commits' tags: src/site/changelogtags.js
 //   GET  /api/internal/roles       { supers, people: [{ email, pages, edit, added_by, added_at, has_account }] }
@@ -49,7 +49,7 @@ import { cleanLimits, hasLimit, MAX_LIMIT, METRIC_IDS, METRICS, TIERS, WEEK, wee
 import { changelogTags, changeTags } from './changelogtags.js';
 import { cleanPages, GRANTS, insider, LINK_MINUTES, linkCookie, links, newLink, postBody, revokeLink } from './insiders.js';
 import { messages, sendMessage } from './messages.js';
-import { bannerIps, chosenPartners, cleanIps, forgetPartners, IP_TYPES, IPS_KEY, IPS_MAX, JOIN_MAX, ON_JOIN } from './partners.js';
+import { bannerIps, chosenPartners, cleanIps, forgetPartners, IPS_KEY, IPS_MAX, JOIN_MAX, LABEL_MAX, ON_JOIN } from './partners.js';
 import { changePerformance, performance } from './performance.js';
 
 const ROOT = '/internal';
@@ -250,7 +250,7 @@ async function partnerLists(env, me) {
   const plain = (list) => list.map((r) => ({ id: r.id, slug: r.slug, name: r.name, public: !!r.public && !r.closed_at }));
   const theirs = await bannerIps(env, home, ips);
   return { me: { email: me.email, edit: me.edit }, max: JOIN_MAX, first: ON_JOIN, custom, tags,
-    ip_types: Object.entries(IP_TYPES).map(([id, t]) => ({ id, name: t.name })), ips_max: IPS_MAX,
+    label_max: LABEL_MAX, ips_max: IPS_MAX,
     home: plain(home).map((s, i) => ({ ...s, ips: theirs[i].ips, ips_own: theirs[i].own })), join: plain(join), servers: plain(results) };
 }
 

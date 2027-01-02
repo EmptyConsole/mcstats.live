@@ -315,7 +315,7 @@ describe('servers and limits', () => {
     const ips = async (id) => { forgetPartners(); return [...(await (await call('/')).text()).match(new RegExp(`data-server="${id}"[\\s\\S]*?</article>`))[0].matchAll(/data-copy="([^"]+)" title="([^"]+)"><span data-l10n-skip>([^<]+)</g)].map((m) => m.slice(1)); };
     const listed = async (id) => (await (await call('/api/internal/partners', { cookie: op })).json()).home.find((s) => s.id === id);
     const set = (id, list, cookie) => post('partners', { ips: { id, list } }, cookie);
-    const java = { type: 'java', address: 'play.example.org:25566' };
+    const java = { label: 'Java', address: 'play.example.org:25566' };
     expect((await set(t.id, [java])).status).toBe(409); // not on the front page
     await post('servers', { id: t.id, featured: true });
     try {
@@ -323,18 +323,26 @@ describe('servers and limits', () => {
       for (const id of BY_HAND) expect((await listed(id)).ips.map((x) => x.address)).toEqual((await ips(id)).map((x) => x[0]));
       for (const id of [BY_HAND[0], t.id]) {
         const before = await ips(id);
-        const r = await set(id, [java, { type: 'eagler', address: ' wss://play.example.org/a?b&c ' }, { type: 'both', address: 'all.example.org' }]);
+        const r = await set(id, [java, { label: 'Eagler', address: ' wss://play.example.org/a?b&c ' }, { label: ' Our <b>own</b>  words ', address: 'all.example.org' }]);
         expect(r.status).toBe(200);
-        expect((await r.json()).home.find((s) => s.id === id)).toMatchObject({ ips_own: false, ips: [java, { type: 'eagler', address: 'wss://play.example.org/a?b&c' }, { type: 'both' }] });
-        expect(await ips(id)).toEqual([['play.example.org:25566', 'Copy the Java address', 'Java'], ['wss://play.example.org/a?b&#38;c', 'Copy the Eagler address', 'Eagler'], ['all.example.org', 'Copy the address', 'Java &#38; Bedrock']]);
+        expect((await r.json()).home.find((s) => s.id === id)).toMatchObject({ ips_own: false, ips: [java, { label: 'Eagler', address: 'wss://play.example.org/a?b&c' }, { label: 'Our <b>own</b> words' }] });
+        expect(await ips(id)).toEqual([['play.example.org:25566', 'Copy the Java address', 'Java'], ['wss://play.example.org/a?b&#38;c', 'Copy the Eagler address', 'Eagler'], ['all.example.org', 'Copy the address', 'Our &#60;b&#62;own&#60;/b&#62; words']]);
         expect((await set(id, [])).status).toBe(200);
         expect(await ips(id)).toEqual([]);
         expect((await set(id, null)).status).toBe(200);
         expect(await ips(id)).toEqual(before);
         expect((await listed(id)).ips_own).toBe(true);
       }
-      for (const bad of [undefined, 'x', [{ type: 'toString', address: 'a.b' }], [{ type: 'java' }], [{ type: 'java', address: ' ' }], [{ type: 'java', address: 'a b' }], [{ type: 'java', address: 'wss://a.b' }],
-        [{ type: 'eagler', address: 'a.b' }], [{ type: 'java', address: '"><script>' }], Array(7).fill(java)]) expect((await set(t.id, bad)).status, JSON.stringify(bad)).toBe(400);
+      // no label: only the address
+      expect((await set(t.id, [{ label: ' ', address: 'a.b' }])).status).toBe(200);
+      forgetPartners();
+      expect(await (await call('/')).text()).toContain('data-copy="a.b" title="Copy the address"><code>a.b</code>');
+      // saved before labels could be typed
+      await env.DIRECTORY.prepare('UPDATE site_settings SET value = ? WHERE key = ?').bind(JSON.stringify([{ type: 'both', address: 'old.example.org' }]), `partner_ips:${t.id}`).run();
+      expect((await listed(t.id)).ips).toEqual([{ label: 'Java & Bedrock', address: 'old.example.org' }]);
+      expect(await ips(t.id)).toEqual([['old.example.org', 'Copy the address', 'Java &#38; Bedrock']]);
+      for (const bad of [undefined, 'x', [{ label: 1, address: 'a.b' }], [{ label: 'Java' }], [{ label: 'Java', address: ' ' }], [{ label: 'Java', address: 'a b' }], [{ label: 'Java', address: 'a.b/c' }],
+        [{ type: 'java', address: 'a.b' }], [{ label: 'x'.repeat(41), address: 'a.b' }], [{ label: 'Java', address: '"><script>' }], Array(7).fill(java)]) expect((await set(t.id, bad)).status, JSON.stringify(bad)).toBe(400);
       expect((await post('partners', { ips: null })).status).toBe(400);
       for (const cookie of ['', t.cookie]) expect((await set(t.id, [java], cookie)).status).toBe(403);
     } finally {

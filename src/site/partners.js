@@ -16,35 +16,36 @@ const KEEP_MS = 60_000;
 // what /join says of the two made by hand, and the addresses their banners have in public/index.html (for the Partners part to start from); their addresses follow the DIRECTORY when it knows them
 const HAND = [
   { id: '83bcd760c3c433c9', slug: 'wysterncraft', name: 'WysternCraft', icon: '/partners/wysterncraft.png',
-    ips: [{ type: 'java', address: 'play.wysterncraft.xyz' }, { type: 'eagler', address: 'wss://play.wysterncraft.xyz' }] },
+    ips: [{ label: 'Java', address: 'play.wysterncraft.xyz' }, { label: 'Eagler', address: 'wss://play.wysterncraft.xyz' }] },
   { id: '781d18e6a1dc8825', slug: 'plex-smp', name: 'PLEX SMP', icon: '/partners/plex-smp.png',
-    ips: [{ type: 'java', address: 'play.plexsmp.xyz' }, { type: 'bedrock', address: 'bedrock.plexsmp.xyz' }] },
+    ips: [{ label: 'Java', address: 'play.plexsmp.xyz' }, { label: 'Bedrock', address: 'bedrock.plexsmp.xyz' }] },
 ];
 export const BY_HAND = HAND.map((s) => s.id);
 export const ON_JOIN = 3; // how many /join shows at first; the rest are behind its “View more…”
 export const JOIN_MAX = 12; // how many it may have in all
 let kept = { at: 0, value: null };
 
-// The kinds of address a banner can have: what it says before the address, and on hover (words the home page's dictionaries have).
-export const IP_TYPES = {
-  java: { name: 'Java', label: 'Java', title: 'Copy the Java address' },
-  bedrock: { name: 'Bedrock', label: 'Bedrock', title: 'Copy the Bedrock address' },
-  eagler: { name: 'Eaglercraft', label: 'Eagler', title: 'Copy the Eagler address' },
-  both: { name: 'Java & Bedrock', label: 'Java & Bedrock', title: 'Copy the address' },
-};
+// What a button on a banner says on hover, for the labels the home page's dictionaries have words for. Any other says "Copy the address".
+// (scripts/i18n-check.mjs finds them by `title:`.)
+const COPY = { java: { title: 'Copy the Java address' }, bedrock: { title: 'Copy the Bedrock address' }, eagler: { title: 'Copy the Eagler address' } };
+const ANY = { title: 'Copy the address' };
+const copyTitle = (label) => (Object.hasOwn(COPY, label.toLowerCase()) ? COPY[label.toLowerCase()] : ANY).title;
+// Addresses saved before labels could be typed have one of four types instead: what each of those said.
+const OLD_TYPES = { java: 'Java', bedrock: 'Bedrock', eagler: 'Eagler', both: 'Java & Bedrock' };
+const labelled = ({ label, type, address }) => ({ label: label ?? OLD_TYPES[type] ?? '', address });
 export const IPS_MAX = 6;
+export const LABEL_MAX = 40;
 export const IPS_KEY = 'partner_ips:';
-// What was sent as a banner's addresses, tidied: { ips } or { error }.
+// What was sent as a banner's addresses, tidied: { ips } or { error }. A label is any words, or none.
 export function cleanIps(list) {
-  if (!Array.isArray(list) || !list.every((x) => x && Object.hasOwn(IP_TYPES, x.type) && typeof x.address === 'string')) return { error: 'expected list: [{ type, address }]' };
+  if (!Array.isArray(list) || !list.every((x) => x && typeof x.label === 'string' && typeof x.address === 'string')) return { error: 'expected list: [{ label, address }]' };
   if (list.length > IPS_MAX) return { error: `A banner has room for ${IPS_MAX} addresses.` };
-  const ips = list.map((x) => ({ type: x.type, address: x.address.trim() }));
-  for (const { type, address } of ips) {
+  const ips = list.map((x) => ({ label: x.label.trim().replace(/\s+/g, ' '), address: x.address.trim() }));
+  for (const { label, address } of ips) {
+    if (label.length > LABEL_MAX) return { error: `A label can be ${LABEL_MAX} characters at most.` };
     if (!address) return { error: 'Fill in every address, or remove the empty ones.' };
     if (address.length > 200) return { error: 'An address can be 200 characters at most.' };
-    if (type === 'eagler' ? !/^wss?:\/\/[^\s/<>"']+(\/[^\s<>"']*)?$/i.test(address) : !/^[^\s/<>"']+$/.test(address)) {
-      return { error: type === 'eagler' ? `“${address}” isn’t an Eaglercraft address. They start with wss://, like wss://play.example.com.` : `“${address}” isn’t a server address. Use one like play.example.com or play.example.com:25565.` };
-    }
+    if (!/^(wss?:\/\/[^\s/<>"']+(\/[^\s<>"']*)?|[^\s/<>"']+)$/i.test(address)) return { error: `“${address}” isn’t a server address. Use one like play.example.com, play.example.com:25565 or wss://play.example.com.` };
   }
   return { ips };
 }
@@ -71,8 +72,8 @@ function authTag(s) {
 }
 
 // The addresses on a banner, each a button that copies it. Nothing when there are none.
-const ipRow = (ips) => (ips.length ? `<div class="home-partner-ips">${ips.map(({ type, address }) => `<button type="button" class="home-partner-ip" data-copy="${esc(address)}" title="${IP_TYPES[type].title}"><span data-l10n-skip>${esc(IP_TYPES[type].label)}</span><code>${esc(address)}</code></button>`).join('')}</div>` : '');
-const ownIps = (its) => (its?.address ? [{ type: 'java', address: its.address }] : []);
+const ipRow = (ips) => (ips.length ? `<div class="home-partner-ips">${ips.map(({ label, address }) => `<button type="button" class="home-partner-ip" data-copy="${esc(address)}" title="${copyTitle(label)}">${label && `<span data-l10n-skip>${esc(label)}</span>`}<code>${esc(address)}</code></button>`).join('')}</div>` : '');
+const ownIps = (its) => (its?.address ? [{ label: 'Java', address: its.address }] : []);
 
 function banner(s, tags) {
   const at = pageOf(s), icon = iconOf(s);
@@ -119,7 +120,7 @@ export async function chosenPartners(env) {
     env.DIRECTORY.prepare("SELECT 1 FROM site_settings WHERE key = 'partner_tags' AND value = '1'"),
     env.DIRECTORY.prepare('SELECT key, value FROM site_settings WHERE substr(key, 1, ?1) = ?2').bind(IPS_KEY.length, IPS_KEY),
   ])).map((r) => r.results);
-  const ips = new Map(listed.map((r) => [r.key.slice(IPS_KEY.length), JSON.parse(r.value)]));
+  const ips = new Map(listed.map((r) => [r.key.slice(IPS_KEY.length), JSON.parse(r.value).map(labelled)]));
   const known = (list) => list.filter((r) => r.slug || handOf(r.id)).map(whole);
   const custom = set.length > 0, all = known(home);
   return { home: all, custom, tags: on.length > 0, ips, join: custom ? known(picked) : all.filter(shows).slice(0, JOIN_MAX) };

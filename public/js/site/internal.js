@@ -305,20 +305,16 @@
 
   // ---------- partners ----------
   let P = null;
-  // The addresses on a partner's banner, in a box over the page: each one's type and address, saved together.
+  // The addresses on a partner's banner, in a box over the page: each one's label (any words, or none) and address, saved together.
   function editIps(s) {
     const err = h('p', { class: 'sa-err', role: 'alert', hidden: true });
     const rows = h('div', { class: 'in-ips' });
     const add = h('button', { type: 'button', class: 'btn btn-quiet', text: 'Add an address', onclick: () => { row().querySelector('input').focus(); } });
     const count = () => { add.disabled = rows.children.length >= P.ips_max; };
-    const row = ({ type = P.ip_types[0].id, address = '' } = {}) => {
-      const kind = h('select', { class: 'adm-input', 'aria-label': 'Type' }, ...P.ip_types.map((t) => h('option', { value: t.id, text: t.name })));
-      kind.value = type;
-      const input = h('input', { class: 'adm-input', type: 'text', 'aria-label': 'Address', maxlength: 200, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', value: address });
-      const hint = () => { input.placeholder = kind.value === 'eagler' ? 'wss://play.example.com' : 'play.example.com'; };
-      kind.addEventListener('change', hint);
-      hint();
-      const line = h('div', { class: 'in-ip' }, kind, input, h('button', { type: 'button', class: 'btn btn-quiet', text: '×', title: 'Remove', 'aria-label': 'Remove this address', onclick: () => { line.remove(); count(); add.focus(); } }));
+    const row = ({ label = '', address = '' } = {}) => {
+      const name = h('input', { class: 'adm-input in-ip-label', type: 'text', 'aria-label': 'Label', maxlength: P.label_max, autocomplete: 'off', placeholder: 'Java', value: label });
+      const input = h('input', { class: 'adm-input in-ip-address', type: 'text', 'aria-label': 'Address', maxlength: 200, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'play.example.com', value: address });
+      const line = h('div', { class: 'in-ip' }, name, input, h('button', { type: 'button', class: 'btn btn-quiet', text: '×', title: 'Remove', 'aria-label': 'Remove this address', onclick: () => { line.remove(); count(); add.focus(); } }));
       rows.append(line);
       count();
       return line;
@@ -326,7 +322,7 @@
     for (const ip of s.ips) row(ip);
     if (!s.ips.length) row();
     const save = async (list) => {
-      const off = [...dialog.querySelectorAll('button, select, input')].filter((b) => !b.disabled);
+      const off = [...dialog.querySelectorAll('button, input')].filter((b) => !b.disabled);
       for (const b of off) b.disabled = true;
       err.hidden = true;
       try {
@@ -340,7 +336,7 @@
       }
     };
     const dialog = h('dialog', { class: 'lv-dialog in-ips-dialog', 'aria-labelledby': 'in-ips-title' },
-      h('form', { onsubmit: (ev) => { ev.preventDefault(); save([...rows.children].map((r) => ({ type: r.querySelector('select').value, address: r.querySelector('input').value }))); } },
+      h('form', { onsubmit: (ev) => { ev.preventDefault(); save([...rows.children].map((r) => ({ label: r.querySelector('.in-ip-label').value, address: r.querySelector('.in-ip-address').value }))); } },
         h('h2', { id: 'in-ips-title', text: `${s.name}: addresses` }),
         h('p', { text: 'Shown on its banner on the home page, in this order.' }),
         rows, add, err,
