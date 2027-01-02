@@ -24,6 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2027-01-02 · automagicle
+
+### Liveview: fixed rain showing as solid blue lines on old worlds
+
+#### Website
+
+- Rain in Liveview no longer turns into solid blue lines from sky to ground on a server whose world has been running for a long time.
+
 ## 2027-01-02 · ShyGuyGameDev · 4x commits
 
 ### Mod 2.40.0: players' hearts, and Bolt's practice stats, on the dashboard

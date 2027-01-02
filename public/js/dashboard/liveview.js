@@ -4091,7 +4091,9 @@ function updateRain(dt, eye, raining) {
       const ax = -cz / len * 0.5, az = cx / len * 0.5;
       const h = (Math.imul(x, Math.imul(x, 3121)) + Math.imul(x, 45238971) + Math.imul(z, Math.imul(z, 418711)) + Math.imul(z, 13761)) & 31;
       const speed = 3 + ((Math.imul(h + 7, 2654435761) >>> 0) % 1000) / 1000;
-      const off = -((t + h) / 32) * speed;
+      // Only the fraction counts, since the texture repeats. The whole number grows with the world's age, and on an old world
+      // it's too big for the GPU's 32-bit floats to hold the fraction too: each streak smeared into one solid blue line.
+      const off = -(((t + h) / 32 * speed) % 1);
       const a = ((1 - d2 / (RAIN_RADIUS * RAIN_RADIUS)) * 0.5 + 0.5) * rain;
       const p = n * 12, q = n * 8, r = n * 4;
       const px = x + 0.5, pz = z + 0.5;
