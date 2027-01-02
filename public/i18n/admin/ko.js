@@ -1011,6 +1011,7 @@ window.MCS_ADMIN_I18N = { lang: 'ko', strings: {
   "This season": "이번 시즌",
   "Admin sections": "관리 섹션",
   "Search settings": "설정 검색",
+  "Search extensions": "확장 기능 검색",
   "Clear the search": "검색 지우기",
   "Clear (Esc)": "지우기(Esc)",
   "Settings": "설정",

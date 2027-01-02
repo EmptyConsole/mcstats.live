@@ -10952,19 +10952,35 @@ function renderExtensionsAdmin(focusKey = document.activeElement?.dataset?.fk) {
       now.length ? null : el('span', { class: 'site-err', role: 'alert', text: LA('Pick at least one server, or switch the extension off.') }));
   };
 
-  const switches = d.known_extensions?.length ? card(LA('Extensions'), LA('features only some servers have, switched on here for this server'),
-    el('div', { class: 'adm-extension-list' }, ...d.known_extensions.map((a) => {
-      const box = el('input', { type: 'checkbox', 'data-fk': `srv:extension:${a.id}` });
-      box.checked = f.extensions.includes(a.id);
-      box.addEventListener('change', () => {
-        f.extensions = d.known_extensions.map((x) => x.id).filter((id) => (id === a.id ? box.checked : f.extensions.includes(id)));
-        redraw(`srv:extension:${a.id}`);
-      });
-      const row = el('label', { class: 'srv-extension' }, box, el('span', {},
-        el('strong', { text: a.name }),
-        el('span', { class: 'site-hint', text: a.about })));
-      return isNetwork() && box.checked && !a.everywhere ? el('div', {}, row, serversOf(a)) : row;
-    }))) : card(LA('Extensions'), null, el('div', { class: 'empty', text: LA('Only the server’s owners and admins can switch extensions on or off.') }));
+  // the list goes by name; what's saved keeps the site's own order (d.known_extensions), which the draft is compared in
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  const extensionRow = (a) => {
+    const box = el('input', { type: 'checkbox', 'data-fk': `srv:extension:${a.id}` });
+    box.checked = f.extensions.includes(a.id);
+    box.addEventListener('change', () => {
+      f.extensions = d.known_extensions.map((x) => x.id).filter((id) => (id === a.id ? box.checked : f.extensions.includes(id)));
+      redraw(`srv:extension:${a.id}`);
+    });
+    const row = el('label', { class: 'srv-extension' }, box, el('span', {},
+      el('strong', { text: a.name }),
+      el('span', { class: 'site-hint', text: a.about })));
+    return isNetwork() && box.checked && !a.everywhere ? el('div', {}, row, serversOf(a)) : row;
+  };
+  // the search above the list: every word typed has to be in an extension's name or description. Only the list is drawn
+  // again while typing, so the box keeps its place.
+  const extensionRows = [...(d.known_extensions || [])].sort(byName).map((a) => [afindNorm(`${a.name} ${a.about}`), extensionRow(a)]);
+  const extensionList = el('div', { class: 'adm-extension-list' });
+  const drawList = () => {
+    const words = afindNorm(srvExtensionSearch).split(' ').filter(Boolean);
+    const shown = extensionRows.filter(([text]) => words.every((w) => text.includes(w))).map(([, row]) => row);
+    extensionList.replaceChildren(...(shown.length ? shown : [el('div', { class: 'empty', role: 'status', text: L('Nothing matches.') })]));
+  };
+  const search = el('input', { class: 'adm-input adm-psearch adm-extension-search', type: 'search', placeholder: LA('Search extensions'), 'aria-label': LA('Search extensions'), autocomplete: 'off', spellcheck: 'false', 'data-fk': 'srv:extension-search' });
+  search.value = srvExtensionSearch;
+  search.addEventListener('input', () => { srvExtensionSearch = search.value; drawList(); });
+  drawList();
+  const switches = extensionRows.length ? card(LA('Extensions'), LA('features only some servers have, switched on here for this server'), search, extensionList)
+    : card(LA('Extensions'), null, el('div', { class: 'empty', text: LA('Only the server’s owners and admins can switch extensions on or off.') }));
 
   // one setting: a tick, a line of text, or a pick of a few
   const setting = (o) => {
@@ -11014,8 +11030,7 @@ function renderExtensionsAdmin(focusKey = document.activeElement?.dataset?.fk) {
   // each extension the server has (or is being given) with settings: a card headed by its name
   const byExtension = new Map();
   for (const o of d.extension_options || []) if (f.extensions.includes(o.extension)) (byExtension.get(o.extension) || byExtension.set(o.extension, []).get(o.extension)).push(o);
-  const settingCards = [...byExtension].map(([id, list]) => {
-    const name = d.known_extensions?.find((a) => a.id === id)?.name || id;
+  const settingCards = [...byExtension].map(([id, list]) => ({ name: extName(id), list })).sort(byName).map(({ name, list }) => {
     const sections = [];
     for (const o of list) {
       const sec = o.section || '';
@@ -11063,6 +11078,8 @@ function renderExtensionsAdmin(focusKey = document.activeElement?.dataset?.fk) {
 }
 // The pages places are on (an extension setting's `page`), in the order Admin → Extensions lists them, with their colors.
 const PLACE_PAGES = [['rpg', LA('RPG tab'), 'var(--series-3)'], ['combat', LA('Combat page'), 'var(--critical)'], ['player', LA('Player pages'), 'var(--accent-blue)'], ['', LA('Elsewhere'), 'var(--ink-2)']];
+// what's typed in the search above the extensions, kept while the page is redrawn
+let srvExtensionSearch = '';
 // the folds of finer settings open on Admin → Extensions ('extension.key'), so a redraw keeps them open
 const srvFolds = new Set();
 // whether an extension has settings, before the server has it (only the ones it has are listed with theirs)
@@ -16701,7 +16718,12 @@ function afindBuild() {
   const sd = srv.data || afind.srv;
   for (const a of sd?.known_extensions || []) {
     out.push(afindItem({ tab: 'extensions', label: a.name, path: [LA('Extensions')], kind: 'extension', words: `extension addon ${a.id}`, hint: a.about || '',
-      find: (box) => box.querySelector(`[data-fk="srv:extension:${CSS.escape(a.id)}"]`)?.closest('label') || null }));
+      find: (box) => {
+        const row = () => box.querySelector(`[data-fk="srv:extension:${CSS.escape(a.id)}"]`)?.closest('label') || null;
+        // left out by the search above the list: clear that, so there's something to go to
+        if (!row() && srvExtensionSearch) { srvExtensionSearch = ''; renderExtensionsAdmin(); }
+        return row();
+      } }));
   }
   for (const o of sd?.extension_options || []) {
     if (!(sd.extensions || []).includes(o.extension)) continue;

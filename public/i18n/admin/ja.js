@@ -1011,6 +1011,7 @@ window.MCS_ADMIN_I18N = { lang: 'ja', strings: {
   "This season": "今シーズン",
   "Admin sections": "管理セクション",
   "Search settings": "設定を検索",
+  "Search extensions": "拡張機能を検索",
   "Clear the search": "検索をクリア",
   "Clear (Esc)": "クリア（Esc）",
   "Settings": "設定",

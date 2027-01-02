@@ -1011,6 +1011,7 @@ window.MCS_ADMIN_I18N = { lang: 'tr', strings: {
   "This season": "Bu sezon",
   "Admin sections": "Yönetici bölümleri",
   "Search settings": "Ayarlarda ara",
+  "Search extensions": "Eklenti ara",
   "Clear the search": "Aramayı temizle",
   "Clear (Esc)": "Temizle (Esc)",
   "Settings": "Ayarlar",

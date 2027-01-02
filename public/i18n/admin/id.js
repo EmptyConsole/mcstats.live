@@ -1011,6 +1011,7 @@ window.MCS_ADMIN_I18N = { lang: 'id', strings: {
   "This season": "Musim ini",
   "Admin sections": "Bagian admin",
   "Search settings": "Cari pengaturan",
+  "Search extensions": "Cari ekstensi",
   "Clear the search": "Hapus pencarian",
   "Clear (Esc)": "Hapus (Esc)",
   "Settings": "Pengaturan",

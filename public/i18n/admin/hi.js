@@ -1011,6 +1011,7 @@ window.MCS_ADMIN_I18N = { lang: 'hi', strings: {
   "This season": "यह सीज़न",
   "Admin sections": "एडमिन सेक्शन",
   "Search settings": "सेटिंग्स खोजें",
+  "Search extensions": "एक्सटेंशन खोजें",
   "Clear the search": "खोज साफ़ करें",
   "Clear (Esc)": "साफ़ करें (Esc)",
   "Settings": "सेटिंग्स",

@@ -1011,6 +1011,7 @@ window.MCS_ADMIN_I18N = { lang: 'vi', strings: {
   "This season": "Mùa này",
   "Admin sections": "Các mục quản trị",
   "Search settings": "Tìm cài đặt",
+  "Search extensions": "Tìm tiện ích mở rộng",
   "Clear the search": "Xóa tìm kiếm",
   "Clear (Esc)": "Xóa (Esc)",
   "Settings": "Cài đặt",

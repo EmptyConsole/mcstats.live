@@ -1011,6 +1011,7 @@ window.MCS_ADMIN_I18N = { lang: 'zh-CN', strings: {
   "This season": "本赛季",
   "Admin sections": "管理分区",
   "Search settings": "搜索设置",
+  "Search extensions": "搜索扩展",
   "Clear the search": "清除搜索",
   "Clear (Esc)": "清除（Esc）",
   "Settings": "设置",

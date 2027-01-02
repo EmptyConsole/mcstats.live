@@ -340,8 +340,8 @@ and `#/admin/addons` opens Admin → Extensions.
   off hand, which weapon it holds, a card beside Combat, a full-width section after it, a page of its own with a tab,
   a column on the roster, and options for the sample data). With no extensions those places are simply empty. Its options are on the
   page too (`MCS.extension_options`).
-- **Admin → Extensions** (`#/admin/extensions`): the extensions, switched on and off with the Save bar like the rest of the
-  server's settings; then a card for each extension the server has, headed by its name, with its settings sorted under
+- **Admin → Extensions** (`#/admin/extensions`): the extensions by name, with a search of their names and descriptions above them,
+  switched on and off with the Save bar like the rest of the server's settings; then a card for each extension the server has, headed by its name, with its settings sorted under
   small headings. A setting is on/off, a line of text (with a placeholder for what it is when left empty, and for
   some a list of ids) or a choice of a few (`options` in `src/pages/extensions.js`; checked in `cleanOption`), kept in the
   server's `EXTENSION_OPTS` and given to the page as `MCS.extension_options`. Saving extensions or their settings reloads the

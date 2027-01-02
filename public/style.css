@@ -4793,6 +4793,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .adm-players > .card { margin: 0; }
 .adm-plist-card { position: sticky; top: 62px; display: flex; flex-direction: column; max-height: calc(100vh - 140px); }
 .adm-psearch { width: 100%; padding: 6px 9px; font-size: 14px; margin-bottom: 8px; }
+.adm-extension-search { margin-bottom: 14px; }
 .adm-pfilter { display: flex; margin-bottom: 8px; }
 .adm-pfilter button { flex: 1 1 auto; padding: 0 6px; white-space: nowrap; }
 .adm-pteam { width: 100%; margin-bottom: 8px; }

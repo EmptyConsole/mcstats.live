@@ -1011,6 +1011,7 @@ window.MCS_ADMIN_I18N = { lang: 'uk', strings: {
   "This season": "Цей сезон",
   "Admin sections": "Розділи адмінки",
   "Search settings": "Пошук у налаштуваннях",
+  "Search extensions": "Пошук розширень",
   "Clear the search": "Очистити пошук",
   "Clear (Esc)": "Очистити (Esc)",
   "Settings": "Налаштування",
