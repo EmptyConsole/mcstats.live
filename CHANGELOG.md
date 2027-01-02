@@ -24,6 +24,15 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2027-01-01 · ShyGuyGameDev
+
+### Extensions: on a network, each server's own money, RPG, PvP and fishing numbers are kept
+
+#### Website
+
+- **Extensions, on a network**: a player's money, RPG profile, PvP stats and fishing are now kept for each server. Before, what one
+  server sent replaced what another had, so a balance could jump between two servers' money. Their charts over time follow one server too.
+
 ## 2027-01-01 · automagicle · 4x commits
 
 ### Chat log: on a network, All servers is at the far right, apart from the servers

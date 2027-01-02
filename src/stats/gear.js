@@ -160,7 +160,7 @@ export async function ingestGear(request, env) {
     for (const it of [...Object.values(report.armor), report.mainhand, report.offhand, ...report.items, report.display?.mainhand, report.display?.offhand]) if (it?.look) looks.push(it.look);
   }
   // the extensions' own parts of it (the MMOCore extension: RPG profiles), kept whether or not they're switched on
-  for (const a of Object.values(EXTENSIONS)) if (a.server?.gear) rows.push(...await a.server.gear(env.DB, kept));
+  for (const a of Object.values(EXTENSIONS)) if (a.server?.gear) rows.push(...await a.server.gear(env.DB, kept, env.BACKEND || ''));
   // an extension that switches itself on (src/pages/extensions.js `auto`) does so with the first upload that has what it's for
   for (const [id, a] of Object.entries(EXTENSIONS)) if (a.auto && a.server?.wants && kept.some((k) => a.server.wants(k.report))) env.AUTO_EXTENSION?.(id);
   if (rows.length) await env.DB.batch(rows);

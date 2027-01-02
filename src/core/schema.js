@@ -969,6 +969,80 @@ export const MIGRATIONS = [
         WHERE key = 'SLUG' AND value = 'pcsmp' AND EXISTS (SELECT 1 FROM backends WHERE id = 'lifesteal')`);
     },
   },
+  {
+    // What the extensions keep (RPG profiles and money, PvP numbers, fishing), by the server of a network it came from, as gear_backends
+    // is: on one server's own plugins a player has other numbers than on another's, and each upload used to replace the last one's. A
+    // single server's rows are all its only backend's. On a network, a row is the server's whose gear report it came with (the same
+    // player and second), else '?' (src/stats/backends.js UNKNOWN_BACKEND). The tables from before (rpg, rpg_money, pvp_stats,
+    // fishing_stats, fishing_top) stay as they were, no longer read or written. Money is only ever read 90 days back.
+    v: 40,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS rpg_backends (
+        name     TEXT NOT NULL,
+        backend  TEXT NOT NULL,
+        uuid     TEXT,
+        ts       INTEGER NOT NULL,
+        level    INTEGER,
+        class    TEXT,
+        data     TEXT NOT NULL,
+        PRIMARY KEY (name, backend)
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS rpg_money_backends (
+        name     TEXT NOT NULL,
+        backend  TEXT NOT NULL,
+        hour     INTEGER NOT NULL,
+        data     TEXT NOT NULL,
+        PRIMARY KEY (name, hour, backend)
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS pvp_backends (
+        name     TEXT NOT NULL,
+        backend  TEXT NOT NULL,
+        uuid     TEXT,
+        ts       INTEGER NOT NULL,
+        bounty   REAL,
+        streak   INTEGER,
+        kills    INTEGER,
+        deaths   INTEGER,
+        data     TEXT NOT NULL,
+        PRIMARY KEY (name, backend)
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS fishing_backends (
+        name       TEXT NOT NULL,
+        backend    TEXT NOT NULL,
+        uuid       TEXT,
+        ts         INTEGER NOT NULL,
+        catches    INTEGER,
+        uniq       INTEGER,
+        creatures  INTEGER,
+        data       TEXT NOT NULL,
+        PRIMARY KEY (name, backend)
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS fishing_top_backends (
+        kind     TEXT NOT NULL,
+        backend  TEXT NOT NULL,
+        ts       INTEGER NOT NULL,
+        data     TEXT NOT NULL,
+        PRIMARY KEY (kind, backend)
+      )`);
+      const ids = sql.exec('SELECT id FROM backends LIMIT 2').toArray().map((r) => r.id);
+      const old = ids.length > 1 ? '?' : ids[0] ?? '';
+      const from = (t) => `COALESCE((SELECT g.backend FROM gear g WHERE g.name = ${t}.name AND g.ts = ${t}.ts), '${old}')`;
+      sql.exec(`INSERT OR IGNORE INTO rpg_backends (name, backend, uuid, ts, level, class, data)
+        SELECT name, ${from('rpg')}, uuid, ts, level, class, data FROM rpg`);
+      sql.exec(`INSERT OR IGNORE INTO rpg_money_backends (name, backend, hour, data)
+        SELECT name, ?, hour, data FROM rpg_money WHERE hour >= ?`, old, Math.floor(Date.now() / 1000) - 91 * 86400);
+      sql.exec(`INSERT OR IGNORE INTO pvp_backends (name, backend, uuid, ts, bounty, streak, kills, deaths, data)
+        SELECT name, ${from('pvp_stats')}, uuid, ts, bounty, streak, kills, deaths, data FROM pvp_stats`);
+      sql.exec(`INSERT OR IGNORE INTO fishing_backends (name, backend, uuid, ts, catches, uniq, creatures, data)
+        SELECT name, ${from('fishing_stats')}, uuid, ts, catches, uniq, creatures, data FROM fishing_stats`);
+      sql.exec('INSERT OR IGNORE INTO fishing_top_backends (kind, backend, ts, data) SELECT kind, ?, ts, data FROM fishing_top', old);
+      for (const t of ['rpg_history', 'pvp_history', 'fishing_history']) {
+        if (hasColumn(sql, t, 'backend')) continue;
+        sql.exec(`ALTER TABLE ${t} ADD COLUMN backend TEXT NOT NULL DEFAULT ''`);
+        if (old) sql.exec(`UPDATE ${t} SET backend = ?`, old);
+      }
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the

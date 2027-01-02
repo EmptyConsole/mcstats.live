@@ -363,8 +363,8 @@ the groups are already the teams). On a server with no teams that season, switch
 **WysternCraft Combat** (`public/extensions/wysterncombat/`: `extension.js` and `extension.css` for the page, `server.js`
 for the Worker): for servers with the WysternKills plugin. The Paper plugin (2.10.0, with PlaceholderAPI) sends each
 online player's bounty (as a number and as the plugin writes it), board rank, kill streak and PvP kills, deaths and K/D
-with their gear (`rpg.pvp`; [mod/README.md](../mod/README.md)). It's kept for every server (`pvp_stats`, the latest per
-player, and `pvp_history`, a row whenever one of the numbers changed; schema v12), and the extension switches itself on
+with their gear (`rpg.pvp`; [mod/README.md](../mod/README.md)). It's kept for every server (`pvp_backends`, the latest per
+player, and `pvp_history`, a row whenever one of the numbers changed; schema v12 and v40), and the extension switches itself on
 with the first upload that has it (`auto`, through the extension's `wants` hook in `src/stats/gear.js`). With it on:
 
 - **The Combat page** gets five sections between Teams and the chart (each one Admin → Layout & UI can move, size or
@@ -393,8 +393,8 @@ with the first upload that has it (`auto`, through the extension's `wants` hook 
 **WysternCraft Fishing** (`public/extensions/wysternfishing/`): for servers with the WysternFishing plugin. The Paper
 plugin (2.11.0, with PlaceholderAPI) sends each online player's catches, unique catches and sea creatures with their
 ranks (`rpg.fishing`), and one player's report carries the plugin's top ten of each ([mod/README.md](../mod/README.md)).
-It's kept for every server (`fishing_stats`, `fishing_history` a row whenever a count changed, `fishing_top`; schema
-v13), and the extension switches itself on with the first upload that has it. With it on, a player's page gets a
+It's kept for every server (`fishing_backends`, `fishing_history` a row whenever a count changed, `fishing_top_backends`;
+schema v13 and v40), and the extension switches itself on with the first upload that has it. With it on, a player's page gets a
 **Fishing** card after Combat (and the Bounty card): their three counts, each with their place on the server, a bar to #1
 and how many behind; a click on one picks what the rest follows: that count over 90 days, and the top fishers (the
 plugin's own list, which counts players the site hasn't seen; until the mod has sent it, one worked out from the
@@ -414,8 +414,8 @@ this class (cyan, no icon) beside the level, or none. MMOCore's class still give
 there, and its RPG tab and teams from classes still use MMOCore's.
 
 **Teams from the game** (Admin → Teams → **Teams come from**, `TEAM_SOURCE`): the roster (as always), **LuckPerms
-groups**, **MMOCore guilds** or **MMOCore classes** (named and coloured as MMOCore has them, read from the `rpg`
-table). With any of the last three, `src/stats/teamsync.js` keeps the current season's roster and
+groups**, **MMOCore guilds** or **MMOCore classes** (named and coloured as MMOCore has them, read from
+`rpg_backends`). With any of the last three, `src/stats/teamsync.js` keeps the current season's roster and
 teams in step with what the mod last said (`player_groups`, `group_catalog`; schema v10): a team for each group or
 guild (named after it; a group's coloured by its prefix, heaviest first), everyone on theirs, a `team_history` row when
 someone moves (so what they did before stays with the old team), and no team for a player in no guild or class. New ones start
@@ -443,8 +443,8 @@ and any placeholders of the server owner's own (`plugins/mcstats/mcstats-rpg.pro
 - **Money** (needs mod 2.9.0: the balance through PlaceholderAPI's Vault expansion, Sky Banker's bank, and up to six
   currencies of the owner's own): a **Money** section on each player's page beside the Character card, with each
   currency and their net worth (exact and short), where they rank for each, Sky Banker's account (tier, level, limit
-  and how full it is, the next interest, the next tier's cost), and their money over time (`rpg_money`: one row per
-  player and hour, schema v9). Totals are added up here, since PlaceholderAPI Math can't read Sky Banker's numbers.
+  and how full it is, the next interest, the next tier's cost), and their money over time (`rpg_money_backends`: one row per
+  player and hour, schema v9 and v40). Totals are added up here, since PlaceholderAPI Math can't read Sky Banker's numbers.
 - **Collections** (needs mod 2.9.0 and a collections plugin with Wystern Collections' placeholder names, listed in
   the plugin's mcstats-rpg.properties): a **Collections** section on each player's page after the RPG profile, a tab
   per category with each collection's roman level, its progress to the next level, what they've collected and the
@@ -476,7 +476,7 @@ and any placeholders of the server owner's own (`plugins/mcstats/mcstats-rpg.pro
   listed together read alike: all with cents, or none when (nearly) all are whole. (WysternCraft Combat's bounties
   work the same way, with their own places.) *Names*: what stamina
   and stellium are called (mana already takes each class's own name). And leaving out collections.
-- **Tracking**: the latest profile is kept per player (`rpg`), and a row in `rpg_history` each time their level,
+- **Tracking**: the latest profile is kept per player (`rpg_backends`), and a row in `rpg_history` each time their level,
   class or a profession level changes, which is what the chart, milestones and recent level-ups read. Both are kept
   on every server whose plugin sends them, whether or not the extension is on, so switching it on shows what was
   already reported. `GET /api/rpg/player?name=` and `/api/rpg/summary` answer only where it's on.
@@ -1272,6 +1272,11 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   (`snapshot_backends`); and which backend each chat line, death, gear upload and advancement came from (a `backend`
   column on each). The table `backends` has each one's name and colour on the page, whether it's hidden, when it was
   first and last heard from, and whether it used the shared or a locked key.
+- **Extensions' stats per backend.** What the extensions keep from the gear uploads (RPG profiles and money, PvP numbers, fishing) is
+  each backend's own (`rpg_backends`, `rpg_money_backends`, `pvp_backends`, `fishing_backends`, `fishing_top_backends`, and a
+  `backend` column on the history tables; schema v40), so a player's balance on one server doesn't replace another's. A player's page
+  shows the latest, with the history from that same server. Rows from before v40 that can't be matched to a server say `?`
+  (`UNKNOWN_BACKEND`). The tables they came from (`rpg`, `pvp_stats`, …) are left as they were and no longer used.
 - **Moving between servers.** The answer to a backend's online list names the players on it who came from another (`moved`;
   `movedHere` in `src/stats/online.js`): those another backend still lists, or said had left within the last minute (`backend_online.gone`).
   The mod (2.38.0) doesn't send them the "tracked by mcstats.live" message again. Without an answer within its 5 seconds, it does.

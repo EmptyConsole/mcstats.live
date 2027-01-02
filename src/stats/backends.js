@@ -28,6 +28,11 @@ const MAX_NAME = 32;
 // servers all send at once under one id (mod 2.38.0), so it's stored once; and a message sent from the website or Discord to all
 // of them, which only one of them logs (noteBroadcast, below). Never a backend's name (BACKEND_RE).
 export const EVERYWHERE = '*';
+// What an extension's stats say for what was kept before they were told apart by server (src/core/schema.js v40), where it can't be
+// told which server of a network they came from. Never a backend's name either.
+export const UNKNOWN_BACKEND = '?';
+// Whether a row of theirs goes with a player's numbers from `backend`: it's from that server, or nobody knows which.
+export const goesWith = (row, backend) => row.backend === backend || row.backend === UNKNOWN_BACKEND;
 export const SHARED_ID_RE = /^notice-\d{1,12}$/;
 
 // '' for none, the name when it's a good one, null when it isn't.

@@ -4,7 +4,7 @@
 //
 // It's bundled into the Worker through src/pages/extensions.js (`server`), and kept out of the site's public files by
 // public/.assetsignore. The Worker asks it at three places:
-//   gear(db, reports)   every gear upload from the server mod, whether or not the extension is on (so switching it on
+//   gear(db, reports, backend)   every gear upload from the server mod (backend: which server of a network it's from), whether or not the extension is on (so switching it on
 //                       shows what was already reported): statements to keep the numbers in it
 //   wants(report)       whether an upload has what it's for: the first one switches it on (src/pages/extensions.js `auto`)
 //   routes              its own API, answered only where the extension is switched on (src/core/api.js)
@@ -14,14 +14,16 @@
 // { catches?, unique?, creatures? }, top? }, read from %wysternfishing_catches%, _unique%, _creatures% and
 // _rank_<kind>% ("-", unranked, is left out). top is the plugin's own top ten of each kind ({ kind: [[name, value]] },
 // from %wysternfishing_top_<kind>_<n>_name% and _value%); it's the same for everyone, so it comes with one player's
-// report only. Kept in the server's database (src/core/schema.js v13):
-//   fishing_stats    each player's latest numbers (one row per name)
+// report only. Kept in the server's database (src/core/schema.js v13 and v40), each
+// row with the server of a network it's from:
+//   fishing_backends  each player's latest numbers on each server
 //   fishing_history  a row whenever one of their counts changed, for their catches over time
-//   fishing_top      the plugin's top ten of each kind, as last sent
+//   fishing_top_backends  the plugin's top ten of each kind, as last sent
 //
 //   GET /api/fishing/player?name=<name>   one player's, with the top fishers of each kind
 
 import { canonName, canonUuid, playerGroup } from '../../../src/stats/aliases.js';
+import { UNKNOWN_BACKEND, goesWith } from '../../../src/stats/backends.js';
 import { notHidden } from '../../../src/stats/hidden.js';
 import { json } from '../../../src/core/util.js';
 
@@ -57,31 +59,31 @@ export const wants = (report) => !!cleanFishing(report?.rpg?.fishing);
 
 // Statements keeping these players' numbers, a history row for each whose counts changed (or who's new), and the top
 // lists when a report brought them.
-export async function gear(db, reports) {
+export async function gear(db, reports, backend = '') {
   const got = reports.map(({ name, uuid, ts, report }) => ({ name, uuid, ts, f: cleanFishing(report?.rpg?.fishing) })).filter((r) => r.f);
   if (!got.length) return [];
   const names = got.map((r) => r.name);
-  const { results } = await db.prepare(`SELECT name, ts, catches, uniq, creatures FROM fishing_stats WHERE name IN (${names.map(() => '?').join(', ')})`).bind(...names).all();
+  const { results } = await db.prepare(`SELECT name, ts, catches, uniq, creatures FROM fishing_backends WHERE backend = ? AND name IN (${names.map(() => '?').join(', ')})`).bind(backend, ...names).all();
   const had = new Map(results.map((r) => [r.name, r]));
   const out = [];
   for (const { name, uuid, ts, f } of got) {
     const old = had.get(name);
     if (f.top) {
       for (const [kind, list] of Object.entries(f.top)) {
-        out.push(db.prepare('INSERT INTO fishing_top (kind, ts, data) VALUES (?1, ?2, ?3) ON CONFLICT(kind) DO UPDATE SET ts = excluded.ts, data = excluded.data WHERE excluded.ts >= fishing_top.ts')
-          .bind(kind, ts, JSON.stringify(list)));
+        out.push(db.prepare('INSERT INTO fishing_top_backends (kind, ts, data, backend) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(kind, backend) DO UPDATE SET ts = excluded.ts, data = excluded.data WHERE excluded.ts >= fishing_top_backends.ts')
+          .bind(kind, ts, JSON.stringify(list), backend));
       }
     }
     if (old && old.ts > ts) continue; // an older report arriving late
     const { top, ...mine } = f;
     const row = [f.catches ?? null, f.unique ?? null, f.creatures ?? null];
     out.push(db.prepare(
-      `INSERT INTO fishing_stats (name, uuid, ts, catches, uniq, creatures, data) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-       ON CONFLICT(name) DO UPDATE SET uuid = excluded.uuid, ts = excluded.ts, catches = excluded.catches, uniq = excluded.uniq,
+      `INSERT INTO fishing_backends (name, uuid, ts, catches, uniq, creatures, data, backend) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+       ON CONFLICT(name, backend) DO UPDATE SET uuid = excluded.uuid, ts = excluded.ts, catches = excluded.catches, uniq = excluded.uniq,
          creatures = excluded.creatures, data = excluded.data`
-    ).bind(name, uuid, ts, ...row, JSON.stringify(mine)));
+    ).bind(name, uuid, ts, ...row, JSON.stringify(mine), backend));
     const changed = !old || [old.catches, old.uniq, old.creatures].some((v, i) => (v ?? null) !== row[i]);
-    if (changed) out.push(db.prepare('INSERT INTO fishing_history (name, ts, catches, uniq, creatures) VALUES (?, ?, ?, ?, ?)').bind(name, ts, ...row));
+    if (changed) out.push(db.prepare('INSERT INTO fishing_history (name, ts, catches, uniq, creatures, backend) VALUES (?, ?, ?, ?, ?, ?)').bind(name, ts, ...row, backend));
   }
   return out;
 }
@@ -104,10 +106,10 @@ async function player(env, url) {
   const marks = group.names.map(() => '?').join(', ');
   const main = canonName('s.name');
   const [everyone, hist, tops, hidden, aliases] = await db.batch([
-    db.prepare(`SELECT ${main} AS main, ${canonUuid('s.name', 's.uuid')} AS uuid, s.ts, s.data FROM fishing_stats s WHERE ${notHidden(main)} ORDER BY s.ts DESC LIMIT 5000`),
-    db.prepare(`SELECT ts, catches, uniq, creatures FROM fishing_history WHERE name IN (${marks}) AND ts >= ? ORDER BY ts LIMIT 5000`)
+    db.prepare(`SELECT ${main} AS main, ${canonUuid('s.name', 's.uuid')} AS uuid, s.ts, s.backend, s.data FROM fishing_backends s WHERE ${notHidden(main)} ORDER BY s.ts DESC LIMIT 5000`),
+    db.prepare(`SELECT ts, backend, catches, uniq, creatures FROM fishing_history WHERE name IN (${marks}) AND ts >= ? ORDER BY ts LIMIT 5000`)
       .bind(...group.names, Math.floor(Date.now() / 1000) - 90 * 86400),
-    db.prepare('SELECT kind, data FROM fishing_top'),
+    db.prepare('SELECT kind, backend, data FROM fishing_top_backends'),
     db.prepare('SELECT name FROM hidden_players'),
     db.prepare('SELECT alias, name FROM player_aliases'),
   ]);
@@ -118,7 +120,7 @@ async function player(env, url) {
     const key = String(r.main).toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    try { players.push({ name: r.main, uuid: r.uuid || null, ts: r.ts, ...JSON.parse(r.data) }); } catch { /* unreadable */ }
+    try { players.push({ name: r.main, uuid: r.uuid || null, ts: r.ts, backend: r.backend, ...JSON.parse(r.data) }); } catch { /* unreadable */ }
   }
   const mine = new Set(group.names.map((n) => n.toLowerCase()));
   const me = players.find((p) => mine.has(p.name.toLowerCase()));
@@ -127,7 +129,7 @@ async function player(env, url) {
   const hiddenSet = new Set(hidden.results.map((r) => String(r.name).toLowerCase()));
   const uuidOf = new Map(players.map((p) => [p.name.toLowerCase(), p.uuid]));
   const top = {}, from = {};
-  const pluginTop = Object.fromEntries(tops.results.map((r) => { try { return [r.kind, JSON.parse(r.data)]; } catch { return [r.kind, []]; } }));
+  const pluginTop = Object.fromEntries(tops.results.filter((r) => goesWith(r, me.backend)).sort((a, b) => (a.backend === UNKNOWN_BACKEND ? -1 : 1) - (b.backend === UNKNOWN_BACKEND ? -1 : 1)).map((r) => { try { return [r.kind, JSON.parse(r.data)]; } catch { return [r.kind, []]; } }));
   // the plugin ranks accounts, so one that's merged into a player is that player here, once, at the higher of the two
   const mainOf = new Map(aliases.results.map((r) => [String(r.alias).toLowerCase(), r.name]));
   for (const k of KINDS) {
@@ -150,10 +152,10 @@ async function player(env, url) {
     rank[k] = 1 + players.filter((p) => p !== me && p[k] > me[k]).length;
     ranked[k] = 'site';
   }
-  const { name: _n, uuid: _u, ...numbers } = me;
+  const { name: _n, uuid: _u, backend: _b, ...numbers } = me;
   return json({
     fishing: { ...numbers, rank, ranked },
-    history: hist.results.map((h) => [h.ts, h.catches, h.uniq, h.creatures]),
+    history: hist.results.filter((h) => goesWith(h, me.backend)).map((h) => [h.ts, h.catches, h.uniq, h.creatures]),
     top,
     from,
     players: players.length,

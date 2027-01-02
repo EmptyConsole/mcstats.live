@@ -4,7 +4,7 @@
 //
 // It's bundled into the Worker through src/pages/extensions.js (`server`), and kept out of the site's public files by
 // public/.assetsignore. The Worker asks it at three places:
-//   gear(db, reports)   every gear upload from the server mod, whether or not the extension is on (so switching it on
+//   gear(db, reports, backend)   every gear upload from the server mod (backend: which server of a network it's from), whether or not the extension is on (so switching it on
 //                       shows what was already reported): statements to keep the numbers in it
 //   wants(report)       whether an upload has what it's for: the first one switches it on (src/pages/extensions.js `auto`)
 //   routes              its own API, answered only where the extension is switched on (src/core/api.js)
@@ -13,8 +13,9 @@
 // report, at most once a minute and only when something changed: { bounty, bounty_text, bounty_short, rank, streak,
 // kills, deaths, kdr }, read from %wysternkills_bounty%, _bounty_formatted%, _bounty_short%, _rank%, _streak%,
 // _kills%, _deaths% and _kdr%. Only players who are online are read, so an offline player's numbers are as they were
-// when they were last on. Kept in the server's database (src/core/schema.js v12):
-//   pvp_stats     each player's latest numbers (one row per name)
+// when they were last on. Kept in the server's database (src/core/schema.js v12 and v40), each
+// row with the server of a network it's from:
+//   pvp_backends  each player's latest numbers on each server
 //   pvp_history   a row whenever their bounty, streak, kills or deaths changed. Bounties being raised, claimed and
 //                 kill streaks are worked out from these: a bounty that went down while its owner's deaths went up was
 //                 claimed, by whoever the death log says killed them then.
@@ -23,6 +24,7 @@
 //   GET /api/pvp/player?name=<name>   one player's, for their page
 
 import { canonName, canonUuid, playerGroup } from '../../../src/stats/aliases.js';
+import { UNKNOWN_BACKEND, goesWith } from '../../../src/stats/backends.js';
 import { notHidden } from '../../../src/stats/hidden.js';
 import { json } from '../../../src/core/util.js';
 
@@ -58,11 +60,11 @@ function cleanPvp(r) {
 export const wants = (report) => !!cleanPvp(report?.rpg?.pvp);
 
 // Statements keeping these players' numbers, and a history row for each whose numbers changed (or who's new).
-export async function gear(db, reports) {
+export async function gear(db, reports, backend = '') {
   const got = reports.map(({ name, uuid, ts, report }) => ({ name, uuid, ts, pvp: cleanPvp(report?.rpg?.pvp) })).filter((r) => r.pvp);
   if (!got.length) return [];
   const names = got.map((r) => r.name);
-  const { results } = await db.prepare(`SELECT name, ts, bounty, streak, kills, deaths FROM pvp_stats WHERE name IN (${names.map(() => '?').join(', ')})`).bind(...names).all();
+  const { results } = await db.prepare(`SELECT name, ts, bounty, streak, kills, deaths FROM pvp_backends WHERE backend = ? AND name IN (${names.map(() => '?').join(', ')})`).bind(backend, ...names).all();
   const had = new Map(results.map((r) => [r.name, r]));
   const out = [];
   for (const { name, uuid, ts, pvp } of got) {
@@ -70,12 +72,12 @@ export async function gear(db, reports) {
     if (old && old.ts > ts) continue; // an older report arriving late
     const row = [pvp.bounty ?? null, pvp.streak ?? null, pvp.kills ?? null, pvp.deaths ?? null];
     out.push(db.prepare(
-      `INSERT INTO pvp_stats (name, uuid, ts, bounty, streak, kills, deaths, data) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
-       ON CONFLICT(name) DO UPDATE SET uuid = excluded.uuid, ts = excluded.ts, bounty = excluded.bounty, streak = excluded.streak,
+      `INSERT INTO pvp_backends (name, uuid, ts, bounty, streak, kills, deaths, data, backend) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+       ON CONFLICT(name, backend) DO UPDATE SET uuid = excluded.uuid, ts = excluded.ts, bounty = excluded.bounty, streak = excluded.streak,
          kills = excluded.kills, deaths = excluded.deaths, data = excluded.data`
-    ).bind(name, uuid, ts, ...row, JSON.stringify(pvp)));
+    ).bind(name, uuid, ts, ...row, JSON.stringify(pvp), backend));
     const changed = !old || [old.bounty, old.streak, old.kills, old.deaths].some((v, i) => (v ?? null) !== row[i]);
-    if (changed) out.push(db.prepare('INSERT INTO pvp_history (name, ts, bounty, streak, kills, deaths) VALUES (?, ?, ?, ?, ?, ?)').bind(name, ts, ...row));
+    if (changed) out.push(db.prepare('INSERT INTO pvp_history (name, ts, bounty, streak, kills, deaths, backend) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(name, ts, ...row, backend));
   }
   return out;
 }
@@ -107,23 +109,23 @@ function currencyOf(texts) {
 //   claims: the ids of the deaths (src/stats/combat.js) that claimed a bounty, for the Combat chart's bounty kills
 async function feed(db, hiddenSet) {
   const { results } = await db.prepare(
-    `SELECT h.name, ${canonName('h.name')} AS main, h.ts, h.bounty, h.streak, h.deaths,
-            (SELECT json_array(p.ts, p.bounty, p.streak, p.deaths) FROM pvp_history p WHERE p.name = h.name AND p.ts < h.ts ORDER BY p.ts DESC LIMIT 1) AS prev
+    `SELECT h.name, ${canonName('h.name')} AS main, h.backend, h.ts, h.bounty, h.streak, h.deaths,
+            (SELECT json_array(p.ts, p.bounty, p.streak, p.deaths) FROM pvp_history p WHERE p.name = h.name AND p.backend = h.backend AND p.ts < h.ts ORDER BY p.ts DESC LIMIT 1) AS prev
      FROM pvp_history h ORDER BY h.ts DESC LIMIT ${HISTORY_SCAN}`
   ).all();
   const oldest = results.length ? results.at(-1).ts : Math.floor(Date.now() / 1000);
   // PvP deaths since then, to say who claimed each bounty and ended each streak (a kill by one of a player's other accounts
   // is theirs, as on the rest of the Combat page)
   const { results: kills } = await db.prepare(
-    `SELECT id, ts_ms, victim, ${canonName('killer')} AS killer FROM deaths WHERE killer IS NOT NULL AND uncounted = 0 AND ts_ms >= ? ORDER BY ts_ms`
+    `SELECT id, ts_ms, victim, backend, ${canonName('killer')} AS killer FROM deaths WHERE killer IS NOT NULL AND uncounted = 0 AND ts_ms >= ? ORDER BY ts_ms`
   ).bind((oldest - 86400) * 1000).all();
   // the death that did it: the last PvP death of theirs in that time (null when the death log has none, or the killer
-  // is hidden)
-  const deathOf = (victim, fromMs, toMs) => {
+  // is hidden), on the same server of a network
+  const deathOf = (victim, backend, fromMs, toMs) => {
     let found = null;
     for (const d of kills) {
       if (d.ts_ms > toMs) break;
-      if (d.ts_ms >= fromMs && d.victim.toLowerCase() === victim.toLowerCase()) found = d;
+      if (d.ts_ms >= fromMs && (backend === UNKNOWN_BACKEND || (d.backend ?? '') === backend) && d.victim.toLowerCase() === victim.toLowerCase()) found = d;
     }
     return found && !hiddenSet.has(found.killer.toLowerCase()) ? found : null;
   };
@@ -138,7 +140,7 @@ async function feed(db, hiddenSet) {
     const died = h.deaths != null && pDeaths != null && h.deaths > pDeaths;
     const base = { name: h.main, ts: h.ts };
     let death;
-    const killing = () => (death === undefined ? (death = died ? deathOf(h.name, pTs * 1000 - 5000, h.ts * 1000 + CLAIM_LAG_MS) : null) : death);
+    const killing = () => (death === undefined ? (death = died ? deathOf(h.name, h.backend, pTs * 1000 - 5000, h.ts * 1000 + CLAIM_LAG_MS) : null) : death);
     const who = () => killing()?.killer || null;
     if (h.bounty != null && pBounty != null && h.bounty !== pBounty) {
       if (h.bounty > pBounty) events.push({ ...base, kind: 'raised', from: pBounty, to: h.bounty });
@@ -168,7 +170,7 @@ const hiddenNames = async (db) => new Set((await db.prepare('SELECT name FROM hi
 async function everyone(db) {
   const main = canonName('s.name');
   const [latest, best] = await db.batch([
-    db.prepare(`SELECT ${main} AS main, ${canonUuid('s.name', 's.uuid')} AS uuid, s.ts, s.data FROM pvp_stats s WHERE ${notHidden(main)} ORDER BY s.ts DESC LIMIT 5000`),
+    db.prepare(`SELECT ${main} AS main, ${canonUuid('s.name', 's.uuid')} AS uuid, s.ts, s.backend, s.data FROM pvp_backends s WHERE ${notHidden(main)} ORDER BY s.ts DESC LIMIT 5000`),
     db.prepare(`SELECT ${canonName('h.name')} AS main, MAX(h.streak) AS best FROM pvp_history h GROUP BY main`),
   ]);
   const bestOf = new Map(best.results.map((r) => [String(r.main).toLowerCase(), r.best]));
@@ -180,7 +182,7 @@ async function everyone(db) {
     seen.add(key);
     let p;
     try { p = JSON.parse(r.data); } catch { continue; }
-    players.push({ name: r.main, uuid: r.uuid || null, ts: r.ts, ...p, best: Math.max(bestOf.get(key) ?? 0, p.streak ?? 0) });
+    players.push({ name: r.main, uuid: r.uuid || null, ts: r.ts, ...(r.backend && { backend: r.backend }), ...p, best: Math.max(bestOf.get(key) ?? 0, p.streak ?? 0) });
   }
   return players;
 }
@@ -219,7 +221,7 @@ async function player(env, url, { opts } = {}) {
   const [players, hidden, hist] = await Promise.all([
     everyone(db),
     hiddenNames(db),
-    db.prepare(`SELECT ts, bounty, streak, kills, deaths FROM pvp_history WHERE name IN (${marks}) AND ts >= ? ORDER BY ts LIMIT 5000`)
+    db.prepare(`SELECT ts, bounty, streak, kills, deaths, backend FROM pvp_history WHERE name IN (${marks}) AND ts >= ? ORDER BY ts LIMIT 5000`)
       .bind(...group.names, Math.floor(Date.now() / 1000) - 90 * 86400).raw(),
   ]);
   const mine = new Set(group.names.map((n) => n.toLowerCase()));
@@ -231,7 +233,7 @@ async function player(env, url, { opts } = {}) {
   const hunted = Object.entries(hunters).filter(([n]) => mine.has(n.toLowerCase())).reduce((t, [, h]) => ({ amount: t.amount + h.amount, count: t.count + h.count }), { amount: 0, count: 0 });
   return json({
     pvp: me,
-    history: hist,
+    history: hist.filter((h) => goesWith({ backend: h[5] }, me.backend ?? '')).map((h) => h.slice(0, 5)),
     place: at >= 0 ? [me.rank || at + 1, wanted.length] : null,
     currency: currencyOf(players.map((p) => p.bounty_text)),
     events: events.filter((e) => mine.has(e.name.toLowerCase()) || (e.by && mine.has(e.by.toLowerCase()))).slice(0, 20),

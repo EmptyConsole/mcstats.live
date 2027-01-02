@@ -6,8 +6,8 @@
 //   ''        the roster (Admin → Players and Teams, or npm run roster:remote), as always
 //   'groups'  each player's LuckPerms primary group (mod 2.9.0 sends it with who's online, any edition)
 //   'guilds'  each player's MMOCore guild (mod 2.9.0, Paper with PlaceholderAPI, with their RPG stats)
-//   'classes' each player's MMOCore class (any mod that sends RPG stats; read from the rpg table the MMOCore
-//             extension keeps, src/core/schema.js v8)
+//   'classes' each player's MMOCore class (any mod that sends RPG stats; read from rpg_backends, which the MMOCore
+//             extension keeps, src/core/schema.js v40)
 // What the mod last said is kept in player_groups (one row per player: their group and their guild) and the server's
 // groups in group_catalog (display name, weight, prefix colour; schema v10). With groups or guilds as the source, the current
 // season's roster and teams are kept in step with them here, so everything the dashboard does with teams (names in
@@ -129,7 +129,7 @@ export async function teamSourcesSeen(db) {
     out.guilds = (r?.guilds || 0) > 0;
   } catch { /* nothing yet */ }
   try {
-    const r = await db.prepare('SELECT COUNT(class) AS n FROM rpg').first();
+    const r = await db.prepare('SELECT COUNT(class) AS n FROM rpg_backends').first();
     out.classes = (r?.n || 0) > 0;
   } catch { /* nothing yet */ }
   return out;
@@ -137,7 +137,11 @@ export async function teamSourcesSeen(db) {
 
 // Players' MMOCore classes, as [{ name, v }] (v the class's id), and each class as the game names and colours it.
 async function playerClasses(db) {
-  const { results } = await db.prepare('SELECT name, class AS v, data FROM rpg').all();
+  const { results } = await db.prepare("SELECT name, class AS v, data, json_extract(data, '$.src') AS src FROM rpg_backends ORDER BY ts DESC").all();
+  // on a network a player has a profile from each server: the latest from one with MMOCore says their class, since the
+  // others' (only money, say) never have one
+  const latest = new Map();
+  for (const r of results) if (!latest.has(r.name) || (r.src === 'mmocore' && latest.get(r.name).src !== 'mmocore')) latest.set(r.name, r);
   const catalog = new Map();
   for (const r of results) {
     if (!r.v || catalog.has(r.v)) continue;
@@ -145,7 +149,7 @@ async function playerClasses(db) {
     try { c = JSON.parse(r.data)?.class || null; } catch { /* the id will do */ }
     catalog.set(r.v, { id: r.v, name: c?.name || r.v, color: c?.color || null });
   }
-  return { people: results.map((r) => ({ name: r.name, v: r.v })), catalog: [...catalog.values()] };
+  return { people: [...latest.values()].map((r) => ({ name: r.name, v: r.v })), catalog: [...catalog.values()] };
 }
 
 // Puts the current season's roster and teams in step with players' groups or guilds (see the top of this file).

@@ -3,24 +3,26 @@
 //
 // It's bundled into the Worker through src/pages/extensions.js (`server`), and kept out of the site's public files by
 // public/.assetsignore. The Worker asks it at two places:
-//   gear(db, reports)  every gear upload from the server mod, whether or not the extension is on (so switching it on
-//                      shows what was already reported): statements to keep the RPG profiles in it
+//   gear(db, reports, backend)  every gear upload from the server mod (backend: which server of a network it's from), whether
+//                      or not the extension is on (so switching it on shows what was already reported): statements to keep
+//                      the RPG profiles in it
 //   routes             its own API, answered only where the extension is switched on (src/core/api.js)
 //
 // The server mod (2.5.0, the Paper plugin with PlaceholderAPI) sends an `rpg` profile with each player's gear
 // report, read from MMOCore's placeholders (%mmocore_level%, %mmocore_class%, %mmocore_profession_<id>% …) and
 // any of the server owner's own (mcstats-rpg.properties). It's kept apart from the gear, in the server's database
-// (the tables are made with the rest, src/core/schema.js v8):
-//   rpg          each player's latest profile (one row per name)
+// (the tables are made with the rest, src/core/schema.js v8 and v40), each row with the server of a network it's from:
+//   rpg_backends  each player's latest profile on each server
 //   rpg_history  a row whenever their level, class or one of their profession levels changed: their level over
 //                time, and the RPG tab's recent level-ups
-//   rpg_money    their money at the end of each hour they were on (mod 2.9.0: Vault's balance, Sky Banker's bank,
+//   rpg_money_backends  their money at the end of each hour they were on (mod 2.9.0: Vault's balance, Sky Banker's bank,
 //                the owner's own currencies), for their money over time (schema v9)
 //
 //   GET /api/rpg/player?name=<name>   { rpg: { ts, …profile } | null, history: [[ts, level, class, { prof: level }]] }
 //   GET /api/rpg/summary              everyone's at once, for the RPG tab (not with the "No RPG tab" option)
 
 import { canonName, canonUuid, playerGroup } from '../../../src/stats/aliases.js';
+import { goesWith } from '../../../src/stats/backends.js';
 import { notHidden } from '../../../src/stats/hidden.js';
 import { json } from '../../../src/core/util.js';
 import { noteGuilds } from '../../../src/stats/teamsync.js';
@@ -161,17 +163,17 @@ const profLevels = (p) => Object.fromEntries((p.profs || []).filter((x) => Numbe
 
 // Statements to keep these players' profiles: [{ name, uuid, ts (seconds), rpg }]. A history row is added when
 // the level, class or a profession level differs from what was last kept (or there was nothing yet).
-async function storeRpg(db, reports) {
+async function storeRpg(db, reports, backend) {
   if (!reports.length) return [];
   const names = reports.map((r) => r.name);
-  const { results } = await db.prepare(`SELECT name, ts, level, class, data FROM rpg WHERE name IN (${names.map(() => '?').join(', ')})`).bind(...names).all();
+  const { results } = await db.prepare(`SELECT name, ts, level, class, data FROM rpg_backends WHERE backend = ? AND name IN (${names.map(() => '?').join(', ')})`).bind(backend, ...names).all();
   const had = new Map(results.map((r) => [r.name, r]));
   const out = [];
   for (const { name, uuid, ts, rpg } of reports) {
     const old = had.get(name);
     if (old && old.ts > ts) {
       // an older report arriving late: its hour's money is still worth having, if that hour has none yet
-      if (rpg.money) out.push(db.prepare('INSERT OR IGNORE INTO rpg_money (name, hour, data) VALUES (?, ?, ?)').bind(name, Math.floor(ts / 3600) * 3600, JSON.stringify(moneyOf(rpg))));
+      if (rpg.money) out.push(db.prepare('INSERT OR IGNORE INTO rpg_money_backends (name, backend, hour, data) VALUES (?, ?, ?, ?)').bind(name, backend, Math.floor(ts / 3600) * 3600, JSON.stringify(moneyOf(rpg))));
       continue;
     }
     const cls = rpg.class?.id || rpg.class?.name || null;
@@ -181,14 +183,14 @@ async function storeRpg(db, reports) {
     const changed = !old || old.level !== (rpg.level ?? null) || old.class !== cls
       || Object.entries(profs).some(([k, v]) => oldProfs[k] !== v);
     out.push(db.prepare(
-      `INSERT INTO rpg (name, uuid, ts, level, class, data) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-       ON CONFLICT(name) DO UPDATE SET uuid = excluded.uuid, ts = excluded.ts, level = excluded.level, class = excluded.class, data = excluded.data`
-    ).bind(name, uuid, ts, rpg.level ?? null, cls, JSON.stringify(rpg)));
-    if (changed) out.push(db.prepare('INSERT INTO rpg_history (name, ts, level, class, profs) VALUES (?, ?, ?, ?, ?)').bind(name, ts, rpg.level ?? null, cls, JSON.stringify(profs)));
+      `INSERT INTO rpg_backends (name, uuid, ts, level, class, data, backend) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+       ON CONFLICT(name, backend) DO UPDATE SET uuid = excluded.uuid, ts = excluded.ts, level = excluded.level, class = excluded.class, data = excluded.data`
+    ).bind(name, uuid, ts, rpg.level ?? null, cls, JSON.stringify(rpg), backend));
+    if (changed) out.push(db.prepare('INSERT INTO rpg_history (name, ts, level, class, profs, backend) VALUES (?, ?, ?, ?, ?, ?)').bind(name, ts, rpg.level ?? null, cls, JSON.stringify(profs), backend));
     // their money this hour (the last report in the hour stands)
     if (rpg.money) {
-      out.push(db.prepare('INSERT INTO rpg_money (name, hour, data) VALUES (?1, ?2, ?3) ON CONFLICT(name, hour) DO UPDATE SET data = excluded.data')
-        .bind(name, Math.floor(ts / 3600) * 3600, JSON.stringify(moneyOf(rpg))));
+      out.push(db.prepare('INSERT INTO rpg_money_backends (name, hour, data, backend) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(name, hour, backend) DO UPDATE SET data = excluded.data')
+        .bind(name, Math.floor(ts / 3600) * 3600, JSON.stringify(moneyOf(rpg)), backend));
     }
   }
   return out;
@@ -204,10 +206,10 @@ async function rpgPlayer(env, url, { opts }) {
   if (await db.prepare('SELECT 1 FROM hidden_players WHERE name = ?').bind(group.name).first()) return json({ error: 'not found' }, 404);
   const marks = group.names.map(() => '?').join(', ');
   const [latest, hist, cash] = await db.batch([
-    db.prepare(`SELECT ts, data FROM rpg WHERE name IN (${marks}) ORDER BY ts DESC LIMIT 1`).bind(...group.names),
-    db.prepare(`SELECT ts, level, class, profs FROM rpg_history WHERE name IN (${marks}) ORDER BY ts DESC LIMIT ${HISTORY_ROWS}`).bind(...group.names),
+    db.prepare(`SELECT ts, data, backend FROM rpg_backends WHERE name IN (${marks}) ORDER BY ts DESC LIMIT 1`).bind(...group.names),
+    db.prepare(`SELECT ts, level, class, profs, backend FROM rpg_history WHERE name IN (${marks}) ORDER BY ts DESC LIMIT ${HISTORY_ROWS}`).bind(...group.names),
     // their money over the last 90 days, by the hour (their accounts' hours together: the newest wins)
-    db.prepare(`SELECT hour, data FROM rpg_money WHERE name IN (${marks}) AND hour >= ? ORDER BY hour DESC LIMIT 2200`).bind(...group.names, Math.floor(Date.now() / 1000) - 90 * 86400),
+    db.prepare(`SELECT hour, data, backend FROM rpg_money_backends WHERE name IN (${marks}) AND hour >= ? ORDER BY hour DESC LIMIT 6600`).bind(...group.names, Math.floor(Date.now() / 1000) - 90 * 86400),
   ]);
   let rpg = null;
   const row = latest.results[0];
@@ -221,12 +223,13 @@ async function rpgPlayer(env, url, { opts }) {
   if (!opts.nomoney) {
     const hours = new Map();
     for (const m of cash.results) {
-      if (hours.has(m.hour)) continue;
+      // (on a network, the money on the server their profile is from: another's is other money)
+      if (hours.has(m.hour) || (row && !goesWith(m, row.backend))) continue;
       try { hours.set(m.hour, JSON.parse(m.data)); } catch { /* unreadable: skip that hour */ }
     }
     money.push(...[...hours].sort((a, b) => a[0] - b[0]));
   }
-  const history = hist.results.reverse().map((h) => {
+  const history = hist.results.filter((h) => !row || goesWith(h, row.backend)).reverse().map((h) => {
     let profs = {};
     try { profs = JSON.parse(h.profs || '{}'); } catch { /* none */ }
     return [h.ts, h.level, h.class, profs];
@@ -234,7 +237,7 @@ async function rpgPlayer(env, url, { opts }) {
   // where they rank for each currency (and the total), among everyone with a profile: { id: [rank, of] }
   let ranks = null;
   if (rpg?.money?.length) {
-    const { results } = await db.prepare(`SELECT name, data FROM rpg WHERE ${notHidden('name')} LIMIT 5000`).all();
+    const { results } = await db.prepare(`SELECT name, data FROM rpg_backends WHERE backend = ? AND ${notHidden('name')} LIMIT 5000`).bind(row.backend).all();
     const mine = new Set(group.names.map((n) => n.toLowerCase()));
     const totalOf = (list) => list.filter((c) => c.total !== false).reduce((t, c) => t + c.v, 0);
     const others = [];
@@ -273,17 +276,17 @@ async function rpgSummary(env, url, { opts }) {
   const catalog = new Map(); // category -> Map(collection id -> name)
   const weekAgo = Math.floor(Date.now() / 1000) - 7 * 86400;
   const [latest, recentRows, week] = await db.batch([
-    db.prepare(`SELECT ${main} AS main, ${canonUuid('r.name', 'r.uuid')} AS uuid, r.ts, r.data FROM rpg r WHERE ${notHidden(main)} ORDER BY r.ts DESC LIMIT 5000`),
+    db.prepare(`SELECT ${main} AS main, ${canonUuid('r.name', 'r.uuid')} AS uuid, r.ts, r.data FROM rpg_backends r WHERE ${notHidden(main)} ORDER BY r.ts DESC LIMIT 5000`),
     // two rows each, to see what changed: the change and the one before it
     db.prepare(
       `SELECT ${canonName('h.name')} AS main, h.name AS acct, h.ts, h.level, h.class, h.profs,
-              (SELECT json_array(p.level, p.class, p.profs) FROM rpg_history p WHERE p.name = h.name AND p.ts < h.ts ORDER BY p.ts DESC LIMIT 1) AS prev
+              (SELECT json_array(p.level, p.class, p.profs) FROM rpg_history p WHERE p.name = h.name AND p.backend = h.backend AND p.ts < h.ts ORDER BY p.ts DESC LIMIT 1) AS prev
        FROM rpg_history h WHERE ${notHidden(canonName('h.name'))} ORDER BY h.ts DESC LIMIT 120`
     ),
     // levels gained in the last 7 days, by everyone
     db.prepare(
-      `SELECT COALESCE(SUM(h.level - (SELECT p.level FROM rpg_history p WHERE p.name = h.name AND p.ts < h.ts ORDER BY p.ts DESC LIMIT 1)), 0) AS n
-       FROM rpg_history h WHERE h.ts >= ?1 AND h.level > (SELECT p.level FROM rpg_history p WHERE p.name = h.name AND p.ts < h.ts ORDER BY p.ts DESC LIMIT 1)
+      `SELECT COALESCE(SUM(h.level - (SELECT p.level FROM rpg_history p WHERE p.name = h.name AND p.backend = h.backend AND p.ts < h.ts ORDER BY p.ts DESC LIMIT 1)), 0) AS n
+       FROM rpg_history h WHERE h.ts >= ?1 AND h.level > (SELECT p.level FROM rpg_history p WHERE p.name = h.name AND p.backend = h.backend AND p.ts < h.ts ORDER BY p.ts DESC LIMIT 1)
          AND ${notHidden(canonName('h.name'))}`
     ).bind(weekAgo),
   ]);
@@ -357,9 +360,9 @@ async function rpgSummary(env, url, { opts }) {
 // Every gear upload: [{ name, uuid, ts (seconds), report (as the mod sent it) }] -> statements keeping the RPG
 // profiles in it.
 // Their guilds go to player_groups too, for teams from guilds (src/stats/teamsync.js; src/stats/gear.js syncs after).
-export async function gear(db, reports) {
+export async function gear(db, reports, backend = '') {
   const profiles = reports.map(({ name, uuid, ts, report }) => ({ name, uuid, ts, rpg: cleanRpg(report.rpg) })).filter((r) => r.rpg);
-  const out = await storeRpg(db, profiles);
+  const out = await storeRpg(db, profiles, backend);
   if (profiles.some((p) => p.rpg.src === 'mmocore')) {
     const { stmts } = await noteGuilds(db, profiles.filter((p) => p.rpg.src === 'mmocore').map((p) => ({ name: p.name, uuid: p.uuid, guild: p.rpg.guild || null })));
     out.push(...stmts);
@@ -373,7 +376,7 @@ export async function gear(db, reports) {
 async function rpgTags(env, url, { opts }) {
   if (opts.noguilds || (opts.notags && !opts.chatbadge && !opts.chatcolor)) return json({ tags: {} });
   const main = canonName('r.name');
-  const { results } = await env.DB.prepare(`SELECT ${main} AS main, json_extract(r.data, '$.guild') AS guild FROM rpg r
+  const { results } = await env.DB.prepare(`SELECT ${main} AS main, json_extract(r.data, '$.guild') AS guild FROM rpg_backends r
     WHERE json_extract(r.data, '$.guild.name') IS NOT NULL AND ${notHidden(main)} ORDER BY r.ts DESC LIMIT 5000`).all();
   const tags = {};
   for (const r of results) {
