@@ -183,7 +183,7 @@ corners, like everything else.
 | Player badge | `.chip` | `padding: 2px 11px 2px 2px`, 8px gap, 24px head, 13px/550, `--raise`; hover mixes in 18% `--ink` |
 | Segmented control | `.seg` | `padding: 2px; gap: 2px`; buttons 26px tall, `padding: 0 10px`, 13px; pressed is 600 and marked by the tab style (line: `--picked` with `--picked-line`; frame: `--raise`) |
 | Icon button | `.icon-btn` | 30×30px, `--surface-2`; hover `--grid`; disabled 35% opacity |
-| Cursors | | a hand on whatever can be clicked or ticked (its label too), the arrow on a button or tick box that's off just now, `not-allowed` on a field or menu that's off, `help` where only a tooltip comes, `grab` on what's dragged, the arrow over a chart's labels |
+| Cursors | | a hand on whatever can be clicked or ticked (its label too), the arrow on a button or tick box that's off just now, `not-allowed` on a field or menu that's off, the arrow where only a tooltip comes (never `help`, the question mark), `grab` on what's dragged, the arrow over a chart's labels |
 | Button | `.btn` | 13px/600, `padding: 6px 14px`, `--raise` with frame; hover `--surface-2` |
 | Primary button | `.btn-primary` | `--series-1` background, `--accent-ink` text, cut corners + drop; hover `brightness(1.08)` |
 | Admin field | `.srv-fields` > `.site-field` | Admin → Server: fields stacked 14px apart in a 640px column; label 13px/600 `--ink-2`, hint 12.5px `--muted`, error 13.5px `--critical`; text boxes 14px, `padding: 6px 9px`, up to 340px wide |
@@ -294,7 +294,7 @@ later close. A new page or Admin section adds its question to `REACH` or `REACH_
   the right side's at the top right. Each scale's figures are in its line's colour, and two on one side sit one under the
   other at each gridline, in the keys' order, with one plain 0. All the scales share the gridlines. The keys are buttons (`.cbt-item`): a 12px box in the line's colour with one 2px square cut
   from each corner, like a checkbox with no tick or shadow, filled while the line shows and hollow when it's off, on
-  a `--hover` wash when pointed at. One that can't be switched on yet is grey with a help cursor and a tooltip saying
+  a `--hover` wash when pointed at. One that can't be switched on yet is grey with the arrow cursor and a tooltip saying
   why. Mob kills are `--series-3`, so they never match a green accent.
 - Time nobody recorded (a silence mcstats can't explain, or a gap around imported history) is hatched the same way
   as the time before the data starts and labelled "Nothing recorded", in the chart and its tooltip: never drawn as an

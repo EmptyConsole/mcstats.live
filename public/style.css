@@ -732,7 +732,7 @@ tr.link:hover td { background: var(--hover); }
 .item-tip.mc-drawn img { display: block; max-width: calc(100vw - 16px); height: auto; image-rendering: pixelated; }
 .item-tip.mc-drawn .it-note { margin-top: 2px; padding: 5px 8px; border-top: 0; background: rgb(16 0 16 / 0.94); }
 .msg-item { font-weight: 600; }
-.msg-item.has-tip { cursor: help; }
+.msg-item.has-tip { cursor: default; }
 .msg-item.has-tip:hover, .msg-item.has-tip:focus-visible { text-decoration: underline dotted; text-underline-offset: 3px; outline: none; }
 .tooltip .tv { font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
 .tooltip .tl { color: var(--ink-2); }
@@ -2158,7 +2158,7 @@ body.archived .chat-card .chat-scroll { padding-bottom: 0; }
 .dl-text { min-width: 0; overflow-wrap: anywhere; }
 .dl-text .msg-name { font-weight: 600; text-decoration: none; }
 /* whoever died was AFK at the time */
-.dl-afk { display: inline-block; margin-left: 2px; padding: 0 5px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; vertical-align: 1px; color: var(--afk); background: color-mix(in srgb, var(--afk) 15%, transparent); cursor: help; }
+.dl-afk { display: inline-block; margin-left: 2px; padding: 0 5px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; vertical-align: 1px; color: var(--afk); background: color-mix(in srgb, var(--afk) 15%, transparent); cursor: default; }
 .dl-text a.msg-name:hover { text-decoration: underline; }
 .dl-time { padding: 1px 0 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
 .dl-time:hover { color: var(--series-1); text-decoration: underline; }
@@ -2257,7 +2257,7 @@ a.pcb-who:hover { text-decoration: underline; }
 .adv-line { fill: none; stroke: #fff; stroke-width: 1; stroke-linejoin: miter; }
 .adv-node {
   position: absolute; width: 52px; height: 52px; padding: 0; border: 0; background: none;
-  cursor: help; image-rendering: pixelated; -webkit-tap-highlight-color: transparent;
+  cursor: default; image-rendering: pixelated; -webkit-tap-highlight-color: transparent;
 }
 .adv-node:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 .adv-frame { position: absolute; inset: 0; width: 52px; height: 52px; }
@@ -5320,7 +5320,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .cbt-name { font-weight: 600; white-space: nowrap; }
 .cbt-total { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* a key that can't be switched on yet (mob kills, before the mod counts them): greyed, and it says why when pointed at */
-.cbt-item[aria-disabled="true"] { cursor: help; }
+.cbt-item[aria-disabled="true"] { cursor: default; }
 .cbt-item[aria-disabled="true"] .cbt-key { border-color: var(--muted); opacity: 0.6; }
 .cbt-item[aria-disabled="true"]:hover { background: none; }
 .cbt-chart { height: 240px; }
@@ -5617,7 +5617,7 @@ button.rw-flagrow:hover { background: var(--hover); }
 .rw-strip { display: grid; grid-template-columns: 74px minmax(0, 1fr) 96px; gap: 0 10px; padding: 16px 12px 12px; }
 .rw-lane-names, .rw-lane-now { display: grid; grid-auto-rows: 1fr; align-items: center; height: 130px; font-size: 12px; }
 .rw-lane-names { color: var(--ink-2); font-weight: 600; }
-.rw-lane-names span { cursor: help; }
+.rw-lane-names span { cursor: default; }
 .rw-lane-now { text-align: end; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rw-line { position: relative; height: 130px; cursor: pointer; touch-action: none; direction: ltr; }
 .rw-lanes { position: absolute; inset: 0; width: 100%; height: 100%; }

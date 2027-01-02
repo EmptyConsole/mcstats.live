@@ -24,6 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2027-01-01 · ShyGuyGameDev
+
+### Dashboard: pointing at something with a tooltip no longer turns the cursor into a question mark
+
+#### Website
+
+- Items in chat, the AFK tag, advancements, a rewind's names, MMOCore's gear slots and lines that can't be switched on yet on Combat's chart keep the normal arrow when pointed at. Their tooltips are the same.
+
 ## 2027-01-01 · automagicle
 
 ### Combat: on a network, Kills and deaths over time is split by server, and server tabs are tinted in each server's color

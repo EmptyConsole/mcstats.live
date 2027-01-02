@@ -90,7 +90,7 @@
   image-rendering: pixelated;
 }
 .rpg-slot img { position: absolute; left: 2px; top: 2px; width: 32px; height: 32px; image-rendering: pixelated; pointer-events: none; }
-.rpg-slot.has-tip { cursor: help; }
+.rpg-slot.has-tip { cursor: default; }
 .rpg-slot.has-tip:hover::after { content: ''; position: absolute; inset: 2px; background: rgba(255, 255, 255, 0.45); pointer-events: none; }
 .rpg-slot:focus-visible { outline: 2px solid var(--series-1); outline-offset: 1px; }
 /* the slots between armor and hands: a little gap, as the game puts the hands apart */
