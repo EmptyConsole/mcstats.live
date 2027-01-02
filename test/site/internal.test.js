@@ -286,38 +286,6 @@ describe('servers and limits', () => {
     expect(await shown()).toEqual(BY_HAND);
   });
 
-  it('puts the backdrop of a server’s own page behind its banner, its icon only when that’s the one chosen', async () => {
-    const [id] = BY_HAND;
-    const tag = async (path, of) => { forgetPartners(); return (await (await call(path)).text()).match(new RegExp(`<(?:article|a) class="(?:home|join)-partner" data-server="${of}"[^>]*>`))[0]; };
-    await env.DIRECTORY.prepare(`INSERT INTO servers (id, slug, name, join_salt, join_hash, join_iter, owner_email, created_at, public)
-      VALUES (?, 'by-hand', 'By hand', 'x', 'x', 1, 'by-hand@example.org', 1, 1)`).bind(id).run();
-    const other = await makeServer('backdrops');
-    await call(`/${other.slug}/api/admin/server`, { method: 'POST', cookie: other.cookie, body: { public: true } });
-    await post('servers', { id: other.id, featured: true });
-    const set = (of, all) => runInDurableObject(env.TENANT.get(env.TENANT.idFromName(of)), (t) => { for (const [k, v] of Object.entries({ PUBLIC: '1', ...all })) t.put(k, v); t.load(); });
-    try {
-      for (const [of, paths] of [[id, ['/', '/join']], [other.id, ['/']]]) {
-        for (const path of paths) {
-          await set(of, { BANNER_BG: 'night', ICON_AT: '5' });
-          expect(await tag(path, of)).toContain('data-bg="night"');
-          expect(await tag(path, of)).not.toContain('--art');
-          await set(of, { BANNER_BG: 'accent', ACCENT: '#9e51d2' });
-          expect(await tag(path, of)).toContain('data-bg="accent" style="--partner-accent: #9e51d2"');
-          await set(of, { BANNER_BG: '' });
-          expect(await tag(path, of)).toMatch(/data-bg="">$/);
-          await set(of, { BANNER_BG: 'art' });
-          expect(await tag(path, of)).toMatch(/data-bg="art" style="--art: url\('/);
-        }
-      }
-      await set(other.id, { ICON_AT: '' }); // no icon to blow up
-      expect(await tag('/', other.id)).toMatch(/data-bg="">$/);
-    } finally {
-      await post('servers', { id: other.id, featured: false });
-      await env.DIRECTORY.prepare('DELETE FROM servers WHERE id = ?').bind(id).run();
-      forgetPartners();
-    }
-  });
-
   it('gives a banner made by hand its server’s own description, and keeps the rest of it', async () => {
     const [id] = BY_HAND;
     const shown = async () => { forgetPartners(); return (await (await call('/')).text()).match(new RegExp(`<article class="home-partner" data-server="${id}"[\\s\\S]*?</article>`))[0]; };
@@ -325,7 +293,7 @@ describe('servers and limits', () => {
     const written = await shown();
     await env.DIRECTORY.prepare(`INSERT INTO servers (id, slug, name, join_salt, join_hash, join_iter, owner_email, created_at, public)
       VALUES (?, 'by-hand', 'By hand', 'x', 'x', 1, 'by-hand@example.org', 1, 1)`).bind(id).run();
-    const set = (about) => runInDurableObject(env.TENANT.get(env.TENANT.idFromName(id)), (t) => { t.put('PUBLIC', '1'); t.put('BANNER_BG', 'art'); t.put('ABOUT', about); t.load(); });
+    const set = (about) => runInDurableObject(env.TENANT.get(env.TENANT.idFromName(id)), (t) => { t.put('PUBLIC', '1'); t.put('ABOUT', about); t.load(); });
     try {
       await set('');
       expect(await shown()).toBe(written); // none of its own: the page's
@@ -341,7 +309,7 @@ describe('servers and limits', () => {
     }
   });
 
-  it('says cracked or premium on every banner on the home page only when that’s switched on', async () => {
+  it('says cracked or premium on every banner on the home page, unless that’s switched off', async () => {
     const t = await makeServer('in-tagged');
     await call(`/${t.slug}/api/admin/server`, { method: 'POST', cookie: t.cookie, body: { public: true } });
     await post('servers', { id: t.id, featured: true });
@@ -352,8 +320,6 @@ describe('servers and limits', () => {
       o.ctx.storage.sql.exec('INSERT INTO players (uuid, name, first_seen) VALUES (?, ?, 1)', uuid, `P${uuid[14]}`);
     });
     try {
-      expect((await tags()).map((x) => x[1])).toEqual([null, null, null]); // off until it's switched on
-      await post('partners', { tags: true });
       expect(await tags()).toEqual([...hand, [t.id, null]]); // nobody to tell by yet
       await seen('00000000-0000-4000-8000-000000000001');
       expect(await tags()).toEqual([...hand, [t.id, 'premium']]);

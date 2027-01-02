@@ -4030,9 +4030,9 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 @media (prefers-reduced-motion: reduce) { .home-nav-line { transition: none; } }
 
 /* ---- Our partners: a banner per partner server; a click anywhere on it opens the server's mcstats page ----
-   Behind it is the backdrop of the server's own page (data-bg, as .about-card's below; src/site/partners.js): its accent, night,
-   nothing (the dark strip), or its icon. That's small (64px), so it's shown the game's way: scaled up with the pixels kept
-   square, a mosaic of its colours across the whole strip. The strip is the server's own colours whatever the theme, like the footer's world, so its words are always light on dark. */
+   The server's own art is small (64px), so the banner shows it the game's way: scaled up with the pixels kept square,
+   a mosaic of its colours across the whole strip, and the art itself crisp on the left. The strip is the server's own
+   colours whatever the theme, like the footer's world, so its words are always light on dark. */
 .home-partners { padding-top: 100px; }
 .home-partner {
   position: relative; isolation: isolate; display: flex; align-items: center; gap: 28px; min-height: 0; padding: 22px 30px;
@@ -4047,12 +4047,6 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
     var(--art) 50% 38% / cover no-repeat;
   image-rendering: pixelated; transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-/* the other backdrops, here and on /join's small ones (.join-partner) */
-:is(.home-partner, .join-partner)[data-bg=""] > [class$="-art"] { background: none; }
-:is(.home-partner, .join-partner)[data-bg="accent"] > [class$="-art"] {
-  background: linear-gradient(90deg, rgba(10, 10, 14, 0.82) 0%, rgba(10, 10, 14, 0.55) 55%, rgba(10, 10, 14, 0.1)), var(--partner-accent, var(--series-1));
-}
-:is(.home-partner, .join-partner)[data-bg="night"] > [class$="-art"] { background: radial-gradient(120% 140% at 100% 0%, #4a2a7a 0%, #2a1748 45%, #140a26 100%); }
 .home-partner-icon { flex: none; width: 104px; height: 104px; image-rendering: pixelated; box-shadow: -3px 0 0 #e4dced, 3px 0 0 #e4dced, 0 -3px 0 #e4dced, 0 3px 0 #e4dced, 6px 6px 0 rgba(0, 0, 0, 0.45); }
 .home-partner-text { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 90ch; }
 /* the name with its cracked/premium tag beside it: the dashboard's tag (.auth-tag), dressed for the banner's dark art */
@@ -4156,8 +4150,6 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
   .home-partners { padding-top: 68px; }
   .home-partner { flex-direction: column; align-items: flex-start; gap: 18px; min-height: 0; padding: 24px 20px 26px; }
   .home-partner-art { background: linear-gradient(180deg, rgba(18, 8, 34, 0.35), rgba(18, 8, 34, 0.9) 55%), var(--art) 50% 30% / cover no-repeat; }
-  /* (the words reach the right edge here, so the accent stays dark all the way across) */
-  .home-partner[data-bg="accent"] > .home-partner-art { background: linear-gradient(90deg, rgba(10, 10, 14, 0.82), rgba(10, 10, 14, 0.55)), var(--partner-accent, var(--series-1)); }
   .home-partner-icon { width: 96px; height: 96px; }
   .home-partner-name { font-size: 40px; text-shadow: 3px 3px 0 #000; }
 }

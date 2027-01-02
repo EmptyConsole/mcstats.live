@@ -993,11 +993,11 @@ export class Tenant extends DurableObject {
 
   // For its banner on the site's home page (src/site/partners.js): what its admins wrote for its own page. Null unless it's public.
   async banner() {
-    const { PUBLIC, ABOUT, MC_SERVER, ICON_AT, BANNER_BG, ACCENT } = this.settings;
+    const { PUBLIC, ABOUT, MC_SERVER, ICON_AT } = this.settings;
     if (PUBLIC !== '1') return null;
     // (the banner shows without its cracked/premium tag rather than not at all)
     const accounts = await accountMode(this.db).catch((err) => { console.error('banner:', err.message); return null; });
-    return { about: ABOUT || '', address: MC_SERVER || '', icon_at: ICON_AT || null, accounts, bg: BANNER_BG || '', accent: ACCENT || '' };
+    return { about: ABOUT || '', address: MC_SERVER || '', icon_at: ICON_AT || null, accounts };
   }
 
   // For the site analytics (src/site/census.js): what this server amounts to, in counts. Its members' emails go out

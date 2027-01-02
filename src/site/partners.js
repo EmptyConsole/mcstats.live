@@ -6,12 +6,8 @@
 // place, or leaves one out when it isn't chosen any more. Their descriptions are the servers' own (Admin → Server), put in over the
 // words in the page, which stay only where a server has none; their addresses, tags, art and links are the page's. Any other server's is made here, in the same shape, from what its admins have set as its name, icon,
 // description and address (Admin → Server), with whether it's cracked or premium (src/stats/cracked.js). Only a public server's, since
-// anyone can read it. The cracked/premium tags are off unless they're switched on for all the banners at once (site_settings partner_tags, '1' for on).
-// What's behind each, by hand or not, is what's behind the header of the server's own page (Admin → Layout & UI → Header backdrop): its
-// icon blown up only where that's what its admins chose.
+// anyone can read it. The cracked/premium tags can be switched off for all the banners at once (site_settings partner_tags, '0' for off).
 import { tenantStub } from '../core/tenantenv.js';
-import { BANNER_BGS } from '../pages/layout.js';
-import { lookOf } from '../pages/look.js';
 
 const KEEP_MS = 60_000;
 // what /join says of the two made by hand; their addresses follow the DIRECTORY when it knows them
@@ -44,18 +40,9 @@ function authTag(s) {
             </span>` : '';
 }
 
-// The attributes that give a banner its server's own backdrop (public/style.css, by data-bg): 'art' the icon blown up, 'accent',
-// 'night', or '' for plain. As on the server's page, the art needs an icon of its own.
-function backdrop(s) {
-  const bg = BANNER_BGS.includes(s.bg) && (s.bg !== 'art' || s.icon || s.icon_at) ? s.bg : '';
-  const { accent } = lookOf({ ACCENT: s.accent });
-  const style = bg === 'art' ? `--art: url('${iconOf(s)}')` : bg === 'accent' ? `--partner-accent: ${accent.startsWith('#') ? accent : `var(--accent-${accent})`}` : '';
-  return `data-bg="${bg}"${style && ` style="${style}"`}`;
-}
-
 function banner(s, tags) {
   const at = pageOf(s), icon = iconOf(s);
-  return `<article class="home-partner" data-server="${esc(s.id)}" ${backdrop(s)}>
+  return `<article class="home-partner" data-server="${esc(s.id)}" style="--art: url('${icon}')">
         <span class="home-partner-art" aria-hidden="true"></span>
         <img class="home-partner-icon" src="${icon}" alt="" width="64" height="64">
         <div class="home-partner-text">
@@ -68,10 +55,10 @@ function banner(s, tags) {
       `;
 }
 
-// One on /join: its icon and name over the same backdrop, the whole of it a link to the server's page.
+// One on /join: its icon and name over the same art, the whole of it a link to the server's page.
 function joinRow(s) {
   const icon = iconOf(s);
-  return `<a class="join-partner" data-server="${esc(s.id)}" href="${pageOf(s)}#/" ${backdrop(s)}>
+  return `<a class="join-partner" data-server="${esc(s.id)}" href="${pageOf(s)}#/" style="--art: url('${icon}')">
         <span class="join-partner-art" aria-hidden="true"></span>
         <img class="join-partner-icon" src="${icon}" alt="" width="40" height="40">
         <span class="join-partner-name">${esc(s.name)}</span>
@@ -89,22 +76,22 @@ const shows = (r) => !!(r.slug && r.public && !r.closed_at);
 // What's chosen, whether or not it can show: { home: rows in order, join: rows in order, custom, tags }. /join has the
 // landing page's until someone picks its own (site_settings join_partners, a JSON list of ids).
 export async function chosenPartners(env) {
-  const [home, picked, set, on] = (await env.DIRECTORY.batch([
+  const [home, picked, set, off] = (await env.DIRECTORY.batch([
     env.DIRECTORY.prepare(`SELECT l.server_id AS id, s.slug, s.name, s.public, s.closed_at FROM server_limits l LEFT JOIN servers s ON s.id = l.server_id
       WHERE l.featured = 1 ORDER BY l.position, l.server_id`),
     env.DIRECTORY.prepare(`SELECT j.value AS id, s.slug, s.name, s.public, s.closed_at
       FROM json_each((SELECT value FROM site_settings WHERE key = 'join_partners')) j LEFT JOIN servers s ON s.id = j.value ORDER BY j.key`),
     env.DIRECTORY.prepare("SELECT 1 FROM site_settings WHERE key = 'join_partners'"),
-    env.DIRECTORY.prepare("SELECT 1 FROM site_settings WHERE key = 'partner_tags' AND value = '1'"),
+    env.DIRECTORY.prepare("SELECT 1 FROM site_settings WHERE key = 'partner_tags' AND value = '0'"),
   ])).map((r) => r.results);
   const known = (list) => list.filter((r) => r.slug || handOf(r.id)).map(whole);
   const custom = set.length > 0, all = known(home);
-  return { home: all, custom, tags: on.length > 0, join: custom ? known(picked) : all.filter(shows).slice(0, JOIN_MAX) };
+  return { home: all, custom, tags: !off.length, join: custom ? known(picked) : all.filter(shows).slice(0, JOIN_MAX) };
 }
 
-// { home: [{ id, html, about, backdrop }] in order (html is null for one made by hand: the page has it, and about and backdrop go in it), join: the links on /join, in order, tags: whether the
+// { home: [{ id, html, about }] in order (html is null for one made by hand: the page has it, and about goes in it), join: the links on /join, in order, tags: whether the
 // cracked/premium tags show }. Null when it
-// can't be looked up: the pages are then as they come, without the tags.
+// can't be looked up: the pages are then as they come.
 async function partners(env) {
   if (kept.value && Date.now() - kept.at < KEEP_MS) return kept.value;
   try {
@@ -119,13 +106,13 @@ async function partners(env) {
       } catch (err) {
         console.error(`partners: ${r.slug}:`, err.message);
       }
-      // (one made by hand shows even when its server can't be asked, with the words and the art it has in the page)
-      if (hand) return [r.id, { ...hand, slug: r.slug, about: its?.about || '', bg: its ? its.bg : 'art', accent: its?.accent }];
+      // (one made by hand shows even when its server can't be asked, with the words it has in the page)
+      if (hand) return [r.id, { ...hand, slug: r.slug, about: its?.about || '' }];
       return [r.id, its && { ...r, ...its }];
     })));
     const ready = (list) => list.map((r) => own.get(r.id)).filter(Boolean);
     kept = { at: Date.now(), value: {
-      home: ready(home).map((s) => ({ id: s.id, html: handOf(s.id) ? null : banner(s, tags), about: s.about, backdrop: backdrop(s) })),
+      home: ready(home).map((s) => ({ id: s.id, html: handOf(s.id) ? null : banner(s, tags), about: s.about })),
       join: ready(join).map(joinRow),
       tags,
     } };
@@ -139,25 +126,22 @@ async function partners(env) {
 // A banner made by hand, with its server's own description in place of the one in the page.
 const withAbout = (html, about) => (about ? html.replace(/(<p class="home-partner-about"[^>]*>)[\s\S]*?(<\/p>)/, (_, open, close) => open + esc(about) + close) : html);
 
-// With its server's own backdrop in place of the page's art.
-const withBackdrop = (html, attrs) => html.replace(/^(<article class="home-partner" data-server="[^"]+")[^>]*>/, (_, open) => `${open} ${attrs}>`);
-
-// And without its cracked/premium tag, unless those are switched on.
-const withoutTag = (html) => html.replace(/<span class="auth-tag home-partner-auth"[\s\S]*?<\/button>\s*<span class="auth-tip"[\s\S]*?<\/span><\/span>\s*<\/span>\s*/g, '');
+// And without its cracked/premium tag, when those are switched off.
+const withoutTag = (html) => html.replace(/<span class="auth-tag home-partner-auth"[\s\S]*?<\/button>\s*<span class="auth-tip"[\s\S]*?<\/span><\/span>\s*<\/span>\s*/, '');
 
 // The landing page's html with its banners in the chosen order (src/index.js homePage): the ones made by hand are lifted out of the
 // page and put back in their places among the others.
 export async function withPartners(html, env) {
   const chosen = await partners(env);
-  if (!chosen) return withoutTag(html);
+  if (!chosen) return html;
   const made = new Map();
   const rest = html.replace(/<article class="home-partner" data-server="([^"]+)"[\s\S]*?<\/article>\s*/g, (all, id) => { made.set(id, chosen.tags ? all : withoutTag(all)); return ''; });
-  return rest.replace('<div class="home-partner-open">', (open) => chosen.home.map((s) => s.html ?? withBackdrop(withAbout(made.get(s.id) ?? '', s.about), s.backdrop)).join('') + open);
+  return rest.replace('<div class="home-partner-open">', (open) => chosen.home.map((s) => s.html ?? withAbout(made.get(s.id) ?? '', s.about)).join('') + open);
 }
 
 // The ones on /join (src/index.js joinHtml); public/js/site/site.js keeps them under the form it draws, and opens the rest.
 export async function withJoinPartners(rw, env) {
-  const join = (await partners(env))?.join ?? HAND.map((s) => joinRow({ ...s, bg: 'art' }));
+  const join = (await partners(env))?.join ?? HAND.map(joinRow);
   const more = join.slice(ON_JOIN).join('');
   return join.length ? rw.on('#site-main', { element(e) {
     e.append(`<section class="join-partners" id="join-partners" data-where="partners" aria-labelledby="join-partners-title">
