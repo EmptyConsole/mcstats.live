@@ -107,11 +107,11 @@ function currencyOf(texts) {
 //     ended    { streak, by? }            a streak of 3 or more ended with their death
 //   hunters: { killer name: { amount, count } }
 //   claims: the ids of the deaths (src/stats/combat.js) that claimed a bounty, for the Combat chart's bounty kills
-async function feed(db, hiddenSet) {
+async function feed(db, hiddenSet, where) {
   const { results } = await db.prepare(
     `SELECT h.name, ${canonName('h.name')} AS main, h.backend, h.ts, h.bounty, h.streak, h.deaths,
             (SELECT json_array(p.ts, p.bounty, p.streak, p.deaths) FROM pvp_history p WHERE p.name = h.name AND p.backend = h.backend AND p.ts < h.ts ORDER BY p.ts DESC LIMIT 1) AS prev
-     FROM pvp_history h ORDER BY h.ts DESC LIMIT ${HISTORY_SCAN}`
+     FROM pvp_history h WHERE 1${where('h.backend')} ORDER BY h.ts DESC LIMIT ${HISTORY_SCAN}`
   ).all();
   const oldest = results.length ? results.at(-1).ts : Math.floor(Date.now() / 1000);
   // PvP deaths since then, to say who claimed each bounty and ended each streak (a kill by one of a player's other accounts
@@ -167,11 +167,11 @@ async function feed(db, hiddenSet) {
 const hiddenNames = async (db) => new Set((await db.prepare('SELECT name FROM hidden_players').all()).results.map((r) => String(r.name).toLowerCase()));
 
 // Everyone's latest numbers, a player's accounts as one (their newest account's).
-async function everyone(db) {
+async function everyone(db, where) {
   const main = canonName('s.name');
   const [latest, best] = await db.batch([
-    db.prepare(`SELECT ${main} AS main, ${canonUuid('s.name', 's.uuid')} AS uuid, s.ts, s.backend, s.data FROM pvp_backends s WHERE ${notHidden(main)} ORDER BY s.ts DESC LIMIT 5000`),
-    db.prepare(`SELECT ${canonName('h.name')} AS main, MAX(h.streak) AS best FROM pvp_history h GROUP BY main`),
+    db.prepare(`SELECT ${main} AS main, ${canonUuid('s.name', 's.uuid')} AS uuid, s.ts, s.backend, s.data FROM pvp_backends s WHERE ${notHidden(main)}${where('s.backend')} ORDER BY s.ts DESC LIMIT 5000`),
+    db.prepare(`SELECT ${canonName('h.name')} AS main, MAX(h.streak) AS best FROM pvp_history h WHERE 1${where('h.backend')} GROUP BY main`),
   ]);
   const bestOf = new Map(best.results.map((r) => [String(r.main).toLowerCase(), r.best]));
   const players = [];
@@ -191,12 +191,12 @@ async function everyone(db) {
 //   { players: [{ name, uuid, ts, bounty?, bounty_text?, bounty_short?, rank?, streak?, best, kills?, deaths?, kdr? }],
 //     currency: { pre, suf }, events: [...] (see feed), hunters: [{ name, amount, count }] most claimed first,
 //     claims: [death id] the deaths that claimed a bounty }
-async function summary(env, url, { opts } = {}) {
+async function summary(env, url, { opts, where }) {
   const db = env.DB;
-  const [players, hidden] = await Promise.all([everyone(db), hiddenNames(db)]);
+  const [players, hidden] = await Promise.all([everyone(db, where), hiddenNames(db)]);
   // (with "No bounty activity", no feed and no hunters)
   // (the claims are worked out either way: the chart shows bounty kills even with "No bounty activity")
-  const { events, hunters, claims } = await feed(db, hidden);
+  const { events, hunters, claims } = await feed(db, hidden, where);
   return json({
     claims,
     players,
@@ -210,7 +210,7 @@ async function summary(env, url, { opts } = {}) {
 //   { pvp: { ts, …their numbers, best } | null, history: [[ts, bounty, streak, kills, deaths]] (the last 90 days, oldest
 //     first), place: [their place on the bounty board, how many have a bounty] | null, currency, events (theirs, as
 //     victim or claimer), hunted: { amount, count } (bounties they claimed) }
-async function player(env, url, { opts } = {}) {
+async function player(env, url, { opts, where }) {
   const db = env.DB;
   const name = url.searchParams.get('name') || '';
   if (!NAME_RE.test(name)) return json({ error: 'bad name' }, 400);
@@ -219,9 +219,9 @@ async function player(env, url, { opts } = {}) {
   if (await db.prepare('SELECT 1 FROM hidden_players WHERE name = ?').bind(group.name).first()) return json({ error: 'not found' }, 404);
   const marks = group.names.map(() => '?').join(', ');
   const [players, hidden, hist] = await Promise.all([
-    everyone(db),
+    everyone(db, where),
     hiddenNames(db),
-    db.prepare(`SELECT ts, bounty, streak, kills, deaths, backend FROM pvp_history WHERE name IN (${marks}) AND ts >= ? ORDER BY ts LIMIT 5000`)
+    db.prepare(`SELECT ts, bounty, streak, kills, deaths, backend FROM pvp_history WHERE name IN (${marks}) AND ts >= ?${where('backend')} ORDER BY ts LIMIT 5000`)
       .bind(...group.names, Math.floor(Date.now() / 1000) - 90 * 86400).raw(),
   ]);
   const mine = new Set(group.names.map((n) => n.toLowerCase()));
@@ -229,7 +229,7 @@ async function player(env, url, { opts } = {}) {
   if (!me) return json({ pvp: null, history: [] });
   const wanted = players.filter((p) => p.bounty > 0).sort((a, b) => b.bounty - a.bounty);
   const at = wanted.findIndex((p) => p === me);
-  const { events, hunters } = opts?.nofeed ? { events: [], hunters: {} } : await feed(db, hidden);
+  const { events, hunters } = opts?.nofeed ? { events: [], hunters: {} } : await feed(db, hidden, where);
   const hunted = Object.entries(hunters).filter(([n]) => mine.has(n.toLowerCase())).reduce((t, [, h]) => ({ amount: t.amount + h.amount, count: t.count + h.count }), { amount: 0, count: 0 });
   return json({
     pvp: me,

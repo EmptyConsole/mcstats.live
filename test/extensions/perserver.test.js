@@ -44,6 +44,27 @@ describe('extensions’ stats on a network', () => {
     expect(f.top.catches.map((x) => x.name)).toEqual(['Yan']);
   });
 
+  it('reads only the server that’s picked, and never a hidden one’s', async () => {
+    const s = await makeServer('ps-pick');
+    const key = await newKey(s);
+    await extensions(s, ['mmocore', 'wysterncombat', 'wysternfishing']);
+    const t = Date.now() - 3600_000;
+    await gear(key, 'survival', t, { ...money(900), pvp: { kills: 50, deaths: 5 }, fishing: { catches: 700 } });
+    await gear(key, 'lifesteal', t + 60_000, { ...money(20), pvp: { kills: 1, deaths: 1 }, fishing: { catches: 3 } });
+    await gear(key, 'lobby', t, { pvp: { kills: 7, deaths: 0 } }, 'Bob', '00000000-0000-4000-8000-0000000000e2');
+    const all = async (q) => {
+      const [rpg, sum, pvp, one, fish] = await Promise.all([get(s, `/api/rpg/player?name=Ann${q}`), get(s, `/api/rpg/summary?${q}`), get(s, `/api/pvp/summary?${q}`), get(s, `/api/pvp/player?name=Ann${q}`), get(s, `/api/fishing/player?name=Ann${q}`)]);
+      return [rpg.rpg?.money[0].v ?? null, sum.players.map((p) => p.money.balance), pvp.players.map((p) => p.kills).sort(), one.pvp?.kills ?? null, fish.fishing?.catches ?? null];
+    };
+    expect(await all('&backend=survival')).toEqual([900, [900], [50], 50, 700]);
+    expect(await all('&backend=lifesteal')).toEqual([20, [20], [1], 1, 3]);
+    expect(await all('&backend=lobby')).toEqual([null, [], [7], null, null]);
+    expect(await all('')).toEqual([20, [20], [1, 7], 1, 3]); // all servers: each player's latest
+    await call(`/${s.slug}/api/admin/network`, { method: 'POST', cookie: s.cookie, body: { action: 'hide', id: 'lifesteal', hidden: true } });
+    expect(await all('')).toEqual([900, [900], [50, 7], 50, 700]);
+    expect(await all('&backend=lifesteal')).toEqual([null, [], [], null, null]);
+  });
+
   const back = (s, backends) => tenant(s, (sql, storage) => {
     for (const t of ['rpg_backends', 'rpg_money_backends', 'pvp_backends', 'fishing_backends', 'fishing_top_backends']) sql.exec(`DROP TABLE ${t}`);
     for (const t of ['rpg_history', 'pvp_history', 'fishing_history']) sql.exec(`ALTER TABLE ${t} DROP COLUMN backend`);

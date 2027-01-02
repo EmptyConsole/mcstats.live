@@ -96,7 +96,7 @@ export async function gear(db, reports, backend = '') {
 //     from: { kind: 'plugin' | 'site' } which of those each list is,
 //     players: how many players the site has fishing numbers for }
 // A rank the plugin didn't give (an older report, or "-") is worked out the same way, among the players reported.
-async function player(env, url) {
+async function player(env, url, { where }) {
   const db = env.DB;
   const name = url.searchParams.get('name') || '';
   if (!NAME_RE.test(name)) return json({ error: 'bad name' }, 400);
@@ -106,8 +106,8 @@ async function player(env, url) {
   const marks = group.names.map(() => '?').join(', ');
   const main = canonName('s.name');
   const [everyone, hist, tops, hidden, aliases] = await db.batch([
-    db.prepare(`SELECT ${main} AS main, ${canonUuid('s.name', 's.uuid')} AS uuid, s.ts, s.backend, s.data FROM fishing_backends s WHERE ${notHidden(main)} ORDER BY s.ts DESC LIMIT 5000`),
-    db.prepare(`SELECT ts, backend, catches, uniq, creatures FROM fishing_history WHERE name IN (${marks}) AND ts >= ? ORDER BY ts LIMIT 5000`)
+    db.prepare(`SELECT ${main} AS main, ${canonUuid('s.name', 's.uuid')} AS uuid, s.ts, s.backend, s.data FROM fishing_backends s WHERE ${notHidden(main)}${where('s.backend')} ORDER BY s.ts DESC LIMIT 5000`),
+    db.prepare(`SELECT ts, backend, catches, uniq, creatures FROM fishing_history WHERE name IN (${marks}) AND ts >= ?${where('backend')} ORDER BY ts LIMIT 5000`)
       .bind(...group.names, Math.floor(Date.now() / 1000) - 90 * 86400),
     db.prepare('SELECT kind, backend, data FROM fishing_top_backends'),
     db.prepare('SELECT name FROM hidden_players'),

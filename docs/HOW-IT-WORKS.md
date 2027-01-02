@@ -1275,7 +1275,8 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
 - **Extensions' stats per backend.** What the extensions keep from the gear uploads (RPG profiles and money, PvP numbers, fishing) is
   each backend's own (`rpg_backends`, `rpg_money_backends`, `pvp_backends`, `fishing_backends`, `fishing_top_backends`, and a
   `backend` column on the history tables; schema v40), so a player's balance on one server doesn't replace another's. A player's page
-  shows the latest, with the history from that same server. Rows from before v40 that can't be matched to a server say `?`
+  shows the latest, with the history from that same server. With a server picked in the top bar, an extension's routes read only that
+  one's (`?backend=`), and never a hidden one's (`extensionScope` in `src/stats/backends.js`, the routes' `where`). Rows from before v40 that can't be matched to a server say `?`
   (`UNKNOWN_BACKEND`). The tables they came from (`rpg`, `pvp_stats`, …) are left as they were and no longer used.
 - **Moving between servers.** The answer to a backend's online list names the players on it who came from another (`moved`;
   `movedHere` in `src/stats/online.js`): those another backend still lists, or said had left within the last minute (`backend_online.gone`).

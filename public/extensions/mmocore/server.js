@@ -197,7 +197,7 @@ async function storeRpg(db, reports, backend) {
 }
 
 // GET /api/rpg/player?name=…: one player's profile (their newest account's) and the history of all of their accounts.
-async function rpgPlayer(env, url, { opts }) {
+async function rpgPlayer(env, url, { opts, where }) {
   const db = env.DB;
   const name = url.searchParams.get('name') || '';
   if (!NAME_RE.test(name)) return json({ error: 'bad name' }, 400);
@@ -206,10 +206,10 @@ async function rpgPlayer(env, url, { opts }) {
   if (await db.prepare('SELECT 1 FROM hidden_players WHERE name = ?').bind(group.name).first()) return json({ error: 'not found' }, 404);
   const marks = group.names.map(() => '?').join(', ');
   const [latest, hist, cash] = await db.batch([
-    db.prepare(`SELECT ts, data, backend FROM rpg_backends WHERE name IN (${marks}) ORDER BY ts DESC LIMIT 1`).bind(...group.names),
-    db.prepare(`SELECT ts, level, class, profs, backend FROM rpg_history WHERE name IN (${marks}) ORDER BY ts DESC LIMIT ${HISTORY_ROWS}`).bind(...group.names),
+    db.prepare(`SELECT ts, data, backend FROM rpg_backends WHERE name IN (${marks})${where('backend')} ORDER BY ts DESC LIMIT 1`).bind(...group.names),
+    db.prepare(`SELECT ts, level, class, profs, backend FROM rpg_history WHERE name IN (${marks})${where('backend')} ORDER BY ts DESC LIMIT ${HISTORY_ROWS}`).bind(...group.names),
     // their money over the last 90 days, by the hour (their accounts' hours together: the newest wins)
-    db.prepare(`SELECT hour, data, backend FROM rpg_money_backends WHERE name IN (${marks}) AND hour >= ? ORDER BY hour DESC LIMIT 6600`).bind(...group.names, Math.floor(Date.now() / 1000) - 90 * 86400),
+    db.prepare(`SELECT hour, data, backend FROM rpg_money_backends WHERE name IN (${marks}) AND hour >= ?${where('backend')} ORDER BY hour DESC LIMIT 6600`).bind(...group.names, Math.floor(Date.now() / 1000) - 90 * 86400),
   ]);
   let rpg = null;
   const row = latest.results[0];
@@ -265,7 +265,7 @@ async function rpgPlayer(env, url, { opts }) {
 //     collections: [{ id, items: [{ id, name }] }] the collections anyone has, by category (players' own are
 //       players[].coll: { id: amount }, with players[].tiers), and each player's profsum: their profession levels added up,
 //     guilds: [{ name, tag, members, level }] (unless guilds are left out) }
-async function rpgSummary(env, url, { opts }) {
+async function rpgSummary(env, url, { opts, where }) {
   if (opts.notab) return json({ error: 'not found' }, 404);
   const db = env.DB;
   const main = canonName('r.name');
@@ -276,18 +276,18 @@ async function rpgSummary(env, url, { opts }) {
   const catalog = new Map(); // category -> Map(collection id -> name)
   const weekAgo = Math.floor(Date.now() / 1000) - 7 * 86400;
   const [latest, recentRows, week] = await db.batch([
-    db.prepare(`SELECT ${main} AS main, ${canonUuid('r.name', 'r.uuid')} AS uuid, r.ts, r.data FROM rpg_backends r WHERE ${notHidden(main)} ORDER BY r.ts DESC LIMIT 5000`),
+    db.prepare(`SELECT ${main} AS main, ${canonUuid('r.name', 'r.uuid')} AS uuid, r.ts, r.data FROM rpg_backends r WHERE ${notHidden(main)}${where('r.backend')} ORDER BY r.ts DESC LIMIT 5000`),
     // two rows each, to see what changed: the change and the one before it
     db.prepare(
       `SELECT ${canonName('h.name')} AS main, h.name AS acct, h.ts, h.level, h.class, h.profs,
               (SELECT json_array(p.level, p.class, p.profs) FROM rpg_history p WHERE p.name = h.name AND p.backend = h.backend AND p.ts < h.ts ORDER BY p.ts DESC LIMIT 1) AS prev
-       FROM rpg_history h WHERE ${notHidden(canonName('h.name'))} ORDER BY h.ts DESC LIMIT 120`
+       FROM rpg_history h WHERE ${notHidden(canonName('h.name'))}${where('h.backend')} ORDER BY h.ts DESC LIMIT 120`
     ),
     // levels gained in the last 7 days, by everyone
     db.prepare(
       `SELECT COALESCE(SUM(h.level - (SELECT p.level FROM rpg_history p WHERE p.name = h.name AND p.backend = h.backend AND p.ts < h.ts ORDER BY p.ts DESC LIMIT 1)), 0) AS n
        FROM rpg_history h WHERE h.ts >= ?1 AND h.level > (SELECT p.level FROM rpg_history p WHERE p.name = h.name AND p.backend = h.backend AND p.ts < h.ts ORDER BY p.ts DESC LIMIT 1)
-         AND ${notHidden(canonName('h.name'))}`
+         AND ${notHidden(canonName('h.name'))}${where('h.backend')}`
     ).bind(weekAgo),
   ]);
   const players = [];
@@ -373,11 +373,11 @@ export async function gear(db, reports, backend = '') {
 // GET /api/rpg/tags: { tags: { name: { tag, guild } } }, each player's guild tag (their guild's own, else its initials)
 // for the dashboard to put after their name (the extension's nameTag hook), and in the chat log when the admins
 // switched that on. Nothing with guilds left out, or with tags off everywhere.
-async function rpgTags(env, url, { opts }) {
+async function rpgTags(env, url, { opts, where }) {
   if (opts.noguilds || (opts.notags && !opts.chatbadge && !opts.chatcolor)) return json({ tags: {} });
   const main = canonName('r.name');
   const { results } = await env.DB.prepare(`SELECT ${main} AS main, json_extract(r.data, '$.guild') AS guild FROM rpg_backends r
-    WHERE json_extract(r.data, '$.guild.name') IS NOT NULL AND ${notHidden(main)} ORDER BY r.ts DESC LIMIT 5000`).all();
+    WHERE json_extract(r.data, '$.guild.name') IS NOT NULL AND ${notHidden(main)}${where('r.backend')} ORDER BY r.ts DESC LIMIT 5000`).all();
   const tags = {};
   for (const r of results) {
     if (r.main in tags) continue; // newest first

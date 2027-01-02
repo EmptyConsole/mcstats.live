@@ -121,6 +121,18 @@ export function backendWhere(url, season, col = 'backend', ts = 'ts_ms', everywh
   return `${b != null ? ` AND ${col} ${everywhere ? `IN (${sqlBackend(b)}, '${EVERYWHERE}')` : `= ${sqlBackend(b)}`}` : ''}${scope ? ` AND ${scope}` : ''}`;
 }
 
+// What an extension may read on a network: the backend that's picked (?backend=), and never a hidden one's.
+// -> where(col): SQL that starts with AND, or '' when it's everything (always so on a single server). What's from no known backend
+// (UNKNOWN_BACKEND) is only among all of them.
+export async function extensionScope(db, url) {
+  const list = await listBackends(db);
+  if (list.length < 2) return () => '';
+  const hidden = list.filter((b) => b.hidden).map((b) => b.id);
+  const picked = backendParam(url);
+  if (picked != null) return (col) => (hidden.includes(picked) ? ' AND 0' : ` AND ${col} = ${sqlBackend(picked)}`);
+  return (col) => (hidden.length ? ` AND ${col} NOT IN (${hidden.map(sqlBackend).join(', ')})` : '');
+}
+
 // A message sent to every backend at once is logged by only one of them (src/live/link.js sendToGame), and nothing in what the mod
 // sends back says the others showed it too. So it's remembered here for a minute, in the memory of the server's own object, which
 // both sends it and takes what the mod logs: the copy that comes back is then kept as EVERYWHERE's.

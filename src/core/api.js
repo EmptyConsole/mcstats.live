@@ -3,7 +3,7 @@ import { POLL_SECONDS } from '../stats/poll.js';
 import { chatPlayers, ingestChat, playerChat, readChat, searchChat } from '../stats/chat.js';
 import { combatData, combatLog } from '../stats/combat.js';
 import { backendSpan, chatSeason, clampRange, currentSeason, readSpan, scopeBounds, seasonFor } from '../stats/seasons.js';
-import { backendParam, shownBackends, shownParam, sqlBackend } from '../stats/backends.js';
+import { backendParam, extensionScope, shownBackends, shownParam, sqlBackend } from '../stats/backends.js';
 import { modOnline } from '../stats/online.js';
 import { gearByServer, gearFor, gearStyles, ingestGear } from '../stats/gear.js';
 import { advancementsFor, advancementsSummary, ingestAdvancements } from '../stats/advancements.js';
@@ -494,7 +494,8 @@ export async function handleApi(request, env, url, ctx) {
   // extensions' own routes (src/pages/extensions.js `server`): only on a server that has the extension
   for (const [id, a] of Object.entries(EXTENSIONS)) {
     const route = a.server?.routes?.[path];
-    if (route) return hasExtension(env, id) ? route(env, url, { season, opts: extensionOptions(env)[id] || {} }) : json({ error: 'not found' }, 404);
+    // (where: what narrows its stats to the server of a network that's picked, src/stats/backends.js extensionScope)
+    if (route) return hasExtension(env, id) ? route(env, url, { season, opts: extensionOptions(env)[id] || {}, where: await extensionScope(db, url) }) : json({ error: 'not found' }, 404);
   }
   if (path === '/api/combat') return combatData(env, url, season);
   // New and returning players, this week against last, retention and regulars (src/stats/insights.js). What the

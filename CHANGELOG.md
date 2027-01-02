@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · ShyGuyGameDev
+## 2027-01-01 · ShyGuyGameDev · 2x commits
+
+### Extensions: on a network, they show only the server that's picked
+
+#### Website
+
+- **Extensions, on a network**: with a server picked in the top bar, the RPG, bounty and fishing pages and cards now show only that
+  server's numbers. A hidden server's never show.
 
 ### Extensions: on a network, each server's own money, RPG, PvP and fishing numbers are kept
 
