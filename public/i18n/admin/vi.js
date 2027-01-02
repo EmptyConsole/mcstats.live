@@ -1842,4 +1842,8 @@ window.MCS_ADMIN_I18N = { lang: 'vi', strings: {
   "Export a copy": "Xuất một bản sao",
   "New host, or another server of your network? Link it with one command.": "Đổi máy chủ lưu trữ, hay có thêm máy chủ trong mạng? Liên kết bằng một lệnh.",
   "Get the command": "Lấy lệnh",
+  "Split": "Phân chia",
+  "Split, all servers": "Phân chia, mọi máy chủ",
+  "Split, one server": "Phân chia, một máy chủ",
+  "Not split": "Không phân chia",
 } };

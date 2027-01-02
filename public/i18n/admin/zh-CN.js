@@ -1844,4 +1844,8 @@ window.MCS_ADMIN_I18N = { lang: 'zh-CN', strings: {
   "Export a copy": "导出副本",
   "New host, or another server of your network? Link it with one command.": "换了主机，或网络里还有其他服务器？一条命令即可关联。",
   "Get the command": "获取命令",
+  "Split": "拆分",
+  "Split, all servers": "拆分（所有服务器）",
+  "Split, one server": "拆分（单个服务器）",
+  "Not split": "不拆分",
 } };

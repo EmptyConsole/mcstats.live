@@ -1842,4 +1842,8 @@ window.MCS_ADMIN_I18N = { lang: 'ar', strings: {
   "Export a copy": "تصدير نسخة",
   "New host, or another server of your network? Link it with one command.": "استضافة جديدة أو خادم آخر في شبكتك؟ اربطه بأمر واحد.",
   "Get the command": "احصل على الأمر",
+  "Split": "التقسيم",
+  "Split, all servers": "التقسيم، كل الخوادم",
+  "Split, one server": "التقسيم، خادم واحد",
+  "Not split": "بلا تقسيم",
 } };

@@ -1957,8 +1957,10 @@ it back; Liveview's own fullscreen doesn't count.
   - **Teams**: with two teams on the scoreboard, one bar headed with both names ("Red vs Blue"). Left of the divider is every
     death of one: the ones no enemy caused (hatched), its own team kills, then the other's kills up to the divider. Right of it,
     mirrored, the other's deaths. With one team, or three or more, each gets a block of its own (see [Teams](#teams)).
-  - **Kills and deaths over time**: stacked bars per hour or day (each team's kills, other deaths), or running
-    totals as lines.
+  - **Kills and deaths over time**: stacked bars per hour or day (kills, other deaths), or running
+    totals as lines. Kills are split by server while it shows all of a network's servers, and by team or group while it shows
+    one (or on a server that isn't a network). Admin → Layout & UI changes each: the section's `v` (by server, by team, not
+    split) and `one` (by team, not split), `VIEWS` and `VIEWS_ONE` in src/pages/layout.js.
   - **Leaderboard**: each player's kills, deaths and K/D (kills ÷ deaths). Click a heading to sort by it,
     again to reverse; the sorted column is highlighted and the bar under each name follows it. The sort is remembered.
   - **Death log** (beside the page, foldable): every death message, newest at the bottom, as the game worded it, with a bar in

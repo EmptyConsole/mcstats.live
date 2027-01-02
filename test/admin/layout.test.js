@@ -45,6 +45,13 @@ describe('layouts', () => {
     expect(v.home.slice(0, 2)).toEqual([{ id: 'busiest', w: 'narrow', v: 'pick' }, { id: 'timeline', w: 'full' }]);
     expect(cleanLayout({ home: [{ id: 'busiest', w: 'narrow', v: 'each' }] }).home[0]).toEqual({ id: 'busiest', w: 'narrow' });
     expect(cleanLayout({ home: [{ id: 'busiest', w: 'narrow', v: 'nope' }] }).home[0]).toEqual({ id: 'busiest', w: 'narrow' });
+    // Combat's Kills and deaths over time: one way for all of a network's servers and one for a single server, each on its own
+    const chart = (row) => cleanLayout({ combat: [{ id: 'chart', w: 'full', ...row }] }).combat[0];
+    expect(chart({ v: 'teams', one: 'none' })).toEqual({ id: 'chart', w: 'full', v: 'teams', one: 'none' });
+    expect(chart({ v: 'none' })).toEqual({ id: 'chart', w: 'full', v: 'none' });
+    expect(chart({ v: 'servers', one: 'teams' })).toEqual({ id: 'chart', w: 'full' });
+    expect(chart({ v: 'each', one: 'servers' })).toEqual({ id: 'chart', w: 'full' });
+    expect(cleanLayout({ home: [{ id: 'busiest', w: 'narrow', one: 'none' }] }).home[0]).toEqual({ id: 'busiest', w: 'narrow' });
     // a section added since a layout was saved goes where it is by default, between the two it sits between
     const saved = cleanLayout({ player: ['advancements', 'recent', 'when', 'activity', 'combat', 'extension'].map((id) => ({ id, w: 'full' })).reverse() });
     expect(saved.player.map((x) => x.id)).toEqual(['extension', 'money', 'combat', 'wanted', 'fishing', 'extensionwide', 'collections', 'activity', 'when', 'recent', 'advancements']);

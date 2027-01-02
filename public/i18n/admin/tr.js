@@ -1842,4 +1842,8 @@ window.MCS_ADMIN_I18N = { lang: 'tr', strings: {
   "Export a copy": "Kopyasını dışa aktar",
   "New host, or another server of your network? Link it with one command.": "Yeni bir barındırıcı mı, ağınızda başka bir sunucu mu? Tek komutla bağlayın.",
   "Get the command": "Komutu al",
+  "Split": "Bölme",
+  "Split, all servers": "Bölme, tüm sunucular",
+  "Split, one server": "Bölme, tek sunucu",
+  "Not split": "Bölünmemiş",
 } };

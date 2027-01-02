@@ -1842,4 +1842,8 @@ window.MCS_ADMIN_I18N = { lang: 'it', strings: {
   "Export a copy": "Esporta una copia",
   "New host, or another server of your network? Link it with one command.": "Nuovo host o un altro server della tua rete? Collegalo con un comando.",
   "Get the command": "Ottieni il comando",
+  "Split": "Suddivisione",
+  "Split, all servers": "Suddivisione, tutti i server",
+  "Split, one server": "Suddivisione, un server",
+  "Not split": "Non suddiviso",
 } };

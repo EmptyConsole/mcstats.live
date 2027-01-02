@@ -24,6 +24,16 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2027-01-01 · automagicle
+
+### Combat: on a network, Kills and deaths over time is split by server, and server tabs are tinted in each server's color
+
+#### Website
+
+- Combat → **Kills and deaths over time**: on a network, kills are split by server instead of by team or group while it shows every server.
+- Admin → Layout & UI → Layout → Combat: **Split, all servers** (by server, by team or group, or not split) and **Split, one server** (by team or group, or not split). A server that isn't a network has one choice, **Split**.
+- The tabs for picking a server, on Combat and the Chat log, have a background in that server's color.
+
 ## 2027-01-01 · ShyGuyGameDev · 6x commits
 
 ### Internal pages, Partners: ⋯ beside a partner changes the addresses on its home page banner

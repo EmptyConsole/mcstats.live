@@ -1842,4 +1842,8 @@ window.MCS_ADMIN_I18N = { lang: 'ja', strings: {
   "Export a copy": "コピーを書き出す",
   "New host, or another server of your network? Link it with one command.": "ホストを変えた場合や、ネットワークの別のサーバーも、コマンド 1 つでリンクできます。",
   "Get the command": "コマンドを表示",
+  "Split": "内訳",
+  "Split, all servers": "内訳（すべてのサーバー）",
+  "Split, one server": "内訳（1 つのサーバー）",
+  "Not split": "分けない",
 } };

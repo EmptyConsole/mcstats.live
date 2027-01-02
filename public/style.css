@@ -172,11 +172,11 @@
 
 /* A network's server colours (--bk) as words: an admin may have picked any colour, so where it's too light to read by day, or
    too dark by night, it's brought just far enough. A browser that can't has the colour as it is, a little towards the ink. */
-.bk-tag, .bk-name, .srv-tabs button, .top.net-one { --bk-ink: color-mix(in oklab, var(--bk) 80%, var(--ink)); }
+.bk-tag, .bk-name, .top.net-one { --bk-ink: color-mix(in oklab, var(--bk) 80%, var(--ink)); }
 @supports (color: oklch(from red l c h)) {
-  .bk-tag, .bk-name, .srv-tabs button, .top.net-one { --bk-ink: oklch(from var(--bk) min(l, 0.53) c h); }
-  :root[data-theme="dark"] :is(.bk-tag, .bk-name, .srv-tabs button, .top.net-one) { --bk-ink: oklch(from var(--bk) max(l, 0.7) c h); }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.bk-tag, .bk-name, .srv-tabs button, .top.net-one) { --bk-ink: oklch(from var(--bk) max(l, 0.7) c h); } }
+  .bk-tag, .bk-name, .top.net-one { --bk-ink: oklch(from var(--bk) min(l, 0.53) c h); }
+  :root[data-theme="dark"] :is(.bk-tag, .bk-name, .top.net-one) { --bk-ink: oklch(from var(--bk) max(l, 0.7) c h); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.bk-tag, .bk-name, .top.net-one) { --bk-ink: oklch(from var(--bk) max(l, 0.7) c h); } }
 }
 
 * { box-sizing: border-box; }
@@ -524,6 +524,10 @@ main {
   cursor: pointer;
 }
 .seg-wrap { flex-wrap: wrap; } /* as many buttons as a network has servers */
+/* a network's servers as the buttons (serverSwitch in app.js): each tinted with its own colour, the one picked more so */
+.seg-bk button { background: color-mix(in oklab, var(--bk) 22%, transparent); }
+.seg-bk button:hover { background: color-mix(in oklab, var(--bk) 34%, transparent); }
+:root .seg-bk.seg-wrap.seg button[aria-pressed="true"] { --pc: var(--edge); background: color-mix(in oklab, var(--bk) 42%, var(--surface)); box-shadow: var(--frame), inset 0 -2px 0 var(--bk); color: var(--ink); }
 /* a second switch beneath the one in a card's head, kept to the same side */
 .seg-row { display: flex; justify-content: flex-end; margin: -4px 0 10px; }
 .seg-row-start { justify-content: flex-start; } /* or beneath its title */
@@ -1307,13 +1311,13 @@ body.chat-mode .foot { display: none; }
 .srv-tabs[hidden] { display: none; }
 .srv-tabs::-webkit-scrollbar { display: none; }
 .srv-tabs button {
-  --pc: var(--surface-2);
+  --pc: color-mix(in oklab, var(--bk) 22%, var(--surface-2));
   flex: none; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border: 0;
-  background: var(--surface-2); box-shadow: var(--pixel); color: var(--ink-2); font: 600 13.5px/1 var(--font); white-space: nowrap; cursor: pointer;
+  background: var(--pc); box-shadow: var(--pixel); color: var(--ink-2); font: 600 13.5px/1 var(--font); white-space: nowrap; cursor: pointer;
 }
-.srv-tabs button:hover { --pc: var(--grid); background: var(--grid); color: var(--ink); }
+.srv-tabs button:hover { --pc: color-mix(in oklab, var(--bk) 34%, var(--surface-2)); color: var(--ink); }
 .srv-tabs button:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
-.srv-tabs button[aria-pressed="true"] { --pc: var(--edge); background: var(--surface); box-shadow: var(--frame), inset 0 -2px 0 var(--bk); color: var(--bk-ink); }
+.srv-tabs button[aria-pressed="true"] { --pc: var(--edge); background: color-mix(in oklab, var(--bk) 42%, var(--surface)); box-shadow: var(--frame), inset 0 -2px 0 var(--bk); color: var(--ink); }
 .srv-tab-sw { flex: none; width: 8px; height: 8px; background: var(--bk); }
 .srv-tab-n { min-width: 1ch; font-weight: 500; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted); }
 .srv-tab-n:empty { display: none; }

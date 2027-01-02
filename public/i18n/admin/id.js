@@ -1842,4 +1842,8 @@ window.MCS_ADMIN_I18N = { lang: 'id', strings: {
   "Export a copy": "Ekspor salinan",
   "New host, or another server of your network? Link it with one command.": "Host baru, atau server lain di jaringanmu? Tautkan dengan satu perintah.",
   "Get the command": "Dapatkan perintahnya",
+  "Split": "Pembagian",
+  "Split, all servers": "Pembagian, semua server",
+  "Split, one server": "Pembagian, satu server",
+  "Not split": "Tidak dibagi",
 } };

@@ -9,7 +9,8 @@
 //                                             `toggles`, like the profession boards' highest and lowest); admin is
 //                                             whether only the server's admins see it, on the sections that can be
 //                                             (ADMIN_ONLY), and always there on those; v is how it
-//                                             shows something, one of VIEWS (absent: the first, the default)
+//                                             shows something, one of VIEWS (absent: the first, the default); one is
+//                                             the same for when a single server is on show, one of VIEWS_ONE
 //     player: [...], combat: [...],
 //     tiles:  { home: [{ id, hide? }], player: [...] },
 //     tabs?:  ['activity', 'combat', 'rpg', 'chat', 'live'] }   the top bar's tabs in order (Admin stays last); ones
@@ -33,8 +34,11 @@ export const ACCENTS = ['accent', 'red', 'orange', 'amber', 'green', 'teal', 'bl
 
 // A section's ways of showing something, chosen in Admin → Layout & UI (the row's v); the first is the default. Busiest
 // times' switch between the teams: 'each' a button for every team (and All and Mix), 'mix' only All and Mix, 'pick'
-// All, one menu of the teams, and Mix, 'all' no switch at all (everyone together).
-export const VIEWS = { home: { busiest: ['each', 'mix', 'pick', 'all'] } };
+// All, one menu of the teams, and Mix, 'all' no switch at all (everyone together). Combat's Kills and deaths over time:
+// what its kills are split by while it shows all of a network's servers.
+export const VIEWS = { home: { busiest: ['each', 'mix', 'pick', 'all'] }, combat: { chart: ['servers', 'teams', 'none'] } };
+// The same while one server is on show (the row's one): one picked on a network, or a server that isn't a network.
+export const VIEWS_ONE = { combat: { chart: ['teams', 'none'] } };
 
 // The admin pages that can be pinned to the top bar, in the order they show there (public/js/dashboard/app.js PIN_NAMES has
 // the same list, with what each is called on the top bar).
@@ -135,8 +139,10 @@ export function cleanLayout(raw) {
       if (ACCENTS.includes(s.c)) row.c = s.c;
       const t = cleanToggles(s.t);
       if (t) row.t = t;
-      const views = VIEWS[page]?.[s.id];
-      if (views && views.includes(s.v) && s.v !== views[0]) row.v = s.v;
+      for (const [key, all] of [['v', VIEWS], ['one', VIEWS_ONE]]) {
+        const views = all[page]?.[s.id];
+        if (views && views.includes(s[key]) && s[key] !== views[0]) row[key] = s[key];
+      }
       // (a layout saved before a section could be admin-only takes its default)
       if (adminDefault(page, s.id) != null) row.admin = typeof s.admin === 'boolean' ? s.admin : adminDefault(page, s.id);
       rows.push(row);

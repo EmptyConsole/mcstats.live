@@ -829,8 +829,9 @@ const LAYOUT_DEFAULT_W = {
 };
 const LAYOUT_SPAN = { full: 6, wide: 4, half: 3, narrow: 2 };
 // A section's ways of showing something (src/pages/layout.js VIEWS; the row's v), as Admin → Layout & UI names them; the
-// first is the default. Busiest times' switch between the teams (syncHeatToggle). Functions, for the word the server
-// calls its teams by.
+// first is the default. Busiest times' switch between the teams (syncHeatToggle), and what Kills and deaths over time
+// splits kills by on a network's All servers (combatSeries). Functions, for the word the server calls its teams by.
+// shown: whether this server has the choice at all.
 const LAYOUT_VIEWS = {
   home: {
     busiest: () => ({
@@ -843,9 +844,26 @@ const LAYOUT_VIEWS = {
       ],
     }),
   },
+  combat: {
+    chart: () => ({
+      label: LA('Split, all servers'), shown: BK.list.length > 1,
+      list: [['servers', LA('By server')], ['teams', groupWords() ? LA('By group') : LA('By team')], ['none', LA('Not split')]],
+    }),
+  },
 };
-const viewsOf = (page, id) => LAYOUT_VIEWS[page]?.[id]?.() || null;
-const viewOf = (page, s) => { const v = viewsOf(page, s.id); return v ? (v.list.some(([k]) => k === s.v) ? s.v : v.list[0][0]) : null; };
+// The same while one server is on show (VIEWS_ONE there; the row's one): one picked on a network, or a server on its own.
+const LAYOUT_VIEWS_ONE = {
+  combat: {
+    chart: () => ({
+      label: BK.list.length > 1 ? LA('Split, one server') : LA('Split'),
+      list: [['teams', groupWords() ? LA('By group') : LA('By team')], ['none', LA('Not split')]],
+    }),
+  },
+};
+const viewsOf = (page, id, key = 'v') => (key === 'one' ? LAYOUT_VIEWS_ONE : LAYOUT_VIEWS)[page]?.[id]?.() || null;
+const viewOf = (page, s, key = 'v') => { const v = viewsOf(page, s.id, key); return v ? (v.list.some(([k]) => k === s[key]) ? s[key] : v.list[0][0]) : null; };
+// what of them a layout's row keeps: the ones that aren't the default
+const viewsKept = (page, s) => Object.fromEntries(['v', 'one'].filter((key) => s[key] && viewOf(page, s, key) === s[key] && s[key] !== viewsOf(page, s.id, key).list[0][0]).map((key) => [key, s[key]]));
 // The sections only the server's admins see (src/pages/layout.js ADMIN_ONLY): ones Admin → Layout & UI can make
 // admin-only, and whether they are until it does; and Join addresses, which always are. The API leaves out what they
 // show for anyone else, so hiding them here is only so nobody sees an empty card.
@@ -940,7 +958,7 @@ function fullLayout(l) {
     const given = (Array.isArray(l?.[page]) ? l[page] : []).filter((s) => ids.includes(s?.id));
     // (admin: always there on a section that can be admin-only, as src/pages/layout.js)
     const adminOf = (s) => (adminDefaultOf(page, s.id) != null ? { admin: typeof s.admin === 'boolean' ? s.admin : adminDefaultOf(page, s.id) } : {});
-    const rows = given.map((s) => ({ id: s.id, w: LAYOUT_SPAN[s.w] ? s.w : LAYOUT_DEFAULT_W[page][s.id], ...(s.hide && { hide: true }), ...(s.title && { title: s.title }), ...(accentOf(s.c) && { c: s.c }), ...(togglesOf(page, s.id, s.t) && { t: togglesOf(page, s.id, s.t) }), ...(viewsOf(page, s.id) && s.v && viewOf(page, s) === s.v && s.v !== viewsOf(page, s.id).list[0][0] && { v: s.v }), ...adminOf(s) }));
+    const rows = given.map((s) => ({ id: s.id, w: LAYOUT_SPAN[s.w] ? s.w : LAYOUT_DEFAULT_W[page][s.id], ...(s.hide && { hide: true }), ...(s.title && { title: s.title }), ...(accentOf(s.c) && { c: s.c }), ...(togglesOf(page, s.id, s.t) && { t: togglesOf(page, s.id, s.t) }), ...viewsKept(page, s), ...adminOf(s) }));
     // a section that's new since the layout was saved goes between the two it sits between by default, when
     // the layout has both in that order; otherwise at the end (as src/pages/layout.js)
     // (the nearest ones it has on each side, so two new sections in a row both find their place)
@@ -1055,8 +1073,12 @@ function applyLayout(layout, { redraw = true } = {}) {
   const view = $('[data-sec="busiest"]')?.dataset.view || 'each';
   if (redraw && view !== heatViewShown && state.status) renderServerWeekGrid().catch(() => {});
   heatViewShown = view;
+  // and what Kills and deaths over time is split by
+  const split = Object.values(chartSplits()).join();
+  if (redraw && split !== chartSplitShown && !$('#view-combat').hidden) renderCombatChart();
+  chartSplitShown = split;
 }
-let heatViewShown = null;
+let heatViewShown = null, chartSplitShown = null;
 // An extension's page (one of its own, drawn when it's opened): its sections and tiles arranged by the layout as
 // everyone sees it, or as Admin → Layout & UI has it while it's being changed. box: its .lay[data-page].
 function arrangeLayout(box) {
@@ -1084,6 +1106,8 @@ function placeSections(box, list) {
       // how it shows what it shows, where it has a choice (LAYOUT_VIEWS)
       const view = viewOf(box.dataset.page, s);
       if (view) node.dataset.view = view; else delete node.dataset.view;
+      const viewOne = viewOf(box.dataset.page, s, 'one');
+      if (viewOne) node.dataset.viewOne = viewOne; else delete node.dataset.viewOne;
       // a color of its own for its bars (style.css: .lay > [data-accent])
       const accent = accentOf(s.c);
       if (accent) { node.dataset.accent = s.c; node.style.setProperty('--lay-c', accent[2]); } else { delete node.dataset.accent; node.style.removeProperty('--lay-c'); }
@@ -8333,7 +8357,8 @@ function serverSwitch(sel, pick, redraw) {
   let offered = [];
   const mode = () => (offered.includes(on) ? on : '*');
   if (servers.length) {
-    box.append(...[{ id: '*', name: L('Total') }, ...servers].map((b) => el('button', { type: 'button', 'data-v': b.id, text: b.name })));
+    box.classList.add('seg-bk'); // (each button in its server's colour, Total in the accent)
+    box.append(...[{ id: '*', name: L('Total'), color: 'var(--series-1)' }, ...servers].map((b) => el('button', { type: 'button', 'data-v': b.id, style: `--bk:${b.color}`, text: b.name })));
   }
   box.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -8473,15 +8498,31 @@ function renderFactionBar() {
 
 /* kills and deaths over time */
 
-// What a death can be, for the chart: a kill by one of the teams, or anything else. Without teams shown in the chart
-// (none this season, or none the admin page gives a series), every kill by a player is one part, in the accent.
+// What the chart's kills are split by, which Admin → Layout & UI sets (LAYOUT_VIEWS): while it shows all of a network's
+// servers, and while it shows one.
+function chartSplits() {
+  const d = $('#cb-chart').closest('[data-sec]')?.dataset || {};
+  return { all: d.view || 'servers', one: d.viewOne || 'teams' };
+}
+// What a death can be, for the chart: a kill on one of the servers or by one of the teams, or anything else. Not split, or
+// without teams shown in the chart (none this season, or none the admin page gives a series), every kill by a player is
+// one part, in the accent.
 // Extensions' parts come first (the WysternCraft Combat extension: kills that claimed a bounty), so a death counts in
 // the first part it fits.
 function combatSeries() {
   const extra = extensions('combatSeries').flat().filter((s) => s && s.key && typeof s.is === 'function');
   const pvp = { key: 'pvp', label: L('Killed by a player'), color: 'var(--series-1)', is: (d) => !!d.killer };
   const other = { key: 'other', label: L('Other deaths'), color: 'var(--muted)', is: () => true };
-  const shown = roster.size ? teams.filter((t) => t.chart) : [];
+  const all = isNetwork() && BK.on == null && chartServer.mode() === '*';
+  const split = all ? chartSplits().all : chartSplits().one;
+  if (split === 'servers') {
+    // the servers anyone died on this season, as the switch above has them; a kill on one that's since been removed is in Other
+    const on = deathServers();
+    const gone = combat.rows.some((d) => d.killer && !bkOf(d.backend));
+    return [...extra, ...BK.list.filter((b) => on.has(b.id)).map((b) => ({ key: `server_${b.id}`, label: L('{team} kills', { team: b.name }), color: b.color, is: (d) => !!d.killer && (d.backend ?? '') === b.id })),
+      ...(gone ? [{ ...pvp, label: L('{team} kills', { team: L('Other') }) }] : []), other];
+  }
+  const shown = split === 'teams' && roster.size ? teams.filter((t) => t.chart) : [];
   if (!shown.length) return [...extra, pvp, other];
   // a kill by each team the admin page gives a series of its own, and everything else
   const by = (team) => (d) => d.killer && teamAt(d.killer, d.ts) === team && teamAt(d.victim, d.ts) !== team;
@@ -11303,8 +11344,12 @@ function layoutChanges(baseRaw, draftRaw) {
       if (!s.hide && was.w !== s.w) what.push(`${nameOf(s.id)} ${LAYOUT_W_NAMES[s.w]}`);
       if ((was.title || '') !== (s.title || '')) what.push(s.title ? LA('{name} called “{title}”', { name: nameOf(s.id), title: s.title }) : LA('{name} renamed back', { name: nameOf(s.id) }));
       for (const tg of info.toggles?.[s.id] || []) if (toggleOn(page, was, tg) !== toggleOn(page, s, tg)) what.push(toggleOn(page, s, tg) ? LA('{name}: {what} shown', { name: nameOf(s.id), what: tg[3] || tg[1].toLowerCase() }) : LA('{name}: {what} left out', { name: nameOf(s.id), what: tg[3] || tg[1].toLowerCase() }));
-      const views = viewsOf(page, s.id);
-      if (views && viewOf(page, was) !== viewOf(page, s)) what.push(LA('{name}: {what}', { name: nameOf(s.id), what: views.list.find(([k]) => k === viewOf(page, s))[1].toLowerCase() }));
+      for (const key of ['v', 'one']) {
+        const views = viewsOf(page, s.id, key);
+        if (!views || viewOf(page, was, key) === viewOf(page, s, key)) continue;
+        const text = views.list.find(([k]) => k === viewOf(page, s, key))[1].toLowerCase();
+        what.push(LA('{name}: {what}', { name: nameOf(s.id), what: viewsOf(page, s.id, 'one') ? `${views.label.toLowerCase()}: ${text}` : text }));
+      }
       if (adminOnlyOf(page, was) !== adminOnlyOf(page, s)) what.push(adminOnlyOf(page, s) ? LA('{name} admin only', { name: nameOf(s.id) }) : LA('{name} for everyone', { name: nameOf(s.id) }));
       if ((was.c || '') !== (s.c || '')) what.push(s.c ? LA('{name} in {color}', { name: nameOf(s.id), color: accentOf(s.c)[1].toLowerCase() }) : LA('{name} in its own colors', { name: nameOf(s.id) }));
     }
@@ -11651,16 +11696,16 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
         box.addEventListener('change', () => { s.t = { ...(s.t || {}), [tg[0]]: box.checked }; changed(); });
         return el('label', { class: 'adm-check lay-toggle' }, box, el('span', { text: tg[1] }));
       })) : null;
-    // how it shows what it shows (Busiest times: the switch between the teams)
-    const viewList = viewsOf(page, s.id);
-    let viewRow = null;
-    if (viewList) {
-      const pick = el('select', { class: 'adm-input lay-view', 'data-fk': `lay:${s.id}:v`, 'aria-label': LA('{name}: {what}', { name, what: viewList.label }) },
+    // how it shows what it shows (Busiest times: the switch between the teams; Kills and deaths over time: its split)
+    const viewRows = ['v', 'one'].map((key) => {
+      const viewList = viewsOf(page, s.id, key);
+      if (!viewList || viewList.shown === false) return null;
+      const pick = el('select', { class: 'adm-input lay-view', 'data-fk': `lay:${s.id}:${key}`, 'aria-label': LA('{name}: {what}', { name, what: viewList.label }) },
         ...viewList.list.map(([k, text]) => el('option', { value: k, text })));
-      pick.value = viewOf(page, s);
-      pick.addEventListener('change', () => { if (pick.value === viewList.list[0][0]) delete s.v; else s.v = pick.value; changed(); });
-      viewRow = el('div', { class: 'lay-toggles' }, el('span', { class: 'lay-accents-k', text: viewList.label }), pick);
-    }
+      pick.value = viewOf(page, s, key);
+      pick.addEventListener('change', () => { if (pick.value === viewList.list[0][0]) delete s[key]; else s[key] = pick.value; changed(); });
+      return el('div', { class: 'lay-toggles' }, el('span', { class: 'lay-accents-k', text: viewList.label }), pick);
+    });
     // shown to the server's admins only (its title goes gold while it is): on the sections that can be, and ticked
     // for good on Join addresses, which always is
     const always = !!LAYOUT_ALWAYS_ADMIN[page]?.includes(s.id);
@@ -11683,7 +11728,7 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
       layoutUi.rename === s.id ? title : layoutGlyph(glyph),
       note ? el('span', { class: 'lay-note', text: note }) : null,
       toggles,
-      viewRow,
+      ...viewRows,
       adminRow,
       colors,
       el('div', { class: 'lay-block-foot' }, widths, el('span', { class: 'lay-spacer' }), earlier, later, off),

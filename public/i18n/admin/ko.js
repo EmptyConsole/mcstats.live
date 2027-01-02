@@ -1842,4 +1842,8 @@ window.MCS_ADMIN_I18N = { lang: 'ko', strings: {
   "Export a copy": "사본 내보내기",
   "New host, or another server of your network? Link it with one command.": "호스트를 옮겼거나 네트워크에 서버가 더 있나요? 명령어 하나로 연결하세요.",
   "Get the command": "명령어 받기",
+  "Split": "구분",
+  "Split, all servers": "구분, 모든 서버",
+  "Split, one server": "구분, 서버 하나",
+  "Not split": "구분 안 함",
 } };

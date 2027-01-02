@@ -1842,4 +1842,8 @@ window.MCS_ADMIN_I18N = { lang: 'hi', strings: {
   "Export a copy": "कॉपी एक्सपोर्ट करें",
   "New host, or another server of your network? Link it with one command.": "नया होस्ट या आपके नेटवर्क का दूसरा सर्वर? उसे एक कमांड से लिंक करें।",
   "Get the command": "कमांड पाएँ",
+  "Split": "विभाजन",
+  "Split, all servers": "विभाजन, सभी सर्वर",
+  "Split, one server": "विभाजन, एक सर्वर",
+  "Not split": "विभाजित नहीं",
 } };
