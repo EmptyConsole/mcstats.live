@@ -394,7 +394,8 @@ with the first upload that has it (`auto`, through the extension's `wants` hook 
 **Bolt** beside the death log's count: Elo, wins, ranked wins, win streak, kills and K/D, all time. Bolt's duels aren't ordinary deaths, so they never
 reach the chat or the death log. It opens on Bolt when the practice server is picked, and on the death log with All servers. The Paper plugin
 (mod 2.40.0) reads Bolt's own placeholders through PlaceholderAPI and sends them as `rpg.bolt` with the gear report; they're kept in
-`bolt_backends`, by server, and never added up across servers. Switches itself on for the server that sends them. `GET /api/bolt/summary`.
+`bolt_backends`, by server, and never added up across servers. Player pages get a **Practice** card with all of them, and where their Elo and wins
+rank. Switches itself on for the server that sends them. `GET /api/bolt/summary`, `GET /api/bolt/player?name=`.
 
 **Vault Money** (`public/extensions/vaultmoney/`): for servers with a Vault economy. Activity gets a **Most money** board and player pages a
 **Money** card, on a network one server's at a time (money is never added up across servers), with a button for each of the owner's own

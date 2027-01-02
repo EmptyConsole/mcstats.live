@@ -1,0 +1,8 @@
+/* The Bolt Practice Stats extension (extension.js here): the Practice card on player pages, in the site's own tokens and the Combat
+   card's tiles (DESIGN.md). */
+
+/* eight numbers: four to a row, two on a phone */
+.bp-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 640px) { .bp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.bp-server + .bp-server { margin-top: 14px; }
+.bp-where { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }

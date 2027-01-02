@@ -162,12 +162,15 @@ export const EXTENSIONS = {
   },
   boltpractice: {
     name: 'Bolt Practice Stats',
-    about: 'For practice servers with Refine Development’s Bolt plugin: Elo, wins, win streaks and K/D on the Combat page. Needs the Paper plugin (mod 2.40.0) and PlaceholderAPI; switched on by itself the first time it reports them.',
+    about: 'For practice servers with Refine Development’s Bolt plugin: Elo, wins, win streaks and K/D on the Combat page and player pages. Needs the Paper plugin (mod 2.40.0) and PlaceholderAPI; switched on by itself the first time it reports them.',
     scripts: ['/extensions/boltpractice/extension.js'],
-    styles: [],
+    styles: ['/extensions/boltpractice/extension.css'],
     server: boltpracticeServer,
     // switched on by itself, once, by the first upload with Bolt's numbers (src/stats/gear.js, server.wants)
     auto: true,
+    layout: {
+      player: { after: 'extensionwide', sections: [['bolt', 'full']] },
+    },
   },
   vaultmoney: {
     name: 'Vault Money',

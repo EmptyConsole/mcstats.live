@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-02 · ShyGuyGameDev · 2x commits
+## 2027-01-02 · ShyGuyGameDev · 3x commits
+
+### Player pages: a Practice card with Bolt's Elo, wins and streaks
+
+#### Website
+
+- With Bolt Practice Stats on, player pages have a **Practice** card: Elo and wins with where they rank, ranked wins, win streak, kills, K/D, and tournaments and events won (needs mod 2.40.0).
 
 ### Combat: Elo, wins and win streaks from Bolt, a new extension for practice servers
 

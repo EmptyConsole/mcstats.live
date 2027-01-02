@@ -40,8 +40,17 @@ describe('Bolt Practice Stats', () => {
     expect(await get()).toEqual([['practice', 'practice2'], []]);
     expect(await get('?backend=practice2')).toEqual([['practice2'], [['Ann', 1500, 8]]]);
     expect((await get('?backend=practice'))[1]).toEqual([['Ann', 1016, 2], ['Bob', 1200, 30]]);
+    // a player's page: each server's, and where they rank on it
+    const one = async (q) => (await (await call(`/${s.slug}/api/bolt/player?name=Ann${q}`, { cookie: viewer })).json()).servers.map((x) => [x.backend, x.elo, x.ranks]).sort();
+    expect(await one('')).toEqual([['practice', 1016, { elo: [2, 2], wins: [2, 2] }], ['practice2', 1500, { elo: [1, 1], wins: [1, 1] }]]);
+    expect(await one('&backend=practice2')).toEqual([['practice2', 1500, { elo: [1, 1], wins: [1, 1] }]]);
+    expect(await one('&backend=lifesteal')).toEqual([]);
+    for (const [name, status] of [['bad%20name', 400], ['Nobody', 200]]) expect((await call(`/${s.slug}/api/bolt/player?name=${name}`, { cookie: viewer })).status).toBe(status);
+    expect((await call(`/${s.slug}/api/bolt/player?name=Ann`)).status).toBe(401);
     await sql(s, "INSERT INTO hidden_players (name) VALUES ('Bob')");
     expect((await get('?backend=practice'))[1]).toEqual([['Ann', 1016, 2]]);
+    expect(await one('&backend=practice')).toEqual([['practice', 1016, { elo: [1, 1], wins: [1, 1] }]]);
+    expect((await call(`/${s.slug}/api/bolt/player?name=Bob`, { cookie: viewer })).status).toBe(404);
   });
 
   it('works on a single server too', async () => {

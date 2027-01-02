@@ -54,7 +54,7 @@ describe('layouts', () => {
     expect(cleanLayout({ home: [{ id: 'busiest', w: 'narrow', one: 'none' }] }).home[0]).toEqual({ id: 'busiest', w: 'narrow' });
     // a section added since a layout was saved goes where it is by default, between the two it sits between
     const saved = cleanLayout({ player: ['advancements', 'recent', 'when', 'activity', 'combat', 'extension'].map((id) => ({ id, w: 'full' })).reverse() });
-    expect(saved.player.map((x) => x.id)).toEqual(['extension', 'money', 'combat', 'vaultmoney', 'wanted', 'fishing', 'extensionwide', 'collections', 'activity', 'when', 'recent', 'advancements']);
+    expect(saved.player.map((x) => x.id)).toEqual(['extension', 'money', 'combat', 'vaultmoney', 'wanted', 'fishing', 'extensionwide', 'collections', 'bolt', 'activity', 'when', 'recent', 'advancements']);
     // an extension's own page (the MMOCore extension's Profiles), with blocks and tiles that start hidden
     const rpg = defaultLayout();
     expect(rpg.rpg.find((x) => x.id === 'money1')).toEqual({ id: 'money1', w: 'half', hide: true });

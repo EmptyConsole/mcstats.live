@@ -16,11 +16,14 @@
 //
 //   GET /api/bolt/summary   { servers: [ids of a network's servers with numbers], players: [{ name, uuid, ts, …numbers }] }
 //       With numbers from several servers and none picked (?backend=), only their ids: the page asks again for one of them.
-import { canonName, canonUuid } from '../../../src/stats/aliases.js';
+//   GET /api/bolt/player?name=<name>   { servers: [{ backend, ts, …numbers, ranks: { elo?: [rank, of], wins?: [rank, of] } }] }
+//       their numbers on each server, where they were last first
+import { canonName, canonUuid, playerGroup } from '../../../src/stats/aliases.js';
 import { sqlBackend } from '../../../src/stats/backends.js';
 import { notHidden } from '../../../src/stats/hidden.js';
 import { json } from '../../../src/core/util.js';
 
+const NAME_RE = /^[A-Za-z0-9_.]{1,20}$/;
 const COUNTS = ['kills', 'wins', 'ranked_wins', 'winstreak', 'tournament_wins', 'event_wins', 'elo'];
 
 // What the mod sent, re-checked; null when there's nothing in it.
@@ -61,4 +64,31 @@ async function summary(env, url, { where }) {
   return json({ servers: servers.filter(Boolean), players: servers.length === 1 ? await everyone(env.DB, servers[0]) : [] });
 }
 
-export const routes = { '/api/bolt/summary': summary };
+async function player(env, url, { where }) {
+  const db = env.DB;
+  const name = url.searchParams.get('name') || '';
+  if (!NAME_RE.test(name)) return json({ error: 'bad name' }, 400);
+  const group = await playerGroup(db, { name });
+  if (!group) return json({ servers: [] });
+  if (await db.prepare('SELECT 1 FROM hidden_players WHERE name = ?').bind(group.name).first()) return json({ error: 'not found' }, 404);
+  const { results } = await db.prepare(
+    `SELECT backend, ts, data FROM bolt_backends WHERE name IN (${group.names.map(() => '?').join(', ')})${where('backend')} ORDER BY ts DESC`
+  ).bind(...group.names).all();
+  const mine = new Set(group.names.map((n) => n.toLowerCase()));
+  const servers = [];
+  for (const r of results) {
+    if (servers.some((s) => s.backend === r.backend)) continue; // (an older one, of another of their accounts)
+    const own = JSON.parse(r.data);
+    const others = (await everyone(db, r.backend)).filter((p) => !mine.has(p.name.toLowerCase()));
+    const ranks = {};
+    for (const k of ['elo', 'wins']) {
+      if (own[k] == null) continue;
+      const theirs = others.filter((p) => p[k] != null);
+      ranks[k] = [1 + theirs.filter((p) => p[k] > own[k]).length, theirs.length + 1];
+    }
+    servers.push({ backend: r.backend, ts: r.ts, ...own, ranks });
+  }
+  return json({ servers });
+}
+
+export const routes = { '/api/bolt/summary': summary, '/api/bolt/player': player };
