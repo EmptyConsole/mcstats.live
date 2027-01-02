@@ -178,7 +178,7 @@ async function homePage(request, env, url, ctx) {
   return new Response(request.method === 'HEAD' ? null : out.body, { status: out.status, headers });
 }
 
-// /join, with two partners under its form (src/site/partners.js). They can change without a deploy, so no ETag to answer
+// /join, with our partners under its form (src/site/partners.js). They can change without a deploy, so no ETag to answer
 // 304 with: each request is answered afresh.
 async function joinHtml(request, env, url) {
   const res = await env.ASSETS.fetch(new Request(new URL('/join', url)));

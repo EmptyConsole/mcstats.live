@@ -1,4 +1,4 @@
-// "Our partners" on the landing page, and the two under the form on /join: which servers' banners are there, and in what order. The
+// "Our partners" on the landing page, and the ones under the form on /join: which servers' banners are there, and in what order. The
 // site's operators choose on /internal/servers and its Partners part (src/site/internal.js); it's server_limits.featured and
 // position, and site_settings join_partners, in the DIRECTORY.
 //
@@ -15,7 +15,8 @@ const HAND = [
   { id: '781d18e6a1dc8825', slug: 'plex-smp', name: 'PLEX SMP', icon: '/partners/plex-smp.png' },
 ];
 export const BY_HAND = HAND.map((s) => s.id);
-export const ON_JOIN = 2; // how many /join has room for
+export const ON_JOIN = 3; // how many /join shows at first; the rest are behind its “View more…”
+export const JOIN_MAX = 12; // how many it may have in all
 let kept = { at: 0, value: null };
 export const forgetPartners = () => { kept = { at: 0, value: null }; };
 
@@ -57,7 +58,7 @@ const handOf = (id) => HAND.find((s) => s.id === id);
 const whole = (r) => (r.slug ? r : { ...r, ...handOf(r.id), public: 1, closed_at: null, unknown: true });
 const shows = (r) => !!(r.slug && r.public && !r.closed_at);
 
-// What's chosen, whether or not it can show: { home: rows in order, join: rows in order, custom }. /join has the first two of the
+// What's chosen, whether or not it can show: { home: rows in order, join: rows in order, custom }. /join has the
 // landing page's until someone picks its own (site_settings join_partners, a JSON list of ids).
 export async function chosenPartners(env) {
   const [home, picked, set] = (await env.DIRECTORY.batch([
@@ -69,10 +70,10 @@ export async function chosenPartners(env) {
   ])).map((r) => r.results);
   const known = (list) => list.filter((r) => r.slug || handOf(r.id)).map(whole);
   const custom = set.length > 0, all = known(home);
-  return { home: all, custom, join: custom ? known(picked) : all.filter(shows).slice(0, ON_JOIN) };
+  return { home: all, custom, join: custom ? known(picked) : all.filter(shows).slice(0, JOIN_MAX) };
 }
 
-// { home: [{ id, html, about }] in order (html is null for one made by hand: the page has it, and about goes in it), join: the rows on /join }. Null when it
+// { home: [{ id, html, about }] in order (html is null for one made by hand: the page has it, and about goes in it), join: the links on /join, in order }. Null when it
 // can't be looked up: the pages are then as they come.
 async function partners(env) {
   if (kept.value && Date.now() - kept.at < KEEP_MS) return kept.value;
@@ -95,7 +96,7 @@ async function partners(env) {
     const ready = (list) => list.map((r) => own.get(r.id)).filter(Boolean);
     kept = { at: Date.now(), value: {
       home: ready(home).map((s) => ({ id: s.id, html: handOf(s.id) ? null : banner(s), about: s.about })),
-      join: ready(join).map(joinRow).join(''),
+      join: ready(join).map(joinRow),
     } };
   } catch (err) {
     console.error('partners:', err.message);
@@ -117,12 +118,14 @@ export async function withPartners(html, env) {
   return rest.replace('<div class="home-partner-open">', (open) => chosen.home.map((s) => s.html ?? withAbout(made.get(s.id) ?? '', s.about)).join('') + open);
 }
 
-// The ones on /join (src/index.js joinHtml); public/js/site/site.js keeps them under the form it draws.
+// The ones on /join (src/index.js joinHtml); public/js/site/site.js keeps them under the form it draws, and opens the rest.
 export async function withJoinPartners(rw, env) {
-  const join = (await partners(env))?.join ?? HAND.map(joinRow).join('');
-  return join ? rw.on('#site-main', { element(e) {
+  const join = (await partners(env))?.join ?? HAND.map(joinRow);
+  const more = join.slice(ON_JOIN).join('');
+  return join.length ? rw.on('#site-main', { element(e) {
     e.append(`<section class="join-partners" id="join-partners" data-where="partners" aria-labelledby="join-partners-title">
       <h2 class="join-partners-title" id="join-partners-title">Or check out one of our partners:</h2>
-      ${join}</section>`, { html: true });
+      ${join.slice(0, ON_JOIN).join('')}${more && `<div class="join-partners-rest" id="join-partners-rest" hidden>${more}</div>
+      <button type="button" class="btn join-partners-more" aria-expanded="false" aria-controls="join-partners-rest">View more…</button>`}</section>`, { html: true });
   } }) : rw;
 }

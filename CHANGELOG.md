@@ -24,6 +24,15 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2027-01-01 · automagicle
+
+### View a linked server: three partners under the form, and a View more button for the rest
+
+#### Website
+
+- **View a linked server** shows three of our partners under the form, up from two. When there are more, a small **View more…** button opens the rest.
+- Internal → Servers and limits → **Partners**: up to 12 servers can be picked for that page. The first three show at once.
+
 ## 2027-01-01 · ShyGuyGameDev
 
 ### Search engines: server pages say what they are without JavaScript, and each page has one address for good

@@ -448,9 +448,10 @@ instead of a panel's; its button runs the width of the card.
   **View stats**. What went wrong is said under the button.
 - **Back** (`.join-back`, a plain `.btn` with a 5×5 pixel arrow) sits to the left of the card, above it on a small screen.
   It goes to the page before when that was ours, else it says **Home**.
-- **Partners** (`.join-partners`): under the card, a small white label and two of the landing page's partner banners made
+- **Partners** (`.join-partners`): under the card, a small white label and three of the landing page's partner banners made
   small (`.join-partner`: 40px icon, name in the pixel font, the icon's art behind, a pixel `>` at the right). The whole
-  banner is a link; its frame turns light and the `>` steps right on hover.
+  banner is a link; its frame turns light and the `>` steps right on hover. With more than three, a small centered
+  **View more…** button (`.join-partners-more`) opens the rest in place.
 
 ## Security (/security)
 

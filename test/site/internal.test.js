@@ -272,7 +272,8 @@ describe('servers and limits', () => {
     await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { public: true, about: 'Fun <b>& games</b>' } });
     expect((await post('servers', { id: s.id, featured: true })).status).toBe(200);
     expect(await shown()).toEqual([...BY_HAND, s.id]);
-    expect(await onJoin()).toEqual(BY_HAND); // only the first two fit there
+    expect(await onJoin()).toEqual([...BY_HAND, s.id]);
+    expect(await (await call('/join')).text()).not.toContain('View more'); // three fit
     expect(await (await call('/')).text()).not.toContain('Fun <b>');
     await env.DIRECTORY.prepare('UPDATE server_limits SET featured = 0 WHERE server_id = ?').bind(BY_HAND[0]).run();
     expect(await shown()).toEqual([BY_HAND[1], s.id]);
@@ -316,7 +317,7 @@ describe('servers and limits', () => {
     await call(`/${a.slug}/api/admin/server`, { method: 'POST', cookie: a.cookie, body: { public: true } });
     const now = (await lists()).home.map((x) => x.id);
     expect(now.slice(0, 2)).toEqual(BY_HAND);
-    expect(await lists()).toMatchObject({ custom: false, max: 2, join: BY_HAND.map((id) => ({ id })) });
+    expect(await lists()).toMatchObject({ custom: false, max: 12, first: 3, join: BY_HAND.map((id) => ({ id })) });
 
     // the home page's order, which /join follows until it has its own
     const turned = [BY_HAND[1], BY_HAND[0], ...now.slice(2)];
@@ -326,12 +327,20 @@ describe('servers and limits', () => {
     expect(await join()).toEqual([BY_HAND[1], BY_HAND[0]]);
     expect((await post('partners', { home: [BY_HAND[0]] })).status).toBe(409);
 
-    // its own: any public server, two at most
+    // its own: any public server, the first three in view and the rest behind a button
     expect(await (await post('partners', { join: [a.id, BY_HAND[0]] })).json()).toMatchObject({ custom: true, join: [{ id: a.id }, { id: BY_HAND[0] }] });
     expect(await join()).toEqual([a.id, BY_HAND[0]]);
     expect((await home())).not.toContain(a.id);
     expect((await post('partners', { join: [b.id] })).status).toBe(409); // private
-    for (const bad of [{}, { join: 'x' }, { join: [a.id, a.id] }, { join: [a.id, ...BY_HAND] }, { home: 1 }]) expect((await post('partners', bad)).status, JSON.stringify(bad)).toBe(400);
+    const [c, d] = [await makeServer('in-join-c'), await makeServer('in-join-d')];
+    for (const x of [c, d]) await call(`/${x.slug}/api/admin/server`, { method: 'POST', cookie: x.cookie, body: { public: true } });
+    expect((await post('partners', { join: [a.id, ...BY_HAND, c.id, d.id] })).status).toBe(200);
+    expect(await join()).toEqual([a.id, ...BY_HAND, c.id, d.id]);
+    const [first, rest] = (await (await call('/join')).text()).split('id="join-partners-rest" hidden>');
+    expect(first.match(/class="join-partner"/g)).toHaveLength(3);
+    expect(rest.match(/class="join-partner"/g)).toHaveLength(2);
+    expect(rest).toContain('View more…');
+    for (const bad of [{}, { join: 'x' }, { join: [a.id, a.id] }, { join: Array.from({ length: 13 }, (_, i) => `x${i}`) }, { home: 1 }]) expect((await post('partners', bad)).status, JSON.stringify(bad)).toBe(400);
     expect((await post('partners', { join: [] })).status).toBe(200);
     expect(await (await call('/join')).text()).not.toContain('join-partners');
     await post('partners', { join: null });

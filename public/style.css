@@ -4421,8 +4421,11 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .join-back-arrow { display: flex; color: var(--ink-2); transition: transform 0.12s steps(2, end); }
 .join-back:hover .join-back-arrow { color: var(--ink); transform: translateX(-2px); }
 .join-back:focus-visible { outline: 2px solid var(--series-1); outline-offset: 3px; }
-/* under the form, two of our partners (src/site/partners.js): the landing page's banner, small, and all of it a link */
+/* under the form, our partners (src/site/partners.js), three and then the rest behind a small button: the landing page's banner, small, and all of it a link */
 .join-partners { display: grid; gap: 14px; max-width: 460px; margin: 22px auto 0; }
+.join-partners-rest { display: grid; gap: 14px; }
+.join-partners-rest[hidden] { display: none; }
+.join-partners-more { justify-self: center; padding: 4px 10px; font-size: 12.5px; }
 .join-partners-title { margin: 0; font-size: 14px; font-weight: 600; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 0 8px rgba(0, 0, 0, 0.45); }
 .join-partner {
   position: relative; isolation: isolate; display: flex; align-items: center; gap: 14px; padding: 10px 16px 10px 12px;

@@ -22,8 +22,8 @@
 //                                  exempt: its page is never deleted for being unused
 //                                  expiry: where it is on the way to being deleted, null when it isn't (src/accounts/expiry.js expiryReport)
 //   POST /api/internal/servers     { id, tier?, limits?: { metric: number | null }, featured?, exempt? }   null: back to its tier's own
-//   GET  /api/internal/partners    { me, max, custom, home: [{ id, slug, name, public }], join: [the same], servers: every public one }
-//   POST /api/internal/partners    { home: [ids, all of them] } | { join: [ids, at most max] | null }   null: the front page's first ones
+//   GET  /api/internal/partners    { me, max, first, custom, home: [{ id, slug, name, public }], join: [the same], servers: every public one }
+//   POST /api/internal/partners    { home: [ids, all of them] } | { join: [ids, at most max] | null }   null: the front page's
 //   GET, POST /api/internal/messages   see src/site/messages.js
 //   GET  /api/internal/changelog   { edit, reviewed, picked } | POST { sha, tags: [] | null }   the commits' tags: src/site/changelogtags.js
 //   GET  /api/internal/roles       { supers, people: [{ email, pages, edit, added_by, added_at, has_account }] }
@@ -46,7 +46,7 @@ import { cleanLimits, hasLimit, MAX_LIMIT, METRIC_IDS, METRICS, TIERS, WEEK, wee
 import { changelogTags, changeTags } from './changelogtags.js';
 import { cleanPages, GRANTS, insider, LINK_MINUTES, linkCookie, links, newLink, postBody, revokeLink } from './insiders.js';
 import { messages, sendMessage } from './messages.js';
-import { chosenPartners, forgetPartners, ON_JOIN } from './partners.js';
+import { chosenPartners, forgetPartners, JOIN_MAX, ON_JOIN } from './partners.js';
 import { changePerformance, performance } from './performance.js';
 
 const ROOT = '/internal';
@@ -245,7 +245,7 @@ async function partnerLists(env, me) {
     chosenPartners(env), env.DIRECTORY.prepare('SELECT id, slug, name, public FROM servers WHERE closed_at IS NULL AND public = 1 ORDER BY name COLLATE NOCASE').all(),
   ]);
   const plain = (list) => list.map((r) => ({ id: r.id, slug: r.slug, name: r.name, public: !!r.public && !r.closed_at }));
-  return { me: { email: me.email, edit: me.edit }, max: ON_JOIN, custom, home: plain(home), join: plain(join), servers: plain(results) };
+  return { me: { email: me.email, edit: me.edit }, max: JOIN_MAX, first: ON_JOIN, custom, home: plain(home), join: plain(join), servers: plain(results) };
 }
 
 async function changePartners(env, me, b) {
@@ -260,7 +260,7 @@ async function changePartners(env, me, b) {
     await env.DIRECTORY.prepare("DELETE FROM site_settings WHERE key = 'join_partners'").run();
   } else {
     if (!ids(b.join)) return json({ error: 'expected join: a list of servers' }, 400);
-    if (b.join.length > ON_JOIN) return json({ error: `Only ${ON_JOIN} fit on that page.` }, 400);
+    if (b.join.length > JOIN_MAX) return json({ error: `Only ${JOIN_MAX} fit on that page.` }, 400);
     // (one that's there already may stay, and be moved, while it's private: it just doesn't show)
     const can = new Set([...lists.servers, ...lists.home.filter((s) => s.public), ...lists.join].map((s) => s.id));
     if (!b.join.every((id) => can.has(id))) return json({ error: 'Only a public server can be there.' }, 409);

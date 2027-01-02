@@ -5,7 +5,7 @@
 // said. That's all there is of a server here; its stats are on its own pages, for whoever may see those. Edit opens a server's row:
 // its tier, limits of its own in place of the tier's, and whether its banner is on the home page.
 // Its other parts: Servers (/internal/servers/all), when each was made, linked and last heard from, and whether it's being deleted;
-// Partners (/internal/servers/partners), the order of the servers on the front page, and which two are on /join;
+// Partners (/internal/servers/partners), the order of the servers on the front page, and which are on /join;
 // and Messages (/internal/servers/messages), an email to a server's owners, whose addresses are never shown (src/site/messages.js).
 // Changelog: every commit to the repository, read from GitHub by this browser, with filters. A commit's lines in CHANGELOG.md open under it.
 // Roles: which accounts may see which of the internal pages, and who may change servers, and temporary links to the rest. Super admins only.
@@ -336,8 +336,8 @@
           h('p', { class: 'sa-note' }, 'To add or remove one, press Edit on its row in ', h('a', { href: '/internal/servers', text: 'Limits' }), '.')),
         card('View a linked server', '/join, under the form', P.join.length ? list('join', P.join, true) : h('p', { class: 'sa-note', text: 'No partners are shown there.' }),
           edit ? h('div', { class: 'in-tools in-add' }, joined.length < P.max ? pick : h('span', { class: 'sa-note', text: `${P.max} fit. Remove one to add another.` }),
-            P.custom ? h('button', { type: 'button', class: 'btn btn-quiet', text: 'Use the front page’s first two', onclick: () => send({ join: null }) }) : null) : null,
-          P.custom ? null : h('p', { class: 'sa-note', text: 'These are the front page’s first two, until you change something here.' }))));
+            P.custom ? h('button', { type: 'button', class: 'btn btn-quiet', text: 'Use the front page’s', onclick: () => send({ join: null }) }) : null) : null,
+          h('p', { class: 'sa-note', text: `The first ${P.first} show at once, the rest under “View more…”.${P.custom ? '' : ' These are the front page’s, until you change something here.'}` }))));
     // the button that was pressed keeps the focus, or the other one when its server can't go further
     if (focus) {
       const at = (f) => main.querySelector(`[data-at="${f}"]:not(:disabled)`);

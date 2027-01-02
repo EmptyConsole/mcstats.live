@@ -240,8 +240,16 @@
       linkNote ? h('p', { class: 'site-err join-note', role: 'alert', text: linkNote }) : null,
       h('p', { class: 'site-sub', text: 'Have a join link? Just open it.' }),
       form, members);
-    // two of our partners, which the Worker put on the page (src/site/partners.js), stay under the form
-    main.replaceChildren(h('div', { class: 'join-stage' }, back, card, document.getElementById('join-partners')));
+    // our partners, which the Worker put on the page (src/site/partners.js), stay under the form; "View more…" opens the rest
+    const partners = document.getElementById('join-partners');
+    const more = partners?.querySelector('.join-partners-more');
+    more?.addEventListener('click', () => {
+      const rest = partners.querySelector('.join-partners-rest');
+      rest.hidden = false;
+      rest.querySelector('a').focus({ preventScroll: true });
+      more.remove();
+    });
+    main.replaceChildren(h('div', { class: 'join-stage' }, back, card, partners));
     (given ? pass : name).focus();
     // sent here with a server's address: if this browser can see it after all (a member, say), it goes on in
     if (given) canView(slugOf(given)).then((open) => { if (open && !pass.value) location.replace(open); });
