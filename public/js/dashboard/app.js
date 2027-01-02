@@ -340,7 +340,7 @@ try {
 const isNetwork = () => BK.list.length > 1 && !DUMMY;
 const bkOf = (id) => BK.list.find((b) => b.id === (id ?? ''));
 // what's read per backend: these answer ?backend= with one server's figures
-const BK_PATHS = /^\/api\/(status|player\/[\w-]+|blocks\/top|insights|leaderboard|snapshots|hourly|sessions|mobkills|combat|combat\/log|chat|chat\/search|rpg\/(player|summary)|pvp\/\w+|fishing\/\w+|money\/\w+)(\?|$)/;
+const BK_PATHS = /^\/api\/(status|player\/[\w-]+|blocks\/top|insights|leaderboard|snapshots|hourly|sessions|mobkills|combat|combat\/log|chat|chat\/search|rpg\/(player|summary)|pvp\/\w+|fishing\/\w+|money\/\w+|bolt\/\w+)(\?|$)/;
 // a small coloured tag saying which server something happened on, on a network (null otherwise, or for one
 // server's own page when that's the one picked)
 // ('*': on all of them at once, src/stats/backends.js EVERYWHERE)
@@ -712,12 +712,13 @@ $('#name-toggle').addEventListener('click', (e) => {
 //   combatSeries()         -> [{ key, label, color, is(death) }]  parts of their own in the Combat chart's bars, ahead
 //                             of the site's (a death counts in the first part it fits)
 //   combatBoard(server)    -> { label, note, servers?, loading?, title?, players: [{ name, kills, deaths, kd, active?, …more }], cols: [{ key,
-//                             label, hint, first (1 or -1), text(p), title?(p), bar? }], first?: true } | null
+//                             label, hint, first (1 or -1), text(p), title?(p), bar?, wide? }], first?: true, sort? } | null
 //                             a count of its own the Combat leaderboard can show instead of the death log's (a switch
 //                             in its heading; first: it opens on this one unless the visitor picked otherwise). On a
 //                             network, servers: the ids of those it has numbers from. With several, each has a button, and the
 //                             board is asked again for the one picked; loading: true until it has that one's (then
-//                             redrawCombatBoard()). Players' numbers on two servers are never added together
+//                             redrawCombatBoard()). Players' numbers on two servers are never added together. sort: the
+//                             column it's sorted by until the visitor picks one (else kills). wide: a column left out on a phone
 //   fromGear               (not a hook: a property) true when it reads the gear it's given: on a network it then gets what they
 //                             had on a server it's for (gearFor)
 //   layoutNames            (not a hook: a property) { extension?: [name, note], extensionwide?: [name, note] }: what
@@ -797,6 +798,8 @@ function setUpExtensions() {
       redrawCombatBoard: () => renderCombatLeaderboard(),
       // a table of ranked players, a card's switch between a network's servers, and a server's small colored tag
       topTable, serverSwitch, serverTag: (id) => bkTag(id),
+      // whether this is a network showing its servers, and the one that's picked (null: all of them)
+      network: () => ({ on: isNetwork(), picked: BK.on }),
     });
   }
 }
@@ -9172,6 +9175,7 @@ function renderCombatLeaderboard() {
   if (from.length > 1) board = askExtension(board.ext, 'combatBoard', boardServer.mode()) || { ...board, players: [] };
   const only = from.length === 1 ? `${bkOf(from[0]).name} · ` : '';
   const cols = ext ? [COMBAT_COLS[0], ...board.cols] : COMBAT_COLS;
+  if (ext && board.sort && !recall('combatSort')) combat.sort = { key: board.sort, dir: -1 };
   if (!cols.some((c) => c.key === combat.sort.key)) combat.sort = { key: cols[1].key, dir: -1 };
   const players = sortCombat(ext ? board.players.map((p) => ({ ...p, key: p.name.toLowerCase() })) : combatPlayers(boardServer.rows(v.rows)));
   const { key, dir } = combat.sort;
@@ -9201,7 +9205,7 @@ function renderCombatLeaderboard() {
       root.scrollTop = 0;
       renderCombatLeaderboard();
     });
-    head.append(el('th', { class: `sortable${c.key === 'name' ? '' : ' num'}${on ? ' sorted' : ''}`, 'aria-sort': on ? (dir < 0 ? 'descending' : 'ascending') : 'none',
+    head.append(el('th', { class: `sortable${c.key === 'name' ? '' : ' num'}${on ? ' sorted' : ''}${c.wide && !on ? ' cb-wide' : ''}`, 'aria-sort': on ? (dir < 0 ? 'descending' : 'ascending') : 'none',
       // on a phone the number columns are as narrow as the English words; a longer one (Убийства, Éliminations) says how long it is
       style: c.key !== 'name' && btn.textContent.length > 6 ? `--len:${btn.textContent.length}` : null }, btn));
   }
@@ -9213,7 +9217,7 @@ function renderCombatLeaderboard() {
     const quiet = !combatActive(p);
     const link = teamName(playerLink(el('a', { text: shownName(p.name) }), uuid, p.name), p.name);
     delete link.dataset.card; // a click goes straight to their page, like the activity leaderboard
-    const cell = (k, text, title) => el('td', { class: `num${k === key ? ' sorted' : ''}${quiet || text === '0' || text === '–' ? ' zero' : ''}`, text, ...(title && { title }) });
+    const cell = (k, text, title) => el('td', { class: `num${k === key ? ' sorted' : ''}${k !== key && cols.find((c) => c.key === k)?.wide ? ' cb-wide' : ''}${quiet || text === '0' || text === '–' ? ' zero' : ''}`, text, ...(title && { title }) });
     const barCls = cols.find((c) => c.key === barKey)?.bar || (barKey === 'deaths' ? 'bar-deaths' : team ? `team-${team}` : '');
     const cells = ext
       ? board.cols.map((c) => cell(c.key, c.text(p), c.title?.(p) || null))

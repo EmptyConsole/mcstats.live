@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-02 · ShyGuyGameDev
+## 2027-01-02 · ShyGuyGameDev · 2x commits
+
+### Combat: Elo, wins and win streaks from Bolt, a new extension for practice servers
+
+#### Website
+
+- A new extension, **Bolt Practice Stats**, for practice servers with Refine Development's Bolt: the Combat leaderboard can show its Elo, wins, ranked wins, win streaks, kills and K/D (needs mod 2.40.0, the Paper plugin and PlaceholderAPI).
+- It switches itself on for the server that sends them, and the leaderboard opens on it when that server is picked.
 
 ### Player pages: hearts, when someone doesn't have the normal ten
 

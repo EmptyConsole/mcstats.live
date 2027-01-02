@@ -43,6 +43,7 @@ import * as luckpermsServer from '../../public/extensions/luckperms/server.js';
 import * as wysterncombatServer from '../../public/extensions/wysterncombat/server.js';
 import * as wysternfishingServer from '../../public/extensions/wysternfishing/server.js';
 import * as wysternclassesServer from '../../public/extensions/wysternclasses/server.js';
+import * as boltpracticeServer from '../../public/extensions/boltpractice/server.js';
 import * as vaultmoneyServer from '../../public/extensions/vaultmoney/server.js';
 
 // The choices of a place's own amounts (an Amounts setting's `under` ones): as its extension's Amounts (blank), short
@@ -157,6 +158,15 @@ export const EXTENSIONS = {
     styles: ['/extensions/wysternclasses/extension.css'],
     server: wysternclassesServer,
     // switched on by itself, once, by the first upload from a server with WysternClasses (src/stats/gear.js, server.wants)
+    auto: true,
+  },
+  boltpractice: {
+    name: 'Bolt Practice Stats',
+    about: 'For practice servers with Refine Development’s Bolt plugin: Elo, wins, win streaks and K/D on the Combat page. Needs the Paper plugin (mod 2.40.0) and PlaceholderAPI; switched on by itself the first time it reports them.',
+    scripts: ['/extensions/boltpractice/extension.js'],
+    styles: [],
+    server: boltpracticeServer,
+    // switched on by itself, once, by the first upload with Bolt's numbers (src/stats/gear.js, server.wants)
     auto: true,
   },
   vaultmoney: {

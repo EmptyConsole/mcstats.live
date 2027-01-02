@@ -2227,6 +2227,7 @@ a.pcb-who:hover { text-decoration: underline; }
 @media (max-width: 560px) {
   /* narrow: tighter number columns, and only the sorted heading keeps its arrow, so names have room */
   .cb-table th:first-child { width: 22px; }
+  .cb-table .cb-wide { display: none; }
   .cb-table th.num { width: 46px; }
   .cb-table th.num:nth-child(4) { width: 58px; }
   .cb-table th.num:nth-child(5) { width: 50px; }

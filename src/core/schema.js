@@ -1051,6 +1051,21 @@ export const MIGRATIONS = [
       for (const c of ['mined', 'placed']) if (!hasColumn(sql, 'backend_mob_hours', c)) sql.exec(`ALTER TABLE backend_mob_hours ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`);
     },
   },
+  {
+    // Practice stats from Bolt (the Bolt Practice Stats extension, public/extensions/boltpractice/server.js; mod 2.40.0, Paper with
+    // PlaceholderAPI): each player's latest on each server of a network.
+    v: 42,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS bolt_backends (
+        name     TEXT NOT NULL,
+        backend  TEXT NOT NULL,
+        uuid     TEXT,
+        ts       INTEGER NOT NULL,
+        data     TEXT NOT NULL,
+        PRIMARY KEY (name, backend)
+      )`);
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the
