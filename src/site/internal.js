@@ -22,8 +22,9 @@
 //                                  exempt: its page is never deleted for being unused
 //                                  expiry: where it is on the way to being deleted, null when it isn't (src/accounts/expiry.js expiryReport)
 //   POST /api/internal/servers     { id, tier?, limits?: { metric: number | null }, featured?, exempt? }   null: back to its tier's own
-//   GET  /api/internal/partners    { me, max, first, custom, home: [{ id, slug, name, public }], join: [the same], servers: every public one }
+//   GET  /api/internal/partners    { me, max, first, custom, tags, home: [{ id, slug, name, public }], join: [the same], servers: every public one }
 //   POST /api/internal/partners    { home: [ids, all of them] } | { join: [ids, at most max] | null }   null: the front page's
+//                                | { tags: bool }   whether the front page's banners say cracked or premium
 //   GET, POST /api/internal/messages   see src/site/messages.js
 //   GET  /api/internal/changelog   { edit, reviewed, picked } | POST { sha, tags: [] | null }   the commits' tags: src/site/changelogtags.js
 //   GET  /api/internal/roles       { supers, people: [{ email, pages, edit, added_by, added_at, has_account }] }
@@ -241,11 +242,11 @@ async function changeServer(env, me, b) {
 /* ---------- partners: which are on the front page and /join, and in what order (src/site/partners.js) ---------- */
 
 async function partnerLists(env, me) {
-  const [{ home, join, custom }, { results }] = await Promise.all([
+  const [{ home, join, custom, tags }, { results }] = await Promise.all([
     chosenPartners(env), env.DIRECTORY.prepare('SELECT id, slug, name, public FROM servers WHERE closed_at IS NULL AND public = 1 ORDER BY name COLLATE NOCASE').all(),
   ]);
   const plain = (list) => list.map((r) => ({ id: r.id, slug: r.slug, name: r.name, public: !!r.public && !r.closed_at }));
-  return { me: { email: me.email, edit: me.edit }, max: JOIN_MAX, first: ON_JOIN, custom, home: plain(home), join: plain(join), servers: plain(results) };
+  return { me: { email: me.email, edit: me.edit }, max: JOIN_MAX, first: ON_JOIN, custom, tags, home: plain(home), join: plain(join), servers: plain(results) };
 }
 
 async function changePartners(env, me, b) {
@@ -256,6 +257,10 @@ async function changePartners(env, me, b) {
     if (!ids(b.home)) return json({ error: 'expected home: a list of servers' }, 400);
     if (b.home.length !== lists.home.length || !lists.home.every((s) => b.home.includes(s.id))) return json({ error: 'The partners on the front page changed meanwhile. Reload the page.' }, 409);
     if (b.home.length) await env.DIRECTORY.batch(b.home.map((id, i) => env.DIRECTORY.prepare('UPDATE server_limits SET position = ? WHERE server_id = ?').bind(i + 1, id)));
+  } else if (b.tags !== undefined) {
+    if (typeof b.tags !== 'boolean') return json({ error: 'expected tags: true or false' }, 400);
+    await env.DIRECTORY.prepare("INSERT INTO site_settings (key, value, set_by, set_at) VALUES ('partner_tags', ?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = excluded.value, set_by = excluded.set_by, set_at = excluded.set_at")
+      .bind(b.tags ? '1' : '0', me.email, now()).run();
   } else if (b.join === null) {
     await env.DIRECTORY.prepare("DELETE FROM site_settings WHERE key = 'join_partners'").run();
   } else {
@@ -268,7 +273,8 @@ async function changePartners(env, me, b) {
       .bind(JSON.stringify(b.join), me.email, now()).run();
   }
   forgetPartners();
-  console.log(`internal: ${me.email} set the partners on ${b.home ? 'the front page' : '/join'} to ${JSON.stringify(b.home ?? b.join)}`);
+  console.log(b.tags !== undefined ? `internal: ${me.email} turned the partners' cracked/premium tags ${b.tags ? 'on' : 'off'}`
+    : `internal: ${me.email} set the partners on ${b.home ? 'the front page' : '/join'} to ${JSON.stringify(b.home ?? b.join)}`);
   return json({ ok: true, ...(await partnerLists(env, me)) });
 }
 

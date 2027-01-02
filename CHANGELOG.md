@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · automagicle
+## 2027-01-01 · automagicle · 2x commits
+
+### Home page: every partner's banner has the cracked/premium lock, with a switch for it on the Partners page
+
+#### Website
+
+- Fixed: under **Our partners** on the home page, PC SMP's banner had no cracked/premium lock. Every partner's banner has it now, once players have joined the server.
+- Internal → Servers and limits → **Partners**: **Show cracked/premium locks** shows or hides the locks on all of the home page's banners.
 
 ### View a linked server: three partners under the form, and a View more button for the rest
 

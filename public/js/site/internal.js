@@ -5,7 +5,7 @@
 // said. That's all there is of a server here; its stats are on its own pages, for whoever may see those. Edit opens a server's row:
 // its tier, limits of its own in place of the tier's, and whether its banner is on the home page.
 // Its other parts: Servers (/internal/servers/all), when each was made, linked and last heard from, and whether it's being deleted;
-// Partners (/internal/servers/partners), the order of the servers on the front page, and which are on /join;
+// Partners (/internal/servers/partners), the order of the servers on the front page, whether they say cracked or premium, and which are on /join;
 // and Messages (/internal/servers/messages), an email to a server's owners, whose addresses are never shown (src/site/messages.js).
 // Changelog: every commit to the repository, read from GitHub by this browser, with filters. A commit's lines in CHANGELOG.md open under it.
 // Roles: which accounts may see which of the internal pages, and who may change servers, and temporary links to the rest. Super admins only.
@@ -310,7 +310,7 @@
     const err = h('p', { class: 'sa-err', role: 'alert', text: said, hidden: !said });
     // everything waits while one change is saved, so two clicks can't cross
     const send = async (body, then) => {
-      for (const b of main.querySelectorAll('button, select')) b.disabled = true;
+      for (const b of main.querySelectorAll('button, select, input')) b.disabled = true;
       try { P = await api('/api/internal/partners', body); renderPartners('', then); } catch (e) { renderPartners(e.message, then); }
     };
     // a list in its order, with buttons to move each one (and take it off, where that's done here)
@@ -328,11 +328,14 @@
     const more = P.servers.filter((s) => !joined.includes(s.id));
     const pick = h('select', { class: 'adm-input', 'aria-label': 'Server to add' }, h('option', { value: '', text: 'Add a public server…' }), ...more.map((s) => h('option', { value: s.id, text: `${s.name} (/${s.slug})` })));
     pick.addEventListener('change', () => { if (pick.value) send({ join: [...joined, pick.value] }); });
+    const tags = h('input', { type: 'checkbox', 'data-at': 'tags', disabled: !edit, onchange: () => send({ tags: tags.checked }, 'tags') });
+    tags.checked = P.tags;
     main.replaceChildren(
       head('Servers and limits', h('span', { text: 'Which partners are shown, and in what order. The site follows within a minute.' })),
       parts('partners'), err,
       h('div', { class: 'grid2' },
         card('Front page', '“Our partners”', P.home.length ? list('home', P.home, false) : h('p', { class: 'sa-note', text: 'No partners are on the front page.' }),
+          h('label', { class: 'adm-check', style: 'margin-top:10px' }, tags, 'Show cracked/premium locks'),
           h('p', { class: 'sa-note' }, 'To add or remove one, press Edit on its row in ', h('a', { href: '/internal/servers', text: 'Limits' }), '.')),
         card('View a linked server', '/join, under the form', P.join.length ? list('join', P.join, true) : h('p', { class: 'sa-note', text: 'No partners are shown there.' }),
           edit ? h('div', { class: 'in-tools in-add' }, joined.length < P.max ? pick : h('span', { class: 'sa-note', text: `${P.max} fit. Remove one to add another.` }),

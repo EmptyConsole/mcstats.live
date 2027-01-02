@@ -16,6 +16,7 @@ const NETWORK_TABLES = ['backends', 'backend_online', 'stints', 'snapshot_backen
 const STATS_TABLES = ['player_stats', 'stat_hours', 'perf', 'backend_stats', 'backend_mob_hours'];
 import { SETTING_RE, tenantEnv } from './tenantenv.js';
 import { handleApi } from './api.js';
+import { accountMode } from '../stats/cracked.js';
 import { poll, softwareFrom } from '../stats/poll.js';
 import { fillGaps } from '../stats/gapfill.js';
 import { prunePerf } from '../stats/perf.js';
@@ -993,7 +994,10 @@ export class Tenant extends DurableObject {
   // For its banner on the site's home page (src/site/partners.js): what its admins wrote for its own page. Null unless it's public.
   async banner() {
     const { PUBLIC, ABOUT, MC_SERVER, ICON_AT } = this.settings;
-    return PUBLIC === '1' ? { about: ABOUT || '', address: MC_SERVER || '', icon_at: ICON_AT || null } : null;
+    if (PUBLIC !== '1') return null;
+    // (the banner shows without its cracked/premium tag rather than not at all)
+    const accounts = await accountMode(this.db).catch((err) => { console.error('banner:', err.message); return null; });
+    return { about: ABOUT || '', address: MC_SERVER || '', icon_at: ICON_AT || null, accounts };
   }
 
   // For the site analytics (src/site/census.js): what this server amounts to, in counts. Its members' emails go out

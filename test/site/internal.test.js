@@ -309,6 +309,37 @@ describe('servers and limits', () => {
     }
   });
 
+  it('says cracked or premium on every banner on the home page, unless that’s switched off', async () => {
+    const t = await makeServer('in-tagged');
+    await call(`/${t.slug}/api/admin/server`, { method: 'POST', cookie: t.cookie, body: { public: true } });
+    await post('servers', { id: t.id, featured: true });
+    const tags = async () => { forgetPartners(); return [...(await (await call('/')).text()).matchAll(/<article class="home-partner" data-server="([^"]+)"[\s\S]*?<\/article>/g)].map((m) => [m[1], m[0].match(/home-partner-auth" data-kind="(\w+)"/)?.[1] ?? null]); };
+    const hand = [[BY_HAND[0], 'cracked'], [BY_HAND[1], 'premium']];
+    const seen = (uuid) => runInDurableObject(env.TENANT.get(env.TENANT.idFromName(t.id)), (o) => {
+      o.ctx.storage.sql.exec('DELETE FROM cache');
+      o.ctx.storage.sql.exec('INSERT INTO players (uuid, name, first_seen) VALUES (?, ?, 1)', uuid, `P${uuid[14]}`);
+    });
+    try {
+      expect(await tags()).toEqual([...hand, [t.id, null]]); // nobody to tell by yet
+      await seen('00000000-0000-4000-8000-000000000001');
+      expect(await tags()).toEqual([...hand, [t.id, 'premium']]);
+      await seen('00000000-0000-3000-8000-000000000002');
+      expect(await tags()).toEqual([...hand, [t.id, 'cracked']]);
+      expect((await post('partners', { tags: 'no' })).status).toBe(400);
+      expect((await post('partners', { tags: false }, t.cookie)).status).toBe(403);
+      expect(await (await post('partners', { tags: false })).json()).toMatchObject({ tags: false });
+      expect((await tags()).map((x) => x[1])).toEqual([null, null, null]);
+      const html = await (await call('/')).text();
+      expect(html).not.toContain('auth-tip');
+      expect(html).toContain('See it on Eaglercraft'); // the rest of the banner stays
+      expect(await (await post('partners', { tags: true })).json()).toMatchObject({ tags: true });
+      expect(await tags()).toEqual([...hand, [t.id, 'cracked']]);
+    } finally {
+      await post('servers', { id: t.id, featured: false });
+      forgetPartners();
+    }
+  });
+
   it('puts the partners on the home page in the order chosen, and any two public servers on /join', async () => {
     const on = async (path, what) => { forgetPartners(); return [...(await (await call(path)).text()).matchAll(new RegExp(`<(?:article|a) class="${what}" data-server="([^"]+)"`, 'g'))].map((m) => m[1]); };
     const home = () => on('/', 'home-partner'), join = () => on('/join', 'join-partner');
