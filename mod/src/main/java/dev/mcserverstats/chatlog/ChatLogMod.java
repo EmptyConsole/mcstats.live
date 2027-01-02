@@ -195,7 +195,10 @@ public final class ChatLogMod {
 		// custom items' looks from the server's resource pack (2.5.0), whose pictures go up when the dashboard asks
 		packLooks = new PackLooks(dir.resolve("mcstats-pack-cache"), uploader::config, agent);
 		GearReporter.looks = packLooks;
-		uploader.packAssets(packLooks::asset);
+		uploader.packAssets(sha -> {
+			PackLooks.Asset skin = gear.eagler().asset(sha);
+			return skin != null ? skin : packLooks.asset(sha);
+		});
 		// players connect their mcstats account in game (2.3.0), to chat as themselves from the website
 		McstatsCommands.load(dir.resolve("mcstats-commands-off.txt")); // the ones switched off on the dashboard (2.4.0)
 		menus = new McstatsMenus(profiles, this::page, new Accounts(link));
@@ -238,6 +241,7 @@ public final class ChatLogMod {
 		current = s;
 		uploader.start();
 		packLooks.started(s);
+		gear.eagler().start(s);
 		uploader.add("server", null, null, null, null, "Server started");
 		link.start();
 		advancements.sendTree(s);
@@ -262,6 +266,7 @@ public final class ChatLogMod {
 		uploader.stop(true);
 		updater.stop();
 		packLooks.stop();
+		gear.eagler().stop();
 		this.server = null;
 		current = null;
 	}
@@ -281,6 +286,7 @@ public final class ChatLogMod {
 		uploader.stop(false);
 		updater.stop();
 		packLooks.stop();
+		gear.eagler().stop();
 		this.server = null;
 		if (current == s) current = null;
 		if (instance == this) instance = null;
@@ -295,6 +301,7 @@ public final class ChatLogMod {
 		current = s;
 		uploader.start();
 		packLooks.started(s);
+		gear.eagler().start(s);
 		link.start();
 		advancements.sendTree(s);
 		notice.started();

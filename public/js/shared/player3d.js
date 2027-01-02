@@ -57,12 +57,18 @@ function pixelTexture(source) {
 // preset: one of the game's own skins ({ path: 'entity/player/slim/alex', slim: true }) instead of the player's.
 // own: the skin the server itself gives them ({ hash, slim? }, from the mod's gear report, mod 2.13.0): what other
 // players see, a skin plugin's included, so it comes before a lookup by name.
+// Or the one they wear in Eaglercraft (mod 2.41.0, src/stats/eaglerskins.js): { own: <SHA-1>, slim? }, or { preset } for one of its
+// built-in ones, which is drawn as the Steve or Alex it's made from.
+const wornPreset = (n) => (n < 18 && n % 2 ? { path: 'entity/player/slim/alex', slim: true } : { path: 'entity/player/wide/steve' });
 async function loadSkin(name, uuid, preset, own) {
+  if (!preset && Number.isInteger(own?.preset)) preset = wornPreset(own.preset);
   let model = 'classic';
   let img = null;
   if (preset) {
     img = await loadImage(TEX(preset.path));
     model = preset.slim ? 'slim' : 'classic';
+  } else if (/^[0-9a-f]{40}$/.test(own?.own) && (img = await loadImage(`${BASE()}/api/worn/${own.own}.png`))) {
+    model = own.slim ? 'slim' : 'classic';
   } else if (own?.hash && /^[0-9a-f]{16,80}$/.test(own.hash)
     && (img = await loadImage(`${BASE()}/api/skull/${own.hash}`))) {
     model = own.slim ? 'slim' : 'classic';

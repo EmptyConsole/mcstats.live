@@ -1,3 +1,4 @@
+import { serveWorn, serveWornHead } from '../stats/eaglerskins.js';
 import { signedIn } from '../accounts/auth.js';
 import { POLL_SECONDS } from '../stats/poll.js';
 import { chatPlayers, ingestChat, playerChat, readChat, searchChat } from '../stats/chat.js';
@@ -225,6 +226,11 @@ export async function handleApi(request, env, url, ctx) {
   // custom items: the server's resource pack's own textures and models, and the skins player heads show (src/stats/pack.js)
   const pack = url.pathname.match(/^\/api\/pack\/([0-9a-f]{40})$/);
   if (pack) return servePack(env, pack[1]);
+  // the skins players wear in Eaglercraft, and the heads on them (src/stats/eaglerskins.js)
+  const worn = url.pathname.match(/^\/api\/worn\/([0-9a-f]{40})\.png$/);
+  if (worn) return serveWorn(env, worn[1]);
+  const wornHead = url.pathname.match(/^\/api\/worn\/head\/([0-9a-f]{40}|preset-\d{1,2})\.png$/);
+  if (wornHead) return serveWornHead(env, wornHead[1]);
   const skull = url.pathname.match(/^\/api\/skull\/([0-9a-f]{16,80})$/);
   if (skull) return serveSkull(skull[1]);
 

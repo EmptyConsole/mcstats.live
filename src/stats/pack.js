@@ -11,6 +11,7 @@
 // address); GET /api/skull/<id> fetches that skin from Mojang for the 3D model (player3d.js).
 
 import { json, ingestDenied } from '../core/util.js';
+import { isWorn, keepSkin } from './eaglerskins.js';
 
 const MAX_BODY = 6 * 1024 * 1024; // base64 of up to ~4 MB
 const MAX_PNG = 1024 * 1024;
@@ -159,7 +160,7 @@ export async function ingestPack(request, env) {
   if (!Array.isArray(assets) || assets.length > 400) return json({ error: 'expected { assets: [...] }, at most 400' }, 400);
   const now = Math.floor(Date.now() / 1000);
   const rows = [];
-  let refused = 0;
+  let refused = 0, skins = 0;
   for (const a of assets) {
     if (!a || typeof a !== 'object' || typeof a.key !== 'string' || !SHA_RE.test(a.key) || typeof a.data !== 'string') { refused++; continue; }
     let bytes;
@@ -167,6 +168,11 @@ export async function ingestPack(request, env) {
     // named by its own SHA-1, so a file can't be passed off as another
     if (hex(await crypto.subtle.digest('SHA-1', bytes)) !== a.key) { refused++; continue; }
     if (a.type === 'png') {
+      // a skin worn in Eaglercraft comes the same way (src/stats/eaglerskins.js)
+      if (await isWorn(env.DB, a.key)) {
+        if (await keepSkin(env.DB, a.key, bytes, now)) skins++; else refused++;
+        continue;
+      }
       if (bytes.length > MAX_PNG || !isPng(bytes)) { refused++; continue; }
       rows.push(env.DB.prepare('INSERT OR IGNORE INTO pack_assets (key, kind, data, ts) VALUES (?, ?, ?, ?)').bind(a.key, 'png', bytes, now));
     } else if (a.type === 'json') {
@@ -180,7 +186,7 @@ export async function ingestPack(request, env) {
     } else refused++;
   }
   if (rows.length) await env.DB.batch(rows);
-  return json({ stored: rows.length, refused });
+  return json({ stored: rows.length + skins, refused });
 }
 
 // GET /api/pack/<sha1>: a file from the server's resource pack, for its own pages.

@@ -1066,6 +1066,17 @@ export const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // The pictures of skins Eaglercraft players uploaded, which only their own server has (src/stats/eaglerskins.js), by SHA-1.
+    v: 43,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS skin_images (
+        sha   TEXT PRIMARY KEY,
+        data  BLOB NOT NULL,
+        ts    INTEGER NOT NULL
+      )`);
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the

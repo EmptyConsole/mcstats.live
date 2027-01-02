@@ -63,7 +63,8 @@ Every player gets a page of their own:
 
 - Playtime, sessions, when they usually play, how many messages they've sent, and blocks mined and placed.
 - **Their character in 3D**, in their own skin, wearing the armor they last wore (trims, dyes and enchantment shimmer
-  included) and holding their best weapon. Hover over an item to see its in-game tooltip.
+  included) and holding their best weapon. Hover over an item to see its in-game tooltip. Skins uploaded in Eaglercraft
+  show too, on Paper servers.
 - **Custom items from your resource pack** look as they do in game.
 - **Their advancements**, laid out like the game's own advancements screen, with what they've earned and how far along
   they are.

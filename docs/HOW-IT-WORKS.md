@@ -2037,6 +2037,10 @@ it back; Liveview's own fullscreen doesn't count.
   server that lets in cracked accounts, has the head of the skin their own server gives them instead: gear uploads keep its hash in
   `skins`, a page on a server with any asks for the list (`/api/skins`, `headImg` in app.js), and `/api/head/<hash>.png` cuts the head from
   the skin (`src/pages/heads.js`). That address is the same for every server, needs no sign-in and never reaches a server's object.
+  An Eaglercraft player's skin (mod 2.41.0, `src/stats/eaglerskins.js`) is on no texture server, so its picture is kept in the server's
+  own `skin_images` for as long as somebody wears it, and read at that server's address, with its access rules: `/api/worn/<sha1>.png`
+  for the model and `/api/worn/head/<sha1>.png` for the head. The gear upload's answer asks for one that's missing, and it comes with the
+  resource pack's files. One of Eaglercraft's built-in skins is `preset-<number>`, drawn as Steve or Alex: its picture isn't ours to serve.
 - **3D player model**: player pages show the player in 3D with their skin, the armor they last wore (trims, leather dye
   and the enchantment shimmer included), their best weapon in the main hand (mace, then trident, sword, spear, axe,
   pickaxe, shovel; better material first) and, with the Egg SMP extension, their egg in the off hand (the one they carry, else their roster egg). It turns a

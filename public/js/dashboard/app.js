@@ -66,7 +66,8 @@ function putHead(img) {
     if (img.dataset.name !== name) return; // (it's somebody else's by now)
     delete img.dataset.fellBack;
     const own = ownHeads.of?.get(name);
-    img.src = own ? `/api/head/${own}.png` : head(name, size);
+    // (a skin worn in Eaglercraft is only on this server: its SHA-1, 40 long where Mojang's are longer, or `preset-<number>`)
+    img.src = !own ? head(name, size) : own.length === 40 || own.startsWith('preset-') ? `${BASE}/api/worn/head/${own}.png` : `/api/head/${own}.png`;
   };
   if (!ownHeads.of) loadOwnHeads();
   if (!ownHeads.of && ownHeads.ready) ownHeads.ready.then(put); else put();

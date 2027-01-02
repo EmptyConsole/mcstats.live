@@ -1,6 +1,7 @@
 // What each player last wore and carried, reported by the server mod (POST /api/ingest/gear) for the
 // 3D model on their page. Only the fields the dashboard uses are kept; everything is re-checked here.
 
+import { cleanWorn, missingSkins, wornName } from './eaglerskins.js';
 import { cleanTooltip } from './chat.js';
 import { json, UUID_RE, ingestDenied, RARE } from '../core/util.js';
 import { cleanLook, cleanSkull, lookRefs, missingAssets } from './pack.js';
@@ -70,7 +71,10 @@ function cleanReport(p) {
   // profile, so it's the skin other players see, a skin plugin's included (an offline-mode server's players have
   // none at Mojang). slim: 3-pixel arms.
   const skin = cleanSkull(p.skin?.hash);
-  if (skin) out.skin = { hash: skin, ...(p.skin.slim === true && { slim: true }) };
+  // (or the one they wear in Eaglercraft, mod 2.41.0: src/stats/eaglerskins.js)
+  const worn = cleanWorn(p.skin);
+  if (worn) out.skin = worn;
+  else if (skin) out.skin = { hash: skin, ...(p.skin.slim === true && { slim: true }) };
   // The most health they can have (mod 2.40.0), 20 normally: plugins like lifesteal ones give and take it. The game's own limit is 1024.
   if (Number.isFinite(p.max_health) && p.max_health > 0 && p.max_health <= 2048) out.max_health = Math.round(p.max_health * 10) / 10;
   for (const hand of ['mainhand', 'offhand']) {
@@ -146,6 +150,7 @@ export async function ingestGear(request, env) {
   let stored = 0;
   const kept = []; // what the extensions keep from it (src/pages/extensions.js `server`)
   const looks = [];
+  const skins = [];
   for (const p of players) {
     if (!p || typeof p !== 'object' || typeof p.name !== 'string' || !NAME_RE.test(p.name)) continue;
     if (!Number.isSafeInteger(p.ts) || p.ts > now + 5 * 60_000) continue;
@@ -156,7 +161,9 @@ export async function ingestGear(request, env) {
     if (before) rows.push(before.bind(p.name));
     rows.push(stmt.bind(...put));
     if (perServer) rows.push(perServer.bind(...put));
-    if (uuid && uuid[14] !== '4') rows.push(report.skin ? skin.bind(p.name, report.skin.hash, from, ts) : noSkin.bind(p.name, from, ts));
+    const worn = wornName(report.skin);
+    if (report.skin?.own) skins.push(report.skin.own);
+    if (worn || (uuid && uuid[14] !== '4')) rows.push(report.skin ? skin.bind(p.name, worn ?? report.skin.hash, from, ts) : noSkin.bind(p.name, from, ts));
     stored++;
     kept.push({ name: p.name, uuid, ts: Math.floor(p.ts / 1000), report: p });
     for (const it of [...Object.values(report.armor), report.mainhand, report.offhand, ...report.items, report.display?.mainhand, report.display?.offhand]) if (it?.look) looks.push(it.look);
@@ -171,7 +178,8 @@ export async function ingestGear(request, env) {
   // teams from MMOCore guilds or classes (src/stats/teamsync.js): kept in step with what these reports said
   if ((env.TEAM_SOURCE === 'guilds' || env.TEAM_SOURCE === 'classes') && kept.some((k) => k.report?.rpg)) await syncTeams(env).catch((err) => console.error('teams from guilds:', err.message));
   // the resource pack's files these looks use that aren't here yet: the mod uploads them next (src/stats/pack.js)
-  const need = await missingAssets(env.DB, lookRefs(looks)).catch(() => []);
+  // (and first the skins worn in Eaglercraft)
+  const need = [...await missingSkins(env.DB, skins).catch(() => []), ...await missingAssets(env.DB, lookRefs(looks)).catch(() => [])];
   return json({ stored, ...(need.length && { need }) });
 }
 
@@ -192,7 +200,8 @@ export async function gearFor(db, names) {
 // On a network, what they last had on each of its servers the pages show, and which of them their 3D model starts on:
 // { gears: [{ backend, ts, uuid, armor, … }] latest first, gear_server: its id, or null }. That's the one an admin picked
 // (Admin → Network, GEAR_SERVER), else the one they've played on most; where there's no gear of theirs from it, the next most
-// played that has any. One without their skin gets it from the latest that has it: on some networks only one server gives them it.
+// played that has any. One without their skin gets it from the latest that has it: on some networks only one server gives them it. One with a skin worn
+// in Eaglercraft gets the latest too, as it's the same player's on all of them and only the latest picture is kept.
 //   shown: the network's servers; played: theirs by time played, most first ([{ id }], from stints)
 export async function gearByServer(env, names, shown, played) {
   const { results } = await env.DB.prepare(
@@ -204,7 +213,7 @@ export async function gearByServer(env, names, shown, played) {
     try { all.push({ ts: r.ts, uuid: r.uuid, backend: r.backend, ...JSON.parse(r.data) }); } catch { /* not one we can read */ }
   }
   const skin = all.find((g) => g.skin)?.skin;
-  const gears = all.filter((g) => shown.some((b) => b.id === g.backend)).map((g) => (skin && !g.skin ? { ...g, skin } : g));
+  const gears = all.filter((g) => shown.some((b) => b.id === g.backend)).map((g) => (skin && (!g.skin || wornName(g.skin)) ? { ...g, skin } : g));
   const pick = env.GEAR_SERVER?.[0] === '=' ? [env.GEAR_SERVER.slice(1)] : [];
   const gear_server = [...pick, ...played.map((b) => b.id), ...gears.map((g) => g.backend)].find((id) => gears.some((g) => g.backend === id)) ?? null;
   return { gears, gear_server };

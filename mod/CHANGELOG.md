@@ -27,6 +27,20 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+# 2027-01-02 · automagicle
+
+## 2.41.0 (2027-01-02)
+
+Players who join with Eaglercraft (Minecraft in a browser) show in their own skin on the dashboard. Without Eaglercraft, nothing changes for you.
+
+### Eaglercraft skins (Paper)
+
+- **The skin a player uploaded in Eaglercraft** is on their 3D model, and its head is beside their name. Each player's shows once they next join. There's no extra plugin to install.
+- **Built-in Eaglercraft skins show as Steve or Alex**, since their pictures aren't ours to put on the website.
+- **Eaglercraft on your proxy** (EaglercraftXServer, on Velocity or BungeeCord): set `enable_backend_rpc_api` and `use_modernized_channel_names` to `true` in its settings and restart the proxy. Both are off to start with. If your servers also have EaglerXBackendRPC, check that it's set to the modernized channel names too. Tested on Velocity, not yet on BungeeCord.
+- **Eaglercraft on the Minecraft server itself** needs no settings. This way hasn't been tried on a real server yet, so tell us if skins don't show.
+- **On a network**, update the mod on each server Eaglercraft players join.
+
 # 2027-01-02 · ShyGuyGameDev
 
 ## 2.40.0 (2027-01-02)

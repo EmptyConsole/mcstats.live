@@ -24,7 +24,17 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-02 · automagicle · 3x commits
+## 2027-01-02 · automagicle · 4x commits
+
+### Mod 2.41.0: Eaglercraft players show in their own skin on the dashboard
+
+#### Website
+
+- **Player pages**: players who join with Eaglercraft (Minecraft in a browser) have the skin they uploaded there on their 3D model, and its head beside their name on the server's pages (needs mod 2.41.0, the Paper plugin). Those using one of Eaglercraft's built-in skins show as Steve or Alex.
+
+#### Mod 2.41.0
+
+- On Paper servers, sends the skins Eaglercraft players wear. If Eaglercraft is on your proxy, two of its settings have to be on. [Details](mod/CHANGELOG.md#2410-2027-01-02)
 
 ### Internal pages: Google Analytics is gone from all of them
 

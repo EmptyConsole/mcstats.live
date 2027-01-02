@@ -292,6 +292,20 @@ From 2.5.0:
 From 2.40.0 it also has `max_health`, the most health a player can have in half hearts, when that isn't the normal 20 (a lifesteal
 server's players). What a Health Boost effect adds isn't counted.
 
+#### Eaglercraft skins (2.41.0, Paper)
+
+The report also has the player's skin, from their game profile (2.13.0). Eaglercraft (Minecraft in a browser) doesn't put its skins
+there, so the Paper plugin asks Eaglercraft's own server plugin, EaglercraftXServer, for them:
+
+| Where Eaglercraft is | What it takes |
+| --- | --- |
+| On the proxy | `enable_backend_rpc_api` and `use_modernized_channel_names` set to `true` in its settings (both are off to start with), and a proxy restart. Tested on Velocity; not on BungeeCord |
+| On the proxy, with EaglerXBackendRPC on this server | The same, and EaglerXBackendRPC on the modernized channel names too. The skins are read from it |
+| On this Minecraft server | Nothing. Not tried on a real server yet |
+
+Nothing is sent to a proxy that hasn't said an Eaglercraft player is ready. A skin the player uploaded goes to `/api/ingest/pack` once, by
+its SHA-1, when the dashboard asks for it. One of Eaglercraft's built-in skins is only a number, and the dashboard shows Steve or Alex.
+
 ### Custom item looks
 
 An item or armor piece the server's resource pack draws differently is sent with how the pack draws it (2.5.0): its pictures and how
@@ -721,17 +735,17 @@ The first should say `Signature Verified Successfully`, the second `OK` beside y
 
 The signature says a jar came from us. To check that it was built from the code in this repository, build the same version and
 compare. The [Terms](https://mcstats.live/terms) allow building and decompiling the mod for this. You need Git and JDK 25
-(Eclipse Temurin is what releases are built with). For the Paper jar of 2.40.0 for Minecraft 1.21.4:
+(Eclipse Temurin is what releases are built with). For the Paper jar of 2.41.0 for Minecraft 1.21.4:
 
 ```bash
-git clone --branch v2.40.0 --depth 1 https://github.com/EmptyConsole/mcstats.live.git
+git clone --branch v2.41.0 --depth 1 https://github.com/EmptyConsole/mcstats.live.git
 cd mcstats.live/mod
 ./gradlew :paper-1.21.4:build      # Fabric: ./gradlew :1.21.4:build   Forge: ./gradlew -p forge :1.21.4:build
-shasum -a 256 paper/1.21.4/build/libs/mcstats-paper-2.40.0+mc1.21.4.jar
+shasum -a 256 paper/1.21.4/build/libs/mcstats-paper-2.41.0+mc1.21.4.jar
 ```
 
 The Fabric jar is in `versions/<mc>/build/libs/` and the Forge one in `forge/<mc>/build/libs/`. The SHA-256 should be the one for
-that jar in `mcstats-2.40.0-SHA256SUMS` on the [release](https://github.com/EmptyConsole/mcstats.live/releases), and the same as
+that jar in `mcstats-2.41.0-SHA256SUMS` on the [release](https://github.com/EmptyConsole/mcstats.live/releases), and the same as
 `shasum -a 256` gives for the jar on your server. If it isn't, first check the tag and the JDK, since another JDK can compile the same
 code to different bytes. If it still differs, tell us at consoleempty@gmail.com.
 

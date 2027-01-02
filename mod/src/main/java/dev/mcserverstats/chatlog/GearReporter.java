@@ -116,6 +116,7 @@ final class GearReporter {
 
 	private final Uploader uploader;
 	private final ProfileStore profiles;
+	private final EaglerSkins eagler = new EaglerSkins(this::soon); // what Eaglercraft players wear (2.41.0)
 	private final Map<UUID, Seen> seen = new HashMap<>();
 	private final Rounds rounds = new Rounds(CHECK_TICKS, BUDGET_NANOS);
 
@@ -123,11 +124,17 @@ final class GearReporter {
 		this.uploader = uploader;
 		this.profiles = profiles;
 		// a player changed how they're shown (/mcstats): send their report within a second, not the next minute
-		profiles.onChange(id -> {
-			Seen s = seen.get(id);
-			if (s != null) s.sentAt = 0;
-			rounds.soon(id, 20);
-		});
+		profiles.onChange(this::soon);
+	}
+
+	private void soon(UUID id) {
+		Seen s = seen.get(id);
+		if (s != null) s.sentAt = 0;
+		rounds.soon(id, 20);
+	}
+
+	EaglerSkins eagler() {
+		return eagler;
 	}
 
 	// Called at the end of every server tick.
@@ -146,6 +153,7 @@ final class GearReporter {
 	}
 
 	private void forgetLeavers(Set<UUID> online) {
+		eagler.forgetLeavers(online);
 		long now = System.currentTimeMillis();
 		seen.entrySet().removeIf(e -> {
 			if (online.contains(e.getKey())) e.getValue().onAt = now;
@@ -183,7 +191,7 @@ final class GearReporter {
 		uploader.addGear(id, report);
 	}
 
-	private static JsonObject report(ServerPlayer player, Seen s, long now) {
+	private JsonObject report(ServerPlayer player, Seen s, long now) {
 		JsonObject out = new JsonObject();
 		JsonObject armor = new JsonObject();
 		put(armor, "head", s, SLOTS_ARMOR, player.getItemBySlot(EquipmentSlot.HEAD), true);
@@ -256,7 +264,10 @@ final class GearReporter {
 		return d;
 	}
 
-	private static JsonObject skin(ServerPlayer player, Seen s) {
+	private JsonObject skin(ServerPlayer player, Seen s) {
+		// (an Eaglercraft player's own comes first: their game profile has none, or one the plugin gives all of them)
+		JsonObject worn = eagler.of(player);
+		if (worn != null) return worn;
 		PropertyMap properties = ItemData.properties(player.getGameProfile());
 		String from = null;
 		if (properties != null) {
