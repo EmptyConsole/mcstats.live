@@ -164,8 +164,8 @@ describe('the census of the servers', () => {
 describe('who can see it', () => {
   // (the pages themselves: test/site/internal.test.js)
   it('nobody signed out', async () => {
-    const page = await (await call('/internal/analytics')).text();
-    expect(page).toContain('/account?next=%2Finternal%2Fanalytics');
+    const page = await (await call('/internals/analytics')).text();
+    expect(page).toContain('/account?next=%2Finternals%2Fanalytics');
     expect(page).not.toContain('/join');
     const api = await call('/api/site-analytics/data');
     expect(api.status).toBe(403);
@@ -175,7 +175,7 @@ describe('who can see it', () => {
 
   it('and to a signed-in account that isn’t let in, even one that owns a server', async () => {
     const s = await makeServer('sa-owner');
-    const page = await call('/internal/analytics', { cookie: s.cookie });
+    const page = await call('/internals/analytics', { cookie: s.cookie });
     expect(page.status).toBe(403);
     expect(await page.text()).toContain(s.owner);
     expect((await call('/js/site/site-analytics.js', { cookie: s.cookie })).status).toBe(403);
@@ -184,7 +184,7 @@ describe('who can see it', () => {
 
   it('a super admin gets the page and its script, kept out of search engines', async () => {
     const op = await accountCookie(OPERATOR);
-    const page = await call('/internal/analytics', { cookie: op });
+    const page = await call('/internals/analytics', { cookie: op });
     expect(page.status).toBe(200);
     expect(page.headers.get('Content-Type')).toContain('text/html');
     expect(page.headers.get('X-Robots-Tag')).toContain('noindex');
@@ -204,7 +204,7 @@ describe('who can see it', () => {
 
     const d = await data(friend);
     expect(d.me).toEqual({ email: 'friend@example.org', super: false });
-    expect((await call('/internal/analytics', { cookie: friend })).status).toBe(200);
+    expect((await call('/internals/analytics', { cookie: friend })).status).toBe(200);
     expect((await call('/api/site-analytics/census', { method: 'POST', cookie: friend, body: {} })).status).toBe(200);
     expect((await call('/api/site-analytics/settings', { method: 'POST', cookie: friend, body: { tz: 'Europe/London' } })).status).toBe(403);
 

@@ -1,18 +1,19 @@
-// The site's internal pages, for those who run it. Nothing on the site links to them, search engines are told to keep out (the
+// The site's internal pages, for those who run it. Only the landing page's top bar links to them, for accounts that may see one
+// (public/js/site/site.js). Search engines are told to keep out (the
 // headers and tags here, and public/robots.txt), and anyone who isn't let in gets a plain "not authorized" (403).
 //
-//   GET  /internal                 on to the first page whoever asks may see
-//   GET  /internal/analytics       the site's own numbers (src/site/siteanalytics.js), at /site-analytics before
-//   GET  /internal/performance     how the site is doing on Cloudflare, and how much of the month's allowance is used (src/site/performance.js)
-//   GET  /internal/github          who has been committing (read from GitHub by the page itself)
-//   GET  /internal/servers         "Servers and limits": every server with its tier and what it has used of its limits
-//   GET  /internal/servers/all        its second part, Servers: when each was made, linked and last heard from, and whether it's being deleted
-//   GET  /internal/servers/partners   its third: which partners are on the front page and /join, and in what order
-//   GET  /internal/servers/messages   its fourth: an email to a server's owners, whose addresses aren't shown (src/site/messages.js)
-//   GET  /internal/changelog       every commit to the repository (read from GitHub by the page itself)
-//   GET  /internal/roles           who may see these pages: super admins only
-//   GET  /internal/link/<token>    a temporary link, made on Roles: lets a browser see every page but Roles until it runs out
-//   All of them are public/internal.html, with its tabs put in here; Site analytics and GitHub stats are drawn by public/js/site/site-analytics.js,
+//   GET  /internals                 on to the first page whoever asks may see
+//   GET  /internals/analytics       the site's own numbers (src/site/siteanalytics.js), at /site-analytics before
+//   GET  /internals/performance     how the site is doing on Cloudflare, and how much of the month's allowance is used (src/site/performance.js)
+//   GET  /internals/github          who has been committing (read from GitHub by the page itself)
+//   GET  /internals/servers         "Servers and limits": every server with its tier and what it has used of its limits
+//   GET  /internals/servers/all        its second part, Servers: when each was made, linked and last heard from, and whether it's being deleted
+//   GET  /internals/servers/partners   its third: which partners are on the front page and /join, and in what order
+//   GET  /internals/servers/messages   its fourth: an email to a server's owners, whose addresses aren't shown (src/site/messages.js)
+//   GET  /internals/changelog       every commit to the repository (read from GitHub by the page itself)
+//   GET  /internals/roles           who may see these pages: super admins only
+//   GET  /internals/link/<token>    a temporary link, made on Roles: lets a browser see every page but Roles until it runs out
+//   All of them are public/internals.html, with its tabs put in here; Site analytics and GitHub stats are drawn by public/js/site/site-analytics.js,
 //   Performance by public/js/site/performance.js and the others by public/js/site/internal.js. Those files are only for whoever may see a page of theirs.
 //
 //   GET  /api/internal/performance ?range=24h|7d|30d: see src/site/performance.js
@@ -52,18 +53,19 @@ import { messages, sendMessage } from './messages.js';
 import { bannerIps, chosenPartners, cleanIps, forgetPartners, IPS_KEY, IPS_MAX, JOIN_MAX, LABEL_MAX, ON_JOIN } from './partners.js';
 import { changePerformance, performance } from './performance.js';
 
-const ROOT = '/internal';
+const ROOT = '/internals';
 const TABS = { analytics: 'Site analytics', performance: 'Performance', github: 'GitHub stats', servers: 'Servers and limits', changelog: 'Changelog', roles: 'Roles' };
-const PARTS = { servers: ['all', 'partners', 'messages'] }; // a page's other parts, at /internal/<page>/<part>
+const PARTS = { servers: ['all', 'partners', 'messages'] }; // a page's other parts, at /internals/<page>/<part>
 const SCRIPTS = { '/js/site/site-analytics.js': ['analytics', 'github'], '/js/site/performance.js': ['performance'], '/js/site/internal.js': ['servers', 'changelog', 'roles'] };
 const OLD = '/site-analytics';
+const WAS = '/internal'; // where they all were before: the same page at ROOT, with whatever came after
 const LINK = `${ROOT}/link/`;
 const MAX_PEOPLE = 50;
 const now = () => Math.floor(Date.now() / 1000);
 const PRIVATE = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'same-origin' };
 
 // Whether a request is for one of the pages, their address from before, or their scripts (the API is matched separately).
-export const isInternalPage = (p) => [ROOT, OLD].some((r) => p === r || p.startsWith(`${r}/`) || p === `${r}.html`) || p in SCRIPTS;
+export const isInternalPage = (p) => [ROOT, WAS, OLD].some((r) => p === r || p.startsWith(`${r}/`) || p === `${r}.html`) || p in SCRIPTS;
 
 // What anyone else gets: that they aren't allowed here, and nothing about what the page holds.
 const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -108,6 +110,7 @@ const untilScript = (left) => `<script>(() => {
 export async function internalPage(request, env, url) {
   const p = url.pathname;
   if (p.startsWith(OLD)) return to(`${ROOT}/analytics`, 301);
+  if (p === WAS || p === `${WAS}.html` || p.startsWith(`${WAS}/`)) return to(ROOT + p.slice(WAS.length).replace(/^\.html$/, '') + url.search, 301);
   if (p.startsWith(LINK)) {
     const set = await linkCookie(env, p.slice(LINK.length));
     if (!set) return notAuthorized(url, (await accountOf(request, env))?.email ?? null);

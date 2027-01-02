@@ -1,4 +1,4 @@
-// /internal/performance: how the site is doing on Cloudflare, for those who run it (src/site/internal.js serves this file to nobody
+// /internals/performance: how the site is doing on Cloudflare, for those who run it (src/site/internal.js serves this file to nobody
 // else). Everything it shows comes from one answer, /api/internal/performance (src/site/performance.js, which says what each figure is).
 //
 // From the top: how it is right now and what this month will cost; what one request or object may use, and whether that ran out in the

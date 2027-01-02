@@ -14,7 +14,7 @@
 //                        server status lookup (src/site/status.js)
 //   /api/account/*       mcstats accounts: signing in and out, passwords (src/accounts/account.js)
 //   /api/discord/*       the Discord bot: Discord's interactions, adding it to a Discord server, player faces (src/discord/)
-//   /internal/*, /api/internal/*, /api/site-analytics/*  the pages for the site's operators: its own numbers, and every server's
+//   /internals/*, /api/internal/*, /api/site-analytics/*  the pages for the site's operators: its own numbers, and every server's
 //                        limits (src/site/internal.js, src/site/siteanalytics.js); anyone else is told they aren't
 //                        authorized. /site-analytics is where the numbers were. /api/site/visit counts devices
 //                        (public/js/analytics/visit.js) and /downloads/*.jar counts mod downloads for it

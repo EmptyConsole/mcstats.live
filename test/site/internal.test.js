@@ -20,14 +20,14 @@ describe('who gets in', () => {
     const s = await makeServer('in-owner');
     for (const cookie of ['', s.cookie]) {
       for (const p of ['', ...PAGES.map((x) => `/${x}`)]) {
-        const res = await call(`/internal${p}`, { cookie });
+        const res = await call(`/internals${p}`, { cookie });
         expect(res.status, p).toBe(403);
         expect(res.headers.get('X-Robots-Tag')).toContain('noindex');
         const html = await res.text();
         expect(html).toContain('Not authorized');
         expect(html).not.toContain('internal-tabs');
       }
-      for (const p of ['/internal.html', '/js/site/internal.js', '/js/site/site-analytics.js', '/api/internal/servers', '/api/internal/roles', '/api/site-analytics/days']) expect(await status(p, cookie), p).toBe(403);
+      for (const p of ['/internals.html', '/js/site/internal.js', '/js/site/site-analytics.js', '/api/internal/servers', '/api/internal/roles', '/api/site-analytics/days']) expect(await status(p, cookie), p).toBe(403);
       for (const what of ['servers', 'roles']) expect((await post(what, { id: s.id, tier: 'partner', email: s.owner, pages: ['servers'] }, cookie)).status).toBe(403);
     }
   });
@@ -36,24 +36,38 @@ describe('who gets in', () => {
     for (const p of ['/site-analytics', '/site-analytics.html', '/site-analytics/']) {
       const res = await call(p);
       expect(res.status, p).toBe(301);
-      expect(res.headers.get('Location')).toBe('/internal/analytics');
+      expect(res.headers.get('Location')).toBe('/internals/analytics');
       expect(res.headers.get('X-Robots-Tag')).toContain('noindex');
+    }
+    for (const [p, to] of [['', ''], ['/', '/'], ['.html', ''], ['/analytics', '/analytics'], ['/servers/partners', '/servers/partners'], ['/changelog?tag=home&who=a', '/changelog?tag=home&who=a'], ['/link/abc', '/link/abc']]) {
+      const res = await call(`/internal${p}`);
+      expect([res.status, res.headers.get('Location')], p).toEqual([301, `/internals${to}`]);
     }
     expect(robots).toMatch(/^Disallow: \/internal$/m);
     expect(robots).toMatch(/^Disallow: \/site-analytics$/m);
     expect(await (await call('/sitemap.xml')).text()).not.toMatch(/internal|site-analytics/);
   });
 
+  it('an account is told whether it may see any, for the link in the landing page’s top bar', async () => {
+    const told = async (cookie) => (await (await call('/api/account/me', { cookie })).json()).internals;
+    const helper = await accountCookie('bar-helper@example.org');
+    expect([await told(''), await told(helper), await told(op)]).toEqual([false, false, true]);
+    await post('roles', { email: 'bar-helper@example.org', pages: ['github'] });
+    expect(await told(helper)).toBe(true);
+    await post('roles', { email: 'bar-helper@example.org', remove: true });
+    expect(await told(helper)).toBe(false);
+  });
+
   it('a super admin sees every page, with its own script', async () => {
-    const root = await call('/internal', { cookie: op });
-    expect([root.status, root.headers.get('Location')]).toEqual([302, '/internal/analytics']);
+    const root = await call('/internals', { cookie: op });
+    expect([root.status, root.headers.get('Location')]).toEqual([302, '/internals/analytics']);
     for (const p of PAGES) {
-      const res = await call(`/internal/${p}`, { cookie: op });
+      const res = await call(`/internals/${p}`, { cookie: op });
       expect(res.status, p).toBe(200);
       expect(res.headers.get('X-Robots-Tag')).toContain('noindex');
       expect(res.headers.get('Cache-Control')).toBe('no-store');
       const html = await res.text();
-      for (const other of PAGES) expect(html).toContain(`href="/internal/${other}"`);
+      for (const other of PAGES) expect(html).toContain(`href="/internals/${other}"`);
       expect(html).toContain(p === 'performance' ? '/js/site/performance.js' : p === 'analytics' || p === 'github' ? '/js/site/site-analytics.js' : '/js/site/internal.js');
     }
   });
@@ -61,18 +75,18 @@ describe('who gets in', () => {
   it('an account sees the pages it was given and no others', async () => {
     const email = 'helper@example.org', helper = await accountCookie(email);
     expect((await (await post('roles', { email: 'Helper@Example.org', pages: ['github'], edit: true })).json()).people).toMatchObject([{ email, pages: ['github'], edit: false, has_account: true }]);
-    expect((await call('/internal', { cookie: helper })).headers.get('Location')).toBe('/internal/github');
-    const html = await (await call('/internal/github', { cookie: helper })).text();
-    expect(html).not.toContain('/internal/servers');
-    expect(html).not.toContain('/internal/changelog');
-    for (const p of ['/internal/analytics', '/internal/servers', '/internal/changelog', '/internal/roles', '/js/site/internal.js', '/api/internal/servers', '/api/internal/roles', '/api/site-analytics/data']) expect(await status(p, helper), p).toBe(403);
+    expect((await call('/internals', { cookie: helper })).headers.get('Location')).toBe('/internals/github');
+    const html = await (await call('/internals/github', { cookie: helper })).text();
+    expect(html).not.toContain('/internals/servers');
+    expect(html).not.toContain('/internals/changelog');
+    for (const p of ['/internals/analytics', '/internals/servers', '/internals/changelog', '/internals/roles', '/js/site/internal.js', '/api/internal/servers', '/api/internal/roles', '/api/site-analytics/data']) expect(await status(p, helper), p).toBe(403);
     expect(await status('/api/site-analytics/days', helper)).toBe(200);
     // only super admins hand these out, and never to themselves by another's request
     expect((await post('roles', { email, pages: ['servers'], edit: true }, helper)).status).toBe(403);
     expect((await post('roles', { email: 'x@example.org', pages: ['servers'] }, op, { Origin: 'https://evil.example' })).status).toBe(403);
     for (const bad of [{ email, pages: [] }, { email, pages: ['roles'] }, { email: 'nope', pages: ['github'] }, { email: OPERATOR, pages: ['github'] }]) expect((await post('roles', bad)).status).toBe(400);
     expect((await (await post('roles', { email, remove: true })).json()).people).toEqual([]);
-    expect(await status('/internal/github', helper)).toBe(403);
+    expect(await status('/internals/github', helper)).toBe(403);
   });
 });
 
@@ -99,19 +113,19 @@ describe('temporary links', () => {
   it('shows every page but Roles, and changes nothing', async () => {
     const link = await make(60);
     const { res, cookie } = await open(link);
-    expect([res.status, res.headers.get('Location')]).toEqual([302, '/internal']);
+    expect([res.status, res.headers.get('Location')]).toEqual([302, '/internals']);
     expect(res.headers.get('Set-Cookie')).toMatch(/Max-Age=3(600|59\d); HttpOnly; Secure/);
     for (const p of PAGES.filter((x) => x !== 'roles')) {
-      const page = await call(`/internal/${p}`, { cookie });
+      const page = await call(`/internals/${p}`, { cookie });
       expect(page.status, p).toBe(200);
       const html = await page.text();
-      expect(html).not.toContain('/internal/roles');
+      expect(html).not.toContain('/internals/roles');
       expect(html).toContain('location.reload()');
     }
-    expect(await (await call('/internal/github', { cookie: op })).text()).not.toContain('location.reload()');
+    expect(await (await call('/internals/github', { cookie: op })).text()).not.toContain('location.reload()');
     for (const p of ['/api/internal/servers', '/api/internal/partners', '/api/site-analytics/days', '/js/site/internal.js']) expect(await status(p, cookie), p).toBe(200);
     expect((await (await call('/api/internal/servers', { cookie })).json()).me).toEqual({ email: null, edit: false });
-    for (const p of ['/internal/roles', '/api/internal/roles', '/api/internal/links']) expect(await status(p, cookie), p).toBe(403);
+    for (const p of ['/internals/roles', '/api/internal/roles', '/api/internal/links']) expect(await status(p, cookie), p).toBe(403);
     const s = await makeServer('in-link');
     for (const [what, body] of [['servers', { id: s.id, tier: 'partner' }], ['partners', { join: null }], ['roles', { email: 'x@example.org', pages: ['github'] }], ['links', { minutes: 60 }], ['links', { revoke: 'a'.repeat(64) }]]) expect((await post(what, body, cookie)).status, what).toBe(403);
     expect((await call('/api/site-analytics/settings', { method: 'POST', cookie, body: { tz: 'UTC' } })).status).toBe(403);
@@ -121,22 +135,22 @@ describe('temporary links', () => {
     const link = await make(15);
     const { cookie } = await open(link);
     later(14);
-    expect(await status('/internal/github', cookie)).toBe(200);
+    expect(await status('/internals/github', cookie)).toBe(200);
     vi.useRealTimers();
     later(16);
-    for (const p of ['/internal/github', '/internal', '/api/internal/servers', '/js/site/internal.js']) expect(await status(p, cookie), p).toBe(403);
+    for (const p of ['/internals/github', '/internals', '/api/internal/servers', '/js/site/internal.js']) expect(await status(p, cookie), p).toBe(403);
     const late = await open(link);
     expect([late.res.status, late.cookie]).toEqual([403, '']);
     const html = await late.res.text();
     expect(html).toContain('Not authorized');
-    expect(html).toContain('next=%2Finternal"');
+    expect(html).toContain('next=%2Finternals"');
   });
 
   it('a changed or made-up link doesn’t work, nor does one from someone who’s no super admin now', async () => {
     const link = await make(60);
-    for (const url of [`${link.url}x`, link.url.replace('/link/', '/link/e'), 'https://mcstats.test/internal/link/', 'https://mcstats.test/internal/link/a.b']) expect((await open({ url })).res.status, url).toBe(403);
+    for (const url of [`${link.url}x`, link.url.replace('/link/', '/link/e'), 'https://mcstats.test/internals/link/', 'https://mcstats.test/internals/link/a.b']) expect((await open({ url })).res.status, url).toBe(403);
     const gone = await newLink(env, 'was-super@example.org', 60);
-    expect(await status(`/internal/link/${gone.token}`)).toBe(403);
+    expect(await status(`/internals/link/${gone.token}`)).toBe(403);
   });
 
   it('lists the ones that work, and revoking one ends it for whoever is in', async () => {
@@ -149,13 +163,13 @@ describe('temporary links', () => {
     expect(list.every((l) => l.by === OPERATOR)).toBe(true);
     // (the list can't be used to get in)
     expect(JSON.stringify(list)).not.toContain(a.url.split('/').pop());
-    for (const l of list) expect(await status(`/internal/link/${l.id}`)).toBe(403);
+    for (const l of list) expect(await status(`/internals/link/${l.id}`)).toBe(403);
     const until = async (cookie) => (await (await call('/api/internal/link', { cookie })).json()).until;
     expect([await until(inA), await until(inB), await until(op)]).toEqual([a.until, b.until, null]);
     for (const bad of [null, 5, 'x']) expect((await post('links', { revoke: bad })).status).toBe(400);
     const after = await (await post('links', { revoke: list.find((l) => l.until === b.until).id })).json();
     expect(after.links.map((l) => l.until)).toEqual([a.until]);
-    for (const p of ['/internal/github', '/api/internal/link', '/api/internal/servers']) expect([await status(p, inA), await status(p, inB)], p).toEqual([200, 403]);
+    for (const p of ['/internals/github', '/api/internal/link', '/api/internal/servers']) expect([await status(p, inA), await status(p, inB)], p).toEqual([200, 403]);
     expect((await open(b)).res.status).toBe(403);
     later(16);
     expect((await (await call('/api/internal/links', { cookie: await accountCookie(OPERATOR) })).json()).links).toEqual([]);
@@ -166,11 +180,11 @@ describe('temporary links', () => {
     await post('roles', { email, pages: ['servers'], edit: true });
     const { cookie } = await open(await make(15), helper);
     const both = `${helper}; ${cookie}`;
-    expect(await status('/internal/github', both)).toBe(200);
+    expect(await status('/internals/github', both)).toBe(200);
     expect((await (await call('/api/internal/servers', { cookie: both })).json()).me).toEqual({ email, edit: true });
     later(16);
-    expect(await status('/internal/github', both)).toBe(403);
-    expect(await status('/internal/servers', both)).toBe(200);
+    expect(await status('/internals/github', both)).toBe(403);
+    expect(await status('/internals/servers', both)).toBe(200);
     vi.useRealTimers();
     await post('roles', { email, remove: true });
   });
@@ -425,15 +439,15 @@ describe('servers and limits', () => {
     const email = 'arranger@example.org', helper = await accountCookie(email);
     for (const cookie of ['', a.cookie, helper]) {
       expect(await status('/api/internal/partners', cookie)).toBe(403);
-      expect(await status('/internal/servers/partners', cookie)).toBe(403);
+      expect(await status('/internals/servers/partners', cookie)).toBe(403);
       expect((await post('partners', { join: [] }, cookie)).status).toBe(403);
     }
     await post('roles', { email, pages: ['servers'], edit: false });
-    expect(await status('/internal/servers/partners', helper)).toBe(200);
+    expect(await status('/internals/servers/partners', helper)).toBe(200);
     expect((await lists(helper)).me).toEqual({ email, edit: false });
     expect((await post('partners', { join: [] }, helper)).status).toBe(403);
-    expect(await (await call('/internal/servers/partners', { cookie: op })).text()).toContain('data-part="partners"');
-    expect(await (await call('/internal/servers/all', { cookie: op })).text()).toContain('data-part="all"');
-    expect((await call('/internal/servers/nope', { cookie: op })).status).toBe(302);
+    expect(await (await call('/internals/servers/partners', { cookie: op })).text()).toContain('data-part="partners"');
+    expect(await (await call('/internals/servers/all', { cookie: op })).text()).toContain('data-part="all"');
+    expect((await call('/internals/servers/nope', { cookie: op })).status).toBe(302);
   });
 });

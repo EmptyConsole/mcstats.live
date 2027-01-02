@@ -1,4 +1,4 @@
-// /internal/servers/messages: an email from mcstats.live to a server's owners, written by someone who runs the site, without
+// /internals/servers/messages: an email from mcstats.live to a server's owners, written by someone who runs the site, without
 // them learning who it goes to. The server's own object says who its owners are, this sends each their own email, and only how
 // many there were comes back or is kept (server_messages in the DIRECTORY).
 //

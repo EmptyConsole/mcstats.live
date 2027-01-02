@@ -6,7 +6,7 @@
 //        tiers: every tier's own limits; can: whether whoever asks may change the alerts
 //   POST /api/admin/usage   { near?, over?, to? }   the emails: at 90%, at the limit, to 'owner' or 'admins'
 //
-// For the server's admins. Limits aren't theirs to change: the site's operators do that on /internal/servers.
+// For the server's admins. Limits aren't theirs to change: the site's operators do that on /internals/servers.
 import { canManage, loadPerms } from '../accounts/roles.js';
 import { limit, tooMany } from '../core/limiter.js';
 import { json } from '../core/util.js';

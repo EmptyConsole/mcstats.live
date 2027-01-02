@@ -173,7 +173,7 @@ export class Tenant extends DurableObject {
     await tellModeration(env);
   }
 
-  // Its tier and any limits of its own, as the site's operators set them on /internal/servers. The directory has them; this is the
+  // Its tier and any limits of its own, as the site's operators set them on /internals/servers. The directory has them; this is the
   // copy everything here goes by (src/usage/limits.js). The mod hears when the tier changes, since rewinds go by it.
   async applyPlan({ tier, limits }) {
     const partner = tier === 'partner' ? '1' : '0', was = this.settings.PARTNER;
@@ -383,7 +383,7 @@ export class Tenant extends DurableObject {
     return { ok: true };
   }
 
-  // Exempt from that, or not (/internal/servers). Either way it starts over: one that stops being exempt gets both emails first.
+  // Exempt from that, or not (/internals/servers). Either way it starts over: one that stops being exempt gets both emails first.
   async setExempt(on) {
     this.put('EXPIRY_KEEP', on ? '1' : '0');
     this.put('EXPIRY', '');

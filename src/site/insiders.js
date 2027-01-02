@@ -1,10 +1,10 @@
-// Who may see the site's internal pages (/internal, src/site/internal.js), and what of them. Nobody else is told more than that
+// Who may see the site's internal pages (/internals, src/site/internal.js), and what of them. Nobody else is told more than that
 // they aren't allowed.
 //
 // Super admins (the SUPER_ADMIN_EMAIL secret) see and change everything, and are the only ones who see Roles. There they let other
 // accounts in (internal_access in the DIRECTORY): to which pages, and whether they may change servers' tiers and limits.
 //
-// They can also make a temporary link (/internal/link/<token>), for 5 minutes to 48 hours. Whoever opens it while it works, signed in
+// They can also make a temporary link (/internals/link/<token>), for 5 minutes to 48 hours. Whoever opens it while it works, signed in
 // or not, sees every page but Roles until it runs out or is revoked there, and changes nothing. The link is a random token, kept here only as its
 // hash (internal_links in the DIRECTORY), and opening it leaves the token in a cookie. It also stops if whoever made it is no longer a super admin.
 import { accountOf } from '../accounts/account.js';
@@ -67,7 +67,11 @@ async function byAccount(request, env, url) {
   let email = (await accountOf(request, env))?.email ?? null;
   // a developer's own machine with DEV_NO_AUTH: whoever DEV_EMAIL is, as everywhere else on the site
   if (!email && env.DEV_NO_AUTH === '1' && local(url) && env.DEV_EMAIL) email = env.DEV_EMAIL.toLowerCase();
-  if (!email) return null;
+  return email ? granted(env, email) : null;
+}
+
+// What an account may see of them, by its email: null when that's nothing.
+export async function granted(env, email) {
   if (isSuper(env, { email })) return { email, super: true, pages: [...GRANTS, 'roles'], edit: true };
   const row = await env.DIRECTORY.prepare('SELECT pages, edit FROM internal_access WHERE email = ?').bind(email).first();
   const pages = cleanPages(row?.pages);

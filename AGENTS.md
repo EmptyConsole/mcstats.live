@@ -77,12 +77,12 @@ src/site/               the site's own API and pages, not any one server's
   status.js             the landing page's server status lookup
   home.js               the landing page's real example server (HOME_SERVER): its summary, and its chat's "may I talk"
   seo.js                search engines: sitemap, robots, which server pages may be indexed (INDEXABLE)
-  internal.js, insiders.js      /internal/*: the operators' pages (analytics, performance, github, servers, roles) and who gets into which
-  performance.js        /internal/performance: Cloudflare's numbers for the site (CF_STATS_TOKEN), its monthly allowances and where they're heading.
+  internal.js, insiders.js      /internals/*: the operators' pages (analytics, performance, github, servers, roles) and who gets into which
+  performance.js        /internals/performance: Cloudflare's numbers for the site (CF_STATS_TOKEN), its monthly allowances and where they're heading.
                         A new Durable Object class gets its namespace id in PARTS there
-  changelogtags.js      the tags on /internal/changelog: the ones gone through by hand, and changing a commit's
-  messages.js           emailing a server's owners without seeing their addresses (/internal/servers/messages)
-  partners.js           which partner banners the landing page shows (chosen on /internal/servers)
+  changelogtags.js      the tags on /internals/changelog: the ones gone through by hand, and changing a commit's
+  messages.js           emailing a server's owners without seeing their addresses (/internals/servers/messages)
+  partners.js           which partner banners the landing page shows (chosen on /internals/servers)
   siteanalytics.js, sitecounts.js, census.js      the site's own analytics (operators only), hourly cron
   ops.js                operator-only routes (OPS_TOKEN) for scripts/legacy/copy-tenant.mjs and scripts/dev/fake-*.mjs
 
@@ -152,7 +152,7 @@ src/discord/            the Discord bot (relay.js is the DiscordRelay DO; gatewa
 public/                 served as it is. At its top only the pages and what must be at the site's top:
   *.html                the pages; a file's name is its address (join.html is /join). stats.html is the dashboard
                         page (only served inside a server, by the Worker); index.html is the landing page; mod,
-                        privacy, terms, security, account, servers, join, new and internal are the site's own pages
+                        privacy, terms, security, account, servers, join, new and internals are the site's own pages
   style.css             every page's CSS (tokens and components: DESIGN.md)
   favicon.ico, robots.txt, og.png   where browsers, crawlers and link previews look for them
 
@@ -278,7 +278,7 @@ old single-server database, which nothing reads any more.
 - Per-server roles: `owner`, `admin`, `mod`, `member`, each a starting set of permissions (src/accounts/roles.js). A mod has
   Moderation and nothing else of Admin; staff by Minecraft name (src/moderation/staff.js) never get more than that either. Admin checks
   always ask "admin *of this server*".
-- Super admins (site operators) are `SUPER_ADMIN_EMAIL`. They see all of `/internal` and let others into its pages (`internal_access`); they alone make a server a partner.
+- Super admins (site operators) are `SUPER_ADMIN_EMAIL`. They see all of `/internals` and let others into its pages (`internal_access`); they alone make a server a partner.
   On a server they're like any account: only the role its own list gives them.
   Nobody can change or remove an owner.
 - Chat from the dashboard: `chatRefusal()` in src/live/link.js distinguishes `signed_out`, `not_member` and `blocked`;
@@ -403,7 +403,7 @@ dashboard tells them to update whenever the number is newer than theirs:
   number that has already shipped (this happened to 1.8.0, 2.0.0, 2.3.0 and 2.4.0, and to the Paper plugin's first
   jars, numbered 2.4.0). Fabric, Paper and Forge share the number.
 
-Operators read `/internal/changelog`, which lists every commit on GitHub (public/js/site/internal.js reads them), each headed
+Operators read `/internals/changelog`, which lists every commit on GitHub (public/js/site/internal.js reads them), each headed
 by its commit message (commits in a row by one person on one day share a panel), with the lines it added to CHANGELOG.md under **Changelog notes**. So the commit message is
 what they see first, and a change's bullets belong in its own commit. A commit's tags are the parts of
 the site its first line mentions: start it with the page's name ("Chat log: …") and name the others it's about ("Combat: on a network, …"). They can be

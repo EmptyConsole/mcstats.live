@@ -1,4 +1,4 @@
-// /internal/performance (src/site/performance.js): who sees it, how a month's use is added up and projected, and what counts as slow.
+// /internals/performance (src/site/performance.js): who sees it, how a month's use is added up and projected, and what counts as slow.
 import { env } from 'cloudflare:test';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { changePerformance, costOf, forgetPerformance, frameOf, group, health, meter, METER_IDS, monthOf, monthStarts, pageViewWeeks, performance, spells, storedByDay } from '../../src/site/performance.js';
@@ -15,13 +15,13 @@ describe('who sees it', () => {
     const helper = await accountCookie('pf-helper@example.org');
     const give = (pages) => call('/api/internal/roles', { method: 'POST', cookie: op, body: { email: 'pf-helper@example.org', pages } });
     await give(['github']);
-    for (const cookie of ['', s.cookie, helper]) for (const p of ['/internal/performance', '/js/site/performance.js', PATH]) expect((await call(p, { cookie })).status, p).toBe(403);
+    for (const cookie of ['', s.cookie, helper]) for (const p of ['/internals/performance', '/js/site/performance.js', PATH]) expect((await call(p, { cookie })).status, p).toBe(403);
     await give(['performance']);
     expect((await call('/js/site/performance.js', { cookie: helper })).status).toBe(200);
-    const page = await call('/internal/performance', { cookie: helper });
+    const page = await call('/internals/performance', { cookie: helper });
     expect(page.status).toBe(200);
     expect(await page.text()).toContain('/js/site/performance.js');
-    expect((await call('/internal/servers', { cookie: helper })).status).toBe(403);
+    expect((await call('/internals/servers', { cookie: helper })).status).toBe(403);
     expect((await call('/js/site/internal.js', { cookie: helper })).status).toBe(403);
   });
 
@@ -186,7 +186,7 @@ describe('the timeframe a rate goes by', () => {
     const cookie = await accountCookie('pf-linked@example.org');
     const give = (pages) => call('/api/internal/roles', { method: 'POST', cookie: op, body: { email: 'pf-linked@example.org', pages } });
     const post = (c) => call(PATH, { method: 'POST', cookie: c, body }).then((r) => r.status);
-    expect((await call('/internal/performance', { cookie: by })).status).toBe(200);
+    expect((await call('/internals/performance', { cookie: by })).status).toBe(200);
     expect(await post(by)).toBe(403);
     await give(['github']);
     expect(await post(`${cookie}; ${by}`)).toBe(403);

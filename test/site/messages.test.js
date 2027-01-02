@@ -1,4 +1,4 @@
-// /internal/servers/messages (src/site/messages.js): emailing a server's owners without seeing who they are.
+// /internals/servers/messages (src/site/messages.js): emailing a server's owners without seeing who they are.
 import { env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { accountCookie, call, makeServer } from '../helpers.js';

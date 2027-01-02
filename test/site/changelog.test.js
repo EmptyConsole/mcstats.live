@@ -1,4 +1,4 @@
-// The changelog: that CHANGELOG.md's headings are kept as AGENTS.md says, and who may see /internal/changelog, which lists the commits.
+// The changelog: that CHANGELOG.md's headings are kept as AGENTS.md says, and who may see /internals/changelog, which lists the commits.
 import { beforeAll, describe, expect, it } from 'vitest';
 import FULL from '../../CHANGELOG.md?raw';
 import PAGE from '../../public/js/site/internal.js?raw';
@@ -31,7 +31,7 @@ it('a section says how many commits it has, when it’s more than one', () => {
 describe('the page', () => {
   it('is only for those given it', async () => {
     const helper = await accountCookie('reader@example.org');
-    const see = async () => [(await call('/internal/changelog', { cookie: helper })).status, (await call('/js/site/internal.js', { cookie: helper })).status];
+    const see = async () => [(await call('/internals/changelog', { cookie: helper })).status, (await call('/js/site/internal.js', { cookie: helper })).status];
     const grant = (body) => call('/api/internal/roles', { method: 'POST', cookie: op, body: { email: 'reader@example.org', ...body } });
     expect(await see()).toEqual([403, 403]);
     await grant({ pages: ['github'] });

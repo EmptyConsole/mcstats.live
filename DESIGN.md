@@ -471,12 +471,15 @@ title (`400 50px/1 var(--px-50)`) and one sentence on the sky, then a `.sec-card
   and the number beside it always says the same, so colour is never the only sign. Under it, one line of what's counted and what happens at the limit.
 - An ordinary mod update's notice (`.mod-update-plain`) isn't shown on a phone, upright or on its side; an urgent one, or a mod that has stopped reporting, is.
 - **Warnings** are the mod update's notice (`.mod-update`), yellow, or with a red edge once a limit is reached. A box over the page (`.usage-dialog`) only when something has stopped, once a week.
-- `/internal/servers` has the same bars, 4px, one in each cell; a limit of the server's own is bold. Its two parts, **Limits** and **Partners**, are links under the title
+- `/internals/servers` has the same bars, 4px, one in each cell; a limit of the server's own is bold. Its two parts, **Limits** and **Partners**, are links under the title
   (`.in-parts`), the current one with a 2px accent line; Partners' lists are moved with ↑ and ↓ and saved as you click; **⋯** before them opens a box (`.in-ips-dialog`) with the banner's addresses.
 
 ## Site analytics
 
-`/internal/…` (operators only; [public/internal.html](public/internal.html), its styles inline there) has the dashboard's header tabs (`.tabs`) for its pages. Site analytics
+The landing page's top bar links to them for accounts that may see one: **Internals** (`.top-internals`), a `.top-link` like the section links, 22px
+from **Link a new server** as those are from each other, and gone under 1001px as they are.
+
+`/internals/…` (operators only; [public/internals.html](public/internals.html), its styles inline there) has the dashboard's header tabs (`.tabs`) for its pages. Site analytics
 is built from the same parts: `.page-title`, a `.seg` for the range, `.tiles`, `.card` panels in `.grid2`, small
 uppercase section labels (12px/700, `--muted`). It wears the site's green, like the other site pages.
 
@@ -495,7 +498,7 @@ uppercase section labels (12px/700, `--muted`). It wears the site's green, like 
 - Bars have a 2px gap between neighbours and between stacked parts, square ends. The hover marker on a line is the
   usual round one, with a 2px `--surface` ring.
 
-**Performance** (`/internal/performance`, `.pf-…`) starts with two cards that each lead with one answer in `--px-40` after a 16px status square: how it is now, and the month's bill. The 24h allowances come next, then the monthly ones. An allowance is a row (`.pf-limit`): its name, a 12px
+**Performance** (`/internals/performance`, `.pf-…`) starts with two cards that each lead with one answer in `--px-40` after a 16px status square: how it is now, and the month's bill. The 24h allowances come next, then the monthly ones. An allowance is a row (`.pf-limit`): its name, a 12px
 bar, what's used, and a verdict in words after a square (`--good`, `--warning`, `--critical`), so colour is never the only sign. The bar is solid for what's used, 135° stripes of the same colour for where it's heading, and a 2px
 `--ink` line for how far the month is; it's the accent, `--warning` when close and `--critical` when it will run out. A row opens its history (`.pf-history`): bars in the accent, two 2px `--ink` edges with a 10×22px grip to drag, what's outside them under 70% `--surface`, and the average between them as a dashed `--ink-2` line. Under them, with the same edges, is the share of the allowance used as a 2px accent line, a new one each month, with all of it dashed in `--ink-2` once a quarter is used. Charts use the accent and `--sa-2`; failures are `--critical`. Slow spells are bands of 16% `--warning` behind the line, and a new version
 going live is a 2px `--ink-2` tick on the axis.

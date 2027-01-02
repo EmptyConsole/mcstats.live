@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · ShyGuyGameDev · 3x commits
+## 2027-01-01 · ShyGuyGameDev · 4x commits
+
+### Landing page: a link to Internals for accounts with access, and the internal pages are at /internals
+
+#### Website
+
+- The top bar of the landing page has **Internals**, beside **Link a new server**, for accounts that may see any of the internal pages.
+- The internal pages are at mcstats.live/internals. Every old address under /internal goes on to the same page there, temporary links too.
 
 ### Internal pages, Partners: what an address on a banner is called can be anything you type
 

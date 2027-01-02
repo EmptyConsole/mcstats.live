@@ -11,7 +11,7 @@
 //   rewinds   rewinds recorded on Admin → Moderation: rows, and storage while they're kept
 //
 // Two tiers: Basic, and Partner. There's no paid plan (yet): which servers are partners is set by the site's operators on
-// /internal/servers (src/site/internal.js), where any one limit of any one server can be changed too. The DIRECTORY's server_limits
+// /internals/servers (src/site/internal.js), where any one limit of any one server can be changed too. The DIRECTORY's server_limits
 // has both; each server's own object keeps a copy in its settings (PARTNER, LIMITS), so nothing has to be looked up as it runs.
 //
 // What happens at a limit (src/usage/meter.js) is never that a server's stats stop: playtime, joins, deaths and advancements are

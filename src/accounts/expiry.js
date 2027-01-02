@@ -38,7 +38,7 @@ export function expiryFacts(s) {
   try { expiry = JSON.parse(s.EXPIRY || 'null'); } catch { /* none */ }
   return {
     first: Number(s.FIRST_UPLOAD_AT) || null, last: Number(s.LAST_UPLOAD_AT) || Number(s.FIRST_UPLOAD_AT) || null,
-    // kept: never deleted. Ticked on /internal/servers; until someone has said, only the server from before servers had their own is
+    // kept: never deleted. Ticked on /internals/servers; until someone has said, only the server from before servers had their own is
     kept: s.EXPIRY_KEEP ? s.EXPIRY_KEEP === '1' : s.LEGACY === '1', paused: s.PAUSED === '1', tz: s.TZ_NAME || 'UTC', expiry,
   };
 }
@@ -80,7 +80,7 @@ export function expiryOf(facts, createdAt, policy, t = now()) {
 // What a page is told about it (never more than its admins may know).
 export const expiryShown = (x) => x && { kind: x.kind, since: x.since, deletes_at: x.deletes_at, last_call: x.last_call };
 
-// What the people who run the site are told (/internal/servers): that, and when each email went or goes. held: left alone until
+// What the people who run the site are told (/internals/servers): that, and when each email went or goes. held: left alone until
 // expiry_old says otherwise. kept: it's never deleted, however long it's quiet.
 export function expiryReport(facts, createdAt, policy, t = now()) {
   if (facts.kept || facts.paused) return { kept: true };

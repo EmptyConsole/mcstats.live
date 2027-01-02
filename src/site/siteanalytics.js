@@ -1,8 +1,8 @@
 // Site analytics: numbers about mcstats itself (accounts, servers, devices, the mod, the Discord bot), for the
-// site's operators: what /internal/analytics draws (public/js/site/site-analytics.js). The page itself is src/site/internal.js.
+// site's operators: what /internals/analytics draws (public/js/site/site-analytics.js). The page itself is src/site/internal.js.
 //
 //   GET  /api/site-analytics/data        everything the page draws
-//   GET  /api/site-analytics/days        { today, periods, now, tz }: all /internal/github needs of it
+//   GET  /api/site-analytics/days        { today, periods, now, tz }: all /internals/github needs of it
 //   POST /api/site-analytics/census      { since, discord? }  asks the next batch of servers whose census is
 //                                        older than `since` (unix seconds): { asked, failed, left }
 //   POST /api/site-analytics/settings    { tz }  the time zone days are counted in, from now on  super admins only

@@ -44,6 +44,7 @@ import { checkAccountPassword, hashAccountPassword, passwordProblem } from './pa
 import { ipKey, limit, tooMany } from '../core/limiter.js';
 import { accountCodeEmail, passwordChangedEmail, sendEmail, signInLink } from './email.js';
 import { json } from '../core/util.js';
+import { granted } from '../site/insiders.js';
 import { noteAccountSeen } from '../site/sitecounts.js';
 import { deleteAccount } from './deleting.js';
 import { googleReady, handleGoogle, unlinkGoogle } from './google.js';
@@ -209,7 +210,8 @@ export async function handleAccount(request, env, url) {
   if (path === '/me') {
     if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
     const me = await accountOf(request, env);
-    return json({ email: me?.email ?? null, picture: me ? await pictureOf(env, me.id) : null, google: googleReady(env), wide: !!me && await wideOf(env, me.id) });
+    return json({ email: me?.email ?? null, picture: me ? await pictureOf(env, me.id) : null, google: googleReady(env), wide: !!me && await wideOf(env, me.id),
+      internals: !!me && !!(await granted(env, me.email)) }); // internals: the landing page's top bar links to the internal pages
   }
 
   if (path === '/keys' && request.method === 'GET') {

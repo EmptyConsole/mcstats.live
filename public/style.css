@@ -3378,6 +3378,10 @@ p.site-more { margin-bottom: 0; }
 
 /* signing in to an mcstats account (/account, the first step of /new) */
 .top-acct[hidden] { display: none; }
+/* Internals, in the landing page's bar: as far from the button after it as the page's own links are from each other. Like them,
+   it isn't there on a narrow screen. */
+.home .top-internals { margin-right: 6px; }
+@media (max-width: 1000px) { .home .top-internals { display: none; } }
 a.acct-me { text-decoration: none; }
 /* a plain link in the bar, the way the front page's "Player pages" is */
 .top-link, .home-nav a { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; font-size: 14px; font-weight: 600; color: var(--ink-2); text-decoration: none; white-space: nowrap; }
@@ -4899,7 +4903,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .mc-select-option { position: relative; padding: 7px 28px 7px 10px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mc-select-option.active { background: var(--surface-2); }
 .mc-select-option.has-color::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: var(--sw); }
-/* data-tint: the whole option is a box in its color, as the changelog's tags are (.cl-tag in internal.html) */
+/* data-tint: the whole option is a box in its color, as the changelog's tags are (.cl-tag in internals.html) */
 .mc-select-option.has-tint { margin-top: 3px; background: color-mix(in srgb, var(--tint) 30%, var(--surface-2)); }
 .mc-select-option.has-tint.active { background: color-mix(in srgb, var(--tint) 52%, var(--surface-2)); }
 .mc-select-option[aria-selected="true"] { font-weight: 600; box-shadow: inset 3px 0 0 var(--series-1); }

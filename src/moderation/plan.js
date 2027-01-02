@@ -1,6 +1,6 @@
 // What a server gets of Moderation, by its plan: how long a rewind may be, how long rewinds are kept, and whether
 // its staff can record a player for minutes. Which a server has goes by its tier, Basic or Partner (src/usage/limits.js), which the
-// site's operators set on /internal/servers. How many are recorded in a week has a limit of its own there.
+// site's operators set on /internals/servers. How many are recorded in a week has a limit of its own there.
 //
 // Its own choices within that are the MODERATION setting (JSON, cleanSettings below), changed on Admin → Moderation.
 // Both are pushed to the mod over its web chat connection (src/live/link.js), which does the recording, and checked

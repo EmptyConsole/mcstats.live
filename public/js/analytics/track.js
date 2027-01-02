@@ -25,7 +25,7 @@
   const KEY = 'mcs_from';
 
   const PAGES = { '/': 'home', '/join': 'join', '/new': 'new', '/account': 'account', '/servers': 'servers', '/mod': 'mod' };
-  const pageType = () => (/^\/internal(\/|$)/.test(location.pathname) ? 'internal' : PAGES[location.pathname.replace(/\/+$/, '') || '/'] || 'server');
+  const pageType = () => (/^\/internals(\/|$)/.test(location.pathname) ? 'internal' : PAGES[location.pathname.replace(/\/+$/, '') || '/'] || 'server');
 
   // where on the page: a data-where on the element or around it, else the header, the footer, or the section's id
   const where = (el) => el.closest('[data-where]')?.dataset.where

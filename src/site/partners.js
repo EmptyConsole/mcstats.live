@@ -1,5 +1,5 @@
 // "Our partners" on the landing page, and the ones under the form on /join: which servers' banners are there, and in what order. The
-// site's operators choose on /internal/servers and its Partners part (src/site/internal.js); it's server_limits.featured and
+// site's operators choose on /internals/servers and its Partners part (src/site/internal.js); it's server_limits.featured and
 // position, and site_settings join_partners, in the DIRECTORY.
 //
 // Two were made by hand and are in public/index.html, each marked with its server's id (data-server): the Worker puts them in their

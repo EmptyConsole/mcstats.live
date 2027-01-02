@@ -1,4 +1,4 @@
-// The tags on /internal/changelog: which parts of the site each commit is about. A commit can have several, the main one first.
+// The tags on /internals/changelog: which parts of the site each commit is about. A commit can have several, the main one first.
 //
 // Where a commit's tags come from, the first of these there is:
 //   1. what someone picked on the page (changelog_tags in the DIRECTORY)

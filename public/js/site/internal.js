@@ -1,12 +1,12 @@
-// /internal/servers ("Servers and limits"), /internal/changelog and /internal/roles, for those who run the site (src/site/internal.js serves this file to
+// /internals/servers ("Servers and limits"), /internals/changelog and /internals/roles, for those who run the site (src/site/internal.js serves this file to
 // nobody else, and says there what each address answers).
 //
 // Servers and limits: every server, its tier and what it has used of its limits this week (src/usage/limits.js), as its own object last
 // said. That's all there is of a server here; its stats are on its own pages, for whoever may see those. Edit opens a server's row:
 // its tier, limits of its own in place of the tier's, and whether its banner is on the home page.
-// Its other parts: Servers (/internal/servers/all), when each was made, linked and last heard from, and whether it's being deleted;
-// Partners (/internal/servers/partners), the order of the servers on the front page, whether they say cracked or premium, the addresses on their banners (⋯), and which are on /join;
-// and Messages (/internal/servers/messages), an email to a server's owners, whose addresses are never shown (src/site/messages.js).
+// Its other parts: Servers (/internals/servers/all), when each was made, linked and last heard from, and whether it's being deleted;
+// Partners (/internals/servers/partners), the order of the servers on the front page, whether they say cracked or premium, the addresses on their banners (⋯), and which are on /join;
+// and Messages (/internals/servers/messages), an email to a server's owners, whose addresses are never shown (src/site/messages.js).
 // Changelog: every commit to the repository, read from GitHub by this browser, with filters. A commit's lines in CHANGELOG.md open under it.
 // Roles: which accounts may see which of the internal pages, and who may change servers, and temporary links to the rest. Super admins only.
 (() => {
@@ -61,7 +61,7 @@
   // ---------- servers and limits ----------
   // its two parts, under the page's title
   const parts = (now) => h('nav', { class: 'in-parts', 'aria-label': 'Servers and limits' },
-    ...[['', 'Limits'], ['all', 'Servers'], ['partners', 'Partners'], ['messages', 'Messages']].map(([id, name]) => h('a', { href: `/internal/servers${id ? `/${id}` : ''}`, 'aria-current': now === id ? 'page' : null, text: name })));
+    ...[['', 'Limits'], ['all', 'Servers'], ['partners', 'Partners'], ['messages', 'Messages']].map(([id, name]) => h('a', { href: `/internals/servers${id ? `/${id}` : ''}`, 'aria-current': now === id ? 'page' : null, text: name })));
   const NAMES = {
     cache: ['World caching', 'MB'], liveview: ['Liveview', 'hours'], views: ['Page visits', ''], chat: ['Chat log lines', ''], players: ['Hours played', ''], rewinds: ['Rewinds', ''],
   };
@@ -378,7 +378,7 @@
       h('div', { class: 'grid2' },
         card('Front page', '“Our partners”', P.home.length ? list('home', P.home, false) : h('p', { class: 'sa-note', text: 'No partners are on the front page.' }),
           h('label', { class: 'adm-check', style: 'margin-top:10px' }, tags, 'Show cracked/premium locks'),
-          h('p', { class: 'sa-note' }, 'To add or remove one, press Edit on its row in ', h('a', { href: '/internal/servers', text: 'Limits' }), '.')),
+          h('p', { class: 'sa-note' }, 'To add or remove one, press Edit on its row in ', h('a', { href: '/internals/servers', text: 'Limits' }), '.')),
         card('View a linked server', '/join, under the form', P.join.length ? list('join', P.join, true) : h('p', { class: 'sa-note', text: 'No partners are shown there.' }),
           edit ? h('div', { class: 'in-tools in-add' }, joined.length < P.max ? pick : h('span', { class: 'sa-note', text: `${P.max} fit. Remove one to add another.` }),
             P.custom ? h('button', { type: 'button', class: 'btn btn-quiet', text: 'Use the front page’s', onclick: () => send({ join: null }) }) : null) : null,
@@ -409,7 +409,7 @@
   // first one the rest of the message does (src/site/changelogtags.js, which has the same ids). Two that start at the same place go by this
   // order, which is why "Admin → Liveview" is Liveview first. A new part of the site gets a line here and its id there.
   const TAGS = [
-    ['internal', 'Internal pages', '#78859a', /site analytics|github stats|(the |site’s |site's )?internal pages|servers and limits|\/internal\b|the changelog|google analytics/i],
+    ['internal', 'Internal pages', '#78859a', /site analytics|github stats|(the |site’s |site's )?internal pages|servers and limits|\/internals?\b|the changelog|google analytics/i],
     ['home', 'Home page', '#4aa8e8', /(the )?(home|front|landing) page|our partners|check any server/i], // the sky
     ['liveview', 'Liveview', '#19b5b8', /(admin → )?liveview|world caching|saved locations?|a location\b|cache (now|again)|following a player/i], // diamond
     ['moderation', 'Moderation', '#ee6c22', /(admin → )?moderation|rewinds?\b|anticheats?/i],

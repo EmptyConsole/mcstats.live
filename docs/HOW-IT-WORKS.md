@@ -66,7 +66,7 @@ npx wrangler d1 create mcstats-directory     # paste its database_id into wrangl
 npm run dir:migrate:remote
 openssl rand -base64 48 | npx wrangler secret put SESSION_SECRET
 npx wrangler secret put RESEND_API_KEY        # sends account codes; EMAIL_FROM's domain must be verified in Resend
-npx wrangler secret put SUPER_ADMIN_EMAIL     # you: runs the site's own pages (/internal); on a server you're only what its list says
+npx wrangler secret put SUPER_ADMIN_EMAIL     # you: runs the site's own pages (/internals); on a server you're only what its list says
 npm run build:mod                             # the Fabric, Paper and Forge jars that /new offers (needs Java 25; Java 21 is fetched for the 1.21.x Paper jars)
 npm run deploy
 ```
@@ -1072,7 +1072,7 @@ The list scrolls in a box of its own. Its menu narrows it to one type of violati
 flags by players, and recordings, each with how many there are among what's shown and searched for. On a network each rewind
 says which server it happened on (`rewinds.backend`), in the list and at the top of its own page, by the name set on Admin → Network.
 
-**Basic and partner servers** (`src/moderation/plan.js`). Which a server is goes by its tier, set on `/internal/servers` ([Usage limits](#usage-limits)):
+**Basic and partner servers** (`src/moderation/plan.js`). Which a server is goes by its tier, set on `/internals/servers` ([Usage limits](#usage-limits)):
 
 | | Basic | Partner |
 | --- | --- | --- |
@@ -1138,7 +1138,7 @@ standing for what it costs:
   watched, so one world can't have more than 168. Pages count when the page itself is opened by someone who may see it.
 - **Counting** (`src/usage/meter.js`) is in the server's own object: `usage_days`, a number a day for each. Hours played come from `hourly.online_sum`, and the relays say
   what their copies take. A server with no Liveview socket or no visits writes nothing.
-- **The tier and any limits of its own** are in the DIRECTORY (`server_limits`), changed only on [`/internal/servers`](#internal-pages); the object keeps a copy (`PARTNER`, `LIMITS`)
+- **The tier and any limits of its own** are in the DIRECTORY (`server_limits`), changed only on [`/internals/servers`](#internal-pages); the object keeps a copy (`PARTNER`, `LIMITS`)
   and looks again every ten minutes, when it also puts what it has used in `server_usage`. `PARTNER` missing means it hasn't looked yet; the two first partners count as partners
   until then, since a Basic server's older rewinds are deleted.
 - **Admin → Usage** (`#/admin/usage`, `src/usage/page.js`) shows all of it to the server's admins, with earlier weeks, and how to reach us: to become a partner, or for a higher limit.
@@ -1457,7 +1457,7 @@ To try the steps without signing in, run `wizard-preview` (`scripts/dev/wizard-p
 - The server's own object keeps how far it has got (the `EXPIRY` setting), and checks for itself before it empties itself
   (`Tenant.expire`).
 - The date is on `/new` and `/servers`, and for an inactive server's admins at the top of its pages from 7 days on (`MCS.expiry`).
-- A server can be made **exempt** on `/internal/servers/all` (`server_limits.exempt`, and the object's own copy, `EXPIRY_KEEP`).
+- A server can be made **exempt** on `/internals/servers/all` (`server_limits.exempt`, and the object's own copy, `EXPIRY_KEEP`).
   It's then never emailed about or deleted; one that stops being exempt gets both emails first. The server from before servers had
   their own (`LEGACY`) is exempt until someone unticks it. One still being copied in is never deleted.
 
@@ -1677,26 +1677,28 @@ Cloudflare Access isn't used any more, and the mod no longer reads `access_clien
 
 ## Internal pages
 
-`/internal/…` (`src/site/internal.js`, `src/site/insiders.js`, `public/internal.html`) are the pages for those who run the site, with a tab for each. Nothing links to them, and search
-engines are kept out (`X-Robots-Tag`, a robots tag, and `/robots.txt`). `/site-analytics`, where the first of them was, goes on to `/internal/analytics`.
+`/internals/…` (`src/site/internal.js`, `src/site/insiders.js`, `public/internals.html`) are the pages for those who run the site, with a tab for each. Only the landing page's
+top bar links to them (**Internals**, for accounts that may see one: `internals` in `/api/account/me`), and search
+engines are kept out (`X-Robots-Tag`, a robots tag, and `/robots.txt`). `/site-analytics`, where the first of them was, goes on to `/internals/analytics`, and
+everything at `/internal/…`, where they all were, to the same page at `/internals/…`.
 
 | | |
 | --- | --- |
-| `/internal/analytics` | the site's own numbers ([Site analytics](#site-analytics)) |
-| `/internal/performance` | how the site is doing on Cloudflare, and how much of the month's allowances is used ([Performance](#performance)) |
-| `/internal/github` | who has been committing |
-| `/internal/servers` | **Servers and limits**: every server with its tier and what it has used of its [limits](#usage-limits). Tier, single limits, and whether it's under **Our partners** on the landing page are changed here |
-| `/internal/servers/all` | its second part, **Servers**: when each was made, linked and last heard from, its mod's version, and whether it's queued for deletion, why, and when its emails go ([Pages nobody uses](#pages-nobody-uses); asked of each server that could be, `withExpiry`). Ticking **Exempt** keeps one for good |
-| `/internal/servers/partners` | its third, **Partners**: the order of the servers on the landing page, whether their banners have the cracked/premium lock, the addresses on them, and which are on `/join`. Seen and changed by the same accounts |
-| `/internal/servers/messages` | its fourth, **Messages**: an email to a server's owners from mcstats.live (`src/site/messages.js`). Whoever writes it never sees their addresses, only how many it went to; replies go to consoleempty@gmail.com. Sending takes the right to change servers |
-| `/internal/changelog` | **Changelog**: every commit, with its tags, and filters for time, website or mod, tag, and who. Whoever was given the page can change a commit's tags |
-| `/internal/roles` | which accounts see which of these, and who may change servers: super admins only |
+| `/internals/analytics` | the site's own numbers ([Site analytics](#site-analytics)) |
+| `/internals/performance` | how the site is doing on Cloudflare, and how much of the month's allowances is used ([Performance](#performance)) |
+| `/internals/github` | who has been committing |
+| `/internals/servers` | **Servers and limits**: every server with its tier and what it has used of its [limits](#usage-limits). Tier, single limits, and whether it's under **Our partners** on the landing page are changed here |
+| `/internals/servers/all` | its second part, **Servers**: when each was made, linked and last heard from, its mod's version, and whether it's queued for deletion, why, and when its emails go ([Pages nobody uses](#pages-nobody-uses); asked of each server that could be, `withExpiry`). Ticking **Exempt** keeps one for good |
+| `/internals/servers/partners` | its third, **Partners**: the order of the servers on the landing page, whether their banners have the cracked/premium lock, the addresses on them, and which are on `/join`. Seen and changed by the same accounts |
+| `/internals/servers/messages` | its fourth, **Messages**: an email to a server's owners from mcstats.live (`src/site/messages.js`). Whoever writes it never sees their addresses, only how many it went to; replies go to consoleempty@gmail.com. Sending takes the right to change servers |
+| `/internals/changelog` | **Changelog**: every commit, with its tags, and filters for time, website or mod, tag, and who. Whoever was given the page can change a commit's tags |
+| `/internals/roles` | which accounts see which of these, and who may change servers: super admins only |
 
 **Who gets in**: the super admins (`SUPER_ADMIN_EMAIL`), and the accounts they let in (`internal_access`), signed in to their mcstats account. Anyone else gets a plain **Not authorized** page
-(403, with a link to sign in when nobody is), the scripts aren't served and the API says `not authorized`. `internal`, `site-analytics` and `siteanalytics` can't be a server's address
+(403, with a link to sign in when nobody is), the scripts aren't served and the API says `not authorized`. `internals`, `internal`, `site-analytics` and `siteanalytics` can't be a server's address
 (`src/core/directory.js`). With `DEV_NO_AUTH=1` on localhost, `DEV_EMAIL` counts as signed in, as everywhere else.
 
-**Temporary links** (Roles → **Get a temporary link**; `/internal/link/<token>`) let anyone who opens one see every page but Roles, signed in or not, for 5 minutes to 48 hours from when it was made. They can't change
+**Temporary links** (Roles → **Get a temporary link**; `/internals/link/<token>`) let anyone who opens one see every page but Roles, signed in or not, for 5 minutes to 48 hours from when it was made. They can't change
 servers, limits, partners or the timeframes on Performance. The link is a random token, stored only as its hash with who made it and when it ends (`internal_links`, `src/site/insiders.js`). The token is kept in the `__Host-mcs-internal` cookie once opened, and checked on every request. An open page reloads itself when its link runs
 out and gets **Not authorized**, as does anyone who opens the link after that. **Active links** under it lists every one that works, whichever super admin made it. **Revoke** ends one at once, and pages open from it notice within about 15 seconds (`/api/internal/link`). A link also stops when whoever made it is no longer a super admin.
 
@@ -1714,7 +1716,7 @@ chosen. Their descriptions are the servers' own (Admin → Server), over the wor
 
 ## Performance
 
-`/internal/performance` ([Internal pages](#internal-pages); `src/site/performance.js`, `public/js/site/performance.js`) has what would otherwise take many pages of Cloudflare's dashboard. Every number is
+`/internals/performance` ([Internal pages](#internal-pages); `src/site/performance.js`, `public/js/site/performance.js`) has what would otherwise take many pages of Cloudflare's dashboard. Every number is
 Cloudflare's, from its GraphQL Analytics API. None of them is stored: answers are kept in memory for 1 to 10 minutes (the billing month for an hour), and an open page asks again every 2 minutes.
 
 **The token**: the secret `CF_STATS_TOKEN`, a Cloudflare API token that can only read: **Account Analytics: Read** and **Billing: Read** on the account, and **Analytics: Read** on the mcstats.live zone. The account
@@ -1741,11 +1743,11 @@ site's numbers, but no server names). Without the token the page says so. Withou
 
 ## Site analytics
 
-`/internal/analytics` and `/internal/github` ([Internal pages](#internal-pages); `src/site/siteanalytics.js`, `src/site/census.js`, `public/js/site/site-analytics.js`) are mcstats's own
+`/internals/analytics` and `/internals/github` ([Internal pages](#internal-pages); `src/site/siteanalytics.js`, `src/site/census.js`, `public/js/site/site-analytics.js`) are mcstats's own
 dashboard about itself, for the site's operators: the numbers a page-view tool like Google Analytics can't see,
 because they live behind sign-in or inside each server's own objects. Nothing on the site links to it.
 
-**Who can see it**: whoever was given the page on `/internal/roles`. They can look and press Refresh; only super admins set the time zone.
+**Who can see it**: whoever was given the page on `/internals/roles`. They can look and press Refresh; only super admins set the time zone.
 
 **What it shows**, over 30 days, 90 days, a year or all time:
 

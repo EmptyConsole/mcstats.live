@@ -1,4 +1,4 @@
-// /internal/analytics and /internal/github: the site's own numbers, for those who run it (src/site/internal.js serves this file to
+// /internals/analytics and /internals/github: the site's own numbers, for those who run it (src/site/internal.js serves this file to
 // nobody else).
 // Everything comes from GET /api/site-analytics/data and is drawn here; the census of the servers is refreshed
 // a batch at a time with POST /api/site-analytics/census. The GitHub tab is the other half: who has been

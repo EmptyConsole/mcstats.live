@@ -15,7 +15,7 @@
 //   rewinds   new flags aren't recorded (src/moderation/ingest.js)
 //
 // check() runs every ten minutes (the alarm) and with the site's census: it brings the tier and limits over from the directory, puts
-// what's been used there for /internal/servers, and sends the alerts.
+// what's been used there for /internals/servers, and sends the alerts.
 import { sendEmail, usageEmail } from '../accounts/email.js';
 import { liveName } from '../stats/backends.js';
 import { visitedBackends } from '../live/democonfig.js';
@@ -156,7 +156,7 @@ export class UsageMeter {
     const now = nowSec(), week = weekOf(now);
     this.sql.exec('DELETE FROM usage_days WHERE day < ?', dayOf(weekStart(week) - KEEP_WEEKS * WEEK));
     const list = this.now(week);
-    // (with when its mod was last heard from, 0 for never, which /internal/servers shows: src/site/internal.js)
+    // (with when its mod was last heard from, 0 for never, which /internals/servers shows: src/site/internal.js)
     const heard = Number(t.settings.LAST_UPLOAD_AT || t.settings.FIRST_UPLOAD_AT) || 0;
     const data = JSON.stringify({ ...Object.fromEntries(list.map((m) => [m.id, Math.round(m.used * 10) / 10])), heard });
     await t.env.DIRECTORY.prepare('INSERT INTO server_usage (server_id, week, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (server_id, week) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at')

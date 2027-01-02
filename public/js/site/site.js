@@ -1667,6 +1667,10 @@
   const mine = h('div', { class: 'top-menu top-acct', hidden: true }, mineLink, mineList);
   // (ahead of the light/dark switch, or of the group it's in with the language menu, on the landing page)
   (toggle?.closest('.top-prefs') ?? toggle)?.before(mine, acct);
+  // The landing page's bar also has a link to the site's internal pages, for the accounts that may see any (src/site/insiders.js).
+  // It looks like the links to the page's sections, and is only in English, as those pages are.
+  const internals = page === 'home' ? h('a', { class: 'top-link top-acct top-internals', href: '/internals', hidden: true, 'data-l10n-skip': '', text: 'Internals' }) : null;
+  if (internals) document.querySelector('.top-right')?.prepend(internals);
   // the list: asked for the first time the menu opens, and again if that was over a minute ago
   let mineAt = 0, mineOpen = false, mineTimer = 0;
   const mineRow = (sv) => {
@@ -1721,7 +1725,7 @@
     else acct.removeAttribute('aria-label');
     acct.hidden = page === 'account' && !email;
   }
-  meNow().then((me) => markAccount(me.email, me.picture));
+  meNow().then((me) => { markAccount(me.email, me.picture); if (internals) internals.hidden = !me.internals; });
   const fail = (x) => main.replaceChildren(h('section', { class: 'card site-card' }, h('p', { class: 'site-err', text: x.message })));
 
   if (page === 'join') joinPage();

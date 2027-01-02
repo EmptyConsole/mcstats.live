@@ -110,9 +110,9 @@
   //   DISCORD_BOT_TOKEN  the Discord bot's token (Developer Portal → Bot); without it the bot is off. DISCORD.md
   //   DISCORD_CLIENT_SECRET  the Discord app's OAuth2 secret, for "Add to Discord" on the dashboard
   //   GOOGLE_CLIENT_SECRET   the Google OAuth client's secret, for "Continue with Google" (docs/HOW-IT-WORKS.md, "Sign in with Google")
-  //   CF_STATS_TOKEN     a Cloudflare API token that can only read, for /internal/performance (docs/HOW-IT-WORKS.md, "Performance")
+  //   CF_STATS_TOKEN     a Cloudflare API token that can only read, for /internals/performance (docs/HOW-IT-WORKS.md, "Performance")
   "vars": {
-    // The Cloudflare account and zone the site runs in, whose numbers /internal/performance shows (src/site/performance.js).
+    // The Cloudflare account and zone the site runs in, whose numbers /internals/performance shows (src/site/performance.js).
     "CF_ACCOUNT_ID": "468e40df654459d3e5223bfca9e48673",
     "CF_ZONE_ID": "99b1bc8b6a6d700d630064452e2bfd5a",
     // Every server runs the mod, which needs this Minecraft version; player pages draw armor and items with its textures.

@@ -1,4 +1,4 @@
-// /internal/performance: how the site is doing on Cloudflare, in one place in place of the many pages of Cloudflare's own dashboard.
+// /internals/performance: how the site is doing on Cloudflare, in one place in place of the many pages of Cloudflare's own dashboard.
 // How fast it answers and what fails, when it was slow and what stood out then, how much of the month's allowance is used and where
 // that's heading, and what uses it. The page is public/js/site/performance.js.
 //
@@ -97,7 +97,7 @@ function keep(key, ttl, make) {
 
 /* ---------- page views, for the site analytics ---------- */
 
-// Pages the whole site served on each of the last 14 days that are over, for the Growth tiles on /internal/analytics
+// Pages the whole site served on each of the last 14 days that are over, for the Growth tiles on /internals/analytics
 // (src/site/siteanalytics.js), which compare the last 7 with the 7 before those. Days are UTC, as Cloudflare counts them.
 // -> { to: the last of them, days: oldest first }, or null when Cloudflare can't be asked or a day is missing.
 export async function pageViewWeeks(env, now = Math.floor(Date.now() / 1000)) {
