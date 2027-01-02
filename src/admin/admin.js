@@ -16,6 +16,7 @@ import { linkProbe, linkStatus } from '../live/link.js';
 import { EDITIONS, autoJar, compareVersions, modJar, modJars, modUpdate } from '../mod/modupdate.js';
 import { MOD } from '../mod/modinfo.gen.js';
 import { teamRows } from '../stats/teams.js';
+import { gameGroups, groupSourceOf, groupState, moveStmts } from '../stats/groups.js';
 import { groupCatalog } from '../stats/teamsync.js';
 import { applyRules, cleanRule, MAX_RULES, rulesState } from '../stats/chatrules.js';
 import { addFormat, deleteFormat, formatsState } from '../stats/killformats.js';
@@ -33,7 +34,7 @@ const IGN_RE = /^[A-Za-z0-9_.]{1,32}$/; // (a Bedrock player's name starts with 
 const TEAM_RE = /^[a-z0-9][a-z0-9-]{0,23}$/; // (as wide as the ids made from the game's groups and guilds: teamsync.js teamSlug)
 const EGG_RE = /^[a-z][a-z0-9_]{0,23}$/;
 const COLOR_RE = /^#[0-9a-f]{6}$/i;
-const MAX_TEAMS = 12;
+const MAX_TEAMS = 12, MAX_GROUPS = 24, MAX_MEMBERS = 5000;
 const MAX_ROSTER = 500;
 const MAX_PERIODS = 2000;
 // Teams from the game (src/stats/teamsync.js) can run past these, and saving what's already there has to keep working:
@@ -198,6 +199,12 @@ export async function adminState(env, season, who = null) {
     lo: season.lo, // when the season's data begins (unix seconds), for the teams-over-time bars
     teams: await teamRows(db, season.n),
     history: history.results,
+    // players' groups (src/stats/groups.js): the groups, [[name, group id, set by hand]], and what the game says of each
+    // player, [[name, group id]], where they come from it
+    ...(await (async () => {
+      const { groups, members } = await groupState(env);
+      return { groups, members, game_groups: await gameGroups(env) };
+    })()),
     hidden: hidden.results,
     aliases: aliases.results,
     players: players.results.map((r) => r.name),
@@ -251,7 +258,10 @@ const ACTIONS = {
   //   emails:  [{ email, ign }] the sign-in emails that chat from the website as each player (not @admin's)
   //   history: [{ ign, team, until }] players' earlier teams: on `team` (or '' for none) before `until` (unix seconds)
   //   hidden:  [{ name, note }]       aliases: [{ alias, name }]
-  async 'config.save'(db, b, season) {
+  //   groups:  [{ id, name, short, color, activity, activity_with }] players' groups, in their order (src/stats/groups.js)
+  // and, unlike the rest, only the players it's about:
+  //   members: [{ ign, group, hand }] put in a group ('' none) from now on; hand: false leaves them to what the game says
+  async 'config.save'(db, b, season, env) {
     const text = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
     const list = (v, max) => (Array.isArray(v) && v.length <= max && v.every((x) => x && typeof x === 'object') ? v : null);
     const lower = (v) => v.toLowerCase();
@@ -323,6 +333,62 @@ const ACTIONS = {
         const on = roster.filter((r) => r.team === id).length;
         if (on) return bad(`${on} player${on === 1 ? ' is' : 's are'} still on ${id}; move them first`);
         stmts.push(db.prepare('DELETE FROM teams WHERE season = ? AND id = ?').bind(season.n, id));
+      }
+    }
+
+    // the groups, and who's in them: what a player did before a move counts for the group they were in then
+    if (b.members !== undefined || b.groups !== undefined) {
+      const [haveGroups, haveMembers] = await db.batch([db.prepare('SELECT id, color, color_dark FROM group_defs'), db.prepare('SELECT ign, grp FROM group_members')]);
+      const inGroup = new Map(haveMembers.results.map((m) => [lower(m.ign), m.grp])); // as it will be
+      const ids = new Set(haveGroups.results.map((g) => g.id));
+      let defs = null;
+      if (b.groups !== undefined) {
+        defs = list(b.groups, roomFor(MAX_GROUPS, haveGroups.results.length));
+        if (!defs) return bad(`bad groups (at most ${MAX_GROUPS})`);
+        ids.clear();
+        for (const g of defs) {
+          if (typeof g.id !== 'string' || !TEAM_RE.test(g.id)) return bad('a group needs an id: up to 24 lowercase letters, digits and dashes, not starting with a dash');
+          if (ids.has(g.id)) return bad(`two groups are called ${g.id}`);
+          ids.add(g.id);
+          if (typeof g.color !== 'string' || !COLOR_RE.test(g.color)) return bad(`bad color for ${g.id}`);
+        }
+      }
+      if (b.members !== undefined) {
+        const rows = list(b.members, MAX_MEMBERS);
+        if (!rows) return bad('bad group members');
+        const byHand = groupSourceOf(env) === 'hand';
+        const game = new Map(byHand ? [] : (await gameGroups(env)).map(([name, id]) => [lower(name), id]));
+        const seen = new Set();
+        for (const m of rows) {
+          const name = ign(m.ign);
+          if (!name) return bad(`bad IGN: ${String(m.ign).slice(0, 40)}`);
+          if (seen.has(lower(name))) return bad(`${name} is in two groups`);
+          seen.add(lower(name));
+          const hand = m.hand !== false;
+          const group = hand ? m.group : game.get(lower(name)) || '';
+          if (hand && group !== '' && !ids.has(group)) return bad(`${name}’s group isn’t there any more`);
+          stmts.push(...moveStmts(db, name, inGroup.get(lower(name)), group, hand && !(byHand && !group)));
+          inGroup.set(lower(name), group);
+        }
+      }
+      if (defs) {
+        const own = (id) => { const g = defs.find((x) => x.id === id); return !!g && g.activity !== false && !g.activity_with; };
+        defs.forEach((g, i) => {
+          const name = text(g.name, 40) || g.id;
+          const withGroup = typeof g.activity_with === 'string' && g.activity_with !== g.id && own(g.activity_with) ? g.activity_with : null;
+          stmts.push(db.prepare(
+            `INSERT INTO group_defs (id, name, short, color, sort, show_activity, activity_with) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, short = excluded.short,
+               color_dark = CASE WHEN group_defs.color = excluded.color THEN group_defs.color_dark ELSE NULL END, color = excluded.color,
+               sort = excluded.sort, show_activity = excluded.show_activity, activity_with = excluded.activity_with`
+          ).bind(g.id, name, text(g.short, 20) || name.slice(0, 16), g.color.toLowerCase(), i, withGroup || g.activity === false ? 0 : 1, withGroup));
+        });
+        for (const { id } of haveGroups.results) {
+          if (ids.has(id)) continue;
+          const on = [...inGroup.values()].filter((x) => x === id).length;
+          if (on) return bad(`${on} player${on === 1 ? ' is' : 's are'} still in ${id}; move them first`);
+          stmts.push(db.prepare('DELETE FROM group_defs WHERE id = ?').bind(id));
+        }
       }
     }
 

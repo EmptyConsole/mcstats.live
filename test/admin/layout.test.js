@@ -43,7 +43,10 @@ describe('layouts', () => {
     // how a section shows something: one of its VIEWS, and nothing kept for the first (the default) or a section with none
     const v = cleanLayout({ home: [{ id: 'busiest', w: 'narrow', v: 'pick' }, { id: 'timeline', w: 'full', v: 'pick' }, { id: 'daily', w: 'full' }] });
     expect(v.home.slice(0, 2)).toEqual([{ id: 'busiest', w: 'narrow', v: 'pick' }, { id: 'timeline', w: 'full' }]);
-    expect(cleanLayout({ home: [{ id: 'busiest', w: 'narrow', v: 'each' }] }).home[0]).toEqual({ id: 'busiest', w: 'narrow' });
+    expect(cleanLayout({ home: [{ id: 'busiest', w: 'narrow', v: 'each' }] }).home[0]).toEqual({ id: 'busiest', w: 'narrow', v: 'each' });
+    expect(cleanLayout({ home: [{ id: 'busiest', w: 'narrow', v: 'auto' }] }).home[0]).toEqual({ id: 'busiest', w: 'narrow' });
+    // which tabs Players online has
+    expect(cleanLayout({ home: [{ id: 'timeline', w: 'full', t: { groups: true, groupshare: false } }] }).home[0]).toEqual({ id: 'timeline', w: 'full', t: { groups: true, groupshare: false } });
     expect(cleanLayout({ home: [{ id: 'busiest', w: 'narrow', v: 'nope' }] }).home[0]).toEqual({ id: 'busiest', w: 'narrow' });
     // Combat's Kills and deaths over time: one way for all of a network's servers and one for a single server, each on its own
     const chart = (row) => cleanLayout({ combat: [{ id: 'chart', w: 'full', ...row }] }).combat[0];

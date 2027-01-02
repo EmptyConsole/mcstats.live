@@ -91,7 +91,8 @@ src/stats/              what a server records and reads back: ingest + reads per
   chat.js, combat.js, gear.js, advancements.js, online.js, pack.js, whisper.js   the chat log, kills and deaths, gear, …
   afk.js, joins.js, gamestats.js, perf.js, insights.js   AFK time, join addresses, the game's own counts, performance, growth
   backends.js, cracked.js   networks (several Minecraft servers on one mcstats server); cracked or premium
-  teams.js, teamsync.js   the season's teams; teams from the game (LuckPerms groups, MMOCore guilds/classes)
+  groups.js             players' groups (ranks, staff, classes): from LuckPerms or MMOCore, or set by hand. Not teams: Combat never uses them
+  teams.js, teamsync.js   the season's teams, only with the Teams extension; teams from the game (LuckPerms groups, MMOCore guilds/classes)
   seasons.js            seasons (SEASONn_START settings split the data by time; nothing is copied)
   aliases.js, hidden.js   merging a player's accounts; hidden players (taken out of the numbers when read)
   chatrules.js          the chat log's hide and show rules
@@ -298,8 +299,8 @@ old single-server database, which nothing reads any more.
   what's missing, unused or has the wrong `{placeholders}`. Don't wrap user content (names, chat, server text) in
   `L()`, and keep `'en-US'` wherever formatted output is parsed back. The admin pages say theirs through `LA()`/`LAn()`, from
   `public/i18n/admin/<code>.js` (loaded only for a server's admins); Liveview isn't translated.
-- Team UI (By team / Share toggles, team splits) appears only when there's more than one team:
-  `teamViews()` in app.js.
+- Groups and teams are two things (docs/HOW-IT-WORKS.md → Groups, Teams). Charts and names are split by one of them, never both:
+  `splitBy()` and `namesBy()` in app.js pick teams where the server has them, else groups. Those toggles appear only when there's more than one.
 - Follow DESIGN.md for colours (tokens on `:root`, light and dark), the 2px shape system, type and motion.
   Respect `prefers-reduced-motion`.
 - The logo is always square, never with rounded corners, to fit the rest of the design: on the pages (`.logo` in style.css), the favicons
@@ -319,7 +320,7 @@ old single-server database, which nothing reads any more.
 
 ## Extensions
 
-Optional per-server features (eggsmp, advancements, luckperms, mmocore, wysterncombat, wysternfishing, wysternclasses, vaultmoney, boltpractice, essentialsvanish), called **extensions** everywhere: Admin →
+Optional per-server features (eggsmp, advancements, teams, luckperms, mmocore, wysterncombat, wysternfishing, wysternclasses, vaultmoney, boltpractice, essentialsvanish), called **extensions** everywhere: Admin →
 Extensions (`#/admin/extensions`), the code, the stored settings (`EXTENSIONS`, `EXTENSION_OPTS`, `EXTENSIONS_AUTO`),
 API fields and `/extensions/` paths. They used to be called add-ons; the old names still work (docs/HOW-IT-WORKS.md → Extensions
 lists how: a Tenant migration, layout ids, a redirect from `/addons/`, API aliases, `window.MCS_ADDONS`). Don't add
@@ -336,6 +337,8 @@ new code that uses the old names, and don't drop those compatibility paths. To a
 On a network each can be for some servers only (`EXTENSION_SERVERS`). Keep what each server sends apart (a `backend` column, `gear()`'s
 third argument), read it with the `where` a route is given, never add two servers' numbers together, and add the route to `BK_PATHS` in
 app.js so it follows the server picked in the top bar. `everywhere: true` in the registry is for one that's about the whole network.
+
+`teams` and `luckperms` have no folder: the dashboard and src/stats/ have what they switch on.
 
 The Worker injects only the extensions a server has switched on, so other servers never load them.
 

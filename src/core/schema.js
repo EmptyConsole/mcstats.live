@@ -1077,7 +1077,95 @@ export const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // Groups and teams apart (src/stats/groups.js, src/stats/teamsync.js): a player's group is what LuckPerms (or MMOCore, or an
+    // admin) says, and teams are an extension for servers with sides. Until now a server's groups were kept as its teams.
+    v: 44,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS group_defs (
+        id            TEXT PRIMARY KEY,
+        name          TEXT NOT NULL,
+        short         TEXT NOT NULL,
+        color         TEXT NOT NULL,
+        color_dark    TEXT,
+        sort          INTEGER NOT NULL DEFAULT 0,
+        show_activity INTEGER NOT NULL DEFAULT 1,
+        activity_with TEXT,
+        game          INTEGER NOT NULL DEFAULT 0
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS group_members (
+        ign   TEXT PRIMARY KEY COLLATE NOCASE,
+        grp   TEXT NOT NULL,
+        hand  INTEGER NOT NULL DEFAULT 0
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS group_history (
+        ign    TEXT NOT NULL COLLATE NOCASE,
+        until  INTEGER NOT NULL,
+        grp    TEXT NOT NULL,
+        PRIMARY KEY (ign, until)
+      )`);
+      groupsFromTeams(sql);
+    },
+  },
 ];
+
+// Moves the teams that were really groups to the groups' own tables, and gives the Teams extension to the servers that have
+// teams left. They were groups where they came from LuckPerms or were MMOCore classes, or where an admin called them
+// groups, unless an admin said to call them teams. Earlier seasons go with the current one only if their teams were those
+// groups too: a season of Red and Blue before the server took its teams from LuckPerms keeps them.
+function groupsFromTeams(sql) {
+  const get = (k) => sql.exec('SELECT value FROM settings WHERE key = ?', k).toArray()[0]?.value || '';
+  const set = (k, v) => (v ? sql.exec('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', k, v) : sql.exec('DELETE FROM settings WHERE key = ?', k));
+  const rows = (q, ...args) => sql.exec(q, ...args).toArray();
+  const slug = (v) => String(v || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24); // (teamsync.js teamSlug, as it was)
+  const source = get('TEAM_SOURCE'), word = get('TEAM_WORD') || (source === 'groups' || source === 'classes' ? 'groups' : 'teams');
+  const extensions = new Set(get('EXTENSIONS').split(',').filter((id) => id && id !== '-'));
+  const fromGame = source === 'groups' || source === 'classes';
+  const groups = word === 'groups' && source !== 'guilds';
+  if (groups) {
+    // whose group or class the game said: lowercased name -> group
+    const game = new Map((source === 'groups' ? rows('SELECT name, grp AS v FROM player_groups WHERE grp IS NOT NULL')
+      : source === 'classes' ? rows('SELECT name, class AS v FROM rpg_backends WHERE class IS NOT NULL') : []).map((r) => [r.name.toLowerCase(), slug(r.v)]));
+    const known = new Set(game.values());
+    const current = Number(get('CURRENT_SEASON')) || 1;
+    const seasons = rows("SELECT season FROM teams UNION SELECT season FROM roster WHERE team != ''").map((r) => r.season)
+      .sort((a, b) => (b === current) - (a === current) || b - a);
+    for (const season of seasons) {
+      const teams = rows('SELECT * FROM teams WHERE season = ? ORDER BY sort, id', season);
+      const people = rows("SELECT ign, team FROM roster WHERE season = ? AND team != ''", season);
+      if (fromGame && season !== current && ![...teams.map((t) => t.id), ...people.map((p) => p.team)].some((id) => known.has(id))) continue;
+      for (const t of teams) {
+        sql.exec('INSERT OR IGNORE INTO group_defs (id, name, short, color, color_dark, sort, show_activity, activity_with, game) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          t.id, t.name, t.short, t.color, t.color_dark, t.sort, t.show_activity, t.activity_with, known.has(t.id) ? 1 : 0);
+      }
+      for (const p of people) {
+        sql.exec("INSERT OR IGNORE INTO group_defs (id, name, short, color, sort) VALUES (?, ?, ?, '#7a7f87', 99)", p.team, p.team, p.team);
+        sql.exec('INSERT OR IGNORE INTO group_members (ign, grp, hand) VALUES (?, ?, ?)', p.ign, p.team, game.has(p.ign.toLowerCase()) ? 0 : 1);
+      }
+      sql.exec("INSERT OR IGNORE INTO group_history (ign, until, grp) SELECT ign, until, team FROM team_history WHERE season = ? AND team != ''", season);
+      sql.exec('DELETE FROM teams WHERE season = ?', season);
+      sql.exec('DELETE FROM team_history WHERE season = ?', season);
+      sql.exec("UPDATE roster SET team = '' WHERE season = ?", season);
+      // (whoever was on the roster only for their group: no real name, no egg)
+      sql.exec("DELETE FROM roster WHERE season = ? AND egg IS NULL AND (name = '' OR lower(name) = lower(ign))", season);
+    }
+    // what the teams were used for, the groups are
+    const use = get('TEAM_USE');
+    if (use) set('GROUP_USE', ['names', 'activity'].filter((k) => use.split(',').includes(k)).join(',') || '-');
+    set('GROUP_SOURCE', source === 'classes' ? 'classes' : source === 'groups' ? '' : 'hand');
+    if (source === 'groups') extensions.add('luckperms'); // (its groups are the LuckPerms extension's now)
+    if (source) set('TEAM_SOURCE', '');
+  }
+  const left = rows("SELECT 1 FROM teams UNION ALL SELECT 1 FROM roster WHERE team != '' LIMIT 1").length > 0;
+  if (left || get('TEAM_SOURCE')) extensions.add('teams');
+  else {
+    if (groups) set('TEAM_USE', '');
+    // an admin who went back to the roster from the game's groups didn't want them on the pages
+    else if (get('EXTENSIONS_AUTO').split(',').includes('luckperms')) set('GROUP_USE', '-');
+  }
+  if (extensions.size) set('EXTENSIONS', [...extensions].join(','));
+  set('TEAM_WORD', '');
+}
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the
 // mcstats backend it goes to ('' on a single server); proxy: 1 for a network's proxy, whose figures are the network's.

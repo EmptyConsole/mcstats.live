@@ -22,11 +22,15 @@ export function periodQuery(srv, period) {
 }
 export const PERIOD_WORDS = { today: 'today', week: 'this week', season: 'this season', all: 'all time' };
 
-// Teams this season: ign (lowercase) -> team name.
+// Each player's team this season, or their group on a server without teams: ign (lowercase) -> its name.
 export async function teamsOf(srv) {
   try {
     const r = await srv.view(`/api/roster?season=${srv.season}`);
     const names = new Map((r.teams || []).map((t) => [String(t.id), t.name]));
+    if (!names.size && r.groups?.length) {
+      const groups = new Map(r.groups.map((g) => [g.id, g.name]));
+      return new Map((r.members || []).filter(([, id]) => groups.has(id)).map(([name, id]) => [name.toLowerCase(), groups.get(id)]));
+    }
     return new Map((r.players || []).filter((p) => p.team).map((p) => [p.ign.toLowerCase(), names.get(String(p.team)) || p.team]));
   } catch {
     return new Map();

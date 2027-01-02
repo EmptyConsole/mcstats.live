@@ -118,7 +118,7 @@ Add it to your Discord server in two clicks from your admin page. It answers `/o
 summary, and share chat both ways, with players talking into the game through `/say`. You pick which channels it posts in, and
 what it does in each.
 
-### Seasons and teams
+### Seasons, groups and teams
 
 - **Networks**: running a lobby, survival and more behind Velocity or BungeeCord? Put them all on one page. Playtime,
   chat, deaths and who's online count across every server, each thing says which server it happened on, the
@@ -126,8 +126,10 @@ what it does in each.
   The chat log has a tab for each server, and what you type goes to the one you're reading.
 - **Seasons**: start a new season whenever you like. Earlier seasons stay viewable on their own pages, and nothing is
   deleted.
-- **Teams**: set them yourself, or take them from LuckPerms groups or MMOCore guilds or classes. Team colors run
-  through names, charts and the combat scoreboard.
+- **Groups**: ranks, staff or classes, from LuckPerms or MMOCore or set by you, or a mix: pick a group for someone and it stays. Names
+  take their group's color, and the activity charts can be split by group.
+- **Teams**, if your server has sides that fight each other: an extension that adds a combat scoreboard, team kills and each player's teams over
+  time. Set them yourself, or take them from LuckPerms groups or MMOCore guilds or classes.
 
 ### Make it yours
 
@@ -137,7 +139,7 @@ what it does in each.
   and description. Light and dark themes, and a wide mode that fills a big screen.
 - **17 languages**: each visitor can pick theirs from the menu at the bottom of the page (or at the top of
   mcstats.live), or you pick one for everyone. Times show in your server's time zone or each viewer's.
-- **Extensions** for servers that need more, such as LuckPerms groups, all-advancements runs, who has the most money (Vault), practice Elo and wins (Bolt), and bounties, fishing and
+- **Extensions** for servers that need more, such as teams, all-advancements runs, who has the most money (Vault), practice Elo and wins (Bolt), and bounties, fishing and
   classes for servers with those plugins.
 - **Bring your history with you**: used Plan (Player Analytics) before? Import its database and your charts,
   leaderboards and player pages reach back to before mcstats came. It's read in your browser, and wherever mcstats

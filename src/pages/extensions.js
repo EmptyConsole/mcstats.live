@@ -39,7 +39,6 @@
 //
 // To add one: make the folder, list it here, and switch it on for the server.
 import * as mmocoreServer from '../../public/extensions/mmocore/server.js';
-import * as luckpermsServer from '../../public/extensions/luckperms/server.js';
 import * as wysterncombatServer from '../../public/extensions/wysterncombat/server.js';
 import * as wysternfishingServer from '../../public/extensions/wysternfishing/server.js';
 import * as wysternclassesServer from '../../public/extensions/wysternclasses/server.js';
@@ -69,16 +68,23 @@ export const EXTENSIONS = {
       },
     },
   },
+  teams: {
+    name: 'Teams',
+    about: 'For servers with sides that play against each other, like factions: a team scoreboard and team kills in Combat, names and Activity charts by team, and each player’s teams over time. Set them up on Admin → Teams. Ranks and staff are groups, which every server has on Admin → Groups.',
+    // nothing of its own in a folder: the dashboard's own pages show teams where it's on (src/stats/teamsync.js)
+    scripts: [],
+    styles: [],
+    everywhere: true, // (a roster is the whole network's)
+  },
   luckperms: {
     name: 'LuckPerms groups',
-    about: 'Each player’s LuckPerms group on their page, in its colour, and the groups as the server’s teams if you like (Admin → Teams → “Teams come from”): names coloured by group everywhere, the by-team charts and leaderboards by group, and the Combat scoreboard by group only if you show it. Switched on by itself the first time the mod (2.9.0) reports players’ groups.',
-    scripts: ['/extensions/luckperms/extension.js'],
-    styles: ['/extensions/luckperms/extension.css'],
-    server: luckpermsServer,
-    everywhere: true, // (a player's group is kept once for the whole network, and may be everyone's team)
-    // switched on by itself, once, by the first upload with players' groups (src/core/tenant.js autoExtension); on a server with
-    // no teams yet, its groups then become the teams
-    auto: { teams: 'groups' },
+    about: 'Puts players in groups by their LuckPerms primary group, in its colour: on their page, in names everywhere, and in the Activity charts (Admin → Groups). Off, only the groups you set by hand show. Switched on by itself the first time the mod (2.9.0) reports players’ groups.',
+    // nothing of its own in a folder: src/stats/groups.js makes the groups, and the dashboard shows groups on every server
+    scripts: [],
+    styles: [],
+    everywhere: true, // (a player's group is kept once for the whole network)
+    // switched on by itself, once, by the first upload with players' groups (src/core/tenant.js autoExtension)
+    auto: true,
   },
   essentialsvanish: {
     name: 'EssentialsX Vanish',

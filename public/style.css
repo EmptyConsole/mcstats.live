@@ -2310,7 +2310,8 @@ a.pcb-who:hover { text-decoration: underline; }
 .adm-title { margin: 0 0 4px; }
 #admin.adm-busy { opacity: 0.6; pointer-events: none; transition: opacity 0.15s; }
 .adm-card .card-head { align-items: baseline; justify-content: flex-start; }
-.adm-table-wrap { overflow-x: auto; scrollbar-width: thin; }
+/* positioned, so the menus' hidden selects scroll with the table instead of widening the page on a phone */
+.adm-table-wrap { position: relative; overflow-x: auto; scrollbar-width: thin; }
 .adm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .adm-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 0 8px 8px 0; }
 .adm-table td { padding: 4px 8px 4px 0; border-top: 1px solid var(--grid); vertical-align: middle; }
@@ -2440,6 +2441,29 @@ a.pcb-who:hover { text-decoration: underline; }
 .adm-team-add .adm-input { flex: 0 1 240px; }
 .adm-teams select.adm-input,
 .adm-teams .mc-select.adm-input { width: auto; max-width: 170px; }
+/* admin: the groups, a narrower table than the teams', and who's in which */
+.adm-groups { min-width: 640px; }
+.adm-linkish { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.adm-linkish:hover { color: var(--ink); }
+.adm-member { display: flex; align-items: center; }
+.adm-member .adm-input, .adm-member .mc-select { flex: 0 1 240px; }
+.adm-member-find { margin-bottom: 8px; }
+.adm-member-bulk .adm-bulk-label { flex: 0 1 auto; }
+.adm-member-bulk .adm-input { width: auto; max-width: 240px; }
+.adm-member-find .adm-psearch { flex: 3 1 200px; width: auto; margin-bottom: 0; }
+/* (on a phone each player is a name and a menu side by side, with "Set by hand" under the menu) */
+@media (max-width: 640px) {
+  #adm-members .adm-roster { display: block; min-width: 0; }
+  #adm-members .adm-roster thead { display: none; }
+  #adm-members .adm-roster tbody { display: block; }
+  #adm-members .adm-roster tr { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; border-bottom: 1px solid var(--grid); padding: 5px 0; }
+  #adm-members .adm-roster td { border: 0; padding: 2px 0; min-width: 0; }
+  #adm-members .adm-roster td:nth-child(2) .mc-select { flex: 1 1 0; min-width: 0; }
+  #adm-members .adm-roster td:nth-child(3) { grid-column: 2; padding-left: 17px; }
+  #adm-members .adm-roster td:nth-child(3):empty { display: none; }
+  #adm-members .adm-roster td[colspan] { grid-column: 1 / -1; }
+  #adm-members .adm-ign-link { overflow: hidden; text-overflow: ellipsis; }
+}
 
 /* admin: settings are a draft until Save */
 .adm-intro { margin: 10px 2px; font-size: 13.5px; line-height: 1.45; color: var(--ink-2); }

@@ -156,7 +156,9 @@
   }
   let rosterAsked = null;
   const askRoster = () => { rosterAsked ??= fetch(`${BASE}/api/roster?season=${D.season}`).then((r) => (r.ok ? r.json() : null)).then((r) => {
-    putOnTeams(Object.fromEntries((r?.players ?? []).filter((p) => p.team).map((p) => [p.ign, p.team])));
+    // (their teams, or on a server without teams their groups)
+    const onTeams = (r?.players ?? []).filter((p) => p.team && teamRank.has(p.team));
+    putOnTeams(Object.fromEntries(onTeams.length ? onTeams.map((p) => [p.ign, p.team]) : r?.members ?? []));
   }).catch(() => { rosterAsked = null; }); };
   const uuidOf = (name) => known.get(String(name).toLowerCase()) ?? null;
 

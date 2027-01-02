@@ -16,11 +16,12 @@
 //   BROADCAST_ASK           '0' when the Chat log doesn't ask its admins before a message goes to every server of a network (src/live/broadcast.js)
 //   MOD_AUTO_UPDATE         '1' when its owners let the mod update itself (src/live/link.js offers it the jar); off otherwise
 //   EXTENSIONS, EXTENSION_OPTS      which extensions it has switched on, and their options (src/pages/extensions.js)
-//   TEAM_SOURCE             where its teams come from: '' the roster, 'groups' LuckPerms groups, 'guilds' MMOCore
-//                           guilds, 'classes' MMOCore classes (src/stats/teamsync.js)
+//   GROUP_SOURCE            where its players' groups come from: '' LuckPerms, 'classes' MMOCore classes, 'hand' its admins
+//                           (src/stats/groups.js)
+//   GROUP_USE               what its groups are used for: names, activity (src/stats/groups.js groupUseOf)
+//   TEAM_SOURCE             with the Teams extension, where its teams come from: '' the roster, 'groups' LuckPerms groups,
+//                           'guilds' MMOCore guilds, 'classes' MMOCore classes (src/stats/teamsync.js)
 //   TEAM_USE                what its teams are used for: names, activity, combat (src/stats/teamsync.js teamUseOf)
-//   TEAM_WORD               what its pages call them: '' teams, or groups when they're LuckPerms groups; 'teams' or
-//                           'groups' to say (src/stats/teamsync.js teamWordOf)
 //   TZ_VIEWER               '0' when every viewer sees times in TZ_NAME rather than their own browser's zone (the default)
 //   TZ_PICK                 '0' when viewers can't pick their own zone in the footer (on unless switched off)
 //   DATA_NOTE               '0' when the leaderboard says the season rather than where the data starts (a server
@@ -58,7 +59,7 @@
 //   TENANT                  { id, slug, name }
 import { remoteDb } from './sql.js';
 
-export const SETTING_RE = /^(MC_SERVER|TZ_NAME|MIN_PLAYTIME|TZ_VIEWER|TZ_PICK|LANG|CURRENT_SEASON|CHAT_RESETS|PUBLIC|INDEXABLE|ACCENT|TAB_STYLE|LAYOUT|ABOUT|ABOUT_SHORT|BANNER|BANNER_BG|EXTENSIONS|EXTENSION_OPTS|EXTENSION_SERVERS|CHAT_LINK|WHISPERS|BROADCAST_ASK|CHAT_LOG_OFF|COMBAT_OFF|LIVEVIEW_OFF|COMMANDS_OFF|COMMANDS_FOLD|MOD_AUTO_UPDATE|DATA_NOTE|AFK|AFK_LAST|TEAM_SOURCE|TEAM_USE|TEAM_WORD|SEASON\d{1,2}_(START|OPENS|BACKEND)|LOCKED_KEYS|NETWORK_TINT|GEAR_SERVER)$/;
+export const SETTING_RE = /^(MC_SERVER|TZ_NAME|MIN_PLAYTIME|TZ_VIEWER|TZ_PICK|LANG|CURRENT_SEASON|CHAT_RESETS|PUBLIC|INDEXABLE|ACCENT|TAB_STYLE|LAYOUT|ABOUT|ABOUT_SHORT|BANNER|BANNER_BG|EXTENSIONS|EXTENSION_OPTS|EXTENSION_SERVERS|CHAT_LINK|WHISPERS|BROADCAST_ASK|CHAT_LOG_OFF|COMBAT_OFF|LIVEVIEW_OFF|COMMANDS_OFF|COMMANDS_FOLD|MOD_AUTO_UPDATE|DATA_NOTE|AFK|AFK_LAST|TEAM_SOURCE|TEAM_USE|GROUP_SOURCE|GROUP_USE|SEASON\d{1,2}_(START|OPENS|BACKEND)|LOCKED_KEYS|NETWORK_TINT|GEAR_SERVER)$/;
 
 // The site-wide values every server shares.
 const SHARED = ['ASSETS', 'MC_VERSION', 'SUPER_ADMIN_EMAIL', 'SESSION_SECRET', 'RESEND_API_KEY', 'EMAIL_FROM', 'EMAIL_DEV_LOG', 'LIMITER', 'DEV_NO_AUTH', 'DEV_EMAIL'];

@@ -1,23 +1,25 @@
-// Teams that come from the game: LuckPerms groups, MMOCore guilds or MMOCore classes, instead of the roster an admin
-// keeps by hand. And what a server's teams are used for (TEAM_USE): colouring names, the Activity page's by-team
-// charts, the Combat page's scoreboard and kills chart, each switched on or off apart.
+// Teams, for servers with sides that play against each other (factions, guild wars): the Teams extension (src/pages/extensions.js),
+// which a server has only when its admins switch it on. Ranks and staff groups aren't teams: src/stats/groups.js has those.
+//
+// What a server's teams are used for (TEAM_USE): colouring names, the Activity page's by-team charts, the Combat page's
+// scoreboard and kills chart, each switched on or off apart.
 //
 // A server's TEAM_SOURCE setting says where its teams come from (Admin → Teams → "Teams come from"):
-//   ''        the roster (Admin → Players and Teams, or npm run roster:remote), as always
-//   'groups'  each player's LuckPerms primary group (mod 2.9.0 sends it with who's online, any edition)
+//   ''        the roster (Admin → Players and Teams), as always
+//   'groups'  each player's LuckPerms primary group (mod 2.9.0), for a server whose factions are LuckPerms groups
 //   'guilds'  each player's MMOCore guild (mod 2.9.0, Paper with PlaceholderAPI, with their RPG stats)
 //   'classes' each player's MMOCore class (any mod that sends RPG stats; read from rpg_backends, which the MMOCore
 //             extension keeps, src/core/schema.js v40)
 // What the mod last said is kept in player_groups (one row per player: their group and their guild) and the server's
-// groups in group_catalog (display name, weight, prefix colour; schema v10). With groups or guilds as the source, the current
-// season's roster and teams are kept in step with them here, so everything the dashboard does with teams (names in
-// their colours, the by-team charts, the Combat leaderboard by team) works with them unchanged:
+// groups in group_catalog (display name, weight, prefix colour; schema v10), for teams and groups alike. With one of them as
+// the source, the current season's roster and teams are kept in step with it here:
 //   - a group or guild nobody has had a team for gets one, named after it, coloured by the group's prefix (a guild
 //     gets one from a palette), and shown on the Combat scoreboard and chart from the start (an admin can hide it)
 //   - a player whose group or guild changed gets a team_history row for the old one, so what they did before counts
 //     for the team they were on then (as when an admin moves someone)
 //   - a player with no guild (guilds as the source) or class has no team
 // An admin's own edits to these teams (colours, names, where they show) stay; only who's on which team follows the game.
+import { hasExtension } from '../pages/extensions.js';
 import { selectIn } from '../core/sql.js';
 
 const SLUG_MAX = 24;
@@ -42,21 +44,16 @@ export function cleanTeamUse(v) {
   return TEAM_USES.filter((k) => v[k] === true).join(',') || '-';
 }
 
-// What a server's pages call its teams (Admin → Teams → "Call them"), kept in TEAM_WORD: '' as their source suggests
-// (groups when they're LuckPerms groups, else teams), or 'teams' or 'groups' whatever they come from.
-export const TEAM_WORDS = ['', 'teams', 'groups'];
-export const teamWordOf = (settings) => (TEAM_WORDS.includes(settings.TEAM_WORD) && settings.TEAM_WORD) || (settings.TEAM_SOURCE === 'groups' ? 'groups' : 'teams');
-
 // A team id from a group's or guild's name: lowercase letters, digits and dashes (roster.team's rule).
 export const teamSlug = (v) => String(v || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, SLUG_MAX) || null;
 
 // The colour a dark page shows a team in: its own, lifted towards white (as the Teams card does for a picked colour).
-function lighter(hex) {
+export function lighter(hex) {
   const n = parseInt(hex.slice(1), 16);
   const mix = (c) => Math.round(c + (255 - c) * 0.35);
   return `#${[n >> 16, (n >> 8) & 255, n & 255].map((c) => mix(c).toString(16).padStart(2, '0')).join('')}`;
 }
-const paletteFor = (id) => {
+export const paletteFor = (id) => {
   let h = 0;
   for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return PALETTE[h % PALETTE.length];
@@ -136,7 +133,7 @@ export async function teamSourcesSeen(db) {
 }
 
 // Players' MMOCore classes, as [{ name, v }] (v the class's id), and each class as the game names and colours it.
-async function playerClasses(db) {
+export async function playerClasses(db) {
   const { results } = await db.prepare("SELECT name, class AS v, data, json_extract(data, '$.src') AS src FROM rpg_backends ORDER BY ts DESC").all();
   // on a network a player has a profile from each server: the latest from one with MMOCore says their class, since the
   // others' (only money, say) never have one
@@ -156,7 +153,7 @@ async function playerClasses(db) {
 // Returns how many players' teams it changed.
 export async function syncTeams(env) {
   const source = env.TEAM_SOURCE;
-  if (!TEAM_SOURCES.includes(source) || !source) return 0;
+  if (!TEAM_SOURCES.includes(source) || !source || !hasExtension(env, 'teams')) return 0;
   const db = env.DB;
   const season = Number(env.CURRENT_SEASON) || 1;
   const classes = source === 'classes' ? await playerClasses(db) : null;

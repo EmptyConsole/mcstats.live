@@ -306,7 +306,7 @@ const ITEMS = {
     cols: ['season', 'kind', 'team', 'team_name', 'player', 'real_name', 'until', 'source'],
     types: ['num', 'text', 'text', 'text', 'text', 'text', 'time', 'text'],
     async read(db, p) {
-      // small tables, in three parts: teams, then the roster (never its emails), then who moved team
+      // small tables, in parts: teams, then the roster (never its emails), players' groups and earlier ones, then who moved team
       const part = p.cursor || 'teams';
       if (part === 'teams') {
         const { results } = await db.prepare('SELECT season, id, name FROM teams ORDER BY season, sort, id').all().catch(() => ({ results: [] }));
@@ -314,7 +314,16 @@ const ITEMS = {
       }
       if (part === 'roster') {
         const { results } = await db.prepare(`SELECT season, ign, name, team FROM roster r WHERE ${keep(p, 'r.ign')} ORDER BY season, team, ign`).all();
-        return { rows: results.map((r) => [r.season, 'roster', r.team, null, r.ign, r.name, null, 'mcstats']), next: 'history' };
+        return { rows: results.map((r) => [r.season, 'roster', r.team, null, r.ign, r.name, null, 'mcstats']), next: 'groups' };
+      }
+      // players' groups, which have no season (src/stats/groups.js)
+      if (part === 'groups') {
+        const { results } = await db.prepare(`SELECT m.ign, m.grp, g.name FROM group_members m LEFT JOIN group_defs g ON g.id = m.grp WHERE m.grp != '' AND ${keep(p, 'm.ign')} ORDER BY m.grp, m.ign`).all();
+        return { rows: results.map((r) => [null, 'group', r.grp, r.name, r.ign, null, null, 'mcstats']), next: 'group_history' };
+      }
+      if (part === 'group_history') {
+        const { results } = await db.prepare(`SELECT ign, until, grp FROM group_history h WHERE ${keep(p, 'h.ign')} ORDER BY ign, until`).all();
+        return { rows: results.map((r) => [null, 'earlier group', r.grp, null, r.ign, null, r.until, 'mcstats']), next: 'history' };
       }
       const { results } = await db.prepare(`SELECT season, ign, until, team FROM team_history h WHERE ${keep(p, 'h.ign')} ORDER BY season, ign, until`).all()
         .catch(() => ({ results: [] }));
@@ -366,7 +375,8 @@ async function counts(db, p) {
     chat: await one('SELECT COUNT(*) AS n FROM chat WHERE ts_ms >= ? AND ts_ms < ?', ...ms),
     advancements: await one('SELECT COALESCE(SUM((SELECT COUNT(*) FROM json_each(data, \'$.done\'))), 0) AS n FROM advancements'),
     gear: (await one('SELECT COUNT(*) AS n FROM gear')) * 8,
-    teams: (await one('SELECT COUNT(*) AS n FROM teams')) + (await one('SELECT COUNT(*) AS n FROM roster')) + (await one('SELECT COUNT(*) AS n FROM team_history')),
+    teams: (await one('SELECT COUNT(*) AS n FROM teams')) + (await one('SELECT COUNT(*) AS n FROM roster')) + (await one('SELECT COUNT(*) AS n FROM team_history'))
+      + (await one("SELECT COUNT(*) AS n FROM group_members WHERE grp != ''")) + (await one('SELECT COUNT(*) AS n FROM group_history')),
     activity: (await one('SELECT COUNT(*) AS n FROM snapshots WHERE ts >= ? AND ts < ?', p.from, p.to))
       + (await one('SELECT COUNT(*) AS n FROM snapshot_backends WHERE ts >= ? AND ts < ?', p.from, p.to)),
   };

@@ -43,7 +43,7 @@ import { clearCookie, cookie, DAY, keyServer, oldServerPath, parseCookies, passw
 import { currentSeason } from './stats/seasons.js';
 import { json } from './core/util.js';
 import { serveHomeAsset } from './pages/mcassets.js';
-import { EXTENSIONS, extensionList, extensionOptions, extensionServers } from './pages/extensions.js';
+import { EXTENSIONS, extensionList, extensionOptions, extensionServers, hasExtension } from './pages/extensions.js';
 import { lookAttrs, lookOf } from './pages/look.js';
 import { homeLangOf, langOf, LANGS, pickedLang, RTL, serverLangOf } from './pages/lang.js';
 import { layoutOf } from './pages/layout.js';
@@ -61,7 +61,8 @@ import { expiryFacts, expiryOf, expiryPolicy, expiryShown, isLinked, sweepExpiri
 import { redeemCode, setupCode } from './accounts/linking.js';
 import { linkPage, unlinkedPage } from './pages/unlinked.js';
 import { serveSkinHead } from './pages/heads.js';
-import { teamUseOf, teamWordOf } from './stats/teamsync.js';
+import { groupSourceOf, groupUseOf } from './stats/groups.js';
+import { teamUseOf } from './stats/teamsync.js';
 
 export { ServerLink } from './live/link.js';
 export { Presence } from './live/presence.js';
@@ -393,12 +394,15 @@ async function server(request, env, url, ctx, slug, rest) {
     tz_viewer: g.settings.TZ_VIEWER !== '0', tz_pick: g.settings.TZ_PICK !== '0',
     // whether a leaderboard range reaching back before the data says where it starts, rather than the season
     data_note: g.settings.DATA_NOTE !== '0',
-    // where its teams come from: '' the roster, 'groups' LuckPerms groups, 'guilds' MMOCore guilds, 'classes' MMOCore
-    // classes, and what they're used for: { names, activity, combat } (src/stats/teamsync.js)
+    // where its players' groups come from ('luckperms', 'classes' or 'hand'), and what they're used for: { names, activity }
+    // (src/stats/groups.js)
+    group_source: groupSourceOf(g.settings),
+    group_use: groupUseOf(g.settings),
+    // whether it has teams at all (the Teams extension); where they come from: '' the roster, 'groups' LuckPerms groups,
+    // 'guilds' MMOCore guilds, 'classes' MMOCore classes; and what they're used for: { names, activity, combat } (src/stats/teamsync.js)
+    teams_on: hasExtension(g.settings, 'teams'),
     team_source: g.settings.TEAM_SOURCE || '',
     team_use: teamUseOf(g.settings),
-    // what its pages call the teams: 'teams' or 'groups' (src/stats/teamsync.js teamWordOf)
-    team_word: teamWordOf(g.settings),
     // the /mcstats commands switched off, and whether the commands box on the Activity page starts closed (src/mod/commands.js)
     commands: commandsOf(g.settings),
     // which of its worlds visitors can look round in Liveview, '' for a single server's: [] unless its admins switched that on

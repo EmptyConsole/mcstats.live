@@ -1,6 +1,6 @@
 // The home page's example server (src/site/home.js): what it shows of it, and who may talk in its chat from there.
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { env } from 'cloudflare:test';
+import { env, runInDurableObject } from 'cloudflare:test';
 import { accountCookie, call, chatEvent, makeServer, newKey, upload } from '../helpers.js';
 import { ageHome, forgetHome } from '../../src/site/home.js';
 import { fightsOf } from '../../src/stats/homesummary.js';
@@ -43,11 +43,23 @@ describe('the home page’s example server', () => {
   });
 
   it('says whose team each player named is on, so names have the colors they have on its pages', async () => {
+    await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { extensions: ['teams'] } });
     const saved = await call(`/${s.slug}/api/admin?season=1`, { method: 'POST', cookie: s.cookie, body: { action: 'config.save', roster: [{ ign: 'Smug', name: '', team: 'red' }] } });
     expect(saved.status, await saved.clone().text()).toBe(200);
     const d = await (await call('/api/site/home')).json();
     expect(d.teams.map((t) => t[0])).toContain('red');
     expect(d.team_of).toMatchObject({ smug: 'red' });
+  });
+
+  it('says which group they’re in, on a server without teams', async () => {
+    const post = (path, body) => call(`/${s.slug}${path}`, { method: 'POST', cookie: s.cookie, body });
+    await post('/api/admin/server', { extensions: [] });
+    expect((await post('/api/admin?season=1', { action: 'config.save', groups: [{ id: 'vip', name: 'VIP', short: 'VIP', color: '#ffaa00' }], members: [{ ign: 'Smug', group: 'vip', hand: true }] })).status).toBe(200);
+    await clearKept();
+    await runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), (_o, st) => { st.storage.sql.exec("DELETE FROM cache WHERE key LIKE '%home:teams%'"); });
+    const d = await (await call('/api/site/home')).json();
+    expect(d.teams.map((t) => t[0])).toEqual(['vip']);
+    expect(d.team_of).toMatchObject({ smug: 'vip' });
   });
 
   it('answers with a slightly old copy at once and gets a new one behind it; a much older one is worked out again', async () => {

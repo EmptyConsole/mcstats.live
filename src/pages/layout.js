@@ -33,16 +33,17 @@ export const WIDTHS = ['full', 'wide', 'half', 'narrow'];
 export const ACCENTS = ['accent', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'purple', 'pink'];
 
 // A section's ways of showing something, chosen in Admin → Layout & UI (the row's v); the first is the default. Busiest
-// times' switch between the teams: 'each' a button for every team (and All and Mix), 'mix' only All and Mix, 'pick'
-// All, one menu of the teams, and Mix, 'all' no switch at all (everyone together). Combat's Kills and deaths over time:
+// times' switch between the groups (or teams): 'auto' as 'each' with a few of them and as 'pick' with more, 'each' a button
+// for every one (and All and Mix), 'mix' only All and Mix, 'pick' All, one menu of them, and Mix, 'all' no switch at all
+// (everyone together). Combat's Kills and deaths over time:
 // what its kills are split by while it shows all of a network's servers.
-export const VIEWS = { home: { busiest: ['each', 'mix', 'pick', 'all'] }, combat: { chart: ['servers', 'teams', 'none'] } };
+export const VIEWS = { home: { busiest: ['auto', 'each', 'mix', 'pick', 'all'] }, combat: { chart: ['servers', 'teams', 'none'] } };
 // The same while one server is on show (the row's one): one picked on a network, or a server that isn't a network.
 export const VIEWS_ONE = { combat: { chart: ['teams', 'none'] } };
 
 // The admin pages that can be pinned to the top bar, in the order they show there (public/js/dashboard/app.js PIN_NAMES has
 // the same list, with what each is called on the top bar).
-export const ADMIN_PAGES = ['players', 'teams', 'layout', 'server', 'extensions', 'liveview', 'discord', 'network', 'roles', 'rewinds', 'chatlog', 'mod', 'data',
+export const ADMIN_PAGES = ['players', 'groups', 'teams', 'layout', 'server', 'extensions', 'liveview', 'discord', 'network', 'roles', 'rewinds', 'chatlog', 'mod', 'data',
   'analytics', 'performance', 'usage', 'import', 'export'];
 
 // [id, default width, hidden by default?]

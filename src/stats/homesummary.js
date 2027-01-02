@@ -9,6 +9,7 @@ import { cached } from '../core/cache.js';
 import { playerGroup } from './aliases.js';
 import { fightCounts } from './combat.js';
 import { currentSeason, seasonFor } from './seasons.js';
+import { groupUseOf } from './groups.js';
 import { teamUseOf } from './teamsync.js';
 
 const CHAT_LINES = 60; // how much of the chat log the page starts with
@@ -31,15 +32,17 @@ function asker(env) {
 }
 
 // The teams (or LuckPerms groups) the server's pages color names by, as { list: [[id, color, dark page's color]], of:
-// { lowercased name: team id } }. None when its admins don't have names colored by team (Admin → Teams → Use teams for).
+// { lowercased name: team id } }: its teams where it has them and colors names by them, else its groups, as app.js nameHue.
+// None when its admins have names colored by neither (Admin → Groups and Teams).
 function teamsOf(env, get) {
-  if (!teamUseOf(env).names) return { list: [], of: {} };
   return cached(env.DB, 'home:teams', 60, async () => {
     const r = await get(`/api/roster?season=${currentSeason(env)}`);
     const of = {};
-    for (const p of r.players) if (p.team) of[p.ign.toLowerCase()] = p.team;
+    const onTeams = r.players.some((p) => p.team) && teamUseOf(env).names;
+    if (onTeams) for (const p of r.players) { if (p.team) of[p.ign.toLowerCase()] = p.team; }
+    else if (groupUseOf(env).names) for (const [name, id] of r.members) { if (id) of[name.toLowerCase()] = id; }
     for (const a of r.aliases) if (of[a.name.toLowerCase()]) of[a.alias.toLowerCase()] ??= of[a.name.toLowerCase()];
-    const list = r.teams.map((t) => [t.id, t.color, t.color_dark || null]);
+    const list = (onTeams ? r.teams : groupUseOf(env).names ? r.groups : []).map((t) => [t.id, t.color, t.color_dark || null]);
     // (a team players are on that was never set up has the color the pages give it: app.js TEAM_DEFAULTS)
     for (const id of new Set(Object.values(of))) if (!list.some((t) => t[0] === id)) list.push([id, ...(PLAIN[id] ?? ['#7a7f87', null])]);
     return { list, of };

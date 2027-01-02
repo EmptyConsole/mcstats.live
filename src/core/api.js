@@ -27,6 +27,7 @@ import { adminAction, adminState, isAdmin, me } from '../admin/admin.js';
 import { cached } from './cache.js';
 import { accountMode } from '../stats/cracked.js';
 import { presence } from '../live/presence.js';
+import { groupState } from '../stats/groups.js';
 import { teamRows } from '../stats/teams.js';
 import { analytics, recordHit } from '../admin/analytics.js';
 import { funnel } from '../admin/funnel.js';
@@ -348,9 +349,15 @@ export async function handleApi(request, env, url, ctx) {
   if (path === '/api/skins') return ownSkins(db);
 
   if (path === '/api/roster') {
+    // (without the Teams extension nobody's on a team here, whatever the roster still has for when it's switched on again)
+    const sides = hasExtension(env, 'teams');
+    const players = await roster(env.DB, season);
+    const { groups, members, history } = await groupState(env);
     return json({
-      players: await roster(env.DB, season), aliases: await aliases(env.DB), teams: await teams(env.DB, season),
-      history: await teamHistory(env.DB, season),
+      players: sides ? players : players.map((p) => ({ ...p, team: '' })), aliases: await aliases(env.DB),
+      teams: sides ? await teams(env.DB, season) : [], history: sides ? await teamHistory(env.DB, season) : [],
+      // players' groups (src/stats/groups.js): the groups, [[name, group id]], and the ones they were in before
+      groups, members: members.map(([name, id]) => [name, id]), group_history: history,
     });
   }
 

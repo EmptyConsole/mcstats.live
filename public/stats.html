@@ -166,7 +166,7 @@
           </div>
           <div class="seg heat-team" id="tl-team" role="group" aria-label="Average online" hidden>
             <button type="button" data-v="all" title="Everyone together">All</button>
-            <button type="button" data-v="teams" title="Red and Blue, stacked">By team</button>
+            <button type="button" data-v="teams" title="Each team, stacked">By team</button>
             <button type="button" data-v="share" title="Each team's share of who's on, out of 100%">Share</button>
             <button type="button" data-v="servers" title="Each server, stacked" hidden>By server</button>
             <button type="button" data-v="servershare" title="Each server's share of who's on, out of 100%" hidden>Server share</button>
@@ -188,7 +188,7 @@
           <div id="daily-legend" class="legend legend-afk" hidden></div>
           <div class="seg heat-team" id="daily-split" role="group" aria-label="Daily activity" hidden>
             <button type="button" data-v="all" title="Everyone together">All</button>
-            <button type="button" data-v="teams" title="Red and Blue, stacked">By team</button>
+            <button type="button" data-v="teams" title="Each team, stacked">By team</button>
             <button type="button" data-v="servers" title="Each server, stacked">By server</button>
           </div>
         </div>
@@ -569,7 +569,9 @@
           <div class="adm-rail-list">
             <span class="adm-rail-cap" id="adm-season-cap">This season</span>
             <a href="#/admin/players" id="adm-tab-players">Players<i class="adm-rail-n" hidden></i></a>
-            <a href="#/admin/teams" id="adm-tab-teams">Teams<i class="adm-rail-n" hidden></i></a>
+            <a href="#/admin/groups" id="adm-tab-groups">Groups<i class="adm-rail-n" hidden></i></a>
+            <!-- with the Teams extension only (app.js adminTab) -->
+            <a href="#/admin/teams" id="adm-tab-teams" hidden>Teams<i class="adm-rail-n" hidden></i></a>
             <span class="adm-rail-rule" aria-hidden="true"></span>
             <a href="#/admin/layout" id="adm-tab-layout">Layout &amp; UI<i class="adm-rail-n" hidden></i></a>
             <a href="#/admin/server" id="adm-tab-server">Server<i class="adm-rail-n" hidden></i></a>

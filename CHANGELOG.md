@@ -24,7 +24,21 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-02 · automagicle · 4x commits
+## 2027-01-02 · automagicle · 5x commits
+
+### Groups and teams: ranks are groups now, and teams are an extension for servers that have sides
+
+**Breaking:** Teams is an extension now. It's already on for servers that had teams of their own; others find it in Admin → Extensions. Teams that came from LuckPerms groups or MMOCore classes have become groups.
+
+#### Website
+
+- **Groups**: LuckPerms groups, staff ranks and classes are no longer treated as teams. They color names and can split the Activity page, and Combat has no scoreboard or team kills for them.
+- **Admin → Groups**: make groups, pick their colors and order, and put players in them, one at a time or everyone listed at once. Someone you put in a group by hand stays there; the rest follow LuckPerms or MMOCore.
+- **Teams**: an extension for servers with sides that play against each other. Switched off, teams don't show anywhere and are kept for later.
+- **Players online**: admins choose its tabs in Admin → Layout & UI, such as By group and Group share (both off to begin with) or By server.
+- **Busiest times**: with more than three groups they're in one menu between All and Mix, unless an admin picks otherwise in Layout & UI.
+- **Admin → Players**: each player has a group, and a real name can be set without adding them to a roster first.
+- **Admin**: on a phone, the Teams page no longer scrolls sideways past its tables.
 
 ### Mod 2.41.0: Eaglercraft players show in their own skin on the dashboard
 

@@ -1,9 +1,0 @@
-/* The LuckPerms extension's styles (see extension.js here): a player's group under their name, in its own colour. */
-.lp-groups { display: contents; }
-.lp-groups[hidden] { display: none; }
-.lp-group {
-  --pc: var(--surface-2);
-  display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px;
-  font-size: 12.5px; font-weight: 600; color: var(--ink); background: var(--surface-2); box-shadow: var(--pixel); white-space: nowrap;
-}
-.lp-group i { width: 8px; height: 8px; background: color-mix(in srgb, var(--c, var(--muted)) 80%, var(--ink)); }

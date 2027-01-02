@@ -591,5 +591,5 @@ too, except the 3D views, where a drag looks around. A finger leaves none, since
 3. Big numbers and titles in a Jersey face at its own size; everything else Archivo.
 4. No `border-radius`, blur, gradient or soft shadow. Pick the row from the Shape table that matches.
 5. Reuse `.seg`, `.btn`, `.icon-btn`, `.chip`, `.adm-input`, `.tooltip` before writing a new control.
-6. The accent (`--series-1`) for "everyone" and for actions; team colours only for teams.
+6. The accent (`--series-1`) for "everyone" and for actions; team colours only for teams, a group's only for its players. Combat never uses a group's.
 7. Check at 800px and 400px wide.

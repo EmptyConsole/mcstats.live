@@ -230,7 +230,7 @@ log is left empty.
 
 ## Admin page
 
-`#/admin` (the **Admin** tab, for admins only) is one page with a menu down the left: **Players**, **Teams**,
+`#/admin` (the **Admin** tab, for admins only) is one page with a menu down the left: **Players**, **Groups**, **Teams** (with the Teams extension),
 **Layout & UI**, **Server**, **Extensions**, **Liveview**, **Discord**, **Network**, **Roles** (owners and admins only),
 **Moderation** (all a mod sees), **Chat and deaths**, **Mod and commands**, **Connection and data**, **Analytics**,
 **Performance**, **Usage**, **Import data** and **Export data**. On a
@@ -306,7 +306,7 @@ index.html lists `LANGS`.
 **The home page's example is a real server**: a public one, with its owner's agreement, named by `HOME_SERVER` in wrangler.jsonc
 (and `HOME_PLAYER`, the player whose page it shows). The Worker puts a small summary of it on the page (`window.MCS_HOME`;
 `src/site/home.js`), worked out inside that server's own object from what its pages show someone who isn't signed in
-(`src/stats/homesummary.js`), with the teams or LuckPerms groups its pages color names by, kept for a couple of minutes, with who's on and the newest chat asked for again every few seconds. A
+(`src/stats/homesummary.js`), with the teams or groups its pages color names by, kept for a couple of minutes, with who's on and the newest chat asked for again every few seconds. A
 copy a little older than that (up to ten minutes, or a minute for who's on) is answered with at once while the new one is
 worked out after the answer (`ctx.waitUntil`); older, it's worked out while the request waits. Each request does its own
 work: a promise is never kept between requests, since the Workers runtime won't let one request await another's. If the
@@ -355,10 +355,12 @@ field are still stored for every server (they're simply empty elsewhere), so swi
 
 **Advancements tab** (`public/extensions/advancements/`): a page for all-advancements runs (see the extension's file).
 
-**LuckPerms groups** (`public/extensions/luckperms/`, `src/stats/teamsync.js`): switched on by itself (`auto` in `src/pages/extensions.js`,
-`autoExtension` in `src/core/tenant.js`) the first time the mod (2.9.0, any edition) reports players' groups, and never again
-once an admin switches it off (`EXTENSIONS_AUTO` remembers). Each player's group shows on their page in its colour (unless
-the groups are already the teams). On a server with no teams that season, switching on makes the groups its teams.
+**LuckPerms groups** (`luckperms`, no folder of its own; `src/stats/groups.js`): puts players in [groups](#groups) by their LuckPerms primary group.
+Switched on by itself (`auto` in `src/pages/extensions.js`, `autoExtension` in `src/core/tenant.js`) the first time the mod (2.9.0, any
+edition) reports players' groups, and never again once an admin switches it off (`EXTENSIONS_AUTO` remembers). Off, only the groups admins set by hand show.
+
+**Teams** (`teams`, no folder of its own): for servers with sides that play against each other. Off unless an admin switches it on; everything
+about [teams](#teams), on the pages and on Admin, is only there with it. Switching it off hides the teams and keeps them for later.
 
 **WysternCraft Combat** (`public/extensions/wysterncombat/`: `extension.js` and `extension.css` for the page, `server.js`
 for the Worker): for servers with the WysternKills plugin. The Paper plugin (2.10.0, with PlaceholderAPI) sends each
@@ -424,15 +426,15 @@ switches itself on with the first upload from a server with the plugin. With it 
 under their name, a badge with the class in the game's aqua, first on that line; a player with no class has none. The MMOCore RPG
 extension then shows this class instead of its own: no MMOCore class badge under the name, and on its Character card
 this class (cyan, no icon) beside the level, or none. MMOCore's class still gives the level cap and the XP bar's colour
-there, and its RPG tab and teams from classes still use MMOCore's.
+there, and its RPG tab and groups or teams from classes still use MMOCore's.
 
-**Teams from the game** (Admin → Teams → **Teams come from**, `TEAM_SOURCE`): the roster (as always), **LuckPerms
+**Teams from the game** (with the Teams extension: Admin → Teams → **Teams come from**, `TEAM_SOURCE`): the roster (as always), **LuckPerms
 groups**, **MMOCore guilds** or **MMOCore classes** (named and coloured as MMOCore has them, read from
 `rpg_backends`). With any of the last three, `src/stats/teamsync.js` keeps the current season's roster and
 teams in step with what the mod last said (`player_groups`, `group_catalog`; schema v10): a team for each group or
 guild (named after it; a group's coloured by its prefix, heaviest first), everyone on theirs, a `team_history` row when
-someone moves (so what they did before stays with the old team), and no team for a player in no guild or class. New ones start
-out of the Combat scoreboard and chart (shown from the Teams card). Admins still set the teams' colours, names and
+someone moves (so what they did before stays with the old team), and no team for a player in no guild or class. New ones are on
+the Combat scoreboard and chart from the start (hidden from the Teams card). Admins still set the teams' colours, names and
 where they show; who's on which follows the game, so the team picks on Players and the roster are greyed out.
 
 **MMOCore RPG** (`public/extensions/mmocore/`: `extension.js` and `extension.css` for the page, `server.js` for the Worker): for RPG servers built on MMOCore (and MMOItems). It reads
@@ -504,9 +506,9 @@ and any placeholders of the server owner's own (`plugins/mcstats/mcstats-rpg.pro
 ### Players
 
 Admin → **Players** is a list beside an editor for one player. The list searches by in-game name or real name and
-filters to the roster, people not on it, or hidden players, and to one team (or nobody's). Under the filters, three
+filters to hidden players and to one group (or nobody's). With the Teams extension it filters by team instead, and to who's on the roster or not. Under the filters, three
 actions work on everyone listed at once: **Hide** them all (out of Activity and Combat), **Unhide** them, or **Take them
-off the roster** (not while the game decides the teams). Like every edit there, nothing changes until Save. The editor sets their team, real name, any extension
+off the roster** (only with the Teams extension, and not while the game decides the teams). Like every edit there, nothing changes until Save. The editor sets their group, real name, team (with the Teams extension), any extension
 fields, the teams they were on earlier, which sign-in emails can send chat from the site as them, whether they
 are hidden (and the note that goes with that), and which accounts merge into them. Typing a name the server has
 not seen yet offers to add that player. On a phone, picking a player hides the list; **All players** brings it back.
@@ -570,9 +572,32 @@ takes it out of the chat log (and Combat), and **Don't count in combat** leaves 
 log keeps it. Shift + right-click opens the browser's own menu. Deleted lines are kept in `deleted_chat` and come
 back with Restore; a copy the mod resends stays out.
 
+### Groups
+
+A group is what kind of player someone is: a rank like VIP, staff, a class. Every server can have them (`src/stats/groups.js`; tables `group_defs`,
+`group_members`, `group_history`, schema v44). They color names and can split the Activity page. They aren't teams: the Combat page
+knows nothing of them, and they don't end with a season. Until v44 they were kept as teams; that migration moved them, and switched the
+Teams extension on for servers whose teams were really teams.
+
+- **The groups**: their names, colors and order, and for each what the by-group charts do with it: *Show*, *Hide* or *Count with* another (its
+  players' time is the other group's there). A group can be removed once nobody's in it. At most 24.
+- **Who's in which group**: everyone the server knows, with a menu each; search, filter to a group, and put everyone listed in one at once. The same pick is
+  on Players. Someone an admin puts in a group by hand stays in it whatever the game says (`hand`), until they're set back to what it says.
+- **Groups come from** (`GROUP_SOURCE`, `groupSourceOf`): **LuckPerms** (`''`, each player's primary group, while the LuckPerms extension is on; picking it switches
+  that on), **MMOCore classes** (`classes`) or **set by hand** (`hand`). Going to *set by hand* keeps everyone where they are. `syncGroups` keeps the groups in step as the mod's
+  uploads come in, making one for each the game names, colored by its prefix, heaviest first.
+- **Use groups for** (`GROUP_USE`, `groupUseOf`): **Color names by group** and **Split Activity by group**. Both are on until changed.
+- A move counts from now on: `group_history` has the group someone was in before, so their playtime then stays with it.
+
+**One split at a time.** Where a server has teams that are used for names or for Activity, the pages use those; otherwise its groups (`namesBy()` and
+`splitBy()` in app.js). So there's never a set of tabs for each.
+
 ### Teams
 
-**Teams** (table `teams`): the Teams card makes new teams, renames them, picks each one's color (a dark page
+Teams are an extension (Admin → Extensions → **Teams**), for servers with sides, like factions. Without it there's no Teams page, no team in Combat,
+and the API gives none.
+
+**The teams** (table `teams`): the Teams card makes new teams, renames them, picks each one's color (a dark page
 uses a lighter shade of it), and orders them with the arrows; that order is the one they're listed and stacked in
 everywhere. Three settings per team say how much of the dashboard it's part of:
 
@@ -591,14 +616,8 @@ nobody's on it.
 
 **Use teams for** (`TEAM_USE`, `teamUseOf` in src/stats/teamsync.js) switches whole parts of the dashboard apart from the
 teams themselves, for every team at once, saved as soon as it's ticked: **Colour names by team** (names everywhere;
-off, they keep the game's colour), **Split Activity by team** (the By team and Share views; off, the charts count
-everyone together), and **Teams in Combat** (the scoreboard and the kills chart's team colours). So a server can colour
-names by LuckPerms group without its charts being split by group. All are on until changed.
-
-**Call them** (`TEAM_WORD`, `teamWordOf` in src/stats/teamsync.js) is what visitors' pages call the teams: *As they come*
-(the default: groups when they're LuckPerms groups, teams otherwise), *Teams* or *Groups*. The page is told as
-`MCS.team_word` ('teams' or 'groups'), and app.js's `groupWords()` picks between the two forms of each string that names
-them (By team / By group, the Combat scoreboard's heading, "killed by their own team"). The admin pages still say teams.
+off, they're in their group's), **Split Activity by team** (the By team and Team share views; off, those charts are by
+group), and **Teams in Combat** (the scoreboard and the kills chart's team colours). All are on until changed.
 
 **Teams over time** (table `team_history`): changing a player's team counts from now on. What they did before stays
 with the team they were on then: their playtime in the by-team charts and their kills and deaths in Combat (names
@@ -1321,9 +1340,10 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   Online now as heads has a row for each server with anyone on (`syncOnlineList`). With all servers shown, Players online and Daily activity have a **By server** view: each backend stacked in its colour, from
   `/api/stints` (everyone's time on each backend that isn't hidden), and the Combat page's teams card, Kills and deaths over
   time, Leaderboard, Over time and Top PvP weapons each have **Total** and a button for each backend, which counts only what happened there (app.js `serverSwitch`).
-  Players online also has **Server share**: each one's share of who's on, out of 100%, beside the teams' own (**Group share** or **Team share** there, plain
-  **Share** off a network). Split like that, its key and tooltip give only the names; that they're 1-hour averages is said once, beside the range.
-  Daily activity starts on By server on a network, else on By team where there are teams, else on Active vs AFK (`dailyMode`).
+  Players online also has **Server share**: each one's share of who's on, out of 100%, beside the **Group share** or **Team share** there may be.
+  Which of these tabs Players online has is set in Admin → Layout & UI (the section's toggles): By server, Server share, By team and Team share are on to begin with, By group and Group share are off.
+  Split like that, its key and tooltip give only the names; that they're 1-hour averages is said once, beside the range.
+  Daily activity starts on By server on a network, else on By team or By group where there are some, else on Active vs AFK (`dailyMode`).
   A card offers only the backends with something to show on it this season, in the range picked or not.
 - **The Chat log's tabs.** Between Players online and the log is a tab for each backend with how many are on it, and at the far right **All servers**
   (app.js `renderServerTabs`). They're the same pick as the top bar's menu (`BK`, `pickServer`), but switch in place, keeping to the time being
@@ -1948,9 +1968,9 @@ it back; Liveview's own fullscreen doesn't count.
 
 - **Home**: an About header (the server's icon, name and description, once an admin has set one), live status and online players, stat tiles, players online over time, daily activity bars,
   leaderboard (bars in each player's team color; beside Busiest times it ends where that card does and scrolls in place past that, the next row fading out), and busiest hours as a week calendar (days across, hours down)
-  that can show everyone, one team in its color, or the teams blended by their share, with everyone's average by hour of day as bars under it. How its switch offers the teams is
-  Admin → Layout & UI's (the section's `v`, src/pages/layout.js `VIEWS`): a button for each (the default), only All and
-  Mix, All and Mix with the teams in one menu between them, or no switch (everyone together). In Heads, a player on a team
+  that can show everyone, one group (or team) in its color, or all of them blended by their share, with everyone's average by hour of day as bars under it. How its switch offers them is
+  Admin → Layout & UI's (the section's `v`, src/pages/layout.js `VIEWS`): automatic (the default: a button for each up to three, `HEAT_FEW`, and one
+  menu between All and Mix with more), always a button for each, only All and Mix, always the menu, or no switch (everyone together). In Heads, a player on a team
   has their head's shadow in its colour. The players online chart adds a 1-hour moving-average trend line
   for ranges over 6 hours, switches to hourly average/peak for longer ranges, and its
   tooltip lists who was online. Its y-axis always reaches at least the most players ever online at once,
@@ -1985,11 +2005,11 @@ it back; Liveview's own fullscreen doesn't count.
 - **Combat** (its own page): every death the mod logs, for the range picked at the top (all time by default; up to two
   days is drawn by the hour, longer by the day, and all time by the week once it's more than 400 days).
   `/api/combat` gives the season's deaths 50,000 at a time, and the page asks until it has them all.
-  - **Teams**: with two teams on the scoreboard, one bar headed with both names ("Red vs Blue"). Left of the divider is every
+  - **Teams** (with the Teams extension): with two teams on the scoreboard, one bar headed with both names ("Red vs Blue"). Left of the divider is every
     death of one: the ones no enemy caused (hatched), its own team kills, then the other's kills up to the divider. Right of it,
     mirrored, the other's deaths. With one team, or three or more, each gets a block of its own (see [Teams](#teams)).
   - **Kills and deaths over time**: stacked bars per hour or day (kills, other deaths), or running
-    totals as lines. Kills are split by server while it shows all of a network's servers, and by team or group while it shows
+    totals as lines. Kills are split by server while it shows all of a network's servers, and by team (with the Teams extension) while it shows
     one (or on a server that isn't a network). Admin → Layout & UI changes each: the section's `v` (by server, by team, not
     split) and `one` (by team, not split), `VIEWS` and `VIEWS_ONE` in src/pages/layout.js.
   - **Leaderboard**: each player's kills, deaths and K/D (kills ÷ deaths). Click a heading to sort by it,

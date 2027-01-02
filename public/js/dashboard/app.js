@@ -479,7 +479,7 @@ function dummyApi() {
   return dummy;
 }
 
-/* ---------- teams and real names ---------- */
+/* ---------- teams, groups and real names ---------- */
 
 // The season's teams, from the server (its roster table, so real names stay out of the repository).
 const roster = new Map(); // lowercased IGN -> { ign, name, team }
@@ -498,18 +498,29 @@ const teamById = new Map();
 // team's colour, the Activity page's by-team views, and the Combat page's scoreboard and kills chart. Each is
 // switched off apart, so a server can, say, colour names by LuckPerms group without splitting its charts by them.
 const teamUse = { names: true, activity: true, combat: true, ...(MCS.team_use || {}) };
-// What the pages call them (Admin → Teams → Call them; src/stats/teamsync.js teamWordOf): groups when they're LuckPerms
-// groups, unless the admins say otherwise. groupWords() says which; the words that name them come in both forms.
-const groupWords = () => MCS.team_word === 'groups';
-// stats.html's own words for the teams, as groups
-if (groupWords()) {
-  const set = (sel, attr, text) => { const n = $(sel); if (n) { if (attr) n.setAttribute(attr, text); else n.textContent = text; } };
-  set('#tl-team [data-v="teams"]', null, L('By group'));
-  set('#tl-team [data-v="share"]', 'title', L('Each group\'s share of who\'s on, out of 100%'));
-  set('#heat-team', 'aria-label', L('Which group'));
-  set('#daily-split [data-v="teams"]', null, L('By group'));
-  set('#cb-score-card h2', null, L('Groups'));
-  set('#cb-score-card .card-sub', null, L('each group\'s kills and deaths'));
+// Whether this server has teams at all (the Teams extension, off on most).
+const teamsOn = !!MCS.teams_on;
+// Players' groups (src/stats/groups.js): ranks, staff, classes. Shaped as teams are, with an id of their own on the page
+// (GROUP + the group's id; an underscore keeps it apart from any team's), so the same charts and colors work for both. Groups are never
+// sides: the Combat page only knows teams.
+const GROUP = 'group_';
+let groups = [];
+const groupOf = new Map(); // lowercased IGN -> their group's id here
+const groupUse = { names: true, activity: true, ...(MCS.group_use || {}) };
+// One of the two at a time, so nothing has both teams and groups to choose from: the teams where the server has some and uses
+// them for it, else the groups. 'team', 'group' or null, for names' colors and for the Activity page's charts.
+const namesBy = () => (teams.length && teamUse.names ? 'team' : groups.length && groupUse.names ? 'group' : null);
+const splitBy = () => (teams.length && teamUse.activity ? 'team' : groups.length && groupUse.activity ? 'group' : null);
+const groupWords = () => splitBy() === 'group';
+// stats.html's own words for what the Activity page is split by
+function syncSplitWords() {
+  const byGroup = groupWords();
+  const set = (sel, text, title = null) => { const n = $(sel); if (!n) return; if (text) n.textContent = text; if (title) n.title = title; };
+  // (beside each server's share, whose share the other one is)
+  set('#tl-team [data-v="teams"]', byGroup ? L('By group') : L('By team'), byGroup ? L('Each group, stacked') : L('Each team, stacked'));
+  set('#tl-team [data-v="share"]', byGroup ? L('Group share') : netServers.length ? L('Team share') : L('Share'), byGroup ? L('Each group\'s share of who\'s on, out of 100%') : L('Each team\'s share of who\'s on, out of 100%'));
+  set('#daily-split [data-v="teams"]', byGroup ? L('By group') : L('By team'), byGroup ? L('Each group, stacked') : L('Each team, stacked'));
+  $('#heat-team').setAttribute('aria-label', byGroup ? L('Which group') : L('Which team'));
 }
 const teamInfo = (id) => teamById.get(id) || null;
 const teamLabel = (id) => teamInfo(id)?.name || id;
@@ -518,9 +529,11 @@ const teamVar = (id) => `var(--team-${id})`;
 // The teams with a series of their own in the Activity page's charts, and the one a team's playtime
 // counts in there: itself, the team it's grouped with, or none (left out of those charts).
 const activityTeams = () => teams.filter((t) => t.activity && !t.activity_with);
-// Splitting the activity charts by team only says something with two teams or more: with one, "by team"
+// The same for whichever of the two those charts are split by: the teams, or the groups.
+const activitySplits = () => (splitBy() === 'group' ? groups.filter((g) => g.activity && !g.activity_with) : splitBy() === 'team' ? activityTeams() : []);
+// Splitting the activity charts only says something with two of them or more: with one, "by team"
 // and "share" would just repeat everyone (or that one team) in its color, so the charts stay whole.
-const teamViews = () => roster.size > 0 && activityTeams().length > 1;
+const splitViews = () => activitySplits().length > 1;
 function activityTeam(id) {
   const t = teamById.get(id);
   if (!t) return null;
@@ -550,9 +563,24 @@ function setTeams(list, players) {
     if (!teamUse.combat) { t.bar = false; t.chart = false; }
   }
   teams = out;
+}
+// r: what /api/roster answered
+function setGroups(r) {
+  const own = (id) => (id ? GROUP + id : null);
+  groups = (r.groups || []).filter((g) => TEAM_ID.test(g.id) && HEX.test(g.color || '')).map((g) => ({ ...g, id: own(g.id), activity_with: own(g.activity_with) }));
+  groupOf.clear();
+  for (const [name, id] of r.members || []) if (id) groupOf.set(name.toLowerCase(), own(id));
+  groupHistory = historyMap(r.group_history, (h) => own(h.group));
+}
+// Everything /api/roster says of who's on which team and in which group
+function setSides(r) {
+  setTeams(r.teams, r.players);
+  setGroups(r);
+  teamHistory = historyMap(r.history, (h) => h.team);
   teamById.clear();
-  for (const t of teams) teamById.set(t.id, t);
+  for (const t of [...teams, ...groups]) teamById.set(t.id, t);
   writeTeamStyles();
+  syncSplitWords();
 }
 
 // On a light page a color too pale to read there (the game's white, gray, yellow and aqua, which LuckPerms groups often
@@ -573,8 +601,9 @@ function writeTeamStyles() {
     sheet.id = 'team-styles';
     document.head.append(sheet);
   }
-  const vars = (pick) => teams.map((t) => `--team-${t.id}:${pick(t)};`).join('');
-  const rules = teams.map(({ id }) => {
+  const all = [...teams, ...groups];
+  const vars = (pick) => all.map((t) => `--team-${t.id}:${pick(t)};`).join('');
+  const rules = all.map(({ id }) => {
     const c = `var(--team-${id})`;
     return `.team-${id}{color:${c}}.team-dot.team-${id},.bar.team-${id},.fb-kills.fb-${id},.fb-key.fb-kills.fb-${id}{background:${c}}`
       + `.dbar.team-${id}{fill:${c}}.line-${id}{fill:none;stroke:${c};stroke-width:1.25;stroke-linejoin:round;stroke-linecap:round}`
@@ -589,8 +618,7 @@ function writeTeamStyles() {
 
 const rosterLoad = api('/api/roster').then((r) => {
   for (const a of r.aliases || []) rosterAliases.set(a.alias.toLowerCase(), a.name.toLowerCase());
-  setTeams(r.teams, r.players);
-  setTeamHistory(r.history);
+  setSides(r);
   return r.players;
 }, () => []).then((players) => {
   for (const p of players) roster.set(p.ign.toLowerCase(), p);
@@ -600,29 +628,37 @@ const rosterLoad = api('/api/roster').then((r) => {
 });
 
 // A player's earlier teams, when a team change was made to count only from then on (the admin page):
-// lowercased IGN -> [{ until (unix seconds), team }], oldest first. Before `until` they were on `team`.
-const teamHistory = new Map();
-function setTeamHistory(list) {
-  teamHistory.clear();
+// lowercased IGN -> [{ until (unix seconds), team }], oldest first. Before `until` they were on `team`. The same for groups.
+let teamHistory = new Map(), groupHistory = new Map();
+function historyMap(list, idOf) {
+  const by = new Map();
   for (const h of list || []) {
     const key = h.ign.toLowerCase();
-    if (!teamHistory.has(key)) teamHistory.set(key, []);
-    teamHistory.get(key).push({ until: h.until, team: h.team });
+    if (!by.has(key)) by.set(key, []);
+    by.get(key).push({ until: h.until, team: idOf(h) });
   }
-  for (const entries of teamHistory.values()) entries.sort((a, b) => a.until - b.until);
+  for (const entries of by.values()) entries.sort((a, b) => a.until - b.until);
+  return by;
 }
-const historyOf = (ign) => (ign ? teamHistory.get(ign.toLowerCase()) ?? teamHistory.get(rosterAliases.get(ign.toLowerCase())) : null);
-// The team a player was on at a time (unix seconds): what the by-team charts and Combat count by.
+// a player's entry in a map by lowercased IGN, by their own name or the main account's
+const ofPlayer = (map, ign) => (ign ? map.get(ign.toLowerCase()) ?? map.get(rosterAliases.get(ign.toLowerCase())) : null) ?? null;
+// The team a player was on at a time (unix seconds): what Combat counts by.
 // Names show the team they're on now.
 function teamAt(ign, ts) {
-  const h = historyOf(ign);
-  if (h) for (const e of h) if (ts < e.until) return e.team;
-  return rosterOf(ign)?.team ?? null;
+  const h = ofPlayer(teamHistory, ign);
+  if (h) for (const e of h) if (ts < e.until) return e.team || null;
+  return rosterOf(ign)?.team || null;
 }
-// A stretch of a player's time, cut where they changed teams: [[team, from, to], …].
-function teamSpans(ign, from, to) {
-  const now = rosterOf(ign)?.team ?? null;
-  const h = historyOf(ign);
+// whichever a player has to show beside their name: their team, else their group
+const sideOf = (ign) => rosterOf(ign)?.team || groupOfName(ign);
+const groupOfName = (ign) => { const id = ofPlayer(groupOf, ign); return id && teamById.has(id) ? id : null; };
+// The team or group a player's name is in the color of (its id here), or null where names keep the game's own.
+const nameHue = (ign) => (namesBy() === 'team' ? rosterOf(ign)?.team || null : namesBy() === 'group' ? groupOfName(ign) : null);
+// A stretch of a player's time, cut where they changed teams (or groups, where the charts are split by those): [[team, from, to], …].
+function splitSpans(ign, from, to) {
+  const byGroup = splitBy() === 'group';
+  const now = byGroup ? groupOfName(ign) : rosterOf(ign)?.team || null;
+  const h = ofPlayer(byGroup ? groupHistory : teamHistory, ign);
   if (!h) return [[now, from, to]];
   const out = [];
   let t = from;
@@ -646,7 +682,7 @@ const otherName = (ign) => (realName(ign) ? (nameMode === 'real' ? ign : realNam
 // A styled name ([{ t, c }] pieces, as chat shows it) with the IGN swapped for the real name when that's shown.
 // The game puts a team tag ([RED], [BLUE], …) before each name; the name's color already says it.
 const noTag = (t) => t.replace(/\[([A-Z0-9_-]{2,20})\]\s*/g, (tag, word) => (word === 'RED' || word === 'BLUE'
-  || teams.some((x) => x.id.toUpperCase() === word || x.short.toUpperCase() === word) ? '' : tag));
+  || (namesBy() === 'group' ? groups : teams).some((x) => x.id.replace(GROUP, '').toUpperCase() === word || x.short.toUpperCase() === word) ? '' : tag));
 function swapParts(parts, ign) {
   const real = nameMode === 'real' && ign && realName(ign);
   return parts
@@ -654,10 +690,10 @@ function swapParts(parts, ign) {
     .filter((p) => p.t);
 }
 
-// Colors a name by team, with the other name on hover.
+// Colors a name by team or group, with the other name on hover.
 function teamName(node, ign) {
-  const r = rosterOf(ign);
-  if (r && teamUse.names) node.classList.add('team', `team-${r.team}`);
+  const hue = nameHue(ign);
+  if (hue) node.classList.add('team', `team-${hue}`);
   const other = otherName(ign);
   if (other) node.title = other;
   // a tag an extension puts after the name (the MMOCore extension: their guild's, a badge in its color), but not in
@@ -689,7 +725,7 @@ function chatNameTag(node, ign) {
 
 function syncNameToggle() {
   const t = $('#name-toggle');
-  // only with real names to switch to (players put on teams by their LuckPerms group or guild have none)
+  // only with real names to switch to (players put on teams by their guild have none)
   t.hidden = ![...roster.values()].some((r) => r.name);
   for (const b of t.children) b.setAttribute('aria-pressed', String(b.dataset.v === nameMode));
 }
@@ -876,7 +912,11 @@ const LAYOUT_PAGES = {
     toggles: {
       // (afkcount: the amber "1 AFK" under the Online now number, which servers switch on if they want it)
       now: [['names', LA('Names'), true], ['afk', LA('AFK time'), true, LA('AFK time')], ['afkcount', LA('AFK count'), false, LA('AFK count')]],
-      timeline: [['afk', LA('AFK time'), true, LA('AFK time')]],
+      // (the tabs beside its key. By group starts off, for servers that want it; only what this server has is offered)
+      timeline: [['afk', LA('AFK time'), true, LA('AFK time')],
+        ...(teamsOn && teamUse.activity ? [['teams', LA('By team'), true], ['teamshare', LA('Team share'), true]] : []),
+        ...(groupUse.activity && !(teamsOn && teamUse.activity) ? [['groups', LA('By group'), false], ['groupshare', LA('Group share'), false]] : []),
+        ...(MCS.backends?.length > 1 ? [['servers', LA('By server'), true], ['servershare', LA('Server share'), true]] : [])],
       daily: [['afk', LA('AFK time'), true, LA('AFK time')]],
       leaderboard: [['afk', LA('AFK time'), true, LA('AFK time')]],
     },
@@ -897,7 +937,7 @@ const LAYOUT_PAGES = {
   },
   combat: {
     name: LA('Combat'), href: '#/combat',
-    sections: [['score', LA('Teams'), 'score', true], ['chart', LA('Kills and deaths over time'), 'bars', true],
+    sections: [['score', LA('Teams'), 'score', true, teamsOn ? null : LA('Only with the Teams extension.')], ['chart', LA('Kills and deaths over time'), 'bars', true],
       ['trend', LA('Over time'), 'line', true, LA('Player kills, mob kills and deaths each day. Mob kills need mod 2.19.0.')],
       ['weapons', LA('Top PvP weapons'), 'rows', true], ['leaderboard', LA('Leaderboard'), 'rows', true]],
     tiles: null,
@@ -915,14 +955,15 @@ const LAYOUT_DEFAULT_W = {
 };
 const LAYOUT_SPAN = { full: 6, wide: 4, half: 3, narrow: 2 };
 // A section's ways of showing something (src/pages/layout.js VIEWS; the row's v), as Admin → Layout & UI names them; the
-// first is the default. Busiest times' switch between the teams (syncHeatToggle), and what Kills and deaths over time
-// splits kills by on a network's All servers (combatSeries). Functions, for the word the server calls its teams by.
+// first is the default. Busiest times' switch between the groups or teams (syncHeatToggle), and what Kills and deaths over time
+// splits kills by on a network's All servers (combatSeries). Functions, since which of them there are comes with the roster.
 // shown: whether this server has the choice at all.
 const LAYOUT_VIEWS = {
   home: {
     busiest: () => ({
-      label: groupWords() ? LA('Groups') : LA('Teams'),
+      label: groupWords() ? LA('Groups') : LA('Teams'), shown: splitViews(),
       list: [
+        ['auto', LA('Automatic: a menu when there are many')],
         ['each', LA('A button for each')],
         ['mix', LA('Only All and Mix')],
         ['pick', LA('All, a menu, Mix')],
@@ -933,7 +974,7 @@ const LAYOUT_VIEWS = {
   combat: {
     chart: () => ({
       label: LA('Split, all servers'), shown: BK.list.length > 1,
-      list: [['servers', LA('By server')], ['teams', groupWords() ? LA('By group') : LA('By team')], ['none', LA('Not split')]],
+      list: [['servers', LA('By server')], ...(teamsOn ? [['teams', LA('By team')]] : []), ['none', LA('Not split')]],
     }),
   },
 };
@@ -941,8 +982,8 @@ const LAYOUT_VIEWS = {
 const LAYOUT_VIEWS_ONE = {
   combat: {
     chart: () => ({
-      label: BK.list.length > 1 ? LA('Split, one server') : LA('Split'),
-      list: [['teams', groupWords() ? LA('By group') : LA('By team')], ['none', LA('Not split')]],
+      label: BK.list.length > 1 ? LA('Split, one server') : LA('Split'), shown: teamsOn,
+      list: [['teams', LA('By team')], ['none', LA('Not split')]],
     }),
   },
 };
@@ -1082,7 +1123,7 @@ function applyTabOrder(order) {
 // Admin pages pinned to the top bar (Admin → Layout & UI → Tabs), just before Admin and only for admins. The same list
 // as src/pages/layout.js ADMIN_PAGES. Away from the Admin menu a name has to say which page it is: Liveview is a tab already.
 const PIN_NAMES = {
-  players: LA('Manage players'), teams: LA('Manage teams'), layout: LA('Layout & UI'), server: LA('Server settings'), extensions: LA('Extensions'),
+  players: LA('Manage players'), groups: LA('Manage groups'), ...(teamsOn && { teams: LA('Manage teams') }), layout: LA('Layout & UI'), server: LA('Server settings'), extensions: LA('Extensions'),
   liveview: LA('Liveview settings'), discord: LA('Discord bot'), network: LA('Network settings'), roles: LA('Roles'), rewinds: LA('Moderation'),
   chatlog: LA('Chat settings'), mod: LA('Mod and commands'), data: LA('Connection and data'), analytics: LA('Analytics'), performance: LA('Server performance'),
   usage: LA('Usage limits'), import: LA('Import data'), export: LA('Export data'),
@@ -1155,8 +1196,12 @@ function applyLayout(layout, { redraw = true } = {}) {
     if (box) placeTiles(box, tiles);
   }
   if (redraw) redrawCharts();
+  // Players online's tabs, when one was switched on or off
+  const tabs = $('#view-home [data-sec="timeline"]')?.dataset.hide || '';
+  if (redraw && tabs !== tlTabsShown && state.status) { syncTlTeamToggle(); loadTimeline().catch(() => {}); }
+  tlTabsShown = tabs;
   // Busiest times' switch, when how it shows the teams changed (LAYOUT_VIEWS)
-  const view = $('[data-sec="busiest"]')?.dataset.view || 'each';
+  const view = $('[data-sec="busiest"]')?.dataset.view || 'auto';
   if (redraw && view !== heatViewShown && state.status) renderServerWeekGrid().catch(() => {});
   heatViewShown = view;
   // and what Kills and deaths over time is split by
@@ -1164,7 +1209,7 @@ function applyLayout(layout, { redraw = true } = {}) {
   if (redraw && split !== chartSplitShown && !$('#view-combat').hidden) renderCombatChart();
   chartSplitShown = split;
 }
-let heatViewShown = null, chartSplitShown = null;
+let heatViewShown = null, chartSplitShown = null, tlTabsShown = null;
 // An extension's page (one of its own, drawn when it's opened): its sections and tiles arranged by the layout as
 // everyone sees it, or as Admin → Layout & UI has it while it's being changed. box: its .lay[data-page].
 function arrangeLayout(box) {
@@ -1513,8 +1558,9 @@ const tipHeads = new Map(); // reused across tooltip redraws so heads don't blin
 // a line of their own, greyer.
 function playerList(who) {
   const list = el('div', { class: 'tip-players' });
-  // red team first, then blue, then anyone on neither; each in the order given
-  const rank = (name) => { const i = teams.findIndex((t) => t.id === rosterOf(name)?.team); return i < 0 ? teams.length : i; };
+  // a team (or group) at a time, in their order, then anyone in none; each in the order given
+  const sides = namesBy() === 'group' ? groups : teams;
+  const rank = (name) => { const id = namesBy() === 'group' ? groupOfName(name) : rosterOf(name)?.team, i = sides.findIndex((t) => t.id === id); return i < 0 ? sides.length : i; };
   const rows = (names, most, cls) => {
     names = names.map((name, i) => [rank(name), i, name]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
     for (const name of names.slice(0, most)) {
@@ -1659,7 +1705,7 @@ mcsPixels.start((target, x, y) => {
   if (there.length) return there;
   if (target.closest('.top, footer')) return [];
   if (!$('#view-player').hidden) {
-    const team = teamUse.names && rosterOf(state.playerData?.name)?.team;
+    const team = nameHue(state.playerData?.name);
     return team && teamInfo(team) ? [cssVar(`--team-${team}`)] : vivid('#p-name, #p-name *');
   }
   return !$('#view-combat').hidden ? PIXEL_REDS : [];
@@ -3340,7 +3386,7 @@ function markChip(chip, p) {
   chip.classList.toggle('afk', !!away);
   if (away) chip.dataset.afk = away; else delete chip.dataset.afk;
   // shown as just the head, its shadow is in their team's (or group's) colour (style.css .chips.heads .chip.shade)
-  const team = teamUse.names ? rosterOf(p.name)?.team : null;
+  const team = nameHue(p.name);
   chip.classList.toggle('shade', !!team);
   if (team) chip.style.setProperty('--shade', teamVar(team)); else chip.style.removeProperty('--shade');
   const since = chip.querySelector('.since');
@@ -3603,7 +3649,7 @@ function renderArchiveTiles() {
 // network, by team where there are teams, or active and AFK time ('all': the accent and a paler one; plain bars where AFK
 // time isn't known). The first of them this page has is where it starts; the viewer's own pick is kept for next time.
 let dailySplit = recall('dailySplit');
-const dailyModes = () => [...(netServers.length ? ['servers'] : []), ...(teamViews() ? ['teams'] : []), 'all'];
+const dailyModes = () => [...(netServers.length ? ['servers'] : []), ...(splitViews() ? ['teams'] : []), 'all'];
 const dailyMode = () => (dailyModes().includes(dailySplit) ? dailySplit : dailyModes()[0]);
 function syncDailySplit() {
   const t = $('#daily-split');
@@ -3659,7 +3705,7 @@ async function renderServerDaily(animate = false, slide = 0) {
   const byServer = mode === 'servers';
   const hours = await (byServer ? serverHoursPerBucket(r.buckets) : mode === 'teams' ? teamHoursPerBucket(r.buckets) : Promise.resolve(null)).catch(() => null);
   if (dailyCtl.get() !== w || dailyMode() !== mode) return;
-  const shown = !hours ? [] : byServer ? netServers : activityTeams();
+  const shown = !hours ? [] : byServer ? netServers : activitySplits();
   const cls = (t) => (byServer ? t.id : `team-${t.id}`);
   // each team's share of the bar. The bar's height is the server's player count, which can run a little past
   // the time of the players it names (it doesn't always list everyone), so the teams fill it in proportion.
@@ -3701,15 +3747,15 @@ async function renderServerDaily(animate = false, slide = 0) {
 // { team id: [hours] } for the teams the Activity page shows (a team grouped with another counts in
 // that one's); null when there are none.
 async function teamHoursPerBucket(buckets) {
-  if (!teamViews() || !buckets.length) return null;
+  if (!splitViews() || !buckets.length) return null;
   const from = buckets[0].start, to = buckets[buckets.length - 1].end;
   // (kept between redraws, and as the chart is scrolled along; see timeCache)
   await dailySessions.ensure(from, to);
-  const out = Object.fromEntries(activityTeams().map((t) => [t.id, buckets.map(() => 0)]));
+  const out = Object.fromEntries(activitySplits().map((t) => [t.id, buckets.map(() => 0)]));
   const stop = Math.min(to, nowSec());
   for (const [, name, a0, b0] of dailySessions.rows(from, to)) {
     // (cut where the player changed teams, if that change only counted from then on)
-    for (const [id, a, b] of teamSpans(name, Math.max(from, a0), Math.min(stop, b0 + POLL))) {
+    for (const [id, a, b] of splitSpans(name, Math.max(from, a0), Math.min(stop, b0 + POLL))) {
       const team = out[activityTeam(id)];
       if (!team) continue;
       addHours(team, buckets, a, b);
@@ -3758,17 +3804,20 @@ async function awayShares(buckets) {
 let heatTeam = recall('heatTeam') || 'all';
 let heatToken = 0;
 const heatModes = () => {
-  const shown = activityTeams();
+  const shown = activitySplits();
   return ['all', ...shown.map((t) => t.id), ...(shown.length > 1 ? ['mix'] : [])];
 };
 
-// How the switch shows the teams is Admin → Layout & UI's (the section's data-view, LAYOUT_VIEWS): a button for each,
-// only All and Mix, All and Mix with the teams in one menu between them, or no switch (everyone together).
+// How the switch shows the groups (or teams) is Admin → Layout & UI's (the section's data-view, LAYOUT_VIEWS): a button for
+// each, only All and Mix, All and Mix with them in one menu between, or no switch (everyone together). Left on its own, a
+// few get a button each and more than that the menu, which stays one line however many there are.
+const HEAT_FEW = 3;
 function syncHeatToggle() {
   const t = $('#heat-team');
-  const shown = activityTeams();
-  const view = $('[data-sec="busiest"]')?.dataset.view || 'each';
-  t.hidden = !teamViews() || view === 'all';
+  const shown = activitySplits();
+  const set = $('[data-sec="busiest"]')?.dataset.view || 'auto';
+  const view = set === 'auto' ? (shown.length > HEAT_FEW ? 'pick' : 'each') : set;
+  t.hidden = !splitViews() || view === 'all';
   const ok = view === 'mix' ? ['all', 'mix'] : heatModes();
   if (t.hidden || !heatModes().includes(heatTeam) || !ok.includes(heatTeam)) heatTeam = 'all';
   const button = (v, text, title) => el('button', { type: 'button', 'data-v': v, title, text, 'aria-pressed': String(v === heatTeam) });
@@ -3789,9 +3838,9 @@ function syncHeatToggle() {
 // Seconds each team spent online in every weekday-hour of [from, to), from everyone's sessions.
 async function teamSeconds(from, to) {
   const r = await memoApi(`/api/sessions?from=${from}&to=${to}`);
-  const secs = Object.fromEntries(activityTeams().map((t) => [t.id, emptyWeek()]));
+  const secs = Object.fromEntries(activitySplits().map((t) => [t.id, emptyWeek()]));
   for (const [, name, a0, b0] of r.rows) {
-    for (const [id, a, b] of teamSpans(name, Math.max(from, a0), Math.min(to, b0 + r.poll_seconds))) {
+    for (const [id, a, b] of splitSpans(name, Math.max(from, a0), Math.min(to, b0 + r.poll_seconds))) {
       const team = secs[activityTeam(id)];
       if (!team) continue;
       for (let t = a; t < b;) {
@@ -3832,7 +3881,7 @@ function renderBusyHours(sum, cnt, span) {
 async function renderServerWeekGrid() {
   const token = ++heatToken;
   syncHeatToggle();
-  const mode = roster.size ? heatTeam : 'all';
+  const mode = splitViews() ? heatTeam : 'all';
   const root = $('#weekgrid');
   // Hours are whole so the sessions request stays the same (and cached) until the next hour.
   const now = nowSec();
@@ -3863,7 +3912,7 @@ async function renderServerWeekGrid() {
   const secs = await teamSeconds(since, to);
   if (token !== heatToken) return; // the mode changed or a newer render started meanwhile
   // a player online for a whole hour shows up in every check of it, so seconds / POLL = their samples
-  const shown = activityTeams();
+  const shown = activitySplits();
   const grids = Object.fromEntries(shown.map((t) => [t.id, per(secs[t.id].map((row) => row.map((v) => v / POLL)))]));
   const tip = (rows, label) => [...rows, { label: `${label} · ${span}` }];
   const teamRow = (t, v) => ({ color: teamVar(t.id), value: `${fmtAvg(v)} ${t.short}`, label: L('avg') });
@@ -3934,16 +3983,22 @@ if (chatServers.length) {
   document.head.append(el('style', { text: chatServers.map(({ id, color }) => `.line-${id}{fill:none;stroke:${color};stroke-width:1.25;stroke-linejoin:round;stroke-linecap:round}`
     + `.area-${id}{fill:${color};opacity:.3}.dbar.${id}{fill:${color}}`).join('\n') }));
 }
-// (beside each server's share, the teams' says whose it is)
-if (netServers.length) $('#tl-team [data-v="share"]').textContent = groupWords() ? L('Group share') : L('Team share');
-// the view on show: the one picked, or everyone together where this page can't split that way
-const tlMode = () => ((tlByServer(tlTeams) ? netServers.length > 0 : teamViews()) ? tlTeams : 'all');
+// Whether the chart has a tab: what it splits by is there, and Admin → Layout & UI has the tab on (the section's toggles, by these names)
+const TL_TABS = { servers: 'servers', servershare: 'servershare', teams: { team: 'teams', group: 'groups' }, share: { team: 'teamshare', group: 'groupshare' } };
+function tlHas(mode) {
+  if (mode === 'all') return true;
+  if (!(tlByServer(mode) ? netServers.length > 0 : splitViews())) return false;
+  const tab = TL_TABS[mode][splitBy()] ?? TL_TABS[mode];
+  return !$('#view-home [data-sec="timeline"]')?.dataset.hide?.split(' ').includes(tab);
+}
+// the view on show: the one picked, or everyone together where this page doesn't have that tab
+const tlMode = () => (tlHas(tlTeams) ? tlTeams : 'all');
 function syncTlTeamToggle() {
   const t = $('#tl-team');
   const mode = tlMode();
-  t.hidden = !teamViews() && !netServers.length;
+  t.hidden = TL_MODES.filter(tlHas).length < 2;
   for (const b of t.children) {
-    b.hidden = tlByServer(b.dataset.v) ? !netServers.length : b.dataset.v !== 'all' && !teamViews();
+    b.hidden = !tlHas(b.dataset.v);
     b.setAttribute('aria-pressed', String(b.dataset.v === mode));
   }
 }
@@ -3963,14 +4018,14 @@ $('#tl-afk').addEventListener('change', (e) => {
 });
 rosterLoad.then(() => {
   syncTlTeamToggle();
-  if (teamViews() && tlTeams !== 'all' && !$('#view-home').hidden) loadTimeline().catch(() => {});
+  if (splitViews() && tlMode() !== 'all' && !$('#view-home').hidden) loadTimeline().catch(() => {});
 });
 
 // How many of each team were on at each point (minute data), or on average through the hour starting
 // at each point (hourly data), from everyone's sessions ([name, start, end]). With groups (netServers), how many
 // of each of those instead, from time on each ([name, start, end, group's id]).
 function teamCounts(pts, sessions, minuteData, groups = null) {
-  const out = Object.fromEntries((groups || activityTeams()).map((t) => [t.id, pts.map(() => 0)]));
+  const out = Object.fromEntries((groups || activitySplits()).map((t) => [t.id, pts.map(() => 0)]));
   if (!pts.length) return out;
   const firstAt = (t) => {
     let lo = 0, hi = pts.length;
@@ -3982,7 +4037,7 @@ function teamCounts(pts, sessions, minuteData, groups = null) {
   };
   const now = nowSec();
   for (const [name, a0, b0, group] of sessions) {
-    for (const [id, a, b] of groups ? [[group, a0, b0]] : teamSpans(name, a0, b0)) { // their team at the time (or the one it's grouped with)
+    for (const [id, a, b] of groups ? [[group, a0, b0]] : splitSpans(name, a0, b0)) { // their team at the time (or the one it's grouped with)
       const team = out[groups ? id : activityTeam(id)];
       if (!team) continue;
       if (minuteData) {
@@ -4003,7 +4058,7 @@ function teamCounts(pts, sessions, minuteData, groups = null) {
 // first: where the first of them will sit among the chart's series. groups: netServers, to stack those instead.
 function teamSeries(pts, counts, first, groups = null) {
   let sum = pts.map(() => 0);
-  return (groups || activityTeams()).map((t, k) => {
+  return (groups || activitySplits()).map((t, k) => {
     sum = sum.map((v, i) => v + counts[t.id][i]);
     const stacked = pts.map((p, i) => ({ t: p.t, v: sum[i] }));
     return { name: t.short, own: true, cls: t.id, color: groups ? t.color : teamVar(t.id), pts: stacked, raw: counts[t.id], ...(k ? { band: first + k - 1 } : { area: true }) };
@@ -4014,7 +4069,7 @@ function teamSeries(pts, counts, first, groups = null) {
 // none is on): a line between each two, shaded in the team's color on its side. The top team comes
 // first, so the lines are drawn over the shading. groups: netServers, for each server's share instead.
 function shareSeries(pts, counts, groups = null) {
-  const shown = groups || activityTeams();
+  const shown = groups || activitySplits();
   const keep = [];
   pts.forEach((p, i) => {
     const whole = shown.reduce((n, t) => n + counts[t.id][i], 0);
@@ -4089,7 +4144,7 @@ async function loadTimeline(slide = 0, { scaleApart = false } = {}) {
     const on = new Set([...netUsed, ...netStints.rows(from, to).map((r) => r[4])]);
     servers = servers.filter((s) => on.has(s.backend));
   }
-  const shownTeams = servers || activityTeams();
+  const shownTeams = servers || activitySplits();
   const share = mode === 'share' || mode === 'servershare';
   const teams = mode === 'teams' || mode === 'servers'; // stacked, by team or by server
   const colorOf = (t) => (servers ? t.color : teamVar(t.id));
@@ -4466,7 +4521,7 @@ function drawLeaderboard() {
   lb.row = ({ p, rank }) => {
     const link = teamName(el('a', { href: `#/player/${p.uuid}`, text: shownName(p.name) }), p.name);
     const away = afkOf(p);
-    const bar = el('div', { class: `bar${rosterOf(p.name) ? ` team-${rosterOf(p.name).team}` : ''}`, style: `width:${Math.max(1, (counted(p) / top) * 100)}%` });
+    const bar = el('div', { class: `bar${nameHue(p.name) ? ` team-${nameHue(p.name)}` : ''}`, style: `width:${Math.max(1, (counted(p) / top) * 100)}%` });
     if (!hide && away >= 30) {
       // the bar in two: the time they were playing, then (paler) the time they were AFK, each saying which on hover
       bar.classList.add('bar-split');
@@ -5448,20 +5503,23 @@ async function showPlayer(uuid, { refresh = false } = {}) {
   ));
 }
 
-// The name as chat shows it, in its colors (or their real name), and their team.
+// The name as chat shows it, in its colors (or their real name), and their team and group.
 function renderPlayerName() {
   const d = state.playerData;
   if (!d) return;
   $('#p-name').replaceChildren(...nameParts(d.chat?.display, d.name));
   document.title = `${shownName(d.name)} · ${SITE}`;
   const r = rosterOf(d.name);
-  const team = $('#p-team');
-  team.hidden = !r;
-  if (r) {
+  const line = $('#p-team');
+  // the team they're on, and their group: in its color, or beside a team, in grey
+  const team = r?.team || null, group = groupOfName(d.name);
+  line.hidden = !r && !group;
+  if (!line.hidden) {
     // their other name (the IGN when real names are shown, else the real name), when the roster has one that differs
-    const other = nameMode === 'real' ? r.ign : r.name;
-    team.replaceChildren(el('span', { class: `team-dot team-${r.team}` }),
-      el('span', { class: `team-${r.team}`, text: teamLabel(r.team) }),
+    const other = r && (nameMode === 'real' ? r.ign : r.name);
+    const first = team || group;
+    line.replaceChildren(...(first ? [el('span', { class: `team-dot team-${first}` }), el('span', { class: `team-${first}`, text: teamLabel(first) })] : []),
+      ...(team && group ? [el('span', { class: 'muted', text: `· ${teamLabel(group)}` })] : []),
       ...(other && other.toLowerCase() !== d.name.toLowerCase() ? [el('span', { class: 'muted', text: `· ${other}` })] : []),
       ...extensions('playerTags', d.name, d.gear).flat().filter(Boolean));
   }
@@ -6156,10 +6214,11 @@ function mcStyle(hex) {
 }
 
 function colorName(node, uuid, ign) {
-  if (ign && rosterOf(ign) && teamUse.names) { // on a team: the team's color, as everywhere else
+  const hue = nameHue(ign);
+  if (hue) { // on a team or in a group: its color, as everywhere else
     node.classList.remove('mc');
     node.removeAttribute('style');
-    node.classList.add('team', `team-${rosterOf(ign).team}`);
+    node.classList.add('team', `team-${hue}`);
     return node;
   }
   const c = nameColors.get(uuid);
@@ -6182,7 +6241,7 @@ function chatNameNode(m) {
     : [m.name ? shownName(m.name) : 'Server'];
   // without the game's own styling of the name (one still being sent, or logged without it): the team's color, as everywhere else
   if (m.uuid && !m.pending) knownNames.set(m.uuid, m.name);
-  if (!m.display && m.name && rosterOf(m.name)) return teamName(m.uuid ? playerLink(el('a', { class: 'msg-name' }, ...parts), m.uuid, m.name) : el('span', { class: 'msg-name' }, ...parts), m.name);
+  if (!m.display && m.name && (rosterOf(m.name) || nameHue(m.name))) return teamName(m.uuid ? playerLink(el('a', { class: 'msg-name' }, ...parts), m.uuid, m.name) : el('span', { class: 'msg-name' }, ...parts), m.name);
   if (!m.uuid) return el('span', { class: 'msg-name' }, ...parts);
   const own = m.display?.find((p) => p.c && p.t.includes(m.name));
   if (own) nameColors.set(m.uuid, own.c);
@@ -7988,7 +8047,7 @@ function renderCard({ name, uuid, chatInfo, player, error }) {
   const headRow = el('div', { class: 'pc-head' },
     headImg(name || 'MHF_Steve', 48, { width: 48, height: 48, class: 'pc-avatar' }),
     el('div', { class: 'pc-who' },
-      el('div', { class: 'pc-name' }, ...(rosterOf(name) ? [el('span', { class: `team-dot team-${rosterOf(name).team}`, title: teamLabel(rosterOf(name).team) })] : []),
+      el('div', { class: 'pc-name' }, ...(sideOf(name) ? [el('span', { class: `team-dot team-${sideOf(name)}`, title: teamLabel(sideOf(name)) })] : []),
         ...nameParts(display, name || '…')),
       el('div', { class: 'pc-status', id: 'pc-status' })));
   const kids = [headRow];
@@ -8401,7 +8460,7 @@ const mobLabel = (mob) => mob.replace(/^.*:/, '').replace(/_/g, ' ').replace(/\b
 const naturalCause = (d) => (d.mob ? mobLabel(d.mob) : L(CAUSE_LABELS[d.cause] || 'Other'));
 // a sword, point up and to the right: blade, crossguard, grip, pommel
 const SWORD_ICON = ['M13.5 2.5 10.6 3 4.9 8.7', 'M13.5 2.5 13 5.4 7.3 11.1', 'M3.4 7.2l5.4 5.4', 'M6.1 9.9 3.4 12.6', 'M2.7 13.3h.01'];
-const teamOf = (name) => rosterOf(name)?.team ?? null;
+const teamOf = (name) => rosterOf(name)?.team || null;
 
 const combat = {
   rows: [], // every death this season, oldest first: { id, ts (seconds), victim, killer, cause, mob, backend, weapon, item }
@@ -8615,7 +8674,7 @@ function renderFactionBar() {
   const sides = shown.filter((t) => !t.middle);
   const tug = sides.length === 2;
   const mids = tug ? shown.filter((t) => t.middle) : [];
-  card.querySelector('h2').textContent = tug ? L('{a} vs {b}', { a: sides[0].short, b: sides[1].short }) : shown.length === 1 ? shown[0].name : groupWords() ? L('Groups') : L('Teams');
+  card.querySelector('h2').textContent = tug ? L('{a} vs {b}', { a: sides[0].short, b: sides[1].short }) : shown.length === 1 ? shown[0].name : L('Teams');
   const root = $('#cb-score');
   scoreServer.sync(deathServers((d) => shown.some((x) => x.id === teamAt(d.victim, d.ts)))); // (only their deaths are in the bar)
   const t = factionTotals(scoreServer.rows(combat.view.rows), shown);
@@ -8629,14 +8688,14 @@ function renderFactionBar() {
   };
   const tipRow = (n, what, id) => [{ value: num(n), label: what, color: teamVar(id) }];
   const other = (x) => seg(`fb-other fb-${x.id}`, t[x.id].other, tipRow(t[x.id].other, L('Other {team} deaths: mobs, falls, lava…', { team: x.short }), x.id));
-  const own = (x) => seg(`fb-own fb-${x.id}`, t[x.id].own, tipRow(t[x.id].own, groupWords() ? L('{team} players killed by their own group', { team: x.short }) : L('{team} players killed by their own team', { team: x.short }), x.id));
+  const own = (x) => seg(`fb-own fb-${x.id}`, t[x.id].own, tipRow(t[x.id].own, L('{team} players killed by their own team', { team: x.short }), x.id));
   const killed = (v, k) => seg(`fb-kills fb-${k.id}`, t[v.id].by[k.id] || 0, tipRow(t[v.id].by[k.id] || 0, L('{team} players killed by {by}', { team: v.short, by: k.short }), k.id));
   const key = (cls, text) => el('span', {}, el('i', { class: `fb-key ${cls}` }), text);
   const anyOwn = shown.some((x) => !mids.includes(x) && t[x.id].own);
   const legend = el('div', { class: 'legend fb-legend' },
     ...shown.filter((x) => shown.length > 1 && !mids.includes(x)).map((x) => key(`fb-kills fb-${x.id}`, L('{team} kills', { team: x.short }))),
     ...mids.flatMap((x) => [key(`fb-kills fb-${x.id}`, L('{team} kills', { team: x.short })), key(`fb-all fb-${x.id}`, L('{team} deaths', { team: x.short }))]),
-    ...(anyOwn ? [key('fb-own fb-mix', groupWords() ? L('Killed by their own group') : L('Killed by their own team'))] : []),
+    ...(anyOwn ? [key('fb-own fb-mix', L('Killed by their own team'))] : []),
     key('fb-other fb-mix', L('Other deaths (mobs, falls, lava…)')),
     ...(t['#outside'] ? [el('span', { class: 'muted', text: shown.length === 1
       ? Ln(t['#outside'], '{n} death of players not on this team not shown', '{n} deaths of players not on this team not shown')
@@ -8656,7 +8715,7 @@ function renderFactionBar() {
       for (const k of sides) if (t[k.id].by[x.id]) rows.push({ value: num(t[k.id].by[x.id]), label: L('{team} players killed by {by}', { team: k.short, by: x.short }), color: teamVar(x.id) });
       if (d.deaths) rows.push({ value: num(d.deaths), label: Ln(d.deaths, '{team} death', '{team} deaths', { team: x.short }), color: teamVar(x.id) });
       for (const k of shown) if (k !== x && d.by[k.id]) rows.push({ value: num(d.by[k.id]), label: L('killed by {by}', { by: k.short }), color: teamVar(k.id) });
-      if (d.own) rows.push({ value: num(d.own), label: groupWords() ? L('killed by their own group') : L('killed by their own team') });
+      if (d.own) rows.push({ value: num(d.own), label: L('killed by their own team') });
       if (d.other) rows.push({ value: num(d.other), label: L('other: mobs, falls, lava…') });
       return rows;
     };
@@ -10242,17 +10301,27 @@ function toast(text, { error = false, ms = 3000 } = {}) {
 const admin = {
   data: null, // as the server has it
   loadedAt: 0,
-  draft: null, // { teams, roster, history, hidden, aliases, emails } as edited here
+  draft: null, // { groups, members, teams, roster, history, hidden, aliases, emails } as edited here
   busy: false,
   tab: 'players', // the admin section showing (ADMIN_SECTIONS)
   pick: null, // Players: the lowercased name being edited
   pf: { q: '', show: 'all', team: '' }, // Players: the list's search and filters (team: '' any, '-' none, or its id)
+  gf: { q: '', group: '', all: false }, // Groups: who's in which group, searched and filtered the same way; all: past the first rows
   stale: false, // the draft changed without the page being redrawn (typing in a field)
 };
 
 const admCopy = (v) => JSON.parse(JSON.stringify(v));
+// Who's in which group, by lowercased name: { ign, group ('' none), hand: an admin put them there }. src: what the server
+// has, which comes as a list, or the draft.
+function membersOf(src) {
+  if (!(src.members instanceof Map)) src.members = new Map((src.members || []).map(([ign, group, hand]) => [ign.toLowerCase(), { ign, group, hand }]));
+  return src.members;
+}
+const memberKey = (m) => `${m?.group || ''}|${m?.hand ? 1 : 0}`;
 function adminDraftFrom(d) {
   return {
+    groups: admCopy(d.groups || []),
+    members: new Map(membersOf(d)),
     teams: admCopy(d.teams || []),
     roster: admCopy(d.roster).map((r) => ({ ...r, name: r.name || '' })),
     history: admCopy(d.history || []),
@@ -10262,37 +10331,50 @@ function adminDraftFrom(d) {
   };
 }
 
-// What Save would change, part by part: { teams: [text, …], roster, history, hidden, aliases, emails }.
+// What Save would change, part by part: { groups: [text, …], members, teams, roster, history, hidden, aliases, emails }.
 // A part with nothing listed is left alone when saving.
 function adminChanges() {
   const base = admin.data, draft = admin.draft;
-  const out = { teams: [], roster: [], history: [], hidden: [], aliases: [], emails: [] };
+  const out = { groups: [], members: [], teams: [], roster: [], history: [], hidden: [], aliases: [], emails: [] };
   if (!base || !draft) return out;
   const lower = (v) => v.toLowerCase();
   const tName = (id) => draft.teams.find((t) => t.id === id)?.name || (base.teams || []).find((t) => t.id === id)?.name || id || LA('no team');
 
-  // teams
-  const baseTeams = base.teams || [];
-  for (const t of draft.teams) {
-    const was = baseTeams.find((x) => x.id === t.id);
-    if (!was) { out.teams.push(LA('New team: {name}', { name: t.name })); continue; }
-    const what = [];
-    if (was.name !== t.name) what.push(LA('name'));
-    if (was.short !== t.short) what.push(LA('short name'));
-    if (was.color.toLowerCase() !== t.color.toLowerCase()) what.push(LA('color'));
-    if (was.bar !== t.bar || was.middle !== t.middle) what.push(LA('scoreboard'));
-    if (was.chart !== t.chart) what.push(LA('kills chart'));
-    if (was.activity !== t.activity || (was.activity_with || null) !== (t.activity_with || null)) what.push(LA('activity charts'));
-    // (Admin → Teams marks a team's row by this line starting with its name)
-    if (what.length) out.teams.push(`${t.name}: ${what.join(', ')}`);
+  // the groups and the teams themselves (their pages mark a row by a line here starting with its name)
+  const sides = (was, now, out, say) => {
+    for (const t of now) {
+      const b = was.find((x) => x.id === t.id);
+      if (!b) { out.push(say.added(t.name)); continue; }
+      const what = [];
+      if (b.name !== t.name) what.push(LA('name'));
+      if (b.short !== t.short) what.push(LA('short name'));
+      if (b.color.toLowerCase() !== t.color.toLowerCase()) what.push(LA('color'));
+      if (b.bar !== t.bar || b.middle !== t.middle) what.push(LA('scoreboard'));
+      if (b.chart !== t.chart) what.push(LA('kills chart'));
+      if (b.activity !== t.activity || (b.activity_with || null) !== (t.activity_with || null)) what.push(LA('activity charts'));
+      if (what.length) out.push(`${t.name}: ${what.join(', ')}`);
+    }
+    for (const t of was) if (!now.some((x) => x.id === t.id)) out.push(say.removed(t.name));
+    const kept = (list, other) => list.filter((t) => other.some((x) => x.id === t.id)).map((t) => t.id).join(' ');
+    if (kept(was, now) !== kept(now, was)) out.push(say.order);
+  };
+  sides(base.groups || [], draft.groups, out.groups, { added: (name) => LA('New group: {name}', { name }), removed: (name) => LA('Remove the group {name}', { name }), order: LA('The order of the groups') });
+  sides(base.teams || [], draft.teams, out.teams, { added: (name) => LA('New team: {name}', { name }), removed: (name) => LA('Remove the team {name}', { name }), order: LA('The order of the teams') });
+
+  // who's in which group
+  const gName = (id) => [...draft.groups, ...(base.groups || [])].find((g) => g.id === id)?.name || id || LA('No group');
+  for (const key of new Set([...membersOf(base).keys(), ...draft.members.keys()])) {
+    const was = membersOf(base).get(key), now = draft.members.get(key);
+    if (memberKey(was) === memberKey(now)) continue;
+    const ign = (now || was).ign;
+    out.members.push((was?.group || '') !== (now?.group || '') ? `${ign}: ${gName(was?.group)} → ${gName(now?.group)}`
+      : now?.hand ? LA('{name}: group set by hand', { name: ign }) : LA('{name}: group from the game', { name: ign }));
   }
-  for (const t of baseTeams) if (!draft.teams.some((x) => x.id === t.id)) out.teams.push(LA('Remove the team {name}', { name: t.name }));
-  const kept = (list, other) => list.filter((t) => other.some((x) => x.id === t.id)).map((t) => t.id).join(' ');
-  if (kept(baseTeams, draft.teams) !== kept(draft.teams, baseTeams)) out.teams.push(LA('The order of the teams'));
 
   // roster
   for (const r of draft.roster) {
     const was = base.roster.find((x) => lower(x.ign) === lower(r.ign));
+    if (!was && !r.team) { out.roster.push(LA('{name}: real name → {real}', { name: r.ign, real: r.name || LA('none') })); continue; }
     if (!was) { out.roster.push(r.name ? LA('Add {name} ({team}), real name {real}', { name: r.ign, team: tName(r.team), real: r.name }) : LA('Add {name} ({team})', { name: r.ign, team: tName(r.team) })); continue; }
     if (was.team !== r.team) out.roster.push(`${r.ign}: ${tName(was.team)} → ${tName(r.team)}`);
     if ((was.name || '') !== (r.name || '')) out.roster.push(LA('{name}: real name → {real}', { name: r.ign, real: r.name || LA('none') }));
@@ -10347,6 +10429,7 @@ function playerState(src, key) {
   const lower = (v) => v.toLowerCase();
   const r = src.roster.find((x) => lower(x.ign) === key);
   return JSON.stringify([
+    memberKey(membersOf(src).get(key)),
     r ? [r.team, r.name || '', ...extensions('rosterColumn').map((c) => r[c.key] || null)] : null,
     (src.history || []).filter((h) => lower(h.ign) === key).map((h) => `${h.until}:${h.team}`).sort(),
     src.hidden.filter((h) => lower(h.name) === key).map((h) => h.note || ''),
@@ -10364,6 +10447,7 @@ function changedPlayers() {
     for (const a of src.aliases) { keys.add(a.alias.toLowerCase()); keys.add(a.name.toLowerCase()); }
     for (const e of src.emails || []) keys.add(e.ign.toLowerCase());
     for (const h of src.history || []) keys.add(h.ign.toLowerCase());
+    for (const k of membersOf(src).keys()) keys.add(k);
   }
   return new Set([...keys].filter((k) => playerState(d, k) !== playerState(f, k)));
 }
@@ -10372,9 +10456,9 @@ window.addEventListener('beforeunload', (e) => {
   if ((admin.draft && adminDirty()) || (srv.draft && srvChanges().length)) e.preventDefault(); // "Leave site? Changes you made may not be saved."
 });
 
-// The admin page's sections, and the box each draws in (Players, Teams and the two at-once ones share #admin).
+// The admin page's sections, and the box each draws in (Players, Groups, Teams and the two at-once ones share #admin).
 const ADMIN_SECTIONS = {
-  players: ['admin', LA('Players')], teams: ['admin', LA('Teams')], layout: ['layout-admin', LA('Layout & UI')], server: ['server-admin', LA('Server')], extensions: ['extensions-admin', LA('Extensions')],
+  players: ['admin', LA('Players')], groups: ['admin', LA('Groups')], teams: ['admin', LA('Teams')], layout: ['layout-admin', LA('Layout & UI')], server: ['server-admin', LA('Server')], extensions: ['extensions-admin', LA('Extensions')],
   roles: ['roles', LA('Roles')], chatlog: ['admin', LA('Chat and deaths')], mod: ['admin', LA('Mod and commands')], data: ['admin', LA('Connection and data')], analytics: ['analytics', LA('Analytics')],
   discord: ['discord-admin', 'Discord'], network: ['network-admin', LA('Network')], liveview: ['live-admin', 'Liveview'], performance: ['perf-admin', LA('Performance')],
   usage: ['usage-admin', LA('Usage')], import: ['import-admin', LA('Import data')], export: ['export-admin', LA('Export data')], rewinds: ['rewinds-admin', LA('Moderation')],
@@ -10384,6 +10468,7 @@ function adminTab(name) {
   if (name !== 'rewinds') rewindsMod?.leave();
   for (const box of new Set(Object.values(ADMIN_SECTIONS).map(([b]) => b))) $(`#${box}`).hidden = ADMIN_SECTIONS[name][0] !== box;
   $('#adm-tab-roles').hidden = !site.super;
+  $('#adm-tab-teams').hidden = !teamsOn; // (an extension's: Admin → Extensions)
   $('#adm-season-cap').textContent = L('Season {n}', { n: SEASON });
   for (const t of Object.keys(ADMIN_SECTIONS)) {
     const a = $(`#adm-tab-${t}`);
@@ -10523,6 +10608,7 @@ function renderAdminBar() {
   const lay = srv.draft ? layoutChanges(srv.data.layout, srv.draft.layout) : [];
   const counts = {
     players: admin.draft ? changedPlayers().size : 0,
+    groups: a ? a.groups.length + a.members.length : 0,
     teams: a ? a.teams.length : 0,
     layout: lay.length + (srv.draft ? srvLookChanges().length : 0),
     extensions: srv.draft ? srvExtensionChanges().length : 0,
@@ -13338,6 +13424,12 @@ async function adminSave() {
   const changes = adminChanges();
   const d = admin.draft;
   const body = { action: 'config.save' };
+  if (changes.groups.length) body.groups = d.groups.map(({ id, name, short, color, activity, activity_with }) => ({ id, name, short, color, activity, activity_with }));
+  if (changes.members.length) {
+    const was = membersOf(admin.data);
+    body.members = [...new Set([...was.keys(), ...d.members.keys()])].filter((k) => memberKey(was.get(k)) !== memberKey(d.members.get(k)))
+      .map((k) => { const m = d.members.get(k); return { ign: (m || was.get(k)).ign, group: m?.group || '', hand: MCS.group_source === 'hand' || !!m?.hand }; });
+  }
   if (changes.teams.length) body.teams = d.teams.map(({ id, name, short, color, bar, middle, chart, activity, activity_with }) => ({ id, name, short, color, bar, middle, chart, activity, activity_with }));
   if (changes.roster.length) body.roster = d.roster.map(({ ign, team, egg, name }) => ({ ign, team, egg: egg || null, name: name || '' }));
   if (changes.history.length) body.history = d.history.map(({ ign, team, until }) => ({ ign, team, until }));
@@ -13375,8 +13467,7 @@ async function reloadRoster() {
   rosterAliases.clear();
   for (const a of r.aliases || []) rosterAliases.set(a.alias.toLowerCase(), a.name.toLowerCase());
   for (const p of r.players || []) roster.set(p.ign.toLowerCase(), p);
-  setTeams(r.teams, r.players);
-  setTeamHistory(r.history);
+  setSides(r);
   syncHeatToggle();
   syncTlTeamToggle();
 }
@@ -13517,8 +13608,9 @@ async function modAutoSave(on) {
   }
 }
 
-// What there is to take teams from, for Admin → Teams (loaded once from Admin → Server's answer).
+// What there is to take teams and groups from, for Admin → Teams and Groups (loaded once from Admin → Server's answer).
 const teamSources = { data: null, load: null };
+const loadTeamSources = () => { teamSources.load ??= api('/api/admin/server').then((x) => { teamSources.data = x; if (['teams', 'groups'].includes(admin.tab)) renderAdmin(); }).catch(() => {}); };
 const TEAM_SOURCE_NAMES = { groups: LA('LuckPerms groups'), guilds: LA('MMOCore guilds'), classes: LA('MMOCore classes') };
 function renderAdmin() {
   const d = admin.data;
@@ -13534,7 +13626,7 @@ function renderAdmin() {
   const section = ADMIN_SECTIONS[admin.tab]?.[0] === 'admin' ? admin.tab : 'players';
 
   const teamList = draft.teams;
-  const teamIds = [...new Set([...teamList.map((t) => t.id), ...draft.roster.map((r) => r.team)])];
+  const teamIds = [...new Set([...teamList.map((t) => t.id), ...draft.roster.map((r) => r.team).filter(Boolean)])];
   const teamName = (id) => teamList.find((x) => x.id === id)?.name || (id ? id[0].toUpperCase() + id.slice(1) : LA('No team'));
   // columns the server's extensions put on the roster (the Egg SMP extension: Egg)
   const rosterCols = extensions('rosterColumn');
@@ -13574,24 +13666,54 @@ function renderAdmin() {
   /* ---- the teams themselves: name, color, order, and how much of the dashboard each is part of ---- */
   const onTeam = (id) => draft.roster.filter((r) => r.team === id).length;
   const ownSeries = (t) => t.activity && !t.activity_with;
-  const arrow = (i, by, label) => {
-    const b = el('button', { type: 'button', class: 'btn btn-quiet adm-arrow', 'aria-label': label, title: label, 'data-fk': `team:${teamList[i].id}:${by}` },
+  const arrow = (list, kind, i, by, label) => {
+    const b = el('button', { type: 'button', class: 'btn btn-quiet adm-arrow', 'aria-label': label, title: label, 'data-fk': `${kind}:${list[i].id}:${by}` },
       icon([by < 0 ? 'M3.5 10 8 5.5 12.5 10' : 'M3.5 6 8 10.5 12.5 6'], 12));
-    b.disabled = i + by < 0 || i + by >= teamList.length;
+    b.disabled = i + by < 0 || i + by >= list.length;
     b.addEventListener('click', () => {
-      [teamList[i], teamList[i + by]] = [teamList[i + by], teamList[i]];
+      [list[i], list[i + by]] = [list[i + by], list[i]];
       redraw();
     });
     return b;
   };
+  // what a team and a group both have: their color, name and short name, and how the Activity page's charts count them
+  const sideFields = (t, list, kind, { withOne, title }) => {
+    const name = el('input', { class: 'adm-input', type: 'text', value: t.name, maxlength: '40', 'aria-label': LA('Name'), 'data-fk': `${kind}:${t.id}:name` });
+    const short = el('input', { class: 'adm-input adm-short', type: 'text', value: t.short, maxlength: kind === 'team' ? '16' : '20', 'aria-label': LA('Short name'), 'data-fk': `${kind}:${t.id}:short` });
+    const color = el('input', { class: 'adm-color', type: 'color', value: t.color, 'aria-label': LA('Color'), title: LA('Color (a lighter shade of it is used on a dark page)'), 'data-fk': `${kind}:${t.id}:color` });
+    name.addEventListener('change', () => { if (name.value.trim()) t.name = name.value.trim().slice(0, 40); else name.value = t.name; adminEdited(); });
+    short.addEventListener('change', () => { if (short.value.trim()) t.short = short.value.trim().slice(0, short.maxLength); else short.value = t.short; adminEdited(); });
+    color.addEventListener('change', () => { t.color = color.value; redraw(); });
+    // the Activity page's charts: a series of its own, none, or counted in another's
+    const hosts = list.filter((x) => x !== t && ownSeries(x));
+    const activity = select([['show', LA('Show')], ['hide', LA('Hide')], ...hosts.map((x) => [`with:${x.id}`, withOne(x.short)])],
+      t.activity_with ? `with:${t.activity_with}` : t.activity ? 'show' : 'hide', LA('Activity charts'), `${kind}:${t.id}:activity`);
+    activity.title = title;
+    activity.addEventListener('change', () => {
+      t.activity = activity.value === 'show';
+      t.activity_with = activity.value.startsWith('with:') ? activity.value.slice(5) : null;
+      // one that was counted in this one has nowhere to count once this one has no series of its own
+      if (!ownSeries(t)) for (const x of list) if (x.activity_with === t.id) { x.activity_with = null; x.activity = false; }
+      redraw();
+    });
+    return { name, short, color, activity };
+  };
+  const removeSide = (t, list, kind) => button(LA('Remove'), () => {
+    list.splice(list.indexOf(t), 1);
+    for (const x of list) if (x.activity_with === t.id) { x.activity_with = null; x.activity = false; }
+    redraw();
+  }, 'btn-quiet', `${kind}:${t.id}:remove`);
+  // a new one's id: the first word, as lowercase letters and digits
+  const newId = (name, lists, fallback) => {
+    let id = name.toLowerCase().split(/\s+/)[0].replace(/[^a-z0-9-]/g, '').replace(/^[^a-z]+/, '').slice(0, 20);
+    if (!id) id = fallback;
+    for (let k = 2; lists.some((list) => list.some((t) => t.id === id)); k++) id = `${id.replace(/\d+$/, '').slice(0, 18)}${k}`;
+    return id;
+  };
   const teamRows = teamList.map((t, i) => {
     const base = (d.teams || []).find((x) => x.id === t.id);
-    const name = el('input', { class: 'adm-input', type: 'text', value: t.name, maxlength: '40', 'aria-label': LA('Name'), 'data-fk': `team:${t.id}:name` });
-    const short = el('input', { class: 'adm-input adm-short', type: 'text', value: t.short, maxlength: '16', 'aria-label': LA('Short name'), 'data-fk': `team:${t.id}:short` });
-    const color = el('input', { class: 'adm-color', type: 'color', value: t.color, 'aria-label': LA('Color'), title: LA('Color (a lighter shade of it is used on a dark page)'), 'data-fk': `team:${t.id}:color` });
-    name.addEventListener('change', () => { if (name.value.trim()) t.name = name.value.trim().slice(0, 40); else name.value = t.name; adminEdited(); });
-    short.addEventListener('change', () => { if (short.value.trim()) t.short = short.value.trim().slice(0, 16); else short.value = t.short; adminEdited(); });
-    color.addEventListener('change', () => { t.color = color.value; redraw(); });
+    const { name, short, color, activity } = sideFields(t, teamList, 'team', { withOne: (team) => LA('Group with {team}', { team }),
+      title: LA('The Activity page’s by-team charts: Players online, Daily activity and Busiest times. Group with: the team isn’t shown there, and its players’ time counts as the other team’s.') });
     // the Combat scoreboard: a side (or block) of its own, in the middle of the two sides, or not at all
     const bar = select([['show', LA('Shown')], ['middle', LA('In the middle')], ['hide', LA('Hidden')]], !t.bar ? 'hide' : t.middle ? 'middle' : 'show', LA('Combat scoreboard'), `team:${t.id}:bar`);
     bar.title = LA('The Combat page’s scoreboard bar. In the middle: between the two sides of the bar, with no kills and deaths headline of its own: its deaths, with its kills of each side beside them.');
@@ -13599,31 +13721,15 @@ function renderAdmin() {
     const chart = el('input', { type: 'checkbox', 'data-fk': `team:${t.id}:chart` });
     chart.checked = !!t.chart;
     chart.addEventListener('change', () => { t.chart = chart.checked; redraw(); });
-    // the Activity page's by-team charts: a series of its own, none, or counted in another team's
-    const hosts = teamList.filter((x) => x !== t && ownSeries(x));
-    const activity = select([['show', LA('Show')], ['hide', LA('Hide')], ...hosts.map((x) => [`with:${x.id}`, LA('Group with {team}', { team: x.short })])],
-      t.activity_with ? `with:${t.activity_with}` : t.activity ? 'show' : 'hide', LA('Activity charts'), `team:${t.id}:activity`);
-    activity.title = LA('The Activity page’s by-team charts: Players online, Daily activity and Busiest times. Group with: the team isn’t shown there, and its players’ time counts as the other team’s.');
-    activity.addEventListener('change', () => {
-      t.activity = activity.value === 'show';
-      t.activity_with = activity.value.startsWith('with:') ? activity.value.slice(5) : null;
-      // a team that was counted in this one has nowhere to count once this one has no series of its own
-      if (!ownSeries(t)) for (const x of teamList) if (x.activity_with === t.id) { x.activity_with = null; x.activity = false; }
-      redraw();
-    });
     const n = onTeam(t.id);
     return el('tr', { class: !base ? 'adm-row-new' : changes.teams.some((c) => c.startsWith(`${t.name}:`)) ? 'adm-row-changed' : '' },
-      el('td', { class: 'adm-order' }, arrow(i, -1, LA('Move up')), arrow(i, 1, LA('Move down'))),
+      el('td', { class: 'adm-order' }, arrow(teamList, 'team', i, -1, LA('Move up')), arrow(teamList, 'team', i, 1, LA('Move down'))),
       el('td', {}, color), el('td', {}, name), el('td', {}, short),
       el('td', {}, bar),
       el('td', {}, el('label', { class: 'adm-check', title: LA('Its kills as their own color in the Combat page’s chart (otherwise with the other deaths)') }, chart, LA('Own color'))),
       el('td', {}, activity),
       el('td', { class: 'muted adm-count', text: LAn(n, '{n} player', '{n} players') }),
-      el('td', { class: 'adm-act' }, !n ? button(LA('Remove'), () => {
-        draft.teams = teamList.filter((x) => x !== t);
-        for (const x of draft.teams) if (x.activity_with === t.id) { x.activity_with = null; x.activity = false; }
-        redraw();
-      }, 'btn-quiet', `team:${t.id}:remove`) : null));
+      el('td', { class: 'adm-act' }, !n ? removeSide(t, teamList, 'team') : null));
   });
   const newTeamName = el('input', { class: 'adm-input', type: 'text', placeholder: LA('New team’s name'), 'aria-label': LA('New team’s name'), maxlength: '40', 'data-fk': 'team-new:name' });
   const newTeamColor = el('input', { class: 'adm-color', type: 'color', value: '#7a7f87', 'aria-label': LA('Color') });
@@ -13631,11 +13737,7 @@ function renderAdmin() {
     const name = newTeamName.value.trim();
     if (!name) return;
     if (teamList.length >= 12) return toast(LA('At most 12 teams'), { error: true });
-    // its id: the first word, as lowercase letters and digits (what the roster calls it)
-    let id = name.toLowerCase().split(/\s+/)[0].replace(/[^a-z0-9-]/g, '').replace(/^[^a-z]+/, '').slice(0, 20);
-    if (!id) id = 'team';
-    const taken = (x) => teamList.some((t) => t.id === x) || (d.teams || []).some((t) => t.id === x);
-    for (let k = 2; taken(id); k++) id = `${id.replace(/\d+$/, '').slice(0, 18)}${k}`;
+    const id = newId(name, [teamList, d.teams || []], 'team');
     teamList.push({ id, name: name.slice(0, 40), short: name.split(/\s+/)[0].slice(0, 16), color: newTeamColor.value, color_dark: null, bar: true, middle: false, chart: true, activity: true, activity_with: null });
     redraw();
   };
@@ -13652,7 +13754,7 @@ function renderAdmin() {
   const sourceCard = () => {
     const now = MCS.team_source || '';
     const seen = teamSources.data?.team_sources;
-    if (!teamSources.data && !teamSources.load) teamSources.load = api('/api/admin/server').then((x) => { teamSources.data = x; if (admin.tab === 'teams') renderAdmin(); }).catch(() => {});
+    loadTeamSources();
     const choices = [
       ['', LA('The roster'), LA('Kept here (Players and below): you put each player on a team.')],
       ['groups', LA('LuckPerms groups'), seen?.groups === false ? LA('Needs mod 2.9.0 on a server with LuckPerms: no groups have come in yet.') : LA('Each player’s primary group, as LuckPerms ranks them; colours from their prefixes.')],
@@ -13663,7 +13765,7 @@ function renderAdmin() {
       if (v === now) return;
       const what = TEAM_SOURCE_NAMES[v] || LA('the roster');
       const ok = confirm(v
-        ? LA('Take this season’s teams from {source}?', { source: what }) + '\n\n' + { groups: LA('Everyone the mod has reported goes on the team for their group, and a team is made for each one (out of the Combat scoreboard until you show it).'), guilds: LA('Everyone the mod has reported goes on the team for their guild, and a team is made for each one (out of the Combat scoreboard until you show it).'), classes: LA('Everyone the mod has reported goes on the team for their class, and a team is made for each one (out of the Combat scoreboard until you show it).') }[v]
+        ? LA('Take this season’s teams from {source}?', { source: what }) + '\n\n' + { groups: LA('Everyone the mod has reported goes on the team for their group, and a team is made for each one.'), guilds: LA('Everyone the mod has reported goes on the team for their guild, and a team is made for each one.'), classes: LA('Everyone the mod has reported goes on the team for their class, and a team is made for each one.') }[v]
           + ' ' + LA('From then on, who’s on which team follows the game; colours, names and where each team shows stay yours to set here. What players did before still counts for the team they were on then.')
         : LA('Go back to the roster kept here?') + '\n\n' + LA('The teams stay as they are now; from then on you put players on teams yourself.'));
       if (!ok) return;
@@ -13675,7 +13777,6 @@ function renderAdmin() {
       } catch { toast(LA('Couldn’t reach the server. Nothing changed.'), { error: true }); }
     };
     return card(LA('Teams come from'), now ? LA('the game decides who’s on which team') : LA('you decide who’s on which team'),
-      el('p', { class: 'muted adm-note', text: LA('Not wanting the game’s groups as teams? Pick The roster. To keep teams but use them less, see Use teams for, below.') }),
       el('div', { class: 'wiz-vis adm-source', role: 'radiogroup', 'aria-label': LA('Teams come from') }, ...choices.map(([v, title, about]) => {
         const radio = el('input', { type: 'radio', name: 'adm-team-source', class: 'wiz-vis-radio', 'data-fk': `teams:source:${v}` });
         radio.checked = v === now;
@@ -13687,58 +13788,204 @@ function renderAdmin() {
 
   // What the teams are used for (TEAM_USE, src/stats/teamsync.js): each part of the dashboard switched apart, saved at once.
   // Off, that part acts as if there were no teams; the teams and who's on them stay, for the parts still on.
-  const useCard = () => {
-    const use = { names: true, activity: true, combat: true, ...(MCS.team_use || {}) };
-    const parts = [
-      ['names', LA('Colour names by team'), LA('Players’ names in their team’s colour everywhere: leaderboards, the chat log, tooltips, player pages. Off, names keep the colour the game gives them.')],
-      ['activity', LA('Split Activity by team'), LA('The By team and Share views of Players online, Daily activity and Busiest times. Off, those charts count everyone together.')],
-      ['combat', LA('Teams in Combat'), LA('The team scoreboard and each team’s colour in the kills chart. Off, Combat counts players only.')],
-    ];
+  // The same for the groups (GROUP_USE, src/stats/groups.js).
+  const useCard = (kind, title, parts) => {
+    const use = kind === 'team' ? teamUse : groupUse;
     const save = async (key, on) => {
       const next = { ...use, [key]: on };
       try {
-        const res = await fetch('/api/admin/server', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ team_use: next }) });
+        const res = await fetch('/api/admin/server', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [`${kind}_use`]: next }) });
         const r = await res.json().catch(() => null);
         if (!res.ok) { toast(LA('Not saved: {why}', { why: r?.error || res.status }), { error: true }); return redraw(); }
-        MCS.team_use = r?.team_use || next;
-        Object.assign(teamUse, MCS.team_use);
+        Object.assign(use, r?.[`${kind}_use`] || next);
         await reloadRoster().catch(() => {}); // the pages behind this one, redrawn with it
         toast(LA('Saved'));
       } catch { toast(LA('Couldn’t reach the server. Nothing changed.'), { error: true }); }
       redraw();
     };
-    return card(LA('Use teams for'), LA('switch each apart: the teams and who’s on them stay'),
+    return card(title, null,
       el('div', { class: 'adm-uses' }, ...parts.map(([key, title, about]) => {
-        const box = el('input', { type: 'checkbox', 'data-fk': `teams:use:${key}` });
+        const box = el('input', { type: 'checkbox', 'data-fk': `${kind}:use:${key}` });
         box.checked = !!use[key];
         box.addEventListener('change', () => save(key, box.checked));
         return el('label', { class: 'adm-use' }, box, el('span', { class: 'adm-use-text' }, el('strong', { text: title }), el('span', { class: 'muted', text: about })));
       })));
   };
 
-  // What the pages call the teams (TEAM_WORD, src/stats/teamsync.js teamWordOf): as their source suggests (groups for
-  // LuckPerms groups), or teams or groups whatever they come from. Saved at once; the pages say it from the next load.
-  const wordCard = () => {
-    const now = teamSources.data ? teamSources.data.team_word || '' : null;
-    const auto = MCS.team_source === 'groups' ? LA('groups') : LA('teams');
-    const pick = el('select', { class: 'adm-input', 'data-fk': 'teams:word', 'aria-label': LA('Call them') },
-      ...[['', LA('As they come ({word})', { word: auto })], ['teams', LA('Teams')], ['groups', LA('Groups')]].map(([v, text]) => el('option', { value: v, text })));
-    pick.value = now ?? '';
-    pick.disabled = now == null;
-    pick.addEventListener('change', async () => {
-      try {
-        const res = await fetch('/api/admin/server', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ team_word: pick.value }) });
-        const r = await res.json().catch(() => null);
-        if (!res.ok) { toast(LA('Not saved: {why}', { why: r?.error || res.status }), { error: true }); return redraw(); }
-        teamSources.data.team_word = pick.value;
-        MCS.team_word = pick.value || (MCS.team_source === 'groups' ? 'groups' : 'teams');
-        toast(LA('Saved'));
-      } catch { toast(LA('Couldn’t reach the server. Nothing changed.'), { error: true }); }
-      redraw();
+  const teamUseCard = () => useCard('team', LA('Use teams for'), [
+      ['names', LA('Colour names by team'), LA('Players’ names in their team’s colour everywhere. Off, they’re in their group’s.')],
+      ['activity', LA('Split Activity by team'), LA('Players online, Daily activity and Busiest times by team. Off, they’re by group.')],
+      ['combat', LA('Teams in Combat'), LA('The team scoreboard and each team’s colour in the kills chart. Off, Combat counts players only.')],
+  ]);
+
+  const noTeamsCard = () => card(LA('Teams'), null,
+    el('p', { class: 'muted adm-note', text: LA('Teams are an extension, for servers with sides that play against each other. Ranks and staff are groups.') }),
+    el('div', { class: 'adm-form' }, el('a', { class: 'btn', href: '#/admin/extensions', text: LA('Go to Extensions') }), el('a', { class: 'btn btn-quiet', href: '#/admin/groups', text: LA('Go to Groups') })));
+
+  /* ---- groups (src/stats/groups.js): what they're called, who's in them, and where they come from ---- */
+  const groupList = draft.groups;
+  const groupName = (id) => groupList.find((g) => g.id === id)?.name || (id ? id[0].toUpperCase() + id.slice(1) : LA('No group'));
+  const groupColor = (id) => groupList.find((g) => g.id === id)?.color || null;
+  const groupDot = (id) => (id ? el('i', { class: 'adm-dot', style: `background:${groupColor(id) || 'var(--muted)'}` }) : null);
+  // the game's own answer for each player (lowercased name -> group), which those not set by hand follow
+  const fromGame = MCS.group_source !== 'hand';
+  const gameSays = new Map(fromGame ? (d.game_groups || []).map(([name, id]) => [lower(name), id]) : []);
+  const gameName = MCS.group_source === 'classes' ? 'MMOCore' : 'LuckPerms';
+  // v: a group's id, '' for none, or GAME for whatever the game says
+  const GAME = '@game';
+  const putInGroup = (ign, v) => {
+    const key = lower(ign), name = membersOf(d).get(key)?.ign || ign;
+    const m = v === GAME ? { ign: name, group: gameSays.get(key) || '', hand: false } : { ign: name, group: v, hand: fromGame || !!v };
+    // back to how it's saved: that, so it isn't a change
+    const was = membersOf(d).get(key);
+    if (was && was.group === m.group && (!fromGame || was.hand === m.hand)) draft.members.set(key, was);
+    else if (m.group || m.hand) draft.members.set(key, m);
+    else draft.members.delete(key);
+  };
+  const groupSelect = (ign, fk) => {
+    const key = lower(ign), m = draft.members.get(key);
+    const s = select([...(fromGame ? [[GAME, LA('{group} (from {source})', { group: groupName(gameSays.get(key)), source: gameName })]] : []),
+      ...groupList.map((g) => [g.id, g.name]), ['', LA('No group')]], fromGame && !m?.hand ? GAME : m?.group || '', LA('Group'), fk);
+    s.addEventListener('change', () => { putInGroup(ign, s.value); redraw(); });
+    return s;
+  };
+  // their real name, team and group, for the line under a player's name
+  const whoIs = (key, r) => [r?.name, teamsOn && r?.team ? teamName(r.team) : null, draft.members.get(key)?.group ? groupName(draft.members.get(key).group) : null].filter(Boolean).join(' · ');
+  // everyone there is to edit: lowercased name -> name
+  const everyone = () => {
+    const people = new Map();
+    const add = (n) => { if (n && !people.has(lower(n))) people.set(lower(n), n); };
+    for (const r of draft.roster) add(r.ign);
+    for (const r of d.roster) add(r.ign);
+    for (const n of d.players) add(n);
+    for (const m of draft.members.values()) add(m.ign);
+    for (const h of draft.hidden) add(h.name);
+    for (const a of draft.aliases) { add(a.alias); add(a.name); }
+    for (const e of draft.emails) add(e.ign);
+    return people;
+  };
+
+  const groupsCard = () => {
+    const inEach = new Map();
+    for (const m of draft.members.values()) inEach.set(m.group, (inEach.get(m.group) || 0) + 1);
+    const rows = groupList.map((g, i) => {
+      const { name, short, color, activity } = sideFields(g, groupList, 'group', { withOne: (group) => LA('Count with {group}', { group }),
+        title: LA('The Activity page’s by-group charts. Count with: this group isn’t shown there, and its players’ time counts as the other group’s.') });
+      const n = inEach.get(g.id) || 0;
+      return el('tr', { class: !(d.groups || []).some((x) => x.id === g.id) ? 'adm-row-new' : changes.groups.some((c) => c.startsWith(`${g.name}:`)) ? 'adm-row-changed' : '' },
+        el('td', { class: 'adm-order' }, arrow(groupList, 'group', i, -1, LA('Move up')), arrow(groupList, 'group', i, 1, LA('Move down'))),
+        el('td', {}, color), el('td', {}, name), el('td', {}, short), el('td', {}, activity),
+        el('td', { class: 'muted adm-count' }, el('button', { type: 'button', class: 'adm-linkish', text: LAn(n, '{n} player', '{n} players'), 'data-fk': `group:${g.id}:who`, 'data-who': g.id })),
+        el('td', { class: 'adm-act' }, !n ? removeSide(g, groupList, 'group') : null));
     });
-    return card(LA('Call them'), LA('what the server’s pages call its teams'),
-      el('div', { class: 'adm-form' }, pick),
-      el('p', { class: 'muted adm-note', text: LA('As they come: groups when they’re LuckPerms groups, teams otherwise. Visitors see the new word when they next load a page.') }));
+    const newName = el('input', { class: 'adm-input', type: 'text', placeholder: LA('New group’s name'), 'aria-label': LA('New group’s name'), maxlength: '40', 'data-fk': 'group-new:name' });
+    const newColor = el('input', { class: 'adm-color', type: 'color', value: '#7a7f87', 'aria-label': LA('Color') });
+    const addGroup = () => {
+      const name = newName.value.trim();
+      if (!name) return;
+      if (groupList.length >= 24) return toast(LA('At most 24 groups'), { error: true });
+      groupList.push({ id: newId(name, [groupList, d.groups || []], 'group'), name: name.slice(0, 40), short: name.slice(0, 16), color: newColor.value, color_dark: null, activity: true, activity_with: null });
+      redraw();
+    };
+    onEnter(newName, addGroup);
+    const box = card(LA('Groups'), LA('listed and stacked in this order'),
+      groupList.length ? el('div', { class: 'adm-table-wrap' }, el('table', { class: 'adm-table adm-teams adm-groups' },
+        el('thead', {}, el('tr', {}, ...['', LA('Color'), LA('Name'), LA('Short'), LA('Activity charts'), '', ''].map((h) => el('th', { text: h })))),
+        el('tbody', {}, ...rows))) : empty(LA('No groups yet. Add one to put players in it.')),
+      el('div', { class: 'adm-form adm-team-add' }, newColor, newName, button(LA('Add group'), addGroup, 'btn-primary')));
+    // a group's count opens who's in it, in the card below
+    box.addEventListener('click', (e) => {
+      const who = e.target.closest('[data-who]')?.dataset.who;
+      if (!who) return;
+      Object.assign(admin.gf, { q: '', group: who, all: false });
+      redraw();
+      const list = $('#adm-members');
+      if (list) window.scrollTo({ top: window.scrollY + list.getBoundingClientRect().top - 80, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    });
+    return box;
+  };
+
+  const MEMBERS_FIRST = 50; // rows shown before "Show all"
+  const membersCard = () => {
+    const gf = admin.gf;
+    if (gf.group && gf.group !== '-' && !groupList.some((g) => g.id === gf.group)) gf.group = '';
+    const people = everyone();
+    for (const a of draft.aliases) people.delete(lower(a.alias)); // (merged into another: that one's group is theirs)
+    const keys = [...people.keys()].sort((a, b) => a.localeCompare(b));
+    const body = el('tbody'), more = el('div', { class: 'adm-form' }), bulk = el('div', { class: 'adm-bulk adm-member-bulk' });
+    const drawRows = () => {
+      const q = gf.q.trim().toLowerCase();
+      const list = keys.filter((k) => (!gf.group || (draft.members.get(k)?.group || '') === (gf.group === '-' ? '' : gf.group)) && (!q || k.includes(q)));
+      const typed = gf.q.trim();
+      if (!gf.group && IGN_OK.test(typed) && !people.has(q)) list.push(q); // (someone the server hasn't seen yet)
+      const shown = gf.all ? list : list.slice(0, MEMBERS_FIRST);
+      body.replaceChildren(...shown.map((k) => {
+        const ign = people.get(k) || typed, m = draft.members.get(k);
+        return el('tr', { class: memberKey(membersOf(d).get(k)) !== memberKey(m) ? 'adm-row-changed' : '' },
+          el('td', { class: 'adm-ign' }, el('a', { href: playerHref(ign), class: 'adm-ign-link' }, headImg(ign, 16, { class: 'adm-head16' }), ign)),
+          el('td', {}, el('span', { class: 'adm-member' }, el('i', { class: 'adm-dot', style: m?.group ? `background:${groupColor(m.group) || 'var(--muted)'}` : '' }), groupSelect(ign, `mem:${k}`))),
+          el('td', { class: 'muted' }, !people.has(k) ? LA('a player the server hasn’t seen yet') : fromGame && m?.hand ? LA('Set by hand') : ''));
+      }), ...(shown.length ? [] : [el('tr', {}, el('td', { colspan: '3' }, empty(LA('Nobody matches that.'))))]));
+      more.replaceChildren(...(list.length > shown.length ? [button(LA('Show all {n}', { n: list.length }), () => { gf.all = true; drawRows(); }, 'btn-quiet', 'mem:all')] : []));
+      // everyone listed, at once (narrow it with the search and the filter first); like any edit here, nothing changes until Save
+      const all = select([['-', LA('Choose a group')], ...(fromGame ? [[GAME, LA('As {source} says', { source: gameName })]] : []), ...groupList.map((g) => [g.id, g.name]), ['', LA('No group')]], '-', LA('Group'), 'mem:bulk');
+      all.addEventListener('change', () => { if (all.value !== '-') { for (const k of list) putInGroup(people.get(k) || typed, all.value); redraw(); } });
+      bulk.replaceChildren(el('span', { class: 'adm-bulk-label muted', text: LAn(list.length, 'Put the {n} player listed in:', 'Put all {n} players listed in:') }), all);
+      bulk.hidden = !list.length || !groupList.length;
+    };
+    const search = el('input', { class: 'adm-input adm-psearch', type: 'search', placeholder: LA('Find a player'), 'aria-label': LA('Find a player'), autocomplete: 'off', spellcheck: 'false', 'data-fk': 'mem:search' });
+    search.value = gf.q;
+    search.addEventListener('input', () => { gf.q = search.value; gf.all = false; drawRows(); });
+    const filter = select([['', LA('Any group')], ...groupList.map((g) => [g.id, g.name]), ['-', LA('No group')]], gf.group, LA('Group'), 'mem:filter');
+    filter.addEventListener('change', () => { gf.group = filter.value; gf.all = false; drawRows(); });
+    drawRows();
+    const box = card(LA('Who’s in which group'), null,
+      el('p', { class: 'muted adm-note', text: fromGame ? LA('Players follow {source} until you pick a group for them here. A change counts from now on.', { source: gameName }) : LA('Pick each player’s group. A change counts from now on.') }),
+      el('div', { class: 'adm-form adm-member-find' }, search, filter), bulk,
+      el('div', { class: 'adm-table-wrap' }, el('table', { class: 'adm-table adm-roster' },
+        el('thead', {}, el('tr', {}, ...[LA('Player'), LA('Group'), ''].map((h) => el('th', { text: h })))), body)), more);
+    box.id = 'adm-members';
+    return box;
+  };
+
+  // Where the groups come from (GROUP_SOURCE). Changed at once, after asking, since it moves players.
+  const groupSourceCard = () => {
+    const now = MCS.group_source || 'hand';
+    const seen = teamSources.data?.team_sources;
+    loadTeamSources();
+    const choices = [
+      ['luckperms', LA('LuckPerms groups'), seen?.groups === false ? LA('Needs mod 2.9.0 on a server with LuckPerms: no groups have come in yet.') : LA('Each player’s primary group, as LuckPerms ranks them; colours from their prefixes.')],
+      ['classes', LA('MMOCore classes'), seen?.classes === false ? LA('Needs the mod on Paper with MMOCore and PlaceholderAPI: no classes have come in yet.') : LA('Each player’s class; a player with none has no group.')],
+      ['hand', LA('Set by hand'), LA('Only you put players in groups, here and on Players.')],
+    ];
+    const pick = async (v) => {
+      if (v === now) return;
+      const ok = confirm(v === 'hand' ? LA('Set groups by hand from now on?') + '\n\n' + LA('Everyone stays in the group they’re in now.')
+        : LA('Take groups from {source}?', { source: TEAM_SOURCE_NAMES[v === 'luckperms' ? 'groups' : v] }) + '\n\n' + LA('Players go in the group the game says, except the ones you set by hand. Groups that came from elsewhere in the game go.'));
+      if (!ok) return;
+      try {
+        const res = await fetch('/api/admin/server', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ group_source: v }) });
+        const r = await res.json().catch(() => null);
+        if (!res.ok) { toast(LA('Not changed: {why}', { why: r?.error || res.status }), { error: true }); return; }
+        location.reload();
+      } catch { toast(LA('Couldn’t reach the server. Nothing changed.'), { error: true }); }
+    };
+    return card(LA('Groups come from'), null,
+      el('div', { class: 'wiz-vis adm-source', role: 'radiogroup', 'aria-label': LA('Groups come from') }, ...choices.map(([v, title, about]) => {
+        const radio = el('input', { type: 'radio', name: 'adm-group-source', class: 'wiz-vis-radio', 'data-fk': `groups:source:${v}` });
+        radio.checked = v === now;
+        radio.disabled = v !== now && seen?.[v === 'luckperms' ? 'groups' : v] === false;
+        radio.addEventListener('change', () => { pick(v); radio.checked = v === now; });
+        return el('label', { class: `wiz-vis-opt${radio.disabled ? ' off' : ''}` }, radio, el('span', { class: 'wiz-vis-title', text: title }), el('span', { class: 'wiz-vis-text', text: about }));
+      })));
+  };
+
+  const groupUseCard = () => {
+    const teamsDo = (use) => (teamsOn && teamList.length && teamUse[use] ? ' ' + LA('Teams are used for this now (Admin → Teams).') : '');
+    return useCard('group', LA('Use groups for'), [
+      ['names', LA('Colour names by group'), LA('Players’ names in their group’s colour everywhere. Off, they keep the game’s.') + teamsDo('names')],
+      ['activity', LA('Split Activity by group'), LA('In Daily activity and Busiest times. Players online can have By group and Group share tabs too: switch them on in Layout & UI.') + teamsDo('activity')],
+    ]);
   };
 
   /* ---- a player's team, and their teams over time ---- */
@@ -13867,16 +14114,9 @@ function renderAdmin() {
 
   /* ---- Players: everyone the server has seen, and one player's editor ---- */
   const playersView = () => {
-    const people = new Map();
-    const add = (n) => { if (n && !people.has(lower(n))) people.set(lower(n), n); };
-    for (const r of draft.roster) add(r.ign);
-    for (const r of d.roster) add(r.ign);
-    for (const n of d.players) add(n);
-    for (const h of draft.hidden) add(h.name);
-    for (const a of draft.aliases) { add(a.alias); add(a.name); }
-    for (const e of draft.emails) add(e.ign);
+    const people = everyone();
     const pick = admin.pick && (people.has(admin.pick) || IGN_OK.test(admin.pick)) ? admin.pick : null;
-    if (pick && !people.has(pick)) add(unescaped(location.hash.split('/').pop() || pick));
+    if (pick && !people.has(pick)) people.set(pick, unescaped(location.hash.split('/').pop() || pick));
     const changed = changedPlayers();
     const about = (key) => ({
       name: people.get(key),
@@ -13889,6 +14129,9 @@ function renderAdmin() {
 
     // the list
     const pf = admin.pf;
+    if (!teamsOn && pf.show !== 'hidden') pf.show = 'all'; // (being on the roster is about teams)
+    const sides = teamsOn ? teamIds : draft.groups.map((g) => g.id), sideName = teamsOn ? teamName : groupName;
+    const inSide = (k, p) => (teamsOn ? p.r?.team : draft.members.get(k)?.group) || '';
     const keys = [...people.keys()].sort((a, b) => a.localeCompare(b));
     const tally = { all: keys.length, roster: 0, off: 0, hidden: 0 };
     for (const k of keys) {
@@ -13897,7 +14140,7 @@ function renderAdmin() {
       if (p.hidden) tally.hidden++;
     }
     const listBox = el('div', { class: 'adm-plist', role: 'list' });
-    if (pf.team && pf.team !== '-' && !teamIds.includes(pf.team)) pf.team = '';
+    if (pf.team && pf.team !== '-' && !sides.includes(pf.team)) pf.team = '';
     let listed = []; // the keys the list shows now, for the actions on all of them
     const bulk = el('div', { class: 'adm-bulk' });
     const drawList = () => {
@@ -13907,28 +14150,28 @@ function renderAdmin() {
         if (pf.show === 'roster' && !p.r) return false;
         if (pf.show === 'off' && (p.r || p.aliasOf)) return false;
         if (pf.show === 'hidden' && !p.hidden) return false;
-        if (pf.team === '-' && p.r) return false;
-        if (pf.team && pf.team !== '-' && p.r?.team !== pf.team) return false;
+        if (pf.team && inSide(k, p) !== (pf.team === '-' ? '' : pf.team)) return false;
         return !q || k.includes(q) || (p.r?.name || '').toLowerCase().includes(q);
       });
       listed = shown;
       drawBulk();
       const rows = shown.map((k) => {
         const p = about(k);
-        const sub = p.aliasOf ? LA('counted as {name}', { name: p.aliasOf.name }) : p.r ? [p.r.name, teamName(p.r.team)].filter(Boolean).join(' · ') : LA('not on the roster');
+        const sub = p.aliasOf ? LA('counted as {name}', { name: p.aliasOf.name }) : whoIs(k, p.r) || (teamsOn ? LA('not on the roster') : LA('No group'));
+        const side = inSide(k, p);
         const a = el('a', { class: 'adm-prow', href: playerHref(p.name), 'aria-current': k === pick ? 'true' : null },
           headImg(p.name, 24, { class: 'adm-prow-head' }),
           el('span', { class: 'adm-prow-text' }, el('strong', { text: p.name }), el('span', { class: 'adm-prow-sub', text: sub })),
           el('span', { class: 'adm-prow-tags' },
             p.hidden ? el('span', { class: 'adm-tag', text: LA('Hidden'), title: LA('Left out of Activity and Combat') }) : null,
             p.alts.length ? el('span', { class: 'adm-tag', text: `+${p.alts.length}`, title: LAn(p.alts.length, '{n} other account counted as them', '{n} other accounts counted as them') }) : null,
-            p.r ? el('i', { class: 'adm-dot adm-prow-team', style: teamColor(p.r.team) ? `background:${teamColor(p.r.team)}` : '', title: teamName(p.r.team) }) : null,
+            side ? el('i', { class: 'adm-dot adm-prow-team', style: `background:${(teamsOn ? teamColor : groupColor)(side) || 'var(--muted)'}`, title: sideName(side) }) : null,
             changed.has(k) ? el('i', { class: 'adm-prow-unsaved', title: LA('Unsaved changes') }) : null));
         return el('div', { role: 'listitem' }, a);
       });
       // a name nobody has, typed in the search: put them on the roster
       const typed = pf.q.trim();
-      const offer = IGN_OK.test(typed) && !people.has(typed.toLowerCase()) && teamIds.length
+      const offer = IGN_OK.test(typed) && !people.has(typed.toLowerCase()) && (!teamsOn || teamIds.length)
         ? el('div', { role: 'listitem' }, el('a', { class: 'adm-prow adm-prow-new', href: playerHref(typed) },
           el('span', { class: 'adm-prow-plus', 'aria-hidden': 'true', text: '+' }),
           el('span', { class: 'adm-prow-text' }, el('strong', { text: LA('Add {name}', { name: typed }) }), el('span', { class: 'adm-prow-sub', text: LA('a player the server hasn’t seen yet') }))))
@@ -13941,7 +14184,7 @@ function renderAdmin() {
       const ps = listed.map(about).filter((p) => !p.aliasOf);
       const toHide = ps.filter((p) => !p.hidden);
       const toShow = ps.filter((p) => p.hidden);
-      const onRoster = ps.filter((p) => p.r);
+      const onRoster = teamsOn ? ps.filter((p) => p.r) : [];
       const act = (text, list, run, title) => {
         const b = button(text, () => { run(list); redraw(); }, 'btn-quiet', `pl:bulk:${text}`);
         b.disabled = !list.length;
@@ -13959,11 +14202,11 @@ function renderAdmin() {
         act(LA('Hide {n}', { n: toHide.length }), toHide, (list) => { for (const p of list) draft.hidden.push({ name: p.name, note: null }); },
           LA('Leave them out of Activity and Combat (their pages and the chat log still have them).')),
         act(LA('Unhide {n}', { n: toShow.length }), toShow, (list) => { const back = new Set(list.map((p) => p.hidden)); draft.hidden = draft.hidden.filter((h) => !back.has(h)); }),
-        off);
+        ...(teamsOn ? [off] : []));
       bulk.hidden = !ps.length;
     }
     drawList();
-    const teamFilter = select([['', LA('Any team')], ...teamIds.map((t) => [t, teamName(t)]), ['-', LA('No team')]], pf.team, LA('Team'), 'pl:team');
+    const teamFilter = select([['', teamsOn ? LA('Any team') : LA('Any group')], ...sides.map((t) => [t, sideName(t)]), ['-', teamsOn ? LA('No team') : LA('No group')]], pf.team, teamsOn ? LA('Team') : LA('Group'), 'pl:team');
     teamFilter.classList.add('adm-pteam');
     teamFilter.addEventListener('change', () => { pf.team = teamFilter.value; drawList(); });
     const search = el('input', { class: 'adm-input adm-psearch', type: 'search', placeholder: LA('Find a player'), 'aria-label': LA('Find a player'), autocomplete: 'off', spellcheck: 'false', 'data-fk': 'pl:search' });
@@ -13971,14 +14214,14 @@ function renderAdmin() {
     search.addEventListener('input', () => { pf.q = search.value; drawList(); });
     onEnter(search, () => { const first = listBox.querySelector('.adm-prow'); if (first) location.hash = first.getAttribute('href'); });
     const filter = el('div', { class: 'seg adm-pfilter', role: 'group', 'aria-label': LA('Show') });
-    for (const [v, text] of [['all', LA('All')], ['roster', LA('Roster')], ['off', LA('Not on it')], ['hidden', LA('Hidden')]]) {
+    for (const [v, text] of [['all', LA('All')], ...(teamsOn ? [['roster', LA('Roster')], ['off', LA('Not on it')]] : []), ['hidden', LA('Hidden')]]) {
       const b = el('button', { type: 'button', 'aria-pressed': String(pf.show === v), 'data-fk': `pl:show:${v}` }, text, el('span', { class: 'adm-seg-n', text: String(tally[v]) }));
       b.addEventListener('click', () => { pf.show = v; redraw(); });
       filter.append(b);
     }
     const listCard = el('section', { class: 'card adm-card adm-plist-card' },
-      el('div', { class: 'card-head' }, el('h2', { text: LA('Players') }), el('span', { class: 'card-sub', text: LA('{n} on the Season {season} roster', { n: tally.roster, season: d.season }) })),
-      search, filter, teamIds.length ? teamFilter : null, bulk, listBox);
+      el('div', { class: 'card-head' }, el('h2', { text: LA('Players') }), el('span', { class: 'card-sub', text: teamsOn ? LA('{n} on the Season {season} roster', { n: tally.roster, season: d.season }) : LAn(tally.all, '{n} player', '{n} players') })),
+      search, filter, sides.length ? teamFilter : null, bulk, listBox);
 
     // the editor
     let editor;
@@ -13987,7 +14230,8 @@ function renderAdmin() {
         el('div', { class: 'adm-pick-hint' },
           el('span', { class: 'adm-pick-art', 'aria-hidden': 'true' }),
           el('strong', { text: LA('Pick a player to edit them') }),
-          el('span', { class: 'muted', text: LA('Their team and real name, the teams they were on before, the emails they chat from the website with, and whether they’re hidden or merged with another account.') })));
+          el('span', { class: 'muted', text: teamsOn ? LA('Their team and real name, the teams they were on before, the emails they chat from the website with, and whether they’re hidden or merged with another account.')
+            : LA('Their group and real name, the emails they chat from the website with, and whether they’re hidden or merged with another account.') })));
     } else {
       const p = about(pick);
       const name = p.name;
@@ -13995,24 +14239,43 @@ function renderAdmin() {
       const uuid = uuidForName(name);
       const base = d.roster.find((x) => lower(x.ign) === pick);
 
-      // this season: the roster
+      // this season: their group, their real name, and with teams the roster
       const season = [];
-      if (r) {
+      // without teams there's no roster to be put on first: a real name (or an extension's field) makes their row
+      const row = () => {
+        const has = draft.roster.find((x) => lower(x.ign) === pick);
+        if (has) return has;
+        const made = { ign: base?.ign || name, team: '', egg: null, name: '', ...Object.fromEntries(rosterCols.map((c) => [c.key, null])) };
+        draft.roster.push(made);
+        return made;
+      };
+      const groupField = () => field(LA('Group'), groupSelect(name, `pe:${pick}:group`), LA('Counts from now on: what they did before stays with the group they were in then.'));
+      const realField = () => {
+        const real = el('input', { class: 'adm-input srv-input', type: 'text', maxlength: '60', placeholder: LA('Same as their IGN'), autocomplete: 'off', 'aria-label': LA('Real name'), 'data-fk': `pe:${pick}:name` });
+        real.value = r?.name || '';
+        real.addEventListener('change', () => {
+          const v = real.value.trim().slice(0, 60);
+          if (v || r) row().name = v;
+          // (one made here and cleared again was never there)
+          if (!v && !base && r && !r.team && !rosterCols.some((c) => r[c.key])) draft.roster = draft.roster.filter((x) => x !== r);
+          adminEdited();
+        });
+        onEnter(real, () => real.blur());
+        return field(LA('Real name'), real, LA('Shown when someone picks Name at the top of the page.'));
+      };
+      const colFields = () => rosterCols.map((c) => {
+        const sel = colSelect(c, r?.[c.key] ?? '', `pe:${pick}:${c.key}`);
+        sel.addEventListener('change', () => { row()[c.key] = sel.value || null; redraw(); });
+        return field(c.title, sel);
+      });
+      if (!teamsOn) {
+        if (!p.aliasOf) season.push(el('div', { class: 'adm-pgrid' }, groupField(), realField(), ...colFields()));
+      } else if (r) {
         const team = teamSelect(r.team, `pe:${pick}:team`);
         team.addEventListener('change', () => { changeTeam(r, team.value); redraw(); });
-        const real = el('input', { class: 'adm-input srv-input', type: 'text', maxlength: '60', placeholder: LA('Same as their IGN'), autocomplete: 'off', 'aria-label': LA('Real name'), 'data-fk': `pe:${pick}:name` });
-        real.value = r.name || '';
-        real.addEventListener('change', () => { r.name = real.value.trim().slice(0, 60); adminEdited(); });
-        onEnter(real, () => real.blur());
         season.push(
           el('div', { class: 'adm-pgrid' },
-            field(LA('Team'), team),
-            ...rosterCols.map((c) => {
-              const sel = colSelect(c, r[c.key], `pe:${pick}:${c.key}`);
-              sel.addEventListener('change', () => { r[c.key] = sel.value || null; redraw(); });
-              return field(c.title, sel);
-            }),
-            field(LA('Real name'), real, LA('Shown when someone picks Name at the top of the page.'))),
+            field(LA('Team'), team), groupField(), ...colFields(), realField()),
           field(LA('Teams over time'), periodEditor(r), LA('What they did before each change counts for the team they were on then: playtime in the by-team charts, kills and deaths in Combat.')));
       } else if (!p.aliasOf) {
         const team = teamSelect(teamIds[0], `pe:${pick}:newteam`);
@@ -14025,7 +14288,7 @@ function renderAdmin() {
         }, 'btn-primary', `pe:${pick}:add`);
         season.push(el('div', { class: 'adm-pjoin' },
           el('p', { class: 'adm-note', text: teamIds.length ? LA('{name} isn’t on the Season {season} roster, so they have no team and no real name here.', { name, season: d.season }) : LA('There are no teams yet. Make one under Teams to put players on it.') }),
-          teamIds.length ? el('div', { class: 'adm-form' }, team, put) : el('a', { class: 'btn', href: '#/admin/teams', text: LA('Go to Teams') })));
+          teamIds.length ? el('div', { class: 'adm-form' }, team, put) : el('a', { class: 'btn', href: '#/admin/teams', text: LA('Go to Teams') })), groupField());
       }
 
       // the emails they chat from the website with
@@ -14101,17 +14364,17 @@ function renderAdmin() {
           el('div', { class: 'adm-form' }, other, button(LA('Merge into them'), go, '', `pe:${pick}:merge`)));
       }
 
-      const status = [r ? `${teamName(r.team)}${r.name ? ` · ${r.name}` : ''}` : p.aliasOf ? LA('another account of {name}', { name: p.aliasOf.name }) : LA('not on the roster'), p.hidden ? LA('hidden') : null].filter(Boolean).join(' · ');
+      const status = [p.aliasOf ? LA('another account of {name}', { name: p.aliasOf.name }) : whoIs(pick, r) || (teamsOn ? LA('not on the roster') : LA('No group')), p.hidden ? LA('hidden') : null].filter(Boolean).join(' · ');
       editor = el('section', { class: 'card adm-card adm-pedit' },
         el('a', { class: 'adm-back', href: '#/admin/players', text: '← ' + LA('All players') }),
         el('div', { class: 'adm-phead' },
           headImg(name, 48, { class: 'adm-phead-img', width: '48', height: '48' }),
           el('div', { class: 'adm-phead-text' },
             el('h2', { class: 'adm-pname', text: name }),
-            el('span', { class: 'adm-pmeta' }, r ? dot(r.team) : null, status, changed.has(pick) ? unsaved(LA('unsaved changes')) : null)),
+            el('span', { class: 'adm-pmeta' }, teamsOn ? (r ? dot(r.team) : null) : groupDot(draft.members.get(pick)?.group), status, changed.has(pick) ? unsaved(LA('unsaved changes')) : null)),
           uuid ? el('a', { class: 'btn btn-quiet', href: `#/player/${uuid}`, text: LA('Their page') }) : null),
         el('div', { class: 'adm-pblock' }, el('h3', { text: L('Season {n}', { n: d.season }) }), ...season,
-          r ? el('div', { class: 'adm-pfoot' }, button(LA('Take off the roster'), () => {
+          r && teamsOn ? el('div', { class: 'adm-pfoot' }, button(LA('Take off the roster'), () => {
             draft.roster = draft.roster.filter((x) => x !== r);
             draft.history = draft.history.filter((h) => lower(h.ign) !== pick);
             redraw();
@@ -14622,7 +14885,8 @@ function renderAdmin() {
 
   const views = {
     players: playersView,
-    teams: () => [sourceCard(), useCard(), wordCard(), teamsCard(), rosterCard()],
+    groups: () => [groupsCard(), membersCard(), groupSourceCard(), groupUseCard()],
+    teams: () => (teamsOn ? [sourceCard(), teamUseCard(), teamsCard(), rosterCard()] : [noTeamsCard()]),
     chatlog: () => [pagesCard(), webChatCard(), formatsCard(), rulesCard(), deletedCard(), uncountedCard()],
     mod: () => [updateCard(), autoCard(), downloadCard(), commandsCard(), liveviewCard()],
     data: () => [linkCard(), gapsCard()],
@@ -16212,9 +16476,13 @@ const AFIND_ITEMS = [
   ['players', LA('A player'), LA('Connected account'), 'mcstats account linked account mcstats connect', { find: afindPlayerField(LA('Connected account')) }],
   ['players', LA('A player'), LA('Hide a player'), 'hidden leave out exclude remove', { find: afindPlayerField(LA('Hidden')) }],
   ['players', LA('A player'), LA('Merge accounts'), 'alt alias other accounts combine merged', { find: afindPlayerField(LA('Other accounts'), LA('Merged')) }],
+  ['players', LA('A player'), LA('Group'), 'player group rank assign move', { label: LA('A player’s group'), find: afindPlayerField(LA('Group')) }],
+  ['groups', LA('Groups'), null, 'add group create group rename group rank color colour short name order delete group activity charts'],
+  ['groups', LA('Who’s in which group'), null, 'roster members assign put player in group rank staff'],
+  ['groups', LA('Groups come from'), null, 'luckperms mmocore classes by hand source'],
+  ['groups', LA('Use groups for'), null, 'colour color names by group split activity by group'],
   ['teams', LA('Teams come from'), null, 'team source luckperms groups mmocore guilds classes roster'],
   ['teams', LA('Use teams for'), null, 'team features'],
-  ['teams', LA('Call them'), null, 'team word groups called name'],
   ['teams', LA('Use teams for'), LA('Colour names by team'), 'color colors name colour team colors'],
   ['teams', LA('Use teams for'), LA('Split Activity by team'), 'by team share team charts'],
   ['teams', LA('Use teams for'), LA('Teams in Combat'), 'team scoreboard kills chart'],
@@ -16316,7 +16584,7 @@ const AFIND_ITEMS = [
   ['analytics', LA('When players are on'), null, 'busy hours time of day peak hours', { find: anFind('server', LA('When players are on')) }],
   ['analytics', LA('Each day'), null, 'website page visits views traffic', { find: anFind('page', LA('Each day')) }],
   ['analytics', LA('Pages'), null, 'page views website', { find: anFind('page', LA('Pages')) }],
-];
+].filter(([tab, , field]) => teamsOn || (tab !== 'teams' && !(tab === 'players' && [LA('Team'), LA('Teams over time')].includes(field))));
 // An Analytics card is in one of its two views (Server or Page): the search switches to that view first.
 function anFind(mode, ...titles) {
   return (box) => {
@@ -16463,8 +16731,9 @@ function afindPeople(d) {
   if (!d) return null;
   const team = (id) => (d.teams || []).find((t) => t.id === id)?.name || (id ? id[0].toUpperCase() + id.slice(1) : '');
   const out = new Map();
-  for (const r of d.roster || []) out.set(r.ign.toLowerCase(), [r.ign, team(r.team)]);
-  for (const n of [...(d.players || []), ...(d.hidden || []).map((h) => h.name)]) if (!out.has(n.toLowerCase())) out.set(n.toLowerCase(), [n, '']);
+  const group = (ign) => (d.groups || []).find((g) => g.id === membersOf(d).get(ign.toLowerCase())?.group)?.name || '';
+  for (const r of d.roster || []) out.set(r.ign.toLowerCase(), [r.ign, (teamsOn && team(r.team)) || group(r.ign)]);
+  for (const n of [...(d.players || []), ...(d.hidden || []).map((h) => h.name)]) if (!out.has(n.toLowerCase())) out.set(n.toLowerCase(), [n, group(n)]);
   return [...out.values()];
 }
 
@@ -16778,7 +17047,7 @@ async function route() {
   if (location.hash !== '#/admin/layout') srvLeave(); // a look tried on Admin → Layout & UI but not saved
   const m = location.hash.match(/^#\/player\/([0-9a-fA-F-]{36})$/);
   // Admin's sections: #/admin (Players), #/admin/players/<name>, #/admin/teams, …
-  const adm = location.hash.match(/^#\/admin(?:\/(players|teams|chatlog|mod|data)(?:\/([^/]{1,40}))?)?$/);
+  const adm = location.hash.match(/^#\/admin(?:\/(players|groups|teams|chatlog|mod|data)(?:\/([^/]{1,40}))?)?$/);
   const rew = location.hash.match(/^#\/admin\/rewinds(?:\/([0-9a-f]{16}))?$/);
   // the pill at the top of every page: the admin pages that don't load it with their own data, and extensions' own pages, have it loaded beside them
   if (((location.hash.startsWith('#/admin/') && !adm) || extensionPageAt()) && !state.status) loadStatus().catch(() => {});

@@ -6,6 +6,7 @@ import { cleanTooltip } from './chat.js';
 import { json, UUID_RE, ingestDenied, RARE } from '../core/util.js';
 import { cleanLook, cleanSkull, lookRefs, missingAssets } from './pack.js';
 import { EXTENSIONS } from '../pages/extensions.js';
+import { syncGroups } from './groups.js';
 import { syncTeams } from './teamsync.js';
 import { fillWeapons } from './killformats.js';
 import { listBackends } from './backends.js';
@@ -177,6 +178,8 @@ export async function ingestGear(request, env) {
   if (kept.length) await fillWeapons(env.DB, kept.map((k) => k.name)).catch((err) => console.error('kill formats:', err.message));
   // teams from MMOCore guilds or classes (src/stats/teamsync.js): kept in step with what these reports said
   if ((env.TEAM_SOURCE === 'guilds' || env.TEAM_SOURCE === 'classes') && kept.some((k) => k.report?.rpg)) await syncTeams(env).catch((err) => console.error('teams from guilds:', err.message));
+  // and groups from MMOCore classes (src/stats/groups.js)
+  if (env.GROUP_SOURCE === 'classes' && kept.some((k) => k.report?.rpg)) await syncGroups(env).catch((err) => console.error('groups from classes:', err.message));
   // the resource pack's files these looks use that aren't here yet: the mod uploads them next (src/stats/pack.js)
   // (and first the skins worn in Eaglercraft)
   const need = [...await missingSkins(env.DB, skins).catch(() => []), ...await missingAssets(env.DB, lookRefs(looks)).catch(() => [])];

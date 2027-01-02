@@ -28,10 +28,11 @@
 //                                                                               has (src/pages/extensions.js)
 //                            and { extension_servers: { extension: [ids] | null } }  admins: which of a network's servers
 //                                                                               an extension is for (null: all)
-//                            and { team_source: '' | 'groups' | 'guilds' }      admins: where its teams come from
-//                                                                               (src/stats/teamsync.js)
-//                            and { team_word: '' | 'teams' | 'groups' }        admins: what the pages call them ('' as
-//                                                                               their source suggests)
+//                            and { group_source: 'luckperms' | 'classes' | 'hand' }  admins: where its players' groups
+//                                                                               come from (src/stats/groups.js)
+//                            and { group_use: { names, activity } }             admins: what they're used for
+//                            and { team_source: '' | 'groups' | 'guilds' | 'classes' }  admins: with the Teams extension,
+//                                                                               where its teams come from (src/stats/teamsync.js)
 //                            and { tz_viewer: bool, tz_pick: bool }             admins: times in each viewer's own
 //                                                                               zone, and whether viewers may pick one
 //                            and { lang: '' | 'auto' | code }                    admins: the language its pages are in
@@ -68,7 +69,7 @@ import {
   clearCookie, cookie, DAY, hashPassword, joinLinkPath, MAX_PASSWORD, MIN_PASSWORD, passwordStamp, serverPath, signToken, VIEW_DAYS,
 } from '../accounts/session.js';
 import { limit, tooMany } from '../core/limiter.js';
-import { EXTENSIONS, extensionList, extensionOptions, extensionServers, cleanOption } from '../pages/extensions.js';
+import { EXTENSIONS, extensionList, extensionOptions, extensionServers, hasExtension, cleanOption } from '../pages/extensions.js';
 import { lookOf } from '../pages/look.js';
 import { cleanLang, LANGS } from '../pages/lang.js';
 import { MOD } from '../mod/modinfo.gen.js';
@@ -78,7 +79,8 @@ import { tellCommands, tellSelfUpdate, tellWhispers } from '../live/link.js';
 import { chatLinkOf, cleanChatLink } from '../accounts/chatlink.js';
 import { listBackends, liveName } from '../stats/backends.js';
 import { cleanWhispers, whisperRules } from '../stats/whisper.js';
-import { cleanTeamUse, syncTeams, TEAM_SOURCES, TEAM_WORDS, teamSourcesSeen, teamUseOf } from '../stats/teamsync.js';
+import { cleanGroupUse, GROUP_SOURCES, groupSourceOf, groupUseOf, restartGroups, syncGroups } from '../stats/groups.js';
+import { cleanTeamUse, syncTeams, TEAM_SOURCES, teamSourcesSeen, teamUseOf } from '../stats/teamsync.js';
 
 // Why the address can't be changed, or null. The old shared mod token finds the first server by its address
 // (LEGACY_SLUG), so that server stays put until it has a key of its own and the shared token is gone.
@@ -106,8 +108,9 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     team_sources: seen,
     // what the teams are used for: { names, activity, combat }
     team_use: teamUseOf(t.settings),
-    // what the pages call them: '' as their source suggests, 'teams' or 'groups'
-    team_word: t.settings.TEAM_WORD || '',
+    // where its players' groups come from, 'luckperms', 'classes' or 'hand', and what they're used for (src/stats/groups.js)
+    group_source: groupSourceOf(t.settings),
+    group_use: groupUseOf(t.settings),
     name: row.name,
     slug: row.slug,
     public: t.settings.PUBLIC === '1',
@@ -230,9 +233,16 @@ export async function handleServerAdmin(t, request, url, who) {
     if (!TEAM_SOURCES.includes(b.team_source)) return bad('Teams come from the roster, LuckPerms groups, MMOCore guilds or MMOCore classes.', 'team_source');
     if (b.team_source !== (t.settings.TEAM_SOURCE || '')) patch.TEAM_SOURCE = b.team_source;
   }
-  if (has('team_word')) {
-    if (!TEAM_WORDS.includes(b.team_word)) return bad('Call them teams or groups.', 'team_word');
-    if (b.team_word !== (t.settings.TEAM_WORD || '')) patch.TEAM_WORD = b.team_word;
+  const groupsWere = groupSourceOf(t.settings);
+  if (has('group_source')) {
+    const source = b.group_source === 'luckperms' ? '' : b.group_source;
+    if (b.group_source === '' || !GROUP_SOURCES.includes(source)) return bad('Groups come from LuckPerms, MMOCore classes, or are set by hand.', 'group_source');
+    if (source !== (t.settings.GROUP_SOURCE || '')) patch.GROUP_SOURCE = source;
+  }
+  if (has('group_use')) {
+    const use = cleanGroupUse(b.group_use);
+    if (use == null) return bad('Say which of names and activity the groups are used for.', 'group_use');
+    patch.GROUP_USE = use;
   }
   if (has('team_use')) {
     const use = cleanTeamUse(b.team_use);
@@ -401,6 +411,8 @@ export async function handleServerAdmin(t, request, url, who) {
     console.log(`server: ${who.email} ${b.join_link === 'new' ? 'made a new join link for' : 'turned off the join link of'} ${row.slug}`);
   }
   if (has('extensions')) await t.setExtensions(b.extensions);
+  // (groups from LuckPerms are the LuckPerms extension's, so choosing them switches it on)
+  if (b.group_source === 'luckperms' && !hasExtension(t.settings, 'luckperms')) await t.setExtensions([...extensionList(t.settings), 'luckperms']);
   if (has('extension_options')) await t.setExtensionOptions(b.extension_options);
   if (has('extension_servers')) t.setExtensionServers(b.extension_servers);
   const sets = [];
@@ -442,7 +454,12 @@ export async function handleServerAdmin(t, request, url, who) {
   }
   const headers = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   for (const c of cookies) headers.append('Set-Cookie', c);
-  // teams from groups or guilds: in step with them at once
-  if ('TEAM_SOURCE' in patch && patch.TEAM_SOURCE) await syncTeams(t.serverEnv()).catch((err) => console.error('teams:', err.message));
+  // groups and teams from the game: in step with it at once
+  const groupsNow = groupSourceOf(t.settings);
+  if (groupsNow !== groupsWere) {
+    const change = groupsWere !== 'hand' && groupsNow !== 'hand' ? restartGroups : syncGroups;
+    await change(t.serverEnv()).catch((err) => console.error('groups:', err.message));
+  }
+  if (patch.TEAM_SOURCE || has('extensions')) await syncTeams(t.serverEnv()).catch((err) => console.error('teams:', err.message));
   return new Response(JSON.stringify({ ...state(t, row, perms, await teamSourcesSeen(env.DB), (await afkState(env)).after), pages_off: await t.pagesOff(), ...(slug && { moved: serverPath(row.slug) }), ...(told !== undefined && { commands_told: told }), ...(selfTold !== undefined && { mod_told: selfTold }) }), { headers });
 }

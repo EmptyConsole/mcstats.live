@@ -37,7 +37,8 @@ import { handleSeasons } from '../admin/seasonadmin.js';
 import { modOnline } from '../stats/online.js';
 import { homeNow, homeRest } from '../stats/homesummary.js';
 import { cleanCommandsOff } from '../mod/commands.js';
-import { TEAM_SOURCES, TEAM_USES, TEAM_WORDS } from '../stats/teamsync.js';
+import { GROUP_SOURCES, GROUP_USES } from '../stats/groups.js';
+import { TEAM_SOURCES, TEAM_USES } from '../stats/teamsync.js';
 import { cleanBackend, handleNetwork, linkName, listBackends, shownBackends } from '../stats/backends.js';
 import { configFor, uploadOrigin } from '../site/site.js';
 import { cleanAddress } from '../site/status.js';
@@ -63,7 +64,7 @@ const ADDRESS_RE = /^[A-Za-z0-9.-]+(:\d{1,5})?$/;
 const MINUTE = 60_000;
 
 // Settings anyone with access may see (the page and /new show them). The rest stay inside.
-const PUBLIC_SETTINGS = ['TZ_NAME', 'TZ_VIEWER', 'TZ_PICK', 'CURRENT_SEASON', 'CHAT_RESETS', 'PUBLIC', 'INDEXABLE', 'ACCENT', 'TAB_STYLE', 'DATA_NOTE', 'TEAM_SOURCE', 'TEAM_USE', 'TEAM_WORD'];
+const PUBLIC_SETTINGS = ['TZ_NAME', 'TZ_VIEWER', 'TZ_PICK', 'CURRENT_SEASON', 'CHAT_RESETS', 'PUBLIC', 'INDEXABLE', 'ACCENT', 'TAB_STYLE', 'DATA_NOTE', 'TEAM_SOURCE', 'TEAM_USE', 'GROUP_SOURCE', 'GROUP_USE'];
 
 const MAX_KEYS = 60; // keys of its Minecraft servers' own that aren't for one backend; past that the oldest stop (addKey)
 const LIVEVIEW_OFF_AFTER = 60; // seconds (pagesOff)
@@ -770,9 +771,14 @@ export class Tenant extends DurableObject {
         // where the teams come from (src/stats/teamsync.js): '' the roster, 'groups', 'guilds', 'classes'
         if (!TEAM_SOURCES.includes(v)) return { error: 'Teams come from the roster, LuckPerms groups, MMOCore guilds or MMOCore classes.' };
         clean[k] = v;
-      } else if (k === 'TEAM_WORD') {
-        // what the pages call the teams (src/stats/teamsync.js teamWordOf): '' as their source suggests, 'teams', 'groups'
-        if (!TEAM_WORDS.includes(v)) return { error: 'The teams are called teams or groups.' };
+      } else if (k === 'GROUP_SOURCE') {
+        // where the groups come from (src/stats/groups.js): '' LuckPerms, 'classes', 'hand'
+        if (!GROUP_SOURCES.includes(v)) return { error: 'Groups come from LuckPerms, MMOCore classes, or are set by hand.' };
+        clean[k] = v;
+      } else if (k === 'GROUP_USE') {
+        // what the groups are used for (src/stats/groups.js groupUseOf): some of names, activity, or '-'
+        const on = String(v || '').split(',').filter(Boolean);
+        if (!(v === '-' || v === '' || (on.length && on.every((x) => GROUP_USES.includes(x))))) return { error: 'Groups are used for names and activity.' };
         clean[k] = v;
       } else if (k === 'TEAM_USE') {
         // what the teams are used for (src/stats/teamsync.js teamUseOf): some of names, activity, combat, or '-'
@@ -842,8 +848,7 @@ export class Tenant extends DurableObject {
 
   // An extension the mod's uploads found a use for (the LuckPerms extension, once players' groups arrive) is switched
   // on the first time, and never again by itself: an admin who switches it off has it off (EXTENSIONS_AUTO remembers).
-  // Switched on for a server with no teams this season, its groups become the teams (TEAM_SOURCE). Returns
-  // { teamSource } when it switched it on (the setting as it now is), else null.
+  // Returns { extensions } when it switched it on (the setting as it now is), else null.
   // backend: the server of a network that sent it. The extension is then for that one, and for each other one the first
   // time it sends the same (EXTENSIONS_AUTO has id@backend for those: one an admin takes off again stays off).
   autoExtension(id, backend = '') {
@@ -863,12 +868,9 @@ export class Tenant extends DurableObject {
     if (network) this.setExtensionServers({ [id]: [backend] });
     const on = extensionList(this.settings);
     if (!on.includes(id)) this.put('EXTENSIONS', [...on, id].join(','));
-    const season = Number(this.settings.CURRENT_SEASON) || 1;
-    const teams = this.ctx.storage.sql.exec('SELECT COUNT(*) AS n FROM teams WHERE season = ?', season).one().n;
-    if (EXTENSIONS[id].auto.teams && !teams && !this.settings.TEAM_SOURCE) this.put('TEAM_SOURCE', EXTENSIONS[id].auto.teams);
     this.load();
     console.log(`extensions: switched on ${id} for ${this.settings.SLUG} (its first upload with what it's for)`);
-    return { teamSource: this.settings.TEAM_SOURCE || '' };
+    return { extensions: this.settings.EXTENSIONS };
   }
 
   // Which of a network's servers its extensions are for: { extensionId: [backend ids], or null for all of them }. Only the
