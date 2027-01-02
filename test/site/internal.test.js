@@ -3,7 +3,7 @@ import { env, runInDurableObject } from 'cloudflare:test';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import page from '../../public/index.html?raw';
 import robots from '../../public/robots.txt?raw';
-import { BY_HAND, forgetPartners } from '../../src/site/partners.js';
+import { cleanLinks, BY_HAND, forgetPartners } from '../../src/site/partners.js';
 import { newLink } from '../../src/site/insiders.js';
 import { forgetPolicy } from '../../src/accounts/expiry.js';
 import { accountCookie, call, link, makeServer } from '../helpers.js';
@@ -328,7 +328,7 @@ describe('servers and limits', () => {
     await call(`/${t.slug}/api/admin/server`, { method: 'POST', cookie: t.cookie, body: { public: true } });
     const ips = async (id) => { forgetPartners(); return [...(await (await call('/')).text()).match(new RegExp(`data-server="${id}"[\\s\\S]*?</article>`))[0].matchAll(/data-copy="([^"]+)" title="([^"]+)"><span data-l10n-skip>([^<]+)</g)].map((m) => m.slice(1)); };
     const listed = async (id) => (await (await call('/api/internal/partners', { cookie: op })).json()).home.find((s) => s.id === id);
-    const set = (id, list, cookie) => post('partners', { ips: { id, list } }, cookie);
+    const set = (id, list, cookie) => post('partners', { banner: { id, ips: list } }, cookie);
     const java = { label: 'Java', address: 'play.example.org:25566' };
     expect((await set(t.id, [java])).status).toBe(409); // not on the front page
     await post('servers', { id: t.id, featured: true });
@@ -357,8 +357,47 @@ describe('servers and limits', () => {
       expect(await ips(t.id)).toEqual([['old.example.org', 'Copy the address', 'Java &#38; Bedrock']]);
       for (const bad of [undefined, 'x', [{ label: 1, address: 'a.b' }], [{ label: 'Java' }], [{ label: 'Java', address: ' ' }], [{ label: 'Java', address: 'a b' }], [{ label: 'Java', address: 'a.b/c' }],
         [{ type: 'java', address: 'a.b' }], [{ label: 'x'.repeat(41), address: 'a.b' }], [{ label: 'Java', address: '"><script>' }], Array(7).fill(java)]) expect((await set(t.id, bad)).status, JSON.stringify(bad)).toBe(400);
-      expect((await post('partners', { ips: null })).status).toBe(400);
+      expect((await post('partners', { banner: null })).status).toBe(400);
       for (const cookie of ['', t.cookie]) expect((await set(t.id, [java], cookie)).status).toBe(403);
+    } finally {
+      await post('servers', { id: t.id, featured: false });
+      forgetPartners();
+    }
+  });
+
+  it('adds, changes and takes away the links on a partner’s banner', async () => {
+    // (the one the test above made, which is public: only so many can be made from one address)
+    const t = { ...await env.DIRECTORY.prepare("SELECT id FROM servers WHERE slug = 'in-ips'").first(), cookie: await accountCookie('owner-in-ips@example.org') };
+    const html = async (id) => { forgetPartners(); return (await (await call('/')).text()).match(new RegExp(`data-server="${id}"[\\s\\S]*?</article>`))[0]; };
+    const links = async (id) => [...(await html(id)).matchAll(/<a class="home-partner-more" href="([^"]+)" target="_blank" rel="noopener">([^<]+)</g)].map((m) => m.slice(1));
+    const listed = async (id) => (await (await call('/api/internal/partners', { cookie: op })).json()).home.find((s) => s.id === id);
+    const set = (id, list, cookie) => post('partners', { banner: { id, links: list } }, cookie);
+    const site = { label: 'Our <b>site</b>', url: 'https://example.org/a?b&c' };
+    expect((await set(t.id, [site])).status).toBe(409); // not on the front page
+    await post('servers', { id: t.id, featured: true });
+    try {
+      await post('partners', { banner: { id: t.id, ips: null } });
+      // what the page is told of the banners made by hand is what they have in public/index.html
+      for (const id of BY_HAND) expect((await listed(id)).links.map((x) => [x.url, x.label])).toEqual(await links(id));
+      expect((await links(BY_HAND[0])).map((x) => x[1])).toEqual(['See it on Eaglercraft']);
+      for (const id of [BY_HAND[0], t.id]) {
+        const before = await html(id);
+        const r = await set(id, [site, { label: ' Our  Discord ', url: 'discord.gg/x' }]);
+        expect(r.status).toBe(200);
+        expect((await r.json()).home.find((s) => s.id === id)).toMatchObject({ links_own: false, ips_own: true, links: [site, { label: 'Our Discord', url: 'https://discord.gg/x' }] });
+        expect(await links(id)).toEqual([['https://example.org/a?b&#38;c', 'Our &#60;b&#62;site&#60;/b&#62;'], ['https://discord.gg/x', 'Our Discord']]);
+        expect(await html(id)).toContain('View their stats');
+        expect((await set(id, [])).status).toBe(200);
+        expect(await links(id)).toEqual([]);
+        expect((await set(id, null)).status).toBe(200);
+        expect(await html(id)).toBe(before);
+      }
+      for (const bad of ['x', [{ label: 'x' }], [{ label: '', url: 'https://a.b' }], [{ label: 'x', url: '' }], [{ label: 'x', url: 'javascript:alert(1)' }], [{ label: 'x', url: 'javascript://a.b/%0aalert(1)' }],
+        [{ label: 'x', url: 'ftp://a.b' }], [{ label: 'x', url: 'nowhere' }], [{ label: 'x', url: 'https://a.b/c d' }], [{ label: 'x'.repeat(41), url: 'https://a.b' }], Array(5).fill(site)]) expect(cleanLinks(bad).error, JSON.stringify(bad)).toBeTruthy(); // (not sent: an account's requests are limited)
+      // one bad list: neither is saved
+      expect((await post('partners', { banner: { id: t.id, ips: [{ label: '', address: 'a.b' }], links: 'x' } })).status).toBe(400);
+      expect(await listed(t.id)).toMatchObject({ ips_own: true, links_own: true });
+      for (const cookie of ['', t.cookie]) expect((await set(t.id, [site], cookie)).status).toBe(403);
     } finally {
       await post('servers', { id: t.id, featured: false });
       forgetPartners();

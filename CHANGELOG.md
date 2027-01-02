@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · automagicle
+## 2027-01-01 · automagicle · 2x commits
+
+### Internal pages, Partners: Edit, at the right of a partner, changes its banner's addresses and now its links too
+
+#### Website
+
+- Internal → Servers and limits → **Partners**: **⋯** is now **Edit**, after the arrows. Its box also has the links beside **View their stats** on the banner, like WysternCraft's "See it on Eaglercraft": add, change or remove them, up to 4 on any partner's banner.
 
 ### Player pages: on a network, pick which server's gear the 3D model wears, and cracked players' heads are their own skin; Activity: charts are in the picked server's color
 

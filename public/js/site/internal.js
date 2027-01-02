@@ -5,7 +5,7 @@
 // said. That's all there is of a server here; its stats are on its own pages, for whoever may see those. Edit opens a server's row:
 // its tier, limits of its own in place of the tier's, and whether its banner is on the home page.
 // Its other parts: Servers (/internals/servers/all), when each was made, linked and last heard from, and whether it's being deleted;
-// Partners (/internals/servers/partners), the order of the servers on the front page, whether they say cracked or premium, the addresses on their banners (⋯), and which are on /join;
+// Partners (/internals/servers/partners), the order of the servers on the front page, whether they say cracked or premium, the addresses and links on their banners (Edit), and which are on /join;
 // and Messages (/internals/servers/messages), an email to a server's owners, whose addresses are never shown (src/site/messages.js).
 // Changelog: every commit to the repository, read from GitHub by this browser, with filters. A commit's lines in CHANGELOG.md open under it.
 // Roles: which accounts may see which of the internal pages, and who may change servers, and temporary links to the rest. Super admins only.
@@ -305,43 +305,57 @@
 
   // ---------- partners ----------
   let P = null;
-  // The addresses on a partner's banner, in a box over the page: each one's label (any words, or none) and address, saved together.
-  function editIps(s) {
+  // What's on a partner's banner, in a box over the page: its addresses, each with a label (any words, or none), and its links, each
+  // with its words. Saved together, only the list that was changed, so the other goes on following the server's own.
+  function editBanner(s) {
     const err = h('p', { class: 'sa-err', role: 'alert', hidden: true });
-    const rows = h('div', { class: 'in-ips' });
-    const add = h('button', { type: 'button', class: 'btn btn-quiet', text: 'Add an address', onclick: () => { row().querySelector('input').focus(); } });
-    const count = () => { add.disabled = rows.children.length >= P.ips_max; };
-    const row = ({ label = '', address = '' } = {}) => {
-      const name = h('input', { class: 'adm-input in-ip-label', type: 'text', 'aria-label': 'Label', maxlength: P.label_max, autocomplete: 'off', placeholder: 'Java', value: label });
-      const input = h('input', { class: 'adm-input in-ip-address', type: 'text', 'aria-label': 'Address', maxlength: 200, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'play.example.com', value: address });
-      const line = h('div', { class: 'in-ip' }, name, input, h('button', { type: 'button', class: 'btn btn-quiet', text: '×', title: 'Remove', 'aria-label': 'Remove this address', onclick: () => { line.remove(); count(); add.focus(); } }));
-      rows.append(line);
+    // a list of two boxes a row, and a button for another: { node, read() }
+    const pairs = (items, { max, name, add: addText, of: [a, b] }) => {
+      const rows = h('div', { class: 'in-ips' });
+      const add = h('button', { type: 'button', class: 'btn btn-quiet', text: addText, onclick: () => { row().querySelector('input').focus(); } });
+      const count = () => { add.disabled = rows.children.length >= max; rows.hidden = !rows.children.length; };
+      const row = (it = {}) => {
+        const box = (f, cls) => h('input', { class: `adm-input ${cls}`, type: 'text', 'aria-label': f.name, maxlength: f.max, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: f.eg, value: it[f.key] ?? '' });
+        const line = h('div', { class: 'in-ip' }, box(a, 'in-ip-label'), box(b, 'in-ip-address'),
+          h('button', { type: 'button', class: 'btn btn-quiet', text: '×', title: 'Remove', 'aria-label': `Remove this ${name}`, onclick: () => { line.remove(); count(); add.focus(); } }));
+        rows.append(line);
+        count();
+        return line;
+      };
+      items.forEach(row);
       count();
-      return line;
+      return { node: [rows, add], read: () => [...rows.children].map((r) => { const [x, y] = r.querySelectorAll('input'); return { [a.key]: x.value, [b.key]: y.value }; }) };
     };
-    for (const ip of s.ips) row(ip);
-    if (!s.ips.length) row();
-    const save = async (list) => {
+    const ips = pairs(s.ips, { max: P.ips_max, name: 'address', add: 'Add an address',
+      of: [{ key: 'label', name: 'Label', max: P.label_max, eg: 'Java' }, { key: 'address', name: 'Address', max: 200, eg: 'play.example.com' }] });
+    const links = pairs(s.links, { max: P.links_max, name: 'link', add: 'Add a link',
+      of: [{ key: 'label', name: 'What the link says', max: P.label_max, eg: 'See our website' }, { key: 'url', name: 'Where it goes', max: 300, eg: 'https://example.com' }] });
+    const was = { ips: JSON.stringify(ips.read()), links: JSON.stringify(links.read()) };
+    const save = async (banner) => {
+      if (!Object.keys(banner).length) return dialog.close();
       const off = [...dialog.querySelectorAll('button, input')].filter((b) => !b.disabled);
       for (const b of off) b.disabled = true;
       err.hidden = true;
       try {
-        P = await api('/api/internal/partners', { ips: { id: s.id, list } });
+        P = await api('/api/internal/partners', { banner: { id: s.id, ...banner } });
         dialog.close();
-        renderPartners('', `ips:${s.id}`);
+        renderPartners('', `edit:${s.id}`);
       } catch (e) {
         for (const b of off) b.disabled = false;
         err.textContent = e.message;
         err.hidden = false;
       }
     };
+    const changed = () => Object.fromEntries(Object.entries({ ips, links }).filter(([k, x]) => JSON.stringify(x.read()) !== was[k]).map(([k, x]) => [k, x.read()]));
+    const reset = { ...(!s.ips_own && { ips: null }), ...(!s.links_own && { links: null }) };
     const dialog = h('dialog', { class: 'lv-dialog in-ips-dialog', 'aria-labelledby': 'in-ips-title' },
-      h('form', { onsubmit: (ev) => { ev.preventDefault(); save([...rows.children].map((r) => ({ label: r.querySelector('.in-ip-label').value, address: r.querySelector('.in-ip-address').value }))); } },
-        h('h2', { id: 'in-ips-title', text: `${s.name}: addresses` }),
-        h('p', { text: 'Shown on its banner on the home page, in this order.' }),
-        rows, add, err,
+      h('form', { onsubmit: (ev) => { ev.preventDefault(); save(changed()); } },
+        h('h2', { id: 'in-ips-title', text: `Edit ${s.name}’s banner` }),
+        h('p', { text: 'Shown on the home page, in this order.' }),
+        h('h3', { text: 'Addresses' }), ...ips.node,
+        h('h3', { text: 'Links' }), h('p', { class: 'sa-note', text: 'Beside “View their stats”.' }), ...links.node, err,
         h('div', { class: 'in-ips-actions' }, h('button', { type: 'submit', class: 'btn btn-primary', text: 'Save' }), h('button', { type: 'button', class: 'btn btn-quiet', text: 'Cancel', onclick: () => dialog.close() }),
-          s.ips_own ? null : h('button', { type: 'button', class: 'btn btn-quiet', text: 'Reset', title: 'Back to the addresses it had before they were changed here', onclick: () => save(null) }))));
+          Object.keys(reset).length ? h('button', { type: 'button', class: 'btn btn-quiet', text: 'Reset', title: 'Back to the addresses and links it had before they were changed here', onclick: () => save(reset) }) : null)));
     dialog.addEventListener('close', () => dialog.remove());
     document.body.append(dialog);
     dialog.showModal();
@@ -363,8 +377,8 @@
       return h('ol', { class: 'sa-list in-order' }, ...servers.map((s, i) => h('li', {},
         h('span', { class: 'in-place', text: i + 1 }),
         h('span', { class: 'grow in-name' }, h('a', { href: `/${encodeURIComponent(s.slug)}` }, h('b', { text: s.name })), h('span', { class: 'meta', text: `/${s.slug}${s.public ? '' : ' · private now, so it isn’t shown'}` })),
-        edit ? [s.ips ? h('button', { type: 'button', class: 'btn btn-quiet', text: '⋯', title: 'Edit addresses', 'aria-label': `Edit ${s.name}’s addresses`, 'aria-haspopup': 'dialog', 'data-at': `ips:${s.id}`, onclick: () => editIps(s) }) : null,
-          btn(s, i, -1), btn(s, i, 1), off ? h('button', { type: 'button', class: 'btn btn-quiet', text: 'Remove', 'aria-label': `Remove ${s.name}`, onclick: () => send({ [key]: ids.filter((x) => x !== s.id) }) }) : null] : null)));
+        edit ? [btn(s, i, -1), btn(s, i, 1),
+          s.ips ? h('button', { type: 'button', class: 'btn btn-quiet', text: 'Edit', 'aria-label': `Edit ${s.name}’s banner`, 'aria-haspopup': 'dialog', 'data-at': `edit:${s.id}`, onclick: () => editBanner(s) }) : null, off ? h('button', { type: 'button', class: 'btn btn-quiet', text: 'Remove', 'aria-label': `Remove ${s.name}`, onclick: () => send({ [key]: ids.filter((x) => x !== s.id) }) }) : null] : null)));
     };
     const joined = P.join.map((s) => s.id);
     const more = P.servers.filter((s) => !joined.includes(s.id));

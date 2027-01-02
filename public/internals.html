@@ -148,10 +148,13 @@
     .in-order .in-place { min-width: 1.2em; font: 400 20px/1 var(--px-20); color: var(--muted); }
     .in-order .btn:disabled { opacity: .35; }
     .in-ips { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0 0 10px; }
+    .in-ips[hidden] { display: none; }
+    .in-ips-dialog h3 { margin: 18px 0 8px; font-size: 14px; font-weight: 650; }
+    .in-ips-dialog h3 + .sa-note { margin: -4px 0 8px; }
     .in-ip { display: flex; gap: 8px; }
-    .in-ips-dialog .in-ip .in-ip-label { flex: none; width: 138px; }
+    .in-ips-dialog .in-ip .in-ip-label { flex: none; width: 176px; }
     .in-ips-dialog .in-ip .in-ip-address { flex: 1; width: auto; min-width: 0; }
-    .lv-dialog.in-ips-dialog { width: min(500px, calc(100vw - 32px)); }
+    .lv-dialog.in-ips-dialog { width: min(560px, calc(100vw - 32px)); }
     .lv-dialog.in-ips-dialog .sa-err { margin: 10px 0 0; color: var(--critical); }
     .in-ips-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
     .in-tools.in-add { margin: 12px 0 0; }
