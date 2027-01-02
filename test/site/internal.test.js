@@ -32,6 +32,16 @@ describe('who gets in', () => {
     }
   });
 
+  it('none of the pages loads Google Analytics, nor does the one that turns people away', async () => {
+    for (const cookie of ['', op]) {
+      for (const p of [...PAGES, 'servers/all', 'servers/partners', 'servers/messages']) {
+        const res = await call(`/internals/${p}`, { cookie });
+        expect(res.status, p).toBe(cookie ? 200 : 403);
+        expect(await res.text(), p).not.toMatch(/googletagmanager|gtag|analytics\/track\.js/);
+      }
+    }
+  });
+
   it('the old address goes on to the new one, and none of it is for search engines', async () => {
     for (const p of ['/site-analytics', '/site-analytics.html', '/site-analytics/']) {
       const res = await call(p);

@@ -47,7 +47,6 @@ import { cleanEmail, EMAIL_RE } from '../accounts/session.js';
 import { limit, tooMany } from '../core/limiter.js';
 import { tenantStub } from '../core/tenantenv.js';
 import { json } from '../core/util.js';
-import { GTAG } from '../pages/gtag.js';
 import { cleanLimits, hasLimit, MAX_LIMIT, METRIC_IDS, METRICS, TIERS, WEEK, weekOf, weekStart } from '../usage/limits.js';
 import { changelogTags, changeTags } from './changelogtags.js';
 import { cleanPages, GRANTS, insider, LINK_MINUTES, linkCookie, links, newLink, postBody, revokeLink } from './insiders.js';
@@ -77,7 +76,7 @@ function notAuthorized(url, email) {
   const what = email
     ? `<p class="site-sub">You’re signed in as <b>${esc(email)}</b>, which can’t see this page. <a href="/">Back to mcstats.live</a></p>`
     : `<p class="site-sub">This page is only for some mcstats accounts. <a href="${esc(next)}">Sign in</a> if you have one of them.</p>`;
-  const html = `<!doctype html><html lang="en" data-theme="dark"><head>${GTAG}<meta charset="utf-8">
+  const html = `<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <title>Not authorized · mcstats.live</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..800&family=Jersey+15&display=swap">

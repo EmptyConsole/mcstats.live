@@ -1,4 +1,4 @@
-// Events for Google Analytics (GA4), sent through the Google tag every page loads (docs/HOW-IT-WORKS.md, "Analytics events"). Each one says what kind of thing
+// Events for Google Analytics (GA4), sent through the Google tag every page but the internal ones loads (docs/HOW-IT-WORKS.md, "Analytics events"). Each one says what kind of thing
 // happened and where it started, never who: no email, no server's name or address, no file or key.
 //
 //   cta_click      a link to /join, /new, /account or /mod was clicked   cta, ui_location, from_page
@@ -25,7 +25,7 @@
   const KEY = 'mcs_from';
 
   const PAGES = { '/': 'home', '/join': 'join', '/new': 'new', '/account': 'account', '/servers': 'servers', '/mod': 'mod' };
-  const pageType = () => (/^\/internals(\/|$)/.test(location.pathname) ? 'internal' : PAGES[location.pathname.replace(/\/+$/, '') || '/'] || 'server');
+  const pageType = () => PAGES[location.pathname.replace(/\/+$/, '') || '/'] || 'server';
 
   // where on the page: a data-where on the element or around it, else the header, the footer, or the section's id
   const where = (el) => el.closest('[data-where]')?.dataset.where

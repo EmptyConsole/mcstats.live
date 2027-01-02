@@ -1811,7 +1811,7 @@ on the page asks every server now; the page asks the stale ones by itself when i
 
 **Privacy**, which is the point of doing it this way:
 
-- **Google Analytics** runs alongside this, on every page (the Google tag `GTM-P48FXVKN`, right after `<head>` in
+- **Google Analytics** runs alongside this, on every page but the internal ones (the Google tag `GTM-P48FXVKN`, right after `<head>` in
   `public/*.html` and from `src/pages/gtag.js` on the pages the Worker writes; see [Analytics events](#analytics-events)). That's Google's tracking, not mcstats's: it sets Google's
   cookies, sends page views to Google and ignores Do Not Track and Global Privacy Control. Everything below is
   mcstats's own counting, which keeps none of that.
@@ -1863,7 +1863,7 @@ fills in from then on.
 
 ## Analytics events
 
-Every page loads the Google tag (`GTM-P48FXVKN`, first thing in `<head>`; `src/pages/gtag.js` for the pages the Worker
+Every page but the internal ones (`/internals/*`) loads the Google tag (`GTM-P48FXVKN`, first thing in `<head>`; `src/pages/gtag.js` for the pages the Worker
 writes), except on a developer's machine: localhost, `.localhost`/`.test`/`.local` names and private LAN addresses
 set `window.mcsDev`, which keeps the tag, `track.js` and `visit.js` quiet there (AGENTS.md). It's the tag Google Analytics made for the GA4 property `G-1J0SWWSYH3`, not a Tag Manager workspace, so
 there's no Tag Manager account to set up: it sends page views, scrolls and outbound clicks by itself. `public/js/analytics/track.js`
@@ -1886,7 +1886,7 @@ started, never who: no email, server name, server address, key or file name goes
 
 - **`ui_location`** is where the link was: a `data-where` on it or around it (`private_card` and `page_end` on the
   homepage), else `header`, `footer`, the section's id (`hero`), or `page`. **`from_page`** is `home`, `join`, `new`,
-  `account`, `servers`, `mod`, `internal` or `server` (any server's own pages).
+  `account`, `servers`, `mod` or `server` (any server's own pages).
 - The last five events also carry the `cta`, `ui_location` and `from_page` of the last such link clicked in that tab
   (`sessionStorage` `mcs_from`), or `direct`. So a `sign_up` with `ui_location: header`, `cta: create` came from the
   header's "Link a server".

@@ -2,18 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <!-- Google tag, for GA4 (docs/HOW-IT-WORKS.md, "Analytics events"; the same lines are in src/pages/gtag.js). Never loaded on a
-       developer's machine (AGENTS.md): mcsDev also turns off track.js and visit.js there. -->
+  <!-- No Google tag here, nor track.js: Google Analytics isn't on the internal pages (AGENTS.md). mcsDev turns off visit.js, the site's
+       own count, on a developer's machine. -->
   <script>
     window.mcsDev = /^(localhost|127(\.\d+){3}|\[::1\]|0\.0\.0\.0|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2})$|\.(localhost|test|local)$/.test(location.hostname);
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    if (!mcsDev) {
-      gtag('js', new Date());
-      document.head.appendChild(Object.assign(document.createElement('script'), { async: true, src: 'https://www.googletagmanager.com/gtm.js?id=GTM-P48FXVKN' }));
-    }
   </script>
-  <script src="/js/analytics/track.js" defer></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- The site's internal pages, /internals/<tab>, for those who run it: src/site/internal.js serves them to nobody else and puts in the
        tabs, the title and the tab's script. Nothing links here. -->

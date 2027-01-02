@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-02 · automagicle · 2x commits
+## 2027-01-02 · automagicle · 3x commits
+
+### Internal pages: Google Analytics is gone from all of them
+
+#### Website
+
+- The internal pages no longer load Google Analytics, so nothing about them goes to Google Analytics. The site’s own visit count still includes them.
 
 ### Server pages: fixed “no data” when a device’s clock is wrong, and time zone menus have a search box
 

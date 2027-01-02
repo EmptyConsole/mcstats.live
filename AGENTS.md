@@ -563,4 +563,6 @@ upload an older version there by hand once a newer one is on it.
   (the same snippet is in every `public/*.html` and in `src/pages/gtag.js`; change them together). `public/js/analytics/track.js` and
   `public/js/analytics/visit.js` send nothing while `mcsDev` is true, and the Worker ignores `/api/site/visit` and doesn't count
   `/downloads/*.jar` when the request is for localhost (`src/site/siteanalytics.js`).
+- **The internal pages (`/internals/*`) never load the Google tag or `track.js`**, nor does their "Not authorized" page: public/internals.html
+  only sets `mcsDev`, for visit.js. Don't add them back.
 - A new page gets the same `<head>` snippet. Don't add another analytics or tracking script without the same check.
