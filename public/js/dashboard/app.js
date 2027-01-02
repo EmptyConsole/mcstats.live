@@ -5585,33 +5585,33 @@ function modelWeapon(name, gear) {
 
 // On a network, the model wears what they last had on one of its servers (src/stats/gear.js gearByServer): the one that's first
 // here (Admin → Network → Player pages), or the one picked in the corner of the model, for this player until another's page is
-// opened. The rest of the page (an extension's cards) goes by their latest, wherever that was.
+// opened. The list has every server of the network: on one that hasn't sent any gear of theirs yet, the model wears nothing and the
+// line under it says so. The rest of the page (an extension's cards) goes by their latest, wherever that was.
 let gearPick = null; // { uuid, backend }
 function renderPlayerGear(player, r) {
   const gears = (r.gears || []).filter((g) => bkOf(g.backend));
   if (gearPick?.uuid !== player.uuid) gearPick = null;
-  const on = gearPick?.backend ?? r.gear_server;
-  const shown = gears.find((g) => g.backend === on) || null;
+  const on = bkOf(gearPick?.backend ?? r.gear_server);
   const box = $('#p-gear-from');
-  box.hidden = !shown;
-  if (!shown) box.replaceChildren();
-  else if (gears.length === 1) box.replaceChildren(bkTag(shown.backend, { always: true }));
-  else {
-    // in the servers' own order; kept as it is while nothing in it changed, so an open list stays open
-    const list = BK.list.filter((b) => gears.some((g) => g.backend === b.id));
-    const key = `${player.uuid}|${list.map((b) => b.id).join()}`;
-    let pick = box.querySelector('select');
-    if (box.dataset.key !== key || !pick) {
-      box.dataset.key = key;
-      pick = el('select', { class: 'p-gear-pick', 'aria-label': L('Which server’s gear to show'), title: L('Which server’s gear to show') },
-        ...list.map((b) => el('option', { value: b.id, text: b.name, 'data-color': b.color })));
-      box.replaceChildren(pick);
-    }
-    pick.onchange = () => { gearPick = { uuid: player.uuid, backend: pick.value }; modelPick = null; renderPlayerGear(player, r); };
-    if (pick.value !== shown.backend) pick.value = shown.backend;
-    pick.style.setProperty('--bk', bkOf(shown.backend).color); // (its button has it too)
+  box.hidden = !on || !gears.length;
+  if (box.hidden) {
+    box.replaceChildren();
+    return renderPlayerModel(player.name, r.gear);
   }
-  renderPlayerModel(player.name, shown || r.gear);
+  // in the servers' own order; kept as it is while nothing in it changed, so an open list stays open
+  const key = JSON.stringify([player.uuid, BK.list.map((b) => [b.id, b.name, b.color])]);
+  let pick = box.querySelector('select');
+  if (box.dataset.key !== key || !pick) {
+    box.dataset.key = key;
+    pick = el('select', { class: 'p-gear-pick', 'aria-label': L('Which server’s gear to show'), title: L('Which server’s gear to show') },
+      ...BK.list.map((b) => el('option', { value: b.id, text: b.name, 'data-color': b.color })));
+    box.replaceChildren(pick);
+  }
+  pick.onchange = () => { gearPick = { uuid: player.uuid, backend: pick.value }; modelPick = null; renderPlayerGear(player, r); };
+  if (pick.value !== on.id) pick.value = on.id;
+  pick.style.setProperty('--bk', on.color); // (its button has it too)
+  const skin = gears.find((g) => g.skin)?.skin;
+  renderPlayerModel(player.name, gears.find((g) => g.backend === on.id) || { uuid: gears[0].uuid, ...(skin && { skin }) });
 }
 
 // The particle effects a player can pick in game (src/stats/gear.js PARTICLES), as the model's aura

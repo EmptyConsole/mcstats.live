@@ -2013,7 +2013,7 @@ it back; Liveview's own fullscreen doesn't count.
   included. Before that, a named item takes its colors and tooltip from the latest death message that named it (their
   own kills first), and other items use their rarity color (aqua when enchanted). The button next to the name lists every weapon and tool they carry; picking one puts it in
   the model's hand. On a network, the latest gear from each server is kept (`gear_backends`; `gearByServer` in `src/stats/gear.js`), and a
-  menu in the corner of the model picks whose it wears. It starts on the server picked on Admin → Network → Player pages (`GEAR_SERVER`:
+  menu in the corner of the model, with every server of the network, picks whose it wears (nothing, where none has come yet). It starts on the server picked on Admin → Network → Player pages (`GEAR_SERVER`:
   `=<backend>`, or `''`, as it comes, for the one the player has played on most); with no gear of theirs from it, on the most played that
   has any. Extensions' cards on the page go by the latest gear, whichever server it's from. Gear comes from the server mod (1.2.0 or newer); until a player has been on with it, the model
   shows just their skin and roster egg. Armor and item textures are read on demand from Mojang's official game client

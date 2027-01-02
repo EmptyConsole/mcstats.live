@@ -1992,7 +1992,6 @@ body.archived .chat-card .chat-scroll { padding-bottom: 0; }
 .p-gear-from[hidden] { display: none; }
 .p-gear-from .mc-select { font: inherit; font-weight: 600; padding: 4px 24px 4px 8px; border: 0; color: var(--ink); background-color: var(--surface); box-shadow: var(--frame); }
 .p-gear-from .mc-select::before { content: ''; flex: none; width: 7px; height: 7px; margin-right: 6px; border-radius: 2px; background: var(--bk, var(--muted)); }
-.p-gear-from > .bk-tag { padding: 4px 8px; background: var(--surface); }
 .p-model-note { padding: 8px 12px 10px; border-top: 1px solid var(--edge); font-size: 12px; text-align: center; line-height: 1.45; }
 .p-model-held { font-weight: 600; color: var(--ink-2); display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; }
 .p-weapon { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

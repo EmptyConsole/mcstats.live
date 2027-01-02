@@ -24,7 +24,15 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · automagicle · 2x commits
+## 2027-01-01 · automagicle · 3x commits
+
+### Player pages: on a network, the server on the 3D model is always a list to pick from
+
+#### Website
+
+- **Player pages**: the server in the corner of a player's 3D model is now always a list with every server of the network. Before,
+  it was only a label until we had the player's gear from two of them. On a server that hasn't sent any of their gear yet, the
+  model wears nothing, and the line under it says so.
 
 ### Internal pages, Partners: Edit, at the right of a partner, changes its banner's addresses and now its links too
 
