@@ -462,20 +462,14 @@
       estimated: a.estimated, exactFrom: a.exactFrom, about: `the last ${n} days`,
     };
   }
-  // How many devices were seen in the 7 days ending with `to`, for the Growth tile: exact, from the away-gaps. Null when they don't
-  // reach that far back.
-  function weekDevices(to) {
-    const from = addDays(to, -6);
-    const first = gapSince();
-    return first && first < from ? gapDevices('a', from, from, to) : null;
-  }
   // About how many people were seen in the 7 days ending with `to`, for the Growth tile. Devices are exact, from the away-gaps;
   // active accounts are what that day's snapshot said of its last 7 days. Null when either doesn't reach that far back.
   function weekSeen(to) {
     const from = addDays(to, -6);
-    const all = weekDevices(to);
+    const first = gapSince();
     const accounts = snapByDay.get(to)?.accounts_active?.r7;
-    if (all == null || accounts == null) return null;
+    if (!first || first >= from || accounts == null) return null;
+    const all = gapDevices('a', from, from, to);
     const signed = Math.min(all, gapDevices('s', from, from, to));
     const perPerson = accounts > 0 && signed > 0 ? Math.max(1, signed / accounts) : 1;
     return Math.round(accounts + (all - signed) / perPerson);
@@ -502,7 +496,7 @@
       // servers never asked, or the oldest answer more than 6 hours old: ask those now
       if (!census.running && (c.missing > 0 || (c.oldest && D.now - c.oldest > 6 * 3600))) runCensus(D.now - 6 * 3600, false);
       // or some that answered before they said everything the Growth section shows: ask everyone, once (one may not be able to answer)
-      else if (!census.running && (D.totals.week.missing > 0 || D.totals.different.own_missing > 0) && !askedWeeks) { askedWeeks = true; runCensus(D.now, false); }
+      else if (!census.running && (D.totals.week.missing > 0 || D.totals.different.missing > 0) && !askedWeeks) { askedWeeks = true; runCensus(D.now, false); }
     } catch (err) {
       main.replaceChildren(card(view.tab === 'github' ? 'GitHub stats' : 'Site analytics', null, h('p', { class: 'sa-err', text: err.message })));
     }
@@ -817,17 +811,15 @@
     pick.addEventListener('change', () => { view.window = pick.value; store.set('people-window', pick.value); render(); });
     const out = [h('div', { class: 'sa-section-row' }, h('h2', { class: 'sa-section', text: 'Growth' }),
       h('label', { class: 'sa-window' }, h('span', { text: 'People and devices for' }), pick))];
-    out.push(h('p', { class: 'sa-note sa-lead' }, h('b', { text: 'These eight boxes compare the last 7 days with the 7 days before those.' }),
-      ' Players and servers are counted up to now, so their weeks start and end partway through a day. Page views, accounts, people and devices are kept by the day, so theirs are the last 7 finished days, without today.'),
+    out.push(h('p', { class: 'sa-note sa-lead' }, h('b', { text: 'These six boxes compare the last 7 days with the 7 days before those.' }),
+      ' Players and servers are counted up to now, so their weeks start and end partway through a day. Page views, accounts and people are kept by the day, so theirs are the last 7 finished days, without today.'),
     h('div', { class: 'tiles sa-tiles two' },
       weekTile('Minecraft players seen', T.week.players, 'Players who were on a server in the 7 days, added up across servers (someone on two servers counts twice).'),
       differentTile(),
-      ownDifferentTile(),
       weekTile('Active servers', T.week.servers, 'Servers with at least one player on in the 7 days.'),
       viewsTile(),
       accountsTile(),
-      peopleTile(),
-      devicesTile()));
+      peopleTile()));
     const tiles = h('div', { class: 'tiles sa-tiles' });
     const p = peopleIn(view.window);
     const wName = windowName(view.window);
@@ -871,15 +863,6 @@
     return changeTile('Different players, est.', d.d7, d.p7, '≈', null, title);
   }
 
-  // The same without imported sessions: only the ones mcstats recorded itself.
-  function ownDifferentTile() {
-    const d = D.totals.different;
-    const name = 'Different players, only mcstats.live, est.';
-    const title = `The same without imported history (like Plan’s): about how many different Minecraft players mcstats itself saw in the 7 days, ${DIFFERENT}`;
-    if (d.own_missing) return noCompare(name, title, waiting(d.own_missing));
-    return changeTile(name, d.own_d7, d.own_p7, '≈', null, title);
-  }
-
   // Accounts used, from the snapshots of yesterday and 7 days before it (each written over every hour, so it ends up as the count when
   // that day ended).
   function accountsTile() {
@@ -888,10 +871,6 @@
   // People, estimated.
   function peopleTile() {
     return dayTile('People, est.', weekSeen, '≈', 'Accounts active in the 7 days, plus devices never signed in, divided by how many devices a signed-in person uses.');
-  }
-  // Devices, each counted once however often it came back in the 7 days.
-  function devicesTile() {
-    return dayTile('Devices', weekDevices, '', 'Browsers that opened any mcstats page in the 7 days, each counted once however often they came back. Browsers asking not to be tracked aren’t counted.');
   }
   // One that's kept by the day: `of(day)` is the count for the 7 days ending with that day, or null.
   function dayTile(name, of, about, title) {
