@@ -50,6 +50,7 @@ window.MCS_HOME_I18N = { lang: 'ko', strings: {
   "Copy the Java address": "Java 주소 복사",
   "Copy the Eagler address": "Eagler 주소 복사",
   "Copy the Bedrock address": "Bedrock 주소 복사",
+  "Copy the address": "주소 복사",
   "Copy our Discord username": "Discord 사용자 이름 복사",
   "Email us (the address is copied too)": "이메일 보내기 (주소도 복사됩니다)",
   // the top bar, signed in (public/js/site/site.js)

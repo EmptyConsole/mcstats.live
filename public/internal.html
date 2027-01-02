@@ -148,6 +148,13 @@
     .in-parts a:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
     .in-order .in-place { min-width: 1.2em; font: 400 20px/1 var(--px-20); color: var(--muted); }
     .in-order .btn:disabled { opacity: .35; }
+    .in-ips { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0 0 10px; }
+    .in-ip { display: flex; gap: 8px; }
+    .in-ips-dialog .in-ip :is(select, .mc-select).adm-input { flex: none; width: 138px; }
+    .in-ips-dialog .in-ip input.adm-input { flex: 1; width: auto; min-width: 0; }
+    .lv-dialog.in-ips-dialog { width: min(500px, calc(100vw - 32px)); }
+    .lv-dialog.in-ips-dialog .sa-err { margin: 10px 0 0; color: var(--critical); }
+    .in-ips-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
     .in-tools.in-add { margin: 12px 0 0; }
     .in-message { display: grid; gap: 12px; max-width: 640px; }
     .in-message label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ink-2); }

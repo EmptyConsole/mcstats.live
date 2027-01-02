@@ -22,9 +22,11 @@
 //                                  exempt: its page is never deleted for being unused
 //                                  expiry: where it is on the way to being deleted, null when it isn't (src/accounts/expiry.js expiryReport)
 //   POST /api/internal/servers     { id, tier?, limits?: { metric: number | null }, featured?, exempt? }   null: back to its tier's own
-//   GET  /api/internal/partners    { me, max, first, custom, tags, home: [{ id, slug, name, public }], join: [the same], servers: every public one }
+//   GET  /api/internal/partners    { me, max, first, custom, tags, ip_types, ips_max, home: [{ id, slug, name, public, ips: [{ type, address }], ips_own }],
+//                                  join: [{ id, slug, name, public }], servers: every public one }
 //   POST /api/internal/partners    { home: [ids, all of them] } | { join: [ids, at most max] | null }   null: the front page's
 //                                | { tags: bool }   whether the front page's banners say cracked or premium
+//                                | { ips: { id, list: [{ type, address }] | null } }   the addresses on a front page banner; null: the server's own
 //   GET, POST /api/internal/messages   see src/site/messages.js
 //   GET  /api/internal/changelog   { edit, reviewed, picked } | POST { sha, tags: [] | null }   the commits' tags: src/site/changelogtags.js
 //   GET  /api/internal/roles       { supers, people: [{ email, pages, edit, added_by, added_at, has_account }] }
@@ -47,7 +49,7 @@ import { cleanLimits, hasLimit, MAX_LIMIT, METRIC_IDS, METRICS, TIERS, WEEK, wee
 import { changelogTags, changeTags } from './changelogtags.js';
 import { cleanPages, GRANTS, insider, LINK_MINUTES, linkCookie, links, newLink, postBody, revokeLink } from './insiders.js';
 import { messages, sendMessage } from './messages.js';
-import { chosenPartners, forgetPartners, JOIN_MAX, ON_JOIN } from './partners.js';
+import { bannerIps, chosenPartners, cleanIps, forgetPartners, IP_TYPES, IPS_KEY, IPS_MAX, JOIN_MAX, ON_JOIN } from './partners.js';
 import { changePerformance, performance } from './performance.js';
 
 const ROOT = '/internal';
@@ -242,11 +244,14 @@ async function changeServer(env, me, b) {
 /* ---------- partners: which are on the front page and /join, and in what order (src/site/partners.js) ---------- */
 
 async function partnerLists(env, me) {
-  const [{ home, join, custom, tags }, { results }] = await Promise.all([
+  const [{ home, join, custom, tags, ips }, { results }] = await Promise.all([
     chosenPartners(env), env.DIRECTORY.prepare('SELECT id, slug, name, public FROM servers WHERE closed_at IS NULL AND public = 1 ORDER BY name COLLATE NOCASE').all(),
   ]);
   const plain = (list) => list.map((r) => ({ id: r.id, slug: r.slug, name: r.name, public: !!r.public && !r.closed_at }));
-  return { me: { email: me.email, edit: me.edit }, max: JOIN_MAX, first: ON_JOIN, custom, tags, home: plain(home), join: plain(join), servers: plain(results) };
+  const theirs = await bannerIps(env, home, ips);
+  return { me: { email: me.email, edit: me.edit }, max: JOIN_MAX, first: ON_JOIN, custom, tags,
+    ip_types: Object.entries(IP_TYPES).map(([id, t]) => ({ id, name: t.name })), ips_max: IPS_MAX,
+    home: plain(home).map((s, i) => ({ ...s, ips: theirs[i].ips, ips_own: theirs[i].own })), join: plain(join), servers: plain(results) };
 }
 
 async function changePartners(env, me, b) {
@@ -261,6 +266,18 @@ async function changePartners(env, me, b) {
     if (typeof b.tags !== 'boolean') return json({ error: 'expected tags: true or false' }, 400);
     await env.DIRECTORY.prepare("INSERT INTO site_settings (key, value, set_by, set_at) VALUES ('partner_tags', ?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = excluded.value, set_by = excluded.set_by, set_at = excluded.set_at")
       .bind(b.tags ? '1' : '0', me.email, now()).run();
+  } else if (b.ips !== undefined) {
+    const { id, list } = b.ips ?? {};
+    if (typeof id !== 'string' || list === undefined) return json({ error: 'expected ips: a server’s id and its list' }, 400);
+    if (!lists.home.some((s) => s.id === id)) return json({ error: 'That server isn’t on the front page any more. Reload the page.' }, 409);
+    if (list === null) {
+      await env.DIRECTORY.prepare('DELETE FROM site_settings WHERE key = ?').bind(IPS_KEY + id).run();
+    } else {
+      const { ips, error } = cleanIps(list);
+      if (error) return json({ error }, 400);
+      await env.DIRECTORY.prepare('INSERT INTO site_settings (key, value, set_by, set_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (key) DO UPDATE SET value = excluded.value, set_by = excluded.set_by, set_at = excluded.set_at')
+        .bind(IPS_KEY + id, JSON.stringify(ips), me.email, now()).run();
+    }
   } else if (b.join === null) {
     await env.DIRECTORY.prepare("DELETE FROM site_settings WHERE key = 'join_partners'").run();
   } else {
@@ -274,6 +291,7 @@ async function changePartners(env, me, b) {
   }
   forgetPartners();
   console.log(b.tags !== undefined ? `internal: ${me.email} turned the partners' cracked/premium tags ${b.tags ? 'on' : 'off'}`
+    : b.ips !== undefined ? `internal: ${me.email} set the addresses on ${b.ips.id}'s banner to ${b.ips.list ? JSON.stringify(b.ips.list) : 'its own'}`
     : `internal: ${me.email} set the partners on ${b.home ? 'the front page' : '/join'} to ${JSON.stringify(b.home ?? b.join)}`);
   return json({ ok: true, ...(await partnerLists(env, me)) });
 }

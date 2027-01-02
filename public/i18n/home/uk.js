@@ -50,6 +50,7 @@ window.MCS_HOME_I18N = { lang: 'uk', strings: {
   "Copy the Java address": "Копіювати адресу Java",
   "Copy the Eagler address": "Копіювати адресу Eagler",
   "Copy the Bedrock address": "Копіювати адресу Bedrock",
+  "Copy the address": "Копіювати адресу",
   "Copy our Discord username": "Копіювати наш нік у Discord",
   "Email us (the address is copied too)": "Написати нам (адресу теж скопійовано)",
   // the top bar, signed in (public/js/site/site.js)

@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · ShyGuyGameDev · 5x commits
+## 2027-01-01 · ShyGuyGameDev · 6x commits
+
+### Internal pages, Partners: ⋯ beside a partner changes the addresses on its home page banner
+
+#### Website
+
+- Internal → Servers and limits → **Partners**: **⋯**, left of the arrows on the front page's list, opens a box with the addresses on that partner's banner. Each has a type (Java, Bedrock, Eaglercraft, or Java & Bedrock) and an address; add, change or remove them there. **Reset** puts back the ones it had.
 
 ### Home: the cracked or premium locks are off partners' banners
 

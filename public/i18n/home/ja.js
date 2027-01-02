@@ -50,6 +50,7 @@ window.MCS_HOME_I18N = { lang: 'ja', strings: {
   "Copy the Java address": "Java のアドレスをコピー",
   "Copy the Eagler address": "Eagler のアドレスをコピー",
   "Copy the Bedrock address": "Bedrock のアドレスをコピー",
+  "Copy the address": "アドレスをコピー",
   "Copy our Discord username": "Discord のユーザー名をコピー",
   "Email us (the address is copied too)": "メールする（アドレスもコピーされます）",
   // the top bar, signed in (public/js/site/site.js)

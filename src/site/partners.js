@@ -7,18 +7,48 @@
 // words in the page, which stay only where a server has none; their addresses, tags, art and links are the page's. Any other server's is made here, in the same shape, from what its admins have set as its name, icon,
 // description and address (Admin → Server), with whether it's cracked or premium (src/stats/cracked.js). Only a public server's, since
 // anyone can read it. The cracked/premium tags are off unless they're switched on for all the banners at once (site_settings partner_tags, '1' for on).
+//
+// The addresses on a banner are the page's (by hand) or the server's own, until someone sets others on the Partners part: a list for
+// that server, kept in site_settings partner_ips:<server id>.
 import { tenantStub } from '../core/tenantenv.js';
 
 const KEEP_MS = 60_000;
-// what /join says of the two made by hand; their addresses follow the DIRECTORY when it knows them
+// what /join says of the two made by hand, and the addresses their banners have in public/index.html (for the Partners part to start from); their addresses follow the DIRECTORY when it knows them
 const HAND = [
-  { id: '83bcd760c3c433c9', slug: 'wysterncraft', name: 'WysternCraft', icon: '/partners/wysterncraft.png' },
-  { id: '781d18e6a1dc8825', slug: 'plex-smp', name: 'PLEX SMP', icon: '/partners/plex-smp.png' },
+  { id: '83bcd760c3c433c9', slug: 'wysterncraft', name: 'WysternCraft', icon: '/partners/wysterncraft.png',
+    ips: [{ type: 'java', address: 'play.wysterncraft.xyz' }, { type: 'eagler', address: 'wss://play.wysterncraft.xyz' }] },
+  { id: '781d18e6a1dc8825', slug: 'plex-smp', name: 'PLEX SMP', icon: '/partners/plex-smp.png',
+    ips: [{ type: 'java', address: 'play.plexsmp.xyz' }, { type: 'bedrock', address: 'bedrock.plexsmp.xyz' }] },
 ];
 export const BY_HAND = HAND.map((s) => s.id);
 export const ON_JOIN = 3; // how many /join shows at first; the rest are behind its “View more…”
 export const JOIN_MAX = 12; // how many it may have in all
 let kept = { at: 0, value: null };
+
+// The kinds of address a banner can have: what it says before the address, and on hover (words the home page's dictionaries have).
+export const IP_TYPES = {
+  java: { name: 'Java', label: 'Java', title: 'Copy the Java address' },
+  bedrock: { name: 'Bedrock', label: 'Bedrock', title: 'Copy the Bedrock address' },
+  eagler: { name: 'Eaglercraft', label: 'Eagler', title: 'Copy the Eagler address' },
+  both: { name: 'Java & Bedrock', label: 'Java & Bedrock', title: 'Copy the address' },
+};
+export const IPS_MAX = 6;
+export const IPS_KEY = 'partner_ips:';
+// What was sent as a banner's addresses, tidied: { ips } or { error }.
+export function cleanIps(list) {
+  if (!Array.isArray(list) || !list.every((x) => x && Object.hasOwn(IP_TYPES, x.type) && typeof x.address === 'string')) return { error: 'expected list: [{ type, address }]' };
+  if (list.length > IPS_MAX) return { error: `A banner has room for ${IPS_MAX} addresses.` };
+  const ips = list.map((x) => ({ type: x.type, address: x.address.trim() }));
+  for (const { type, address } of ips) {
+    if (!address) return { error: 'Fill in every address, or remove the empty ones.' };
+    if (address.length > 200) return { error: 'An address can be 200 characters at most.' };
+    if (type === 'eagler' ? !/^wss?:\/\/[^\s/<>"']+(\/[^\s<>"']*)?$/i.test(address) : !/^[^\s/<>"']+$/.test(address)) {
+      return { error: type === 'eagler' ? `“${address}” isn’t an Eaglercraft address. They start with wss://, like wss://play.example.com.` : `“${address}” isn’t a server address. Use one like play.example.com or play.example.com:25565.` };
+    }
+  }
+  return { ips };
+}
+
 export const forgetPartners = () => { kept = { at: 0, value: null }; };
 
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -40,6 +70,10 @@ function authTag(s) {
             </span>` : '';
 }
 
+// The addresses on a banner, each a button that copies it. Nothing when there are none.
+const ipRow = (ips) => (ips.length ? `<div class="home-partner-ips">${ips.map(({ type, address }) => `<button type="button" class="home-partner-ip" data-copy="${esc(address)}" title="${IP_TYPES[type].title}"><span data-l10n-skip>${esc(IP_TYPES[type].label)}</span><code>${esc(address)}</code></button>`).join('')}</div>` : '');
+const ownIps = (its) => (its?.address ? [{ type: 'java', address: its.address }] : []);
+
 function banner(s, tags) {
   const at = pageOf(s), icon = iconOf(s);
   return `<article class="home-partner" data-server="${esc(s.id)}" style="--art: url('${icon}')">
@@ -48,7 +82,7 @@ function banner(s, tags) {
         <div class="home-partner-text">
           <div class="home-partner-title"><h3 class="home-partner-name" data-l10n-skip><a class="home-partner-link" href="${at}#/">${esc(s.name)}</a></h3>${tags ? authTag(s) : ''}</div>
           ${s.about ? `<p class="home-partner-about" data-l10n-skip>${esc(s.about)}</p>` : ''}
-          ${s.address ? `<div class="home-partner-ips"><button type="button" class="home-partner-ip" data-copy="${esc(s.address)}" title="Copy the Java address"><span data-l10n-skip>Java</span><code>${esc(s.address)}</code></button></div>` : ''}
+          ${ipRow(s.ips ?? ownIps(s))}
           <div class="home-partner-actions"><a class="home-partner-go" href="${at}#/">View their stats</a></div>
         </div>
       </article>
@@ -73,29 +107,40 @@ const handOf = (id) => HAND.find((s) => s.id === id);
 const whole = (r) => (r.slug ? r : { ...r, ...handOf(r.id), public: 1, closed_at: null, unknown: true });
 const shows = (r) => !!(r.slug && r.public && !r.closed_at);
 
-// What's chosen, whether or not it can show: { home: rows in order, join: rows in order, custom, tags }. /join has the
+// What's chosen, whether or not it can show: { home: rows in order, join: rows in order, custom, tags, ips }, ips being the addresses set for banners, a Map by server id. /join has the
 // landing page's until someone picks its own (site_settings join_partners, a JSON list of ids).
 export async function chosenPartners(env) {
-  const [home, picked, set, on] = (await env.DIRECTORY.batch([
+  const [home, picked, set, on, listed] = (await env.DIRECTORY.batch([
     env.DIRECTORY.prepare(`SELECT l.server_id AS id, s.slug, s.name, s.public, s.closed_at FROM server_limits l LEFT JOIN servers s ON s.id = l.server_id
       WHERE l.featured = 1 ORDER BY l.position, l.server_id`),
     env.DIRECTORY.prepare(`SELECT j.value AS id, s.slug, s.name, s.public, s.closed_at
       FROM json_each((SELECT value FROM site_settings WHERE key = 'join_partners')) j LEFT JOIN servers s ON s.id = j.value ORDER BY j.key`),
     env.DIRECTORY.prepare("SELECT 1 FROM site_settings WHERE key = 'join_partners'"),
     env.DIRECTORY.prepare("SELECT 1 FROM site_settings WHERE key = 'partner_tags' AND value = '1'"),
+    env.DIRECTORY.prepare('SELECT key, value FROM site_settings WHERE substr(key, 1, ?1) = ?2').bind(IPS_KEY.length, IPS_KEY),
   ])).map((r) => r.results);
+  const ips = new Map(listed.map((r) => [r.key.slice(IPS_KEY.length), JSON.parse(r.value)]));
   const known = (list) => list.filter((r) => r.slug || handOf(r.id)).map(whole);
   const custom = set.length > 0, all = known(home);
-  return { home: all, custom, tags: on.length > 0, join: custom ? known(picked) : all.filter(shows).slice(0, JOIN_MAX) };
+  return { home: all, custom, tags: on.length > 0, ips, join: custom ? known(picked) : all.filter(shows).slice(0, JOIN_MAX) };
 }
 
-// { home: [{ id, html, about }] in order (html is null for one made by hand: the page has it, and about goes in it), join: the links on /join, in order, tags: whether the
+// The addresses each of these rows' banners has now, for the Partners part: [{ ips, own }], own: false once they're set there.
+export const bannerIps = (env, rows, set) => Promise.all(rows.map(async (r) => {
+  if (set.has(r.id)) return { ips: set.get(r.id), own: false };
+  const hand = handOf(r.id);
+  if (hand) return { ips: hand.ips, own: true };
+  const its = await tenantStub(env, r.id).banner().catch((err) => { console.error(`partners: ${r.slug}:`, err.message); return null; });
+  return { ips: ownIps(its), own: true };
+}));
+
+// { home: [{ id, html, about, ips }] in order (html is null for one made by hand: the page has it, and about and ips go in it), join: the links on /join, in order, tags: whether the
 // cracked/premium tags show }. Null when it
 // can't be looked up: the pages are then as they come, without the tags.
 async function partners(env) {
   if (kept.value && Date.now() - kept.at < KEEP_MS) return kept.value;
   try {
-    const { home, join, tags } = await chosenPartners(env);
+    const { home, join, tags, ips } = await chosenPartners(env);
     const on = [...new Map([...home, ...join].filter(shows).map((r) => [r.id, r])).values()];
     // what its admins have set as its icon, description and address, from its own object
     const own = new Map(await Promise.all(on.map(async (r) => {
@@ -112,7 +157,7 @@ async function partners(env) {
     })));
     const ready = (list) => list.map((r) => own.get(r.id)).filter(Boolean);
     kept = { at: Date.now(), value: {
-      home: ready(home).map((s) => ({ id: s.id, html: handOf(s.id) ? null : banner(s, tags), about: s.about })),
+      home: ready(home).map((s) => ({ id: s.id, html: handOf(s.id) ? null : banner({ ...s, ips: ips.get(s.id) }, tags), about: s.about, ips: ips.get(s.id) })),
       join: ready(join).map(joinRow),
       tags,
     } };
@@ -129,6 +174,9 @@ const withAbout = (html, about) => (about ? html.replace(/(<p class="home-partne
 // And without its cracked/premium tag, unless those are switched on.
 const withoutTag = (html) => html.replace(/<span class="auth-tag home-partner-auth"[\s\S]*?<\/button>\s*<span class="auth-tip"[\s\S]*?<\/span><\/span>\s*<\/span>\s*/g, '');
 
+// And with the addresses set for it, when there are any.
+const withIps = (html, ips) => (ips ? html.replace(/<div class="home-partner-ips">[\s\S]*?<\/div>/, () => ipRow(ips)) : html);
+
 // The landing page's html with its banners in the chosen order (src/index.js homePage): the ones made by hand are lifted out of the
 // page and put back in their places among the others.
 export async function withPartners(html, env) {
@@ -136,7 +184,7 @@ export async function withPartners(html, env) {
   if (!chosen) return withoutTag(html);
   const made = new Map();
   const rest = html.replace(/<article class="home-partner" data-server="([^"]+)"[\s\S]*?<\/article>\s*/g, (all, id) => { made.set(id, chosen.tags ? all : withoutTag(all)); return ''; });
-  return rest.replace('<div class="home-partner-open">', (open) => chosen.home.map((s) => s.html ?? withAbout(made.get(s.id) ?? '', s.about)).join('') + open);
+  return rest.replace('<div class="home-partner-open">', (open) => chosen.home.map((s) => s.html ?? withIps(withAbout(made.get(s.id) ?? '', s.about), s.ips)).join('') + open);
 }
 
 // The ones on /join (src/index.js joinHtml); public/js/site/site.js keeps them under the form it draws, and opens the rest.

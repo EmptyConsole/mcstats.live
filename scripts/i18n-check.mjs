@@ -88,6 +88,8 @@ for (let m; (m = /<(\w+)\b[^>]*\sdata-l10n-skip\b[^>]*>/.exec(page));) {
 }
 for (const m of page.matchAll(/>([^<]+)</g)) { const k = ent(m[1].trim().replace(/\s+/g, ' ')); if (/[A-Za-z]{2}/.test(k)) homeKeys.set(k, null); }
 for (const m of page.matchAll(/\s(title|aria-label|placeholder|alt)="([^"]*)"/g)) { const k = ent(m[2].trim()); if (/[A-Za-z]{2}/.test(k)) homeKeys.set(k, null); }
+// (and what an address on a partner's banner says on hover, which the Worker writes)
+for (const m of fs.readFileSync('src/site/partners.js', 'utf8').matchAll(/\btitle: '([^']+)'/g)) homeKeys.set(m[1], null);
 const homeOut = [...homeKeys].map(([k, p]) => (p ? { k, one: p[0] } : { k }));
 for (const code of Object.keys(LANGS).filter((c) => c !== 'en')) {
   const file = `public/i18n/home/${code}.js`;

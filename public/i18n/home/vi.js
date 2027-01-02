@@ -50,6 +50,7 @@ window.MCS_HOME_I18N = { lang: 'vi', strings: {
   "Copy the Java address": "Sao chép địa chỉ Java",
   "Copy the Eagler address": "Sao chép địa chỉ Eagler",
   "Copy the Bedrock address": "Sao chép địa chỉ Bedrock",
+  "Copy the address": "Sao chép địa chỉ",
   "Copy our Discord username": "Sao chép tên Discord của chúng tôi",
   "Email us (the address is copied too)": "Gửi email (địa chỉ cũng được sao chép)",
   // the top bar, signed in (public/js/site/site.js)
