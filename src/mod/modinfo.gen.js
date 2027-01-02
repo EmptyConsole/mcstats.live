@@ -2,8 +2,8 @@
 export const MOD = {
   "id": "mcstats_chat",
   "name": "mcstats",
-  "version": "2.39.0",
-  "jar": "mcstats-fabric-2.39.0+mc26.2.jar",
+  "version": "2.40.0",
+  "jar": "mcstats-fabric-2.40.0+mc26.2.jar",
   "environment": "server",
   "minecraft": "~26.2",
   "minecraft_built": "26.2",
@@ -11,6 +11,470 @@ export const MOD = {
   "loader_built": "0.20.1",
   "java": ">=25",
   "downloads": [
+    {
+      "file": "mcstats-fabric-2.40.0+mc26.4.1.jar",
+      "edition": "fabric",
+      "version": "2.40.0",
+      "minecraft": "26.4.1",
+      "label": "26.4.1",
+      "java": ">=25",
+      "loader": ">=0.18.4"
+    },
+    {
+      "file": "mcstats-forge-2.40.0+mc26.4.1.jar",
+      "edition": "forge",
+      "version": "2.40.0",
+      "minecraft": "26.4.1",
+      "label": "26.4.1",
+      "java": ">=25",
+      "loader": null,
+      "built": "26.4.1"
+    },
+    {
+      "file": "mcstats-paper-2.40.0+mc26.4.1.jar",
+      "edition": "paper",
+      "version": "2.40.0",
+      "minecraft": "26.4.1",
+      "label": "26.4.1",
+      "java": ">=25",
+      "loader": null,
+      "built": "26.4.1"
+    },
+    {
+      "file": "mcstats-fabric-2.40.0+mc26.4.jar",
+      "edition": "fabric",
+      "version": "2.40.0",
+      "minecraft": "26.4",
+      "label": "26.4",
+      "java": ">=25",
+      "loader": ">=0.18.4"
+    },
+    {
+      "file": "mcstats-forge-2.40.0+mc26.4.jar",
+      "edition": "forge",
+      "version": "2.40.0",
+      "minecraft": "26.4",
+      "label": "26.4",
+      "java": ">=25",
+      "loader": null,
+      "built": "26.4"
+    },
+    {
+      "file": "mcstats-paper-2.40.0+mc26.4.jar",
+      "edition": "paper",
+      "version": "2.40.0",
+      "minecraft": "26.4",
+      "label": "26.4",
+      "java": ">=25",
+      "loader": null,
+      "built": "26.4"
+    },
+    {
+      "file": "mcstats-fabric-2.40.0+mc26.3.jar",
+      "edition": "fabric",
+      "version": "2.40.0",
+      "minecraft": "~26.3",
+      "label": "26.3.x",
+      "java": ">=25",
+      "loader": ">=0.18.4"
+    },
+    {
+      "file": "mcstats-forge-2.40.0+mc26.3.jar",
+      "edition": "forge",
+      "version": "2.40.0",
+      "minecraft": "26.3",
+      "label": "26.3",
+      "java": ">=25",
+      "loader": null,
+      "built": "26.3"
+    },
+    {
+      "file": "mcstats-paper-2.40.0+mc26.3.jar",
+      "edition": "paper",
+      "version": "2.40.0",
+      "minecraft": "26.3",
+      "label": "26.3",
+      "java": ">=25",
+      "loader": null,
+      "built": "26.3"
+    },
+    {
+      "file": "mcstats-fabric-2.40.0+mc26.2.jar",
+      "edition": "fabric",
+      "version": "2.40.0",
+      "minecraft": "~26.2",
+      "label": "26.2.x",
+      "java": ">=25",
+      "loader": ">=0.18.4"
+    },
+    {
+      "file": "mcstats-forge-2.40.0+mc26.2.jar",
+      "edition": "forge",
+      "version": "2.40.0",
+      "minecraft": "26.2",
+      "label": "26.2",
+      "java": ">=25",
+      "loader": null,
+      "built": "26.2"
+    },
+    {
+      "file": "mcstats-paper-2.40.0+mc26.2.jar",
+      "edition": "paper",
+      "version": "2.40.0",
+      "minecraft": "26.2",
+      "label": "26.2",
+      "java": ">=25",
+      "loader": null,
+      "built": "26.2"
+    },
+    {
+      "file": "mcstats-paper-2.40.0+mc26.1.2.jar",
+      "edition": "paper",
+      "version": "2.40.0",
+      "minecraft": ">=26.1.1 <=26.1.2",
+      "label": "26.1.1–26.1.2",
+      "java": ">=25",
+      "loader": null,
+      "built": "26.1.2"
+    },
+    {
+      "file": "mcstats-fabric-2.40.0+mc26.1.2.jar",
+      "edition": "fabric",
+      "version": "2.40.0",
+      "minecraft": ">=26.1 <26.2",
+      "label": "26.1.x",
+      "java": ">=25",
+      "loader": ">=0.18.4"
+    },
+    {
+      "file": "mcstats-forge-2.40.0+mc26.1.2.jar",
+      "edition": "forge",
+      "version": "2.40.0",
+      "minecraft": ">=26.1 <=26.1.2",
+      "label": "26.1–26.1.2",
+      "java": ">=25",
+      "loader": null,
+      "built": "26.1.2"
+    },
+    {
+      "file": "mcstats-fabric-2.40.0+mc1.21.11.jar",
+      "edition": "fabric",
+      "version": "2.40.0",
+      "minecraft": "1.21.11",
+      "label": "1.21.11",
+      "java": ">=21",
+      "loader": ">=0.16.0"
+    },
+    {
+      "file": "mcstats-forge-2.40.0+mc1.21.11.jar",
+      "edition": "forge",
+      "version": "2.40.0",
+      "minecraft": "1.21.11",
+      "label": "1.21.11",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.11"
+    },
+    {
+      "file": "mcstats-paper-2.40.0+mc1.21.11.jar",
+      "edition": "paper",
+      "version": "2.40.0",
+      "minecraft": "1.21.11",
+      "label": "1.21.11",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.11"
+    },
+    {
+      "file": "mcstats-fabric-2.40.0+mc1.21.10.jar",
+      "edition": "fabric",
+      "version": "2.40.0",
+      "minecraft": ">=1.21.9 <=1.21.10",
+      "label": "1.21.9–1.21.10",
+      "java": ">=21",
+      "loader": ">=0.16.0"
+    },
+    {
+      "file": "mcstats-forge-2.40.0+mc1.21.10.jar",
+      "edition": "forge",
+      "version": "2.40.0",
+      "minecraft": ">=1.21.9 <=1.21.10",
+      "label": "1.21.9–1.21.10",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.10"
+    },
+    {
+      "file": "mcstats-paper-2.40.0+mc1.21.10.jar",
+      "edition": "paper",
+      "version": "2.40.0",
+      "minecraft": ">=1.21.9 <=1.21.10",
+      "label": "1.21.9–1.21.10",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.10"
+    },
+    {
+      "file": "mcstats-fabric-2.40.0+mc1.21.8.jar",
+      "edition": "fabric",
+      "version": "2.40.0",
+      "minecraft": ">=1.21.6 <=1.21.8",
+      "label": "1.21.6–1.21.8",
+      "java": ">=21",
+      "loader": ">=0.16.0"
+    },
+    {
+      "file": "mcstats-forge-2.40.0+mc1.21.8.jar",
+      "edition": "forge",
+      "version": "2.40.0",
+      "minecraft": ">=1.21.6 <=1.21.8",
+      "label": "1.21.6–1.21.8",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.8"
+    },
+    {
+      "file": "mcstats-paper-2.40.0+mc1.21.8.jar",
+      "edition": "paper",
+      "version": "2.40.0",
+      "minecraft": ">=1.21.6 <=1.21.8",
+      "label": "1.21.6–1.21.8",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.8"
+    },
+    {
+      "file": "mcstats-fabric-2.40.0+mc1.21.5.jar",
+      "edition": "fabric",
+      "version": "2.40.0",
+      "minecraft": "1.21.5",
+      "label": "1.21.5",
+      "java": ">=21",
+      "loader": ">=0.16.0"
+    },
+    {
+      "file": "mcstats-forge-2.40.0+mc1.21.5.jar",
+      "edition": "forge",
+      "version": "2.40.0",
+      "minecraft": "1.21.5",
+      "label": "1.21.5",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.5"
+    },
+    {
+      "file": "mcstats-paper-2.40.0+mc1.21.5.jar",
+      "edition": "paper",
+      "version": "2.40.0",
+      "minecraft": "1.21.5",
+      "label": "1.21.5",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.5"
+    },
+    {
+      "file": "mcstats-fabric-2.40.0+mc1.21.4.jar",
+      "edition": "fabric",
+      "version": "2.40.0",
+      "minecraft": "1.21.4",
+      "label": "1.21.4",
+      "java": ">=21",
+      "loader": ">=0.16.0"
+    },
+    {
+      "file": "mcstats-forge-2.40.0+mc1.21.4.jar",
+      "edition": "forge",
+      "version": "2.40.0",
+      "minecraft": "1.21.4",
+      "label": "1.21.4",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.4"
+    },
+    {
+      "file": "mcstats-paper-2.40.0+mc1.21.4.jar",
+      "edition": "paper",
+      "version": "2.40.0",
+      "minecraft": "1.21.4",
+      "label": "1.21.4",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.4"
+    },
+    {
+      "file": "mcstats-forge-2.40.0+mc1.21.3.jar",
+      "edition": "forge",
+      "version": "2.40.0",
+      "minecraft": "1.21.3",
+      "label": "1.21.3",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.3"
+    },
+    {
+      "file": "mcstats-paper-2.40.0+mc1.21.3.jar",
+      "edition": "paper",
+      "version": "2.40.0",
+      "minecraft": "1.21.3",
+      "label": "1.21.3",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.3"
+    },
+    {
+      "file": "mcstats-fabric-2.40.0+mc1.21.3.jar",
+      "edition": "fabric",
+      "version": "2.40.0",
+      "minecraft": ">=1.21.2 <=1.21.3",
+      "label": "1.21.2–1.21.3",
+      "java": ">=21",
+      "loader": ">=0.16.0"
+    },
+    {
+      "file": "mcstats-fabric-2.40.0+mc1.21.1.jar",
+      "edition": "fabric",
+      "version": "2.40.0",
+      "minecraft": ">=1.21 <=1.21.1",
+      "label": "1.21–1.21.1",
+      "java": ">=21",
+      "loader": ">=0.16.0"
+    },
+    {
+      "file": "mcstats-forge-2.40.0+mc1.21.1.jar",
+      "edition": "forge",
+      "version": "2.40.0",
+      "minecraft": ">=1.21 <=1.21.1",
+      "label": "1.21–1.21.1",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.1"
+    },
+    {
+      "file": "mcstats-paper-2.40.0+mc1.21.1.jar",
+      "edition": "paper",
+      "version": "2.40.0",
+      "minecraft": ">=1.21 <=1.21.1",
+      "label": "1.21–1.21.1",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.1"
+    },
+    {
+      "file": "mcstats-forge-2.40.0+mc1.20.6.jar",
+      "edition": "forge",
+      "version": "2.40.0",
+      "minecraft": "1.20.6",
+      "label": "1.20.6",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.20.6"
+    },
+    {
+      "file": "mcstats-fabric-2.40.0+mc1.20.6.jar",
+      "edition": "fabric",
+      "version": "2.40.0",
+      "minecraft": ">=1.20.5 <=1.20.6",
+      "label": "1.20.5–1.20.6",
+      "java": ">=21",
+      "loader": ">=0.15.0"
+    },
+    {
+      "file": "mcstats-paper-2.40.0+mc1.20.6.jar",
+      "edition": "paper",
+      "version": "2.40.0",
+      "minecraft": ">=1.20.5 <=1.20.6",
+      "label": "1.20.5–1.20.6",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.20.6"
+    },
+    {
+      "file": "mcstats-paper-2.40.0+mc1.20.4.jar",
+      "edition": "paper",
+      "version": "2.40.0",
+      "minecraft": "1.20.4",
+      "label": "1.20.4",
+      "java": ">=17",
+      "loader": null,
+      "built": "1.20.4"
+    },
+    {
+      "file": "mcstats-fabric-2.40.0+mc1.20.4.jar",
+      "edition": "fabric",
+      "version": "2.40.0",
+      "minecraft": ">=1.20.3 <=1.20.4",
+      "label": "1.20.3–1.20.4",
+      "java": ">=17",
+      "loader": ">=0.15.0"
+    },
+    {
+      "file": "mcstats-forge-2.40.0+mc1.20.4.jar",
+      "edition": "forge",
+      "version": "2.40.0",
+      "minecraft": ">=1.20.3 <=1.20.4",
+      "label": "1.20.3–1.20.4",
+      "java": ">=17",
+      "loader": null,
+      "built": "1.20.4"
+    },
+    {
+      "file": "mcstats-fabric-2.40.0+mc1.20.2.jar",
+      "edition": "fabric",
+      "version": "2.40.0",
+      "minecraft": "1.20.2",
+      "label": "1.20.2",
+      "java": ">=17",
+      "loader": ">=0.15.0"
+    },
+    {
+      "file": "mcstats-forge-2.40.0+mc1.20.2.jar",
+      "edition": "forge",
+      "version": "2.40.0",
+      "minecraft": "1.20.2",
+      "label": "1.20.2",
+      "java": ">=17",
+      "loader": null,
+      "built": "1.20.2"
+    },
+    {
+      "file": "mcstats-paper-2.40.0+mc1.20.2.jar",
+      "edition": "paper",
+      "version": "2.40.0",
+      "minecraft": "1.20.2",
+      "label": "1.20.2",
+      "java": ">=17",
+      "loader": null,
+      "built": "1.20.2"
+    },
+    {
+      "file": "mcstats-fabric-2.40.0+mc1.20.1.jar",
+      "edition": "fabric",
+      "version": "2.40.0",
+      "minecraft": "1.20.1",
+      "label": "1.20.1",
+      "java": ">=17",
+      "loader": ">=0.15.0"
+    },
+    {
+      "file": "mcstats-forge-2.40.0+mc1.20.1.jar",
+      "edition": "forge",
+      "version": "2.40.0",
+      "minecraft": "1.20.1",
+      "label": "1.20.1",
+      "java": ">=17",
+      "loader": null,
+      "built": "1.20.1"
+    },
+    {
+      "file": "mcstats-paper-2.40.0+mc1.20.1.jar",
+      "edition": "paper",
+      "version": "2.40.0",
+      "minecraft": "1.20.1",
+      "label": "1.20.1",
+      "java": ">=17",
+      "loader": null,
+      "built": "1.20.1"
+    },
     {
       "file": "mcstats-fabric-2.39.0+mc26.4.1.jar",
       "edition": "fabric",
@@ -23096,245 +23560,245 @@ export const MOD = {
     }
   ],
   "hashes": {
-    "mcstats-fabric-2.39.0+mc26.4.1.jar": {
-      "sha256": "6786c3d0652505632c8f0ae66b56a1af92a34126f107f5a69b48f14d79cd0ffc",
-      "size": 1337778,
-      "sig": "j8+hSAYBxq+DQ3Z4jHHhte7CwNbbfxxzgGmK/424eKLZPOdbN724D4GBoNl31xE1rhUOFeBEpjcr14/TcFUCDQ=="
+    "mcstats-fabric-2.40.0+mc26.4.1.jar": {
+      "sha256": "b84220cbdbeef8dd8a374b339d975acb32bea63edff522556dfcdc1e4d8f8ff6",
+      "size": 1338184,
+      "sig": "vpI0OAPpYC6OZE0OphoMJD81kBJOvih45C9No5BH6t43p3035NgZypixygjp/77qrky8Hj4715ZycMrLfjYDDw=="
     },
-    "mcstats-forge-2.39.0+mc26.4.1.jar": {
-      "sha256": "efae38129f8e929ce9ff4d91a136897ae001738e0ab272a927169b5d15767093",
-      "size": 866877,
-      "sig": "TnxH1EOtOjWn9lj5qYfz70XRnKVBdHG6EvQQaKzRIx1E96y1jQoK+V2QjIPW6n7TXVE6sVt62bZgG/+4kwjACg=="
+    "mcstats-forge-2.40.0+mc26.4.1.jar": {
+      "sha256": "1f230b9da82c220d662324a82125095461cd300bf02196173cfe315618951b90",
+      "size": 867283,
+      "sig": "5ZPAxt8hNPzEaGJXWPHTVVHQP5PsIEgPhSDx2y1kcv2M1ZseV26DqwBkem8DG7vKfVbMs2AcoyVIpJffjNhmDQ=="
     },
-    "mcstats-paper-2.39.0+mc26.4.1.jar": {
-      "sha256": "276e01d9897c8e864bb518de79ae2e7db2c9d532a3d8db6a9ede64959f792755",
-      "size": 902533,
-      "sig": "AGAhOGqEW8Ll54zS6Cg6ItPUZJdKKKKOlIh7oC7dTWL6zDwFeoCf5Ox6A9ieNgysBFzfvjDKFaJJhIJ9z923Bw=="
+    "mcstats-paper-2.40.0+mc26.4.1.jar": {
+      "sha256": "26d6be4946e31a82d644029b41ac3bd13470dd8415759c7ae4d9327d686767f1",
+      "size": 903527,
+      "sig": "hRS2+JGxSYfwT6gXw/VPYVJSHpK2k66WvCmUvsHhmNU0SYJgxqiVGpGqGTn1Fw7fx/qa8571VVaDyFaPqIkgCg=="
     },
-    "mcstats-fabric-2.39.0+mc26.4.jar": {
-      "sha256": "be8bf207274fa883c742702060ff575d7f964a707e4cdcd3235f626525d76f38",
-      "size": 1330115,
-      "sig": "WWs086457XSI5ISLnhhvlb0ZQwpK1dzoCwMYeEVAtnkfeWk3RMNGYn9YrMYRYDsvhyAS8Gv6P66b8x/GjWQgCg=="
+    "mcstats-fabric-2.40.0+mc26.4.jar": {
+      "sha256": "c87c731d154779db63d3599b8cda70e12561a768c1bad9b5179a35b406806d8f",
+      "size": 1330522,
+      "sig": "Xw68AN4OUXuD44cveDHlL7DXwKlGti9R7Y3BTy6wi2mfkHonjgCstJl2LvTlexdVwMCTvcyhPEYwcuQMttWvDA=="
     },
-    "mcstats-forge-2.39.0+mc26.4.jar": {
-      "sha256": "40db1d66efd1cb4e3c29faeba64be95f60a1d7e909aefcdac034f4c5b7592ae8",
-      "size": 866870,
-      "sig": "CtDRNZnJ3rBQKYegiz2ct8aT1LBm6jJJ92qnDvf4xriqTYbTp6QvpSLnLSKPTS1eYyYs14M+8EUaocjPA78XDw=="
+    "mcstats-forge-2.40.0+mc26.4.jar": {
+      "sha256": "228d7c5241386c3b056e3aa5681d66af236f63c76c3adedd195b64f4ddae62e0",
+      "size": 867277,
+      "sig": "N/U2gn1KFR6qKzBjTS5kzbuWH+P5HboR7RmJP4ZwXiFCaNLatzNQh0KQICW3tCKM3Mwj34d9qSudHAGZ2zs/Dw=="
     },
-    "mcstats-paper-2.39.0+mc26.4.jar": {
-      "sha256": "06371542dc3a36e97c3d669b2db7d274a354c58375ab0bddc79b39f0c62c6aa7",
-      "size": 902530,
-      "sig": "4IrEURyg/Jy2Gc+/vrJhnvd9syYza4uwTms7rWYh+NU6crhhfmPnGxhzWi+tcAf8dM6/cOWF5tVRc2V+gxE+CA=="
+    "mcstats-paper-2.40.0+mc26.4.jar": {
+      "sha256": "e1bac1cd3a051c4f80d00c2651417e21e240d0d4e5df791e24e53844874826a9",
+      "size": 903524,
+      "sig": "eWuX6dUjrwGlJk8Olf4vNuqLIGs/ysy/zQanxjXCE7M45X9slFE0bZ6UhZhim1LYLbUOLH7e79C3jVxJ67vsBQ=="
     },
-    "mcstats-fabric-2.39.0+mc26.3.jar": {
-      "sha256": "efbab31775f10c63291a56cb1cb67b5b0995c3921f769b003d206141da59adda",
-      "size": 1338926,
-      "sig": "yvYuXKz71XMOlofGkq1iBJ9WzAJOMGBulUsaPhk1ljchcbc2CRLV0I8ehQMtzX8knoBIXvi86KtQ4ENXsF1/Dw=="
+    "mcstats-fabric-2.40.0+mc26.3.jar": {
+      "sha256": "ce02b69dfa0522284a6383ae35904968e36e1208d852b541d394b1a88c53bbde",
+      "size": 1339334,
+      "sig": "a3v3VXtwIPAOJB2c+PBQh9eaAJW+4ZdIXpSxJH/eDfPVB16dZcIW4CiYEaCqK+hU7hYNW85Crm5drONBliVVCw=="
     },
-    "mcstats-forge-2.39.0+mc26.3.jar": {
-      "sha256": "d86de1debaea19ffed590b18d0ce5ccd84f5db2efb1c25ef63e5cb77c5b736bf",
-      "size": 864744,
-      "sig": "WvYzhdDL276SISLbmu4gSbhRlMPBtAryRemITDDVaGospdFg3A++Pju+/qdf8eiBqYHGV2MyYtIIuRU88CWGDQ=="
+    "mcstats-forge-2.40.0+mc26.3.jar": {
+      "sha256": "f4621a143d2335db707d6a6aad4fca718c56b5841433a6e2f8764dabf545902d",
+      "size": 865151,
+      "sig": "p9WK3wC7h1F/6g+YEEpdJjMLzrsCD0bRaXCETagYDrRTGr6/vMJtI9LRI2LFLXlb5fy+mQAbeiDHeK0O/uZdBw=="
     },
-    "mcstats-paper-2.39.0+mc26.3.jar": {
-      "sha256": "623df18ae5f7a6cea89e14cfd01611ec6d9cf10dc8b3cd1e48384eae76bc3fc5",
-      "size": 902227,
-      "sig": "dDGUwJc5pt6hVZy8ZojyLhtcqSNXMnrWhGmWUt9mtSLC3rR/htCXnNUNNRKD9Vud7Nvvu/s67qbvP/coVgGmBA=="
+    "mcstats-paper-2.40.0+mc26.3.jar": {
+      "sha256": "9700cfb0579c5056624c5227501e1b9ba22aabf2f168f186b8071f1072fedd1b",
+      "size": 903221,
+      "sig": "2qH4x2uG3cB0uMD913c6Yab9jm6fQJ9OjYNYhkFRrU+MZ2v8M/eGHgQjujO81uKEfnp1+dZRYJdIZIyc41MzDw=="
     },
-    "mcstats-fabric-2.39.0+mc26.2.jar": {
-      "sha256": "e0d66d2bdd95855e6e25a9199d386130d602e61de7f540c80784e570a3222e87",
-      "size": 1326984,
-      "sig": "ytDPZuozHhpev7+pxsIYL0c0xKlcVXivgz8anK29yS6gzSaFEzwdCHwvhvzwV3ogSQYaF4yYUgAvhHt4Ut1xCQ=="
+    "mcstats-fabric-2.40.0+mc26.2.jar": {
+      "sha256": "5d39cfc554ddc86bdac4808152b73f4f3b11925a3e46666cb3586a1ad419b561",
+      "size": 1327391,
+      "sig": "InFKDGk8m3mJCp7upoI7ihWNS+KW4GnVfzjFkT3y192Imb5ID8TRry6UjA/kD6tndkKBT8buDwuoJmyeZjPXDw=="
     },
-    "mcstats-forge-2.39.0+mc26.2.jar": {
-      "sha256": "69589c4ea80a68d154a0cb0f76df6d7e71e4c2b7df681134a590fdea4c24dfda",
-      "size": 864779,
-      "sig": "90fgYDqiNwpJWapPd6CBGBxH6JDueGHgw8e+4qYE2iLHomv0FmW8K2YOjHgExADmE2eRolOSkoawTQofr+9OCA=="
+    "mcstats-forge-2.40.0+mc26.2.jar": {
+      "sha256": "d9caab4bd98c4f6a7c237ffc7727c9885c3af7aeefa467d7f40901a82a6086b4",
+      "size": 865185,
+      "sig": "i6JFJoIX+a1bJZXA3WHkSAc79ec9P8MGi6OG/paBOR5ILZgpPb8QqDQKZAlWBLyw9Hu5oU8jpdhVEq9IdCcwDg=="
     },
-    "mcstats-paper-2.39.0+mc26.2.jar": {
-      "sha256": "52ffd49530df2cab884f86d2a1704f9021cfe491b33110d9c1b47d512955874c",
-      "size": 902260,
-      "sig": "aVaFUkmzfKVeXctS/kR+43Xlwj1n4RYyV/KHNhrtxRL2DEfgmQBYSxwWaSb4DOF6Sw8grgYdWose4869kwwBCA=="
+    "mcstats-paper-2.40.0+mc26.2.jar": {
+      "sha256": "da178bd8a56c18b367893d9bc7449f5474bc46efc9663640edc91d43a5392161",
+      "size": 903254,
+      "sig": "h9663MM17zs5G5qSsiUKCDdslzKV03IlUOsh72YmrOWBEs9zLyTaxHWB2HvjfWAKZXqCikVtIpsecaBSd6kCDA=="
     },
-    "mcstats-paper-2.39.0+mc26.1.2.jar": {
-      "sha256": "a2a8683a2cb55cf83c6123e8c78b86364d79054b0ed58f536e848e552f02091b",
-      "size": 902223,
-      "sig": "mE3vJowkzzW584eQJC9+RX7Tv6/cOkqK3C1sphEz7+U+dyjsu2VWfXeyMex4+YVw+iKb/Q1ih6CDVcddSbOcAw=="
+    "mcstats-paper-2.40.0+mc26.1.2.jar": {
+      "sha256": "42d25daf6253e1aab15c85ec4578448d8f2a053ebe81e376125e9edde37972a2",
+      "size": 903216,
+      "sig": "NMZlh0+9xkBzPKvmqRh3diS88xMvAzth9/86+73i9wRKEzuWHzMesiHJZlHiOxVCuwstrX1iQbZkcDW3ZBn7Cw=="
     },
-    "mcstats-fabric-2.39.0+mc26.1.2.jar": {
-      "sha256": "fa66433e2680f9e8706eca6353a524bcc668971ef61d6460272496b3a1b695bb",
-      "size": 1322143,
-      "sig": "X00I7jsdW2tHDdYsltZ/XWGNErlsWvUZ1Gb4GpUctv9fmKFGV55ck/veVc89PuIGAYxd7NL1Fidgy6qIsMGuAw=="
+    "mcstats-fabric-2.40.0+mc26.1.2.jar": {
+      "sha256": "a3645ecb9e25044fffdcd70ef15f701841a066f0f33341226947385db27d40c9",
+      "size": 1322547,
+      "sig": "T3XexhJfuBt1p8eVqfeJttyqLuUxwEoJgh7McbZLbjIY/2f/DT3om8AJ9qYUJF3Mhm5znyexduWBxH73ZL5LCw=="
     },
-    "mcstats-forge-2.39.0+mc26.1.2.jar": {
-      "sha256": "25d45c01001c74cf839e7018dff581aa9710779478528cfca395f7747232763b",
-      "size": 864744,
-      "sig": "kHnOjPvlD8SbkGMypcpLInuI6iYPnIs225b5tedD00G9P7M5kaZxeoKApSujGWWGyKcvHAp4mtdIQ60YmL8dDw=="
+    "mcstats-forge-2.40.0+mc26.1.2.jar": {
+      "sha256": "87ef5ff00f73e46dda9cc663590112033cda15f0fe15b5d9871a50500dd9400e",
+      "size": 865150,
+      "sig": "mxkK/ergFuK20nIQDNHbOP7fLxqSs2ZFB8KJsQA7937XitkGfxdHGEbf+uGyf9da5AIHXe956Ib6X33o4L+DAQ=="
     },
-    "mcstats-fabric-2.39.0+mc1.21.11.jar": {
-      "sha256": "261af1bf3d401e00205f67c07ef299178758801b210f12ab666f20026a965dd7",
-      "size": 1357035,
-      "sig": "Vh7b2JTpH6HiT8/Ij0h4WJhZ8Up6EWGehg/hxEeEycB98SzebhDQ0b8BVwxN2A+T1JA7JmFZXDiEobN5Zju2AA=="
+    "mcstats-fabric-2.40.0+mc1.21.11.jar": {
+      "sha256": "20f82dfcd1640f812d3e8967d67586e089accab981e4972dc7f3ade9a5b0751e",
+      "size": 1357430,
+      "sig": "VkhIR9frqyFmXdtAqSJ0PWt3zUP2OC+hwOgB6RDqspZCz2TXh0HT7ZvCqqlOP44bYpWuEdlB/lBIQ8bKuBfbDA=="
     },
-    "mcstats-forge-2.39.0+mc1.21.11.jar": {
-      "sha256": "39238ceee5b105b1dffa0d52a5e799e1e27480cdd202aa0b7bc49fccb1eefed3",
-      "size": 871799,
-      "sig": "4SsLsm0adeYLnMWqMCbYqiOC9D/Jn/l8NiFF5SRZMr47Hm9i6qQWDzzfToAlWN+dUqKGsN4wrEwy6ac6yJ3tAg=="
+    "mcstats-forge-2.40.0+mc1.21.11.jar": {
+      "sha256": "9851f0ed1572a56b233b4f8c283a7144a5f883f0add8ddd645be8a8eed94561c",
+      "size": 872235,
+      "sig": "VZpj5Y11Ia++tS/nFytUuklBkJswWEiU8+xUK8LiCD5X1VWwu4FA+xdxvCUvwY+np8LExx+0ou9DUZ/dWiKQDQ=="
     },
-    "mcstats-paper-2.39.0+mc1.21.11.jar": {
-      "sha256": "30705fcf1c07d50c1c5c74ef2da3a63444b244a6bf92e0d0288e211fdec07776",
-      "size": 901321,
-      "sig": "07IgaoRn4fjsxyk7GYXoxtYnB/bV00bSUPPuqH8MIlOvZsyLZQiibCBqJCo9PduY36vvj6R6kWpGLdVJS/KOBg=="
+    "mcstats-paper-2.40.0+mc1.21.11.jar": {
+      "sha256": "08ada21fc3e276e6a8a22c5396abf154b51f3db1add79a86ec20a630d37a48db",
+      "size": 902322,
+      "sig": "GXoEw00TqwhmLZDp0SFreLb5zjp/6NhueMAezpO1pfjgF7b1YMW2dJMmLx3C0+u+lMqhSxUw2JYlKbAv2LqvDA=="
     },
-    "mcstats-fabric-2.39.0+mc1.21.10.jar": {
-      "sha256": "a99a5848e65c528642b43bb227feb60badf66cd6ad740ae6da125ab70ec45c29",
-      "size": 1329777,
-      "sig": "N5zR1kV7/wRn+ewrsq8e7exW+Nsbs60qYbXh04APEXREs4hrYp/TckC82N0+XdNPYxX5tu1K0JEo8v/wsnPACw=="
+    "mcstats-fabric-2.40.0+mc1.21.10.jar": {
+      "sha256": "cd3adc66180a14d4b84177e8a545a60d8b2ec91025163d4182f604dcd3bea83c",
+      "size": 1330174,
+      "sig": "S26UtRDoyySwdI+I9kfZ2fxb1jGrKceL5dqx4b7sx9HOKzj2w/CuXg7d3BUKzf9b44kEXnYuvfaGI6sTZqbQDQ=="
     },
-    "mcstats-forge-2.39.0+mc1.21.10.jar": {
-      "sha256": "5779b31df3ebbb0039174d2e6c8427b701142c040ae3362cd2f36426da8fcbcf",
-      "size": 871693,
-      "sig": "2hLMmBnwWj+p972epz6Es+cFPqvyrWPocsME2ckCqomdvJssoy71ivRbf6Ief7ueIIhpYtaF6WfvvLgZ4XOyDw=="
+    "mcstats-forge-2.40.0+mc1.21.10.jar": {
+      "sha256": "04fc58f207ac781418bbbbc5a835bff2edf67b57676715e00f12389410fbbeb5",
+      "size": 872128,
+      "sig": "2311InEdlEjtPqsGP70p4PcAWuSIoFSW/gPdDcaOaimKQloewA4P3fTL9EcL4C34R8D/DCFjNVlxRqRVEuZXDg=="
     },
-    "mcstats-paper-2.39.0+mc1.21.10.jar": {
-      "sha256": "6713ad03313b2dafe4057c138b2872b7df6628c4bdf36fc12702c29473cc92f0",
-      "size": 901233,
-      "sig": "ytD+3KjEUVClfHBMRbCzt6/ErfCpq3ddEqe9WCnIzqHfHA3nsj2Mxcv7p97RDjbC6zVf3EsRXwLcUaCWAk86BA=="
+    "mcstats-paper-2.40.0+mc1.21.10.jar": {
+      "sha256": "d0a2d5f066cefcd07fd1bae85189830e930e23b0e249c238e408f2b8bd28b020",
+      "size": 902235,
+      "sig": "mjxGSgkEsuEEphAsNRxPJ5Zriddyhd4ilGmmnwe7qujV/haMOPa44spYxbfgJvL4DNFFphNqwO9bAXAtfJK0BQ=="
     },
-    "mcstats-fabric-2.39.0+mc1.21.8.jar": {
-      "sha256": "9fbdde893369ed03a975071b8c23053ca121eb310158e69a948fc7a261c3892d",
-      "size": 1327119,
-      "sig": "iGDck+opnBQmGtf3HmybyBAx8ArYL6vNBeym325EFTewr6LIAKhu31oiNmv33M8MzNp/hEoJQG105yUUt5sjDA=="
+    "mcstats-fabric-2.40.0+mc1.21.8.jar": {
+      "sha256": "512174a759fc254dd0fae607704e47a2caacae98d0365d3479634d3d32797a22",
+      "size": 1327514,
+      "sig": "EoPGxtKswItzbE4wMx7MROhXR1dR3r9ou0iw7wnSE7yOP0xHV4z6rAV/4q6vxLK9mkoQ9de4iJDAkij953QhAA=="
     },
-    "mcstats-forge-2.39.0+mc1.21.8.jar": {
-      "sha256": "f162cba79c1ae9a1371ab53b83adb9a3376dd6d4dad9845f2311e0fecd976737",
-      "size": 871293,
-      "sig": "5MVwnb0+xO2YhZ75qyxVJZKxyvAe0+/9ofntcTAqv7VCZGxq/37V5FTS6M6c27eE18uBDcmycpQ4vINajZlYDg=="
+    "mcstats-forge-2.40.0+mc1.21.8.jar": {
+      "sha256": "1783a40065ce6a6a63960743d87e279b00b29db7f1bfcd6217b69674d1db9c28",
+      "size": 871727,
+      "sig": "EXOKuh+ym4CR4Z0y2ArM5Fk+e3bo3pqddqsWdsY/QSrP9VEpTmoMA/Yz5WPbel1TxvHKOtoHk5iWk66V25x2DA=="
     },
-    "mcstats-paper-2.39.0+mc1.21.8.jar": {
-      "sha256": "fab444f902dcdc8ad1d6c8e107939ca1939307e74b97088dfd7ea5641732d0d3",
-      "size": 900922,
-      "sig": "eRrNuXW53v2m3IRyBQaqOW3OvF3OqRDX5Y+urDaXSTVgqTKp+xj/8m11KM6evD0EBaoX962uvOfUiWaPn3VpBQ=="
+    "mcstats-paper-2.40.0+mc1.21.8.jar": {
+      "sha256": "317c197fa9fcd6bc19266c86c501ef9df7e8c645ecfb0d64e9981419f66f8c86",
+      "size": 901924,
+      "sig": "YRxk28+WivvunYS+GbQZyODth/cxPHg66tRfLVf9R7eP9gBbQa5Nv3i1DiT+Y9MxA1E9WrS+R5oFdeUnLRDABg=="
     },
-    "mcstats-fabric-2.39.0+mc1.21.5.jar": {
-      "sha256": "1f8e4322a0733bf0e08d449c27af217846235cf9a00bec434dba6b1bcd48e4cd",
-      "size": 1304963,
-      "sig": "33sWV/Vo+CH0QzQdzPK1I7Fz3jKA76r3X12fUWoKuzWVHZXCm0Vq1bD0vGKXx+xwmZCslh8a3HfpZC7sAJWiAg=="
+    "mcstats-fabric-2.40.0+mc1.21.5.jar": {
+      "sha256": "15b25cb768bdd5cd118611f4baef706e0e9a5bc297adc202ba82db944f89f57a",
+      "size": 1305359,
+      "sig": "5LiYR4gygsc3ynq2paxyYYRsYZFWtWOqoWx5hmfsOy8clBIChkdNYmdJfaBKmHRahl6+2Ik47NMsnhEa8Z1DDw=="
     },
-    "mcstats-forge-2.39.0+mc1.21.5.jar": {
-      "sha256": "9211cf6f1964763e50d7bc6b635612d2d65893c212b05c79422476bed16ab404",
-      "size": 871242,
-      "sig": "8KdpM85iJr+4LYntQhzFDKo+GB9TLTTK7NRyP0Tm2Tsobsm8coLs7LKMwrY6v+tXxScwru15CEVOATezPy3UCw=="
+    "mcstats-forge-2.40.0+mc1.21.5.jar": {
+      "sha256": "02ed43b58fcacb33636f995856b01f313890842682b65ebe2ec913059a862626",
+      "size": 871674,
+      "sig": "XJ4Q6AeM9tGTuTdYas+LBCJpuaIEN+wI7TqT8fQeCPPJombjfwo50PdU2d4zMDYImYY6XNnazp+Mmk762Nw9CA=="
     },
-    "mcstats-paper-2.39.0+mc1.21.5.jar": {
-      "sha256": "b15fdf22179ec3fb2a51357fc6fd9d2257cf939ae96d40625f85c0e8e8952995",
-      "size": 900971,
-      "sig": "uJD+ghK3s+Amvagd5W2+cCxJCtEFs6tjGDK62WaNyRDbfXJnm4OCfpFUhXCzDDL6UVIoOQFQ1N9s62YVZwFdCQ=="
+    "mcstats-paper-2.40.0+mc1.21.5.jar": {
+      "sha256": "54bfd7f7790e730fe23681e5c479fda25aa13c0f3990f0102a99380e515ef4df",
+      "size": 901973,
+      "sig": "0reZLhf9au2CDZISpnLXC+X7LR9y4IcahTpuNLt6n1zWMrLn7Z0TFfLNqVIOjIV/mJC6mG8c8Y0uqg+LY+H1Dw=="
     },
-    "mcstats-fabric-2.39.0+mc1.21.4.jar": {
-      "sha256": "ccbfa47cfc7ce0209d9837089414f1fcf5235edbcb372c81c3903f631c1cbf5b",
-      "size": 1307486,
-      "sig": "W9hPz/OTryFlWSqHCDBz2yRUPYb1bo0RXlvWcBnz5rooXOGucP+OypLkLJ0JT1TDgJm/IYvlWJBTxTzQgGo5CQ=="
+    "mcstats-fabric-2.40.0+mc1.21.4.jar": {
+      "sha256": "517df184fbd2dfc7f71432a89eb9d6d5cbb97e986c83fc601c0921f6efcc4581",
+      "size": 1307882,
+      "sig": "+yegGl5uyskvejiqkop1oH6fgpf+d9Sj00bR1mjrSVvQ0bjHJap5lB/27MIyPqIgIu4Grm6U0g7s8NOQf6hyCA=="
     },
-    "mcstats-forge-2.39.0+mc1.21.4.jar": {
-      "sha256": "7d7afe983f6e2e4881e77a9318fb9babe162f257da34bfba14803bcbe9a4fb4c",
-      "size": 870938,
-      "sig": "16bUOw8tfgwAdYyOLzlSeQi7xyQd/NJmpqSvkI9xJwSKqBozs6lbR07jsfrgkJXu01+yhNhjcTK/TpTqLS4VAw=="
+    "mcstats-forge-2.40.0+mc1.21.4.jar": {
+      "sha256": "f5ab1efdba16d17806530c7eeb2d7c70d783eeb361039d844709b363a761b138",
+      "size": 871370,
+      "sig": "Ue0UEVR2wcIN4CyUnIpmN+e5pk1KFrjiuGfVAW7BIqY6ebksdrwjhVCCCbF7pGxjr4Q47IdhZf/Lx7oSl4aEDg=="
     },
-    "mcstats-paper-2.39.0+mc1.21.4.jar": {
-      "sha256": "badb2676f991425b9c4db45b9b1d3641afa8a601bacfd0f95f93df0e968a6e13",
-      "size": 900617,
-      "sig": "Y8yOnnBfEEpPaFwZK/7SH0/rYXJXGHsbHiilzMUtscUZa7ATbacFu3kxbAIUWXCbJxfQJ/UkCg5nnfIZStc2Bw=="
+    "mcstats-paper-2.40.0+mc1.21.4.jar": {
+      "sha256": "ee79f3b56f292723b4bd1189c4d15312b5044bede44b7c4a0cf0341a3d5a6e79",
+      "size": 901619,
+      "sig": "GD147jHHONONneqYl6cWcjGqia28J4SDSWCrmYk7u1K291f7q4DtQcIoOkKd6OsOvKDGSN3EgmhYTSGz38QmDQ=="
     },
-    "mcstats-forge-2.39.0+mc1.21.3.jar": {
-      "sha256": "489f85e8193299386a9b8a5d7b852e28085c76de7697a314732901f9afc06ff4",
-      "size": 870700,
-      "sig": "x5yjsg3CwGiSJmppcWst6bky/exf+OuBVC8LQ6ddJ1qxYiQDb3zu4l17lWpQE4lMAgt03+stGPjRPNI5LA91Dg=="
+    "mcstats-forge-2.40.0+mc1.21.3.jar": {
+      "sha256": "44c756bd89ae31c39b0d24c83d24d05511c5d3fc02c4abd7e68adc895d1b75b5",
+      "size": 871133,
+      "sig": "IHld4FkOKIDh9Vq2S2AUCyKeZKfdUkHInO+RLcC6eL+he+Vy7eaKMehb0lObHMvhJ0kJT6DzXoDE9LzX6iSzBw=="
     },
-    "mcstats-paper-2.39.0+mc1.21.3.jar": {
-      "sha256": "3de2ddfdf7c01df507f64312a075a141f8a4d975a09fce3e9213042d1d49bfc3",
-      "size": 900428,
-      "sig": "jW1ZGO1xl9nuLW1NwfPQgnzwLQaH4OziBOFo0YHs4Ngmi3/yY+a6Aombzpyh/MSy72R7zBwUf1hTSoRxjSiwBQ=="
+    "mcstats-paper-2.40.0+mc1.21.3.jar": {
+      "sha256": "79b860d2be8e1a35a0bc7ca6f1182d2f9e0d5c1e69e2229ebfbd3ba7862b247c",
+      "size": 901431,
+      "sig": "SPAAJxfVGWX+bemMe6eJY1Tn/4n9d85s5Sz/lsm1mrpRsrgfjyn6Qv8sGyQz4KLo5MLsNNhQ/WH3it3yIMiNDQ=="
     },
-    "mcstats-fabric-2.39.0+mc1.21.3.jar": {
-      "sha256": "35e01b342ce85d9e0e46bb2901b917e198e2ea37512d7e942aacf2271c2a05fc",
-      "size": 1309793,
-      "sig": "fVS2uThGz/r0SKrUSDJS2EygMQrNw9TDIw7347/4DO5dgVj33CUmnydRFSUKCGDAtICt00YWOeC2i5d8zVSQAg=="
+    "mcstats-fabric-2.40.0+mc1.21.3.jar": {
+      "sha256": "d6851351a63dcf9320720d2319b614cde238048317638b37d4975264fa891185",
+      "size": 1310189,
+      "sig": "Uwzi41ScO9fJ9NI9O9kVCAX0oLTuCM/H896osXAHhSCr18Px4ETSxbbl0rZWKMNHoJ2+ydQJd8rGORLtZ5lxDQ=="
     },
-    "mcstats-fabric-2.39.0+mc1.21.1.jar": {
-      "sha256": "003f7cb7a5f1f2abba1a3748f0f19a464b38b117f9f6b42746ba72682669927f",
-      "size": 1323996,
-      "sig": "PRokOi/BNaNpE1yb2Iwe0z7weUcsEq0C7VmTG5uLln25/Fp+ixHs1cfaBfEhH38ebd/9vRskLT6Naauh9qqlDw=="
+    "mcstats-fabric-2.40.0+mc1.21.1.jar": {
+      "sha256": "e2dae50b544adef1d104d38a5dafd5485eefb3f1b2f5bce50700162a9d25016f",
+      "size": 1324395,
+      "sig": "0Qk85sQ/xJm5qrgumwNrMAbS/LRM8Ca/ne7j10Q9U+DPTeLYMPcPDnwDO/OFZhunyO6ZmZUn/rmXdM04BMt5Cg=="
     },
-    "mcstats-forge-2.39.0+mc1.21.1.jar": {
-      "sha256": "98f7b1357b7b7e45aca9f40ef93b79d8c4db90f2f5d52d0174fc9338b1197b01",
-      "size": 870695,
-      "sig": "QBm4vu9Am7GAZzzfib0euhxC0rIS4mHsv+n9vEnIzf0fhXjZQdg8FbgxIxQ30tkFZniRW2lf1+c6sBXOM6/IBw=="
+    "mcstats-forge-2.40.0+mc1.21.1.jar": {
+      "sha256": "80bbb642c2bf702d4d0e0a664c506b28dd5f1492f458c72a0393d32b966fb03f",
+      "size": 871127,
+      "sig": "RL4s29lOX1Tk9hXB4Mr0sXmvKoiSGd5KNgTF2fQZstjPqjQmhOIMqY2MtKejPIB4xI7PirGu2oNpRT6Y7HM0BA=="
     },
-    "mcstats-paper-2.39.0+mc1.21.1.jar": {
-      "sha256": "6e42d4f67349238640e99892649fc5624f6d040934a154a40100a6d04ff25f87",
-      "size": 900389,
-      "sig": "93nf1DO9Pgr2nmEsmbZYFWVYA6ojKFU4f4Kurgje4S8oBPcwmwbz93Swf8F8/8ii+EnZiAK7UZgh7S6nWI4TCw=="
+    "mcstats-paper-2.40.0+mc1.21.1.jar": {
+      "sha256": "50081463abbdcf12bb82a94ad7fe93fe2bcce05f982920a580df13e86b622649",
+      "size": 901392,
+      "sig": "bNiexDCIcBsi2HfTrHVcFh1W3e0R9m3IFFXSo0PftSAohZX2H92OjN3T/EmYIruf1X0TSCB9K0ExVLp9ALPhCw=="
     },
-    "mcstats-forge-2.39.0+mc1.20.6.jar": {
-      "sha256": "fcc3d1bd37708111fb6a88ceabfc61f1abd803a5fbd75af525d7b10c449e0648",
-      "size": 870857,
-      "sig": "jyeC2lSEVg6ese2GLl+wuIQfxEJfwNL3BhXmmVYnql9cZrIuJuMjWjLOaWVKq+vve0/c8oWLKC7R7hgTDDaJBQ=="
+    "mcstats-forge-2.40.0+mc1.20.6.jar": {
+      "sha256": "9a14c1ea9f23bcb0fb316c520663cb32697f6fff5c830e6835a4e35164d564d2",
+      "size": 871290,
+      "sig": "UllwWI8o7uJ86OBCNZ8v+MywHI3GbYIb/OCto4ER9QaHOA2lGrYh22cgaUqZqmsLiP1WoFXwFgl22yr13OyjAw=="
     },
-    "mcstats-fabric-2.39.0+mc1.20.6.jar": {
-      "sha256": "6ca3ba32c77188918b801ec6ebe1a4177211dd88b86a0db73d2212370c7d41b1",
-      "size": 1313960,
-      "sig": "0aLWJZBvmLNy/fycB6R+tbiCZJSq2C9FeWR2j0ks0soFzb+zcYB1DlEbfnjHa5EaUf1cp7F5ttwNXAUpOwv/DA=="
+    "mcstats-fabric-2.40.0+mc1.20.6.jar": {
+      "sha256": "6cbf29790b7b654edc682c52c1759e45945fcd0e3ba57d2ea581053c29d53bcf",
+      "size": 1314357,
+      "sig": "azWVLr3AcNlTn+9k7fgd1k4hvVA5XriZJMrcoKxsDlCKPx4+LjPrJDp5IcYwk0TFKIVcb7aMbXvX40/HwG/AAg=="
     },
-    "mcstats-paper-2.39.0+mc1.20.6.jar": {
-      "sha256": "9a1ced2a3be6d001d5534c3622299c4e42037c6cd55ef098d6862b4ffc159518",
-      "size": 900794,
-      "sig": "lgDouNCbP3GFUS6aJdl+Aggw4CNuq/cw8kG98RE+SkXWCLbeQsA+o9bYh34OUYx6vdWbbPGKkdE+Cb7ZWbR6Dw=="
+    "mcstats-paper-2.40.0+mc1.20.6.jar": {
+      "sha256": "6c5fbe6e4ddf0e0eb7fa2957b64623abe74a28645747c2f4ebdc6be9104b4b1b",
+      "size": 901796,
+      "sig": "zcFmgqpwB64f6+4XZq/BYwDl9wS3Ojgpa2YV6+0fUc6buYVGE6KrDOmd22dxK6VF+kfFUmdXE3kWhR/pIiJcCg=="
     },
-    "mcstats-paper-2.39.0+mc1.20.4.jar": {
-      "sha256": "11452235687c6b06d8ccfe61dd899ff57da889eae84066bb41257abc82c8ada7",
-      "size": 907913,
-      "sig": "8F3TIaXHxlQeDfUORfH4T4futb08XNcI7c/STN7DRInJr6xANXhPPoVeakk+wBa3WzYN0cwaWnZrsMoiqUplCQ=="
+    "mcstats-paper-2.40.0+mc1.20.4.jar": {
+      "sha256": "5cd2d4cd883303d2b083a3c77fa2e218ca3ed3efa3298d396733037bd76d874a",
+      "size": 908885,
+      "sig": "sC1xOyBPtyXo4qOzlPIO35Gd4iCDWqEDUHWcqtUJ2WPrFeC1Mu8/XZgtckBYuMNCgoEK8/6tACDfT+nhKs2JDQ=="
     },
-    "mcstats-fabric-2.39.0+mc1.20.4.jar": {
-      "sha256": "9619c5e480d2b2db0b054d9792a95474324507ef29f2d96047185b94bdca6cda",
-      "size": 1316211,
-      "sig": "8FvOWXMcs2mCtvGXuHoTKa3kqND4k7nMYrP1DrBrRfM+5jn666J89nL7S+vfnea5gXjw4Yj2+nCelCet9hSqBA=="
+    "mcstats-fabric-2.40.0+mc1.20.4.jar": {
+      "sha256": "68bd68069c832601547a60e3cb08dbf015e2120f5aef637765c669ee82b30c77",
+      "size": 1316606,
+      "sig": "LVJZkze0szXrA1cv/poQwzN7tDKf/bBgIgyg8zfjqGEkUEnCpRpPXQWc8jeyk12/kDmv/6kKV3ZauKzPQRHDDw=="
     },
-    "mcstats-forge-2.39.0+mc1.20.4.jar": {
-      "sha256": "5f21a3f2e62989991da3c3b515c5ac55664a7a545776c07c81d92840388fe12d",
-      "size": 871834,
-      "sig": "QKD9nmZg8gXP8/cpjVsLAtwl9weznOWUXnRmVwHPovNHgFkwdWaqChSSL4AZZsHIJkjDfQD7nsNLSFXzhpaUDA=="
+    "mcstats-forge-2.40.0+mc1.20.4.jar": {
+      "sha256": "50558323786ad88ba4dcfc45f81a249130ff3923515cee12be9be5aedf43ae91",
+      "size": 872251,
+      "sig": "7oga0mwCLsANwL/4XZteI8dyq+gwMjaEoB8D8EwF8HkiGKD4QdJQzoKP0AXfFBrf7dIuYiEHex86VBi70jVCBQ=="
     },
-    "mcstats-fabric-2.39.0+mc1.20.2.jar": {
-      "sha256": "146ecbc834c4cfb55cfa07db4aaa6280783805a9b8bd3463c813223b8d1258b0",
-      "size": 1305421,
-      "sig": "OAJfKgZzMsTum5VFRA1BeYN0jm7DT34+/+7DQ3uztk3nJtoPsuWRTDMqfS+k1OnoKHpiUi711hPkYsmXZprcDg=="
+    "mcstats-fabric-2.40.0+mc1.20.2.jar": {
+      "sha256": "cb5797dbfdd4d61212b862e9d7b9a42d45bc37a7e20b7e3eee06f7d0a6d33f41",
+      "size": 1305815,
+      "sig": "Ia5eO6eethL9LKENU8koiVFCglR1Wk+zS+qArvZp/XXVho2RdZ2AoqqgzU+qNj4D/8J+Q4XT+CYLJNCpSbEKAQ=="
     },
-    "mcstats-forge-2.39.0+mc1.20.2.jar": {
-      "sha256": "c95f8b5d109967e203e7f88fbd5aad03ff49f9c37121d8276bdf59dfc9184627",
-      "size": 871760,
-      "sig": "1gy+k3Ua+hYid8OL+VunyOe4dBymdnjikLdFdWF2kYruVvJ1qGxakJRaC+BoHPdk17wPwHKBItGdZkKJ08DDCQ=="
+    "mcstats-forge-2.40.0+mc1.20.2.jar": {
+      "sha256": "455d8e27a3c77df1cf317cbd802ebea4c72835771f19c1f34cff5fa679e934cf",
+      "size": 872182,
+      "sig": "NI3If3CaFwpJ58ZIvgOjD4UAsp8iLHDdkUAAgbgD+20ij4nPfiovrgmLJuOGwtGV/+1B67g0II1k5bGS14NcDQ=="
     },
-    "mcstats-paper-2.39.0+mc1.20.2.jar": {
-      "sha256": "bb8a518507da35cf0cd0928eb2dfe5458d518fed413be74edf213c2d97aa2e69",
-      "size": 908103,
-      "sig": "unIDUJayG3trKXML5UJRVR2y+GDjc16F1NDBX4ZJbt//bj+bupTa24nuxws6dsci/cNRmsY78jafp1hKSqbYAg=="
+    "mcstats-paper-2.40.0+mc1.20.2.jar": {
+      "sha256": "b64ac792ceed2177e7ee192c2968f2eb7bf8ba1d8e94d5389ec89f93ba20e1b1",
+      "size": 909082,
+      "sig": "jmV79cl7vQYYZ/doqMuY0OwUJZlqZYzCaUJp9Zu/PHkEmK9u7yn1CK19E3miCiAEYsj+j6z6sGD7iN0flwAFAw=="
     },
-    "mcstats-fabric-2.39.0+mc1.20.1.jar": {
-      "sha256": "bb2efb31ac03d18e4b472f4e206b576291b4d4ff53f6695bf4953ed808f5fc95",
-      "size": 1249993,
-      "sig": "Jddu6vlhmTGs+Eok1K8n3lH4B77Nph5oiAlN2T4Y1seh5WXSTVSPubGOCItYnuPCJu3cM8vzUYcmh0igqos2Dg=="
+    "mcstats-fabric-2.40.0+mc1.20.1.jar": {
+      "sha256": "577a186ea3820bc4a100d76028ebb5de1b71b071dffbcd9b80da2d23062a1c94",
+      "size": 1250387,
+      "sig": "0NqoiXmZK2g+cw9pUoYCx+1ReAGsbg9TlD25J6ujqRIpGkkhN+75jAaw21ETxToZhh+nlkiLgvtbjqk9TMxhDw=="
     },
-    "mcstats-forge-2.39.0+mc1.20.1.jar": {
-      "sha256": "8eed66832b2073b1c9a2eaaa08e4438b2f0dcdb3a49e656a6f0778c080a9676c",
-      "size": 871724,
-      "sig": "2htCYWI+rLC1PM73YiXCzBnQzbiLEfRgZD3UE/QVhk2+vuWTtbZ+1YrYEBWqkEkMiD4ER/huViRZgCsa8ETkDA=="
+    "mcstats-forge-2.40.0+mc1.20.1.jar": {
+      "sha256": "e25d4118b0119ad9e9cff707256e8888400646fe18f0a160ede3e2a3e59d750d",
+      "size": 872146,
+      "sig": "8PY8eYdNSMo4wZb/KogF8sMcmjIAOGfsvE+C7VmXI/TWWszOpSREtJeiW8eE9yf9pJnoBjny6GLZuQH/gx4nCA=="
     },
-    "mcstats-paper-2.39.0+mc1.20.1.jar": {
-      "sha256": "a23a64e4238e7f37c893a714900455b8d298e9eab444f667ffbe95655278bcee",
-      "size": 908088,
-      "sig": "ZTOr9WMTmjSmeSxQKnuNM2KLveoNmE4rFz5JVQH/Dtq5REeIc1yBBHIRflfSG7v1nmWiSqSYrhM8iXsJGd7TAQ=="
+    "mcstats-paper-2.40.0+mc1.20.1.jar": {
+      "sha256": "b40ce0390d47d05ba308360f072b164b77dc43673bda8e7321dff38e5a714dd5",
+      "size": 909074,
+      "sig": "Jn6G4MCYYjv/VqlTsYJxjKDw15NB+tZaK4u+LXkCU4n9WnTei+BOrnkOTAAVkzreKpJ+CCHnnovG4FhTSKlTDg=="
     }
   },
   "fabric_api": {
@@ -23353,7 +23817,7 @@ export const MOD = {
   "other_depends": {},
   "config_file": "config/mcstats-chat.properties",
   "paper": {
-    "jar": "mcstats-paper-2.39.0+mc26.2.jar",
+    "jar": "mcstats-paper-2.40.0+mc26.2.jar",
     "minecraft": [
       "1.20.1",
       "1.20.2",
@@ -23376,7 +23840,7 @@ export const MOD = {
     "config_file": "plugins/mcstats/mcstats-chat.properties"
   },
   "forge": {
-    "jar": "mcstats-forge-2.39.0+mc26.2.jar",
+    "jar": "mcstats-forge-2.40.0+mc26.2.jar",
     "minecraft": [
       "1.20.1",
       "1.20.2",
@@ -23402,6 +23866,45 @@ export const MOD = {
   "config_template": "# mcstats: sends this server's chat and stats to its page on mcstats.live.\n# Saved changes are picked up within a few seconds; no restart needed. Updating the mod\n# keeps this file as it is.\n\n# This server's key. You don't need to fill it in: run the /mcstats setup command from your setup page\n# (https://mcstats.live/new) in the server console, and the mod writes it here. If you can't run commands,\n# put the setup code here instead, like token=ABCD-1234, and the mod swaps it for the key (2.39.0).\ntoken=\n\n# Networks (2.18.0): running several servers behind a proxy (Velocity, BungeeCord) on one mcstats page? Give\n# each one a different name here, like lobby or survival (lowercase letters, digits, _ and -), or add it to\n# the setup command: /mcstats setup ABCD-1234 survival. Leave it blank on a single server.\nbackend=\n\n# Log what players say in chat (and /say and /me), for the page's Chat log. false = players' messages\n# are never sent to mcstats.live; web chat is then off too, and only the server's admins see the\n# Chat log page (2.31.0). Commands are never sent, and\n# private messages only if you switch that on there (Admin > Chat and deaths). A file without this line has it on.\nrecord_chat=true\n\n# Also log joins, leaves, deaths and advancements.\nsystem_messages=true\n\n# AFK detection (2.17.0): work out when a player is away from their keyboard, so the page can tell active\n# time from AFK time and show who's AFK now. A player is AFK after afk_after_minutes (1-60) without moving\n# the mouse, pressing a key, changing what they hold, chatting or running a command. Being carried by\n# water, pistons or a minecart, holding a key down and clicking in place don't count as being there.\n# Nobody is kicked or told anything in game. true = on, false = off. A file without these lines has it\n# on, after 5 minutes.\nafk_detection=true\nafk_after_minutes=5\n\n# Web chat: people on your server's mcstats page can send messages into the game, where they\n# show as \"[Web] Name: message\". Who may send is set on the page's Admin tab, under Roles.\n# true = on, false = off. Liveview works either way.\nweb_chat=true\n\n# Players are told this server's stats are on mcstats.live, with a link to its page: each one 5 seconds after\n# joining, and everyone on every 15 minutes. false = no message every 15 minutes (2.20.0); the one after\n# joining is still sent. A file without this line has it on.\nnotice_every_15_minutes=true\n\n# Liveview: admins can watch the world in 3D from the page's Liveview tab.\n# Who may watch is set on that page, under Admin > Roles: everyone with the Liveview tick,\n# which owners and admins have from the start. true = on, false = off for everyone.\nliveview=true\n\n# Liveview controls: lets everyone with the Liveview controls tick there (owners and admins have it\n# from the start) move items in chests and players' inventories from the website, and run console\n# commands if liveview_commands below is on too. Leave it ticked only for people you'd make an\n# operator. true = on, false = off, commands included (watching still works). Only this file can turn it\n# on; the website can't.\nliveview_control=false\n\n# Liveview console commands (2.35.0): lets everyone with the Liveview controls tick run any command as this\n# server's console from the website, and use its buttons for game mode, teleport, heal, kick and kill.\n# It needs liveview_control=true as well. true = on, false = off. Only this file can turn it on; the website can't.\nliveview_commands=false\n\n# How much of the world a viewer is sent: chunks around their camera (2-12), and how far from it mobs\n# are sent, in blocks (0-128). Lower numbers are less work for the server while someone watches.\nliveview_camera_chunks=8\nliveview_entity_blocks=64\n\n# A Minecraft client jar to read the game's textures from. Leave blank to download the official one\n# for this version from Mojang the first time someone watches (kept in mcstats-liveview-cache, next to this file).\nliveview_client_jar=\n\n# Where custom items' and armor's looks come from (2.5.0): the resource pack players get, so the 3D model on\n# the dashboard shows them as players see them. Leave blank to use server.properties' resource-pack (plus\n# Nexo's, Oraxen's or ItemsAdder's generated pack on Paper). Otherwise a pack's https:// address or its path\n# on this server (a .zip or a folder), or several separated by commas, the first winning where they overlap.\nresource_pack=\n\n# Updates (2.14.0): lets mcstats download a newer version of itself when it's out and put it in place of this jar\n# (the old one is kept beside it as a .jar.old file until the next start). It also has to be switched on at the\n# page's Admin > Mod and commands, under Updates. Only jars signed by mcstats are installed (2.35.0).\n# true = let the page decide, false = never, whatever the page says. Only this file can allow it; the website can't.\n# Leave it off if something else manages your mods folder, such as a panel or script that puts back the jars it knows.\nauto_update=false\n\n# With updates allowed above: start a downloaded one at once, while the server runs (2.15.0). Players stay on; Liveview viewers and the\n# website's connection reconnect. An update that changes how mcstats hooks into the game itself still needs a\n# restart. true = on, false = wait for the next restart. A file without this line has it on.\nupdate_without_restart=true\n\n# For an update that needs a restart: restart the server for it once nobody has been on for 5 minutes\n# (when_empty), or leave the restart to you (off). Only use when_empty if something starts the server again\n# after it stops: your host's automatic restart, a loop in the start script, Docker's restart policy, or\n# Paper's restart-script in spigot.yml. Otherwise the server stays stopped.\nauto_restart=off\n",
   "default_url": "https://mcstats.live/api/ingest/chat",
   "releases": [
+    {
+      "version": "2.40.0",
+      "date": "2027-01-02",
+      "urgent": false,
+      "urgent_why": null,
+      "summary": "Players' hearts show on their pages, and practice servers running Bolt get its Elo, wins and win streaks on the dashboard.",
+      "changes": [
+        {
+          "section": "Hearts",
+          "items": [
+            {
+              "title": "How many hearts a player has",
+              "text": "shows on their page when it isn't the normal ten, for lifesteal servers and any plugin, mod or datapack that changes players' max health. Nothing to set up. A Health Boost effect doesn't count."
+            }
+          ]
+        },
+        {
+          "section": "Practice servers (Paper)",
+          "items": [
+            {
+              "title": "Bolt's stats",
+              "text": "Each player's Elo, wins, ranked wins, win streak, kills and K/D, and the tournaments and events they've won, go to the dashboard's Combat page and players' pages. They're Bolt's own numbers, so they count everything from before you updated too."
+            },
+            {
+              "title": "It needs PlaceholderAPI",
+              "text": "With that and Bolt on the server, it starts by itself: the dashboard's Bolt Practice Stats extension switches on with the first numbers. A player's numbers are read while they're online."
+            },
+            {
+              "title": "To turn it off",
+              "text": ", put bolt=off in plugins/mcstats/mcstats-rpg.properties."
+            },
+            {
+              "title": "On a network",
+              "text": ", only the servers running Bolt need this version for it."
+            }
+          ]
+        }
+      ]
+    },
     {
       "version": "2.39.0",
       "date": "2027-01-01",
