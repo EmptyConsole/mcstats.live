@@ -366,6 +366,41 @@ describe('backends', () => {
     expect((await call(`/${s.slug}/api/mobkills?backend=survival`)).status).toBe(401);
   });
 
+  it('adds up a player’s blocks from every server, unless the servers share them, or shows the picked one’s', async () => {
+    const U = '00000000-0000-4000-8000-0000000000f8';
+    const s = await makeServer('net-blocks');
+    const key = await newKey(s);
+    const send = (backend, mined, placed, uuid = U, name = 'Mover') => SELF.fetch(`${ORIGIN}/api/ingest/online`, { method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'X-MCS-Backend': backend },
+      body: JSON.stringify({ players: [{ uuid, name }], stats: [{ uuid, mined, placed, mob_kills: 0 }] }) });
+    const tenant = (fn) => runInDurableObject(env.TENANT.get(env.TENANT.idFromName(s.id)), (o, st) => fn(st.storage.sql));
+    const midnight = Math.floor(Date.now() / 1000) - 3 * 3600;
+    const blocks = async (q = '') => {
+      await tenant((sql) => sql.exec('DELETE FROM cache'));
+      return (await (await call(`/${s.slug}/api/player/${U}?today=${midnight}${q}`, { cookie: s.cookie })).json()).blocks;
+    };
+    for (const b of ['survival', 'lobby', 'creative']) await send(b, 0, 0, '00000000-0000-4000-8000-0000000000f9', 'Other');
+    await tenant((sql) => sql.exec("INSERT OR IGNORE INTO players (uuid, name, first_seen) VALUES (?, 'Mover', 1)", U));
+    await send('survival', 5000, 100);
+    await send('lobby', 7, 0);
+    await send('survival', 5010, 100);
+    await send('lobby', 9, 1);
+    expect(await blocks()).toMatchObject({ mined: 5019, placed: 101, mined_today: 12, placed_today: 1 });
+    expect(await blocks('&backend=survival')).toMatchObject({ mined: 5010, placed: 100, mined_today: 10, placed_today: 0 });
+    expect(await blocks('&backend=lobby')).toMatchObject({ mined: 9, placed: 1, mined_today: 2, placed_today: 1 });
+    expect(await blocks('&backend=creative')).toBeNull();
+    // a hidden server's aren't part of it
+    await tenant((sql) => sql.exec("UPDATE backends SET hidden = 1 WHERE id = 'lobby'"));
+    expect((await blocks()).mined).toBe(5010);
+    await tenant((sql) => sql.exec("UPDATE backends SET hidden = 0 WHERE id = 'lobby'"));
+    // servers that share the statistics send the same count on, from wherever it got to
+    await tenant((sql) => sql.exec('DELETE FROM backend_stats'));
+    await send('survival', 6000, 200);
+    await send('lobby', 6001, 200);
+    await send('survival', 6005, 201);
+    expect(await blocks()).toMatchObject({ mined: 6005, placed: 201 });
+  });
+
   it('sets one network’s miscounted hours aside, and nobody else’s', async () => {
     const after = async (slug, ids) => {
       const s = await makeServer(slug);

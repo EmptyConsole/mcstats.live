@@ -1043,6 +1043,14 @@ export const MIGRATIONS = [
       }
     },
   },
+  {
+    // On a network, the blocks mined and placed on each server in every hour, beside the mobs killed there (src/stats/gamestats.js).
+    // The hours from before this have none.
+    v: 41,
+    up(sql) {
+      for (const c of ['mined', 'placed']) if (!hasColumn(sql, 'backend_mob_hours', c)) sql.exec(`ALTER TABLE backend_mob_hours ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`);
+    },
+  },
 ];
 
 // An upload being looked at before it's imported (src/admin/imports/plan.js). Times are Plan's, in ms. backend: the

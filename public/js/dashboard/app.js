@@ -340,7 +340,7 @@ try {
 const isNetwork = () => BK.list.length > 1 && !DUMMY;
 const bkOf = (id) => BK.list.find((b) => b.id === (id ?? ''));
 // what's read per backend: these answer ?backend= with one server's figures
-const BK_PATHS = /^\/api\/(status|insights|leaderboard|snapshots|hourly|sessions|mobkills|combat|combat\/log|chat|chat\/search|rpg\/(player|summary)|pvp\/\w+|fishing\/\w+)(\?|$)/;
+const BK_PATHS = /^\/api\/(status|player\/[\w-]+|insights|leaderboard|snapshots|hourly|sessions|mobkills|combat|combat\/log|chat|chat\/search|rpg\/(player|summary)|pvp\/\w+|fishing\/\w+)(\?|$)/;
 // a small coloured tag saying which server something happened on, on a network (null otherwise, or for one
 // server's own page when that's the one picked)
 // ('*': on all of them at once, src/stats/backends.js EVERYWHERE)

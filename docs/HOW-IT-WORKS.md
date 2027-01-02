@@ -1963,6 +1963,9 @@ it back; Liveview's own fullscreen doesn't count.
   usually play, and recent sessions. The Chat strip has an orange line per message, a red diamond per death and a yellow star
   per advancement; clicking one previews it, with a button to open the chat log there. It opens on the last 24 hours. Player data is fetched when you
   hover a leaderboard row or online chip, so pages usually open instantly; otherwise placeholders show until it loads.
+  On a network, blocks are what they have on every server added up (never a hidden one), or the picked server's. Some networks share the
+  game's statistics between servers, which would count them once for each: `sharedStats` in `src/stats/gamestats.js` tells from the
+  numbers, and then the highest one is the total.
 
 - **Combat** (its own page): every death the mod logs, for the range picked at the top (all time by default; up to two
   days is drawn by the hour, longer by the day, and all time by the week once it's more than 400 days).

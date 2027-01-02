@@ -139,7 +139,7 @@ async function fights(db, a, b, backend = null) {
   let mob = null;
   try {
     const m = await db.prepare(
-      backend != null ? `SELECT SUM(mob_kills) AS n, COUNT(*) AS rows FROM backend_mob_hours WHERE backend = ${sqlBackend(backend)} AND hour_ts >= ?1 AND hour_ts < ?2`
+      backend != null ? `SELECT SUM(mob_kills) AS n, COUNT(*) AS rows FROM backend_mob_hours WHERE mob_kills > 0 AND backend = ${sqlBackend(backend)} AND hour_ts >= ?1 AND hour_ts < ?2`
         : `SELECT SUM(n) AS n, COUNT(*) AS rows FROM (SELECT mob_kills AS n FROM stat_hours WHERE hour_ts >= ?1 AND hour_ts < ?2
          UNION ALL SELECT n FROM import_mob_kills WHERE hour_ts >= ?1 AND hour_ts < ?2)`
     ).bind(a, b).first();

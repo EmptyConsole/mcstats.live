@@ -14,13 +14,16 @@
 //
 // On a network (src/stats/backends.js) every Minecraft server has totals of its own, so what a player's grew by is worked out
 // against their last ones from that same server (backend_stats): against another's, going back and forth would count the
-// difference between the two as play each time. The mobs killed on each are also kept by the hour (backend_mob_hours).
+// difference between the two as play each time. What was done on each is also kept by the hour (backend_mob_hours: the mobs
+// killed, and from v41 the blocks mined and placed). A player's total on the network is what they have on each server added up,
+// unless its servers share the statistics, which would count them once for every server (sharedStats).
 //
 // Read for a player's tiles (today and total, src/core/api.js) and for the Combat page's mob kills each day.
 
 import { marks } from './aliases.js';
 import { sqlBackend } from './backends.js';
 import { notHidden } from './hidden.js';
+import { cached } from '../core/cache.js';
 import { UUID_RE } from '../core/util.js';
 
 const KEYS = ['mined', 'placed', 'mob_kills'];
@@ -84,12 +87,12 @@ export async function ingestStats(db, list, now, backend = '') {
         `INSERT INTO backend_stats (backend, uuid, mined, placed, mob_kills) VALUES (?, ?, ?, ?, ?)
          ON CONFLICT(backend, uuid) DO UPDATE SET mined = excluded.mined, placed = excluded.placed, mob_kills = excluded.mob_kills`
       ).bind(backend, r.uuid, r.mined, r.placed, r.mob_kills));
-      const mobs = counted ? step[KEYS.indexOf('mob_kills')] : 0;
-      if (mobs) {
+      if (counted && step.some((d) => d > 0)) {
         stmts.push(db.prepare(
-          `INSERT INTO backend_mob_hours (backend, hour_ts, uuid, mob_kills) VALUES (?, ?, ?, ?)
-           ON CONFLICT(backend, hour_ts, uuid) DO UPDATE SET mob_kills = mob_kills + excluded.mob_kills`
-        ).bind(backend, hour, r.uuid, mobs));
+          `INSERT INTO backend_mob_hours (backend, hour_ts, uuid, mined, placed, mob_kills) VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(backend, hour_ts, uuid) DO UPDATE SET mined = mined + excluded.mined, placed = placed + excluded.placed,
+             mob_kills = mob_kills + excluded.mob_kills`
+        ).bind(backend, hour, r.uuid, ...step));
       }
     }
     if (counted && step.some((d) => d > 0)) {
@@ -104,20 +107,42 @@ export async function ingestStats(db, list, now, backend = '') {
   return stmts.length;
 }
 
+// Whether a network's servers share the game's statistics (some copy players' files between them), so a player's numbers on one are
+// the same count as on another. Then their latest is never below what they had anywhere; on servers with counts of their own it is
+// for anyone who goes from where they've done more to where they've done less. One in ten of those seen on several is enough to
+// tell (a stray report can come late), and until then nothing is added up.
+const sharedStats = (db) => cached(db, 'stats-shared', 600, async () => {
+  const r = await db.prepare(
+    `SELECT COUNT(*) AS n, COALESCE(SUM(below), 0) AS below FROM (
+       SELECT MAX(b.mined > p.mined OR b.placed > p.placed OR b.mob_kills > p.mob_kills) AS below
+       FROM backend_stats b JOIN player_stats p ON p.uuid = b.uuid GROUP BY b.uuid HAVING COUNT(*) > 1)`
+  ).first();
+  return !r.below || r.below * 10 < r.n;
+});
+
+// Each account's all-time blocks, as SQL for a FROM: (uuid, mined, placed). backend: one server of a network's; shown: the
+// network's servers that aren't hidden ([] on a single server), whose numbers are the network's.
+async function blocksFrom(db, backend, shown) {
+  if (!shown.length) return 'SELECT uuid, mined, placed FROM player_stats';
+  if (backend != null) return `SELECT uuid, mined, placed FROM backend_stats WHERE backend = ${sqlBackend(backend)}`;
+  const all = (await sharedStats(db)) ? 'MAX' : 'SUM';
+  return `SELECT uuid, ${all}(mined) AS mined, ${all}(placed) AS placed FROM backend_stats WHERE backend IN (${shown.map((b) => sqlBackend(b.id)).join(', ')}) GROUP BY uuid`;
+}
+
 // A player's blocks (all of their accounts, src/stats/aliases.js): { mined, placed, mined_today, placed_today, since }, or
-// null before the mod has sent any. today: the unix time the viewer's day began (their counts since that hour).
-export async function playerBlocks(db, uuids, today) {
+// null before the mod has sent any. today: the unix time the viewer's day began (their counts since that hour). On a network,
+// backend and shown as above.
+export async function playerBlocks(db, uuids, today, { backend = null, shown = [] } = {}) {
   if (!uuids.length) return null;
-  const total = await db.prepare(
-    `SELECT COUNT(*) AS n, SUM(mined) AS mined, SUM(placed) AS placed FROM player_stats WHERE uuid IN (${marks(uuids)})`
-  ).bind(...uuids).first();
-  if (!total?.n) return null;
+  const mine = `uuid IN (${marks(uuids)})`;
+  const total = await db.prepare(`SELECT COUNT(*) AS n, SUM(mined) AS mined, SUM(placed) AS placed FROM (${await blocksFrom(db, backend, shown)}) WHERE ${mine}`).bind(...uuids).first();
+  // (numbers from before each server's were kept apart, v28)
+  if (!total?.n) return shown.length && backend == null ? playerBlocks(db, uuids, today) : null;
   const from = Math.floor((Number(today) || 0) / 3600) * 3600;
-  const day = from > 0 ? await db.prepare(
-    `SELECT SUM(mined) AS mined, SUM(placed) AS placed FROM stat_hours WHERE uuid IN (${marks(uuids)}) AND hour_ts >= ?`
-  ).bind(...uuids, from).first() : null;
+  const hours = backend == null || !shown.length ? `stat_hours WHERE ${mine}` : `backend_mob_hours WHERE backend = ${sqlBackend(backend)} AND mined + placed > 0 AND ${mine}`;
+  const day = from > 0 ? await db.prepare(`SELECT SUM(mined) AS mined, SUM(placed) AS placed FROM ${hours} AND hour_ts >= ?`).bind(...uuids, from).first() : null;
   // since: when mcstats first heard their numbers (today's count only counts from then)
-  const first = await db.prepare(`SELECT MIN(hour_ts) AS ts FROM stat_hours WHERE uuid IN (${marks(uuids)})`).bind(...uuids).first();
+  const first = await db.prepare(`SELECT MIN(hour_ts) AS ts FROM ${hours}`).bind(...uuids).first();
   return {
     mined: total.mined ?? 0, placed: total.placed ?? 0,
     mined_today: day?.mined ?? 0, placed_today: day?.placed ?? 0,
@@ -132,7 +157,7 @@ export async function playerBlocks(db, uuids, today) {
 // servers have any at all in the season (its bounds, [lo, hi)).
 export async function mobKillHours(db, from, to, backend = null, [lo, hi] = [from, to]) {
   const backends = (await db.prepare(
-    'SELECT b.id FROM backends b WHERE EXISTS (SELECT 1 FROM backend_mob_hours m WHERE m.backend = b.id AND m.hour_ts >= ?1 AND m.hour_ts < ?2)'
+    'SELECT b.id FROM backends b WHERE EXISTS (SELECT 1 FROM backend_mob_hours m WHERE m.backend = b.id AND m.mob_kills > 0 AND m.hour_ts >= ?1 AND m.hour_ts < ?2)'
   ).bind(Math.floor(lo / 3600) * 3600, hi).all()).results.map((r) => r.id);
   if (backend != null) {
     const b = sqlBackend(backend);

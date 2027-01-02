@@ -560,7 +560,8 @@ export async function handleApi(request, env, url, ctx) {
     for (const g of servers?.gears || []) g.styles = gear && g.backend === gear.backend && g.ts === gear.ts ? gear.styles : await gearStyles(db, g, group.names).catch(() => ({}));
     // blocks mined and placed, from the game's own counts (mod 2.19.0, src/stats/gamestats.js): all time, and since
     // ?today= (when the viewer's day began); null until the mod has sent theirs
-    const blocks = await playerBlocks(db, group.uuids, url.searchParams.get('today')).catch(() => null);
+    // (on a network, the picked server's, or all of them together)
+    const blocks = await playerBlocks(db, group.uuids, url.searchParams.get('today'), { backend: await shownParam(db, url), shown }).catch(() => null);
     return json({ player, poll_seconds: POLL_SECONDS, sessions, afk, gear, ...servers, backends, blocks });
   }
 

@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · ShyGuyGameDev · 4x commits
+## 2027-01-01 · ShyGuyGameDev · 5x commits
+
+### Player pages: on a network, blocks mined and placed count every server
+
+#### Website
+
+- Fixed: on a network, Blocks mined and Blocks placed showed only the server a player was last on. They're now every server's added up, or the picked server's.
 
 ### Extensions: on a network, tabs, cards and leaderboards follow the server that's picked
 
