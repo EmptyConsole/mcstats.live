@@ -367,6 +367,7 @@ window.MCS_I18N = { lang: 'hi', strings: {
   "{n} deaths of players not on this team not shown": { one: "इस टीम से बाहर के खिलाड़ियों की {n} मौत नहीं दिखाई गई", other: "इस टीम से बाहर के खिलाड़ियों की {n} मौतें नहीं दिखाई गईं" },
   "{n} deaths of players not on these teams not shown": { one: "इन टीमों से बाहर के खिलाड़ियों की {n} मौत नहीं दिखाई गई", other: "इन टीमों से बाहर के खिलाड़ियों की {n} मौतें नहीं दिखाई गईं" },
   "{active} of {n} players have a kill or death": { one: "{n} में से {active} खिलाड़ी का किल या मौत है", other: "{n} में से {active} खिलाड़ियों के किल या मौत हैं" },
+  "{n} hearts": { one: "{n} दिल", other: "{n} दिल" },
   "{n} kills": { one: "{n} किल", other: "{n} किल" },
   "Last {n} hours": "पिछले {n} घंटे",
   "Last {n} days": "पिछले {n} दिन",

@@ -367,6 +367,7 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "{n} deaths of players not on this team not shown": { other: "이 팀이 아닌 플레이어의 사망 {n}회는 표시하지 않음" },
   "{n} deaths of players not on these teams not shown": { other: "이 팀들이 아닌 플레이어의 사망 {n}회는 표시하지 않음" },
   "{active} of {n} players have a kill or death": { other: "{n}명 중 {active}명이 처치나 사망 기록이 있음" },
+  "{n} hearts": { other: "하트 {n}칸" },
   "{n} kills": { other: "처치 {n}회" },
   "Last {n} hours": "최근 {n}시간",
   "Last {n} days": "최근 {n}일",

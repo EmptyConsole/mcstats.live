@@ -2049,6 +2049,8 @@ it back; Liveview's own fullscreen doesn't count.
   by name, since an offline-mode server's uuids mean nothing to Mojang. A head worn on the head is drawn in its skin
   (or, mod 2.13.0, the skin of the player it names), and a block worn there (a sea lantern) as the game's block model.
   Drawn with three.js, loaded only on player pages.
+  Under the model is how many hearts they have, when it isn't the normal ten (`max_health` in the gear report, mod 2.40.0), for servers where
+  a plugin gives and takes them. On a network it's the one on the server the model shows.
 - **Advancements**: the last card on a player's page is the game's advancements screen for that player: a tab per
   category (Minecraft, Nether, The End, Adventure, Husbandry, plus any a data pack adds) with how many they have, and the
   tree laid out exactly where the game puts each advancement, with the game's frames (gold once earned), connecting

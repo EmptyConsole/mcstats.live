@@ -24,6 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2027-01-02 · ShyGuyGameDev
+
+### Player pages: hearts, when someone doesn't have the normal ten
+
+#### Website
+
+- Player pages show how many hearts someone has, under their 3D model, when it isn't the normal ten: for lifesteal servers (needs mod 2.40.0). On a network it's for the server the model shows.
+
 ## 2027-01-01 · ShyGuyGameDev · 7x commits
 
 ### Extensions: Vault Money, a most money board for each server

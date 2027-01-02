@@ -367,6 +367,7 @@ window.MCS_I18N = { lang: 'id', strings: {
   "{n} deaths of players not on this team not shown": { other: "{n} kematian pemain di luar tim ini tidak ditampilkan" },
   "{n} deaths of players not on these teams not shown": { other: "{n} kematian pemain di luar tim-tim ini tidak ditampilkan" },
   "{active} of {n} players have a kill or death": { other: "{active} dari {n} pemain punya kill atau kematian" },
+  "{n} hearts": { other: "{n} hati" },
   "{n} kills": { other: "{n} kill" },
   "Last {n} hours": "{n} jam terakhir",
   "Last {n} days": "{n} hari terakhir",

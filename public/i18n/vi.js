@@ -367,6 +367,7 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "{n} deaths of players not on this team not shown": { other: "Không hiện {n} cái chết của người chơi ngoài đội này" },
   "{n} deaths of players not on these teams not shown": { other: "Không hiện {n} cái chết của người chơi ngoài các đội này" },
   "{active} of {n} players have a kill or death": { other: "{active}/{n} người chơi có lượt hạ gục hoặc cái chết" },
+  "{n} hearts": { other: "{n} trái tim" },
   "{n} kills": { other: "{n} lượt hạ gục" },
   "Last {n} hours": "{n} giờ qua",
   "Last {n} days": "{n} ngày qua",

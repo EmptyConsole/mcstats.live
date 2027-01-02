@@ -367,6 +367,7 @@ window.MCS_I18N = { lang: 'es', strings: {
   "{n} deaths of players not on this team not shown": { one: "{n} muerte de jugadores fuera de este equipo no se muestra", other: "{n} muertes de jugadores fuera de este equipo no se muestran" },
   "{n} deaths of players not on these teams not shown": { one: "{n} muerte de jugadores fuera de estos equipos no se muestra", other: "{n} muertes de jugadores fuera de estos equipos no se muestran" },
   "{active} of {n} players have a kill or death": { one: "{active} de {n} jugador tiene una baja o muerte", other: "{active} de {n} jugadores tienen una baja o muerte" },
+  "{n} hearts": { one: "{n} corazón", other: "{n} corazones" },
   "{n} kills": { one: "{n} baja", other: "{n} bajas" },
   "Last {n} hours": "Últimas {n} horas",
   "Last {n} days": "Últimos {n} días",

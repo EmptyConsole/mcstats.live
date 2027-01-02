@@ -367,6 +367,7 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "{n} deaths of players not on this team not shown": { one: "Bu takımda olmayan oyuncuların {n} ölümü gösterilmiyor", other: "Bu takımda olmayan oyuncuların {n} ölümü gösterilmiyor" },
   "{n} deaths of players not on these teams not shown": { one: "Bu takımlarda olmayan oyuncuların {n} ölümü gösterilmiyor", other: "Bu takımlarda olmayan oyuncuların {n} ölümü gösterilmiyor" },
   "{active} of {n} players have a kill or death": { one: "{n} oyuncudan {active} tanesinin öldürmesi veya ölümü var", other: "{n} oyuncudan {active} tanesinin öldürmesi veya ölümü var" },
+  "{n} hearts": { one: "{n} kalp", other: "{n} kalp" },
   "{n} kills": { one: "{n} öldürme", other: "{n} öldürme" },
   "Last {n} hours": "Son {n} saat",
   "Last {n} days": "Son {n} gün",

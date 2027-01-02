@@ -71,6 +71,8 @@ function cleanReport(p) {
   // none at Mojang). slim: 3-pixel arms.
   const skin = cleanSkull(p.skin?.hash);
   if (skin) out.skin = { hash: skin, ...(p.skin.slim === true && { slim: true }) };
+  // The most health they can have (mod 2.40.0), 20 normally: plugins like lifesteal ones give and take it. The game's own limit is 1024.
+  if (Number.isFinite(p.max_health) && p.max_health > 0 && p.max_health <= 2048) out.max_health = Math.round(p.max_health * 10) / 10;
   for (const hand of ['mainhand', 'offhand']) {
     const it = cleanItem(p[hand]);
     if (it) out[hand] = it;

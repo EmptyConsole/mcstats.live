@@ -42,6 +42,17 @@ describe('gear on a network', () => {
     expect(r.gears.every((g) => g.skin?.hash === HASH)).toBe(true);
   });
 
+  it('keeps how much health they can have on each server, and nothing that isn’t one', async () => {
+    const s = await makeServer('gear-hearts');
+    const key = await newKey(s);
+    await gear(key, 'lobby', 'compass', { max_health: 20 });
+    await gear(key, 'lifesteal', 'stick', { max_health: 27.96 });
+    await gear(key, 'practice', 'stick', { max_health: 'lots' });
+    await gear(key, 'creative', 'stick', { max_health: -4 });
+    await played(s, { lifesteal: 36000 });
+    expect(Object.fromEntries((await player(s)).gears.map((g) => [g.backend, g.max_health]))).toEqual({ lobby: 20, lifesteal: 28, practice: undefined, creative: undefined });
+  });
+
   it('starts on the server an admin picked, where the player has gear from it', async () => {
     const s = await makeServer('gear-pick');
     const key = await newKey(s);

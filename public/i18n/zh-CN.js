@@ -367,6 +367,7 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "{n} deaths of players not on this team not shown": { other: "未显示本队以外玩家的 {n} 次死亡" },
   "{n} deaths of players not on these teams not shown": { other: "未显示这些队伍以外玩家的 {n} 次死亡" },
   "{active} of {n} players have a kill or death": { other: "{n} 名玩家中有 {active} 名有击杀或死亡" },
+  "{n} hearts": { other: "{n} 颗心" },
   "{n} kills": { other: "{n} 次击杀" },
   "Last {n} hours": "最近 {n} 小时",
   "Last {n} days": "最近 {n} 天",

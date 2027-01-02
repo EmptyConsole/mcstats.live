@@ -367,6 +367,7 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "{n} deaths of players not on this team not shown": { other: "このチーム以外のプレイヤーの死亡 {n} 件は非表示" },
   "{n} deaths of players not on these teams not shown": { other: "これらのチーム以外のプレイヤーの死亡 {n} 件は非表示" },
   "{active} of {n} players have a kill or death": { other: "{n} 人中 {active} 人にキルか死亡があります" },
+  "{n} hearts": { other: "ハート{n}個" },
   "{n} kills": { other: "{n} キル" },
   "Last {n} hours": "過去 {n} 時間",
   "Last {n} days": "過去 {n} 日",

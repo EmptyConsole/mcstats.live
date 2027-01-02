@@ -5823,6 +5823,13 @@ function renderModelNote(name, gear, mainhand) {
     }
     rows.push(line);
   }
+  // how many hearts they have on that server, when it isn't everyone's ten (mod 2.40.0: lifesteal servers)
+  if (gear?.max_health && gear.max_health !== 20) {
+    const n = Math.round(gear.max_health * 5) / 10;
+    const heart = sv('svg', { viewBox: '0 0 7 6', width: 14, height: 12, 'shape-rendering': 'crispEdges', 'aria-hidden': 'true' });
+    heart.append(sv('path', { d: 'M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z', fill: 'currentColor' }));
+    rows.push(el('div', { class: 'p-model-hearts' }, heart, el('span', { text: Ln(n, '{n} heart', '{n} hearts') })));
+  }
   rows.push(...extensions('modelLines', name, gear).flat());
   const only = state.playerData?.imported?.only ? state.playerData.imported : null;
   const when = gear?.ts ? L('Gear updated {ago}', { ago: ago(gear.ts) })
