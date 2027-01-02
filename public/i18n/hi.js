@@ -417,6 +417,8 @@ window.MCS_I18N = { lang: 'hi', strings: {
   "Other": "अन्य",
   "Activity": "गतिविधि",
   "Find a player": "खिलाड़ी खोजें",
+  "Find a time zone": "समय क्षेत्र खोजें",
+  "Nothing matches.": "कुछ भी मेल नहीं खाता।",
   "Name": "नाम",
   "Peak today": "आज का चरम",
   "players at once": "खिलाड़ी एक साथ",

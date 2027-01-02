@@ -1329,7 +1329,7 @@
     return [h('h2', { class: 'sa-section', text: 'Settings' }), tzCard(D.me.super)];
   }
 
-  // ----- the time zone days are counted in: a region, then a place in it (as Admin → Server picks a server's) -----
+  // ----- the time zone days are counted in: one list of every place by region, with a search box (as Admin → Server picks a server's) -----
   // "America/Argentina/Buenos_Aires" reads "America / Argentina / Buenos Aires".
   const tzLabel = (tz) => tz.replace(/_/g, ' ').replace(/\//g, ' / ');
   const tzRegion = (tz) => (tz.includes('/') ? tz.slice(0, tz.indexOf('/')) : 'UTC');
@@ -1366,19 +1366,11 @@
     const pick = tzDraft ?? saved;
     const mine = browserTz();
     const regions = tzRegions(saved, pick, ...(mine ? [mine] : []));
-    const region = tzRegion(pick);
-    const select = (label, options, value, onPick) => {
-      const box = h('select', { class: 'adm-input sa-tz-select', 'aria-label': label }, options.map(([v, text]) => h('option', { value: v, text })));
-      box.value = value;
-      box.addEventListener('change', () => onPick(box.value));
-      return box;
-    };
-    const regionBox = select('Region', Object.keys(regions).map((r) => [r, r]), region, (r) => {
-      // a new region starts at this browser's own place when it's in there, else its first
-      tzDraft = mine && tzRegion(mine) === r ? mine : regions[r][0];
-      render();
-    });
-    const placeBox = region === 'UTC' ? null : select('Place', regions[region].map((z) => [z, tzLabel(z.slice(region.length + 1))]), pick, (z) => { tzDraft = z; render(); });
+    const tzBox = h('select', { class: 'adm-input sa-tz-select', 'aria-label': 'Time zone', 'data-search': 'Find a time zone' },
+      Object.entries(regions).map(([region, zones]) => h('optgroup', { label: region },
+        zones.map((z) => h('option', { value: z, 'data-short': tzLabel(z), text: region === 'UTC' ? 'UTC' : tzLabel(z.slice(region.length + 1)) })))));
+    tzBox.value = pick;
+    tzBox.addEventListener('change', () => { tzDraft = tzBox.value; render(); });
     const useMine = mine && mine !== pick ? h('button', { type: 'button', class: 'btn btn-quiet', text: `Use mine (${tzLabel(mine)})`, onclick: () => { tzDraft = mine; render(); } }) : null;
     const err = h('p', { class: 'sa-err', hidden: true });
     const save = h('button', { type: 'button', class: 'btn btn-primary', text: 'Save', disabled: pick === saved || null, onclick: async () => {
@@ -1393,7 +1385,7 @@
       }
     } });
     return card('Time zone', 'The zone the days, weeks and months here are counted in',
-      h('div', { class: 'sa-form sa-tz' }, regionBox, placeBox, useMine, save), err,
+      h('div', { class: 'sa-form sa-tz' }, tzBox, useMine, save), err,
       h('p', { class: 'sa-note', text: `${there(pick)}${pick === saved ? who : ` Now ${tzLabel(saved)}.`} ${note}` }));
   }
 

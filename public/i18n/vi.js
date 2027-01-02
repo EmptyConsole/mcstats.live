@@ -417,6 +417,8 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "Other": "Khác",
   "Activity": "Hoạt động",
   "Find a player": "Tìm người chơi",
+  "Find a time zone": "Tìm múi giờ",
+  "Nothing matches.": "Không có kết quả nào khớp.",
   "Name": "Tên",
   "Peak today": "Cao nhất hôm nay",
   "players at once": "người chơi cùng lúc",

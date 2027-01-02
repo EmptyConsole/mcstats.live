@@ -417,6 +417,8 @@ window.MCS_I18N = { lang: 'ru', strings: {
   "Other": "Другое",
   "Activity": "Активность",
   "Find a player": "Найти игрока",
+  "Find a time zone": "Найти часовой пояс",
+  "Nothing matches.": "Ничего не найдено.",
   "Name": "Имя",
   "Peak today": "Пик сегодня",
   "players at once": "игроков одновременно",

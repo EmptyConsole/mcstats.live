@@ -267,8 +267,6 @@ window.MCS_ADMIN_I18N = { lang: 'vi', strings: {
   "Season {n} hasn’t started yet, so another can’t be made. Change when it starts above, or remove it.": "Mùa {n} chưa bắt đầu, nên chưa thể tạo mùa khác. Đổi thời điểm bắt đầu ở trên, hoặc xóa nó.",
   "A new season gives the main page a fresh start and keeps this one as an archive. Nothing recorded is ever deleted by changing seasons.": "Mùa mới cho trang chính một khởi đầu mới và giữ mùa này làm kho lưu trữ. Đổi mùa không bao giờ xóa dữ liệu đã ghi.",
   "Only the server’s owners and admins can change this.": "Chỉ chủ sở hữu và quản trị viên của máy chủ mới thay đổi được.",
-  "Region": "Khu vực",
-  "Place": "Địa điểm",
   "Use mine ({zone})": "Dùng của tôi ({zone})",
   "It’s {time} there now ({offset}).": "Ở đó bây giờ là {time} ({offset}).",
   "Times and days on every page are shown in it. Changing it loses nothing.": "Giờ và ngày trên mọi trang được hiển thị theo múi này. Đổi nó không làm mất gì.",

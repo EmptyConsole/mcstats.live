@@ -1426,7 +1426,7 @@
       const off = offset(z);
       groups.get(region).append(h('option', { value: z, 'data-short': nice(z), text: off && z !== 'UTC' ? `${place} · ${off}` : place }));
     }
-    const sel = h('select', { class: 'adm-input', 'data-search': 'Search time zones' }, ...groups.values());
+    const sel = h('select', { class: 'adm-input', 'data-search': 'Find a time zone' }, ...groups.values());
     sel.value = zones.includes(value) ? value : 'UTC';
     return sel;
   }

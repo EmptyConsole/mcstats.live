@@ -417,6 +417,8 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "Other": "その他",
   "Activity": "アクティビティ",
   "Find a player": "プレイヤーを探す",
+  "Find a time zone": "タイムゾーンを探す",
+  "Nothing matches.": "一致するものはありません。",
   "Name": "名前",
   "Peak today": "今日のピーク",
   "players at once": "人同時接続",

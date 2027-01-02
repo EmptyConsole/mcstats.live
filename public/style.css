@@ -2492,7 +2492,7 @@ a.pcb-who:hover { text-decoration: underline; }
 .srv-url { max-width: 440px; }
 .srv-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .srv-row .srv-input { flex: 1 1 180px; max-width: 220px; }
-/* the time zone: region, then place */
+/* the time zone, and Use mine */
 .srv-tz { align-items: center; }
 .srv-tz .srv-tz-select { flex: 0 1 auto; max-width: 100%; padding: 6px 28px 6px 8px; } /* its right side is the arrow's */
 .sa-tz { align-items: center; }

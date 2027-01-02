@@ -417,6 +417,8 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "Other": "기타",
   "Activity": "활동",
   "Find a player": "플레이어 찾기",
+  "Find a time zone": "시간대 찾기",
+  "Nothing matches.": "일치하는 항목이 없습니다.",
   "Name": "이름",
   "Peak today": "오늘 최고",
   "players at once": "명 동시 접속",

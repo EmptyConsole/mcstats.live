@@ -418,6 +418,8 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   "Other": "أخرى",
   "Activity": "النشاط",
   "Find a player": "ابحث عن لاعب",
+  "Find a time zone": "ابحث عن منطقة زمنية",
+  "Nothing matches.": "لا توجد نتائج مطابقة.",
   "Name": "الاسم",
   "Peak today": "ذروة اليوم",
   "players at once": "لاعب في وقت واحد",

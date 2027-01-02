@@ -267,8 +267,6 @@ window.MCS_ADMIN_I18N = { lang: 'hi', strings: {
   "Season {n} hasn’t started yet, so another can’t be made. Change when it starts above, or remove it.": "सीज़न {n} अभी शुरू नहीं हुआ, इसलिए अभी दूसरा नहीं बन सकता। ऊपर उसकी शुरुआत बदलें या उसे हटाएँ।",
   "A new season gives the main page a fresh start and keeps this one as an archive. Nothing recorded is ever deleted by changing seasons.": "नया सीज़न मुख्य पेज को नए सिरे से शुरू करता है और इसे संग्रह के रूप में रखता है। सीज़न बदलने से दर्ज कुछ भी कभी नहीं मिटता।",
   "Only the server’s owners and admins can change this.": "इसे सिर्फ़ सर्वर के मालिक और एडमिन बदल सकते हैं।",
-  "Region": "क्षेत्र",
-  "Place": "स्थान",
   "Use mine ({zone})": "मेरा इस्तेमाल करें ({zone})",
   "It’s {time} there now ({offset}).": "वहाँ अभी {time} ({offset}) है।",
   "Times and days on every page are shown in it. Changing it loses nothing.": "हर पेज पर समय और तारीखें इसी समय क्षेत्र में दिखती हैं। इसे बदलने से कुछ नहीं खोता।",

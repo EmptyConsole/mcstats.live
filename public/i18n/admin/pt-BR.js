@@ -267,8 +267,6 @@ window.MCS_ADMIN_I18N = { lang: 'pt-BR', strings: {
   "Season {n} hasn’t started yet, so another can’t be made. Change when it starts above, or remove it.": "A temporada {n} ainda não começou, então não dá para criar outra. Mude acima quando ela começa, ou remova-a.",
   "A new season gives the main page a fresh start and keeps this one as an archive. Nothing recorded is ever deleted by changing seasons.": "Uma nova temporada dá à página principal um novo começo e mantém esta como arquivo. Trocar de temporada nunca apaga nada registrado.",
   "Only the server’s owners and admins can change this.": "Só os donos e admins do servidor podem mudar isso.",
-  "Region": "Região",
-  "Place": "Local",
   "Use mine ({zone})": "Usar o meu ({zone})",
   "It’s {time} there now ({offset}).": "Lá são {time} ({offset}).",
   "Times and days on every page are shown in it. Changing it loses nothing.": "Horários e dias de todas as páginas aparecem nele. Mudá-lo não faz perder nada.",

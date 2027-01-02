@@ -267,8 +267,6 @@ window.MCS_ADMIN_I18N = { lang: 'zh-CN', strings: {
   "Season {n} hasn’t started yet, so another can’t be made. Change when it starts above, or remove it.": "第 {n} 赛季尚未开始，所以暂时不能再创建赛季。可以在上方调整它的开始时间或删除它。",
   "A new season gives the main page a fresh start and keeps this one as an archive. Nothing recorded is ever deleted by changing seasons.": "新赛季会让主页面重新开始，并把本赛季作为存档保留。更换赛季绝不会删除已记录的内容。",
   "Only the server’s owners and admins can change this.": "只有服务器的所有者和管理员可以更改此项。",
-  "Region": "地区",
-  "Place": "地点",
   "Use mine ({zone})": "使用我的（{zone}）",
   "It’s {time} there now ({offset}).": "那里现在是 {time}（{offset}）。",
   "Times and days on every page are shown in it. Changing it loses nothing.": "所有页面上的时间和日期都按此时区显示。更改它不会丢失任何内容。",

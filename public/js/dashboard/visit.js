@@ -59,7 +59,7 @@ export async function mountVisit(host, tools) {
 
   const latest = await api('/api/chat?limit=30').catch(() => ({ messages: [], max_id: 0 }));
   let maxId = latest.max_id ?? 0, feed = latest.messages.filter(happened);
-  const seconds = () => Date.now() / 1000;
+  const seconds = () => tools.now() / 1000; // by the server's clock (app.js)
   const now = (chat) => {
     const players = tools.online().map((p) => ({ name: p.name, uuid: p.uuid, since: p.start_ts ?? seconds() }));
     return { online: players.length, players, feed, chat, now: seconds() };

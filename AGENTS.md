@@ -290,7 +290,7 @@ old single-server database, which nothing reads any more.
   routes: `#/` (Activity), `#/player/<uuid>`, `#/chat`, `#/combat`, `#/live`, `#/admin/<section>`, and extension
   pages `#/<extension id>`. Routing is near "routing & refresh".
 - Times show in the server's zone (`TZ_NAME`), via the time helpers at the top of app.js. The place-based time zone
-  picker (region, then place, "Use mine", the time there now) is in "Admin → Server: the time zone"; the site
+  picker (a searchable list by region, "Use mine", the time there now) is in "Admin → Server: the time zone"; the site
   analytics page has a copy.
 - Languages (src/pages/lang.js, docs/HOW-IT-WORKS.md → Languages): visitor-facing words in app.js go through `L('English text', { vars })`,
   counts through `Ln(n, 'one form', 'other form')`, and stats.html's words are translated at startup. A new or

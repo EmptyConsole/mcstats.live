@@ -267,8 +267,6 @@ window.MCS_ADMIN_I18N = { lang: 'tr', strings: {
   "Season {n} hasn’t started yet, so another can’t be made. Change when it starts above, or remove it.": "Sezon {n} henüz başlamadı, bu yüzden başka bir sezon oluşturulamaz. Yukarıdan başlangıcını değiştir ya da kaldır.",
   "A new season gives the main page a fresh start and keeps this one as an archive. Nothing recorded is ever deleted by changing seasons.": "Yeni bir sezon ana sayfaya yeni bir başlangıç verir ve bunu arşiv olarak saklar. Sezon değiştirmek kaydedilen hiçbir şeyi silmez.",
   "Only the server’s owners and admins can change this.": "Bunu yalnızca sunucunun sahipleri ve yöneticileri değiştirebilir.",
-  "Region": "Bölge",
-  "Place": "Yer",
   "Use mine ({zone})": "Benimkini kullan ({zone})",
   "It’s {time} there now ({offset}).": "Orada saat şu an {time} ({offset}).",
   "Times and days on every page are shown in it. Changing it loses nothing.": "Her sayfadaki saatler ve günler bununla gösterilir. Değiştirmek hiçbir şey kaybettirmez.",

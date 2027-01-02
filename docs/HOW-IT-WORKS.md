@@ -2130,6 +2130,9 @@ it back; Liveview's own fullscreen doesn't count.
 - Times are shown in each server's `TZ_NAME` setting (UTC until it's set), or in each viewer's own browser zone
   unless `TZ_VIEWER` is switched off (it's on by default). Unless `TZ_PICK` is switched off, the footer has a Time zone menu where viewers pick the
   server's zone, their own or any place; the pick is kept in their browser (`localStorage` `mcs-tz`) for every server.
+  Every time zone menu (the footer's, Admin → Server's, /new's) has a search box.
+- What's "now" goes by the server's clock, not the device's: `/api/status` says the time (`now`), and app.js keeps how far
+  the device is from it (`clockOff`), so a device set to the wrong time still shows who's online.
 
 ## Notes
 

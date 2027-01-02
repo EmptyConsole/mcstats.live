@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-02 · automagicle
+## 2027-01-02 · automagicle · 2x commits
+
+### Server pages: fixed “no data” when a device’s clock is wrong, and time zone menus have a search box
+
+#### Website
+
+- A phone or computer set to the wrong time no longer shows “No data since 1h ago” while players are online: the pages go by the server’s clock.
+- The time zone menus in the footer and on **Admin → Server** have a search box. On Admin → Server it’s one list of every place, instead of a region and then a place.
 
 ### Liveview: fixed rain showing as solid blue lines on old worlds
 

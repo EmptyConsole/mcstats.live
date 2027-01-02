@@ -417,6 +417,8 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "Other": "其他",
   "Activity": "活动",
   "Find a player": "查找玩家",
+  "Find a time zone": "查找时区",
+  "Nothing matches.": "没有匹配项。",
   "Name": "名字",
   "Peak today": "今日峰值",
   "players at once": "人同时在线",

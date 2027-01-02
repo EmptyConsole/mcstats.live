@@ -10,7 +10,8 @@
 //              that number after it, on the button too (how many are on each of a network's servers).
 //              An option with data-tint is a box of that color in the list (the changelog's tags).
 //              A select with data-search has a search box at the top of its list, for long lists (time zones): what's
-//              typed narrows the list to the options whose label has every word typed, in any order.
+//              typed narrows the list to the options whose label has every word typed, in any order. data-none is what it says
+//              when nothing does, for a page in another language.
 //   Language   mcstatsUI.setLang(code): keeps the visitor's own language (the menus in a server's footer and the
 //              landing page's top bar) in the site-wide cookie the Worker reads (src/pages/lang.js), or forgets it (null).
 //   Mod jars   mcstatsUI.modDownload(downloads, { suggested, latest, edition }): the mod's download, as on /mod,
@@ -143,6 +144,7 @@
     btn.setAttribute('aria-controls', list.id);
     render();
     place();
+    activate(open.active, true); // now that the list has its height: what's picked is in view
     open.search?.focus({ preventScroll: true }); // focusing mustn't scroll the page, which closes the list
   }
   // Does an option's label have every word typed in the search box? (A zone's underscores count as spaces.)
@@ -182,7 +184,7 @@
       items.push(item);
       list.append(item);
     });
-    if (search && !items.length) list.append(Object.assign(document.createElement('div'), { className: 'mc-select-none', textContent: 'Nothing matches.' }));
+    if (search && !items.length) list.append(Object.assign(document.createElement('div'), { className: 'mc-select-none', textContent: sel.dataset.none || 'Nothing matches.' }));
     open.items = items;
     // the highlighted option: the one picked if it's still listed, else the first that is
     const shown = items.filter((x) => x.getAttribute('aria-disabled') !== 'true').map((x) => Number(x.dataset.i));

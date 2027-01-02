@@ -417,6 +417,8 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "Other": "Diğer",
   "Activity": "Etkinlik",
   "Find a player": "Oyuncu bul",
+  "Find a time zone": "Saat dilimi bul",
+  "Nothing matches.": "Eşleşen bir şey yok.",
   "Name": "Ad",
   "Peak today": "Bugünkü zirve",
   "players at once": "oyuncu aynı anda",

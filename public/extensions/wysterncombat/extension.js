@@ -306,7 +306,7 @@
     svg.addEventListener('pointerleave', () => { guide.setAttribute('visibility', 'hidden'); hideTip(); });
     box.replaceChildren(svg);
   }
-  const nowTs = () => Math.floor(Date.now() / 1000);
+  const nowTs = () => Math.floor((window.mcsNow?.() ?? Date.now()) / 1000);
 
   function wantedCard(name, box) {
     const draw = (d) => {

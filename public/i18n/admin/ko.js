@@ -267,8 +267,6 @@ window.MCS_ADMIN_I18N = { lang: 'ko', strings: {
   "Season {n} hasn’t started yet, so another can’t be made. Change when it starts above, or remove it.": "시즌 {n}이(가) 아직 시작되지 않아 다른 시즌을 만들 수 없습니다. 위에서 시작 시각을 바꾸거나 삭제하세요.",
   "A new season gives the main page a fresh start and keeps this one as an archive. Nothing recorded is ever deleted by changing seasons.": "새 시즌은 메인 페이지를 새로 시작하고 이 시즌을 보관 기록으로 남깁니다. 시즌을 바꿔도 기록된 내용은 절대 삭제되지 않습니다.",
   "Only the server’s owners and admins can change this.": "서버의 소유자와 관리자만 이것을 바꿀 수 있습니다.",
-  "Region": "지역",
-  "Place": "장소",
   "Use mine ({zone})": "내 것 사용({zone})",
   "It’s {time} there now ({offset}).": "그곳은 지금 {time}({offset})입니다.",
   "Times and days on every page are shown in it. Changing it loses nothing.": "모든 페이지의 시간과 날짜가 이 시간대로 표시됩니다. 바꿔도 잃는 것은 없습니다.",

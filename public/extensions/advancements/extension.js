@@ -295,7 +295,7 @@
       tile('Left', done ? 'Done' : String(left), done ? `finished ${when(latest.at)}` : left ? `${started} started` : 'every one earned'),
       tile('Latest', latest ? ago(latest.at) : '–', latest ? (shared ? latest.a.title : `${latest.a.title} · ${shownName(latest.p.name)}`) : 'nothing earned yet', true),
       shared
-        ? tile('Last 24 hours', String(c.recent.filter((r) => r.first && r.at > Date.now() / 1000 - 86400).length), 'earned')
+        ? tile('Last 24 hours', String(c.recent.filter((r) => r.first && r.at > (window.mcsNow?.() ?? Date.now()) / 1000 - 86400).length), 'earned')
         : tile('Players', String(c.people.length), c.people.length === 1 ? 'has earned one' : 'have earned one'));
 
     /* the game's advancements screen, one of its tabs at a time */

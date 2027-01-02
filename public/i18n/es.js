@@ -417,6 +417,8 @@ window.MCS_I18N = { lang: 'es', strings: {
   "Other": "Otras",
   "Activity": "Actividad",
   "Find a player": "Buscar jugador",
+  "Find a time zone": "Buscar zona horaria",
+  "Nothing matches.": "Nada coincide.",
   "Name": "Nombre",
   "Peak today": "Máximo hoy",
   "players at once": "jugadores a la vez",

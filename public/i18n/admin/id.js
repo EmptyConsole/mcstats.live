@@ -267,8 +267,6 @@ window.MCS_ADMIN_I18N = { lang: 'id', strings: {
   "Season {n} hasn’t started yet, so another can’t be made. Change when it starts above, or remove it.": "Musim {n} belum dimulai, jadi musim lain tidak bisa dibuat. Ubah kapan dimulainya di atas, atau hapus.",
   "A new season gives the main page a fresh start and keeps this one as an archive. Nothing recorded is ever deleted by changing seasons.": "Musim baru memberi halaman utama awal yang baru dan menyimpan yang ini sebagai arsip. Mengganti musim tidak pernah menghapus apa pun yang tercatat.",
   "Only the server’s owners and admins can change this.": "Hanya pemilik dan admin server yang bisa mengubah ini.",
-  "Region": "Wilayah",
-  "Place": "Tempat",
   "Use mine ({zone})": "Pakai milikku ({zone})",
   "It’s {time} there now ({offset}).": "Di sana sekarang pukul {time} ({offset}).",
   "Times and days on every page are shown in it. Changing it loses nothing.": "Waktu dan hari di setiap halaman ditampilkan dalam zona ini. Mengubahnya tidak menghilangkan apa pun.",

@@ -5576,7 +5576,7 @@ function addAction(msg) {
     if (seenActions.has(msg.id)) return;
     seenActions.add(msg.id);
   }
-  msg.time = typeof msg.time === 'number' ? msg.time : Date.now();
+  msg.time = typeof msg.time === 'number' ? msg.time : clockNow();
   actions.push(msg);
   if (actions.length > 1000) actions.splice(0, actions.length - 1000);
   if (currentView !== 'log' && (msg.kind === 'chat' || msg.kind === 'death')) { unseen++; paintBadge(); }
@@ -6089,13 +6089,15 @@ function wrapSegs(segs, width) {
     return out;
   });
 }
+// The time now by the server's clock where app.js has it: a device set an hour ahead would find every line long gone.
+const clockNow = () => window.mcsNow?.() ?? Date.now();
 function chatRow(segs, width, time) {
   const scale = chatScale(), s = scale === GUI ? 2 : Math.max(2, Math.round(scale * (window.devicePixelRatio || 1)));
   const c = document.createElement('canvas');
   c.width = (width + 8) * s; c.height = CHAT_ROW * s;
   drawText(c.getContext('2d'), segs, 4, 0, s, { shadow: true });
   c.style.width = (width + 8) * scale + 'px'; c.style.height = CHAT_ROW * scale + 'px';
-  const age = Date.now() - time;
+  const age = clockNow() - time;
   if (age >= CHAT_SHOW_MS) c.classList.add('gone');
   else setTimeout(() => c.classList.add('gone'), Math.max(0, CHAT_SHOW_MS - 1000 - age));
   return c;
@@ -6108,7 +6110,7 @@ function redrawChat() {
   chatLines.replaceChildren(...chatEntries.flatMap((e) => rowsFor(e, width)));
   layoutChat();
 }
-function pushChat(segs, time = Date.now()) {
+function pushChat(segs, time = clockNow()) {
   if (!segs || !segs.length) return;
   const entry = { segs, time };
   chatEntries.push(entry);

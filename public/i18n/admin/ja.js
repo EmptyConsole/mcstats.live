@@ -267,8 +267,6 @@ window.MCS_ADMIN_I18N = { lang: 'ja', strings: {
   "Season {n} hasn’t started yet, so another can’t be made. Change when it starts above, or remove it.": "シーズン {n} がまだ始まっていないため、別のシーズンは作れません。上で開始時刻を変えるか、削除してください。",
   "A new season gives the main page a fresh start and keeps this one as an archive. Nothing recorded is ever deleted by changing seasons.": "新しいシーズンはメインページを新たに始め、このシーズンはアーカイブとして残します。シーズンを切り替えても記録済みのデータは決して削除されません。",
   "Only the server’s owners and admins can change this.": "これを変更できるのはサーバーのオーナーと管理者だけです。",
-  "Region": "地域",
-  "Place": "場所",
   "Use mine ({zone})": "自分のものを使う（{zone}）",
   "It’s {time} there now ({offset}).": "現地はいま {time}（{offset}）。",
   "Times and days on every page are shown in it. Changing it loses nothing.": "すべてのページの時刻と日付はこのゾーンで表示されます。変えても何も失われません。",

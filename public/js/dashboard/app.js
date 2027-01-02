@@ -247,7 +247,19 @@ function hourInfo(ts) {
   return v;
 }
 
-const nowSec = () => Math.floor(Math.min(Date.now() / 1000, clockStop));
+// The time now by the server's clock, not the device's, which can be set wrong: an hour ahead, everything that just came in
+// would look an hour old ("No data since 1h ago"). /api/status says what time it is there (its now), and
+// clockOff is how far this device is from that, left at 0 when it's only the few seconds an answer can take.
+let clockOff = 0;
+const CLOCK_SLACK_MS = 10_000;
+function setClock(now) {
+  if (!Number.isFinite(now)) return; // (the sample data, which goes by this device)
+  const off = now * 1000 - Date.now();
+  clockOff = Math.abs(off) > CLOCK_SLACK_MS ? off : 0;
+}
+const nowMs = () => Date.now() + clockOff;
+window.mcsNow = nowMs; // for liveview.js, a script of its own
+const nowSec = () => Math.floor(Math.min(nowMs() / 1000, clockStop));
 const todayStr = () => hourInfo(nowSec()).date;
 
 function addDays(d, n) {
@@ -3189,19 +3201,17 @@ $('#auth-tag-btn').addEventListener('keydown', (e) => { if (e.key === 'Escape') 
 // every other place by region. The pick is kept in this browser (tzPick) and the page loads again in it.
 function tzPicker() {
   const mine = ownTz(), pick = tzPick();
-  const select = el('select', { class: 'tile-select foot-tz-select', 'aria-label': L('Time zone') },
+  const select = el('select', { class: 'tile-select foot-tz-select', 'aria-label': L('Time zone'), 'data-search': L('Find a time zone'), 'data-none': L('Nothing matches.') },
     el('option', { value: 'server', text: L('Server’s: {zone}', { zone: tzName(serverTz) }) }),
     // the list says it's this browser's zone; the button, once it's picked, just names it
     ...(mine ? [el('option', { value: 'auto', text: L('Mine: {zone}', { zone: tzName(mine) }), 'data-short': tzName(mine) })] : []));
   const regions = tzRegions(serverTz, ...(mine ? [mine] : []), ...(pick.includes('/') ? [pick] : []));
-  for (const [region, zones] of Object.entries(regions)) {
-    select.append(el('optgroup', { label: region }, ...zones.map((z) => el('option', { value: z, text: region === 'UTC' ? 'UTC' : tzLabel(z.slice(region.length + 1)) }))));
-  }
+  select.append(...tzGroups(regions));
   // what's shown now: a place picked by hand, else the server's or this browser's (as picked, or as the server says)
   select.value = pick && pick !== 'server' && pick !== 'auto' ? pick : pick || (TZ === serverTz ? 'server' : 'auto');
   if (!select.value) select.value = 'server';
   // a place picked by hand reads with its clock's name too, like the two at the top
-  else if (select.value.includes('/') || select.value === 'UTC') select.selectedOptions[0].textContent = tzName(select.value);
+  else if (select.value.includes('/') || select.value === 'UTC') select.selectedOptions[0].dataset.short = tzName(select.value);
   select.addEventListener('change', () => {
     try { localStorage.setItem(TZ_KEY, select.value); } catch { /* private browsing: just this once */ }
     // every day, hour and range on the page moves with it: load it again in the new zone
@@ -4511,7 +4521,7 @@ $('#lb-afk').addEventListener('change', (e) => {
 
 async function loadStatus() {
   loadOwnHeads();
-  [state.status] = await Promise.all([api('/api/status'), rosterLoad]);
+  [state.status] = await Promise.all([api('/api/status').then((st) => { setClock(st.now); return st; }), rosterLoad]);
   const season = state.status.season;
   if (season?.ended && season.end) {
     clockStop = season.end - 1; // its end is the next season's first moment
@@ -7151,7 +7161,7 @@ async function sendChat() {
   compose.sending = true;
   // (after: the newest message when it was sent; its logged copy comes after that)
   const backend = isNetwork() ? BK.on ?? '*' : ''; // the server it goes to, on a network ('*': all of them)
-  const p = { name: me.admin ? null : me.ign, admin: !!me.admin, text, backend, ts: Date.now(), sent: false, fresh: true, after: chat.maxId };
+  const p = { name: me.admin ? null : me.ign, admin: !!me.admin, text, backend, ts: nowMs(), sent: false, fresh: true, after: chat.maxId };
   chatInput.value = '';
   updateComposeCount();
   if (chat.moreAfter) await loadChatLatest().catch(() => {});
@@ -8122,6 +8132,7 @@ const search = {
 const SEARCH_PAGE = 100;
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 $('#sf-from').dataset.search = L('Find a player');
+$('#sf-from').dataset.none = L('Nothing matches.');
 $('#search-kbd').textContent = isMac ? '⌘F' : 'Ctrl F';
 
 const searching = () => !!(search.q.trim() || search.from || search.kind);
@@ -10191,7 +10202,7 @@ async function showVisit() {
   const host = $('#view-live');
   if (!state.status) await loadStatus().catch(() => {}); // the pill at the top of every page, and who's online
   visit ??= import('/js/dashboard/visit.js').then((m) => m.mountVisit(host, {
-    api, el, L, Ln, headImg, playerLink, lineParts, dur, clock, online: () => (state.status ? onlineNow().online : []), shown: () => !host.hidden,
+    api, el, L, Ln, headImg, playerLink, lineParts, dur, clock, now: nowMs, online: () => (state.status ? onlineNow().online : []), shown: () => !host.hidden,
   }));
   try {
     if (!(await visit)) visit = null; // looked at again when the tab's opened again
@@ -10614,11 +10625,14 @@ function tzRegions(...also) {
   out.UTC = ['UTC'];
   return out;
 }
+// Those regions as a dropdown's groups, each place under its region; one that's picked reads in full on the button.
+const tzGroups = (regions) => Object.entries(regions).map(([region, zones]) => el('optgroup', { label: region },
+  ...zones.map((z) => el('option', { value: z, text: region === 'UTC' ? 'UTC' : tzLabel(z.slice(region.length + 1)), 'data-short': tzLabel(z) }))));
 // The time there now and how far it is from UTC: { time: 'Fri 4:19 PM', offset: 'UTC−8', odd } (odd: not a whole
 // number of hours from UTC). null for a zone this browser doesn't know.
 function tzNow(tz) {
   try {
-    const now = new Date();
+    const now = new Date(nowMs());
     const time = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(now);
     const gmt = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'shortOffset' }).formatToParts(now).find((x) => x.type === 'timeZoneName')?.value || 'GMT';
     return { time, offset: gmt.replace('GMT', 'UTC').replace('-', '−'), odd: gmt.includes(':') };
@@ -11196,7 +11210,7 @@ function renderServerAdmin(focusKey) {
     el('div', { class: 'card-head' }, el('h2', { text: title }), sub ? el('span', { class: 'card-sub', text: sub }) : null),
     el('div', { class: 'srv-fields' }, ...kids));
 
-  /* ---- the time zone: a region, then a place in it ---- */
+  /* ---- the time zone: one list of every place by region, with a search box ---- */
   const mine = browserTz();
   const regions = tzRegions(f.tz, ...(mine ? [mine] : []));
   const select = (key, label, options, value, pick) => {
@@ -11206,20 +11220,14 @@ function renderServerAdmin(focusKey) {
     box.addEventListener('change', () => pick(box.value));
     return box;
   };
-  const region = tzRegion(f.tz);
-  const regionBox = select('srv:tz-region', LA('Region'), Object.keys(regions).map((r) => [r, r]), region, (r) => {
-    // a new region starts at this browser's own place when it's in there, else its first
-    f.tz = mine && tzRegion(mine) === r ? mine : regions[r][0];
-    redraw('srv:tz-place');
-  });
-  const placeBox = region === 'UTC' ? null : select('srv:tz-place', LA('Place'), regions[region].map((z) => [z, tzLabel(z.slice(region.length + 1))]), f.tz, (z) => {
-    f.tz = z;
-    redraw('srv:tz-place');
-  });
+  const tzBox = el('select', { class: 'adm-input srv-tz-select', 'aria-label': LA('Time zone'), 'data-fk': 'srv:tz',
+    'data-search': L('Find a time zone'), 'data-none': L('Nothing matches.') }, ...tzGroups(regions));
+  tzBox.value = f.tz;
+  tzBox.addEventListener('change', () => { f.tz = tzBox.value; redraw('srv:tz'); });
   const there = tzNow(f.tz);
   const useMine = mine && mine !== f.tz ? el('button', { type: 'button', class: 'btn btn-quiet', text: LA('Use mine ({zone})', { zone: tzLabel(mine) }), 'data-fk': 'srv:tz-mine' }) : null;
-  useMine?.addEventListener('click', () => { f.tz = mine; redraw('srv:tz-place'); });
-  const tzField = field(LA('Time zone'), el('div', { class: 'srv-row srv-tz' }, regionBox, placeBox, useMine),
+  useMine?.addEventListener('click', () => { f.tz = mine; redraw('srv:tz'); });
+  const tzField = field(LA('Time zone'), el('div', { class: 'srv-row srv-tz' }, tzBox, useMine),
     [there ? LA('It’s {time} there now ({offset}).', there) : '', LA('Times and days on every page are shown in it. Changing it loses nothing.'),
       there?.odd ? LA('This zone isn’t a whole number of hours from UTC, so hours and days on the charts sit up to 45 minutes off.') : ''].filter(Boolean).join(' '), 'tz');
 
@@ -14661,7 +14669,7 @@ function hideLikeThis(m, row, e) {
   const go = async () => {
     if (match.value !== 'any' && !input.value.trim()) { input.focus(); return; }
     if (match.value === 'any') onlyKind.checked = true; // never every message of every kind
-    const rule = { action: 'hide', kind: onlyKind.checked ? m.kind : null, match: match.value, text: input.value, from_ms: past.checked ? null : Date.now(), to_ms: null };
+    const rule = { action: 'hide', kind: onlyKind.checked ? m.kind : null, match: match.value, text: input.value, from_ms: past.checked ? null : nowMs(), to_ms: null };
     closeAdminMenu();
     let res;
     try {
@@ -15877,7 +15885,7 @@ function renderExpiryNote() {
   if (!box || !x?.deletes_at) return;
   const day = (ts) => fmt(ts, { month: 'long', day: 'numeric' });
   const link = (href, text) => el('a', { href, text });
-  box.classList.toggle('mod-update-urgent', x.deletes_at - Date.now() / 1000 < 7 * 86400);
+  box.classList.toggle('mod-update-urgent', x.deletes_at - nowMs() / 1000 < 7 * 86400);
   box.replaceChildren(el('div', { class: 'mod-update-text' },
     el('strong', { text: LA('{name}’s stats will be deleted on {date}.', { name: MCS.name || MCS.slug, date: day(x.deletes_at) }) }), ' ',
     LA('Its mod was last heard from on {date}. Once it connects again, nothing is deleted. We only remove pages nobody uses, to save space.', { date: day(x.since) }), ' ',

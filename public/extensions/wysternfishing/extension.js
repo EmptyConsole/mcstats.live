@@ -45,7 +45,7 @@
       return;
     }
     const W = Math.max(220, Math.floor(box.clientWidth || 420)), H = 132, T = 8, B = 16;
-    const now = Math.floor(Date.now() / 1000);
+    const now = Math.floor((window.mcsNow?.() ?? Date.now()) / 1000);
     const t0 = pts[0][0], t1 = Math.max(now, pts.at(-1)[0], t0 + 3600);
     const lo = Math.min(...pts.map(([, v]) => v)), hi = Math.max(lo + 1, ...pts.map(([, v]) => v));
     const x = (t) => ((t - t0) / (t1 - t0)) * W;

@@ -417,6 +417,8 @@ window.MCS_I18N = { lang: 'id', strings: {
   "Other": "Lainnya",
   "Activity": "Aktivitas",
   "Find a player": "Cari pemain",
+  "Find a time zone": "Cari zona waktu",
+  "Nothing matches.": "Tidak ada yang cocok.",
   "Name": "Nama",
   "Peak today": "Puncak hari ini",
   "players at once": "pemain sekaligus",
