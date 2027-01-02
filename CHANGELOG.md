@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-02 · ShyGuyGameDev · 2x commits
+## 2027-01-02 · ShyGuyGameDev · 3x commits
+
+### Landing page: search engines list it as a free Minecraft server status tracker
+
+#### Website
+
+- In search results, link previews and the browser tab, mcstats.live is now titled “Free Minecraft Server Status Tracker & Stats”, and its description starts with checking whether any server is up. The page itself looks the same.
 
 ### Admin → Extensions: search the extensions, now listed alphabetically
 
