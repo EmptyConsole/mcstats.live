@@ -60,6 +60,24 @@ describe('the census of the servers', () => {
       census: { counted: 2, failed: 0, missing: 0 },
     });
     expect(d.history.servers.reduce((n, [, k]) => n + k, 0)).toBe(2);
+    // split by when each was linked, and when it went quiet: 7 days after its mod was last heard from
+    const sum = (list) => list.reduce((n, [, k]) => n + k, 0);
+    expect([sum(d.history.servers_linked), sum(d.history.servers_quiet)]).toEqual([2, 0]);
+    const t = Math.floor(Date.now() / 1000), id = (await env.DIRECTORY.prepare("SELECT id FROM servers WHERE slug = 'sa-alpha'").first('id'));
+    const was = await env.DIRECTORY.prepare('SELECT s.created_at, s.linked_at, c.data FROM servers s JOIN server_census c ON c.server_id = s.id WHERE s.id = ?').bind(id).first();
+    const put = (made, linkedAt, last) => env.DIRECTORY.batch([
+      env.DIRECTORY.prepare('UPDATE servers SET created_at = ?, linked_at = ? WHERE id = ?').bind(made, linkedAt, id),
+      env.DIRECTORY.prepare("UPDATE server_census SET data = json_set(data, '$.last_upload_at', ?) WHERE server_id = ?").bind(last, id),
+      env.DIRECTORY.prepare('DELETE FROM server_usage WHERE server_id = ?').bind(id)]);
+    const utc = (ts) => new Date(ts * 1000).toISOString().slice(0, 10);
+    await put(t - 40 * 86400, t - 30 * 86400, t - 20 * 86400);
+    const h = (await data(op)).history;
+    expect(h.servers_linked).toContainEqual([utc(t - 30 * 86400), 1]);
+    expect(h.servers_quiet).toEqual([[utc(t - 13 * 86400), 1]]);
+    await put(t - 40 * 86400, null, null);
+    const never = (await data(op)).history;
+    expect([sum(never.servers_linked), sum(never.servers_quiet)]).toEqual([1, 0]);
+    await put(was.created_at, was.linked_at, JSON.parse(was.data).last_upload_at);
     // the page's own visit keeps today's snapshot up to date
     expect(d.snapshots.at(-1)[0]).toBe(today());
     expect(d.snapshots.at(-1)[1]).toMatchObject({ servers: 2, accounts: 4 });

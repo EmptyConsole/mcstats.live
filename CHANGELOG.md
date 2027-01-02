@@ -24,7 +24,15 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · automagicle · 3x commits
+## 2027-01-01 · automagicle · 4x commits
+
+### Site analytics: the Servers chart is split into active, never linked and inactive
+
+#### Website
+
+- Internal → Site analytics: the **Servers** chart under Growth stacks **Active**, **Never linked** and **Inactive** servers, each in its own color. The arrows beside each name change the order.
+- **Show as 100%** draws each as its share of all servers, and **Split by activity** can be switched off. Your choices are remembered in your browser.
+- Fixed: hovering over the Accounts and Servers charts showed “nullnull” when no baseline was set.
 
 ### Servers and limits: Inactive is orange-red, so it stands apart from Never linked
 

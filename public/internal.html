@@ -67,6 +67,14 @@
     .sa-note.sa-lead { margin: 0 0 14px; max-width: 104ch; text-wrap: balance; } /* under a section's heading, about the boxes below it */
     .sa-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--ink-2); margin: 0 0 6px; }
     .sa-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .sa-split { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0 0 8px; }
+    .sa-split .adm-check { color: var(--ink-2); }
+    .sa-split .sa-legend { margin: 0 0 0 auto; }
+    .sa-move { width: 20px; height: 20px; padding: 0; border: 0; background: var(--surface-2); color: var(--ink-2); font: 600 12px/1 var(--font); cursor: pointer; }
+    .sa-move + .sa-move { margin-left: -4px; }
+    .sa-move:hover:not(:disabled) { color: var(--ink); background: var(--raise); }
+    .sa-move:disabled { opacity: .35; cursor: default; }
+    .sa-move:focus-visible { outline: 2px solid var(--series-1); outline-offset: 1px; }
     .sa-key { width: 10px; height: 10px; flex: none; }
     .sa-key.line { width: 14px; height: 2px; }
     .sa-key.edge { box-shadow: 0 0 0 1px var(--muted); }

@@ -39,12 +39,20 @@ async function baselines(env) {
 }
 
 // New accounts, servers and Discord links per UTC day, all time: the growth charts add them up.
+// servers_linked and servers_quiet split the servers the way Servers and limits does: never linked until the day its mod first sent
+// something, active from then on, and inactive from 7 days after it last did. Only the last time is known, so a quiet spell that
+// ended isn't in the past.
 async function history(env) {
   const db = env.DIRECTORY;
+  const linked = 'MAX(s.linked_at, s.created_at)';
+  const heard = `MAX(${linked}, COALESCE(json_extract(c.data, '$.last_upload_at'), 0), COALESCE((SELECT MAX(json_extract(u.data, '$.heard')) FROM server_usage u WHERE u.server_id = s.id), 0))`;
+  const split = (at, where) => db.prepare(`SELECT date(${at}, 'unixepoch') AS day, COUNT(*) AS n FROM servers s LEFT JOIN server_census c ON c.server_id = s.id
+    WHERE s.linked_at IS NOT NULL AND ${where} GROUP BY day ORDER BY day`);
   const per = (table, col) => db.prepare(`SELECT date(${col}, 'unixepoch') AS day, COUNT(*) AS n FROM ${table} GROUP BY day ORDER BY day`);
-  const [accounts, servers, discord] = await db.batch([per('accounts', 'created_at'), per('servers', 'created_at'), per('discord_guilds', 'linked_at')]);
+  const [accounts, servers, discord, first, quiet] = await db.batch([per('accounts', 'created_at'), per('servers', 'created_at'), per('discord_guilds', 'linked_at'),
+    split(linked, '1'), split(`${heard} + 604800`, `${heard} + 604800 <= unixepoch()`)]);
   const pairs = (r) => r.results.map((x) => [x.day, x.n]);
-  return { accounts: pairs(accounts), servers: pairs(servers), discord: pairs(discord) };
+  return { accounts: pairs(accounts), servers: pairs(servers), discord: pairs(discord), servers_linked: pairs(first), servers_quiet: pairs(quiet) };
 }
 
 // Who set the time zone and when: { by, at }, or null while it's never been set (UTC).

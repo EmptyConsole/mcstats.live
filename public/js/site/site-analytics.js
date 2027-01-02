@@ -103,7 +103,7 @@
   const tip = h('div', { class: 'tooltip', role: 'status', hidden: true });
   document.body.append(tip);
   function showTip(x, y, content) {
-    tip.replaceChildren(...content);
+    tip.replaceChildren(...[content].flat().filter((x) => x != null));
     tip.hidden = false;
     const r = tip.getBoundingClientRect();
     let left = x + 14, top = y + 14;
@@ -133,11 +133,11 @@
   }
   function chart(spec) {
     const box = h('div', { class: `sa-chart${spec.short ? ' short' : ''}` });
-    const wrap = h('div', {}, legend(spec.series), box);
+    const wrap = h('div', {}, spec.legend ?? legend(spec.series), box);
     const draw = () => drawChart(box, spec);
     box._draw = draw;
     // how much of each color is in it, for the page's pixels (internalpixels.js): all its bars, or where each line ends
-    box.mcsMix = () => spec.series.filter((x) => !x.dash).map((x) => [x.color, x.kind === 'bar' ? x.values.reduce((a, v) => a + (v || 0), 0) : x.values.findLast((v) => v != null) ?? 0]);
+    box.mcsMix = () => spec.series.filter((x) => !x.dash).map((x) => [x.color, x.kind === 'bar' ? x.values.reduce((a, v) => a + (v || 0), 0) : (x.raw ?? x.values).findLast((v) => v != null) ?? 0]);
     charts.add(box);
     new ResizeObserver(() => draw()).observe(box);
     return wrap;
@@ -168,6 +168,7 @@
       for (const l of lines) top = Math.max(top, l.values[i] ?? 0);
     }
     let { max: yMax, step } = scaleFor(top);
+    if (spec.percent) { yMax = 100; step = 25; }
     if (spec.cap && yMax > spec.cap) { yMax = spec.cap; step = scaleFor(spec.cap).step; }
     const over = top > yMax; // only when it's capped
     const y = (v) => padT + ph - (v / yMax) * ph;
@@ -180,7 +181,7 @@
       const yy = Math.round(y(v)) + 0.5;
       svg.append(s('line', { x1: padL, x2: W - padR, y1: yy, y2: yy, stroke: v === 0 ? css('--axis') : css('--grid'), 'stroke-width': 1 }));
       const t = s('text', { x: padL - 6, y: yy + 3.5, 'text-anchor': 'end' });
-      t.textContent = (v >= 10000 ? `${Math.round(v / 1000)}k` : v.toLocaleString('en-US')) + (over && v === yMax ? '+' : '');
+      t.textContent = (v >= 10000 ? `${Math.round(v / 1000)}k` : v.toLocaleString('en-US')) + (over && v === yMax ? '+' : spec.percent ? '%' : '');
       svg.append(t);
     }
     // x labels: about one per 70px, on whole steps
@@ -202,6 +203,13 @@
         svg.append(s('rect', { x: padL + band * i + gap / 2, y: y1, width: bw, height: Math.max(1, y0 - y1 - (base > 0 ? 2 : 0)), fill: b.color }));
         base += v;
       }
+    }
+    // areas, one on top of another: each from the one under it (base) up to its own line (values)
+    for (const a of lines.filter((l) => l.kind === 'area')) {
+      const xs = n === 1 ? [[padL, 0], [W - padR, 0]] : a.values.map((_, i) => [cx(i), i]).filter(([, i]) => a.values[i] != null);
+      if (!xs.length || a.values[xs[0][1]] == null) continue;
+      const at = (list) => list.map(([px, i, v]) => `${px},${y(v ?? a.values[i])}`).join('L');
+      svg.append(s('path', { d: `M${at(xs)}L${at(xs.map(([px, i]) => [px, i, a.base[i]]).reverse())}Z`, fill: a.color, 'fill-opacity': 0.28 }));
     }
     // lines
     for (const l of lines) {
@@ -279,6 +287,9 @@
   const view = {
     range: store.get('range', '90'),
     growth: { accounts: store.get('growth-accounts', 'total'), servers: store.get('growth-servers', 'total') },
+    split: store.get('servers-split', '1') !== '0', // the Servers chart by whether they're active, and as shares of them all
+    share: store.get('servers-share', '0') === '1',
+    stack: String(store.get('servers-stack', '')).split(','), // bottom first (stackOrder)
     devices: store.get('devices', 'd'),
     theme: store.get('theme-period', 'm'),
     window: store.get('people-window', '30'),
@@ -908,6 +919,35 @@
       title, change > 5 ? 'sa-up' : change <= 0 ? 'sa-down' : null);
   }
 
+  // What a server is on a day, as on Servers and limits and in its tags' colors.
+  const STATES = { active: ['Active', () => css('--series-1')], unlinked: ['Never linked', () => css('--warning')], inactive: ['Inactive', () => '#f4511e'] };
+  const stackOrder = () => [...new Set([...view.stack.filter((k) => Object.hasOwn(STATES, k)), ...Object.keys(STATES)])];
+
+  // The Servers chart's own controls: the split, its shares, and the order it's stacked in.
+  function splitControls(split, off) {
+    const redraw = (focus) => { render(); if (focus) main.querySelector(`[data-split="${focus}"]:not(:disabled)`)?.focus({ preventScroll: true }); };
+    const box = (key, name, text, disabled) => {
+      const e = h('input', { type: 'checkbox', 'data-split': key, disabled });
+      e.checked = view[key];
+      e.addEventListener('change', () => { view[key] = e.checked; store.set(name, e.checked ? '1' : '0'); redraw(key); });
+      return h('label', { class: 'adm-check', title: off ? 'Only with Total, not Above baseline' : null }, e, text);
+    };
+    const order = stackOrder();
+    const move = (i, by) => {
+      const next = [...order];
+      [next[i], next[i + by]] = [next[i + by], next[i]];
+      view.stack = next;
+      store.set('servers-stack', next.join(','));
+      const id = order[i];
+      redraw(`${id}:${i + by + by < 0 || i + by + by >= order.length ? -by : by}`);
+    };
+    const btn = (id, i, by) => h('button', { type: 'button', class: 'sa-move', 'data-split': `${id}:${by}`, disabled: i + by < 0 || i + by >= order.length, text: by < 0 ? '↓' : '↑',
+      title: by < 0 ? 'Move down' : 'Move up', 'aria-label': `Move ${STATES[id][0]} ${by < 0 ? 'down' : 'up'} in the chart`, onclick: () => move(i, by) });
+    return h('div', { class: 'sa-split' }, box('split', 'servers-split', 'Split by activity', off), box('share', 'servers-share', 'Show as 100%', off || !view.split),
+      // top first, as they're drawn
+      split ? h('div', { class: 'sa-legend' }, order.map((id, i) => h('span', {}, h('i', { class: 'sa-key', style: `background:${STATES[id][1]()}` }), STATES[id][0], btn(id, i, 1), btn(id, i, -1))).reverse()) : null);
+  }
+
   function growthCard(metric, days) {
     const name = metric === 'accounts' ? 'Accounts' : 'Servers';
     const mode = view.growth[metric];
@@ -921,11 +961,29 @@
       ? [{ label: 'Above baseline', color: css('--series-1'), values: above, kind: 'line' }]
       : [{ label: 'Total', color: css('--series-1'), values: totals, kind: 'line' },
         ...(hasBase ? [{ label: 'Baseline', values: base, kind: 'step', dash: true }] : [])];
+    // each day's servers by what they were: active is every linked one that hasn't gone quiet
+    const net = mode === 'net' && hasBase, split = metric === 'servers' && view.split && !net, share = split && view.share;
+    const counts = {};
+    if (split) {
+      const linked = cumulative(D.history.servers_linked, days), quiet = cumulative(D.history.servers_quiet, days);
+      Object.assign(counts, { active: linked.map((v, i) => v - quiet[i]), unlinked: totals.map((v, i) => Math.max(0, v - linked[i])), inactive: quiet });
+      let under = days.map(() => 0);
+      const areas = stackOrder().map((id) => {
+        const base = under;
+        under = base.map((v, i) => v + (share ? (totals[i] ? (counts[id][i] / totals[i]) * 100 : 0) : counts[id][i]));
+        // (no shares on a day with no servers)
+        const values = share ? under.map((v, i) => (totals[i] ? v : null)) : under;
+        return { label: STATES[id][0], color: STATES[id][1](), base, values, raw: counts[id], kind: 'area' };
+      });
+      series.splice(0, series.length, ...areas, ...(share ? [] : series.filter((x) => x.dash)));
+    }
     const c = chart({
-      label: `${name} over time`, days, series,
+      label: `${name} over time${split ? `, split into active, never linked and inactive${share ? ', as shares of them all' : ''}` : ''}`, days, series, percent: share,
+      legend: split ? (hasBase && !share ? h('div', { class: 'sa-legend' }, h('span', {}, h('i', { class: 'sa-key dash' }), 'Baseline')) : h('span')) : null,
       tip: (i) => [
         h('div', { class: 'sa-tip-day', text: dayLabel(days[i], true) }),
-        tipRow('Total', fmt(totals[i]), css('--series-1'), 'line'),
+        ...(split ? stackOrder().reverse().map((id) => tipRow(STATES[id][0], `${fmt(counts[id][i])} (${pct(counts[id][i], totals[i])})`, STATES[id][1]())) : []),
+        tipRow('Total', fmt(totals[i]), split ? null : css('--series-1'), 'line'),
         hasBase ? tipRow('Baseline', base[i] == null ? '–' : fmt(base[i]), null) : null,
         hasBase ? tipRow('Above baseline', base[i] == null ? '–' : fmt(totals[i] - base[i]), null) : null,
         tipRow(`New that day`, fmt(newByDay.get(days[i]) || 0), null),
@@ -934,7 +992,8 @@
     const control = hasBase
       ? seg([['total', 'Total'], ['net', 'Above baseline']], mode, (v) => { view.growth[metric] = v; store.set(`growth-${metric}`, v); render(); }, `${name} chart`)
       : null;
-    const el = card(name, mode === 'net' && hasBase ? 'Above the baseline you set' : hasBase ? 'Total, with your baseline dashed' : 'Total; set a baseline under Settings', c);
+    const el = card(name, mode === 'net' && hasBase ? 'Above the baseline you set' : hasBase ? 'Total, with your baseline dashed' : 'Total; set a baseline under Settings', metric === 'servers' ? splitControls(split, net) : null, c,
+      split ? h('p', { class: 'sa-note' }, 'Inactive: linked, but its mod hasn’t been heard from for 7 days. Only the last time each was heard from is known, so one that went quiet and came back counts as active all along. Deleted servers aren’t in the past either.') : null);
     if (control) $('.card-head', el).append(control);
     return el;
   }
