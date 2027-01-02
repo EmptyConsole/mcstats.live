@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · automagicle · 2x commits
+## 2027-01-01 · automagicle · 3x commits
+
+### Servers and limits: Inactive is orange-red, so it stands apart from Never linked
+
+#### Website
+
+- On Internal → Servers and limits → Servers, the **Inactive** tag is orange-red. **Never linked** stays yellow.
 
 ### Servers and limits: a Servers tab with creation dates and deletion status; Changelog: find a tag by typing, each in its color
 

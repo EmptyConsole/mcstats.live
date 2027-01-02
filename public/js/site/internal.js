@@ -171,7 +171,7 @@
   const unlinked = (s) => s.linked_at == null && !s.heard_at;
   const inactive = (s) => s.expiry?.kind === 'inactive' || (!unlinked(s) && !!s.heard_at && Date.now() / 1000 - s.heard_at > 7 * 86400);
   // [what its tag says, the tag's color, what that means]
-  const activity = (s) => (unlinked(s) ? ['Never linked', 'warn', 'Its mod has never sent anything'] : inactive(s) ? ['Inactive', 'warn', 'Its mod hasn’t been heard from for 7 days or more'] : ['Active', 'ok', 'Its mod was heard from in the last 7 days']);
+  const activity = (s) => (unlinked(s) ? ['Never linked', 'warn', 'Its mod has never sent anything'] : inactive(s) ? ['Inactive', 'quiet', 'Its mod hasn’t been heard from for 7 days or more'] : ['Active', 'ok', 'Its mod was heard from in the last 7 days']);
   function deletion(s) {
     const x = s.expiry;
     if (s.exempt) return ['Exempt', '', 'Never deleted for being unused'];
