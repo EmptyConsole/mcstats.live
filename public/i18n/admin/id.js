@@ -1434,6 +1434,7 @@ window.MCS_ADMIN_I18N = { lang: 'id', strings: {
   "Tell mods and admins who are on when someone is flagged": "Beri tahu moderator dan admin yang online saat seseorang ditandai",
   "In chat, with a link to the rewind. The player who was flagged isn’t told.": "Di chat, dengan tautan ke replay. Pemain yang ditandai tidak diberi tahu.",
   "a change is saved at once": "perubahan langsung disimpan",
+  "{place}, in {server}": "{place}, di {server}",
   "{by} recorded {name} on {when}, in {where}.": "{by} merekam {name} pada {when}, di {where}.",
   "{source} flagged {name} for {check} on {when}, in {where}, and {n} times in all.": "{source} menandai {name} karena {check} pada {when}, di {where}, total {n} kali.",
   "{source} flagged {name} for {check} on {when}, in {where}.": "{source} menandai {name} karena {check} pada {when}, di {where}.",

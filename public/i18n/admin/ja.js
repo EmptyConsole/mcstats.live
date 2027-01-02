@@ -1434,6 +1434,7 @@ window.MCS_ADMIN_I18N = { lang: 'ja', strings: {
   "Tell mods and admins who are on when someone is flagged": "誰かにフラグが付いたら、オンラインのモデレーターと管理者に知らせる",
   "In chat, with a link to the rewind. The player who was flagged isn’t told.": "チャットにリプレイへのリンク付きで届きます。フラグが付いた本人には知らされません。",
   "a change is saved at once": "変更はすぐに保存されます",
+  "{place}, in {server}": "{server} の{place}",
   "{by} recorded {name} on {when}, in {where}.": "{by} が {when} に{where}で {name} を記録しました。",
   "{source} flagged {name} for {check} on {when}, in {where}, and {n} times in all.": "{source} が {when} に{where}で {name} にフラグを付けました({check}、計 {n} 回)。",
   "{source} flagged {name} for {check} on {when}, in {where}.": "{source} が {when} に{where}で {name} にフラグを付けました({check})。",

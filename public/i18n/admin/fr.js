@@ -1434,6 +1434,7 @@ window.MCS_ADMIN_I18N = { lang: 'fr', strings: {
   "Tell mods and admins who are on when someone is flagged": "Prévenir les modérateurs et admins en ligne quand quelqu’un est signalé",
   "In chat, with a link to the rewind. The player who was flagged isn’t told.": "Dans le chat, avec un lien vers le replay. Le joueur signalé n’est pas prévenu.",
   "a change is saved at once": "les changements sont enregistrés aussitôt",
+  "{place}, in {server}": "{place}, sur {server}",
   "{by} recorded {name} on {when}, in {where}.": "{by} a enregistré {name} le {when}, dans {where}.",
   "{source} flagged {name} for {check} on {when}, in {where}, and {n} times in all.": "{source} a signalé {name} pour {check} le {when}, dans {where}, et {n} fois en tout.",
   "{source} flagged {name} for {check} on {when}, in {where}.": "{source} a signalé {name} pour {check} le {when}, dans {where}.",

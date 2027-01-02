@@ -1434,6 +1434,7 @@ window.MCS_ADMIN_I18N = { lang: 'uk', strings: {
   "Tell mods and admins who are on when someone is flagged": "Повідомляти модераторам і адмінам у мережі, коли когось позначено",
   "In chat, with a link to the rewind. The player who was flagged isn’t told.": "У чаті, з посиланням на повтор. Позначеному гравцеві не повідомляється.",
   "a change is saved at once": "зміни зберігаються одразу",
+  "{place}, in {server}": "{place}, {server}",
   "{by} recorded {name} on {when}, in {where}.": "Запис гравця {name}, {when} ({where}). Записує {by}.",
   "{source} flagged {name} for {check} on {when}, in {where}, and {n} times in all.": "{source}: позначка на {name} за {check}, {when} ({where}), усього разів: {n}.",
   "{source} flagged {name} for {check} on {when}, in {where}.": "{source}: позначка на {name} за {check}, {when} ({where}).",

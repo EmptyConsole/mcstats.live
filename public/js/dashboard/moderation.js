@@ -21,6 +21,10 @@ const seg = (label, options, now, pick) => {
   return box;
 };
 const dimension = (id) => ({ 'minecraft:overworld': LA('the Overworld'), 'minecraft:the_nether': LA('the Nether'), 'minecraft:the_end': LA('the End') }[id] || String(id || '').replace(/^.*:/, '').replace(/_/g, ' '));
+// The server of a network it happened on, by the name the network's admins gave it (or its id, when it's hidden from the pages
+// and they don't know its name). null on a single server.
+const serverName = (r) => (isNetwork() ? bkOf(r.backend)?.name || r.backend || null : null);
+const serverTag = (r) => bkTag(r.backend, { always: true }) ?? (serverName(r) ? el('span', { class: 'bk-tag', text: serverName(r) }) : null);
 const pretty = (id) => { const s = String(id || '').replace(/^.*:/, '').replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
 const length = (secs) => (secs >= 60 ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : LA('{n} s', { n: secs }));
 
@@ -74,7 +78,7 @@ const checksOf = (r) => [...new Set((r.checks ?? [r.check]).filter(Boolean).map(
 // (type: null to leave that filter out, for the counts beside the menu's choices)
 function found(type = view.type) {
   const words = plain(view.q).split(/\s+/).filter(Boolean);
-  const rows = view.data.rows.filter((r) => SHOWS[view.show][1](r) && (!type || typesOf(r).includes(type)) && words.every((w) => (r.words ??= plain([r.name, r.source_name, r.check, ...(r.checks || []), r.reason, r.by, r.kind, r.verdict && VERDICTS[r.verdict], r.backend, ...(r.groups || []).flatMap((g) => [g.id, groupName(g)])].join(' '))).includes(w)));
+  const rows = view.data.rows.filter((r) => SHOWS[view.show][1](r) && (!type || typesOf(r).includes(type)) && words.every((w) => (r.words ??= plain([r.name, r.source_name, r.check, ...(r.checks || []), r.reason, r.by, r.kind, r.verdict && VERDICTS[r.verdict], r.backend, serverName(r), ...(r.groups || []).flatMap((g) => [g.id, groupName(g)])].join(' '))).includes(w)));
   if (view.sort === 'often') {
     const n = new Map();
     for (const r of view.data.rows) n.set(r.uuid, (n.get(r.uuid) || 0) + 1);
@@ -86,7 +90,7 @@ function found(type = view.type) {
 function row(r) {
   return el('a', { class: `rw-row${r.verdict ? ' rw-done' : ''}`, href: `#/admin/rewinds/${r.id}` },
     headImg(r.name, 32),
-    el('span', { class: 'rw-who' }, el('span', { class: 'rw-name' }, el('strong', { text: r.name }), groupTags(r.groups)), el('span', { class: 'rw-what', text: what(r), title: what(r) })),
+    el('span', { class: 'rw-who' }, el('span', { class: 'rw-name' }, el('strong', { text: r.name }), serverTag(r), groupTags(r.groups)), el('span', { class: 'rw-what', text: what(r), title: what(r) })),
     r.flags > 1 ? el('span', { class: 'rw-count', title: LAn(r.flags, '{n} flag', '{n} flags') }, el('b', { text: num(r.flags) }), ' ', LA('flags')) : el('span', { class: 'rw-count' }),
     el('span', { class: 'rw-tags' }, verdictTag(r.verdict), r.saved ? el('span', { class: 'an-tag', text: LA('Saved') }) : null,
       r.status === 'recording' ? el('span', { class: 'an-tag rw-live', text: LA('Recording') }) : r.status === 'none' ? el('span', { class: 'an-tag', text: LA('No recording') }) : null),
@@ -295,7 +299,8 @@ const facts = (...rows) => el('dl', { class: 'rw-facts' }, ...rows.filter(Boolea
 
 function headline(d) {
   const when = fmt(d.at / 1000, { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  const where = dimension(d.dimension);
+  const server = serverName(d), place = dimension(d.dimension);
+  const where = server ? LA('{place}, in {server}', { place, server }) : place; // "in the Overworld, in Survival"
   const parts = [];
   if (d.kind === 'record') parts.push(LA('{by} recorded {name} on {when}, in {where}.', { by: d.by || LA('a mod or admin'), name: d.name, when, where }));
   else if (d.kind === 'anticheat') parts.push(d.flags > 1 ? LA('{source} flagged {name} for {check} on {when}, in {where}, and {n} times in all.', { source: d.source_name, name: d.name, check: d.check, when, where, n: num(d.flags) })
@@ -371,7 +376,7 @@ function sideCard(d, proof) {
     fact(LA('Client'), c.brand), fact(LA('Players on'), c.online != null ? num(c.online) : null),
     // (their own place when it was made, once the recording is in; until then the corner it's measured from, a few blocks off)
     fact(LA('Where'), d.origin ? `${d.origin.map((v, i) => Math.floor(v + (proof?.place?.[i] ?? 0))).join(' ')}, ${dimension(d.dimension)}` : `${dimension(d.dimension).replace(/^./, (x) => x.toUpperCase())}${d.coords_hidden ? `, ${LA('coordinates hidden')}` : ''}`),
-    fact(LA('Backend'), d.backend)));
+    fact(LA('Backend'), serverName(d) ?? d.backend)));
 }
 
 function playerCard(d) {

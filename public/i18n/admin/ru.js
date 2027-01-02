@@ -1434,6 +1434,7 @@ window.MCS_ADMIN_I18N = { lang: 'ru', strings: {
   "Tell mods and admins who are on when someone is flagged": "Сообщать модераторам и админам в сети, когда кого-то отметили",
   "In chat, with a link to the rewind. The player who was flagged isn’t told.": "В чате, со ссылкой на повтор. Отмеченному игроку не сообщается.",
   "a change is saved at once": "изменения сохраняются сразу",
+  "{place}, in {server}": "{place}, {server}",
   "{by} recorded {name} on {when}, in {where}.": "Запись игрока {name}, {when} ({where}). Записывает {by}.",
   "{source} flagged {name} for {check} on {when}, in {where}, and {n} times in all.": "{source}: отметка на {name} за {check}, {when} ({where}), всего раз: {n}.",
   "{source} flagged {name} for {check} on {when}, in {where}.": "{source}: отметка на {name} за {check}, {when} ({where}).",

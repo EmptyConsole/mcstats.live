@@ -1434,6 +1434,7 @@ window.MCS_ADMIN_I18N = { lang: 'tr', strings: {
   "Tell mods and admins who are on when someone is flagged": "Biri işaretlendiğinde çevrimiçi moderatörlere ve yöneticilere haber ver",
   "In chat, with a link to the rewind. The player who was flagged isn’t told.": "Sohbette, tekrarın bağlantısıyla. İşaretlenen oyuncuya haber verilmez.",
   "a change is saved at once": "değişiklikler hemen kaydedilir",
+  "{place}, in {server}": "{place}, {server}",
   "{by} recorded {name} on {when}, in {where}.": "{by}, {name} adlı oyuncuyu kaydetti: {when} ({where}).",
   "{source} flagged {name} for {check} on {when}, in {where}, and {n} times in all.": "{source}, {name} adlı oyuncuyu {check} için işaretledi: {when} ({where}), toplam {n} kez.",
   "{source} flagged {name} for {check} on {when}, in {where}.": "{source}, {name} adlı oyuncuyu {check} için işaretledi: {when} ({where}).",

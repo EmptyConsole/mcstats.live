@@ -1434,6 +1434,7 @@ window.MCS_ADMIN_I18N = { lang: 'vi', strings: {
   "Tell mods and admins who are on when someone is flagged": "Báo cho kiểm duyệt viên và quản trị viên đang trực tuyến khi có người bị gắn cờ",
   "In chat, with a link to the rewind. The player who was flagged isn’t told.": "Trong khung chat, kèm liên kết đến bản phát lại. Người bị gắn cờ không được báo.",
   "a change is saved at once": "thay đổi được lưu ngay",
+  "{place}, in {server}": "{place}, trên {server}",
   "{by} recorded {name} on {when}, in {where}.": "{by} đã ghi {name} vào {when}, ở {where}.",
   "{source} flagged {name} for {check} on {when}, in {where}, and {n} times in all.": "{source} đã gắn cờ {name} vì {check} vào {when}, ở {where}, tổng cộng {n} lần.",
   "{source} flagged {name} for {check} on {when}, in {where}.": "{source} đã gắn cờ {name} vì {check} vào {when}, ở {where}.",

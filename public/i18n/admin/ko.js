@@ -1434,6 +1434,7 @@ window.MCS_ADMIN_I18N = { lang: 'ko', strings: {
   "Tell mods and admins who are on when someone is flagged": "누군가 신고되면 접속 중인 중재자와 관리자에게 알리기",
   "In chat, with a link to the rewind. The player who was flagged isn’t told.": "채팅으로 리플레이 링크와 함께 알립니다. 신고된 플레이어에게는 알리지 않습니다.",
   "a change is saved at once": "변경 사항은 바로 저장됩니다",
+  "{place}, in {server}": "{server}의 {place}",
   "{by} recorded {name} on {when}, in {where}.": "{by} 님이 {when}, {where}에서 {name} 님을 녹화했습니다.",
   "{source} flagged {name} for {check} on {when}, in {where}, and {n} times in all.": "{source}: {when}, {where}에서 {name} 님 신고({check}), 모두 {n}번.",
   "{source} flagged {name} for {check} on {when}, in {where}.": "{source}: {when}, {where}에서 {name} 님 신고({check}).",

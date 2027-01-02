@@ -1069,7 +1069,8 @@ looked at from anywhere. It needs mod 2.26.0 or newer with Liveview on in its co
 Another flag on someone who's being recorded already is added to that rewind and never starts a second one.
 
 The list scrolls in a box of its own. Its menu narrows it to one type of violation: every check that rewinds were flagged for (`checks`, so one flagged for two is under both),
-flags by players, and recordings, each with how many there are among what's shown and searched for.
+flags by players, and recordings, each with how many there are among what's shown and searched for. On a network each rewind
+says which server it happened on (`rewinds.backend`), in the list and at the top of its own page, by the name set on Admin → Network.
 
 **Basic and partner servers** (`src/moderation/plan.js`). Which a server is goes by its tier, set on `/internal/servers` ([Usage limits](#usage-limits)):
 

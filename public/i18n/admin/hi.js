@@ -1434,6 +1434,7 @@ window.MCS_ADMIN_I18N = { lang: 'hi', strings: {
   "Tell mods and admins who are on when someone is flagged": "किसी के फ़्लैग होने पर ऑनलाइन मॉडरेटरों और एडमिन को बताएँ",
   "In chat, with a link to the rewind. The player who was flagged isn’t told.": "चैट में, रीप्ले के लिंक के साथ। फ़्लैग हुए खिलाड़ी को नहीं बताया जाता।",
   "a change is saved at once": "बदलाव तुरंत सहेजे जाते हैं",
+  "{place}, in {server}": "{place}, {server}",
   "{by} recorded {name} on {when}, in {where}.": "{by} ने {name} को रिकॉर्ड किया: {when} ({where})।",
   "{source} flagged {name} for {check} on {when}, in {where}, and {n} times in all.": "{source} ने {name} को {check} के लिए फ़्लैग किया: {when} ({where}), कुल {n} बार।",
   "{source} flagged {name} for {check} on {when}, in {where}.": "{source} ने {name} को {check} के लिए फ़्लैग किया: {when} ({where})।",

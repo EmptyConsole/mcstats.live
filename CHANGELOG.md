@@ -24,6 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2027-01-01 · ShyGuyGameDev
+
+### Moderation: on a network, a rewind says which server it happened on
+
+#### Website
+
+- On a network, each rewind now has its server's name beside the player in the list, and in the line at the top of its page: "Minecraft flagged Steve for Flying on January 1 at 2:11 PM, in the Overworld, in Survival." You can search the list by it too.
+
 ## 2027-01-01 · automagicle · 2x commits
 
 ### Home page: every partner's banner has the cracked/premium lock, with a switch for it on the Partners page

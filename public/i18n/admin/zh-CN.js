@@ -1436,6 +1436,7 @@ window.MCS_ADMIN_I18N = { lang: 'zh-CN', strings: {
   "Tell mods and admins who are on when someone is flagged": "有人被标记时通知在线的版主和管理员",
   "In chat, with a link to the rewind. The player who was flagged isn’t told.": "在聊天中发送,并附上回放链接。被标记的玩家不会收到通知。",
   "a change is saved at once": "更改会立即保存",
+  "{place}, in {server}": " {server} 的{place}",
   "{by} recorded {name} on {when}, in {where}.": "{by} 于 {when} 在{where}录制了 {name}。",
   "{source} flagged {name} for {check} on {when}, in {where}, and {n} times in all.": "{source} 于 {when} 在{where}因 {check} 标记了 {name},共 {n} 次。",
   "{source} flagged {name} for {check} on {when}, in {where}.": "{source} 于 {when} 在{where}因 {check} 标记了 {name}。",
