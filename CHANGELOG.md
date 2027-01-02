@@ -24,7 +24,13 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · automagicle · 3x commits
+## 2027-01-01 · automagicle · 4x commits
+
+### Chat log: on a network, All servers is at the far right, apart from the servers
+
+#### Website
+
+- **Chat log**: on a network, **All servers** is now at the right end of the row of servers, so it stands apart from them.
 
 ### Player pages: on a network, the server on the 3D model is always a list to pick from
 

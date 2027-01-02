@@ -1329,6 +1329,8 @@ body.chat-mode .foot { display: none; }
 .srv-tabs button:hover { --pc: color-mix(in oklab, var(--bk) 34%, var(--surface-2)); color: var(--ink); }
 .srv-tabs button:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
 .srv-tabs button[aria-pressed="true"] { --pc: var(--edge); background: color-mix(in oklab, var(--bk) 42%, var(--surface)); box-shadow: var(--frame), inset 0 -2px 0 var(--bk); color: var(--ink); }
+/* All servers stands apart from the servers themselves, at the far end */
+.srv-tabs > [data-v="*"] { margin-left: auto; }
 .srv-tab-sw { flex: none; width: 8px; height: 8px; background: var(--bk); }
 .srv-tab-n { min-width: 1ch; font-weight: 500; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted); }
 .srv-tab-n:empty { display: none; }

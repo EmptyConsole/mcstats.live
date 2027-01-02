@@ -1298,7 +1298,7 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   **Share** off a network). Split like that, its key and tooltip give only the names; that they're 1-hour averages is said once, beside the range.
   Daily activity starts on By server on a network, else on By team where there are teams, else on Active vs AFK (`dailyMode`).
   A card offers only the backends with something to show on it this season, in the range picked or not.
-- **The Chat log's tabs.** Between Players online and the log is a tab for each backend with how many are on it, and at the end **All servers**
+- **The Chat log's tabs.** Between Players online and the log is a tab for each backend with how many are on it, and at the far right **All servers**
   (app.js `renderServerTabs`). They're the same pick as the top bar's menu (`BK`, `pickServer`), but switch in place, keeping to the time being
   read (`switchChat`). Opened with no backend picked, the Chat log shows the one with the most players (`openOnServer`); that isn't kept as a pick, so the other
   pages still show every server, and someone who picks All servers keeps it until they close the tab. Players online has that backend's players in its
