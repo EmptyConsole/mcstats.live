@@ -434,6 +434,7 @@ describe('search engines (src/site/seo.js)', () => {
     expect((await settings(a, owner, { public: true })).status).toBe(200);
     expect(await robots()).toBe('noindex, nofollow');
     expect(await sitemap()).not.toContain(`/${a.slug}<`);
+    expect(await page(a.slug, null)).not.toContain('<noscript>');
     // a member who isn't an owner or admin can't turn it on
     const member = await invite(a, 'search-member@example.org', 'member');
     expect((await settings(a, member, { indexable: true })).status).toBe(403);
@@ -448,6 +449,8 @@ describe('search engines (src/site/seo.js)', () => {
     // titled for the searches it should turn up in
     expect(await title(null)).toMatch(/: Minecraft Server Stats, Players &amp; Playtime$/);
     expect(html).toContain('"seo_title"');
+    // and says what it is without running its script
+    expect(html).toMatch(/<noscript>.*<h1[^>]*>[^<]+: Minecraft server stats<\/h1>/);
     // and described as a Minecraft server in structured data, at its canonical address
     const data = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/s.exec(html)[1]);
     expect(data).toMatchObject({ '@type': 'WebPage', about: { '@type': 'GameServer', game: { name: 'Minecraft' } } });
@@ -457,6 +460,7 @@ describe('search engines (src/site/seo.js)', () => {
     expect((await settings(a, owner, { about: 'Fun </script><b>"& more' })).status).toBe(200);
     const odd = await page(a.slug, null);
     expect(JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/s.exec(odd)[1]).description).toBe('Fun </script><b>"& more');
+    expect(/<noscript>.*?<\/noscript>/s.exec(odd)[0]).toContain('Fun &#60;/script&#62;&#60;b&#62;&#34;&#38; more');
     // made private again: out of search, and it stays off if it's made public later
     expect((await settings(a, owner, { public: false })).status).toBe(200);
     expect(await (await settings(a, owner)).json()).toMatchObject({ public: false, indexable: false });

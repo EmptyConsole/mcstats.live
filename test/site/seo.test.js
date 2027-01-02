@@ -13,6 +13,13 @@ describe('crawlers', () => {
     expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
   });
 
+  it('are told for good that a page has one address, without .html or a slash on the end', async () => {
+    for (const [from, to] of [['/mod/', '/mod'], ['/mod.html', '/mod'], ['/join/', '/join'], ['/privacy.html', '/privacy'], ['/index.html', '/']]) {
+      const res = await call(from);
+      expect([res.status, res.headers.get('Location')], from).toEqual([301, to]);
+    }
+  });
+
   it('find the character set at the start of every page, and what the scripted ones are without running them', async () => {
     for (const p of ['/', '/mod', '/new', '/join', '/privacy', '/terms', '/security']) {
       expect(await (await call(p)).text(), p).toMatch(/<head>\s*<meta charset="utf-8">/);

@@ -28,6 +28,13 @@ export function serverHead(env, url, { name, title, description, image }) {
     + `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
 }
 
+// The same page for a crawler (or a person) without JavaScript, who would otherwise find only empty headings: app.js writes everything on it.
+export function serverText({ name, description }) {
+  const text = (v) => v.replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`);
+  return `<noscript><section class="card site-card"><h1 class="site-title">${text(name)}: Minecraft server stats</h1><p class="site-sub">${text(description)}</p>`
+    + '<p class="site-sub">This page needs JavaScript. <a href="/">What mcstats.live is</a></p></section></noscript>';
+}
+
 export async function sitemap(env, url) {
   const base = origin(env, url);
   // (a server that isn't linked yet has no page to list; a closed server keeps its row for a week, in case whoever closed it changes their mind: src/accounts/closing.js)

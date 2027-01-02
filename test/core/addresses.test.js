@@ -19,9 +19,9 @@ describe('server addresses', () => {
     expect((await call('/addr-one/api/status', { cookie: view })).status).toBe(200);
     // a slash on the end, or capitals, lead to the one address
     const slash = await call('/addr-one/?tab=1');
-    expect([slash.status, where(slash)]).toEqual([302, '/addr-one?tab=1']);
+    expect([slash.status, where(slash)]).toEqual([301, '/addr-one?tab=1']);
     const caps = await call('/Addr-One/s1');
-    expect([caps.status, where(caps)]).toEqual([302, '/addr-one/s1']);
+    expect([caps.status, where(caps)]).toEqual([301, '/addr-one/s1']);
     // nothing else lives under a server
     expect((await call('/addr-one/nope', { cookie: view })).status).toBe(404);
     // someone who can't see it is sent to join it, as for a server that doesn't exist

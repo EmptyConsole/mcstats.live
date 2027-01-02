@@ -24,6 +24,15 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
+## 2027-01-01 · ShyGuyGameDev
+
+### Search engines: server pages say what they are without JavaScript, and each page has one address for good
+
+#### Website
+
+- The pages of public servers that are shown in search engines now give the server's name and description to search engines that don't run JavaScript. They only saw empty headings. Nothing looks different on the page.
+- Addresses with a slash or `.html` on the end, like `/mod/`, now send search engines to the page's one address for good, not just for now.
+
 ## 2027-01-01 · automagicle · 4x commits
 
 ### Site analytics: the Servers chart is split into active, never linked and inactive

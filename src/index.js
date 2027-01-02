@@ -30,7 +30,7 @@ import { accountOf, handleAccount, wideOf, withRenewal } from './accounts/accoun
 import { pictureOf } from './accounts/picture.js';
 import { handleOps } from './site/ops.js';
 import { serverById, serverBySlug, SITE_PATHS, SLUG_RE } from './core/directory.js';
-import { indexable, serverHead, sitemap } from './site/seo.js';
+import { indexable, serverHead, serverText, sitemap } from './site/seo.js';
 import { serverStatus, statusSkin } from './site/status.js';
 import { handleHome, homeScript } from './site/home.js';
 import { continueCopy, handleDemo, visitedWorlds } from './live/demo.js';
@@ -296,7 +296,7 @@ async function server(request, env, url, ctx, slug, rest) {
   const season = /^(?:\/s(\d{1,2}))?$/.exec(rest);
   if (!isApi && !season) {
     // one address per page: no slash on the end (the viewer cookie's Path is /<slug>, which covers both)
-    if (rest === '/' || /^\/s\d{1,2}\/$/.test(rest)) return page(`/${slug}${rest.slice(0, -1)}${url.search}`);
+    if (rest === '/' || /^\/s\d{1,2}\/$/.test(rest)) return moved(request, `/${slug}${rest.slice(0, -1)}${url.search}`);
     return new Response('Not found', { status: 404 });
   }
   const row = await serverBySlug(env, slug);
@@ -439,6 +439,8 @@ async function server(request, env, url, ctx, slug, rest) {
       e.setAttribute('content', 'index, follow');
       e.after(serverHead(env, url, { name: row.name, title: config.seo_title, description: ogDesc, image: ogImage }), { html: true });
     } })
+    // and what the page is, for a crawler that doesn't run its script
+    .on('body', { element(e) { if (indexable(g.settings)) e.prepend(serverText({ name: row.name, description: ogDesc }), { html: true }); } })
     .on('meta[property="og:title"]', { element(e) { e.setAttribute('content', row.name); } })
     .on('meta[property="og:description"]', { element(e) { e.setAttribute('content', ogDesc); } })
     .on('meta[property="og:image"]', { element(e) { if (ogImage) e.setAttribute('content', ogImage); } })
@@ -534,7 +536,7 @@ async function route(request, env, ctx) {
     const slug = name.toLowerCase();
     if (SLUG_RE.test(slug) && !SITE_PATHS.has(slug)) {
       // one spelling per server, or its cookies (Path=/<slug>) wouldn't be sent
-      if (name !== slug) return page(`/${slug}${m[2] || ''}${url.search}`);
+      if (name !== slug) return moved(request, `/${slug}${m[2] || ''}${url.search}`);
       return server(request, env, url, ctx, slug, m[2] || '');
     }
   }
@@ -547,5 +549,8 @@ async function route(request, env, ctx) {
   // the landing page's example players, in the game's own textures (only the few it uses)
   if (p.startsWith('/api/mc/') && request.method === 'GET') return serveHomeAsset(env, p.slice(8));
   if (p.startsWith('/api/')) return json({ error: 'not found' }, 404);
-  return withPreviewTags(await env.ASSETS.fetch(request), url);
+  const res = await env.ASSETS.fetch(request);
+  // /mod/ and /mod.html are /mod. Workers' assets say so with a 307, "for now"; it's for good, so search engines keep only the one address.
+  if (res.status === 307 && res.headers.has('Location')) return moved(request, res.headers.get('Location'));
+  return withPreviewTags(res, url);
 }
