@@ -10498,13 +10498,17 @@ const minPlaytimeDraft = (f) => {
 const srvDraftFrom = (d) => ({ name: d.name, slug: d.slug, public: d.public, indexable: !!d.indexable, password: '', confirm: '', accent: d.accent, tab_style: d.tab_style, extensions: [...d.extensions],
   tz: d.tz || 'UTC', tz_viewer: !!d.tz_viewer, tz_pick: d.tz_pick !== false, data_note: d.data_note !== false, lang: d.lang || '', afk: d.afk !== false, afk_last: d.afk_last !== false,
   min_on: d.min_playtime > 0, min_mins: String(d.min_playtime || 5),
+  extension_servers: { ...(d.extension_servers || {}) },
   extension_opts: Object.fromEntries((d.extension_options || []).map((o) => [`${o.extension}.${o.key}`, o.value])),
   about: d.about || '', about_short: d.about_short || '', banner: d.banner || '', banner_bg: d.banner_bg || '', icon: undefined, layout: fullLayout(d.layout) });
 // The extensions' settings (src/pages/extensions.js) that are set differently from what's saved, on extensions the server keeps.
 // (Text is compared as it will be saved: spaces at the ends don't count.)
 const optDraft = (o) => { const v = srv.draft.extension_opts[`${o.extension}.${o.key}`]; return typeof v === 'string' ? v.trim() : v; };
 const srvOptChanges = () => (srv.data.extension_options || []).filter((o) => srv.draft.extensions.includes(o.extension) && optDraft(o) !== o.value);
-// Admin → Extensions' share of what Save would change: extensions switched on or off, and their settings.
+// The extensions a network's admins changed the servers of: [id, its servers as they'd be (null: all of them)]
+const srvServerChanges = () => srv.draft.extensions.filter((id) => (srv.draft.extension_servers[id] || []).join() !== (srv.data.extension_servers?.[id] || []).join())
+  .map((id) => [id, srv.draft.extension_servers[id] || null]);
+// Admin → Extensions' share of what Save would change: extensions switched on or off, their servers, and their settings.
 function srvExtensionChanges() {
   const d = srv.data, f = srv.draft;
   if (!d || !f) return [];
@@ -10512,6 +10516,7 @@ function srvExtensionChanges() {
   for (const a of d.known_extensions || []) {
     if (f.extensions.includes(a.id) !== d.extensions.includes(a.id)) out.push(f.extensions.includes(a.id) ? LA('Switch on the extension {name}', { name: a.name }) : LA('Switch off the extension {name}', { name: a.name }));
   }
+  for (const [id, list] of srvServerChanges()) out.push(LA('{name}, show for: {servers}', { name: d.known_extensions?.find((a) => a.id === id)?.name || id, servers: list ? list.map((b) => bkOf(b)?.name || b).join(', ') : LA('All servers') }));
   for (const o of srvOptChanges()) if (!o.tab_name) out.push(optLine(o));
   return out;
 }
@@ -10616,6 +10621,7 @@ async function srvSave() {
   if (f.accent !== d.accent) body.accent = f.accent;
   if (f.tab_style !== d.tab_style) body.tab_style = f.tab_style;
   if (d.known_extensions && f.extensions.join() !== d.extensions.join()) body.extensions = f.extensions;
+  for (const [id, list] of srvServerChanges()) (body.extension_servers ??= {})[id] = list;
   for (const o of srvOptChanges()) ((body.extension_options ??= {})[o.extension] ??= {})[o.key] = optDraft(o);
   if (f.about.trim() !== (d.about || '')) body.about = f.about.trim();
   if (f.about_short.trim() !== (d.about_short || '')) body.about_short = f.about_short.trim();
@@ -10636,7 +10642,7 @@ async function srvSave() {
     const r = await res.json().catch(() => null);
     if (!res.ok) {
       srv.errors = { [r?.field || 'form']: r?.error || LA('The server answered {status}.', { status: res.status }) };
-      const where = r?.field === 'extension_options' ? LA('Extensions') : ['accent', 'tab_style', 'banner', 'banner_bg', 'layout'].includes(r?.field) ? LA('Layout & UI') : LA('Server');
+      const where = ['extension_options', 'extension_servers'].includes(r?.field) ? LA('Extensions') : ['accent', 'tab_style', 'banner', 'banner_bg', 'layout'].includes(r?.field) ? LA('Layout & UI') : LA('Server');
       toast(r?.field ? LA('That wasn’t saved. See the note by the field, under {where}.', { where }) : LA('Not saved: {why}', { why: srv.errors.form }), { error: true, ms: 5000 });
       return;
     }
@@ -10651,7 +10657,7 @@ async function srvSave() {
     // a new address is a new page; a new name is on every page's title; a new time zone moves every day and hour shown: load it afresh
     if (r.moved) { srv.draft = null; location.href = `${r.moved}#/admin/server`; return; }
     // extensions and their settings change what the page itself draws (a tab, its name): the same
-    if (body.name || body.extensions || body.tz || 'tz_viewer' in body || 'tz_pick' in body || 'lang' in body || 'afk' in body || 'afk_last' in body || body.extension_options) { srv.draft = null; location.reload(); return; }
+    if (body.name || body.extensions || body.tz || 'tz_viewer' in body || 'tz_pick' in body || 'lang' in body || 'afk' in body || 'afk_last' in body || body.extension_options || body.extension_servers) { srv.draft = null; location.reload(); return; }
     srv.data = r;
     srv.draft = srvDraftFrom(r);
     toast(LA('Saved'));
@@ -10684,6 +10690,23 @@ function renderExtensionsAdmin(focusKey = document.activeElement?.dataset?.fk) {
   const card = (title, sub, ...kids) => el('section', { class: 'card adm-card' },
     el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: title }), sub ? el('span', { class: 'card-sub', text: sub }) : null)), ...kids);
 
+  // on a network, the servers an extension is for: All servers, or any of them (the last one taken off is all again)
+  const serversOf = (a) => {
+    const now = f.extension_servers[a.id] || null;
+    const pick = (v, text, color, on, next) => {
+      const b = el('button', { type: 'button', style: `--bk:${color}`, 'aria-pressed': String(on), text, 'data-fk': `srv:servers:${a.id}:${v}` });
+      b.addEventListener('click', () => {
+        if (next?.length) f.extension_servers[a.id] = BK.list.map((x) => x.id).filter((x) => next.includes(x)); else delete f.extension_servers[a.id];
+        redraw(`srv:servers:${a.id}:${v}`);
+      });
+      return b;
+    };
+    return el('div', { class: 'adm-extension-servers' }, el('span', { class: 'site-hint', text: LA('Show for') }),
+      el('div', { class: 'seg seg-wrap seg-bk', role: 'group', 'aria-label': LA('The servers {name} is for', { name: a.name }) },
+        pick('*', LA('All servers'), 'var(--series-1)', !now, null),
+        ...BK.list.map((b) => pick(b.id, b.name, b.color, !!now?.includes(b.id), now?.includes(b.id) ? now.filter((x) => x !== b.id) : [...(now || []), b.id]))));
+  };
+
   const switches = d.known_extensions?.length ? card(LA('Extensions'), LA('features only some servers have, switched on here for this server'),
     el('div', { class: 'adm-extension-list' }, ...d.known_extensions.map((a) => {
       const box = el('input', { type: 'checkbox', 'data-fk': `srv:extension:${a.id}` });
@@ -10692,9 +10715,10 @@ function renderExtensionsAdmin(focusKey = document.activeElement?.dataset?.fk) {
         f.extensions = d.known_extensions.map((x) => x.id).filter((id) => (id === a.id ? box.checked : f.extensions.includes(id)));
         redraw(`srv:extension:${a.id}`);
       });
-      return el('label', { class: 'srv-extension' }, box, el('span', {},
+      const row = el('label', { class: 'srv-extension' }, box, el('span', {},
         el('strong', { text: a.name }),
         el('span', { class: 'site-hint', text: a.about })));
+      return isNetwork() && box.checked && !a.everywhere ? el('div', {}, row, serversOf(a)) : row;
     }))) : card(LA('Extensions'), null, el('div', { class: 'empty', text: LA('Only the server’s owners and admins can switch extensions on or off.') }));
 
   // one setting: a tick, a line of text, or a pick of a few

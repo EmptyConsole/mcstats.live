@@ -1278,6 +1278,12 @@ isn't hidden makes the server a network; with one, the pages show nothing of any
   shows the latest, with the history from that same server. With a server picked in the top bar, an extension's routes read only that
   one's (`?backend=`), and never a hidden one's (`extensionScope` in `src/stats/backends.js`, the routes' `where`). Rows from before v40 that can't be matched to a server say `?`
   (`UNKNOWN_BACKEND`). The tables they came from (`rpg`, `pvp_stats`, …) are left as they were and no longer used.
+- **Extensions for some servers only.** Under each extension that's on, Admin → Extensions has **Show for**: All servers, or any of
+  them (`EXTENSION_SERVERS`, `{ extension: [backends] }`; `extensionServers` in `src/pages/extensions.js`). It then reads only those
+  servers' numbers, and with another server picked in the top bar it shows nothing. One that switches itself on starts with the
+  server that sent what it's for, and each other one is added the first time it sends the same; one an admin takes off stays off
+  (`autoExtension`, `id@backend` in `EXTENSIONS_AUTO`). LuckPerms groups and EssentialsX Vanish are about the whole network
+  (`everywhere: true`) and have no such choice.
 - **Moving between servers.** The answer to a backend's online list names the players on it who came from another (`moved`;
   `movedHere` in `src/stats/online.js`): those another backend still lists, or said had left within the last minute (`backend_online.gone`).
   The mod (2.38.0) doesn't send them the "tracked by mcstats.live" message again. Without an answer within its 5 seconds, it does.

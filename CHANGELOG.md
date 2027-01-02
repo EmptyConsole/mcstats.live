@@ -24,7 +24,14 @@ Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one time
 Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
 their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
 
-## 2027-01-01 · ShyGuyGameDev · 2x commits
+## 2027-01-01 · ShyGuyGameDev · 3x commits
+
+### Extensions: on a network, pick which servers each one is for
+
+#### Website
+
+- On a network, Admin → Extensions has **Show for** under each extension that's on: all your servers, or only the ones it's about.
+- An extension that switches itself on does so only for the servers that send what it's for, not the whole network.
 
 ### Extensions: on a network, they show only the server that's picked
 

@@ -43,7 +43,7 @@ import { clearCookie, cookie, DAY, keyServer, oldServerPath, parseCookies, passw
 import { currentSeason } from './stats/seasons.js';
 import { json } from './core/util.js';
 import { serveHomeAsset } from './pages/mcassets.js';
-import { EXTENSIONS, extensionList, extensionOptions } from './pages/extensions.js';
+import { EXTENSIONS, extensionList, extensionOptions, extensionServers } from './pages/extensions.js';
 import { lookAttrs, lookOf } from './pages/look.js';
 import { homeLangOf, langOf, LANGS, pickedLang, RTL, serverLangOf } from './pages/lang.js';
 import { layoutOf } from './pages/layout.js';
@@ -377,6 +377,8 @@ async function server(request, env, url, ctx, slug, rest) {
     email: g.who.email, account: who.email, public: g.settings.PUBLIC === '1', accent: look.accent, tabs: look.tabs, lang, lang_menu: langMenu, extensions,
     // how its admins set its extensions' options ({ extension: { key: true|false } }), for the extensions' own scripts
     extension_options: extensionOptions(g.settings),
+    // on a network, which servers an extension is for, where it isn't all of them: { extension: [backend ids] }
+    ...(g.backends?.length && { extension_servers: extensionServers(g.settings) }),
     // whether this server is on the signed-in account's list (/servers); null when nobody's signed in
     saved,
     // the signed-in account's picture for the top bar (src/accounts/picture.js): on its own, the head of the player it is here

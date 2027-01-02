@@ -7,7 +7,7 @@ import { backendParam, extensionScope, shownBackends, shownParam, sqlBackend } f
 import { modOnline } from '../stats/online.js';
 import { gearByServer, gearFor, gearStyles, ingestGear } from '../stats/gear.js';
 import { advancementsFor, advancementsSummary, ingestAdvancements } from '../stats/advancements.js';
-import { EXTENSIONS, extensionOptions, hasExtension } from '../pages/extensions.js';
+import { EXTENSIONS, extensionOptions, extensionServers, hasExtension } from '../pages/extensions.js';
 import { ingestPack, servePack, serveSkull } from '../stats/pack.js';
 import { ingestOnline } from '../stats/online.js';
 import { serveFont, serveItem, serveSkin, serveTexture } from '../pages/mcassets.js';
@@ -490,12 +490,12 @@ export async function handleApi(request, env, url, ctx) {
   if (path === '/api/chat/player') return playerChat(env, url, chat);
   if (path === '/api/advancements') return advancementsFor(env, url, season);
   // the Advancements extension's page (src/pages/extensions.js): only on a server that has it
-  if (path === '/api/advancements/summary') return hasExtension(env, 'advancements') ? advancementsSummary(env, season) : json({ error: 'not found' }, 404);
+  if (path === '/api/advancements/summary') return hasExtension(env, 'advancements') ? advancementsSummary(env, season, await extensionScope(db, url, extensionServers(env).advancements)) : json({ error: 'not found' }, 404);
   // extensions' own routes (src/pages/extensions.js `server`): only on a server that has the extension
   for (const [id, a] of Object.entries(EXTENSIONS)) {
     const route = a.server?.routes?.[path];
     // (where: what narrows its stats to the server of a network that's picked, src/stats/backends.js extensionScope)
-    if (route) return hasExtension(env, id) ? route(env, url, { season, opts: extensionOptions(env)[id] || {}, where: await extensionScope(db, url) }) : json({ error: 'not found' }, 404);
+    if (route) return hasExtension(env, id) ? route(env, url, { season, opts: extensionOptions(env)[id] || {}, where: await extensionScope(db, url, extensionServers(env)[id]) }) : json({ error: 'not found' }, 404);
   }
   if (path === '/api/combat') return combatData(env, url, season);
   // New and returning players, this week against last, retention and regulars (src/stats/insights.js). What the

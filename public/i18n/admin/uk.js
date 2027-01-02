@@ -2,6 +2,9 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/uk.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'uk', strings: {
+  "Show for": "Показувати для",
+  "The servers {name} is for": "Сервери, для яких увімкнено {name}",
+  "{name}, show for: {servers}": "{name}, показувати для: {servers}",
   "Mob kills by default": "Убиті моби за замовчуванням",
   "Only you": "Лише ви",
   "Owners only": "Лише власники",

@@ -2,7 +2,7 @@
 // numbers and fishing on one server don't replace another's, and what was there before is brought over.
 import { env, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { call, makeServer, newKey, upload } from '../helpers.js';
+import { accountCookie, call, makeServer, newKey, upload } from '../helpers.js';
 import { migrate } from '../../src/core/schema.js';
 
 const A = '00000000-0000-4000-8000-0000000000e1';
@@ -63,6 +63,52 @@ describe('extensions’ stats on a network', () => {
     await call(`/${s.slug}/api/admin/network`, { method: 'POST', cookie: s.cookie, body: { action: 'hide', id: 'lifesteal', hidden: true } });
     expect(await all('')).toEqual([900, [900], [50, 7], 50, 700]);
     expect(await all('&backend=lifesteal')).toEqual([null, [], [], null, null]);
+  });
+
+  const admin = (s, body, cookie = s.cookie) => call(`/${s.slug}/api/admin/server`, { method: body ? 'POST' : 'GET', cookie, ...(body && { body }) });
+
+  it('can be for some of its servers only, as its admins choose', async () => {
+    const s = await makeServer('ps-some');
+    const key = await newKey(s);
+    await extensions(s, ['mmocore', 'luckperms']);
+    const t = Date.now() - 3600_000;
+    await gear(key, 'survival', t, money(900));
+    await gear(key, 'lobby', t + 60_000, money(1));
+    const balances = async (q = '') => (await get(s, `/api/rpg/summary?${q}`)).players.map((p) => p.money.balance);
+    expect(await balances()).toEqual([1]);
+    expect((await (await admin(s)).json()).extension_servers).toEqual({});
+    const r = await (await admin(s, { extension_servers: { mmocore: ['survival'] } })).json();
+    expect(r.extension_servers).toEqual({ mmocore: ['survival'] });
+    expect([await balances(), await balances('backend=survival'), await balances('backend=lobby')]).toEqual([[900], [900], []]);
+    // the page is told, so its tab and cards follow
+    expect(await (await call(`/${s.slug}`, { cookie: s.cookie })).text()).toContain('"extension_servers":{"mmocore":["survival"]}');
+    // not a server it has, none at all, one it hasn't switched on, or one that's for the whole network
+    for (const bad of [{ mmocore: ['nowhere'] }, { mmocore: [] }, { mmocore: 'survival' }, { eggsmp: ['survival'] }, { luckperms: ['survival'] }]) expect((await admin(s, { extension_servers: bad })).status).toBe(400);
+    expect((await admin(s, { extension_servers: { mmocore: null } }, await accountCookie('stranger@example.org'))).status).toBe(401);
+    await call(`/${s.slug}/api/admin/roles`, { method: 'POST', cookie: s.cookie, body: { email: 'member@example.org', role: 'member' } });
+    expect((await admin(s, { extension_servers: { mmocore: null } }, await accountCookie('member@example.org'))).status).toBe(403);
+    expect((await (await admin(s, { extension_servers: { mmocore: null } })).json()).extension_servers).toEqual({});
+    expect(await balances()).toEqual([1]);
+  });
+
+  it('switches itself on for the servers that send what it’s for, each once', async () => {
+    const s = await makeServer('ps-auto');
+    const key = await newKey(s);
+    const t = Date.now() - 3600_000;
+    const state = async () => { const r = await (await admin(s)).json(); return [r.extensions, r.extension_servers]; };
+    await gear(key, 'lobby', t, money(1));
+    await gear(key, 'practice', t, { pvp: { kills: 1, deaths: 1 } });
+    expect(await state()).toEqual([['wysterncombat'], { wysterncombat: ['practice'] }]);
+    await gear(key, 'survival', t + 1000, { pvp: { kills: 2, deaths: 1 } });
+    expect(await state()).toEqual([['wysterncombat'], { wysterncombat: ['practice', 'survival'] }]);
+    // one an admin takes off stays off
+    await admin(s, { extension_servers: { wysterncombat: ['practice'] } });
+    await gear(key, 'survival', t + 2000, { pvp: { kills: 3, deaths: 1 } });
+    expect(await state()).toEqual([['wysterncombat'], { wysterncombat: ['practice'] }]);
+    // and for all of them, it's for new ones too
+    await admin(s, { extension_servers: { wysterncombat: null } });
+    await gear(key, 'creative', t + 3000, { pvp: { kills: 3, deaths: 1 } });
+    expect(await state()).toEqual([['wysterncombat'], {}]);
   });
 
   const back = (s, backends) => tenant(s, (sql, storage) => {

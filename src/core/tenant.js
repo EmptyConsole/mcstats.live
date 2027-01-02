@@ -31,7 +31,7 @@ import { parseStart } from '../stats/seasons.js';
 import { cleanAccent, TAB_STYLES } from '../pages/look.js';
 import { cleanLang, LANGS } from '../pages/lang.js';
 import { BANNER_BGS, cleanAbout, cleanAboutShort, cleanLayout, layoutSetting, MAX_ABOUT, MAX_ABOUT_SHORT } from '../pages/layout.js';
-import { EXTENSIONS, extensionList, extensionOptions, cleanOption } from '../pages/extensions.js';
+import { EXTENSIONS, extensionList, extensionOptions, extensionServers, cleanOption } from '../pages/extensions.js';
 import { handleServerAdmin } from '../admin/serveradmin.js';
 import { handleSeasons } from '../admin/seasonadmin.js';
 import { modOnline } from '../stats/online.js';
@@ -844,11 +844,23 @@ export class Tenant extends DurableObject {
   // on the first time, and never again by itself: an admin who switches it off has it off (EXTENSIONS_AUTO remembers).
   // Switched on for a server with no teams this season, its groups become the teams (TEAM_SOURCE). Returns
   // { teamSource } when it switched it on (the setting as it now is), else null.
-  autoExtension(id) {
+  // backend: the server of a network that sent it. The extension is then for that one, and for each other one the first
+  // time it sends the same (EXTENSIONS_AUTO has id@backend for those: one an admin takes off again stays off).
+  autoExtension(id, backend = '') {
     if (!EXTENSIONS[id]?.auto) return null;
     const done = (this.settings.EXTENSIONS_AUTO || '').split(',').filter(Boolean);
-    if (done.includes(id)) return null;
-    this.put('EXTENSIONS_AUTO', [...done, id].join(','));
+    const network = !EXTENSIONS[id].everywhere && this.ctx.storage.sql.exec('SELECT COUNT(*) AS n FROM backends').one().n > 1;
+    const at = `${id}@${backend}`;
+    if (done.includes(id)) {
+      const servers = network && !done.includes(at) ? extensionServers(this.settings)[id] : null;
+      if (servers) {
+        this.put('EXTENSIONS_AUTO', [...done, at].join(','));
+        this.setExtensionServers({ [id]: [...new Set([...servers, backend])] });
+      }
+      return null;
+    }
+    this.put('EXTENSIONS_AUTO', [...done, id, ...(network ? [at] : [])].join(','));
+    if (network) this.setExtensionServers({ [id]: [backend] });
     const on = extensionList(this.settings);
     if (!on.includes(id)) this.put('EXTENSIONS', [...on, id].join(','));
     const season = Number(this.settings.CURRENT_SEASON) || 1;
@@ -857,6 +869,15 @@ export class Tenant extends DurableObject {
     this.load();
     console.log(`extensions: switched on ${id} for ${this.settings.SLUG} (its first upload with what it's for)`);
     return { teamSource: this.settings.TEAM_SOURCE || '' };
+  }
+
+  // Which of a network's servers its extensions are for: { extensionId: [backend ids], or null for all of them }. Only the
+  // ones named change.
+  setExtensionServers(changes) {
+    const now = { ...extensionServers(this.settings), ...changes };
+    this.put('EXTENSION_SERVERS', JSON.stringify(Object.fromEntries(Object.entries(now).filter(([, list]) => list))));
+    this.load();
+    return extensionServers(this.settings);
   }
 
   // The server's icon (src/pages/layout.js iconFromDataUrl made sure it's a square PNG), or null to remove it.
@@ -1165,7 +1186,7 @@ export class Tenant extends DurableObject {
       // while the server's old data is being copied in, uploads wait (the mod keeps them and tries again)
       if (paused) return json({ error: 'paused' }, 503);
       // AUTO_EXTENSION: an upload that finds what an extension is for switches it on, once (src/pages/extensions.js `auto`)
-      return handleApi(request, this.serverEnv({ INGEST_OK: true, BACKEND: backend, AUTO_EXTENSION: (id) => this.autoExtension(id) }), url, this.ctx);
+      return handleApi(request, this.serverEnv({ INGEST_OK: true, BACKEND: backend, AUTO_EXTENSION: (id) => this.autoExtension(id, backend) }), url, this.ctx);
     }
     let proof = null;
     try {

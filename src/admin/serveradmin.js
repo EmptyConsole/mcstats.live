@@ -26,6 +26,8 @@
 //                                                                               unless switched on
 //                            and { extension_options: { extension: { key: value } } }  admins: the settings of the extensions it
 //                                                                               has (src/pages/extensions.js)
+//                            and { extension_servers: { extension: [ids] | null } }  admins: which of a network's servers
+//                                                                               an extension is for (null: all)
 //                            and { team_source: '' | 'groups' | 'guilds' }      admins: where its teams come from
 //                                                                               (src/stats/teamsync.js)
 //                            and { team_word: '' | 'teams' | 'groups' }        admins: what the pages call them ('' as
@@ -66,7 +68,7 @@ import {
   clearCookie, cookie, DAY, hashPassword, joinLinkPath, MAX_PASSWORD, MIN_PASSWORD, passwordStamp, serverPath, signToken, VIEW_DAYS,
 } from '../accounts/session.js';
 import { limit, tooMany } from '../core/limiter.js';
-import { EXTENSIONS, extensionList, extensionOptions, cleanOption } from '../pages/extensions.js';
+import { EXTENSIONS, extensionList, extensionOptions, extensionServers, cleanOption } from '../pages/extensions.js';
 import { lookOf } from '../pages/look.js';
 import { cleanLang, LANGS } from '../pages/lang.js';
 import { MOD } from '../mod/modinfo.gen.js';
@@ -157,6 +159,8 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     // whether the mod may update itself (off unless its owners switched it on)
     mod_auto_update: t.settings.MOD_AUTO_UPDATE === '1',
     extensions: extensionList(t.settings),
+    // on a network, the ones that are for some of its servers only: { extension: [backend ids] }
+    extension_servers: extensionServers(t.settings),
     // the settings of the extensions it has, for its admins (Admin → Extensions): [{ extension, key, name, about, section?, type?,
     // choices?, max?, placeholder?, list?, under?, page?, link?, value }] (value: true|false, a choice, or text)
     extension_options: Object.entries(extensionOptions(t.settings)).flatMap(([extension, opts]) =>
@@ -172,7 +176,7 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     mod: { version: MOD.version, jar: MOD.jar, jar_url: `/downloads/${MOD.jar}`, minecraft: MOD.minecraft_built, downloads: MOD.downloads },
     // the extensions it could have, for those who switch them (owners and admins)
     ...(canManage(perms) && { known_extensions: Object.entries(EXTENSIONS)
-      .map(([id, a]) => ({ id, name: a.name, about: a.about, ...(a.options && { settings: true }) })) }),
+      .map(([id, a]) => ({ id, name: a.name, about: a.about, ...(a.options && { settings: true }), ...(a.everywhere && { everywhere: true }) })) }),
   };
 }
 
@@ -350,6 +354,15 @@ export async function handleServerAdmin(t, request, url, who) {
       && Object.entries(opts).every(([key, v]) => EXTENSIONS[id]?.options?.[key] && cleanOption(EXTENSIONS[id].options[key], v) !== undefined));
     if (!ok) return bad('One of the extension settings isn’t one it can take (too long, or not a list of ids).', 'extension_options');
   }
+  // which servers of a network they're for
+  if (has('extension_servers')) {
+    const o = b.extension_servers;
+    const on = new Set(has('extensions') ? b.extensions : extensionList(t.settings));
+    const known = new Set((await listBackends(env.DB)).map((x) => x.id));
+    const ok = o && typeof o === 'object' && !Array.isArray(o) && Object.entries(o).every(([id, list]) => on.has(id) && !EXTENSIONS[id].everywhere
+      && (list === null || (Array.isArray(list) && list.length && list.length <= known.size && list.every((x) => known.has(x)))));
+    if (!ok) return bad('Pick at least one of the network’s servers for each extension, or all of them.', 'extension_servers');
+  }
   if (has('join_link') && b.join_link !== 'new' && b.join_link !== 'off') return bad('expected join_link: "new" or "off"', 'join_link');
 
   // ---- then change it ----
@@ -389,6 +402,7 @@ export async function handleServerAdmin(t, request, url, who) {
   }
   if (has('extensions')) await t.setExtensions(b.extensions);
   if (has('extension_options')) await t.setExtensionOptions(b.extension_options);
+  if (has('extension_servers')) t.setExtensionServers(b.extension_servers);
   const sets = [];
   if (patch.NAME) sets.push(t.env.DIRECTORY.prepare('UPDATE servers SET name = ? WHERE id = ?').bind(patch.NAME, t.id));
   if ('PUBLIC' in patch) sets.push(setPublicFlag(t.env, t.id, patch.PUBLIC === '1'));

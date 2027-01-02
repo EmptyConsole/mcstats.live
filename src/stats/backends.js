@@ -121,15 +121,17 @@ export function backendWhere(url, season, col = 'backend', ts = 'ts_ms', everywh
   return `${b != null ? ` AND ${col} ${everywhere ? `IN (${sqlBackend(b)}, '${EVERYWHERE}')` : `= ${sqlBackend(b)}`}` : ''}${scope ? ` AND ${scope}` : ''}`;
 }
 
-// What an extension may read on a network: the backend that's picked (?backend=), and never a hidden one's.
+// What an extension may read on a network: the backend that's picked (?backend=), only the ones it's for (servers:
+// src/pages/extensions.js extensionServers; null, all of them), and never a hidden one's.
 // -> where(col): SQL that starts with AND, or '' when it's everything (always so on a single server). What's from no known backend
 // (UNKNOWN_BACKEND) is only among all of them.
-export async function extensionScope(db, url) {
+export async function extensionScope(db, url, servers = null) {
   const list = await listBackends(db);
   if (list.length < 2) return () => '';
   const hidden = list.filter((b) => b.hidden).map((b) => b.id);
   const picked = backendParam(url);
-  if (picked != null) return (col) => (hidden.includes(picked) ? ' AND 0' : ` AND ${col} = ${sqlBackend(picked)}`);
+  if (picked != null) return (col) => (hidden.includes(picked) || (servers && !servers.includes(picked)) ? ' AND 0' : ` AND ${col} = ${sqlBackend(picked)}`);
+  if (servers) return (col) => ` AND ${col} IN (${servers.filter((b) => !hidden.includes(b)).map(sqlBackend).join(', ')})`;
   return (col) => (hidden.length ? ` AND ${col} NOT IN (${hidden.map(sqlBackend).join(', ')})` : '');
 }
 

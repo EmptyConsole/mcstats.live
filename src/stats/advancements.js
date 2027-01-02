@@ -163,7 +163,8 @@ export async function advancementsFor(env, url, season) {
 // progress reported in another season (a season is a new world), and anything that isn't in the tree
 // (recipes and the like, which the game doesn't show either). ts is the newest report (null if none).
 // The page does the counting, so it can count one team as easily as everyone.
-export async function advancementsSummary(env, season) {
+// where: the servers of a network it's for (src/stats/backends.js extensionScope).
+export async function advancementsSummary(env, season, where = () => '') {
   const main = canonName('a.name');
   // shared: the server says everyone gets an advancement when anyone does (the extension's option, Admin → Server),
   // so the page leaves out who earned what
@@ -173,7 +174,7 @@ export async function advancementsSummary(env, season) {
       env.DB.prepare('SELECT ts, data FROM advancement_tree WHERE id = 1'),
       env.DB.prepare(
         `SELECT ${main} AS main, ${canonUuid('a.name', 'a.uuid')} AS uuid, a.ts, a.data FROM advancements a
-         WHERE a.ts >= ?1 AND a.ts < ?2 AND ${notHidden(main)} ORDER BY a.ts DESC LIMIT 1000`
+         WHERE a.ts >= ?1 AND a.ts < ?2 AND ${notHidden(main)}${where('a.backend')} ORDER BY a.ts DESC LIMIT 1000`
       ).bind(season.lo, season.hi),
     ]);
     const tree = t.results[0];

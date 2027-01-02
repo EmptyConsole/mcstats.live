@@ -2524,6 +2524,7 @@ a.pcb-who:hover { text-decoration: underline; }
 /* Admin → Extensions: the switches, then a card per extension with its settings under small headings, each set off by
    a 1px rule (DESIGN.md) */
 .adm-extension-list { display: grid; gap: 14px; }
+.adm-extension-servers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 2px 23px; } /* under its name, past the tick */
 /* Admin → Layout & UI → Tabs: the top bar's tabs in order, each with its arrows; an extension's with its name box */
 .lay-tabs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-width: 520px; }
 .lay-tab { --pc: var(--surface-2); display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 3px 6px 3px 10px; background: var(--surface-2); box-shadow: var(--pixel); }

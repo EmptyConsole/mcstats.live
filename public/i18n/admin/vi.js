@@ -2,6 +2,9 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/vi.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'vi', strings: {
+  "Show for": "Hiện cho",
+  "The servers {name} is for": "Các máy chủ dùng {name}",
+  "{name}, show for: {servers}": "{name}, hiện cho: {servers}",
   "Mob kills by default": "Hạ gục mob theo mặc định",
   "Only you": "Chỉ bạn",
   "Owners only": "Chỉ chủ sở hữu",

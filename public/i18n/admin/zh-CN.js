@@ -2,6 +2,9 @@
 // LAn(); src/index.js puts it on the page only for the server's admins, after public/i18n/zh-CN.js, which has the
 // words they share with the dashboard). Liveview stays in English. node scripts/i18n-check.mjs says what's missing.
 window.MCS_ADMIN_I18N = { lang: 'zh-CN', strings: {
+  "Show for": "显示于",
+  "The servers {name} is for": "{name} 适用的服务器",
+  "{name}, show for: {servers}": "{name}，显示于：{servers}",
   "Mob kills by default": "默认显示生物击杀",
   "Only you": "仅自己",
   "Owners only": "仅所有者",

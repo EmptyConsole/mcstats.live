@@ -31,6 +31,10 @@
 // An extension marked `auto` is switched on by itself the first time the mod's uploads have what it's for (src/core/tenant.js
 // autoExtension), once: an admin who switches it off has it off.
 //
+// On a network, an extension can be for some of its servers only (Admin → Extensions → Show for, kept in EXTENSION_SERVERS:
+// extensionServers, below): it then shows, and reads, only those servers' numbers. One that switches itself on is for the servers
+// that have sent what it's for. `everywhere: true` is an extension that's about the whole network, which has no such choice.
+//
 // One that only changes what the site does with what the mod sends (EssentialsX Vanish) has no folder, scripts or styles.
 //
 // To add one: make the folder, list it here, and switch it on for the server.
@@ -69,6 +73,7 @@ export const EXTENSIONS = {
     scripts: ['/extensions/luckperms/extension.js'],
     styles: ['/extensions/luckperms/extension.css'],
     server: luckpermsServer,
+    everywhere: true, // (a player's group is kept once for the whole network, and may be everyone's team)
     // switched on by itself, once, by the first upload with players' groups (src/core/tenant.js autoExtension); on a server with
     // no teams yet, its groups then become the teams
     auto: { teams: 'groups' },
@@ -76,6 +81,7 @@ export const EXTENSIONS = {
   essentialsvanish: {
     name: 'EssentialsX Vanish',
     about: 'Players in /vanish are hidden on the site too: not in Online now, the online count or the Discord bot, and the time isn’t counted as played. This server’s owners and admins still see them, marked Vanished. Switched off, they show and count like anyone else. Works with other vanish plugins that mark players the same way. Needs the Paper plugin (mod 2.33.0); switched on by itself the first time someone vanishes.',
+    everywhere: true, // (who's hidden is hidden on every page, whichever server they're on)
     // nothing on the page or in a folder of its own: src/stats/online.js drops the mod's "vanished" marks where it's off
     scripts: [],
     styles: [],
@@ -261,6 +267,13 @@ export const extensionList = (settings) => {
 
 // Whether a server (its settings, or the env made from them: src/core/tenantenv.js) has an extension switched on.
 export const hasExtension = (settings, id) => extensionList(settings).includes(id);
+
+// Which of a network's servers each extension is for, where it isn't all of them: { extensionId: [backend ids] }.
+export function extensionServers(settings) {
+  let saved = {};
+  try { saved = JSON.parse(settings?.EXTENSION_SERVERS || '{}') || {}; } catch { /* unreadable: all of them */ }
+  return Object.fromEntries(Object.entries(saved).filter(([id, list]) => EXTENSIONS[id] && !EXTENSIONS[id].everywhere && Array.isArray(list)));
+}
 
 // A list setting's ids: letters, digits, _ . - : (stat ids, item ids).
 const ID_LIST_RE = /^[A-Za-z0-9_.:-]{1,48}$/;
